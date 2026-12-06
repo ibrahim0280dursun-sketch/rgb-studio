@@ -254,6 +254,13 @@ I.lock_track["caps"]=(False, 0.0); I.lock_seen({"caps": True}, reliable=True); a
 I.lock_track.clear(); I.lock_flash.clear()
 with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.lock_flash=True
 ok.append("12.6: kilit tuşu kancadan izleniyor, açma / kapama yanıp sönmesi")
+import importlib, tempfile as _tf
+_kd=_tf.mkdtemp(); os.makedirs(os.path.join(_kd,"program")); os.makedirs(os.path.join(_kd,"testler")); open(os.path.join(_kd,"README.md"),"w").close()
+_k=importlib.import_module("kaldirma"); _k.APP_DIR=os.path.join(_kd,"program")
+assert _k.install_root()==_kd                                   # zip'ten açılmış: bütün klasör silinir
+_c=open(_k.cleanup_script([], _kd), encoding="utf-8").read()
+assert 'cd /d "%TEMP%"' in _c and "goto tekrar" in _c
+ok.append("12.6: kaldırma indirilen klasörün tamamını siler, kilitli klasörü tekrar dener")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

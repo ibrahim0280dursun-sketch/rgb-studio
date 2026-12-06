@@ -159,24 +159,54 @@ def remove_packages(rec):
          ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:160])
 
 
+def install_root():
+    """Silinecek en üst klasör. Program GitHub'dan indirilen zip'ten açıldıysa (rgb-studio-main gibi) program
+    klasörünün yanında testler / .github / README.md vb. de durur: o zaman bütün klasör silinir (12.6)."""
+    parent = os.path.dirname(APP_DIR)
+    if os.path.basename(APP_DIR).lower() != "program":
+        return APP_DIR
+    markers = ("testler", ".github", "surumler", "dagitim", "README.md", "CHANGELOG.md", "CLAUDE.md")
+    if sum(os.path.exists(os.path.join(parent, m)) for m in markers) >= 2:
+        return parent
+    return APP_DIR
+
+
+def cleanup_script(steps, folder):
+    """Kapanınca çalışacak komut dosyası. Klasör, bu pencere (ve onu açan Kaldir.bat) kapanana kadar kullanımda
+    olduğu için silinemiyordu (12.5): Temp'e geçilir ve klasör silinene kadar 60 sn boyunca tekrar denenir."""
+    lines = ["@echo off", "chcp 65001 >nul", 'cd /d "%TEMP%"', "timeout /t 2 /nobreak >nul"]
+    lines += steps
+    if folder:
+        lines += ["set /a n=0",
+                  ":tekrar",
+                  f'if exist "{folder}" rmdir /s /q "{folder}" >nul 2>&1',
+                  f'if exist "{folder}" if %n% lss 30 ( set /a n+=1 & timeout /t 2 /nobreak >nul & goto tekrar )',
+                  f'if exist "{folder}" ( echo. & echo  Klasor tam silinemedi: "{folder}" & echo  Elle silebilirsin. '
+                  "& pause & goto son )"]
+    lines += ["echo.", "echo  RGB Studio kaldirildi.", "timeout /t 4 >nul", ":son", 'del "%~f0"']
+    cmd = os.path.join(tempfile.gettempdir(), "rgb_studio_kaldir.cmd")
+    with open(cmd, "w", encoding="utf-8") as f:          # chcp 65001 sonrası satırlar UTF-8 okunur
+        f.write("\r\n".join(lines) + "\r\n")
+    return cmd
+
+
 def final_cleanup(rec):
     """Program klasörü ve Python bu betik çalışırken silinemez: kapanınca çalışacak bir komut dosyası bırakılır."""
     head("6/6  Ayarlar, program klasörü ve Python")
-    steps = []
-    if ask("Ayarların, loglar ve program klasörü de silinsin mi? (geri alınamaz)"):
-        steps.append(f'rmdir /s /q "{APP_DIR}"')
+    steps, folder = [], None
+    root = install_root()
+    what = "program klasörü" if root == APP_DIR else f"indirdiğin klasörün tamamı ({os.path.basename(root)})"
+    if ask(f"Ayarların, loglar ve {what} de silinsin mi? (geri alınamaz)"):
+        folder = root
+        line(f"  Silinecek: {root}")
     py = rec.get("python")
     if py and ask(f"Kurulum Python'u da yüklemişti ({py}). O da kaldırılsın mı? "
                   "(başka Python programın varsa 'h' de)", default=False):
         steps.append(f"winget uninstall -e --id {py} --silent --accept-source-agreements")
-    if not steps:
+    if not steps and not folder:
         line("  Program klasörü yerinde bırakıldı.")
         return None
-    cmd = os.path.join(tempfile.gettempdir(), "rgb_studio_kaldir.cmd")
-    with open(cmd, "w", encoding="utf-8") as f:          # chcp 65001 sonrası satırlar UTF-8 okunur
-        f.write("@echo off\r\nchcp 65001 >nul\r\ntimeout /t 3 /nobreak >nul\r\n" + "\r\n".join(steps) +
-                '\r\necho.\r\necho  RGB Studio kaldirildi.\r\ntimeout /t 5 >nul\r\ndel "%~f0"\r\n')
-    return cmd
+    return cleanup_script(steps, folder)
 
 
 def main():
@@ -198,8 +228,9 @@ def main():
     head("Bitti")
     line("  Fanlar BIOS ayarına döndü. Işıklar OpenRGB kaldırıldıysa cihazın kendi moduna döner.")
     if cmd:
-        line("  Bu pencere kapanınca kalan dosyalar silinecek.")
-        subprocess.Popen(["cmd", "/c", cmd], creationflags=0x00000010)   # CREATE_NEW_CONSOLE
+        line("  Bu pencereyi kapatınca (Enter) kalan dosyalar silinecek.")
+        # klasörün dışından (Temp) başlat: kendi çalışma klasörü silinecek klasörü kilitlemesin
+        subprocess.Popen(["cmd", "/c", cmd], cwd=tempfile.gettempdir(), creationflags=0x00000010)
     return 0
 
 
