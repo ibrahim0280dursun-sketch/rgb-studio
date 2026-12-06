@@ -120,7 +120,7 @@ assert len([w for w in app.palette_flow.winfo_children() if w._cls=="Frame" and 
 ok.append("palet silme/ekleme")
 # 5) tik kutusu: tıklayınca işaret görünür, kapatınca kalkar
 v=tk.BooleanVar(value=False); hits=[]; tc=r.TickCheck(root, v, lambda: hits.append(v.get()), "deneme")
-tc._click(); assert v.get() and tc.box.kw["text"]=="✓" and tc.box.kw["fg"]=="#ffffff"; tc._click(); assert not v.get() and hits==[True,False]
+tc._click(); run_after(20); assert v.get() and tc.on and tc.box.kw["bg"]==r.ACC; tc._click(); assert not v.get() and hits==[True,False]
 ok.append("tik kutusu")
 # 6) koyu renk seçici
 cp=r.ColorPicker(root,(255,0,0)); cp._on_hue(types.SimpleNamespace(x=5,y=60)); cp._on_sv(types.SimpleNamespace(x=179,y=0))

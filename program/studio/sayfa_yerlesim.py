@@ -15,9 +15,9 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, tr_key
-from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, GRID2, GRID3,
+from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, GRID2, GRID3,
                    LINE, MUTED, TXT)
-from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
+from .parcaciklar import ask_text, auto_wrap, ButtonGrid, flat_button, tab_panel, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE_H,
     SCENE_W)
 from .sahne import SceneView
@@ -26,28 +26,20 @@ from .sahne import SceneView
 class YerlesimSayfasi:
     # ================= Yerleşim sayfası =================
     def _build_layout_page(self, pg):
+        # Önizleme sayfasıyla aynı düzen: solda sekmeli panel, sağda tuval
         pg.rowconfigure(0, weight=1)
-        pg.columnconfigure(0, weight=1)
+        pg.columnconfigure(1, weight=1)
         c, ci = make_card(pg, "Cihazları gerçek yerlerine göre sürükle")
-        c.grid(row=0, column=0, sticky="nsew")
+        c.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
         self.layout_view = SceneView(self, ci, editable=True)
 
-        side = tk.Frame(pg, bg=BG, width=360)
-        side.grid(row=0, column=1, sticky="ns", padx=(16, 0))
-        side.grid_propagate(False)
-        side.rowconfigure(0, weight=1)
-        side.columnconfigure(0, weight=1)
-        side.rowconfigure(1, weight=1)
-        side.rowconfigure(0, weight=0)
-        self.lay_tabbar = FlowFrame(side, bg=BG)
-        self.lay_tabbar.grid(row=0, column=0, sticky="ew", pady=(0, 10))
-        self.lay_tab_btns = {}
-        for key, text in (("ayar", "Ayarlar"), ("grup", "Gruplar"), ("sema", "Şemalar")):
-            self.lay_tab_btns[key] = flat_button(self.lay_tabbar, text, lambda k=key: self._lay_tab(k), bg=CARD2)
+        panel, self.lay_tabbar, side, self.lay_tab_btns = tab_panel(
+            pg, (("ayar", "Ayarlar"), ("grup", "Seçim"), ("sema", "Şemalar")), self._lay_tab)
+        panel.grid(row=0, column=0, sticky="ns")      # sekmeler panelin başlık şeridinde
         self.lay_tabs = {}
         for key in ("ayar", "grup", "sema"):
             sfx = ScrollFrame(side)
-            sfx.grid(row=1, column=0, sticky="nsew")
+            sfx.grid(row=0, column=0, sticky="nsew")
             sfx.inner.columnconfigure(0, weight=1)
             self.lay_tabs[key] = sfx
         inner = self.lay_tabs["ayar"].inner
@@ -55,19 +47,19 @@ class YerlesimSayfasi:
         fc, fi = make_card(inner, "Efekt akışı")
         fc.grid(row=0, column=0, sticky="ew", pady=(0, 14))
         self.flow_btns = {}
-        ff = FlowFrame(fi)
+        ff = ButtonGrid(fi)                        # her satırda iki eşit düğme
         ff.pack(fill="x", pady=(0, 10))
         for f in FLOWS:
-            self.flow_btns[f] = flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2)
+            self.flow_btns[f] = ff.add(flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2))
         self.dir_title = tk.Label(fi, text="Başlangıç ve yön", bg=CARD, fg=MUTED, font=FONT, anchor="w",
                                   justify="left")
         self.dir_title.pack(fill="x")
         auto_wrap(self.dir_title, fi)
         self.dir_btns = {}
-        df = FlowFrame(fi)
+        df = ButtonGrid(fi)
         df.pack(fill="x", pady=(6, 10))
         for d in DIRECTIONS:
-            self.dir_btns[d] = flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2)
+            self.dir_btns[d] = df.add(flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2))
         self.dir_reset_btn = flat_button(fi, "⟲  Seçililer genel yöne dönsün", self._clear_dir_override, bg=CARD2)
         info = tk.Label(fi, text="Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde "
                                  "merkez = LED sayısının yarısı). Cihaz seçiliyken başlangıç ve yön sadece seçili "
@@ -79,32 +71,34 @@ class YerlesimSayfasi:
         auto_wrap(info, fi)
         self._paint_flow()
 
-        tc, ti = make_card(inner, "Seçili cihazlar")
-        tc.grid(row=1, column=0, sticky="ew", pady=(0, 14))
+        gi = self.lay_tabs["grup"].inner         # Seçim sekmesi: seçili cihazlar ve gruplar (Önizleme gibi)
+        tc, ti = make_card(gi, "Seçili cihazlar")
+        tc.grid(row=0, column=0, sticky="ew", pady=(0, 14))
         self.layout_sel_lbl = tk.Label(ti, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         self.layout_sel_lbl.pack(fill="x")
         auto_wrap(self.layout_sel_lbl, ti)
-        tf = FlowFrame(ti)
+        tf = ButtonGrid(ti)
         tf.pack(fill="x", pady=(8, 0))
         for text, act in (("↕  Döndür", "rotate"), ("⇄  Ters çevir", "reverse"), ("＋  Büyüt", "grow"),
-                          ("－  Küçült", "shrink"), ("⟲  Varsayılan yerleşim", "reset")):
-            flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2)
-        gf = FlowFrame(ti)
+                          ("－  Küçült", "shrink")):
+            tf.add(flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2))
+        tf.add(flat_button(tf, "⟲  Varsayılan yerleşim", lambda: self._layout_tool("reset"), bg=CARD2), span=2)
+        gf = ButtonGrid(ti)
         gf.pack(fill="x", pady=(8, 0))
-        flat_button(gf, "▣  Grupla", self._group_selected)
-        flat_button(gf, "Gruptan çıkar", self._ungroup_selected, bg=CARD2)
-        flat_button(gf, "⚙  LED yerleşimi", lambda: self._led_editor(self.layout_sel), bg=CARD2)
-        flat_button(gf, "Seçimi temizle", lambda: self._layout_select(set()), bg=CARD2)
+        gf.add(flat_button(gf, "▣  Grupla", self._group_selected))
+        gf.add(flat_button(gf, "Gruptan çıkar", self._ungroup_selected, bg=CARD2))
+        gf.add(flat_button(gf, "⚙  LED yerleşimi", lambda: self._led_editor(self.layout_sel), bg=CARD2))
+        gf.add(flat_button(gf, "Seçimi temizle", lambda: self._layout_select(set()), bg=CARD2))
         hint = tk.Label(ti, text="Ctrl basılıyken tıklayarak ya da kutunun köşesindeki seçim kutucuğuyla birden fazla "
                                  "cihaz seç. Seçilileri birlikte sürükleyebilir, döndürebilir, gruplayabilirsin. "
-                                 "Kutudaki ⚙ simgesi LED'lerin yerini ayarlama penceresini açar.",
+                                 "Kutudaki ⚙ simgesi LED'lerin yerini ayarlama penceresini açar. Sağ tuşu basılı tutup alan "
+                                 "seçebilir, sağ tıklayarak seçililer için hızlı menüyü açabilirsin.",
                         bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         hint.pack(fill="x", pady=(10, 0))
         auto_wrap(hint, ti)
 
-        gi = self.lay_tabs["grup"].inner
         gc, self.group_box = make_card(gi, "Gruplar")
-        gc.grid(row=0, column=0, sticky="ew")
+        gc.grid(row=1, column=0, sticky="ew")
 
         pc, pi = make_card(self.lay_tabs["sema"].inner, "Kayıtlı şemalar")
         pc.grid(row=0, column=0, sticky="ew")
@@ -123,9 +117,9 @@ class YerlesimSayfasi:
         # sekmeler aynı hücrede üst üste durur; sadece öne alınır (gizle/göster yapılmaz: Windows'ta
         # içinde pencere taşıyan tuvallerin sık sık gizlenip gösterilmesi Tk'yi çökertebiliyor)
         self.lay_tabs[key].tkraise()
-        counts = {"grup": len(self.layout_groups), "sema": len(getattr(self, "layout_presets", []))}
+        counts = {"grup": len(self.layout_multi), "sema": len(getattr(self, "layout_presets", []))}
         for k, b in self.lay_tab_btns.items():
-            base = {"ayar": "Ayarlar", "grup": "Gruplar", "sema": "Şemalar"}[k]
+            base = {"ayar": "Ayarlar", "grup": "Seçim", "sema": "Şemalar"}[k]
             set_button_bg(b, ACC if k == key else CARD2)
             b.configure(text=f"{base} ({counts[k]})" if k in counts else base, 
                         fg="#ffffff" if k == key else TXT)
@@ -545,6 +539,8 @@ class YerlesimSayfasi:
             self._paint_flow()
         if hasattr(self, "layout_view"):
             self.layout_view.invalidate()
+        if hasattr(self, "lay_tab_btns") and hasattr(self, "lay_tabs"):
+            self._lay_tab(getattr(self, "lay_tab", "ayar"))      # sekme adındaki seçili sayısı
 
     def _layout_toggle(self, zid):
         sel = set(self.layout_multi)
@@ -569,6 +565,33 @@ class YerlesimSayfasi:
         self.s["layout"] = self.layout
         self.layout_view.invalidate()
         self.wake.set()
+
+    def _layout_menu_items(self):
+        """Yerleşim tuvalinde sağ tuş menüsü: Ayarlar ve Seçim sekmelerindeki işler seçililere hızlıca."""
+        sel = sorted(z for z in self.layout_multi if z in self.layout)
+        dirs = {self._effective_dir(z) for z in sel} if sel else {self.direction}
+        cur = next(iter(dirs)) if len(dirs) == 1 else None
+        n = len(sel)
+        has = (lambda f: f) if sel else (lambda f: None)
+        return [
+            (f"{n} cihaz seçili" if sel else "Cihaz seçili değil (genel ayar)", None),
+            None,
+            ("Başlangıç ve yön", [(("✓  " if d == cur else "      ") + d, lambda d=d: self._set_direction(d))
+                                  for d in DIRECTIONS]),
+            ("⟲  Genel yöne dönsün", has(self._clear_dir_override)),
+            ("Efekt akışı", [(("✓  " if f == self.flow else "      ") + f, lambda f=f: self._set_flow(f))
+                             for f in FLOWS]),
+            None,
+            ("↕  Döndür", has(lambda: self._layout_tool("rotate"))),
+            ("⇄  Ters çevir", has(lambda: self._layout_tool("reverse"))),
+            ("＋  Büyüt", has(lambda: self._layout_tool("grow"))),
+            ("－  Küçült", has(lambda: self._layout_tool("shrink"))),
+            None,
+            ("▣  Grupla", self._group_selected if n >= 2 else None),
+            ("Gruptan çıkar", has(self._ungroup_selected)),
+            ("⚙  LED yerleşimi", (lambda: self._led_editor(sel[0])) if n == 1 else None),
+            ("Seçimi temizle", has(lambda: self._layout_select(set()))),
+        ]
 
     def _layout_tool(self, action):
         with self.lock:

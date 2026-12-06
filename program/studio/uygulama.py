@@ -35,6 +35,7 @@ from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openr
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
 from .ikon import apply_window_icon, ICON_B64, load_icon_image
 from .yerlesim import DIRECTIONS, FLOWS, SCENE_H, SCENE_W
+from .reklam import ad_card, ads_enabled, TEST_ADS
 from .sayfa_onizleme import OnizlemeSayfasi
 from .sayfa_ayarlar import AyarlarSayfasi
 from .sayfa_cihazlar import CihazlarSayfasi
@@ -237,6 +238,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             self.nav[key] = b
         self.power_btn = flat_button(side, "⏻" if narrow else "⏻  Işıklar açık", self._toggle_power, size="menu")
         self.power_btn.pack(side="bottom", fill="x", padx=12 if not narrow else 8, pady=16)
+        if ads_enabled(self.s) and not narrow:      # Geliştirici testi: kenar menüde küçük reklam alanı
+            ad_card(side, TEST_ADS[1], wide=False).pack(side="bottom", fill="x", padx=12, pady=(0, 4))
         if not self.power:
             set_button_bg(self.power_btn, CARD2)
             self.power_btn.configure(text="⏻" if narrow else "⏻  Işıklar kapalı")
@@ -261,6 +264,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.strip.grid(row=1, column=0, sticky="ew", padx=26, pady=(14, 0))
         self.strip_items = [self.strip.create_rectangle(0, 0, 0, 4, fill=ACC, outline="") for _ in range(60)]
         self.strip.bind("<Configure>", lambda e: self._layout_strip(e.width))
+        if ads_enabled(self.s):                     # Geliştirici testi: başlığın altında geniş reklam alanı
+            ad_card(main, TEST_ADS[0]).grid(row=3, column=0, sticky="ew", padx=26, pady=(0, 18))
         box = tk.Frame(main, bg=BG)
         box.grid(row=2, column=0, sticky="nsew", padx=26, pady=18)
         box.rowconfigure(0, weight=1)

@@ -140,7 +140,7 @@ app._clear_dir_override(); assert "dir" not in app.layout[ram]
 ok.append("seçili cihazlara ayrı başlangıç ve yön, genel yöne dönüş")
 # 4) gruplama: tek şerit, grubun yönü, sağ panelde sekme, şemaya kayıt
 g=app._make_group("Kasa önü",[ram,gpu])
-assert app.layout_groups[0]["members"]==[ram,gpu] and "Gruplar (1)" in app.lay_tab_btns["grup"].kw["text"]
+assert app.layout_groups[0]["members"]==[ram,gpu] and app.lay_tab_btns["grup"].kw["text"].startswith("Seçim")
 app._layout_select({ram}); app._set_direction("Yukarıdan aşağı"); assert app.layout_groups[0]["dir"]=="Yukarıdan aşağı"
 T=app._build_targets(Client(),zones,info,{z["zid"] for z in info},set(),{},None,"Ayrı ayrı","Merkezden dışa",
                      {k:dict(v) for k,v in app.layout.items()},{})

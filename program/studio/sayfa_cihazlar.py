@@ -13,7 +13,7 @@ except ImportError:  # sadece efekt testleri için
 
 from .ayarlar import AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
 from .tema import DANGER, SUCCESS, ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, LINE, MUTED, TXT
-from .parcaciklar import _button_outline, auto_wrap, flat_button, FlowFrame, make_card, purple_check, purple_scale, ScrollFrame, set_button_bg
+from .parcaciklar import _button_outline, auto_wrap, draw_tick, flat_button, FlowFrame, make_card, purple_check, purple_scale, ScrollFrame, set_button_bg
 from .yerlesim import FAN_RINGS
 
 
@@ -217,7 +217,9 @@ class CihazlarSayfasi:
                 ol = ACC_H if on else _button_outline(CARD2)
                 tile.configure(bg=bg, highlightbackground=ol, highlightcolor=ol)
                 lbl.configure(bg=bg, fg="#ffffff" if on else TXT)
-                sq.configure(text="✓" if on else "")
+                sq.delete("all")
+                if on:
+                    draw_tick(sq, 0, 0, 20)
 
         def set_test_color(name):
             rgb = dict(TEST_COLORS)[name]
@@ -230,8 +232,7 @@ class CihazlarSayfasi:
 
         for i, (name, rgb) in enumerate(TEST_COLORS):
             tile = tk.Frame(test_row, bg=CARD2, padx=10, pady=6, cursor="hand2", highlightthickness=3)
-            sq = tk.Label(tile, text="", bg=to_hex(rgb), fg="#ffffff", font=("Segoe UI Semibold", 10), width=2,
-                          cursor="hand2")
+            sq = tk.Canvas(tile, width=20, height=20, bg=to_hex(rgb), highlightthickness=0, bd=0, cursor="hand2")
             sq.pack(side="left", padx=(0, 8))
             lbl = tk.Label(tile, text=name, bg=CARD2, fg=TXT, font=FONT_B, width=7, anchor="w", cursor="hand2")
             lbl.pack(side="left")

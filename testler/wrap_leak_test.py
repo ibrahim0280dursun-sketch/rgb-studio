@@ -18,6 +18,6 @@ for _ in range(50):                       # 50 kez yeniden çizim (eski etiketle
 cbs=binds[(id(box),"<Configure>")]; print("bağlantı sayısı:", len(cbs)); assert len(cbs)==1
 dead=tk.Label(box,text="y"); r.auto_wrap(dead, box); dead.destroy()
 for cb in cbs: cb(types.SimpleNamespace(width=500))
-assert lbl.kw["wraplength"]==480 and len(box._wrap_targets)==1
+assert lbl.kw["wraplength"]==456 and len(box._wrap_targets)==1
 # eski davranış: silinmiş etikete yazmaya çalışırdı
 print("silinmiş etiketler atlandı, canlı etiket güncellendi: OK")

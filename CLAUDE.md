@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/studio/` içinde 26 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/studio/` içinde 27 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -43,7 +43,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
 | `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
-| `parcaciklar.py` | 726 | Arayüz parçacıkları | `flat_button` / `set_button_bg`, `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
+| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
 | `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
@@ -58,7 +58,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_yerlesim.py` | 602 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
-| `sayfa_sistem.py` | 300 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
+| `reklam.py` | 70 | Reklam alanları (v13, şimdilik test) | `TEST_ADS` (kart: title/text/image/link), `ads_enabled` (`dev_ads` açık ve `license_key` yok), `ad_card` |
+| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
 | `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
@@ -78,12 +79,20 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   sil / vazgeç / gizle / kapat `bg=DANGER`, kaydet / onayla / uygula `bg=SUCCESS` (temanın 'danger' / 'success' renkleri).
   Seçili / seçili değil için `set_button_bg(b, ACC if sel else CARD2)` (yazı rengini de ayarlar). Onay kutusu `purple_check` (kare yazı yüksekliğinde; iki satırlık yazıda `set_size`),
   kaydırıcı `purple_scale` (uzunluk `SLIDER_LENGTH`), panel `make_card` (başlık şeridi `panel_header`).
-  Bütün düğmelerde `BUTTON_OUTLINE` (3 px) dış çizgi (menü düğmeleri hariç). Renk karesi yanındaki düğme `PaletteEditor._button_tile`.
+  `flat_button` bir `_BoxButton` döndürür: düğme, dış çerçeve olan bir Frame'in (`b._box`) içindedir; pack/grid/place/forget
+  çerçeveye gider, yani `b.master` çerçevedir (FlowFrame `b.master.master`). Çerçeve kalınlığı, hover / tıklama yüzdesi ve
+  animasyon süresi temadan gelir (`tema.THEME_OPTS`, `_tema.OUTLINE_PX` vb.; menü düğmelerinde çerçeve yok). Renk geçişi `fade_bg`
+  (`set_button_bg` de geçişlidir; testlerde `run_after` ile bitir). Renk karesi yanındaki düğme `PaletteEditor._button_tile`.
+  Kalıcı pencere `modal(win)` (iç içe pencerede yakalamayı geri verir). Sağ tuş menüsü `popup_menu(root, items, x, y)`.
 - **Cihaza özel mod:** `zone_ov[z] = (anahtar, sınıf, odak, duy., eşik, kendi ayarları)`; kendi modunun renk/hız/parlaklık/yoğunluğu motorda `ov_own`.
 - **Fan davranışı:** `fan.py` `fan_target` ve `fan_worker`; arayüzü `sayfa_fan.py`.
 - **Önizlemede cihaza özel mod:** `sayfa_onizleme.py` `_pv_*` (seçim `preview_multi`, `preview_groups`, `preview_presets`),
   `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır; `SceneView(selectable=True)`).
 - **Cihaz yerleşimi / yön:** `yerlesim.py` ve `motor.py` `_build_targets`.
+- **Sağ tuş menüsü (tuvalde):** `SceneView._press3/_release3` → `_pv_menu_items` (Önizleme) / `_layout_menu_items` (Yerleşim).
+- **Tema paylaşma:** `tema.theme_to_code` / `theme_from_text`; Sistem sayfasında `_theme_share_menu`, `_import_theme_*`.
+- Önizleme ve Yerleşim: panel solda (sütun 0, `tab_panel`: sekmeler panelin başlık şeridinde), tuval sağda; Yerleşim sekmeleri
+  Ayarlar / Seçim / Şemalar. Düğme dizileri `ButtonGrid` (her satırda iki eşit düğme; `auto_wrap` payı 44 px).
 
 ## Bilinmesi gerekenler (tuzaklar)
 - **Tema renkleri:** modüller renkleri `from .tema import CARD` ile alır. `apply_theme` yeni renkleri bu kopyaların
@@ -96,8 +105,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   `r._force_exit_later` gibi adları değiştirerek sahte hâle getirir. Bu, `rgb_studio.py`'deki uyum katmanı
   sayesinde çalışır. Bir adı yeniden adlandırırken testlerde de ara.
 - `fan_worker` Windows'ta `spawn` ile ayrı süreçte açılır.
-- Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` FlowFrame içinde Tk'yi döndürdü (donma); "Kullanılıyor" kutusu Label.
+- Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
 ## Test durumu (2026-12-06, Linux bulut ortamında)
-- 21 testin hepsi geçiyor (`v17_v12`: 12.0 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
+- 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
 - `v14_layout` ve `v15_fan` eskiden ara sıra kalıyordu (motor sahneyi kurmadan kontrol ediliyordu); testler artık bekliyor.

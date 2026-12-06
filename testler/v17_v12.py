@@ -144,9 +144,9 @@ ok.append("otomatik + güvenli kayıt")
 # --- 6) eski sürümler: en fazla 3
 import tempfile; td=tempfile.mkdtemp(); os.makedirs(os.path.join(td,"surumler"))
 for v in ("7","8","9.2","11.6","11.10","11.11"): open(os.path.join(td,"surumler",f"rgb_studio_v{v}.py"),"w").close()
-old_dir=r.APP_DIR; r.APP_DIR=td
+old_dir, old_log=r.APP_DIR, r.LOG_DIR; r.APP_DIR=td; r.LOG_DIR=os.path.join(td,"loglar")   # kayıt da geçici klasöre
 try: removed=r.trim_old_versions()
-finally: r.APP_DIR=old_dir
+finally: r.APP_DIR, r.LOG_DIR=old_dir, old_log
 assert sorted(os.listdir(os.path.join(td,"surumler")))==["rgb_studio_v11.10.py","rgb_studio_v11.11.py","rgb_studio_v11.6.py"], os.listdir(os.path.join(td,"surumler"))
 ok.append("eski sürümler 3'e indi")
 # --- 7) sürüm notları penceresi, tepsi seçenekleri, sol menü sırası
@@ -156,6 +156,46 @@ app._set_tray_item("bright", True); assert "bright" in app.s["tray_items"]
 app._set_tray_item("power", False); assert "power" not in app.s["tray_items"]
 assert [k for k,_ in app.PAGES]==["preview","layout","settings","devices","fan","server","system"]
 ok.append("sürüm notları, tepsi menüsü, menü sırası")
+# --- 12.2) sağ tuş menüsü, tema paylaşma, düğme çerçevesi
+def item(items, label):
+    for it in items:
+        if it and it[0].strip().endswith(label): return it
+    raise AssertionError(label)
+ids=app._pv_visible()[:2]; assert len(ids)==2
+app._pv_select(set(ids)); its=app._pv_menu_items()
+assert item(its,"Grubu çöz")[1] is None; item(its,"Grup bağla")[1]()
+assert len(app.preview_groups)==1 and sorted(app.preview_groups[0]["members"])==sorted(ids)
+item(app._pv_menu_items(),"Grubu çöz")[1](); assert app.preview_groups==[]
+modes=item(app._pv_menu_items(),"Mod ata")[1]; assert modes and all(isinstance(m[1], list) for m in modes)
+app._pv_select(set())
+v=app.preview_view; E=types.SimpleNamespace
+v._press3(E(x=1,y=1,state=0)); v._release3(E(x=1,y=1,x_root=0,y_root=0)); assert item(v.last_menu,"seçili değil (bütün cihazlar)")
+app._show_page("layout"); lids=[z for z in list(app.layout)[:2]]
+print("yerleşim menüsü testi:", len(lids)==2, flush=True)
+if len(lids)==2:
+    app._layout_select(set(lids)); its=app._layout_menu_items()
+    sub=item(its,"Başlangıç ve yön")[1]; sub[1][1]()
+    assert all(app._effective_dir(z)==r.DIRECTIONS[1] for z in lids)
+    assert item(app._layout_menu_items(),"Grupla")[1] is not None
+    app._layout_select(set()); assert item(app._layout_menu_items(),"Döndür")[1] is None
+code=r.theme_to_code("Paylaşılan", r.BUILTIN_THEMES["Karanlık"]); assert code.startswith("RGBSTUDIO-TEMA:")
+messagebox.showerror=lambda *a,**k: None
+assert app._import_theme_text(code)=="Paylaşılan" and app._import_theme_text("çöp") is None
+fp=os.path.join(td,"t.json"); assert app._export_theme_file("Paylaşılan", fp)==fp
+assert app._import_theme_file(fp)=="Paylaşılan 2"
+assert r.theme_full(app.user_themes[-1]["colors"])["accent"]==r.BUILTIN_THEMES["Karanlık"]["accent"]
+assert r.theme_full({})["anim_ms"]==140 and r.theme_full({"outline":99})["outline"]==6
+fb=r.flat_button(app.root,"Dene",lambda: None); assert fb._box.kw["padx"]==3 and fb.master is fb._box
+ok.append("12.2: sağ tuş menüleri, tema paylaşma / içe aktarma, düğme çerçevesi")
+# --- v13 taslağı: hesap kartı, destekçi anahtarı, geliştirici reklam testi
+app._show_page("system"); app._render_system(); run_after(1)
+assert not r.ads_enabled(app.s)
+assert app._toggle_dev_ads() is True and r.ads_enabled(app.s); run_after(2)
+assert r.ads_enabled(app.s) and app._set_license_key("  test-123 ")=="test-123" and not r.ads_enabled(app.s); run_after(2)
+app._set_license_key(""); app._toggle_dev_ads(); run_after(2); assert not app.s["dev_ads"]
+c=r.ad_card(app.root, r.TEST_ADS[1], wide=False); assert c.winfo_children()
+sb=r.ModernScrollbar(app.root, command=lambda *a: None); sb.set(0.2, 0.5); assert (sb.first, sb.last)==(0.2, 0.5)
+ok.append("v13 taslağı: hesap kartı, destekçi anahtarı, reklam testi, yeni kaydırma çubuğu")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

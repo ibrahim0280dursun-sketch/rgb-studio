@@ -135,7 +135,7 @@ def find(w, pred):
 scales=find(win, lambda c: isinstance(c, r.ModernScale)); assert len(scales)==3, len(scales)
 scales[1].var.set(70)
 pes=find(win, lambda c: isinstance(c, r.PaletteEditor)); pes[0]._add()
-save=[b for b in find(win, lambda c: c._cls=="Button") if b.kw.get("text")=="Kaydet"][0]; save.kw["command"]()
+save=[b for b in find(win, lambda c: c._cls=="Button") if b.kw.get("text")=="Kaydet"][0]; save.kw["command"](); run_after(1)
 m=app._custom(app.mode_key); assert m and m["name"]=="Benim okyanus" and m["brightness"]==70
 assert [c["rgb"] for c in m["palette"]]==[[1,2,3],[10,200,30]] and app.bright_var.get()==70
 # Düzenle: mevcut mod kendi değerleriyle açılır
@@ -151,7 +151,7 @@ win=app._mode_editor(None, r.MUSIC_EFFECTS[0].name, "Bas kalbi", {"palette":[{"r
 run_after(1)
 sc5=find(win, lambda c: isinstance(c, r.ModernScale)); assert len(sc5)==5
 sc5[3].var.set(200); sc5[4].var.set(len(r.THR_STEPS))
-[b for b in find(win, lambda c: c._cls=="Button") if b.kw.get("text")=="Kaydet"][0].kw["command"]()
+[b for b in find(win, lambda c: c._cls=="Button") if b.kw.get("text")=="Kaydet"][0].kw["command"](); run_after(1)
 m=app._custom(app.mode_key); assert m["focus"]=="Bas" and m["sens"]==2.0 and m["thr"]==r.THR_STEPS[0]
 assert app.params.focus=="Bas" and app.params.sens==2.0
 # analizör: odak / duyarlılık / eşik
