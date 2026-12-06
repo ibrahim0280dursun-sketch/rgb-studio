@@ -259,10 +259,13 @@ class SceneView:
         s = min((W - 30) / SCENE_W, (H - 30) / SCENE_H)
         ox, oy = (W - SCENE_W * s) / 2, (H - SCENE_H * s) / 2
         self.geo = (s, ox, oy)
-        lab_font = ("Segoe UI Semibold", max(7, min(15, int(round(10 * s)))))   # yazı da pencereyle büyür
+        # başlık kartı pencereyle ölçeklenir: kutular arasındaki boşluğa (yerleşimde ~30 birim) sığsın
+        self.HEAD = int(max(14, min(24, round(25 * s))))
+        self.CHK = self.HEAD - 6
+        self.HEAD_FONT = ("Segoe UI Semibold", int(max(7, min(10, self.HEAD // 2 - 1))))
         if self.editable:
             self._draw_grid(s, ox, oy)
-        over, self._lab_boxes = [], []
+        over = []
         for idx, t in enumerate(scene):
             x, y, w, h = t["box4"]
             tag = f"t{idx}"
@@ -289,59 +292,110 @@ class SceneView:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
-        for tag, X, Y, Wpx, label, sel in over:
-            self._draw_label(X, Y, label, sel, lab_font, tag)
-            if self.editable or self.selectable:   # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
-                c0 = self._chk_rect(X, Y)
-                cv.create_rectangle(*c0, fill=ACC if sel else CARD2, outline=ACC_H if sel else LINE, tags=(tag,))
-                if sel:
-                    draw_tick(cv, c0[0], c0[1], c0[2] - c0[0], tags=(tag,))
-                if self.selectable:
-                    continue
-                g0 = self._gear_rect(X, Y, Wpx)
-                cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
-                cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
-                               font=("Segoe UI Symbol", 9), tags=(tag,))
+        for tag, X, Y, Wpx, label, sel in over:      # başlık kartı: onay kutusu, ad (…), ⚙ — kutunun genişliğinde
+            self._draw_head(X, Y, Wpx, label, sel, tag)
         if self.selectable:
             self._draw_groups(s, ox, oy)
         if self.editable:
             self._draw_groups(s, ox, oy)
             self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
-
-    def _draw_label(self, X, Y, label, sel, font, tag):
-        """Cihaz adı: başka kutuların ve LED'lerin önünde, okunsun diye zeminli; tuvalin üstünden taşarsa
-        kutunun içine iner (üst üste binme)."""
-        cv = self.canvas
-        y = Y - 4 if Y - 4 > 16 else Y + 4 + self.CHK + 16
-        tid = cv.create_text(X + 2, y, text=label, anchor="sw", fill=ACC_H if sel else MUTED, font=font,
-                             tags=(tag,))
         try:
+            cv.tag_raise("head")              # başlık kartları grup çizgilerinin önünde
+        except Exception:
+            pass
+
+    HEAD_FONT = ("Segoe UI Semibold", 9)
+
+    def _head_y(self, Y):
+        """Başlık kartının üst kenarı: kutunun hemen üstünde (tuvalden taşarsa kutunun içinde)."""
+        return Y - self.HEAD if Y - self.HEAD >= 2 else Y
+
+    def _fit_text(self, text, px):
+        """Yazıyı px genişliğe sığdırır; uzarsa sonu '…' ile kısalır."""
+        try:
+            from tkinter import font as tkfont
+            f = tkfont.Font(font=self.HEAD_FONT)
+            meas = f.measure
+        except Exception:
+            meas = lambda t: 6 * len(t)
+        if px <= 8:
+            return ""
+        if meas(text) <= px:
+            return text
+        while text and meas(text + "…") > px:
+            text = text[:-1]
+        return (text.rstrip() + "…") if text else ""
+
+    def _draw_head(self, X, Y, Wpx, label, sel, tag):
+        """Cihazın başlık kartı: kutuyla aynı genişlikte, içinde seçim kutucuğu, cihaz adı (sığmazsa …) ve
+        Yerleşim'de ⚙ (LED yerleşimi). Fare başlığın üstündeyken adın tamamı görünür."""
+        cv = self.canvas
+        hy = self._head_y(Y)
+        edit = self.editable or self.selectable
+        head_tag = tag + "_head"
+        fill = _mixhex(CARD2, ACC, 0.35) if sel else CARD2
+        cv.create_rectangle(X, hy, X + Wpx, hy + self.HEAD, fill=fill, outline=ACC if sel else LINE,
+                            width=2 if sel else 1, tags=(tag, head_tag, "head"))
+        left = X + 4
+        if edit:
+            c0 = self._chk_rect(X, Y)
+            cv.create_rectangle(*c0, fill=ACC if sel else CARD, outline=ACC_H if sel else LINE, tags=(tag, head_tag, "head"))
+            if sel:
+                draw_tick(cv, c0[0], c0[1], c0[2] - c0[0], tags=(tag, head_tag, "head"))
+            left = c0[2] + 5
+        right = X + Wpx - 4
+        if self.editable:
+            g0 = self._gear_rect(X, Y, Wpx)
+            cv.create_rectangle(*g0, fill=CARD, outline=LINE, tags=(tag, head_tag, "head"))
+            cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
+                           font=("Segoe UI Symbol", self.HEAD_FONT[1]), tags=(tag, head_tag, "head"))
+            right = g0[0] - 4
+        short = self._fit_text(label, right - left)
+        cv.create_text(left, hy + self.HEAD / 2, text=short, anchor="w", fill=TXT if sel else MUTED,
+                       font=self.HEAD_FONT, tags=(tag, head_tag, "head"))
+        if short != label:                       # kısaldıysa: üstüne gelince tam ad
+            try:
+                cv.tag_bind(head_tag, "<Enter>", lambda e, t=label, x=X, y=hy: self._show_tip(t, x, y))
+                cv.tag_bind(head_tag, "<Leave>", lambda e: self._hide_tip())
+            except Exception:
+                pass
+
+    def _show_tip(self, text, x, y):
+        cv = self.canvas
+        self._hide_tip()
+        try:
+            tid = cv.create_text(x + 4, y - 4, text=text, anchor="sw", fill=TXT, font=self.HEAD_FONT, tags=("tip",))
             bb = cv.bbox(tid)
-            placed = getattr(self, "_lab_boxes", None)
-            if bb and placed is not None:
-                # başka bir cihazın adıyla çakışıyorsa bir satır yukarı çık (en fazla 3 kez)
-                h = bb[3] - bb[1] + 2
-                for _ in range(3):
-                    if not any(bb[0] < q[2] + 4 and q[0] < bb[2] + 4 and bb[1] < q[3] and q[1] < bb[3]
-                               for q in placed) or bb[1] - h < 0:
-                        break
-                    cv.move(tid, 0, -h)
-                    bb = (bb[0], bb[1] - h, bb[2], bb[3] - h)
-                placed.append(bb)
+            if bb and bb[1] < 0:                  # tuvalin üstüne taşarsa başlığın altında
+                cv.move(tid, 0, self.HEAD + 8 + (bb[3] - bb[1]))
+                bb = cv.bbox(tid)
+            W = cv.winfo_width()
+            if bb and W > 1 and bb[2] > W - 2:
+                cv.move(tid, W - 2 - bb[2], 0)
+                bb = cv.bbox(tid)
             if bb:
-                bg = cv.create_rectangle(bb[0] - 3, bb[1] - 1, bb[2] + 3, bb[3] + 1,
-                                         fill=_mixhex(CANVAS_BG, "#000000", 0.25), outline="", tags=(tag,))
-                cv.tag_raise(tid, bg)
+                r = cv.create_rectangle(bb[0] - 6, bb[1] - 3, bb[2] + 6, bb[3] + 3, fill=CARD, outline=ACC,
+                                        tags=("tip",))
+                cv.tag_raise(tid, r)
+        except Exception:
+            pass
+
+    def _hide_tip(self):
+        try:
+            self.canvas.delete("tip")
         except Exception:
             pass
 
     CHK = 15
+    HEAD = CHK + 8                # başlık kartının yüksekliği (px)
 
     def _chk_rect(self, X, Y):
-        return (X + 4, Y + 4, X + 4 + self.CHK, Y + 4 + self.CHK)
+        hy = self._head_y(Y) + 3
+        return (X + 3, hy, X + 3 + self.CHK, hy + self.CHK)
 
     def _gear_rect(self, X, Y, Wpx):
-        return (X + Wpx - 4 - self.CHK, Y + 4, X + Wpx - 4, Y + 4 + self.CHK)
+        hy = self._head_y(Y) + 3
+        return (X + Wpx - 3 - self.CHK, hy, X + Wpx - 3, hy + self.CHK)
 
     def _draw_groups(self, s, ox, oy):
         """Grupları kesik çizgili çerçeveyle gösterir."""
@@ -352,7 +406,7 @@ class SceneView:
             if not boxes:
                 continue
             x0 = min(b[0] for b in boxes) - 10
-            y0 = min(b[1] for b in boxes) - 10
+            y0 = min(b[1] for b in boxes) - 6 - (getattr(self, "HEAD", 0) + 2) / s   # başlık kartı da içeride
             x1 = max(b[0] + b[2] for b in boxes) + 10
             y1 = max(b[1] + b[3] for b in boxes) + 10
             cv.create_rectangle(ox + x0 * s, oy + y0 * s, ox + x1 * s, oy + y1 * s, outline=PINK, dash=(5, 4),
@@ -388,7 +442,8 @@ class SceneView:
         sx, sy = (ex - ox) / s, (ey - oy) / s
         for idx in range(len(self.scene) - 1, -1, -1):
             x, y, w, h = self.scene[idx]["box4"]
-            if x - 8 <= sx <= x + w + 8 and y - 8 <= sy <= y + h + 8:
+            top = max(8, (self.HEAD + 2) / s)       # başlık kartı da kutuya dahil
+            if x - 8 <= sx <= x + w + 8 and y - top <= sy <= y + h + 8:
                 return idx
         return None
 

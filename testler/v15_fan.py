@@ -119,7 +119,7 @@ ok.append("fan ayarı: Sıralı / Ardışık ve ilk halka seçimi (sadece İç +
 assert wait_for(lambda: tgt("D_LED1")["circles"])
 app._show_page("layout"); run_after(1); sv=app.layout_view; sv.invalidate(); sv.draw(app.scene_ui, app.preview)
 s_,ox,oy=sv.geo; x,y,w,h=tgt("D_LED1")["box4"]
-sv._press(types.SimpleNamespace(x=ox+(x+w)*s_-4-7, y=oy+y*s_+4+7, state=0)); run_after(1)
+g0=sv._gear_rect(ox+x*s_, oy+y*s_, w*s_); sv._press(types.SimpleNamespace(x=(g0[0]+g0[2])/2, y=(g0[1]+g0[3])/2, state=0)); run_after(1)
 L=app._led_win; assert len(L["frac"])==60
 X,Y=L["to_canvas"](*L["frac"][5]); L["press"](types.SimpleNamespace(x=X,y=Y)); assert app.led_probe==(zid,5)
 L["motion"](types.SimpleNamespace(x=X+15,y=Y+5)); L["release"](types.SimpleNamespace(x=X+15,y=Y+5))

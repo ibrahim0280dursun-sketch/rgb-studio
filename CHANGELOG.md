@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.3
+- Önizleme ve Yerleşim tuvalinde her cihazın üstünde küçük bir başlık kartı: seçim kutucuğu, cihaz adı ve (Yerleşim'de) ⚙ LED yerleşimi düğmesi bir arada. Ad kutudan uzunsa … ile kısalır, fare başlığın üstüne gelince tamamı görünür. Başlık pencere boyuna göre ölçeklenir, grup çerçevesi başlığı da içine alır
+
 ## 12.2
 - Onay kutularında yeni, çizilmiş tik işareti (her boyutta keskin)
 - Bütün düğmelerde dış çerçeve (Tümünü seç / Hiçbiri gibi küçük düğmeler dahil); temalarda "Kullanılıyor" ile "Uygula" aynı boyda
