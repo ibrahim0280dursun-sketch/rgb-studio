@@ -19,6 +19,12 @@ BUILTIN_THEMES = {   # alfabetik
     "Mor": {"bg": "#0d0817", "card": "#170f26", "surface": "#21163a", "line": "#33245a",
             "accent": "#8b5cf6", "text": "#f1ebff", "danger": "#d7434f", "success": "#2fa36b"},
 }
+# Düğme davranışı (temayla birlikte saklanır, tema düzenleyiciden ayarlanır): (anahtar, ad, en az, en çok, varsayılan)
+THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
+              ("hover", "Üzerine gelince açılma (%)", 0, 60, 18),
+              ("press", "Tıklayınca koyulaşma (%)", 0, 60, 22),
+              ("outline", "Düğme çerçevesi (px)", 0, 6, 3))
+ANIM_MS, HOVER_PCT, PRESS_PCT, OUTLINE_PX = 140, 18, 22, 3
 BG = CARD = CARD2 = LINE = ACC = ACC_H = DANGER = SUCCESS = PINK = GREEN = TXT = MUTED = CANVAS_BG = GRID1 = GRID2 = GRID3 = ""
 IS_LIGHT = False
 
@@ -38,14 +44,60 @@ def luminance(h):
 
 
 def theme_full(colors):
-    """Eksik renkleri (ör. eski kullanıcı temalarında 'danger' / 'success') Mor temadan tamamlar."""
-    return {k: (colors or {}).get(k) or BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+    """Eksik renkleri (ör. eski kullanıcı temalarında 'danger' / 'success') Mor temadan, eksik düğme ayarlarını
+    varsayılanlardan tamamlar."""
+    out = {k: (colors or {}).get(k) or BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+    for k, _, lo, hi, d in THEME_OPTS:
+        try:
+            out[k] = int(max(lo, min(hi, float((colors or {}).get(k, d)))))
+        except (TypeError, ValueError):
+            out[k] = d
+    return out
+
+
+THEME_CODE_PREFIX = "RGBSTUDIO-TEMA:"
+
+
+def theme_to_code(name, colors):
+    """Temayı paylaşılabilir tek satırlık koda çevirir (dosyaya da aynı JSON yazılır)."""
+    import base64
+    import json
+    data = json.dumps({"rgb_studio_tema": 1, "name": str(name), "colors": theme_full(colors)},
+                      ensure_ascii=False, separators=(",", ":"))
+    return THEME_CODE_PREFIX + base64.urlsafe_b64encode(data.encode("utf-8")).decode("ascii")
+
+
+def theme_from_text(text):
+    """Paylaşım kodundan ya da tema dosyasının JSON'undan (ad, renkler) döndürür; geçersizse ValueError."""
+    import base64
+    import json
+    import re
+    t = str(text or "").strip()
+    try:
+        if t.startswith(THEME_CODE_PREFIX):
+            raw = t[len(THEME_CODE_PREFIX):].strip()
+            t = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8")
+        d = json.loads(t)
+    except Exception:
+        raise ValueError("Bu bir RGB Studio teması değil.")
+    cols = d.get("colors") if isinstance(d, dict) else None
+    if not isinstance(cols, dict):
+        raise ValueError("Bu bir RGB Studio teması değil.")
+    for k, _ in THEME_KEYS:
+        if k in cols and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(cols[k])):
+            raise ValueError(f"Temadaki '{k}' rengi geçersiz.")
+    if not any(k in cols for k, _ in THEME_KEYS):
+        raise ValueError("Temada hiç renk yok.")
+    name = str(d.get("name") or "Paylaşılan tema").strip()[:40] or "Paylaşılan tema"
+    return name, theme_full(cols)
 
 
 def apply_theme(colors):
     """Temanın 8 rengini bütün arayüz renklerine çevirir (çağrıldıktan sonra arayüz yeniden kurulur)."""
     global BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, BG_RGB, IS_LIGHT, GRID1, GRID2, GRID3
+    global ANIM_MS, HOVER_PCT, PRESS_PCT, OUTLINE_PX
     c = theme_full(colors)
+    ANIM_MS, HOVER_PCT, PRESS_PCT, OUTLINE_PX = c["anim_ms"], c["hover"], c["press"], c["outline"]
     IS_LIGHT = luminance(c["bg"]) > 0.55
     BG, CARD, CARD2, LINE, ACC, TXT = c["bg"], c["card"], c["surface"], c["line"], c["accent"], c["text"]
     DANGER, SUCCESS = c["danger"], c["success"]      # sil / vazgeç / gizle ve kaydet / onayla düğmeleri
@@ -63,7 +115,7 @@ def apply_theme(colors):
 
 
 _TEMA_ADLARI = ("BG", "CARD", "CARD2", "LINE", "ACC", "ACC_H", "DANGER", "SUCCESS", "PINK", "GREEN", "TXT", "MUTED", "CANVAS_BG",
-                "GRID1", "GRID2", "GRID3", "BG_RGB", "IS_LIGHT")
+                "GRID1", "GRID2", "GRID3", "BG_RGB", "IS_LIGHT", "ANIM_MS", "HOVER_PCT", "PRESS_PCT", "OUTLINE_PX")
 
 
 def _temayi_yay():

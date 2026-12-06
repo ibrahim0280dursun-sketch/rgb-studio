@@ -13,13 +13,13 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import to_hex
+from . import tema as _tema
 from .tema import _mixhex, ACC, ACC_H, BG, CARD, CARD2, DANGER, SUCCESS, FONT, FONT_B, FONT_S, LINE, MUTED, TXT
 
 
 # Düğme boyutları (yatay, dikey iç boşluk). Bütün sayfalar bunları kullanır; tek tek padx/pady verilmez.
 BUTTON_SIZES = {"normal": (14, 6), "small": (10, 4), "menu": (18, 10)}
 SLIDER_LENGTH = 240          # bütün kaydırıcıların uzunluğu
-BUTTON_OUTLINE = 3           # bütün düğmelerin dış çizgisi (px)
 
 
 def _button_fg(bg, muted=False):
@@ -30,41 +30,116 @@ def _button_fg(bg, muted=False):
 
 
 def _button_hover(bg):
-    """Üzerine gelince bir ton açık: vurgu → vurgu açığı, kart → kart2 → çizgi → vurguya doğru."""
+    """Üzerine gelince bir ton açık (temanın 'hover' yüzdesi kadar)."""
+    k = _tema.HOVER_PCT / 100
     if bg == ACC:
-        return ACC_H
+        return _mixhex(ACC, ACC_H, min(1.0, k / 0.18)) if k else ACC
     if bg in (DANGER, SUCCESS):
-        return _mixhex(bg, "#ffffff", 0.18)
+        return _mixhex(bg, "#ffffff", k)
     if bg == LINE:
-        return _mixhex(LINE, ACC, 0.35)
-    return CARD2 if bg == CARD else LINE
+        return _mixhex(LINE, ACC, min(1.0, k * 2))
+    if bg == CARD:
+        return _mixhex(CARD, CARD2, min(1.0, k / 0.18))
+    if bg == CARD2:
+        return _mixhex(CARD2, LINE, min(1.0, k / 0.18))
+    return _mixhex(bg, "#ffffff", k)
 
 
-def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=None, fg=None, **kw):
-    """Uygulamanın tek düğmesi. bg verilmezse vurgu renginde ana düğme; bg=CARD2 ikincil düğme;
-    bg=DANGER sil / vazgeç / gizle / kapat, bg=SUCCESS kaydet / onayla / uygula.
-    Yazı ve üzerine gelince rengi zeminden çıkar (fg / hover yalnızca tema önizlemesi gibi özel yerler için)."""
-    bg = bg or ACC
-    padx, pady = BUTTON_SIZES[size]
-    ol = _button_outline(bg)
-    opts = {"padx": padx, "pady": pady, "highlightthickness": 0 if size == "menu" else BUTTON_OUTLINE,
-            "highlightbackground": ol,
-            "highlightcolor": ol}
-    opts.update(kw)
-    b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg or _button_fg(bg, muted),
-                  activebackground=hover or _button_hover(bg), activeforeground=fg or _button_fg(bg, muted),
-                  relief="flat", bd=0, font=FONT_B, cursor="hand2", **opts)
-    b.base_bg, b.hover_bg, b.fixed_fg, b.muted = bg, hover, fg, muted
-    b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg or _button_hover(b.base_bg)))
-    b.bind("<Leave>", lambda e: b.configure(bg=b.base_bg))
-    return b
+def _button_press(bg):
+    """Tıklanınca kısa bir an koyulaşır (temanın 'press' yüzdesi)."""
+    return _mixhex(bg, "#000000", _tema.PRESS_PCT / 100)
 
 
 def _button_outline(bg):
-    """Düğmenin 3 px dış çizgisi: zeminden bir ton açık, böylece düğme olduğu her zeminde belli olur."""
+    """Düğmenin dış çizgisi: zeminden belirgin biçimde açık; düğmenin sınırı her zeminde görünür."""
     if bg in (ACC, DANGER, SUCCESS):
-        return _mixhex(bg, "#ffffff", 0.28)
-    return _mixhex(bg, ACC, 0.45)
+        return _mixhex(bg, "#ffffff", 0.35)
+    return _mixhex(bg, ACC_H, 0.55)
+
+
+def fade_bg(w, target, ms=None, attr="bg"):
+    """Rengi yumuşak geçişle değiştirir (temanın animasyon süresi; 0 ise hemen)."""
+    ms = _tema.ANIM_MS if ms is None else ms
+    job = getattr(w, "_fade_job", None)
+    if job:
+        try:
+            w.after_cancel(job)
+        except Exception:
+            pass
+    w._fade_job = None
+    try:
+        start = str(w.cget(attr))
+    except Exception:
+        start = ""
+    if ms <= 0 or len(start) != 7 or not start.startswith("#") or not str(target).startswith("#"):
+        w.configure(**{attr: target})
+        return
+    steps = max(2, int(ms // 16))
+
+    def step(i):
+        try:
+            if not w.winfo_exists():
+                return
+            w.configure(**{attr: target if i >= steps else _mixhex(start, target, i / steps)})
+            w._fade_job = w.after(16, lambda: step(i + 1)) if i < steps else None
+        except Exception:
+            pass
+    step(1)
+
+
+class _BoxButton(tk.Button if tk else object):
+    """Dış çerçevesi ayrı bir kutu (Frame) olan düğme: Windows'ta tk.Button'ın kendi çerçevesi (highlight)
+    görünmüyor, bu yüzden düğme çerçeve renginde bir kutunun içinde durur. pack / grid / place kutuya gider."""
+
+    def destroy(self):
+        box = self.__dict__.pop("_box", None)
+        super().destroy()
+        try:
+            if box is not None and box.winfo_exists():
+                box.destroy()
+        except Exception:
+            pass
+
+
+def _to_box(name):
+    def f(self, *a, **k):
+        box = self.__dict__.get("_box")
+        if box is not None:
+            return getattr(box, name)(*a, **k)
+        return getattr(tk.Button, name)(self, *a, **k)
+    return f
+
+
+if tk:
+    for _n in ("pack", "grid", "place", "pack_forget", "grid_forget", "place_forget", "grid_remove", "pack_configure",
+               "grid_configure", "place_configure", "lift", "tkraise", "lower"):
+        setattr(_BoxButton, _n, _to_box(_n))
+
+
+def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=None, fg=None, outline=None, **kw):
+    """Uygulamanın tek düğmesi. bg verilmezse vurgu renginde ana düğme; bg=CARD2 ikincil düğme;
+    bg=DANGER sil / vazgeç / gizle / kapat, bg=SUCCESS kaydet / onayla / uygula.
+    Yazı ve üzerine gelince rengi zeminden çıkar (fg / hover / outline yalnızca tema önizlemesi gibi özel yerler için).
+    Çerçeve kalınlığı ve üzerine gelme / tıklama animasyonu temadan gelir (tema.OUTLINE_PX, ANIM_MS, HOVER_PCT,
+    PRESS_PCT). Dönen düğmenin pack / grid / place çağrıları çerçeve kutusuna uygulanır."""
+    bg = bg or ACC
+    padx, pady = BUTTON_SIZES[size]
+    px = 0 if size == "menu" else _tema.OUTLINE_PX
+    box = tk.Frame(parent, bg=outline or _button_outline(bg), padx=px, pady=px)
+    opts = {"padx": padx, "pady": pady}
+    opts.update({k: v for k, v in kw.items() if k not in ("highlightthickness", "highlightbackground", "highlightcolor")})
+    fgc = fg or _button_fg(bg, muted)
+    b = _BoxButton(box, text=text, command=cmd, bg=bg, fg=fgc, activebackground=_button_press(bg),
+                   activeforeground=fgc, relief="flat", bd=0, font=FONT_B, cursor="hand2", highlightthickness=0,
+                   **opts)
+    tk.Button.pack(b, fill="both", expand=True)
+    b.__dict__["_box"] = box
+    b.base_bg, b.hover_bg, b.fixed_fg, b.muted, b.fixed_outline = bg, hover, fg, muted, outline
+    b.bind("<Enter>", lambda e: fade_bg(b, b.hover_bg or _button_hover(b.base_bg)))
+    b.bind("<Leave>", lambda e: fade_bg(b, b.base_bg))
+    b.bind("<ButtonPress-1>", lambda e: fade_bg(b, _button_press(b.base_bg), ms=0), add="+")
+    b.bind("<ButtonRelease-1>", lambda e: fade_bg(b, b.hover_bg or _button_hover(b.base_bg)), add="+")
+    return b
 
 
 def text_width_chars(texts, font=None):
@@ -81,9 +156,11 @@ def set_button_bg(b, bg):
     """Seçili / seçili değil gibi durum değişince düğmenin zeminini ve ona uyan yazı rengini birlikte değiştirir."""
     b.base_bg = bg
     fg = getattr(b, "fixed_fg", None) or _button_fg(bg, getattr(b, "muted", False))
-    ol = _button_outline(bg)
-    b.configure(bg=bg, fg=fg, activebackground=_button_hover(bg), activeforeground=fg, highlightbackground=ol,
-                highlightcolor=ol)
+    b.configure(fg=fg, activebackground=_button_press(bg), activeforeground=fg)
+    fade_bg(b, bg)                                    # seçili / seçili değil geçişi de yumuşak
+    box = b.__dict__.get("_box")
+    if box is not None and not getattr(b, "fixed_outline", None):
+        fade_bg(box, _button_outline(bg))
 
 
 class ModernScale(tk.Canvas if tk else object):
@@ -141,10 +218,12 @@ class ModernScale(tk.Canvas if tk else object):
         a, b = self._span(w)
         x = a + (b - a) * self._frac()
         on_col = ACC if self.enabled else LINE
+        # ray; dolu kısım tutamağın sağ kenarına kadar gider, tutamak dolu kısmın İÇİNDE durur
+        # (en büyük değerde de rayın sonunu geçmez: rayla tek parça görünür)
         self.create_rectangle(p, y - th, w - p, y + th, fill=CARD2, outline=LINE)
-        self.create_rectangle(p + 1, y - th + 1, x, y + th - 1, fill=on_col, outline="")
-        self.create_rectangle(x - hw, y - th + 2, x + hw, y + th - 2, fill="#ffffff" if self.enabled else MUTED,
-                              outline=_mixhex(on_col, "#000000", 0.3), width=1)
+        self.create_rectangle(p + 1, y - th + 1, x + hw + 1, y + th - 1, fill=on_col, outline="")
+        self.create_rectangle(x - hw + 1, y - th + 3, x + hw - 1, y + th - 3, fill="#ffffff" if self.enabled else MUTED,
+                              outline="")
 
     def _drag(self, e):
         if not self.enabled:
@@ -174,6 +253,14 @@ def _line_height(font, default=20):
         return default
 
 
+def draw_tick(cv, x, y, size, color="#ffffff", tags=()):
+    """Çizgiyle onay işareti (yazı tipindeki ✓ yerine): her boyda keskin, yuvarlak uçlu, kalın."""
+    pts = [(0.24, 0.53), (0.43, 0.71), (0.77, 0.31)]
+    w = max(2.0, size * 0.13)
+    return cv.create_line(*[c for px, py in pts for c in (x + px * size, y + py * size)], fill=color, width=w,
+                          capstyle="round", joinstyle="round", tags=tags)
+
+
 class TickCheck(tk.Frame if tk else object):
     """Onay kutusu: kare, yanındaki yazının yüksekliğinde (üstü ve altı yazıyla hizalı).
     İşaretliyken vurgu renginde kare içinde beyaz ✓. İki satırlık yazının yanında set_size(yükseklik) ile büyütülür."""
@@ -185,8 +272,10 @@ class TickCheck(tk.Frame if tk else object):
         self.holder = tk.Frame(self, bg=bg, width=20, height=20)
         self.holder.pack_propagate(False)
         self.holder.pack(side="left")
-        self.box = tk.Label(self.holder, text="", font=("Segoe UI Semibold", 10), bd=0, cursor="hand2")
+        self.box = tk.Canvas(self.holder, bd=0, highlightthickness=0, cursor="hand2", bg=LINE)
         self.box.pack(fill="both", expand=True)
+        self.box.bind("<Configure>", lambda e: self.paint())
+        self.px, self.on = 20, False
         widgets = [self, self.holder, self.box]
         if text:
             lbl = tk.Label(self, text=text, bg=bg, fg=TXT, font=FONT, cursor="hand2", anchor="w", justify="left",
@@ -200,17 +289,23 @@ class TickCheck(tk.Frame if tk else object):
 
     def set_size(self, px):
         """Kareyi px × px yapar; ✓ işareti karenin boyuna göre büyür."""
-        px = max(14, int(px))
-        self.holder.configure(width=px, height=px)
-        self.box.configure(font=("Segoe UI Semibold", -max(9, int(px * 0.62))))
+        self.px = max(14, int(px))
+        self.holder.configure(width=self.px, height=self.px)
+        self.paint()
 
-    def paint(self):
-        on = bool(self.var.get())
-        self.box.configure(text="✓" if on else "", bg=ACC if on else LINE, fg="#ffffff")
+    def paint(self, anim=False):
+        self.on = on = bool(self.var.get())
+        if anim:
+            fade_bg(self.box, ACC if on else LINE)       # açma / kapama: renk yumuşak geçer
+        else:
+            self.box.configure(bg=ACC if on else LINE)
+        self.box.delete("all")
+        if on:
+            draw_tick(self.box, 0, 0, self.px)
 
     def _click(self, e=None):
         self.var.set(not bool(self.var.get()))
-        self.paint()
+        self.paint(anim=True)
         if self.cmd:
             self.cmd()
 
@@ -375,6 +470,62 @@ def auto_wrap(label, container, margin=20):
         pass
 
 
+def modal(win):
+    """Pencereyi kalıcı (modal) yapar, öne getirir. Kapanınca yakalamayı (grab) açıldığı andaki pencereye geri
+    verir: iç içe pencerelerde (mod düzenleyici → renk seçici) alttaki pencere kilitsiz kalmaz."""
+    try:
+        prev = win.grab_current()
+    except Exception:
+        prev = None
+    for f in ("lift", "focus_set"):
+        try:
+            getattr(win, f)()
+        except Exception:
+            pass
+    win.grab_set()
+
+    def restore(e=None):
+        if e is not None and getattr(e, "widget", win) is not win:
+            return
+        try:
+            if prev is not None and prev is not win and prev.winfo_exists():
+                prev.grab_set()
+        except Exception:
+            pass
+
+    try:
+        win.bind("<Destroy>", restore, add="+")
+    except Exception:
+        pass
+    return win
+
+
+def popup_menu(root, items, x, y):
+    """Sağ tuş menüsü. items: (yazı, komut) | (yazı, [alt öğeler]) | None (ayraç). Komut None ise soluk.
+    Menü temanın renklerini kullanır; tk.Menu yoksa (testler) yalnızca öğeleri döndürür."""
+    if not tk or not hasattr(tk, "Menu"):
+        return items
+
+    def build(parent, its):
+        m = tk.Menu(parent, tearoff=0, bg=CARD, fg=TXT, activebackground=ACC, activeforeground="#ffffff",
+                    disabledforeground=MUTED, font=FONT, bd=1, relief="flat")
+        for it in its:
+            if it is None:
+                m.add_separator()
+            elif isinstance(it[1], (list, tuple)):
+                m.add_cascade(label=it[0], menu=build(m, it[1]))
+            else:
+                m.add_command(label=it[0], command=it[1], state="normal" if it[1] else "disabled")
+        return m
+
+    menu = build(root, items)
+    try:
+        menu.tk_popup(x, y)
+    finally:
+        menu.grab_release()
+    return items
+
+
 def panel_head_bg():
     """Panel başlığı şeridinin rengi: kart rengine biraz vurgu karışmış hâli (her temada görünür)."""
     return _mixhex(CARD, ACC, 0.22)
@@ -466,7 +617,7 @@ class ColorPicker:
         self._base = None
         self._resize_job = None
         win.bind("<Configure>", self._on_win_configure)
-        win.grab_set()
+        modal(win)
 
     def _make_images(self):
         S = self.SV
@@ -606,7 +757,7 @@ def ask_text(root, title, prompt, initial=""):
     btns.pack(fill="x")
     flat_button(btns, "Kaydet", ok, bg=SUCCESS).pack(side="right")
     flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
-    win.grab_set()
+    modal(win)
     root.wait_window(win)
     return res["v"]
 
@@ -642,7 +793,7 @@ class PaletteEditor(tk.Frame if tk else object):
         tile = tk.Frame(parent, bg=CARD2, padx=6, pady=6, highlightthickness=2, highlightbackground=CARD2)
         try:
             import tkinter.font as tkfont
-            w = tkfont.Font(font=FONT_B).measure(text) + 2 * BUTTON_SIZES["normal"][0] + 2 * BUTTON_OUTLINE
+            w = tkfont.Font(font=FONT_B).measure(text) + 2 * BUTTON_SIZES["normal"][0] + 2 * _tema.OUTLINE_PX
         except Exception:
             w = 8 * len(text) + 40
         hold = tk.Frame(tile, bg=CARD2, width=w, height=self.SQ)

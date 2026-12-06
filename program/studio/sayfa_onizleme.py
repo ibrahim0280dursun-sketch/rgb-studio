@@ -17,7 +17,7 @@ from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
 from .tema import BG, DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, LINE, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
-from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, ScrollFrame,\
+from .parcaciklar import ask_text, auto_wrap, modal, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, ScrollFrame,\
     set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
@@ -25,18 +25,18 @@ from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 class OnizlemeSayfasi:
     # ================= Önizleme sayfası =================
     def _build_preview_page(self, pg):
-        # Yerleşim sayfasıyla aynı düzen: solda önizleme, sağda sekmeli panel
-        pg.columnconfigure(0, weight=1)
+        # Yerleşim sayfasıyla aynı düzen: solda sekmeli panel, sağda önizleme
+        pg.columnconfigure(1, weight=1)
         pg.rowconfigure(0, weight=1)
         pc, pi = make_card(pg, "Önizleme")
-        pc.grid(row=0, column=0, sticky="nsew")
+        pc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
         self.preview_view = SceneView(self, pi, selectable=True)
         self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
         self.hint.pack(fill="x", pady=(8, 0))
         auto_wrap(self.hint, pi)
 
         side = tk.Frame(pg, bg=BG, width=360)
-        side.grid(row=0, column=1, sticky="ns", padx=(16, 0))
+        side.grid(row=0, column=0, sticky="ns")
         side.grid_propagate(False)
         side.columnconfigure(0, weight=1)
         side.rowconfigure(1, weight=1)
@@ -234,7 +234,7 @@ class OnizlemeSayfasi:
             set_button_bg(b, (DANGER if b is self.del_btn else CARD2) if mine else CARD)
             if not mine:
                 b.configure(fg=MUTED)
-        self.fav_btn.master.schedule()
+        self.fav_btn.master.master.schedule()   # düğme → çerçeve kutusu → FlowFrame
 
     def _on_effect(self):
         sel = self.listbox.curselection()
@@ -336,9 +336,16 @@ class OnizlemeSayfasi:
 
     def _mode_editor(self, m, base, name, data):
         """Modun KENDİ ayarları: Ayarlar sayfasındaki değerlerden bağımsızdır."""
+        old = getattr(self, "_mode_win", None)
+        try:
+            if old is not None and old.winfo_exists():   # aynı anda tek düzenleyici: eskisi kapanır
+                old.destroy()
+        except Exception:
+            pass
         cls = {e.name: e for e in ALL_EFFECTS}.get(base)
         music = bool(getattr(cls, "needs_audio", False))
         win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        self._mode_win = win
         win.title("Modu düzenle" if m else "Yeni mod")
         win.transient(self.root)
         win.minsize(520, 0)
@@ -424,17 +431,23 @@ class OnizlemeSayfasi:
             if music:
                 out.update({"focus": focus["v"], "sens": round(vars_["sens"].get() / 100, 2),
                             "thr": THR_STEPS[len(THR_STEPS) - int(vars_["thr"].get())]})
+            try:
+                win.grab_release()
+            except Exception:
+                pass
             win.destroy()
+            self._mode_win = None
+            # pencere tamamen kapandıktan sonra uygula (yakalama ve odak ana pencereye dönsün)
             if m:
-                self._update_custom_mode(m["id"], nm, out)
+                self.root.after(1, lambda: self._update_custom_mode(m["id"], nm, out))
             else:
-                self._add_custom_mode(nm, base, out)
+                self.root.after(1, lambda: self._add_custom_mode(nm, base, out))
 
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
         flat_button(btns, "Kaydet", save, bg=SUCCESS).pack(side="right")
         flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
-        win.grab_set()
+        modal(win)
         return win
 
     def _add_custom_mode(self, name, base, data=None):
@@ -535,6 +548,26 @@ class OnizlemeSayfasi:
             self.preview_multi |= ids
         self._pv_refresh()
 
+    def _pv_menu_items(self):
+        """Önizleme tuvalinde sağ tuş menüsü: seçililere mod ata, grupla / grubu çöz, genel moda döndür."""
+        sel = sorted(self.preview_multi)
+        n = len(sel)
+        has = (lambda f: f) if sel else (lambda f: None)
+        grouped = any(self._pv_group_of(z) for z in sel)
+        modes = [(t.strip(), [(self._mode_name(k), lambda k=k: self._apply_mode(k)) for k in keys])
+                 for t, keys in self._mode_sections()]
+        return [
+            (f"{n} cihaz seçili" if sel else "Cihaz seçili değil (bütün cihazlar)", None),
+            None,
+            ("Mod ata", modes),
+            ("⟲  Genel moda dönsün", has(self._pv_reset_selected)),
+            None,
+            ("▣  Grup bağla", self._pv_group if n >= 2 else None),
+            ("Grubu çöz", self._pv_ungroup if grouped else None),
+            None,
+            ("Seçimi temizle", has(lambda: self._pv_select(set()))),
+        ]
+
     def _pv_reset_selected(self):
         for z in self.preview_multi:
             self.zone_modes.pop(z, None)
@@ -619,10 +652,10 @@ class OnizlemeSayfasi:
         n = len(self.preview_multi)
         if n:
             txt = (f"{n} cihaz seçili. Modlar sekmesinde bir moda tıklarsan yalnızca seçili cihazlara uygulanır "
-                   f"(genel modu seçmek onları genel moda döndürür).")
+                   f"(genel modu seçmek onları genel moda döndürür). Sağ tıklayınca hızlı menü açılır.")
         else:
             txt = ("Önizlemede cihazların sol üstündeki kutucuğa tıkla, fareyle alan çiz ya da Ctrl+A ile hepsini "
-                   "seç. Seçili cihaz yokken Modlar listesi bütün cihazların genel modunu değiştirir.")
+                   "seç (sağ tuşu basılı tutup alan çizince hızlı menü açılır). Seçili cihaz yokken Modlar listesi bütün cihazların genel modunu değiştirir.")
         own = len(self.zone_modes)
         if own:
             txt += f"\nKendi modu olan cihaz: {own}."

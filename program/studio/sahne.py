@@ -1,6 +1,6 @@
 """Kaydırıcı yardımcıları (hız, yoğunluk) ve SceneView: Önizleme ve Yerleşim tuvalini çizer, sürüklemeyi yönetir.
 
-Bağlı olduğu modüller: ayarlar, tema, yerlesim
+Bağlı olduğu modüller: ayarlar, tema, parcaciklar, yerlesim
 """
 
 import math
@@ -12,6 +12,7 @@ except ImportError:  # sadece efekt testleri için
 
 from .ayarlar import to_hex
 from .tema import _mixhex, ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT_S, GRID1, GRID2, GRID3, LINE, MUTED, PINK, TXT
+from .parcaciklar import draw_tick, popup_menu
 from .yerlesim import SCENE_H, SCENE_W
 
 
@@ -120,6 +121,9 @@ class SceneView:
         if self.selectable or editable:
             self.canvas.bind("<B1-Motion>", self._motion)
             self.canvas.bind("<ButtonRelease-1>", self._release)
+            self.canvas.bind("<ButtonPress-3>", self._press3)       # sağ tuş: alan seç, bırakınca hızlı menü
+            self.canvas.bind("<B3-Motion>", self._motion3)
+            self.canvas.bind("<ButtonRelease-3>", self._release3)
             for seq in ("<Control-a>", "<Control-A>"):
                 self.canvas.bind(seq, self._select_all)
             self.canvas.bind("<Enter>", self._grab_focus, add="+")
@@ -175,6 +179,35 @@ class SceneView:
         ids = self._band_ids(b[0], b[1], e.x, e.y)
         self._apply_sel((b[4] | ids) if b[3] else ids)
 
+    # ---- sağ tuş: basılı tutup alan seç, bırakınca seçililer için hızlı menü ----
+    def _press3(self, e):
+        self.canvas.focus_set()
+        self.drag = None
+        self._start_band(e, bool(getattr(e, "state", 0) & 0x0004))
+
+    def _motion3(self, e):
+        if self.band:
+            self._band_motion(e)
+
+    def _release3(self, e):
+        b = self.band
+        if b is not None and b[2] is not None:          # alan seçti
+            self._band_release(e)
+        else:                                           # tek tıklama: tıklanan kutu seçili değilse onu seç
+            self.band = None
+            idx = self._hit(e.x, e.y)
+            if idx is not None:
+                zid = self.scene[idx]["id"]
+                if zid not in self._selset():
+                    if self.selectable:
+                        g = self.app._pv_group_of(zid)
+                        self._apply_sel(set(g["members"]) if g else {zid})
+                    else:
+                        self._apply_sel({zid})
+        items = self.app._pv_menu_items() if self.selectable else self.app._layout_menu_items()
+        self.last_menu = items
+        popup_menu(self.canvas, items, getattr(e, "x_root", 0), getattr(e, "y_root", 0))
+
     def invalidate(self):
         self.key = None
 
@@ -229,6 +262,7 @@ class SceneView:
         lab_font = ("Segoe UI Semibold", max(7, min(15, int(round(10 * s)))))   # yazı da pencereyle büyür
         if self.editable:
             self._draw_grid(s, ox, oy)
+        over, self._lab_boxes = [], []
         for idx, t in enumerate(scene):
             x, y, w, h = t["box4"]
             tag = f"t{idx}"
@@ -242,8 +276,7 @@ class SceneView:
                 mk = (getattr(self.app, "zone_modes", None) or {}).get(t["id"])
                 if mk:
                     label += "  ·  " + self.app._mode_name(mk)
-            cv.create_text(X + 2, Y - 4, text=label, anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
-                           tags=(tag,))
+            over.append((tag, X, Y, w * s, label, sel))     # yazı ve kutucuklar en sonda, her şeyin önünde
             for cx, cy, R in t.get("circles") or []:          # ARGB fan halkası çerçeveleri
                 CX, CY = ox + cx * s, oy + cy * s
                 cv.create_oval(CX - R * s * 1.12, CY - R * s * 1.12, CX + R * s * 1.12, CY + R * s * 1.12,
@@ -256,15 +289,16 @@ class SceneView:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
+        for tag, X, Y, Wpx, label, sel in over:
+            self._draw_label(X, Y, label, sel, lab_font, tag)
             if self.editable or self.selectable:   # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
                 c0 = self._chk_rect(X, Y)
                 cv.create_rectangle(*c0, fill=ACC if sel else CARD2, outline=ACC_H if sel else LINE, tags=(tag,))
                 if sel:
-                    cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
-                                   font=("Segoe UI Semibold", 9), tags=(tag,))
+                    draw_tick(cv, c0[0], c0[1], c0[2] - c0[0], tags=(tag,))
                 if self.selectable:
                     continue
-                g0 = self._gear_rect(X, Y, w * s)
+                g0 = self._gear_rect(X, Y, Wpx)
                 cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
                 cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
                                font=("Segoe UI Symbol", 9), tags=(tag,))
@@ -273,6 +307,33 @@ class SceneView:
         if self.editable:
             self._draw_groups(s, ox, oy)
             self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
+
+    def _draw_label(self, X, Y, label, sel, font, tag):
+        """Cihaz adı: başka kutuların ve LED'lerin önünde, okunsun diye zeminli; tuvalin üstünden taşarsa
+        kutunun içine iner (üst üste binme)."""
+        cv = self.canvas
+        y = Y - 4 if Y - 4 > 16 else Y + 4 + self.CHK + 16
+        tid = cv.create_text(X + 2, y, text=label, anchor="sw", fill=ACC_H if sel else MUTED, font=font,
+                             tags=(tag,))
+        try:
+            bb = cv.bbox(tid)
+            placed = getattr(self, "_lab_boxes", None)
+            if bb and placed is not None:
+                # başka bir cihazın adıyla çakışıyorsa bir satır yukarı çık (en fazla 3 kez)
+                h = bb[3] - bb[1] + 2
+                for _ in range(3):
+                    if not any(bb[0] < q[2] + 4 and q[0] < bb[2] + 4 and bb[1] < q[3] and q[1] < bb[3]
+                               for q in placed) or bb[1] - h < 0:
+                        break
+                    cv.move(tid, 0, -h)
+                    bb = (bb[0], bb[1] - h, bb[2], bb[3] - h)
+                placed.append(bb)
+            if bb:
+                bg = cv.create_rectangle(bb[0] - 3, bb[1] - 1, bb[2] + 3, bb[3] + 1,
+                                         fill=_mixhex(CANVAS_BG, "#000000", 0.25), outline="", tags=(tag,))
+                cv.tag_raise(tid, bg)
+        except Exception:
+            pass
 
     CHK = 15
 
