@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.8
+- Önizleme tuvali Yerleşim'le aynı görünüyor: ızgaralı arka plan ve dolu cihaz kutuları
+- Kutularda LED noktaları kutunun çizgisine ve üstteki başlığa taşmıyor (kenardaki LED'ler çizimde içeri alınıyor)
+- LED yerleşimi penceresinde arka plan ızgarası eşit: kare hücreler, kenarlarda yarım hücre yok, belirgin çizgiler merkezden sayılıyor
+- Renk seçici: fare karenin dışına çıkınca seçim kenarda kalıyor; HEX kutusu yalnızca elle değiştirilince uygulanıyor, gri / siyahta ton kaybolmuyor (seçim artık "saçmalamıyor")
+- Eski dagitim klasörü (v11.11 zip'i) kaldırıldı; sürümler GitHub Releases'ta
+
 ## 12.7
 - Kaldırma sonrası dosyalar kalıyordu: program klasörü kaldırma penceresi kapanana kadar kullanımda olduğu için silinemiyordu; artık pencere kapanınca 60 sn boyunca tekrar deneniyor. Program GitHub'dan indirilen klasörden (rgb-studio-main gibi) çalışıyorsa o klasörün tamamı siliniyor
 

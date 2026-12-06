@@ -812,6 +812,7 @@ class ColorPicker:
         if self._drawn_h != self.h:
             self._render_sv()
         x, y = self.s * (S - 1), (1 - self.v) * (S - 1)
+        x, y = min(max(x, 7), S - 8), min(max(y, 7), S - 8)        # halka hep karenin içinde görünsün
         self.sv.coords(self._sv_mark, x - 6, y - 6, x + 6, y + 6)
         hy = self.h * (S - 1)
         self.hue.coords(self._hue_mark, 1, hy - 2, 21, hy + 2)
@@ -825,24 +826,35 @@ class ColorPicker:
         return (int(round(rr * 255)), int(round(gg * 255)), int(round(bb * 255)))
 
     def _set_rgb(self, rgb):
-        self.h, self.s, self.v = colorsys.rgb_to_hsv(*[c / 255 for c in rgb])
+        h, sat, v = colorsys.rgb_to_hsv(*[c / 255 for c in rgb])
+        if sat > 1e-6 and v > 1e-6:          # gri / siyahta ton yoktur: önceki ton korunur (kırmızıya atlamaz)
+            self.h = h
+        self.s, self.v = sat, v
         self._refresh()
 
     def _on_sv(self, e):
+        """Fare karenin dışına çıksa da seçim kenarda kalır (değerler 0..1 arasına sıkıştırılır)."""
         S = self.SV
         self.s = max(0.0, min(1.0, e.x / (S - 1)))
         self.v = max(0.0, min(1.0, 1 - e.y / (S - 1)))
         self._refresh()
+        return "break"
 
     def _on_hue(self, e):
         self.h = max(0.0, min(0.999, e.y / (self.SV - 1)))
         self._refresh()
+        return "break"
 
     def _from_hex(self):
+        """HEX kutusu. Yalnızca yazı ELLE değiştirildiyse uygulanır: eskiden kutu odağı kaybedince (fare karenin
+        dışına çıkınca da) renk HEX'ten geri hesaplanıyor, ton / doygunluk kayıp seçim 'saçmalıyordu' (12.8)."""
         try:
-            self._set_rgb(hex_to_tuple(self.hexvar.get()))
+            rgb = hex_to_tuple(self.hexvar.get())
         except ValueError:
             self._refresh()
+            return
+        if rgb != self.rgb():
+            self._set_rgb(rgb)
 
     def _ok(self):
         self._from_hex()

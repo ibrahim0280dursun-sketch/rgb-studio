@@ -354,7 +354,12 @@ class YerlesimSayfasi:
         body.pack(fill="both", expand=True)
         S = 420
         k_ = S / max(bw, bh)
-        cw, ch = max(160, bw * k_), max(160, bh * k_)
+        # grafik kâğıdı: 16 px'lik KARE hücreler, her iki yönde çift sayıda; alan hücrelere tam bölünür ve
+        # merkez çizgisi bir ızgara çizgisine denk gelir (12.8: kenarlarda yarım hücre kalıyordu)
+        CELL = 16
+        gx = 2 * max(5, int(round(max(160, bw * k_) / (2 * CELL))))
+        gy = 2 * max(5, int(round(max(160, bh * k_) / (2 * CELL))))
+        cw, ch = gx * CELL, gy * CELL
         cv = tk.Canvas(body, width=cw + 40, height=ch + 40, bg=CANVAS_BG, highlightthickness=0)
         cv.grid(row=0, column=0, sticky="n")
         side = tk.Frame(body, bg=CARD)
@@ -366,8 +371,7 @@ class YerlesimSayfasi:
             lb.insert("end", f"{i + 1:>2}  ·  {names.get(i, 'LED ' + str(i + 1))}")
         st = {"sel": None, "drag": None}
         X0, Y0 = 20, 20
-        # grafik kâğıdı: ~16 px'lik kareler, her 4 karede belirgin çizgi; LED'ler çizgilerin kesiştiği yere yapışır
-        gx, gy = max(2, int(round(cw / 16))), max(2, int(round(ch / 16)))
+        # her 4 karede belirgin çizgi (merkezden sayılır); LED'ler çizgilerin kesiştiği yere yapışır
         snap_var = tk.BooleanVar(value=self.s.get("led_snap", True))
         purple_check(side, snap_var, lambda: self.s.__setitem__("led_snap", bool(snap_var.get())),
                      "Çizgilere yapıştır (Shift: serbest)").pack(anchor="w", pady=(8, 0))
@@ -380,10 +384,10 @@ class YerlesimSayfasi:
             cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline="", fill=_mixhex(CANVAS_BG, CARD, 0.5))
             for k in range(1, gx):
                 x = X0 + k * cw / gx
-                cv.create_line(x, Y0, x, Y0 + ch, fill=GRID2 if k % 4 == 0 else GRID1)
+                cv.create_line(x, Y0, x, Y0 + ch, fill=GRID2 if (k - gx // 2) % 4 == 0 else GRID1)
             for k in range(1, gy):
                 y = Y0 + k * ch / gy
-                cv.create_line(X0, y, X0 + cw, y, fill=GRID2 if k % 4 == 0 else GRID1)
+                cv.create_line(X0, y, X0 + cw, y, fill=GRID2 if (k - gy // 2) % 4 == 0 else GRID1)
             cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline=LINE, width=2)
             for fcx, fcy, fR in fan_circles:            # fan çerçeveleri (yol gösterici)
                 ax, ay = to_canvas((fcx - bx) / bw, (fcy - by) / bh)

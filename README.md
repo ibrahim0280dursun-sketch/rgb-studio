@@ -4,7 +4,8 @@ Kasa fanları, anakart, RAM, ekran kartı, klavye ve fare ışıklarını tek ye
 fan hızlarını da ayarlayan Windows programı (Python + Tkinter, ışıklar OpenRGB üzerinden).
 
 ## Kullanmak isteyenler
-`dagitim/` klasöründeki en yeni zip'i aç, içindeki **Kurulum.bat**'a çift tıkla.
+GitHub'daki **Releases** sayfasından en yeni `RGB-Studio-v*.zip` dosyasını indirip aç, içindeki **Kurulum.bat**'a çift tıkla.
+Kaldırmak için program klasöründeki **Kaldir.bat** (ya da programda Sistem > Programı kaldır).
 Ayrıntılar: `program/KURULUM REHBERİ.txt`.
 
 ## Geliştirenler

@@ -80,6 +80,27 @@ def bright_from_pct(pct):
     return max(0.0, min(100.0, float(pct))) / 100 * SLIDER_MAX["bright"] / 100
 
 
+def fit_dots(pos, box, gap=1.5):
+    """Çizim için LED konumları ve yarıçap. Kenara çok yakın LED'ler (ör. elle konumlanmış fare LED'leri kutunun
+    tam kenarında) yarıçapları kadar içeri alınır: nokta kutunun çizgisine ve üstteki başlığa taşmaz (12.8).
+    Motorun kullandığı konumlar değişmez; yalnızca çizim."""
+    if not pos:
+        return pos, 2.0
+    x, y, w, h = box
+    far = (x - 1e6, y - 1e6, w + 2e6, h + 2e6)
+    r = min(dot_radius(pos, far), max(1.0, min(w, h) * 0.45))     # yalnızca komşulara göre
+    m = r + gap
+    cx, cy = x + w / 2, y + h / 2
+    dx = max(abs(px - cx) for px, _ in pos)
+    dy = max(abs(py - cy) for _, py in pos)
+    kx = min(1.0, max(0.0, w / 2 - m) / dx) if dx > 1e-9 else 1.0
+    ky = min(1.0, max(0.0, h / 2 - m) / dy) if dy > 1e-9 else 1.0
+    if kx >= 1.0 and ky >= 1.0:
+        return pos, dot_radius(pos, box)
+    new = [(cx + (px - cx) * kx, cy + (py - cy) * ky) for px, py in pos]
+    return new, dot_radius(new, box)
+
+
 def dot_radius(pos, box):
     """LED noktasının yarıçapı (yerleşim birimi): komşu LED'e değmez ve cihaz kutusunun dışına taşmaz."""
     if not pos:
@@ -265,8 +286,7 @@ class SceneView:
         self.HEAD = int(max(14, min(24, round(25 * s))))
         self.CHK = self.HEAD - 6
         self.HEAD_FONT = ("Segoe UI Semibold", int(max(7, min(10, self.HEAD // 2 - 1))))
-        if self.editable:
-            self._draw_grid(s, ox, oy)
+        self._draw_grid(s, ox, oy)            # 12.8: Önizleme de Yerleşim'le aynı görünür (ızgara, dolu kutular)
         over, self._heads, self._tip_key = [], [], None
         for idx, t in enumerate(scene):
             x, y, w, h = t["box4"]
@@ -275,7 +295,7 @@ class SceneView:
             X, Y = ox + x * s, oy + y * s
             sel = (self.editable or self.selectable) and t["id"] in self._selset()
             cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
-                                fill=CARD if self.editable else "", tags=(tag,))
+                                fill=CARD, tags=(tag,))
             label = t["label"]
             if self.selectable:
                 mk = (getattr(self.app, "zone_modes", None) or {}).get(t["id"])
@@ -288,9 +308,10 @@ class SceneView:
                                outline=LINE, width=2, tags=(tag,))
                 cv.create_oval(CX - R * s * 0.22, CY - R * s * 0.22, CX + R * s * 0.22, CY + R * s * 0.22,
                                fill=CARD2, outline="", tags=(tag,))
-            r = max(1.5, dot_radius(t["pos"], t["box4"]) * s)     # pencere büyüdükçe noktalar da büyür
+            pos, rr = fit_dots(t["pos"], t["box4"])            # noktalar kutunun çizgisine / başlığa taşmaz
+            r = max(1.5, rr * s)     # pencere büyüdükçe noktalar da büyür
             dots = []
-            for px, py in t["pos"]:
+            for px, py in pos:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
