@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 12.11
+- Fare tuşları: yan / ek düğmeler artık Windows Raw Input ile de okunuyor (bazı farelerde, ör. SteelSeries, genel kancaya gelmiyordu). Farenin kendi (üreticiye özel) raporları da dinleniyor: DPI gibi tuşlar Windows'a böyle ulaşıyorsa "Cihaz tuşu" olarak atanabiliyor
+- Kısayol penceresinde "Gelen olaylar" kutusu: bastığın tuş Windows'a geliyor mu, nereden geliyor görünüyor. "Tanı kaydı" düğmesi bunları loglar klasörüne yazar
+- Kısayol listesinde Sil'in solunda "Düzenle": tuşları ya da eylemi değiştirebilirsin
+- Renk değiştir daha belirgin: bütün renkler birden değişiyor ve cihaza özel / kendi renkli modlar da değişiyor (eskiden yalnızca genel mod değişiyordu)
+
 ## 12.10
 - Modlar listesinde her modun yanında kaç renk kullandığı yazıyor: ● 1 renk, ●● 2 renk, ●●● palet (paletteki bütün işaretli renkler). İşaretsiz modlar kendi renklerini kullanır, "Renk değiştir" onları değiştirmez
 - "Renk değiştir" (tepki ya da kısayol) için seçim: Ayarlar > Klavye ve fare tepkileri > "Atadığım renkler" (tepki renkleri sırayla) ya da "Rastgele renk"

@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/studio/` içinde 27 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/studio/` içinde 28 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -44,7 +44,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `efektler.py` | 955 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b); `colors` = kaç renk: 0 / 1 / 2 / `PALET`), `palette`, `pal`, `EFFECTS`, `color_badge` (Modlar listesindeki işaret) |
 | `ses.py` | 340 | Ses yakalama ve analiz | `open_capture`, `AudioAnalyzer` (FFT, bas/tiz vuruşu), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |
 | `sarki_modlari.py` | 366 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
-| `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay`, kısayollar: `HOTKEY_ACTIONS`, `hotkey_name`, `hotkey_label`, `INPUT.key_down/key_up` (`set_hotkeys`, `start_capture`) |
+| `ham_girdi.py` | 251 | Windows Raw Input (ayrı iş parçacığı, ileti penceresi) | `RAW` (`start(on_down, on_up, on_diag)`, `devices`), `HidFilter` (HID raporu → basış, gürültülü cihazı atlar), `hid_name` / `hid_label` ("hid:VID:PID:SAYFA:rapor") |
+| `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay`, kısayollar: `HOTKEY_ACTIONS`, `hotkey_name`, `hotkey_label`, `INPUT.key_down/key_up` (`set_hotkeys`, `start_capture`, `start_raw` / `need_raw`, tanı `note` / `diag`) |
 | `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
 | `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header` / `tr_upper`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
@@ -57,7 +58,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
 | `sahne.py` | 380 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların %100 değeri), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `fit_dots` (çizimde noktaları kutuya sığdırır), `SceneView` (Ctrl+A, alan seçimi `_band_*`) |
 | `sayfa_onizleme.py` | 660 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: sağ panel sekmeleri `_pv_tab`, `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların, `_mode_own` |
-| `sayfa_ayarlar.py` | 335 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, kısayol tuşları (`_render_hotkeys`, `_hotkey_dialog`, `_add_hotkey`), akış/yön, `_toggle_power` |
+| `sayfa_ayarlar.py` | 335 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, kısayol tuşları (`_render_hotkeys`, `_hotkey_dialog(index)` ekle / düzenle, `_add_hotkey(keys, action, index)`, `_save_key_diag` → loglar/tus_tani_*.txt), akış/yön, `_toggle_power` |
 | `sayfa_cihazlar.py` | 479 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |
 | `sayfa_yerlesim.py` | 602 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
@@ -118,7 +119,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Kilit tuşu durumu: `INPUT.lock_key_press/_release` (pynput kancası) izler, `INPUT.locks(okunan)` motorun kullandığı değer;
   `read_lock_keys` yalnızca program öndeyken (`lock_seen(..., reliable=True)`) düzeltir. Yanıp sönme `INPUT.lock_flash`.
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
-- Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`).
+- Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`). Renk değiştir `color_seq`'i (8 renk) yazar; cihaza özel kendi renkli modlar da onu kullanır, `_sync_palette` sıfırlar. Fare düğmeleri hem pynput hem Raw Input'tan gelir; `down` kümesi çifti engeller. Raw Input yalnızca kısayol penceresinde ya da kısayolda fare / HID tuşu varken açılır (fare hareketi başına ileti).
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 

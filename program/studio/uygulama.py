@@ -119,6 +119,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]
         self.react_idx = 0
+        self.color_seq = None      # Renk değiştir son renkleri (motor, 12.11)
         self.color_switch = "random" if self.s.get("color_switch") == "random" else "list"
         self.lock_keys = dict(self.s.get("lock_keys") or {})
         self.lock_color = tuple(self.s.get("lock_color") or (0, 255, 140))

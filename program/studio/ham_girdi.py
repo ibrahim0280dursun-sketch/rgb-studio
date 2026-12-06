@@ -1,0 +1,251 @@
+"""Windows Raw Input ile fare düğmeleri ve HID raporları (12.11).
+
+Neden: bazı farelerde (ör. SteelSeries) yan / ek düğmeler pynput kancasına gelmiyor. Raw Input fare sürücüsünden
+gelen düğmeleri (sağ, orta, yan 4 / 5) kancadan bağımsız okur; üreticiye özel HID koleksiyonlarının raporları da
+okunur (DPI gibi tuşlar Windows'a yalnızca böyle, ham rapor olarak gelebilir).
+
+Ayrı bir iş parçacığında görünmez bir ileti penceresi (HWND_MESSAGE) açar, RIDEV_INPUTSINK ile program arka plandayken
+de dinler. Olaylar `on_down(ad)` / `on_up(ad)` ve tanı için `on_diag(kaynak, metin)` ile bildirilir.
+Adlar pynput ile aynıdır ("mouse:right", "mouse:middle", "mouse:x1", "mouse:x2"); HID raporu "hid:VVVV:PPPP:<rapor>".
+Windows dışında ya da hata olursa sessizce çalışmaz (`error` alanına yazar).
+Bağımlılık: yalnızca ctypes (studio modülü içe aktarmaz).
+"""
+import sys
+import threading
+import time
+
+RI_MOUSE_BUTTONS = (          # usButtonFlags: (basıldı, bırakıldı, ad)
+    (0x0004, 0x0008, "mouse:right"),
+    (0x0010, 0x0020, "mouse:middle"),
+    (0x0040, 0x0080, "mouse:x1"),
+    (0x0100, 0x0200, "mouse:x2"),
+)
+NOISY_RATE = 15               # saniyede bundan çok rapor gönderen HID koleksiyonu tuş sayılmaz (sürekli veri akışı)
+
+
+def hid_name(vid, pid, page, data):
+    """HID raporundan kısayol adı: rapor kimliği + ilk 8 bayt (aynı tuş hep aynı raporu gönderir)."""
+    return f"hid:{vid:04X}:{pid:04X}:{page:04X}:{bytes(data[:8]).hex()}"
+
+
+def hid_label(name):
+    parts = name.split(":")
+    if len(parts) >= 5:
+        return f"Cihaz tuşu {parts[1]}:{parts[2]} ({parts[4][:8]})"
+    return name
+
+
+class HidFilter:
+    """Bir HID koleksiyonunun raporlarını tuş basışına çevirir: boş olmayan ve öncekinden farklı rapor = basış.
+    Sürekli veri gönderen (gürültülü) koleksiyonlar yok sayılır."""
+
+    def __init__(self):
+        self.last = {}
+        self.times = {}
+
+    def feed(self, key, data, now=None):
+        now = time.monotonic() if now is None else now
+        ts = [t for t in self.times.get(key, []) if now - t < 1.0] + [now]
+        self.times[key] = ts
+        prev = self.last.get(key)
+        self.last[key] = bytes(data)
+        if len(ts) > NOISY_RATE:
+            return None, "gürültülü"
+        body = bytes(data[1:]) if len(data) > 1 else bytes(data)
+        if not any(body):
+            return None, "bırakıldı"
+        if prev == bytes(data):
+            return None, "aynı"
+        return "press", ""
+
+
+class RawInput:
+    def __init__(self):
+        self.started = False
+        self.error = None
+        self.devices = []            # tanı: [(tür, vid, pid, sayfa, kullanım)]
+        self.on_down = self.on_up = self.on_diag = None
+        self.filter = HidFilter()
+
+    def start(self, on_down, on_up, on_diag=None):
+        if self.started or not sys.platform.startswith("win"):
+            if not sys.platform.startswith("win"):
+                self.error = "Raw Input yalnızca Windows'ta"
+            return
+        self.on_down, self.on_up, self.on_diag = on_down, on_up, on_diag
+        self.started = True
+        threading.Thread(target=self._run, name="ham-girdi", daemon=True).start()
+
+    def _diag(self, src, text):
+        if self.on_diag:
+            try:
+                self.on_diag(src, text)
+            except Exception:
+                pass
+
+    def _run(self):
+        try:
+            self._loop()
+        except Exception as e:          # Windows API hatası: kanca yine çalışır
+            self.error = f"Raw Input açılamadı: {e}"
+            self.started = False
+            self._diag("raw", self.error)
+
+    def _loop(self):
+        import ctypes
+        from ctypes import wintypes as W
+        u32 = ctypes.WinDLL("user32", use_last_error=True)
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        LRESULT = ctypes.c_ssize_t
+        WNDPROC = ctypes.WINFUNCTYPE(LRESULT, W.HWND, W.UINT, W.WPARAM, W.LPARAM)
+
+        class WNDCLASSEXW(ctypes.Structure):
+            _fields_ = [("cbSize", W.UINT), ("style", W.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
+                        ("cbWndExtra", ctypes.c_int), ("hInstance", W.HINSTANCE), ("hIcon", W.HICON),
+                        ("hCursor", W.HANDLE), ("hbrBackground", W.HBRUSH), ("lpszMenuName", W.LPCWSTR),
+                        ("lpszClassName", W.LPCWSTR), ("hIconSm", W.HICON)]
+
+        class RAWINPUTDEVICE(ctypes.Structure):
+            _fields_ = [("usUsagePage", W.USHORT), ("usUsage", W.USHORT), ("dwFlags", W.DWORD), ("hwndTarget", W.HWND)]
+
+        class RAWINPUTHEADER(ctypes.Structure):
+            _fields_ = [("dwType", W.DWORD), ("dwSize", W.DWORD), ("hDevice", W.HANDLE), ("wParam", W.WPARAM)]
+
+        class RAWMOUSE(ctypes.Structure):
+            _fields_ = [("usFlags", W.USHORT), ("_pad", W.USHORT), ("usButtonFlags", W.USHORT),
+                        ("usButtonData", W.USHORT), ("ulRawButtons", W.ULONG), ("lLastX", W.LONG),
+                        ("lLastY", W.LONG), ("ulExtraInformation", W.ULONG)]
+
+        class RAWHID(ctypes.Structure):
+            _fields_ = [("dwSizeHid", W.DWORD), ("dwCount", W.DWORD)]
+
+        class RAWINPUTDEVICELIST(ctypes.Structure):
+            _fields_ = [("hDevice", W.HANDLE), ("dwType", W.DWORD)]
+
+        class RID_DEVICE_INFO_HID(ctypes.Structure):
+            _fields_ = [("dwVendorId", W.DWORD), ("dwProductId", W.DWORD), ("dwVersionNumber", W.DWORD),
+                        ("usUsagePage", W.USHORT), ("usUsage", W.USHORT)]
+
+        class _U(ctypes.Union):
+            _fields_ = [("hid", RID_DEVICE_INFO_HID), ("_kb", W.DWORD * 6)]
+
+        class RID_DEVICE_INFO(ctypes.Structure):
+            _fields_ = [("cbSize", W.DWORD), ("dwType", W.DWORD), ("u", _U)]
+
+        u32.DefWindowProcW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+        u32.DefWindowProcW.restype = LRESULT
+        u32.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, ctypes.c_int, ctypes.c_int,
+                                        ctypes.c_int, ctypes.c_int, W.HWND, W.HMENU, W.HINSTANCE, W.LPVOID]
+        u32.CreateWindowExW.restype = W.HWND
+        u32.RegisterClassExW.argtypes = [ctypes.POINTER(WNDCLASSEXW)]
+        u32.RegisterClassExW.restype = W.ATOM
+        u32.GetRawInputData.argtypes = [W.HANDLE, W.UINT, W.LPVOID, ctypes.POINTER(W.UINT), W.UINT]
+        u32.GetRawInputData.restype = W.UINT
+        u32.GetRawInputDeviceList.argtypes = [W.LPVOID, ctypes.POINTER(W.UINT), W.UINT]
+        u32.GetRawInputDeviceList.restype = W.UINT
+        u32.GetRawInputDeviceInfoW.argtypes = [W.HANDLE, W.UINT, W.LPVOID, ctypes.POINTER(W.UINT)]
+        u32.GetRawInputDeviceInfoW.restype = W.UINT
+        u32.RegisterRawInputDevices.argtypes = [ctypes.POINTER(RAWINPUTDEVICE), W.UINT, W.UINT]
+        u32.RegisterRawInputDevices.restype = W.BOOL
+        u32.GetMessageW.argtypes = [ctypes.POINTER(W.MSG), W.HWND, W.UINT, W.UINT]
+        u32.GetMessageW.restype = W.BOOL
+        u32.DispatchMessageW.argtypes = [ctypes.POINTER(W.MSG)]
+        u32.DispatchMessageW.restype = LRESULT
+        u32.TranslateMessage.argtypes = [ctypes.POINTER(W.MSG)]
+        k32.GetModuleHandleW.argtypes = [W.LPCWSTR]
+        k32.GetModuleHandleW.restype = W.HMODULE
+
+        WM_INPUT, RID_INPUT, RIDI_DEVICEINFO = 0x00FF, 0x10000003, 0x2000000B
+        RIDEV_INPUTSINK, HWND_MESSAGE = 0x00000100, W.HWND(-3)
+        hdr_size = ctypes.sizeof(RAWINPUTHEADER)
+
+        # cihazlar: HID koleksiyonlarının üretici / ürün kimliği ve kullanım sayfası
+        info_of = {}
+        n = W.UINT(0)
+        u32.GetRawInputDeviceList(None, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
+        lst = (RAWINPUTDEVICELIST * max(1, n.value))()
+        cnt = u32.GetRawInputDeviceList(lst, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
+        pages = set()
+        for i in range(0 if cnt == 0xFFFFFFFF else cnt):
+            d = lst[i]
+            inf = RID_DEVICE_INFO()
+            inf.cbSize = ctypes.sizeof(RID_DEVICE_INFO)
+            sz = W.UINT(ctypes.sizeof(RID_DEVICE_INFO))
+            if u32.GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICEINFO, ctypes.byref(inf), ctypes.byref(sz)) in (0, 0xFFFFFFFF):
+                continue
+            if inf.dwType == 2:
+                h = inf.u.hid
+                info_of[d.hDevice] = (h.dwVendorId, h.dwProductId, h.usUsagePage)
+                self.devices.append(("hid", h.dwVendorId, h.dwProductId, h.usUsagePage, h.usUsage))
+                # genel masaüstü (fare / klavye / oyun kolu) ve sayısallaştırıcı dışındaki koleksiyonlar
+                if h.usUsagePage not in (0x01, 0x0D) and h.usUsage:
+                    pages.add((h.usUsagePage, h.usUsage))
+            else:
+                self.devices.append(("mouse" if inf.dwType == 0 else "keyboard", 0, 0, 0, 0))
+
+        def wndproc(hwnd, msg, wp, lp):
+            if msg == WM_INPUT:
+                try:
+                    handle(lp)
+                except Exception as e:
+                    self._diag("raw", f"okuma hatası: {e}")
+            return u32.DefWindowProcW(hwnd, msg, wp, lp)
+
+        def handle(lp):
+            size = W.UINT(0)
+            u32.GetRawInputData(W.HANDLE(lp), RID_INPUT, None, ctypes.byref(size), hdr_size)
+            if not size.value:
+                return
+            buf = ctypes.create_string_buffer(size.value)
+            if u32.GetRawInputData(W.HANDLE(lp), RID_INPUT, buf, ctypes.byref(size), hdr_size) != size.value:
+                return
+            hdr = RAWINPUTHEADER.from_buffer_copy(buf, 0)
+            if hdr.dwType == 0:                       # fare
+                m = RAWMOUSE.from_buffer_copy(buf, hdr_size)
+                for down, up, name in RI_MOUSE_BUTTONS:
+                    if m.usButtonFlags & down:
+                        self._diag("raw", name + " basıldı")
+                        self.on_down(name)
+                    if m.usButtonFlags & up:
+                        self.on_up(name)
+            elif hdr.dwType == 2:                     # HID raporu
+                h = RAWHID.from_buffer_copy(buf, hdr_size)
+                off = hdr_size + ctypes.sizeof(RAWHID)
+                vid, pid, page = info_of.get(hdr.hDevice, (0, 0, 0))
+                for j in range(h.dwCount):
+                    data = buf.raw[off + j * h.dwSizeHid: off + (j + 1) * h.dwSizeHid]
+                    kind, why = self.filter.feed((hdr.hDevice, page), data)
+                    if why != "gürültülü":
+                        self._diag("hid", f"{vid:04X}:{pid:04X} sayfa {page:04X}: {data[:12].hex()} {why}".rstrip())
+                    if kind == "press":
+                        name = hid_name(vid, pid, page, data)
+                        self.on_down(name)
+                        self.on_up(name)               # HID raporu anlık: basıp bırakmış say
+
+        self._proc = WNDPROC(wndproc)                 # referansı tut: çöp toplanırsa Windows çöker
+        hinst = k32.GetModuleHandleW(None)
+        wc = WNDCLASSEXW()
+        wc.cbSize = ctypes.sizeof(WNDCLASSEXW)
+        wc.lpfnWndProc = self._proc
+        wc.hInstance = hinst
+        wc.lpszClassName = "RGBStudioRawInput"
+        u32.RegisterClassExW(ctypes.byref(wc))
+        hwnd = u32.CreateWindowExW(0, "RGBStudioRawInput", "RGBStudioRawInput", 0, 0, 0, 0, 0, HWND_MESSAGE,
+                                   None, hinst, None)
+        if not hwnd:
+            raise OSError(f"pencere açılamadı ({ctypes.get_last_error()})")
+        def register(pg, us):
+            one = (RAWINPUTDEVICE * 1)(RAWINPUTDEVICE(pg, us, RIDEV_INPUTSINK, hwnd))
+            return bool(u32.RegisterRawInputDevices(one, 1, ctypes.sizeof(RAWINPUTDEVICE)))
+
+        if not register(0x01, 0x02):
+            raise OSError(f"fare kaydı reddedildi ({ctypes.get_last_error()})")
+        ok = sum(register(pg, us) for pg, us in sorted(pages))   # her koleksiyon ayrı: biri reddedilirse ötekiler çalışır
+        self._diag("raw", f"fare ve {ok}/{len(pages)} HID koleksiyonu dinleniyor")
+        msg = W.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            u32.TranslateMessage(ctypes.byref(msg))
+            u32.DispatchMessageW(ctypes.byref(msg))
+
+
+RAW = RawInput()
