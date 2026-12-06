@@ -8,7 +8,7 @@ import time
 
 try:
     import tkinter as tk
-    from tkinter import ttk, messagebox
+    from tkinter import messagebox
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -17,7 +17,7 @@ from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
 from .tema import BG, DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, LINE, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
-from .parcaciklar import ask_text, auto_wrap, ButtonGrid, modal, tab_panel, flat_button, make_card, ModernScale, PaletteEditor, ScrollFrame,\
+from .parcaciklar import ask_text, auto_wrap, ButtonGrid, modal, ModernScrollbar, tab_panel, flat_button, make_card, ModernScale, PaletteEditor, ScrollFrame,\
     set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
@@ -55,7 +55,7 @@ class OnizlemeSayfasi:
         self.listbox = tk.Listbox(mi, width=20, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
                                   selectbackground=ACC, selectforeground="#ffffff", activestyle="none",
                                   exportselection=False)
-        sb = ttk.Scrollbar(mi, orient="vertical", command=self.listbox.yview)
+        sb = ModernScrollbar(mi, command=self.listbox.yview, bg=CARD)
         self.listbox.configure(yscrollcommand=sb.set)
         self.listbox.grid(row=1, column=0, sticky="nsew")
         sb.grid(row=1, column=1, sticky="ns")

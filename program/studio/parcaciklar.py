@@ -8,7 +8,6 @@ import colorsys
 
 try:
     import tkinter as tk
-    from tkinter import ttk
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -314,6 +313,63 @@ def purple_check(parent, var, cmd, text="", bg=None, size=None):
     return TickCheck(parent, var, cmd, text, bg, size)
 
 
+class ModernScrollbar(tk.Canvas if tk else object):
+    """İnce, temaya uyan dikey kaydırma çubuğu (ttk çubuğunun ortasındaki farklı renkli tutamak yok).
+    ttk.Scrollbar ile aynı kullanım: command=widget.yview, widget'a yscrollcommand=sb.set."""
+
+    W = 10
+
+    def __init__(self, parent, command=None, bg=None):
+        super().__init__(parent, width=self.W, bg=bg or BG, highlightthickness=0, bd=0)
+        self.command, self.first, self.last, self.hover, self._grab = command, 0.0, 1.0, False, None
+        self.bind("<Configure>", lambda e: self._draw())
+        self.bind("<Enter>", lambda e: self._set_hover(True))
+        self.bind("<Leave>", lambda e: self._set_hover(False))
+        self.bind("<ButtonPress-1>", self._press)
+        self.bind("<B1-Motion>", self._drag)
+        self.bind("<ButtonRelease-1>", lambda e: setattr(self, "_grab", None))
+
+    def set(self, first, last):
+        self.first, self.last = float(first), float(last)
+        self._draw()
+
+    def _set_hover(self, on):
+        self.hover = on
+        self._draw()
+
+    def _h(self):
+        try:
+            return max(1, self.winfo_height())
+        except Exception:
+            return 1
+
+    def _draw(self):
+        try:
+            self.delete("all")
+        except Exception:
+            return
+        if self.last - self.first >= 0.999:          # her şey görünüyor: yalnızca ince ray
+            self.create_rectangle(4, 0, self.W - 4, self._h(), fill=LINE, outline="")
+            return
+        h = self._h()
+        y0, y1 = self.first * h, max(self.first * h + 24, self.last * h)
+        self.create_rectangle(4, 0, self.W - 4, h, fill=LINE, outline="")
+        self.create_rectangle(1, y0, self.W - 1, min(h, y1), fill=ACC if self.hover or self._grab is not None else
+                              _mixhex(LINE, ACC, 0.55), outline="")
+
+    def _press(self, e):
+        h = self._h()
+        if self.first * h <= e.y <= self.last * h:
+            self._grab = e.y / h - self.first
+        elif self.command:
+            self.command("scroll", -1 if e.y < self.first * h else 1, "pages")
+        self._draw()
+
+    def _drag(self, e):
+        if self._grab is not None and self.command:
+            self.command("moveto", max(0.0, e.y / self._h() - self._grab))
+
+
 class ScrollFrame(tk.Frame if tk else object):
     """İçeriği taşarsa kaydırılabilen alan (fare tekerleği ile)."""
 
@@ -321,7 +377,7 @@ class ScrollFrame(tk.Frame if tk else object):
         bg = bg or BG
         super().__init__(parent, bg=bg)
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
-        self.sb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.sb = ModernScrollbar(self, command=self.canvas.yview, bg=bg)
         self.inner = tk.Frame(self.canvas, bg=bg)
         self._win = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=self.sb.set)
@@ -538,7 +594,7 @@ def tab_panel(parent, tabs, on_select, width=360):
     btns = {}
     for key, text in tabs:
         btns[key] = strip.add(flat_button(strip, text, lambda k=key: on_select(k), bg=CARD2, size="small"))
-    body = tk.Frame(panel, bg=BG, padx=10, pady=10)
+    body = tk.Frame(panel, bg=BG)              # içerik panele tam oturur (iç boşluk yok)
     body.grid(row=1, column=0, sticky="nsew")
     body.columnconfigure(0, weight=1)
     body.rowconfigure(0, weight=1)

@@ -187,6 +187,15 @@ assert r.theme_full(app.user_themes[-1]["colors"])["accent"]==r.BUILTIN_THEMES["
 assert r.theme_full({})["anim_ms"]==140 and r.theme_full({"outline":99})["outline"]==6
 fb=r.flat_button(app.root,"Dene",lambda: None); assert fb._box.kw["padx"]==3 and fb.master is fb._box
 ok.append("12.2: sağ tuş menüleri, tema paylaşma / içe aktarma, düğme çerçevesi")
+# --- v13 taslağı: hesap kartı, destekçi anahtarı, geliştirici reklam testi
+app._show_page("system"); app._render_system(); run_after(1)
+assert not r.ads_enabled(app.s)
+assert app._toggle_dev_ads() is True and r.ads_enabled(app.s); run_after(2)
+assert r.ads_enabled(app.s) and app._set_license_key("  test-123 ")=="test-123" and not r.ads_enabled(app.s); run_after(2)
+app._set_license_key(""); app._toggle_dev_ads(); run_after(2); assert not app.s["dev_ads"]
+c=r.ad_card(app.root, r.TEST_ADS[1], wide=False); assert c.winfo_children()
+sb=r.ModernScrollbar(app.root, command=lambda *a: None); sb.set(0.2, 0.5); assert (sb.first, sb.last)==(0.2, 0.5)
+ok.append("v13 taslağı: hesap kartı, destekçi anahtarı, reklam testi, yeni kaydırma çubuğu")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

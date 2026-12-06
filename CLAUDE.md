@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/studio/` içinde 26 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/studio/` içinde 27 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -43,7 +43,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
 | `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
-| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
+| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
 | `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
@@ -58,7 +58,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_yerlesim.py` | 602 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
-| `sayfa_sistem.py` | 300 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
+| `reklam.py` | 70 | Reklam alanları (v13, şimdilik test) | `TEST_ADS` (kart: title/text/image/link), `ads_enabled` (`dev_ads` açık ve `license_key` yok), `ad_card` |
+| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
 | `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |

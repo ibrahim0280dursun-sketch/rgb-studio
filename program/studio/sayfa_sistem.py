@@ -15,7 +15,7 @@ from .ayarlar import APP_VERSION, save_settings, to_hex, tr_key
 from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
                    hex_to_rgb, MUTED,
     PINK, THEME_KEYS, THEME_OPTS, theme_from_text, theme_to_code, TXT)
-from .parcaciklar import (text_width_chars, auto_wrap, flat_button, FlowFrame, make_card, modal, pick_color, popup_menu,
+from .parcaciklar import (text_width_chars, auto_wrap, ButtonGrid, flat_button, FlowFrame, make_card, modal, pick_color, popup_menu,
                           purple_check, purple_scale, ScrollFrame)
 from .sistem import autostart_enabled, missing_packages, relaunch, set_autostart
 from .ikon import apply_window_icon, create_shortcut, icon_for_shortcut, load_icon_image
@@ -36,8 +36,11 @@ class SistemSayfasi:
         for w in inner.winfo_children():
             w.destroy()
 
+        self._account_card(inner).grid(row=0, column=0, sticky="ew", pady=(0, 16))   # v13 taslağı
+        self._developer_card(inner).grid(row=99, column=0, sticky="ew", pady=(16, 0))
+
         c, ci = make_card(inner, "Tema")
-        c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
         tabs = FlowFrame(ci)
         tabs.pack(fill="x", pady=(0, 10))
         tab = getattr(self, "theme_tab", "builtin")
@@ -60,7 +63,7 @@ class SistemSayfasi:
         tabs.schedule()
 
         c, ci = make_card(inner, "Başlangıç")
-        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
         auto_var = tk.BooleanVar(value=autostart_enabled())
 
         def toggle_auto():
@@ -83,7 +86,7 @@ class SistemSayfasi:
                      font=FONT).pack(anchor="w", pady=(4, 0))
 
         c, ci = make_card(inner, "İkon ve kısayol")
-        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
+        c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
         lbl = tk.Label(ci, text=("Özel ikon: " + self.s["icon"]) if self.s.get("icon") else "Yerleşik RGB Studio ikonu",
                        bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
         lbl.pack(fill="x")
@@ -95,7 +98,7 @@ class SistemSayfasi:
         flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2)
 
         c, ci = make_card(inner, "Paketler")
-        c.grid(row=3, column=0, sticky="ew")
+        c.grid(row=4, column=0, sticky="ew")
         missing = missing_packages()
         if missing:
             lbl = tk.Label(ci, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, anchor="w",
@@ -107,7 +110,7 @@ class SistemSayfasi:
             tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
 
         c, ci = make_card(inner, "Sistem simgesi menüsü")
-        c.grid(row=4, column=0, sticky="ew", pady=(16, 0))
+        c.grid(row=5, column=0, sticky="ew", pady=(16, 0))
         tk.Label(ci, text="Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):",
                  bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x", pady=(0, 6))
         on = list(self.s.get("tray_items", self.TRAY_DEFAULT))
@@ -120,7 +123,7 @@ class SistemSayfasi:
         tf.schedule()
 
         c, ci = make_card(inner, "Sıfırlama")
-        c.grid(row=5, column=0, sticky="ew", pady=(16, 0))
+        c.grid(row=6, column=0, sticky="ew", pady=(16, 0))
         tk.Label(ci, text="Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline "
                           "döner ve program yeniden başlar.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
                  justify="left").pack(fill="x")
@@ -149,6 +152,94 @@ class SistemSayfasi:
         relaunch(["--restarted"])
         self._quit()
         return True
+
+    # ---- v13 TASLAĞI: hesap / destek ekranı (henüz çalışmıyor, yalnızca görünüm) ----
+    def _account_card(self, parent):
+        c, ci = make_card(parent, "Hesap ve destek")
+        tk.Label(c.head, text="v13 TASLAĞI · YAKINDA", bg=ACC, fg="#ffffff", font=FONT_S, padx=8,
+                 pady=2).pack(side="right")
+        row = tk.Frame(ci, bg=CARD)
+        row.pack(fill="x")
+        av = tk.Canvas(row, width=64, height=64, bg=CARD, highlightthickness=0)
+        av.create_oval(2, 2, 62, 62, fill=CARD2, outline=ACC, width=2)
+        av.create_text(32, 33, text="M", fill=TXT, font=("Segoe UI Semibold", 22))
+        av.pack(side="left")
+        info = tk.Frame(row, bg=CARD)
+        info.pack(side="left", fill="x", expand=True, padx=(16, 0))
+        tk.Label(info, text="Misafir", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 15), anchor="w").pack(fill="x")
+        sub = tk.Label(info, text="Giriş yapınca ayarların, modların ve temaların bütün bilgisayarlarında aynı olur. "
+                                  "Destekçiler reklam görmez.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                       justify="left")
+        sub.pack(fill="x", pady=(2, 0))
+        auto_wrap(sub, info, margin=10)
+        stats = ButtonGrid(ci, cols=3)
+        stats.pack(fill="x", pady=(14, 0))
+        for big, small in ((str(len(getattr(self, "custom_modes", []))), "kendi modun"),
+                           (str(len(self.user_themes)), "kendi teman"), ("Ücretsiz", "sürüm")):
+            f = tk.Frame(stats, bg=CARD2, padx=12, pady=8)
+            tk.Label(f, text=big, bg=CARD2, fg=ACC, font=("Segoe UI Semibold", 15)).pack()
+            tk.Label(f, text=small, bg=CARD2, fg=MUTED, font=FONT_S).pack()
+            stats.add(f)
+        bg_ = ButtonGrid(ci, cols=2)
+        bg_.pack(fill="x", pady=(14, 0))
+        soon = lambda what: messagebox.showinfo("RGB Studio", f"{what} v13 ile gelecek. Bu ekran şimdilik taslak.")
+        bg_.add(flat_button(bg_, "Giriş yap", lambda: soon("Giriş")))
+        bg_.add(flat_button(bg_, "Hesap oluştur", lambda: soon("Hesap oluşturma"), bg=CARD2))
+        bg_.add(flat_button(bg_, "♥  Destek ol", self._open_support, bg=SUCCESS))
+        bg_.add(flat_button(bg_, "Reklamları kaldır", lambda: self._key_entry.focus_set(), bg=CARD2))
+        # destekçi anahtarı: girilince reklamlar gizlenir (TASLAK: şimdilik her anahtar kabul edilir)
+        kf = tk.Frame(ci, bg=CARD)
+        kf.pack(fill="x", pady=(14, 0))
+        kf.columnconfigure(1, weight=1)
+        tk.Label(kf, text="Destekçi anahtarı", bg=CARD, fg=TXT, font=FONT).grid(row=0, column=0, sticky="w")
+        self._key_var = tk.StringVar(value=self.s.get("license_key", ""))
+        self._key_entry = tk.Entry(kf, textvariable=self._key_var, bg=CARD2, fg=TXT, insertbackground=TXT,
+                                   relief="flat", font=FONT)
+        self._key_entry.grid(row=0, column=1, sticky="ew", padx=10, ipady=5)
+        has = bool(self.s.get("license_key"))
+        flat_button(kf, "Kaldır" if has else "Uygula", (lambda: self._set_license_key("")) if has else
+                    (lambda: self._set_license_key(self._key_var.get())), bg=DANGER if has else SUCCESS,
+                    size="small").grid(row=0, column=2)
+        note = tk.Label(ci, text=("✓ Destekçi anahtarı girildi: reklamlar gizli." if has else
+                                  "Destek olanlara gönderilen anahtarı buraya yapıştır; reklamlar kalkar. "
+                                  "(Taslak: şimdilik her anahtar kabul edilir, doğrulama v13'te.)"),
+                        bg=CARD, fg=GREEN if has else MUTED, font=FONT_S, anchor="w", justify="left")
+        note.pack(fill="x", pady=(6, 0))
+        auto_wrap(note, ci)
+        return c
+
+    SUPPORT_URL = "https://github.com/sponsors"     # TASLAK: İbrahim'in Sponsors sayfası açılınca değişecek
+
+    def _open_support(self):
+        import webbrowser
+        if messagebox.askyesno("RGB Studio", "Destek sayfası (GitHub Sponsors) açılsın mı?\n\nTaslak: henüz "
+                                             "RGB Studio'nun kendi destek sayfası yok, genel sayfa açılır."):
+            webbrowser.open(self.SUPPORT_URL)
+
+    def _set_license_key(self, key):
+        self.s["license_key"] = str(key or "").strip()
+        save_settings(self.s)
+        self.root.after(10, self._rebuild_ui)       # reklam alanları yeniden kurulurken gizlenir / görünür
+        return self.s["license_key"]
+
+    # ---- Geliştirici: reklam alanlarını canlıya çıkmadan önce test et ----
+    def _developer_card(self, parent):
+        c, ci = make_card(parent, "Geliştirici")
+        on = bool(self.s.get("dev_ads"))
+        lbl = tk.Label(ci, text="Reklam alanlarını test etmek için: açınca "
+                                "örnek reklam kartları görünür (kenar menüde ve sayfanın altında; gerçek reklam yok, internete bağlanmaz).",
+                       bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x")
+        auto_wrap(lbl, ci)
+        flat_button(ci, "🛠  Reklam alanlarını gizle" if on else "🛠  Reklam alanlarını göster",
+                    self._toggle_dev_ads, bg=ACC if on else CARD2).pack(anchor="w", pady=(10, 0))
+        return c
+
+    def _toggle_dev_ads(self):
+        self.s["dev_ads"] = not self.s.get("dev_ads")
+        save_settings(self.s)
+        self.root.after(10, self._rebuild_ui)       # reklam alanları arayüz kurulurken eklenir
+        return self.s["dev_ads"]
 
     def _set_theme_tab(self, key):
         self.theme_tab = key

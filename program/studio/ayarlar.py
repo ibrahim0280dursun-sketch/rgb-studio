@@ -60,6 +60,8 @@ DEFAULTS = {
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
     "sidebar_collapsed": False,
+    "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (v13 hazırlığı)
+    "license_key": "",         # v13: destekçi anahtarı (varsa reklam yok)
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
