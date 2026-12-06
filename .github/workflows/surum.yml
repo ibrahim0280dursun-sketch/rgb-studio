@@ -1,0 +1,57 @@
+# main'e her birleştirmede: sürüm numarası daha önce yayınlandıysa bir artırılır (11.12 -> 11.13),
+# dağıtım zip'i hazırlanır ve GitHub Releases'a konur. Program açılışta buradan güncellenir.
+name: Sürüm yayınla
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: surum
+  cancel-in-progress: false
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sürümü belirle (yayınlandıysa bir artır)
+        id: ver
+        run: |
+          F=program/studio/ayarlar.py
+          V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
+            sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -am "Sürüm $NEW"
+            git push
+            V=$NEW
+          fi
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Dağıtım zip'ini hazırla
+        run: |
+          D="out/RGB Studio"
+          mkdir -p "$D"
+          cp -r program/studio program/rgb_studio.py program/kurulum.py program/Kurulum.bat \
+                "program/KURULUM REHBERİ.txt" program/rgb_studio.ico "$D/"
+          find out -name __pycache__ -prune -exec rm -rf {} +
+          (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
+
+      - name: GitHub Releases'a koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.ver.outputs.v }}" "RGB-Studio-v${{ steps.ver.outputs.v }}.zip" \
+            --title "RGB Studio ${{ steps.ver.outputs.v }}" \
+            --notes "Otomatik yayın. Değişiklikler için CHANGELOG.md dosyasına bak." \
+            --target "$(git rev-parse HEAD)"

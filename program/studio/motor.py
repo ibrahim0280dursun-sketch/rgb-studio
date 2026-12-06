@@ -201,14 +201,15 @@ class Motor:
             tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
         return targets
 
-    def _render(self, tg, cls, t, dt, p, flow, vframe, gframes=None):
+    def _render(self, tg, cls, t, dt, p, flow, vframe, gframes=None, key=None):
+        key = key or tg["id"]
         if flow == "Birleşik":
             return [vframe[k] for k in tg["uidx"]]
         if tg.get("gid") and gframes and tg["gid"] in gframes:
             return [gframes[tg["gid"]][k] for k in tg["uidx"]]
         if tg["n"] == 1:   # 12V girişler (LED_C1/C2): efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
-            return [self._instance(tg["id"], cls, 12).frame(t, dt, p)[0]]
-        cols = self._instance(tg["id"], cls, tg["m"]).frame(t, dt, p)
+            return [self._instance(key, cls, 12).frame(t, dt, p)[0]]
+        cols = self._instance(key, cls, tg["m"]).frame(t, dt, p)
         return [cols[k] for k in tg["uidx"]]
 
     def _engine(self):
@@ -329,8 +330,16 @@ class Motor:
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
+                zone_ov = dict(getattr(self, "zone_ov", {}))   # cihaza özel mod: {zid: (anahtar, sınıf, odak, duy., eşik)}
 
-            if getattr(cls, "needs_audio", False):
+            # cihaza özel modların parametreleri (renk / hız ortak, şarkı modu ayarı moda özel)
+            ov_p = {}
+            for ok, ocls, ofocus, osens, othr in zone_ov.values():
+                if ok not in ov_p:
+                    op = SimpleNamespace(**vars(p))
+                    op.focus, op.sens, op.thr = ofocus, osens, othr
+                    ov_p[ok] = (ocls, op)
+            if getattr(cls, "needs_audio", False) or any(getattr(c, "needs_audio", False) for c, _ in ov_p.values()):
                 AUDIO.start()
             else:
                 AUDIO.stop()
@@ -402,19 +411,27 @@ class Motor:
             fx = key_fx + click_fx
 
             # --- kareyi hesapla ---
-            vframe = None
-            if flow == "Birleşik":
-                try:
-                    vframe = self._instance("_sahne", cls, VIRTUAL).frame(t, dt, p)
-                except Exception:
-                    vframe = [BLACK] * VIRTUAL
-            gframes = {}
-            if flow != "Birleşik":
-                for gid in {tg.get("gid") for tg in targets if tg.get("gid")}:
+            # genel mod "" anahtarıyla, cihaza özel modlar kendi anahtarlarıyla ayrı hesaplanır
+            used = {""} | {zone_ov[tg["id"]][0] for tg in targets if tg["id"] in zone_ov}
+            modes = {"": (cls, p)}
+            modes.update({k: v for k, v in ov_p.items() if k in used})
+            vframes, gframes_by = {}, {}
+            for mk, (mcls, mp) in modes.items():
+                sfx = (":" + mk) if mk else ""
+                if flow == "Birleşik":
                     try:
-                        gframes[gid] = self._instance("_grup:" + gid, cls, VIRTUAL).frame(t, dt, p)
+                        vframes[mk] = self._instance("_sahne" + sfx, mcls, VIRTUAL).frame(t, dt, mp)
                     except Exception:
-                        gframes[gid] = [BLACK] * VIRTUAL
+                        vframes[mk] = [BLACK] * VIRTUAL
+                else:
+                    gf = {}
+                    for gid in {tg.get("gid") for tg in targets if tg.get("gid")
+                                and (zone_ov.get(tg["id"], ("",))[0] == mk)}:
+                        try:
+                            gf[gid] = self._instance("_grup:" + gid + sfx, mcls, VIRTUAL).frame(t, dt, mp)
+                        except Exception:
+                            gf[gid] = [BLACK] * VIRTUAL
+                    gframes_by[mk] = gf
             with self.lock:
                 probe = self.led_probe
             with self.lock:
@@ -433,10 +450,13 @@ class Motor:
                 n = tg["n"]
                 if tg["test"]:
                     k = max(0, min(n, int(test["leds"])))
-                    cols = [(255, 0, 0)] * k + [BLACK] * (n - k)
+                    cols = [tuple(test.get("rgb") or (255, 0, 0))] * k + [BLACK] * (n - k)
                 else:
+                    mk = zone_ov[tg["id"]][0] if tg["id"] in zone_ov and zone_ov[tg["id"]][0] in modes else ""
+                    mcls, mp = modes[mk]
                     try:
-                        raw = self._render(tg, cls, t, dt, p, flow, vframe, gframes)
+                        raw = self._render(tg, mcls, t, dt, mp, flow, vframes.get(mk), gframes_by.get(mk),
+                                           key=tg["id"] + ((":" + mk) if mk else ""))
                     except Exception:
                         raw = [BLACK] * n
                     b = bright * tg["mul"]
@@ -561,6 +581,8 @@ class Motor:
                 self._locate_openrgb()
             elif kind == "deps_done":
                 self._deps_done(*data)
+            elif kind == "updated":
+                self._updated(data)
 
         self._tickn += 1
         try:
@@ -571,6 +593,9 @@ class Motor:
             if self.page in ("preview", "layout"):
                 with self.lock:
                     scene, preview = list(self.scene_ui), dict(self.preview)
+                if self.page == "preview":                 # Cihazlar sayfasında gizlenenler önizlemede görünmez
+                    hidden = set(self.s.get("hidden_zones") or [])
+                    scene = [t for t in scene if t["id"] not in hidden]
                 (self.preview_view if self.page == "preview" else self.layout_view).draw(scene, preview)
             if self._tickn % 3 == 0:
                 with self.lock:

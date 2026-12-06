@@ -55,6 +55,16 @@ def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=No
     return b
 
 
+def text_width_chars(texts, font=None):
+    """Metinlerin en genişini sığdıran düğme genişliği (Tk'nin 'karakter' biriminde: '0' genişliği)."""
+    try:
+        import tkinter.font as tkfont
+        f = tkfont.Font(font=font or FONT_B)
+        return max(1, -(-max(f.measure(t) for t in texts) // max(1, f.measure("0"))))
+    except Exception:
+        return max(len(t) for t in texts)
+
+
 def set_button_bg(b, bg):
     """Seçili / seçili değil gibi durum değişince düğmenin zeminini ve ona uyan yazı rengini birlikte değiştirir."""
     b.base_bg = bg
@@ -581,15 +591,17 @@ def ask_text(root, title, prompt, initial=""):
 
 
 class PaletteEditor(tk.Frame if tk else object):
-    """Renk paleti düzenleyici: tikle seç, renge tıkla değiştir, ✕ sil, ＋ ekle, ⠿ tutamağından
-    sürükleyerek sırayı değiştir. items = [{"rgb": (r,g,b), "on": bool}] listesi yerinde değiştirilir."""
+    """Renk paleti düzenleyici. Her renk yan yana eşit kareler: ⠿ sürükle - ✓ seç - renk - ✕ sil
+    (tick=False ise seç karesi yok). ＋ ekle, ⟲ sıfırla (tek beyaz renk).
+    items = [{"rgb": (r,g,b), "on": bool}] listesi yerinde değiştirilir."""
+    SQ = 34          # karelerin kenarı (px)
 
     def __init__(self, parent, root, items, on_change=None, bg=None, max_items=16, tick=True,
-                 add_text="＋  Renk ekle", title="Rengi değiştir"):
+                 add_text="＋  Renk ekle", title="Rengi değiştir", reset=True):
         bg = bg or CARD
         super().__init__(parent, bg=bg)
         self.root_win, self.items, self.on_change, self.max_items = root, items, on_change, max_items
-        self.tick, self.add_text, self.title = tick, add_text, title
+        self.tick, self.add_text, self.title, self.reset_btn = tick, add_text, title, reset
         self.flow = FlowFrame(self, bg=bg, equal_height=True)
         self.flow.pack(fill="x")
         self.tiles = []
@@ -609,31 +621,51 @@ class PaletteEditor(tk.Frame if tk else object):
         if rerender:
             self.render()
 
+    def _square(self, tile, bg):
+        """Sabit boyutlu kare yuva (içine konan parça kareyi doldurur)."""
+        sq = tk.Frame(tile, bg=bg, width=self.SQ, height=self.SQ)
+        sq.pack_propagate(False)
+        sq.pack(side="left", padx=(0, 4))
+        return sq
+
     def render(self):
         for w in self.flow.winfo_children():
             w.destroy()
         self.tiles = []
         for i, p in enumerate(self.items):
             tile = tk.Frame(self.flow, bg=CARD2, padx=6, pady=6, highlightthickness=2, highlightbackground=CARD2)
-            handle = tk.Label(tile, text="⠿", bg=CARD2, fg=MUTED, font=("Segoe UI Semibold", 12), cursor="fleur")
-            handle.pack(side="left", padx=(0, 4))
+            handle = tk.Label(self._square(tile, LINE), text="⠿", bg=LINE, fg=TXT, font=("Segoe UI Semibold", 13),
+                              cursor="fleur")
+            handle.pack(fill="both", expand=True)
             handle.bind("<Button-1>", lambda e, i=i: self._drag_start(i))
             handle.bind("<B1-Motion>", self._drag_move)
             handle.bind("<ButtonRelease-1>", self._drag_end)
             if self.tick:
                 var = tk.BooleanVar(value=p["on"])
-                TickCheck(tile, var, lambda i=i, v=var: self._toggle(i, v.get()), bg=CARD2).pack(side="left")
+                TickCheck(self._square(tile, CARD2), var, lambda i=i, v=var: self._toggle(i, v.get()), bg=CARD2,
+                          size=self.SQ).pack(fill="both", expand=True)
             hx = to_hex(p["rgb"])
-            tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
-                      command=lambda i=i: self._pick(i)).pack(side="left", padx=6, ipady=6)
+            tk.Button(self._square(tile, hx), text="", bg=hx, activebackground=hx, relief="flat", bd=0,
+                      cursor="hand2", highlightthickness=0,
+                      command=lambda i=i: self._pick(i)).pack(fill="both", expand=True)
+            last = self._square(tile, CARD2)
+            last.pack_configure(padx=0)
             if len(self.items) > 1:
-                flat_button(tile, "✕", lambda i=i: self.remove(i), bg=DANGER, size="small").pack(side="left",
-                                                                                              padx=(2, 0))
+                flat_button(last, "✕", lambda i=i: self.remove(i), bg=DANGER, size="small").pack(fill="both",
+                                                                                              expand=True)
             self.tiles.append(tile)
         if len(self.items) < self.max_items:
-            flat_button(self.flow, self.add_text, self._add, bg=CARD2,
-                        highlightthickness=2, highlightbackground=CARD2)
+            flat_button(self.flow, self.add_text, self._add, bg=SUCCESS,
+                        highlightthickness=2, highlightbackground=SUCCESS)
+        if self.reset_btn:
+            flat_button(self.flow, "⟲  Sıfırla", self.reset, bg=DANGER,
+                        highlightthickness=2, highlightbackground=DANGER)
         self.flow.schedule()
+
+    def reset(self):
+        """Paleti tek renge (beyaz) indirir."""
+        self.items[:] = [{"rgb": (255, 255, 255), "on": True}]
+        self._changed()
 
     # --- düzenleme ---
     def _toggle(self, i, on):

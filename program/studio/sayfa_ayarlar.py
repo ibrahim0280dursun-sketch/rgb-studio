@@ -13,7 +13,7 @@ from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS
 from .ayarlar import to_hex
 from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, MUTED, PINK, TXT
 from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, PaletteEditor, pick_color, purple_check,
-    purple_scale, ScrollFrame, set_button_bg)
+    purple_scale, ScrollFrame, set_button_bg, text_width_chars)
 from .yerlesim import DIRECTIONS
 from .sahne import pct_from_speed, SLIDER_INFO, speed_from_pct
 
@@ -67,18 +67,20 @@ class AyarlarSayfasi:
         c, ci = make_card(inner, "Klavye ve fare tepkileri")
         c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
         self.react_btns = {}
+        rw = text_width_chars(list(KB_REACTIONS) + list(MOUSE_REACTIONS))   # bütün tepki düğmeleri eşit genişlikte
         for key, label, options in (("kb", "Klavyede tuşa basınca", KB_REACTIONS), ("ms", "Fareyle tıklayınca", MOUSE_REACTIONS)):
             tk.Label(ci, text=label, bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
             fr = FlowFrame(ci)
             fr.pack(fill="x", pady=(6, 12))
             self.react_btns[key] = {}
             for o in options:
-                self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2)
+                self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2,
+                                                      width=rw)
         tk.Label(ci, text="Tepki renkleri ('Renk değiştir' sırayla bunlara geçer; tuş dalgası da bu renkte olur)",
                  bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x")
         self.react_items = [{"rgb": tuple(c), "on": True} for c in self.react_colors]
         self.react_editor = PaletteEditor(ci, self.root, self.react_items, on_change=self._react_changed, tick=False,
-                                          add_text="＋  Renk", title="Tepki rengi")
+                                          add_text="＋  Renk", title="Tepki rengi", reset=False)
         self.react_editor.pack(fill="x", pady=(6, 12))
         self.react_flow = self.react_editor.flow
         info = tk.Label(ci, text="Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve Yerleşim sayfasındaki "

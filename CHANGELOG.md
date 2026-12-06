@@ -1,6 +1,12 @@
 # Sürüm geçmişi
 
-## Yayınlanmadı (geliştirme)
+## 11.12
+- Önizleme: cihazları kutucukla seç, grupla; seçiliyken tıklanan mod yalnızca seçililere uygulanır (her cihaza / gruba ayrı mod). Önizleme şemaları: kaydet, uygula, sil. Cihazlar sayfasında gizlenen cihazlar önizlemede görünmez
+- Renk paleti: her renk yan yana eşit kareler (sürükle - seç - renk - sil), "Sıfırla" düğmesi paleti tek beyaz renge indirir; tepki renkleri de aynı tasarımda
+- Klavye / fare tepki düğmeleri eşit genişlikte
+- Cihazlar > Ayarla: "Uygula" artık kaydedip LED sayısını donanıma yazıyor ve testi kapatıp gerçek efekti gösteriyor; renk sırası kırmızı / yeşil / mavi test renkleriyle deneniyor, sıra düğmeleri sabit dizilimde
+- Yerleşim: yön düğmeleri sabit sırada (aşağıdan yukarı, yukarıdan aşağı, sağdan sola, soldan sağa, merkezden dışa, dıştan merkeze)
+- Otomatik güncelleme: açılışta GitHub Releases'taki yeni sürüm indirilip kuruluyor, program yeniden başlıyor, indirilen dosyalar siliniyor (Sistem sayfasından kapatılabilir). main'e her birleştirmede sürüm numarası otomatik artıp yayınlanıyor
 - Kod tek dosyadan `program/studio/` altında 25 modüle bölündü (davranış aynı, `rgb_studio.py` giriş noktası olarak kaldı)
 - v14 / v15 testleri motorun sahneyi kurmasını bekliyor (ara sıra kalmıyorlar)
 - Kod temizliği: kullanılmayan tkinter / openrgb importları, kullanılmayan `card()` ve `RING_ORDERS`/`RING_FIRST`, sahne.py'deki gereksiz `if True:` kaldırıldı (davranış aynı, 19/19 test geçiyor)

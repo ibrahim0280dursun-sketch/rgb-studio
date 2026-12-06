@@ -18,6 +18,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("v13_design", "aralıklar, tepki renkleri sürükle-bırak"),
     ("v14_layout", "çoklu seçim, yön, gruplar, LED yerleşimi"),
     ("v15_fan", "fan halkası sıralı/ardışık, fan kutusunda LED yerleşimi"),
+    ("v16_onizleme", "cihaza özel mod, önizleme grupları / şemaları, palet kareleri, renk testi"),
     ("strict_extra", "açılış, kayıtlar, tepsi"),
     ("group_freeze_test", "grup + boyut olayı fırtınası (v11.7 çökmesi)"),
     ("group_fuzz_test", "400 rastgele yerleşim işlemi (sadece Linux)"),

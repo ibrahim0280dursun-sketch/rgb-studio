@@ -192,8 +192,29 @@ class CihazlarSayfasi:
         purple_check(body, rev_var, None, "Işık yönünü ters çevir").pack(anchor="w", pady=(4, 0))
 
         head("RENK SIRASI")
-        note("Şu an bu bölge KIRMIZI yanıyor olmalı. Mavi/yeşil görüyorsan kırmızı yanana kadar seç.")
-        order_row = FlowFrame(body)
+        note("Aşağıdan bir test rengi seç: bölge o renkte yanmalı. Başka renk görüyorsan sırayı değiştir; "
+             "kırmızı, yeşil ve mavinin üçü de doğru görünene kadar dene.")
+        test_row = tk.Frame(body, bg=CARD)
+        test_row.pack(fill="x", pady=(0, 8))
+        test_btns = {}
+        TEST_COLORS = (("Kırmızı", (255, 0, 0)), ("Yeşil", (0, 255, 0)), ("Mavi", (0, 0, 255)))
+
+        def set_test_color(name):
+            rgb = dict(TEST_COLORS)[name]
+            with self.lock:
+                if self.test is None:
+                    self.test = {"zid": zid, "leds": int(leds.get())}
+                self.test["rgb"] = rgb
+            for k, b in test_btns.items():
+                set_button_bg(b, ACC if k == name else CARD2)
+            self.wake.set()
+
+        for i, (name, rgb) in enumerate(TEST_COLORS):
+            test_btns[name] = flat_button(test_row, "■  " + name, lambda n=name: set_test_color(n), bg=CARD2,
+                                          width=10)
+            test_btns[name].grid(row=0, column=i, padx=(0, 6))
+        set_button_bg(test_btns["Kırmızı"], ACC)
+        order_row = tk.Frame(body, bg=CARD)          # sabit dizilim: düğmeler kaymaz
         order_row.pack(fill="x")
         orig_order = self.color_order.get(zid, "RGB")
         buttons = {}
@@ -208,8 +229,9 @@ class CihazlarSayfasi:
                 set_button_bg(b, ACC if k == o else CARD2)
             self.wake.set()
 
-        for o in ORDERS:
-            buttons[o] = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2)
+        for i, o in enumerate(ORDERS):
+            buttons[o] = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2, width=6)
+            buttons[o].grid(row=0, column=i, padx=(0, 6))
         set_order(orig_order)
 
         def slider(var, lo, hi, on_change, fmt="{}"):
@@ -241,8 +263,9 @@ class CihazlarSayfasi:
 
             def on_leds():
                 with self.lock:
-                    if self.test:
-                        self.test["leds"] = int(leds.get())
+                    if self.test is None:                 # Uygula'dan sonra kaydırınca test yeniden açılır
+                        self.test = {"zid": zid, "leds": int(leds.get())}
+                    self.test["leds"] = int(leds.get())
                 self.wake.set()
 
             slider(leds, 1, min(TEST_LEDS, z["hi"]), lambda: (on_leds(), fan_refresh()))
@@ -393,9 +416,17 @@ class CihazlarSayfasi:
             self.wake.set()
 
         def apply_now():
+            """Kaydeder, LED sayısını donanıma yazar ve testi kapatır: cihaz hemen gerçek efekti gösterir."""
             commit()
+            if resizable:
+                self.cmds.put(("resize", zid, max(int(leds.get()), z["lo"])))
+            with self.lock:
+                self.test = None
+            for b in test_btns.values():
+                set_button_bg(b, CARD2)
+            self.wake.set()
             try:
-                applied.configure(text="✓ Uygulandı")
+                applied.configure(text="✓ Uygulandı (test rengi için bir renge bas)")
                 win.after(1800, lambda: applied.winfo_exists() and applied.configure(text=""))
             except Exception:
                 pass

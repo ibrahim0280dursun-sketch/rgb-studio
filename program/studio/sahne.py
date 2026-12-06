@@ -66,8 +66,10 @@ def dot_radius(pos, box):
 class SceneView:
     """Cihazları yerleşimdeki yerlerinde, LED'leri canlı renkleriyle çizer. editable=True ise sürüklenebilir."""
 
-    def __init__(self, app, parent, editable=False):
-        self.app, self.editable = app, editable
+    def __init__(self, app, parent, editable=False, selectable=False):
+        """editable: Yerleşim sayfası (sürükle, seç, ⚙). selectable: Önizleme sayfası (yalnızca seç ve grupla;
+        seçim app.preview_multi, gruplar app.preview_groups, cihaza özel mod app.zone_modes)."""
+        self.app, self.editable, self.selectable = app, editable, selectable and not editable
         self.canvas = tk.Canvas(parent, bg=CANVAS_BG, highlightthickness=0, height=280)
         self.canvas.pack(fill="both", expand=True)
         self.key = None
@@ -76,6 +78,8 @@ class SceneView:
         self.drag = None
         self.geo = (1.0, 0.0, 0.0)
         self.canvas.bind("<Configure>", lambda e: self.invalidate())
+        if self.selectable:
+            self.canvas.bind("<ButtonPress-1>", self._press_select)
         if editable:
             self.canvas.bind("<ButtonPress-1>", self._press)
             self.canvas.bind("<B1-Motion>", self._motion)
@@ -88,7 +92,10 @@ class SceneView:
         cv = self.canvas
         W, H = max(cv.winfo_width(), 200), max(cv.winfo_height(), 150)
         groups = tuple((g["id"], g["name"], tuple(g["members"])) for g in getattr(self.app, "layout_groups", []))
-        key = (W, H, frozenset(getattr(self.app, "layout_multi", ())) if self.editable else None, groups,
+        if self.selectable:
+            groups = tuple((g["id"], g["name"], tuple(g["members"])) for g in getattr(self.app, "preview_groups", []))
+            groups += (tuple(sorted((getattr(self.app, "zone_modes", None) or {}).items())),)
+        key = (W, H, frozenset(self._selset()) if (self.editable or self.selectable) else None, groups,
                getattr(self.app, "layout_center", None),
                tuple((t["id"], t["label"], tuple(round(v, 1) for v in t["box4"]),
                       tuple(round(c, 1) for p in t["pos"][:2] + t["pos"][-1:] for c in p)) for t in scene))
@@ -105,6 +112,22 @@ class SceneView:
                     cv.itemconfigure(dot, fill=hx)
                     self.last[dot] = hx
 
+    def _selset(self):
+        return getattr(self.app, "preview_multi" if self.selectable else "layout_multi", set())
+
+    def _groups(self):
+        return getattr(self.app, "preview_groups" if self.selectable else "layout_groups", [])
+
+    def _press_select(self, e):
+        """Önizleme: kutuya / kutucuğa tıklayınca seç ya da seçimden çıkar (grup üyeleri birlikte)."""
+        idx = self._hit(e.x, e.y)
+        if idx is None:
+            if not (getattr(e, "state", 0) & 0x0004):
+                self.app._pv_select(set())
+        else:
+            self.app._pv_toggle(self.scene[idx]["id"])
+        self.key = None
+
     def _rebuild(self, scene, W, H):
         cv = self.canvas
         cv.delete("all")
@@ -120,10 +143,15 @@ class SceneView:
             tag = f"t{idx}"
             self.tags[tag] = t["id"]
             X, Y = ox + x * s, oy + y * s
-            sel = self.editable and t["id"] in getattr(self.app, "layout_multi", ())
+            sel = (self.editable or self.selectable) and t["id"] in self._selset()
             cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
                                 fill=CARD if self.editable else "", tags=(tag,))
-            cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
+            label = t["label"]
+            if self.selectable:
+                mk = (getattr(self.app, "zone_modes", None) or {}).get(t["id"])
+                if mk:
+                    label += "  ·  " + self.app._mode_name(mk)
+            cv.create_text(X + 2, Y - 4, text=label, anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
                            tags=(tag,))
             for cx, cy, R in t.get("circles") or []:          # ARGB fan halkası çerçeveleri
                 CX, CY = ox + cx * s, oy + cy * s
@@ -137,16 +165,20 @@ class SceneView:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
-            if self.editable:                 # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
+            if self.editable or self.selectable:   # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
                 c0 = self._chk_rect(X, Y)
                 cv.create_rectangle(*c0, fill=ACC if sel else CARD2, outline=ACC_H if sel else LINE, tags=(tag,))
                 if sel:
                     cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
                                    font=("Segoe UI Semibold", 9), tags=(tag,))
+                if self.selectable:
+                    continue
                 g0 = self._gear_rect(X, Y, w * s)
                 cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
                 cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
                                font=("Segoe UI Symbol", 9), tags=(tag,))
+        if self.selectable:
+            self._draw_groups(s, ox, oy)
         if self.editable:
             self._draw_groups(s, ox, oy)
             self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
@@ -163,7 +195,7 @@ class SceneView:
         """Grupları kesik çizgili çerçeveyle gösterir."""
         cv = self.canvas
         by_id = {t["id"]: t for t in self.scene}
-        for g in getattr(self.app, "layout_groups", []):
+        for g in self._groups():
             boxes = [by_id[m]["box4"] for m in g["members"] if m in by_id]
             if not boxes:
                 continue
