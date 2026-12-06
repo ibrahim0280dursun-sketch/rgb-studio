@@ -1,0 +1,14 @@
+# RGB Studio
+
+Kasa fanları, anakart, RAM, ekran kartı, klavye ve fare ışıklarını tek yerden yöneten,
+fan hızlarını da ayarlayan Windows programı (Python + Tkinter, ışıklar OpenRGB üzerinden).
+
+## Kullanmak isteyenler
+`dagitim/` klasöründeki en yeni zip'i aç, içindeki **Kurulum.bat**'a çift tıkla.
+Ayrıntılar: `program/KURULUM REHBERİ.txt`.
+
+## Geliştirenler
+- Kod: `program/rgb_studio.py`
+- Testler: `python testler/testleri_calistir.py` (gerçek ekran / OpenRGB gerekmez)
+- Proje notları, donanım, kurallar, öğrenilen dersler: `PROJE NOTLARI.md`
+- Sürüm geçmişi: `CHANGELOG.md`, eski sürümler: `surumler/`

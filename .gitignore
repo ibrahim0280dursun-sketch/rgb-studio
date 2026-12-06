@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+loglar/
+runtime/
+rgb_studio_ayarlar.json
+program/loglar/
+program/runtime/

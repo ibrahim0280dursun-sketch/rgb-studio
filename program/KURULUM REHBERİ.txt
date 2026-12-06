@@ -1,0 +1,132 @@
+RGB STUDIO - KURULUM REHBERİ
+============================
+
+RGB Studio; kasa fanlarının, anakartın, RAM'lerin, ekran kartının, klavye ve farenin
+ışıklarını tek yerden yöneten, fan hızlarını da ayarlayabilen ücretsiz bir programdır.
+Işıklara OpenRGB üzerinden ulaşır.
+
+
+1) GEREKENLER
+-------------
+  • Windows 10 ya da 11 (64 bit)
+  • Python 3.12 veya daha yenisi (64 bit)   ->  https://www.python.org/downloads/windows/
+      Kurulumun ilk ekranında "Add python.exe to PATH" kutusunu MUTLAKA işaretle.
+  • OpenRGB                                  ->  https://openrgb.org
+      İndirip istediğin bir klasöre çıkarman yeterli (ör. C:\OpenRGB).
+      RGB Studio onu kendisi bulur, arka planda kendisi başlatır.
+      OpenRGB ilk açılışta bir sürücü kurmak isterse izin ver (RAM ve anakart
+      ışıkları için gerekir).
+  • İnternet bağlantısı (kurulum sırasında birkaç paket indirilir)
+
+
+2) KURULUM (TEK SEFERLİK)
+-------------------------
+  1. Bu zip dosyasını bir klasöre çıkar (ör. Masaüstü\RGB Studio).
+     Zip'in içinden çalıştırma, önce mutlaka çıkar.
+  2. "Kurulum.bat" dosyasına çift tıkla.
+     Windows "bilinmeyen yayımcı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".
+  3. Kurulum şunları kendisi yapar:
+       - Gerekli Python paketlerini indirir
+       - "runtime" klasörüne RGB Studio.exe hazırlar
+         (Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
+       - Klasöre ve istersen masaüstüne "RGB Studio" kısayolu koyar
+       - En sonunda programı açar
+  4. Program ilk açılışta yönetici izni ister: "Evet" de.
+     (Fan kontrolü, RAM ışıkları ve OpenRGB için gerekli.)
+
+  Bundan sonra programı her zaman "RGB Studio" kısayolu ile aç.
+  Windows açılınca kendiliğinden başlasın istersen:
+  Sistem sayfası > "Windows açılınca otomatik başlat".
+
+
+3) KURULUM.BAT ÇALIŞMAZSA: ELLE KURULUM (CMD KOMUTLARI)
+-------------------------------------------------------
+  Başlat menüsüne "cmd" yaz, Komut İstemi'ni aç ve sırayla çalıştır:
+
+    Python kurulu mu?
+        py --version
+
+    Paketleri kur (hepsi tek satır):
+        py -m pip install openrgb-python psutil numpy soundcard PyAudioWPatch HardwareMonitor pynput pystray pillow
+
+    Programın klasörüne geç (kendi yolunu yaz):
+        cd /d "%USERPROFILE%\Desktop\RGB Studio"
+
+    Programı aç:
+        py rgb_studio.py
+
+  "py" komutu bulunamazsa aynı komutları "python" ile dene:
+        python -m pip install ...      python rgb_studio.py
+
+  Paketler ne işe yarıyor (biri kurulamazsa sadece o özellik çalışmaz):
+    openrgb-python   OpenRGB ile konuşma (ZORUNLU)
+    psutil           OpenRGB'yi ve ışıkla çakışan programları izleme
+    numpy, soundcard, PyAudioWPatch   şarkı modları (bilgisayardan çalan sesi dinler)
+    HardwareMonitor  fan hızları ve sıcaklıklar
+    pynput           klavye / fare tepkileri
+    pystray, pillow  saatin yanındaki tepsi simgesi
+
+
+4) İLK AYARLAR
+--------------
+  • Cihazlar sayfası: ışığı yönetilecek cihazları seç. Anakarttaki ARGB (D_LED)
+    girişine takılı fanlar için "Ayarla" > LED sayısı: son fanın son LED'i de
+    kırmızı yanana kadar kaydırıcıyı çek.
+    Fanlarda iç ve dış halka varsa "ARGB fan şekli" > "İç + dış" seç; LED'ler
+    önce bir halkayı sonra ötekini dolaşıyorsa "Sıralı", 1-3-5 bir halkada,
+    2-4-6 ötekinde ise "Ardışık" seç.
+  • Yerleşim sayfası: cihazları kasadaki ve masadaki gerçek yerlerine sürükle;
+    efektler bu yerleşime göre akar. Ctrl ile birden fazla cihaz seçip birlikte
+    taşıyabilir, onlara ayrı başlangıç / yön verebilir ya da gruplayabilirsin.
+    Kutudaki ⚙ simgesi o cihazın LED'lerini tek tek yerleştirme penceresini açar
+    (ör. farede üstte, yanlarda ve altta duran LED'ler için).
+  • Ayarlar sayfası: renk paleti, hız, parlaklık, klavye / fare tepkileri.
+  • Fan sayfası: fan hızları ve sıcaklıklar (yönetici izni gerekir).
+  • Sistem sayfası: tema, otomatik başlatma, masaüstü kısayolu.
+
+
+5) DİKKAT: BAŞKA IŞIK PROGRAMLARI
+---------------------------------
+  RGB Fusion, Gigabyte Control Center, SteelSeries GG, iCUE, Armoury Crate,
+  Mystic Light gibi programlar da aynı cihazlara renk yazar. İkisi birden açıkken
+  ışıklar karışır ya da titrer.
+  Sunucu sayfası bu programları listeler; oradan "Kapat" diyebilir ya da
+  "Çakışan ışık programlarını otomatik kapat" seçeneğini açabilirsin.
+  Not: SteelSeries GG kapanınca Sonar ses ayarları ve GG'deki makrolar da kapanır.
+
+
+6) SORUN GİDERME
+----------------
+  • Pencere açılmıyor, sadece saatin yanında simge var:
+      Görev Yöneticisi > Ayrıntılar sekmesi > "RGB Studio.exe" (ya da
+      "pythonw.exe") işlemlerini sonlandır, programı tekrar aç.
+  • Işıklar değişmiyor / cihaz görünmüyor:
+      Sunucu sayfasına bak. OpenRGB'nin yeri bulunamadıysa "Konumu değiştir" ile
+      OpenRGB.exe'yi göster. Diğer ışık programlarını kapat.
+  • Şarkı modunda ses yakalanmıyor:
+      Sistem sayfası > eksik paketleri kur. Ses bir hoparlör / kulaklıktan
+      çalıyor olmalı.
+  • Fan hızları 0 ya da değişmiyor:
+      Program yönetici olarak açılmış olmalı. Gigabyte Control Center gibi
+      fan programları açıksa kapat.
+  • Program hata verirse:
+      Hatalar "loglar" klasörüne tarih ve saat adıyla kaydedilir
+      (ör. loglar\hata_2026-12-05_22-16-35.log). Program aniden kapanırsa
+      "cokme_..." adlı bir dosya da oluşur. Bu dosyaları programı sana
+      verene gönder.
+
+
+7) KLASÖRDEKİ DOSYALAR
+----------------------
+  RGB Studio (kısayol)     Programı açar (kurulumdan sonra oluşur)
+  Kurulum.bat              Tek seferlik kurulum
+  kurulum.py               Kurulumun kendisi (Kurulum.bat çalıştırır)
+  rgb_studio.py            Programın kendisi
+  rgb_studio.ico           Program simgesi
+  runtime\                 RGB Studio.exe ve yardımcı dosyaları (kurulum oluşturur)
+  loglar\                  Hata kayıtları (hata olursa oluşur)
+  rgb_studio_ayarlar.json  Senin ayarların (ilk açılışta oluşur)
+
+  Programı başka bir bilgisayara verirken "runtime", "loglar" klasörlerini ve
+  rgb_studio_ayarlar.json dosyasını koyma; karşı taraf Kurulum.bat ile
+  kendisi kurar.

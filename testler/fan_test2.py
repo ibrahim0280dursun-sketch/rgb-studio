@@ -1,0 +1,52 @@
+import os as _os, tempfile as _tf
+_TEST = _os.path.dirname(_os.path.abspath(__file__))
+_PROG = _os.path.join(_os.path.dirname(_TEST), "program")
+_TMP = _tf.gettempdir()
+import sys, types, time, multiprocessing as mp
+sys.modules['openrgb']=None
+LOGFILE=_os.path.join(_TMP, "fan_ctrl_log.txt"); open(LOGFILE,"w").close()
+class Ctrl:
+    def __init__(s,name): s.name=name
+    def SetSoftware(s,v): open(LOGFILE,"a").write(f"{s.name}={round(v)}\n")
+    def SetDefault(s): open(LOGFILE,"a").write(f"{s.name}=default\n")
+class Sensor:
+    def __init__(s,name,stype,idx,val,ctrl=None): s.Name=name; s.SensorType=stype; s.Index=idx; s.Value=val; s.Control=ctrl
+class HW:
+    def __init__(s,ident,htype,sensors,subs=()): s.Identifier=ident; s.HardwareType=htype; s.Sensors=sensors; s.SubHardware=list(subs)
+    def Update(s): pass
+superio=HW("/lpc/it8688e","SuperIO",[
+    Sensor("CPU Fan","Fan",0,1200.0), Sensor("CPU Fan","Control",0,40.0,Ctrl("CPU Fan")),
+    Sensor("System Fan #1","Fan",1,0.0), Sensor("System Fan #1","Control",1,35.0,Ctrl("System Fan #1")),
+    Sensor("System Fan #2","Fan",2,0.0), Sensor("System","Temperature",0,38.0)])
+gpu=HW("/gpu-nvidia/0","GpuNvidia",[Sensor("GPU Core","Temperature",0,72.0),Sensor("GPU Hot Spot","Temperature",1,84.0),
+    Sensor("GPU Fan","Fan",0,1500.0), Sensor("GPU Fan","Control",0,45.0,Ctrl("GPU Fan"))])
+cpu=HW("/amdcpu/0","Cpu",[Sensor("Core (Tctl/Tdie)","Temperature",0,50.0)])
+class Computer:
+    def __init__(s): s.Hardware=[HW("/mb","Motherboard",[],[superio]),cpu,gpu]
+    def Open(s): pass
+    def Close(s): pass
+hm=types.ModuleType('HardwareMonitor'); hmh=types.ModuleType('HardwareMonitor.Hardware'); hmh.Computer=Computer
+sys.modules['HardwareMonitor']=hm; sys.modules['HardwareMonitor.Hardware']=hmh
+sys.path.insert(0,_PROG)
+import rgb_studio as r
+if __name__=="__main__":
+    F=r.FAN
+    F.cfg={"CPU Fan":{"mode":"Sıcaklığa göre","preset":"Sessiz"},"GPU Fan":{"mode":"Sıcaklığa göre","preset":"Dengeli"},
+           "System Fan #1":{"mode":"Sabit","pct":5}}
+    t0=time.perf_counter(); F.start(); started=time.perf_counter()-t0
+    time.sleep(2.0)
+    fans,temps,err=F.snapshot()
+    print("başlatma ana programı bekletti mi:", round(started*1000),"ms")
+    print("sıcaklıklar:",temps,"| hata:",err)
+    for f in fans: print(f'  {f["name"]:15} {f["rpm"]} RPM  tür={f["kind"]}  hedef={f.get("target")}')
+    t={f["name"]:f.get("target") for f in fans}
+    assert temps["Ekran kartı"]==72.0 and temps["CPU"]==50.0
+    # GPU fanı GPU sıcaklığına göre (Dengeli 72°C -> 65 + (90-65)*2/10 = 70), CPU fanı CPU'ya göre (Sessiz 50 -> 30)
+    assert abs(t["GPU Fan"]-70)<0.5 and abs(t["CPU Fan"]-30)<0.5 and t["System Fan #1"]==20, t
+    F.set_cfg("GPU Fan", mode="Sabit", pct=10); time.sleep(1.3)
+    t={f["name"]:f.get("target") for f in F.snapshot()[0]}; assert t["GPU Fan"]==30, t   # GPU alt sınırı %30
+    F.stop(wait=4)
+    log=open(LOGFILE).read().splitlines()
+    print("son komutlar:", log[-3:])
+    assert all(x.endswith("=default") for x in log[-3:]) and not F.proc.is_alive()
+    print("FAN SÜRECİ TESTİ OK")

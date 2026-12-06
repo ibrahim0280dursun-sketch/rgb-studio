@@ -1,0 +1,55 @@
+# Sürüm geçmişi
+
+## 11.11
+- Fan kutularında da LED yerleşimi (⚙), fan çerçeveleri editörde görünür
+- İç + dış halka için "Sıralı" / "Ardışık" LED sırası ve "ilk halka" seçimi
+
+## 11.10
+- Grup çökmesine karşı: sekmeler gizlenip gösterilmiyor (tkraise), "Grupla" ad sormadan oluşturur
+- Çökme / donma kaydı: `loglar/cokme_*.log` (faulthandler), donma bekçisi, iş parçacığı hataları
+
+## 11.9
+- Elle yerleştirilen LED'lerde merkez = kutunun ortası, her LED'e ayrı sıra
+- Kapanmış pencerelere geciken çağrılar korumaya alındı
+
+## 11.8
+- `auto_wrap` bağlantı sızıntısı (v11.7'de grup oluşturunca binlerce hata / donma) düzeltildi
+- Aynı hata art arda gelirse kayıt şişmez (30 sn'de bir özet)
+
+## 11.7
+- Yerleşim: Ctrl / seçim kutucuğu ile çoklu seçim, birlikte taşıma
+- Seçili cihazlara ayrı başlangıç ve yön, gruplar (Gruplar sekmesi, şemalara kayıt)
+- LED yerleşimi penceresi (⚙): noktaları sürükleme, LED'i cihazda gösterme, fare / halka şablonu
+
+## 11.6
+- Düzenli aralıklar (8 px, eşit satır yüksekliği), kilit tuşları karo, tepki renklerinde sürükle-bırak
+
+## 11.5
+- `loglar/` klasörü, kurulum (`Kurulum.bat`, `kurulum.py`), RGB Studio.exe, kurulum rehberi, paylaşım zip'i
+
+## 11.4
+- Arayüzün açılmadan donması (v11.2/11.3 boşta-iş sonsuz döngüsü) düzeltildi
+
+## 11.3
+- Takılı kalan eski kopyayı kapatıp açılma, işlemin her çıkışta tamamen kapanması
+
+## 11.2
+- v11.1 açılış çökmesi (iç içe yerleşim, RecursionError) düzeltildi
+
+## 11.1
+- LED noktaları kutudan taşmıyor, tek LED'li fan ortada, fan karesi merkezli yön
+- Renk seçici sabit HEX alanı ve oranlı büyüme, gizli cihazlar paneli
+- Işık önceliği ve çakışan programlar (RGB Fusion, SteelSeries GG…) listesi / kapatma
+
+## 11.0
+- Temalar (Aydınlık / Karanlık / Mor + kendi temaların), daraltılabilir menü, beyaz tutamaklı kaydırıcılar
+- Mod düzenleyici (kendi palet / hız / parlaklık / yoğunluk), palette sürükle-bırak
+- Şarkı modlarının bas / tiz sürümleri, duyarlılık ve hassasiyet
+- Klavye / fare tepkileri: sadece tuş, tüm fare; cihaz gizleme; fan halkası Uygula
+- Yerleşim: sürüklenebilir merkez, döndürme etiketleri, fan kareleri; fan özel RPM eğrisi
+
+## 10.0 ve öncesi
+- v10: müzik modları genişledi, kendi modlar, favoriler, koyu renk seçici, yoğunluk, kilit tuşları,
+  fan halkaları, sanal LED sayıları, disk sıcaklıkları, OpenRGB bekçisi ve Sunucu sayfası
+- v9: hız optimizasyonu (cihaz başına şerit), fan sayfası ve GPU, yerleşim/yön, ikon, sayfalar
+- v8 ve öncesi: 82 efekt, çoklu cihaz, mor arayüz, şarkı modu, fan kontrolü, otomatik OpenRGB

@@ -3300,7 +3300,7 @@ def set_autostart(on):
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-APP_VERSION = "11.10"
+APP_VERSION = "11.11"
 
 
 def claim_single_instance(on_show, wait=0.0, on_replace=None, alive=None):
@@ -3639,7 +3639,34 @@ def fan_layout(n, box, fan):
                 ki = max(1, min(k - 1, int(fan["inner_leds"])))
             else:
                 ki = max(1, min(k - 1, int(round(k * inner_ratio))))
-            groups = [(ki, R * 0.5, 0.0), (k - ki, R, 1.0)]
+            # her LED hangi halkada: sıralı = önce ilk halkanın hepsi, sonra öteki;
+            # ardışık = 1. LED ilk halkada, 2. öteki halkada, 3. ilk halkada ... (biri bitince kalanlar ötekine)
+            first_inner = fan.get("first", "İç") != "Dış"
+            cnt = {0: ki, 1: k - ki}
+            a_, b_ = (0, 1) if first_inner else (1, 0)
+            rings = []
+            if fan.get("order", "Sıralı") == "Ardışık":
+                left = dict(cnt)
+                turn = a_
+                for _ in range(k):
+                    if left[turn] == 0:
+                        turn = 1 - turn
+                    rings.append(turn)
+                    left[turn] -= 1
+                    turn = 1 - turn
+            else:
+                rings = [a_] * cnt[a_] + [b_] * cnt[b_]
+            seen_ring = {0: 0, 1: 0}
+            for j, rg in enumerate(rings):
+                q, n_r = seen_ring[rg], cnt[rg]
+                seen_ring[rg] += 1
+                rad = R * 0.5 if rg == 0 else R
+                a = start + sign * 2 * math.pi * q / max(1, n_r)
+                pos.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
+                seq.append((j, k))
+                radial.append(0.0 if rg == 0 else 1.0)
+            circles.append((cx, cy, R))
+            continue
         elif ring == "İç çerçeve":
             groups = [(k, R * 0.55, 0.0)]
         else:
@@ -3725,6 +3752,8 @@ def led_positions(n, mat, box):
 
 CENTER_DIRS = ("Merkezden dışa", "Dıştan merkeze")
 FAN_RINGS = ("Dış çerçeve", "İç + dış", "İç çerçeve")
+RING_ORDERS = ("Ardışık", "Sıralı")   # İç + dış: halkalar sırayla mı (önce biri, sonra öteki) yoksa LED LED dönüşümlü mü
+RING_FIRST = ("Dış", "İç")
 
 
 def projector(points, direction, center=None):
@@ -3979,7 +4008,7 @@ class SceneView:
                 if sel:
                     cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
                                    font=("Segoe UI Semibold", 9), tags=(tag,))
-                if not t.get("circles"):
+                if True:
                     g0 = self._gear_rect(X, Y, w * s)
                     cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
                     cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
@@ -4068,7 +4097,7 @@ class SceneView:
             self.drag = None
             self.app._layout_toggle(zid)
             return
-        if not self.scene[idx].get("circles") and g0[0] - 2 <= e.x <= g0[2] + 2 and g0[1] - 2 <= e.y <= g0[3] + 2:
+        if g0[0] - 2 <= e.x <= g0[2] + 2 and g0[1] - 2 <= e.y <= g0[3] + 2:
             self.drag = None
             self.app._layout_select({zid})
             self.app._led_editor(zid)
@@ -5328,6 +5357,8 @@ class App:
         fan_cfg.setdefault("inner", 0.4)
         fan_cfg.setdefault("start", -90)
         fan_cfg.setdefault("cw", True)
+        fan_cfg.setdefault("order", "Sıralı")
+        fan_cfg.setdefault("first", "İç")
         fan_ui = {}
 
         def total_leds():
@@ -5347,6 +5378,13 @@ class App:
             v = int(fan_ui["inner"].get())
             sc.value_lbl.configure(text=f"{v} / {per} LED" if both else "—", fg=ACC_H if both else MUTED)
             fan_ui["inner_lbl"].configure(fg=MUTED if both else LINE)
+            for key in ("order", "first"):
+                fan_ui[key + "_lbl"].configure(fg=MUTED if both else LINE)
+                for val, b in fan_ui[key + "_btns"].items():
+                    sel = fan_cfg.get(key) == val
+                    b.base_bg = (ACC if sel else CARD2) if both else CARD
+                    b.configure(bg=b.base_bg, state="normal" if both else "disabled",
+                                fg="#ffffff" if (sel and both) else (TXT if both else LINE))
 
         if z["fan_ok"] and not z["mat"]:
             head("ARGB FAN ŞEKLİ")
@@ -5364,6 +5402,7 @@ class App:
                 per = max(2, total_leds() // max(1, int(cnt.get())))
                 k = max(1, min(per - 1, int(inner.get())))
                 fan_cfg.update({"on": bool(on_var.get()), "count": int(cnt.get()), "inner_leds": k,
+                                "order": fan_cfg.get("order", "Sıralı"), "first": fan_cfg.get("first", "İç"),
                                 "inner": round(k / per, 3), "start": int(ang.get()) - 90})
                 self._zone_live(zid, fan=dict(fan_cfg))
                 fan_refresh()
@@ -5389,6 +5428,25 @@ class App:
                                                       "seçiliyken)", bg=CARD, fg=MUTED, font=FONT, anchor="w")
             fan_ui["inner_lbl"].pack(fill="x", pady=(8, 2))
             fan_ui["inner_sc"] = slider(inner, 1, max(1, per0 - 1), push, "{}")
+
+            def choice_row(key, title, values, hint):
+                fan_ui[key + "_lbl"] = tk.Label(body, text=title, bg=CARD, fg=MUTED, font=FONT, anchor="w")
+                fan_ui[key + "_lbl"].pack(fill="x", pady=(8, 2))
+                row_ = FlowFrame(body)
+                row_.pack(fill="x")
+                fan_ui[key + "_btns"] = {}
+
+                def pick(v, key=key):
+                    fan_cfg[key] = v
+                    push()
+
+                for v in values:
+                    fan_ui[key + "_btns"][v] = flat_button(row_, v + hint.get(v, ""), lambda v=v: pick(v), bg=CARD2,
+                                                           hover=LINE, fg=TXT, padx=12, pady=5)
+
+            choice_row("order", "İç ve dış halkadaki LED sırası (sadece 'İç + dış' seçiliyken)", ("Sıralı", "Ardışık"),
+                       {"Sıralı": "  (önce bir halka, sonra öteki)", "Ardışık": "  (1-3-5 bir halka, 2-4-6 öteki)"})
+            choice_row("first", "İlk LED hangi halkada", ("İç", "Dış"), {"İç": " halka", "Dış": " halka"})
             tk.Label(body, text="İlk LED'in yeri (0° = üst, saat yönünde)", bg=CARD, fg=MUTED, font=FONT,
                      anchor="w").pack(fill="x", pady=(8, 2))
             slider(ang, 0, 359, push, "{}°")
@@ -5723,10 +5781,7 @@ class App:
         if tg is None:
             return
         n = len(tg["pos"])
-        if tg.get("circles"):
-            messagebox.showinfo("RGB Studio", "Bu girişte ARGB fan halkası açık; LED yerleri fan ayarından gelir "
-                                              "(Cihazlar > Ayarla > ARGB fan şekli).")
-            return
+        fan_circles = list(tg.get("circles") or [])
         z = next((z for z in self.zone_info if z["zid"] == zid), {})
         names = {i: k for k, i in (z.get("keys") or {}).items()}
         box = self.layout[zid]
@@ -5767,6 +5822,12 @@ class App:
         def draw():
             cv.delete("all")
             cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline=LINE, width=2, fill=_mixhex(CANVAS_BG, CARD, 0.5))
+            for fcx, fcy, fR in fan_circles:            # fan çerçeveleri (yol gösterici)
+                ax, ay = to_canvas((fcx - bx) / bw, (fcy - by) / bh)
+                rx, ry = fR * 1.12 / bw * cw, fR * 1.12 / bh * ch
+                cv.create_oval(ax - rx, ay - ry, ax + rx, ay + ry, outline=LINE, width=2)
+                rx2, ry2 = fR * 0.5 / bw * cw, fR * 0.5 / bh * ch
+                cv.create_oval(ax - rx2, ay - ry2, ax + rx2, ay + ry2, outline=LINE, dash=(3, 3))
             mx, my = X0 + cw / 2, Y0 + ch / 2          # kutunun ortası: "merkezden dışa" buradan başlar
             cv.create_line(mx, Y0, mx, Y0 + ch, fill=GRID3, dash=(4, 4))
             cv.create_line(X0, my, X0 + cw, my, fill=GRID3, dash=(4, 4))
@@ -5826,7 +5887,12 @@ class App:
         def template(kind):
             if kind == "line":
                 self._set_custom_pos(zid, None)
-                pos = led_positions(n, z.get("mat"), dict(box, custom_pos=None))
+                plain = dict(box, custom_pos=None)
+                fcfg = (self.zone_cfg.get(zid) or {}).get("fan") or {}
+                if fan_circles and fcfg.get("on"):      # fan: ayardaki halka düzenine dön
+                    pos = fan_layout(n, plain, fcfg)[0]
+                else:
+                    pos = led_positions(n, z.get("mat"), plain)
                 new = [((px - bx) / bw, (py - by) / bh) for px, py in pos]
             elif kind == "mouse":
                 new = mouse_template(n)
@@ -5840,7 +5906,8 @@ class App:
         tf = FlowFrame(win)
         tf.pack(fill="x", pady=(12, 0))
         tk.Label(tf, text="Şablon:", bg=CARD, fg=MUTED, font=FONT)
-        flat_button(tf, "Tek sıra (varsayılan)", lambda: template("line"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        flat_button(tf, "Fan ayarına göre (varsayılan)" if fan_circles else "Tek sıra (varsayılan)",
+                    lambda: template("line"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
         flat_button(tf, "Fare: üst · sağ · alt · sol", lambda: template("mouse"), bg=CARD2, hover=LINE, fg=TXT,
                     padx=10, pady=5)
         flat_button(tf, "Halka", lambda: template("ring"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
@@ -6795,6 +6862,9 @@ class App:
                 seq = radial = circles = None
                 if fan_on:
                     pos, seq, radial, circles = fan_layout(nr, box, fan)
+                    cpos = custom_positions(nr, box)
+                    if cpos is not None:              # fan LED'leri elle yerleştirildi
+                        pos = cpos
                 else:
                     pos = led_positions(nr, inf["mat"], box)
                 if nr == n_phys:
@@ -6808,7 +6878,7 @@ class App:
                     notes.append("döndürülmüş")
                 if box.get("rev"):
                     notes.append("ters çevrilmiş")
-                if box.get("custom_pos") and not fan_on:
+                if custom_positions(nr, box) is not None:
                     notes.append("özel LED yerleşimi")
                 if box.get("dir") in DIRECTIONS and not groups_of.get(zid):
                     notes.append("yön: " + box["dir"].lower())
@@ -6819,6 +6889,13 @@ class App:
                     shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
                              max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
                              max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
+                    if custom_positions(nr, box) is not None:   # elle taşınan LED'ler kutunun dışında kalmasın
+                        pad = 6.0
+                        x0 = min([shape[0]] + [p_[0] - pad for p_ in pos])
+                        y0 = min([shape[1]] + [p_[1] - pad for p_ in pos])
+                        x1 = max([shape[0] + shape[2]] + [p_[0] + pad for p_ in pos])
+                        y1 = max([shape[1] + shape[3]] + [p_[1] + pad for p_ in pos])
+                        shape = (x0, y0, x1 - x0, y1 - y0)
                 gid = groups_of.get(zid)
                 if gid:
                     notes.append(f"grup: {groups[gid]['name']}")
@@ -6826,7 +6903,7 @@ class App:
                 tdir = (groups[gid].get("dir") if gid else box.get("dir")) or direction
                 targets.append({
                     "dir": tdir if tdir in DIRECTIONS else direction, "gid": gid,
-                    "custom": (not fan_on) and custom_positions(nr, box) is not None,
+                    "custom": custom_positions(nr, box) is not None,
                     "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
                     "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
                     "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
