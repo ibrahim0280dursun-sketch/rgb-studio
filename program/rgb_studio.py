@@ -1094,6 +1094,10 @@ def open_capture(skip=()):
     raise RuntimeError(" | ".join(errors) or "ses yakalama yolu yok")
 
 
+THR_STEPS = [round(1.2 + 0.1 * i, 1) for i in range(14)]     # vuruş eşikleri 1.2 .. 2.5 (hassasiyet)
+FOCUS = ("Tümü", "Bas", "Tiz")
+
+
 class AudioAnalyzer:
     """Tek ve kalıcı bir iş parçacığında çalışır. Şarkı modu kapalıyken dinlemeyi bırakıp bekler."""
     BANDS = 16
@@ -1110,6 +1114,8 @@ class AudioAnalyzer:
         self.bad = set()
         self.backend = ""
         self.wake = None          # motorun uyandırma olayı (threading.Event)
+        # bas ve tiz vuruşları, her hassasiyet eşiği için ayrı sayılır (modlar kendi eşiğini seçer)
+        self.ev = {b: {"count": [0] * len(THR_STEPS), "time": [-10.0] * len(THR_STEPS)} for b in ("bass", "treble")}
 
     def _empty(self):
         return {"level": 0.0, "bass": 0.0, "mid": 0.0, "treble": 0.0, "bands": [0.0] * self.BANDS}
@@ -1123,11 +1129,31 @@ class AudioAnalyzer:
     def stop(self):
         self.active = False
 
-    def snapshot(self):
+    def snapshot(self, focus="Tümü", sens=1.0, thr=1.5):
+        """focus: Tümü / Bas / Tiz.  sens: duyarlılık (ses değerlerini büyütür).  thr: vuruş eşiği (düşük = daha
+        çok vuruş yakalar)."""
         now = time.perf_counter()
+        default = focus == "Tümü" and abs(thr - 1.5) < 0.05
         with self.lock:
             s = dict(self.state) if now - self.updated < 0.4 else self._empty()
-            bt, beats = self.beat_time, self.beats
+            if default:
+                bt, beats = self.beat_time, self.beats
+            else:
+                k = min(range(len(THR_STEPS)), key=lambda i: abs(THR_STEPS[i] - thr))
+                band = self.ev["treble" if focus == "Tiz" else "bass"]
+                bt, beats = band["time"][k], band["count"][k]
+        bands = list(s["bands"])
+        if focus == "Bas":
+            s["level"] = s["bass"]
+            bands = [bands[i // 2] for i in range(self.BANDS)]               # alçak yarı tüm şeride yayılır
+        elif focus == "Tiz":
+            s["level"] = s["treble"]
+            bands = [bands[self.BANDS // 2 + i // 2] for i in range(self.BANDS)]
+        if sens != 1.0:
+            for key in ("level", "bass", "mid", "treble"):
+                s[key] = min(1.0, s[key] * sens)
+            bands = [min(1.0, b * sens) for b in bands]
+        s["bands"] = bands
         s["beat"] = math.exp(-(now - bt) * 7.0)   # vuruştan sonra sönümlenen 1 -> 0
         s["beats"] = beats
         return s
@@ -1154,7 +1180,7 @@ class AudioAnalyzer:
                 masks = {"bass": (freqs >= 30) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
                          "treble": (freqs >= 2000) & (freqs < 10000)}
                 sf = np.fft.rfftfreq(ONSET, 1 / rate)
-                cache[rate] = (band_idx, masks, (sf >= 30) & (sf < 160))
+                cache[rate] = (band_idx, masks, (sf >= 30) & (sf < 160), (sf >= 3000) & (sf < 12000))
             return cache[rate]
 
         window = np.hanning(WINDOW).astype(np.float32)
@@ -1167,12 +1193,13 @@ class AudioAnalyzer:
             try:
                 cap = open_capture(self.bad)
                 self.backend = cap.name
-                band_idx, masks, smask = analyser(cap.rate)
+                band_idx, masks, smask, tmask = analyser(cap.rate)
                 self.error = None
                 ring = np.zeros(WINDOW, dtype=np.float32)
                 peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
                 band_peak = np.full(self.BANDS, 1e-6)
                 ehist = deque(maxlen=90)                # ~1 sn bas enerjisi geçmişi
+                onset = {b: {"hist": deque(maxlen=90), "prev": 0.0, "last": 0.0} for b in ("bass", "treble")}
                 prev_e, last_beat = 0.0, 0.0
                 while self.active:
                     data = cap.read(BLOCK)
@@ -1209,11 +1236,29 @@ class AudioAnalyzer:
                     prev_e = e
                     if beat:
                         last_beat = now
+                    # bas ve tiz için ani yükselişin gücü (oran); her eşik kovasına ayrı sayılır
+                    events = []
+                    for band, en in (("bass", e), ("treble", float((short[tmask] ** 2).sum()))):
+                        o = onset[band]
+                        av = (sum(o["hist"]) / len(o["hist"])) if o["hist"] else en
+                        ratio = en / av if av > 1e-12 else 0.0
+                        if (len(o["hist"]) > 20 and raw["level"] > 1e-3 and ratio >= THR_STEPS[0]
+                                and en > o["prev"] * 1.05 and now - o["last"] > 0.16):
+                            o["last"] = now
+                            events.append((band, ratio))
+                        o["hist"].append(en)
+                        o["prev"] = en
                     with self.lock:
                         self.state, self.updated = out, now
                         if beat:
                             self.beat_time, self.beats = now, self.beats + 1
-                    if beat and self.wake is not None:
+                        for band, ratio in events:
+                            b = self.ev[band]
+                            for k, th in enumerate(THR_STEPS):
+                                if ratio >= th:
+                                    b["count"][k] += 1
+                                    b["time"][k] = now
+                    if (beat or events) and self.wake is not None:
                         self.wake.set()                # motoru hemen uyandır: ışık vuruşla aynı anda
             except Exception as e:
                 if cap is not None:                      # okurken bozulan yolu bir sonraki denemede atla
@@ -1237,12 +1282,16 @@ AUDIO = AudioAnalyzer()
 class MusicEffect(Effect):
     needs_audio = True
 
+    def audio(self, p):
+        """Moda özel odak (Tümü/Bas/Tiz), duyarlılık ve vuruş hassasiyetiyle ses verisi."""
+        return AUDIO.snapshot(getattr(p, "focus", "Tümü"), getattr(p, "sens", 1.0), getattr(p, "thr", 1.5))
+
 
 class MusicPulse(MusicEffect):
     name = "Ritim nabzı"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         cols = palette(p)
         c = cols[a["beats"] % len(cols)]
         return [scale(c, 0.05 + 0.95 * max(a["beat"], a["bass"] * 0.5))] * self.n
@@ -1252,7 +1301,7 @@ class MusicBeatColors(MusicEffect):
     name = "Ritim renkleri"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         return [hsv(a["beats"] * 0.17, 1, 0.05 + 0.95 * max(a["beat"], a["level"] * 0.5))] * self.n
 
 
@@ -1260,7 +1309,7 @@ class MusicSpectrum(MusicEffect):
     name = "Spektrum"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         bands, n = a["bands"], self.n
         out = []
         for i in range(n):
@@ -1277,7 +1326,7 @@ class MusicVU(MusicEffect):
         self.lv = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         self.lv = max(a["level"], self.lv - dt * 1.5)
         n = self.n
         lit = self.lv * n
@@ -1292,7 +1341,7 @@ class MusicWave(MusicEffect):
         self.off = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         self.off += dt * p.speed * (0.15 + a["bass"] * 1.6)
         v = 0.2 + 0.8 * max(a["level"], a["beat"] * 0.8)
         n = self.n
@@ -1308,7 +1357,7 @@ class MusicConfetti(MusicEffect):
         self.seen = None
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         decay = 0.5 ** (dt * 5)
         self.buf = [scale(c, decay) for c in self.buf]
         if self.seen is not None and a["beats"] != self.seen:
@@ -1326,7 +1375,7 @@ class MusicBassFlash(MusicEffect):
     name = "Bas flaşı"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         k = max(a["beat"], a["bass"] ** 2 * 0.6)
         return [mix(scale(p.c2, 0.15), mix(p.c1, WHITE, 0.4), k)] * self.n
 
@@ -1339,7 +1388,7 @@ class MusicCenterVU(MusicEffect):
         self.lv = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         self.lv = max(a["level"], self.lv - dt * 1.5)
         n = self.n
         c = (n - 1) / 2
@@ -1360,7 +1409,7 @@ class MusicBeatComet(MusicEffect):
         self.pos = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         n = self.n
         self.pos = (self.pos + dt * p.speed * n * (0.2 + 1.8 * a["bass"])) % n
         col = hsv(a["beats"] * 0.17)
@@ -1378,7 +1427,7 @@ class MusicSpectrumFlow(MusicEffect):
         self.acc = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         bands = a["bands"]
         dom = max(range(len(bands)), key=lambda i: bands[i])
         new = hsv(0.8 * dom / len(bands), 1, a["level"])
@@ -1397,7 +1446,7 @@ class MusicTreble(MusicEffect):
         self.k = [0.0] * n
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         base = scale(p.c1, 0.05 + 0.5 * a["bass"])
         out = []
         for i in range(self.n):
@@ -1430,7 +1479,7 @@ class MusicCometSpectrum(MusicEffect):
         self.pos = 0.0
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         n = self.n
         self.buf = [scale(c, 0.5 ** (dt * 3.5)) for c in self.buf]
         step = dt * p.speed * n * (0.25 + 2.2 * max(a["bass"], a["beat"]))
@@ -1449,7 +1498,7 @@ class MusicBars(MusicEffect):
     name = "Frekans çubukları"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         bands, n = a["bands"], self.n
         out = []
         for i in range(n):
@@ -1467,7 +1516,7 @@ class MusicBeatRing(MusicEffect):
         self.seen = None
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         n = self.n
         if self.seen is not None and a["beats"] != self.seen:
             cols = palette(p)
@@ -1496,7 +1545,7 @@ class MusicScanner(MusicEffect):
         self.pos, self.dir, self.seen = 0.0, 1, None
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         n = self.n
         if self.seen is not None and a["beats"] != self.seen:
             self.dir = -self.dir
@@ -1519,7 +1568,7 @@ class MusicDisco(MusicEffect):
         self.seen = None
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         if self.seen is not None and a["beats"] != self.seen:
             self.cols = [hsv(random.random()) for _ in range(self.n)]
         self.seen = a["beats"]
@@ -1531,7 +1580,7 @@ class MusicHeart(MusicEffect):
     name = "Bas kalp atışı"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         x = 1 - a["beat"]                       # vuruştan sonra geçen süre gibi
         k = math.exp(-((x - 0.05) / 0.05) ** 2) + 0.6 * math.exp(-((x - 0.3) / 0.07) ** 2)
         cols = palette(p)
@@ -1547,7 +1596,7 @@ class MusicTrebleRain(MusicEffect):
         self.drops = []
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         n = self.n
         self.b = [scale(c, 0.5 ** (dt * 6)) for c in self.b]
         if random.random() < a["treble"] * 0.6:
@@ -1566,7 +1615,7 @@ class MusicMirror(MusicEffect):
     name = "Ayna spektrum"
 
     def frame(self, t, dt, p):
-        a = AUDIO.snapshot()
+        a = self.audio(p)
         bands, n = a["bands"], self.n
         c = (n - 1) / 2
         out = []
@@ -1632,8 +1681,28 @@ ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS
 # ----------------------------------------------------------------------------
 from collections import deque
 
-KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", "Tuş ışığı")      # alfabetik
-MOUSE_REACTIONS = ("Flaş", "Kapalı", "Mod değiştir", "Renk değiştir")
+# Klavye ve farede aynı sıra: Kapalı – Mod değiştir – Renk değiştir – Tuş ışığı (2 çeşit)
+KB_WAVE, KB_KEY = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)"
+MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
+KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_WAVE, KB_KEY)
+MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_ALL, MS_KEY)
+OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
+SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
+MOUSE_BUTTON_LEDS = {     # pynput düğmesi -> OpenRGB LED adında aranacak sözcükler
+    "left": ("left button", "left", "button 1"),
+    "right": ("right button", "right", "button 2"),
+    "middle": ("scroll wheel", "wheel", "scroll", "middle", "button 3"),
+    "x1": ("button 4", "side", "back"), "x2": ("button 5", "side", "forward"),
+}
+
+
+def mouse_led_for(keys, button):
+    """Tıklanan düğmenin farede hangi LED'e denk geldiğini bulur (bulamazsa None)."""
+    for word in MOUSE_BUTTON_LEDS.get(str(button or ""), ()):
+        for name, idx in sorted(keys.items()):
+            if name == word.strip() or word in name + " ":
+                return idx
+    return None
 
 SPECIAL_KEYS = {
     "space": ["space"], "enter": ["enter", "return"], "shift": ["left shift"], "shift_l": ["left shift"],
@@ -1703,7 +1772,7 @@ class InputHooks:
             self.kl = keyboard.Listener(on_press=lambda k: self.events.append(("key", key_candidates(k))))
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
                 if pressed:
-                    self.events.append(("click", None))
+                    self.events.append(("click", getattr(button, "name", None)))
 
             self.ml = mouse.Listener(on_click=on_click)
             self.kl.daemon = self.ml.daemon = True
@@ -1800,6 +1869,11 @@ DEFAULTS = {
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
+    "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
+    "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
+    "sidebar_collapsed": False,
+    "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
+    "layout_center": [500.0, 310.0],
 }
 PREVIEW_LEDS = 36
 AUTO_FAN_LEDS = 60          # LED sayısı girilmemiş ARGB girişine otomatik verilen değer
@@ -1932,7 +2006,7 @@ def scan_devices(client):
                 "dev_index": dev_index, "z_start": z_start,
                 "group": "Çevre birimleri" if dtype in PERIPHERALS else "Kasa içi",
                 "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)}
-                if dtype in ("KEYBOARD", "KEYPAD") else {},
+                if dtype in ("KEYBOARD", "KEYPAD", "MOUSE") else {},
             })
     # aynı türden birden fazla cihaz varsa numarala (RAM 1, RAM 2)
     totals = {}
@@ -1948,19 +2022,54 @@ def signature(info):
 
 
 # ----------------------------------------------------------------------------
-# Tema (mor)
+# Temalar: 6 temel renkten bütün arayüz renkleri türetilir
 # ----------------------------------------------------------------------------
-BG = "#0d0817"
-CARD = "#170f26"
-CARD2 = "#21163a"
-LINE = "#33245a"
-ACC = "#8b5cf6"
-ACC_H = "#a78bfa"
-PINK = "#e879f9"
-GREEN = "#86efac"
-TXT = "#f1ebff"
-MUTED = "#9a89c4"
-CANVAS_BG = "#07040d"
+THEME_KEYS = (("bg", "Arka plan"), ("card", "Kart"), ("surface", "Yüzey"), ("line", "Çizgi"),
+              ("accent", "Vurgu"), ("text", "Yazı"))
+BUILTIN_THEMES = {   # alfabetik
+    "Aydınlık": {"bg": "#eceef4", "card": "#ffffff", "surface": "#e4e7ef", "line": "#c9cfdc",
+                 "accent": "#6d4aff", "text": "#1b1f2e"},
+    "Karanlık": {"bg": "#0e1014", "card": "#16191f", "surface": "#1f232b", "line": "#2d333d",
+                 "accent": "#3b82f6", "text": "#e6e9ef"},
+    "Mor": {"bg": "#0d0817", "card": "#170f26", "surface": "#21163a", "line": "#33245a",
+            "accent": "#8b5cf6", "text": "#f1ebff"},
+}
+BG = CARD = CARD2 = LINE = ACC = ACC_H = PINK = GREEN = TXT = MUTED = CANVAS_BG = GRID1 = GRID2 = GRID3 = ""
+IS_LIGHT = False
+
+
+def _hx(c):
+    return "#%02x%02x%02x" % tuple(max(0, min(255, int(round(x)))) for x in c)
+
+
+def _mixhex(a, b, t):
+    a, b = hex_to_rgb(a), hex_to_rgb(b)
+    return _hx([x + (y - x) * t for x, y in zip(a, b)])
+
+
+def luminance(h):
+    r, g, b = hex_to_rgb(h)
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+
+
+def apply_theme(colors):
+    """Temanın 6 rengini bütün arayüz renklerine çevirir (çağrıldıktan sonra arayüz yeniden kurulur)."""
+    global BG, CARD, CARD2, LINE, ACC, ACC_H, PINK, GREEN, TXT, MUTED, CANVAS_BG, BG_RGB, IS_LIGHT, GRID1, GRID2, GRID3
+    c = {k: colors.get(k) or BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+    IS_LIGHT = luminance(c["bg"]) > 0.55
+    BG, CARD, CARD2, LINE, ACC, TXT = c["bg"], c["card"], c["surface"], c["line"], c["accent"], c["text"]
+    ACC_H = _mixhex(ACC, "#000000" if IS_LIGHT else "#ffffff", 0.25)
+    MUTED = _mixhex(TXT, CARD, 0.42)
+    PINK = "#b4239f" if IS_LIGHT else "#e879f9"
+    GREEN = "#15803d" if IS_LIGHT else "#86efac"
+    # LED önizlemesi her temada koyu zeminde: ışıklar ancak öyle doğru görünür
+    CANVAS_BG = "#15161c" if IS_LIGHT else _mixhex(BG, "#000000", 0.45)
+    GRID1 = _mixhex(CANVAS_BG, ACC, 0.10)
+    GRID2 = _mixhex(CANVAS_BG, ACC, 0.22)
+    GRID3 = _mixhex(CANVAS_BG, ACC, 0.45)
+    BG_RGB = hex_to_rgb(CANVAS_BG)
+
+
 FONT = ("Segoe UI", 11)
 FONT_B = ("Segoe UI Semibold", 11)
 FONT_S = ("Segoe UI Semibold", 9)
@@ -1972,10 +2081,13 @@ def hex_to_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-BG_RGB = hex_to_rgb(CANVAS_BG)
+BG_RGB = (0, 0, 0)
+apply_theme(BUILTIN_THEMES["Mor"])
 
 
-def flat_button(parent, text, cmd, bg=ACC, hover=ACC_H, fg="#ffffff", padx=16, pady=8, **kw):
+def flat_button(parent, text, cmd, bg=None, hover=None, fg="#ffffff", padx=16, pady=8, **kw):
+    bg = bg or ACC
+    hover = hover or ACC_H
     b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=hover, activeforeground=fg,
                   relief="flat", bd=0, padx=padx, pady=pady, font=FONT_B, cursor="hand2", highlightthickness=0, **kw)
     b.base_bg, b.hover_bg = bg, hover
@@ -1992,16 +2104,81 @@ def card(parent, title):
     return outer, inner
 
 
-def purple_scale(parent, var, frm, to, res, cmd, length=240, bg=CARD):
-    return tk.Scale(parent, variable=var, from_=frm, to=to, resolution=res, orient="horizontal", showvalue=0,
-                    command=lambda v: cmd(), bg=bg, fg=TXT, troughcolor=LINE, activebackground=ACC_H,
-                    highlightthickness=0, bd=0, sliderrelief="flat", sliderlength=22, width=12, length=length)
+class ModernScale(tk.Canvas if tk else object):
+    """Tuval tabanlı kaydırıcı: tema renginde ray, vurgu renginde dolu kısım, her temada görünen BEYAZ tutamak."""
+    PAD, H = 11, 26
+
+    def __init__(self, parent, var, frm, to, cmd=None, length=240, bg=None, res=1):
+        bg = bg or CARD
+        super().__init__(parent, width=length, height=self.H, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
+        self.var, self.lo, self.hi, self.cmd, self.res = var, frm, to, cmd, res
+        self.enabled = True
+        self.bind("<Configure>", lambda e: self.redraw())
+        self.bind("<Button-1>", self._drag)
+        self.bind("<B1-Motion>", self._drag)
+        try:
+            var.trace_add("write", lambda *a: self.redraw())
+        except Exception:
+            pass
+        self.redraw()
+
+    def set_range(self, frm, to):
+        self.lo, self.hi = frm, max(frm, to)
+        v = max(self.lo, min(self.hi, self.var.get()))
+        if v != self.var.get():
+            self.var.set(v)
+        self.redraw()
+
+    def set_enabled(self, on):
+        self.enabled = bool(on)
+        self.configure(cursor="hand2" if on else "arrow")
+        self.redraw()
+
+    def _frac(self):
+        span = (self.hi - self.lo) or 1
+        try:
+            return max(0.0, min(1.0, (float(self.var.get()) - self.lo) / span))
+        except (TypeError, ValueError):
+            return 0.0
+
+    def redraw(self):
+        try:
+            w = max(int(self.winfo_width()), 60)
+        except Exception:
+            w = 240
+        self.delete("all")
+        y, p = self.H / 2, self.PAD
+        x = p + (w - 2 * p) * self._frac()
+        on_col = ACC if self.enabled else LINE
+        self.create_line(p, y, w - p, y, fill=LINE, width=6, capstyle="round")
+        self.create_line(p, y, x, y, fill=on_col, width=6, capstyle="round")
+        self.create_oval(x - 9, y - 9, x + 9, y + 9, fill="#ffffff" if self.enabled else MUTED,
+                         outline=on_col, width=2)
+
+    def _drag(self, e):
+        if not self.enabled:
+            return
+        w = max(int(self.winfo_width()), 60)
+        frac = max(0.0, min(1.0, (e.x - self.PAD) / max(1, w - 2 * self.PAD)))
+        v = self.lo + frac * (self.hi - self.lo)
+        v = round(v / self.res) * self.res
+        v = int(v) if float(self.res).is_integer() else round(v, 4)
+        if v != self.var.get():
+            self.var.set(v)
+            self.redraw()
+            if self.cmd:
+                self.cmd()
+
+
+def purple_scale(parent, var, frm, to, res, cmd, length=240, bg=None):
+    return ModernScale(parent, var, frm, to, cmd, length, bg, res)
 
 
 class TickCheck(tk.Frame if tk else object):
     """Koyu temada net görünen onay kutusu: işaretliyken mor kutu içinde beyaz ✓."""
 
-    def __init__(self, parent, var, cmd, text="", bg=CARD):
+    def __init__(self, parent, var, cmd, text="", bg=None):
+        bg = bg or CARD
         super().__init__(parent, bg=bg, cursor="hand2")
         self.var, self.cmd = var, cmd
         self.box = tk.Label(self, text="", width=2, font=("Segoe UI Semibold", 10), bd=0, cursor="hand2")
@@ -2026,14 +2203,15 @@ class TickCheck(tk.Frame if tk else object):
             self.cmd()
 
 
-def purple_check(parent, var, cmd, text="", bg=CARD):
+def purple_check(parent, var, cmd, text="", bg=None):
     return TickCheck(parent, var, cmd, text, bg)
 
 
 class ScrollFrame(tk.Frame if tk else object):
     """İçeriği taşarsa kaydırılabilen alan (fare tekerleği ile)."""
 
-    def __init__(self, parent, bg=BG):
+    def __init__(self, parent, bg=None):
+        bg = bg or BG
         super().__init__(parent, bg=bg)
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
         self.sb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
@@ -2052,7 +2230,8 @@ class ScrollFrame(tk.Frame if tk else object):
 class FlowFrame(tk.Frame if tk else object):
     """Düğmeleri yan yana dizer; sığmayanlar alt satıra geçer (pencere daralınca üst üste binmez)."""
 
-    def __init__(self, parent, bg=CARD, gap=6):
+    def __init__(self, parent, bg=None, gap=6):
+        bg = bg or CARD
         super().__init__(parent, bg=bg, height=1)
         self.gap = gap
         self.flow_width = 0          # DİKKAT: tkinter '_w' adını kendisi kullanır, ona dokunma
@@ -2074,6 +2253,11 @@ class FlowFrame(tk.Frame if tk else object):
         self.relayout()
 
     def relayout(self):
+        try:
+            if not self.winfo_exists():      # tema değişince eski arayüz silinmiş olabilir
+                return
+        except Exception:
+            return
         try:
             self.update_idletasks()          # çocukların gerçek boyutu hesaplansın (yoksa genişlik 1 gelir)
         except Exception:
@@ -2101,7 +2285,8 @@ def auto_wrap(label, container, margin=20):
     container.bind("<Configure>", lambda e: label.configure(wraplength=max(120, e.width - margin)), add="+")
 
 
-def make_card(parent, title, bg=CARD):
+def make_card(parent, title, bg=None):
+    bg = bg or CARD
     outer = tk.Frame(parent, bg=bg, padx=20, pady=16, highlightthickness=1, highlightbackground=LINE)
     tk.Label(outer, text=title.upper(), bg=bg, fg=MUTED, font=FONT_S, anchor="w").pack(fill="x", pady=(0, 10))
     inner = tk.Frame(outer, bg=bg)
@@ -2277,11 +2462,134 @@ def ask_text(root, title, prompt, initial=""):
     return res["v"]
 
 
+class PaletteEditor(tk.Frame if tk else object):
+    """Renk paleti düzenleyici: tikle seç, renge tıkla değiştir, ✕ sil, ＋ ekle, ⠿ tutamağından
+    sürükleyerek sırayı değiştir. items = [{"rgb": (r,g,b), "on": bool}] listesi yerinde değiştirilir."""
+
+    def __init__(self, parent, root, items, on_change=None, bg=None, max_items=16):
+        bg = bg or CARD
+        super().__init__(parent, bg=bg)
+        self.root_win, self.items, self.on_change, self.max_items = root, items, on_change, max_items
+        self.flow = FlowFrame(self, bg=bg)
+        self.flow.pack(fill="x")
+        self.tiles = []
+        self._drag_from = None
+        self.render()
+
+    def set_items(self, items):
+        self.items = items
+        self.render()
+
+    def _changed(self, rerender=True):
+        if not any(p["on"] for p in self.items) and self.items:
+            self.items[0]["on"] = True
+            rerender = True
+        if self.on_change:
+            self.on_change()
+        if rerender:
+            self.render()
+
+    def render(self):
+        for w in self.flow.winfo_children():
+            w.destroy()
+        self.tiles = []
+        for i, p in enumerate(self.items):
+            tile = tk.Frame(self.flow, bg=CARD2, padx=6, pady=6, highlightthickness=2, highlightbackground=CARD2)
+            handle = tk.Label(tile, text="⠿", bg=CARD2, fg=MUTED, font=("Segoe UI Semibold", 12), cursor="fleur")
+            handle.pack(side="left", padx=(0, 4))
+            handle.bind("<Button-1>", lambda e, i=i: self._drag_start(i))
+            handle.bind("<B1-Motion>", self._drag_move)
+            handle.bind("<ButtonRelease-1>", self._drag_end)
+            var = tk.BooleanVar(value=p["on"])
+            TickCheck(tile, var, lambda i=i, v=var: self._toggle(i, v.get()), bg=CARD2).pack(side="left")
+            hx = to_hex(p["rgb"])
+            tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
+                      command=lambda i=i: self._pick(i)).pack(side="left", padx=6, ipady=6)
+            if len(self.items) > 1:
+                tk.Button(tile, text="✕", bg=CARD2, fg=MUTED, activebackground=CARD2, activeforeground=PINK,
+                          relief="flat", bd=0, cursor="hand2", font=FONT_S,
+                          command=lambda i=i: self.remove(i)).pack(side="left", padx=(2, 0))
+            self.tiles.append(tile)
+        if len(self.items) < self.max_items:
+            flat_button(self.flow, "＋  Renk ekle", self._add, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=9)
+        self.flow.schedule()
+
+    # --- düzenleme ---
+    def _toggle(self, i, on):
+        if i < len(self.items):
+            self.items[i]["on"] = bool(on)
+            self._changed(rerender=False)
+
+    def _pick(self, i):
+        res = pick_color(self.root_win, self.items[i]["rgb"], "Rengi değiştir")
+        if res:
+            self.items[i]["rgb"] = tuple(res)
+            self._changed()
+
+    def _add(self):
+        res = pick_color(self.root_win, (139, 92, 246), "Yeni renk")
+        if res:
+            self.items.append({"rgb": tuple(res), "on": True})
+            self._changed()
+
+    def remove(self, i):
+        if len(self.items) > 1 and i < len(self.items):
+            del self.items[i]
+            self._changed()
+
+    def move(self, src, dst):
+        """src sıradaki rengi dst sırasına taşır."""
+        n = len(self.items)
+        if not (0 <= src < n) or src == dst:
+            return
+        dst = max(0, min(n - 1, dst))
+        item = self.items.pop(src)
+        self.items.insert(dst, item)
+        self._changed()
+
+    # --- sürükle bırak ---
+    def _tile_at(self, x_root, y_root):
+        try:
+            w = self.winfo_containing(x_root, y_root)
+        except Exception:
+            w = None
+        while w is not None:
+            if w in self.tiles:
+                return self.tiles.index(w)
+            w = getattr(w, "master", None)
+        return None
+
+    def _drag_start(self, i):
+        self._drag_from = i
+        self._mark(None)
+
+    def _mark(self, idx):
+        for k, t in enumerate(self.tiles):
+            col = ACC if k == idx else (ACC_H if k == self._drag_from else CARD2)
+            try:
+                t.configure(highlightbackground=col)
+            except Exception:
+                pass
+
+    def _drag_move(self, e):
+        if self._drag_from is not None:
+            self._mark(self._tile_at(e.x_root, e.y_root))
+
+    def _drag_end(self, e):
+        src, self._drag_from = self._drag_from, None
+        dst = self._tile_at(e.x_root, e.y_root)
+        self._mark(None)
+        if src is not None and dst is not None and dst != src:
+            self.move(src, dst)
+
+
 # ----------------------------------------------------------------------------
 # Fan hızı: LibreHardwareMonitor (pip install HardwareMonitor) üzerinden
 # Yönetici yetkisi ve PawnIO sürücüsü gerekir. Kendi iş parçacığında çalışır.
 # ----------------------------------------------------------------------------
-FAN_MODES = ("BIOS", "Sabit", "Sıcaklığa göre")           # alfabetik
+FAN_MODES = ("BIOS", "Özel eğri", "Sabit", "Sıcaklığa göre")           # alfabetik
+CUSTOM_CURVE = [[30, 600], [50, 900], [65, 1300], [75, 1700], [85, 2200]]   # °C -> RPM (varsayılan)
+FAN_RPM_GUESS = 2000.0      # RPM ölçülemezse yüzdeye çevirmek için tahmini en yüksek devir
 FAN_PRESETS = {                                          # °C -> fan %
     "Dengeli":    [(40, 30), (60, 45), (70, 65), (80, 90), (85, 100)],
     "Performans": [(40, 45), (60, 65), (70, 85), (78, 100)],
@@ -2335,12 +2643,38 @@ def fan_kind(name, htype=""):
     return "case"
 
 
-def fan_target(cfg, kind, temps):
-    """Bir fanın hedef yüzdesi. None = BIOS'a bırak. Ekran kartı fanları ekran kartı sıcaklığına bakar."""
+def temp_icon(name):
+    """Sıcaklık kaynağının simgesi."""
+    if name.startswith("💾"):
+        return ""
+    return {"CPU": "🖥", "Ekran kartı": "🎮", "Anakart": "🧩"}.get(name, "🌡")
+
+
+def fan_target(cfg, kind, temps, rpm=None, state=None):
+    """Bir fanın hedef yüzdesi. None = BIOS'a bırak. Ekran kartı fanları ekran kartı sıcaklığına bakar.
+    'Özel eğri': kullanıcının seçtiği sıcaklık kaynağına göre hedef RPM; fanın ölçülen devriyle
+    karşılaştırılıp yüzde adım adım ayarlanır (kapalı döngü). state: fan başına {"pct", "rpm_target"}."""
     mode = cfg.get("mode", "BIOS")
     if mode == "BIOS":
         return None
     temp = temps.get("Ekran kartı") if kind == "gpu" else temps.get("CPU")
+    if mode == "Özel eğri":
+        src = cfg.get("source")
+        stemp = temps.get(src) if src else temp
+        pts = sorted((float(t), float(v)) for t, v in (cfg.get("points") or CUSTOM_CURVE))
+        target_rpm = curve_value(pts, stemp) if pts else 0.0
+        st = state if state is not None else {}
+        st["rpm_target"] = target_rpm
+        if rpm:                                   # kapalı döngü: ölçülen devre göre yüzdeyi düzelt
+            pct = float(st.get("pct", target_rpm / FAN_RPM_GUESS * 100))
+            pct += max(-8.0, min(8.0, (target_rpm - rpm) * 0.02))
+        else:
+            pct = target_rpm / FAN_RPM_GUESS * 100
+        if (stemp is not None and stemp >= PANIC_TEMP) or (temp is not None and temp >= PANIC_TEMP):
+            pct = 100.0
+        pct = max(float(FAN_MIN[kind]), min(100.0, pct))
+        st["pct"] = pct
+        return pct
     if mode == "Sabit":
         pct = float(cfg.get("pct", 60))
     else:
@@ -2432,7 +2766,7 @@ def fan_worker(conn):
     except Exception:
         send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
         return
-    computer, touched, applied, cfg = None, {}, {}, {}
+    computer, touched, applied, cfg, states = None, {}, {}, {}, {}
     try:
         computer = Computer()
         computer.IsMotherboardEnabled = True
@@ -2452,8 +2786,13 @@ def fan_worker(conn):
             out = []
             for r in rows:
                 ctrl = r.pop("ctrl")
-                target = fan_target(cfg.get(r["name"], {}), r["kind"], temps) if ctrl is not None else None
+                fc = cfg.get(r["name"], {})
+                st = states.setdefault(r["name"], {})
+                if fc.get("mode") != "Özel eğri":
+                    st.clear()
+                target = fan_target(fc, r["kind"], temps, r["rpm"], st) if ctrl is not None else None
                 r["target"] = target
+                r["rpm_target"] = st.get("rpm_target")
                 if ctrl is not None:
                     try:
                         if target is None:
@@ -2722,7 +3061,7 @@ def set_autostart(on):
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-APP_VERSION = "10.0"
+APP_VERSION = "11.0"
 
 
 def claim_single_instance(on_show, wait=0.0, on_replace=None):
@@ -3050,7 +3389,10 @@ def fan_layout(n, box, fan):
         cy = y + cell * (f + 0.5) if vertical else y + h / 2
         k = per[f]
         if ring == "İç + dış" and k > 1:
-            ki = max(1, min(k - 1, int(round(k * inner_ratio))))
+            if fan.get("inner_leds"):          # kullanıcı fan başına iç halka LED sayısını seçtiyse
+                ki = max(1, min(k - 1, int(fan["inner_leds"])))
+            else:
+                ki = max(1, min(k - 1, int(round(k * inner_ratio))))
             groups = [(ki, R * 0.5, 0.0), (k - ki, R, 1.0)]
         elif ring == "İç çerçeve":
             groups = [(k, R * 0.55, 0.0)]
@@ -3081,7 +3423,10 @@ def led_positions(n, mat, box):
         out = []
         for i in range(n):
             c = (W - 1 - col[i]) if rev else col[i]
-            out.append((x + (c + 0.5) / W * w, y + (row[i] + 0.5) / H * h))
+            if box.get("vertical"):      # döndürülmüş klavye: sütunlar yukarıdan aşağı, satırlar sağdan sola
+                out.append((x + (H - 1 - row[i] + 0.5) / H * w, y + (c + 0.5) / W * h))
+            else:
+                out.append((x + (c + 0.5) / W * w, y + (row[i] + 0.5) / H * h))
         return out
     if n <= 1:
         return [(x + w / 2, y + h / 2)] * n
@@ -3108,14 +3453,17 @@ def projector(points, direction, center=None):
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
     sw, sh = max(1e-6, x1 - x0), max(1e-6, y1 - y0)
     cx, cy = center if center else ((x0 + x1) / 2, (y0 + y1) / 2)
-    md = max(1e-6, max(math.hypot(px - cx, py - cy) for px, py in points))
+    # merkeze en yakın LED = başlangıç (0), en uzak = son (1): ışık tam merkezdeki LED'den doğar
+    ds = [math.hypot(px - cx, py - cy) for px, py in points]
+    dmin = min(ds)
+    md = max(1e-6, max(ds) - dmin)
     return {
         "Soldan sağa": lambda px, py: (px - x0) / sw,
         "Sağdan sola": lambda px, py: (x1 - px) / sw,
         "Yukarıdan aşağı": lambda px, py: (py - y0) / sh,
         "Aşağıdan yukarı": lambda px, py: (y1 - py) / sh,
-        "Merkezden dışa": lambda px, py: math.hypot(px - cx, py - cy) / md,
-        "Dıştan merkeze": lambda px, py: 1 - math.hypot(px - cx, py - cy) / md,
+        "Merkezden dışa": lambda px, py: max(0.0, math.hypot(px - cx, py - cy) - dmin) / md,
+        "Dıştan merkeze": lambda px, py: 1 - max(0.0, math.hypot(px - cx, py - cy) - dmin) / md,
     }.get(direction, lambda px, py: (px - x0) / sw)
 
 
@@ -3224,6 +3572,23 @@ def rgb_of(c):
 # OpenRGB ile motor iş parçacığı ve cihaz kanalları konuşur; arayüz sadece çizer.
 # Arayüz motora self.cmds ile komut yollar, motor arayüze self.uiq ile haber verir.
 # ----------------------------------------------------------------------------
+SLIDER_INFO = {
+    "speed": "Hız: efektin ne kadar hızlı aktığı ya da değiştiği. %1 çok yavaş, %100 en hızlı.",
+    "bright": "Parlaklık: bütün cihazların genel ışık gücü. %0'da ışıklar söner; cihaz başına parlaklığı "
+              "Cihazlar sayfasından ayrıca ayarlayabilirsin.",
+    "intensity": "Yoğunluk: ışığın bir LED'den diğerine geçişi. %100'de ışık LED'den LED'e keskin atlar; "
+                 "düşürdükçe yeni LED yumuşakça yanar, geride kalan LED yavaşça söner (iz bırakır). "
+                 "Ölçek eşit aralıklıdır: her %10 benzer bir fark yaratır.",
+}
+
+
+def intensity_tau(pct):
+    """Yoğunluk %'sini geçiş süresine çevirir. Logaritmik: her %10 adım gözle benzer bir fark yaratır
+    (eski doğrusal hesapta %80'in üstü neredeyse aynı görünüyordu). %100 = anında, %1 ≈ 1.8 sn iz."""
+    pct = max(1.0, min(100.0, float(pct)))
+    return 0.0 if pct >= 99.5 else 0.012 * 150 ** ((100 - pct) / 99)
+
+
 def speed_from_pct(pct):
     return 0.1 + 2.9 * (max(1, min(100, pct)) - 1) / 99
 
@@ -3256,7 +3621,9 @@ class SceneView:
     def draw(self, scene, preview):
         cv = self.canvas
         W, H = max(cv.winfo_width(), 200), max(cv.winfo_height(), 150)
-        key = (W, H, self.sel, tuple((t["id"], tuple(round(v, 1) for v in t["box4"]), len(t["pos"])) for t in scene))
+        key = (W, H, self.sel, getattr(self.app, "layout_center", None),
+               tuple((t["id"], t["label"], tuple(round(v, 1) for v in t["box4"]),
+                      tuple(round(c, 1) for p in t["pos"][:2] + t["pos"][-1:] for c in p)) for t in scene))
         if key != self.key:
             self._rebuild(scene, W, H)
             self.key = key
@@ -3277,6 +3644,7 @@ class SceneView:
         s = min((W - 30) / SCENE_W, (H - 30) / SCENE_H)
         ox, oy = (W - SCENE_W * s) / 2, (H - SCENE_H * s) / 2
         self.geo = (s, ox, oy)
+        lab_font = ("Segoe UI Semibold", max(7, min(15, int(round(10 * s)))))   # yazı da pencereyle büyür
         if self.editable:
             self._draw_grid(s, ox, oy)
         for idx, t in enumerate(scene):
@@ -3287,7 +3655,7 @@ class SceneView:
             sel = t["id"] == self.sel
             cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
                                 fill=CARD if self.editable else "", tags=(tag,))
-            cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=FONT_S,
+            cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
                            tags=(tag,))
             for cx, cy, R in t.get("circles") or []:          # ARGB fan halkası çerçeveleri
                 CX, CY = ox + cx * s, oy + cy * s
@@ -3300,30 +3668,37 @@ class SceneView:
             if t.get("circles"):
                 R0 = t["circles"][0][2]
                 spacing = min(spacing, 2 * math.pi * R0 / max(1, n / len(t["circles"])) * s)
-            r = max(1.5, min(7.0, spacing * 0.33))
+            r = max(1.5, min(spacing * 0.36, 22 * s))      # pencere büyüdükçe LED noktaları da büyür
             dots = []
             for px, py in t["pos"]:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
+        if self.editable:
+            self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
 
     def _draw_grid(self, s, ox, oy):
         """Grafik kâğıdı gibi arka plan: her 50 birimde ince, her 250 birimde belirgin çizgi; merkez işaretli."""
         cv = self.canvas
         W, H = SCENE_W * s, SCENE_H * s
-        cv.create_rectangle(ox, oy, ox + W, oy + H, fill="#0b0716", outline=LINE)
+        cv.create_rectangle(ox, oy, ox + W, oy + H, fill=_mixhex(CANVAS_BG, "#000000", 0.2), outline=LINE)
         for k in range(0, int(SCENE_W) + 1, 50):
             x = ox + k * s
-            cv.create_line(x, oy, x, oy + H, fill="#1e1533" if k % 250 else "#2c1f4a")
+            cv.create_line(x, oy, x, oy + H, fill=GRID1 if k % 250 else GRID2)
         for k in range(0, int(SCENE_H) + 1, 50):
             y = oy + k * s
-            cv.create_line(ox, y, ox + W, y, fill="#1e1533" if k % 250 else "#2c1f4a")
-        cx, cy = ox + W / 2, oy + H / 2
-        cv.create_line(cx, oy, cx, oy + H, fill="#4a3780", dash=(6, 4))
-        cv.create_line(ox, cy, ox + W, cy, fill="#4a3780", dash=(6, 4))
-        cv.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, outline=ACC_H, width=2)
-        cv.create_oval(cx - 2, cy - 2, cx + 2, cy + 2, fill=ACC_H, outline="")
-        cv.create_text(cx + 10, cy - 10, text="MERKEZ", anchor="sw", fill=ACC_H, font=FONT_S)
+            cv.create_line(ox, y, ox + W, y, fill=GRID1 if k % 250 else GRID2)
+
+    def _draw_center(self, s, ox, oy):
+        cv = self.canvas
+        W, H = SCENE_W * s, SCENE_H * s
+        mx, my = getattr(self.app, "layout_center", (SCENE_W / 2, SCENE_H / 2))
+        cx, cy = ox + mx * s, oy + my * s
+        cv.create_line(cx, oy, cx, oy + H, fill=GRID3, dash=(6, 4), tags=("center",))
+        cv.create_line(ox, cy, ox + W, cy, fill=GRID3, dash=(6, 4), tags=("center",))
+        cv.create_oval(cx - 9, cy - 9, cx + 9, cy + 9, outline=ACC_H, width=2, fill=CANVAS_BG, tags=("center",))
+        cv.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=ACC_H, outline="", tags=("center",))
+        cv.create_text(cx + 12, cy - 12, text="MERKEZ", anchor="sw", fill=ACC_H, font=FONT_S, tags=("center",))
 
     def _hit(self, ex, ey):
         s, ox, oy = self.geo
@@ -3335,6 +3710,11 @@ class SceneView:
         return None
 
     def _press(self, e):
+        s, ox, oy = self.geo
+        mx, my = getattr(self.app, "layout_center", (SCENE_W / 2, SCENE_H / 2))
+        if math.hypot(e.x - (ox + mx * s), e.y - (oy + my * s)) <= 12:      # merkez işaretini tut
+            self.drag = [e.x, e.y, "center", 0.0, 0.0]
+            return
         idx = self._hit(e.x, e.y)
         self.sel = self.scene[idx]["id"] if idx is not None else None
         self.drag = [e.x, e.y, idx, 0.0, 0.0] if idx is not None else None
@@ -3348,9 +3728,14 @@ class SceneView:
         self.drag[0], self.drag[1] = e.x, e.y
         self.drag[3] += dx
         self.drag[4] += dy
-        self.canvas.move(f"t{self.drag[2]}", dx, dy)
+        self.canvas.move("center" if self.drag[2] == "center" else f"t{self.drag[2]}", dx, dy)
 
     def _release(self, e):
+        if self.drag and self.drag[2] == "center":
+            s, ox, oy = self.geo
+            self.app._move_center((e.x - ox) / s, (e.y - oy) / s)
+            self.drag = None
+            return
         if self.drag and (abs(self.drag[3]) > 0 or abs(self.drag[4]) > 0):
             s = self.geo[0]
             self.app._move_box(self.scene[self.drag[2]]["id"], self.drag[3] / s, self.drag[4] / s)
@@ -3373,6 +3758,9 @@ class App:
         except Exception:
             pass
         apply_window_icon(root, self.s.get("icon", ""))
+        self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
+        apply_theme(self._theme_colors(self.s.get("theme", "Mor")))
+        root.configure(bg=BG)
 
         self.lock = threading.Lock()
         self.cmds = queue.Queue()
@@ -3389,6 +3777,8 @@ class App:
         self.zone_cfg = {k: dict(v) for k, v in (self.s.get("zone_cfg") or {}).items()}
         self.layout = {k: dict(v) for k, v in (self.s.get("layout") or {}).items()}
         self.layout_ver = 0
+        lc = self.s.get("layout_center") or [SCENE_W / 2, SCENE_H / 2]
+        self.layout_center = (float(lc[0]), float(lc[1]))      # Birleşik akışta merkez (sürüklenebilir)
         self.flow = self.s.get("flow") if self.s.get("flow") in FLOWS else FLOWS[0]
         self.direction = self.s.get("direction") if self.s.get("direction") in DIRECTIONS else "Soldan sağa"
         self.palette = [{"rgb": tuple(p["rgb"]), "on": bool(p.get("on", True))} for p in (self.s.get("palette") or [])]
@@ -3405,6 +3795,8 @@ class App:
         if self._mode_cls(self.mode_key) is None:
             self.mode_key = "b:" + self.effect_cls.name
         self.effect_cls = self._mode_cls(self.mode_key)
+        au = self._mode_audio(self.mode_key)
+        self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]
         self.react_idx = 0
@@ -3417,8 +3809,10 @@ class App:
         self.orgb_state = {"up": False, "procs": 0, "pid": None}
         self._last_fans = []
         self.power = True
-        self.react_kb = self.s.get("react_kb", "Kapalı")
-        self.react_ms = self.s.get("react_ms", "Kapalı")
+        kb = OLD_REACTIONS.get(self.s.get("react_kb"), self.s.get("react_kb"))
+        ms = OLD_REACTIONS.get(self.s.get("react_ms"), self.s.get("react_ms"))
+        self.react_kb = kb if kb in KB_REACTIONS else "Kapalı"
+        self.react_ms = ms if ms in MOUSE_REACTIONS else "Kapalı"
         self.test = None
         self.tray = None
         self.zone_info = []
@@ -3460,6 +3854,7 @@ class App:
     # ================= Arayüz iskeleti =================
     def _build_ui(self):
         root = self.root
+        root.configure(bg=BG)
         st = ttk.Style()
         try:
             st.theme_use("clam")
@@ -3470,25 +3865,33 @@ class App:
         root.columnconfigure(1, weight=1)
         root.rowconfigure(0, weight=1)
 
-        # kenar menü
-        side = tk.Frame(root, bg=CARD, width=230)
+        # kenar menü (☰ ile daralıp genişler)
+        narrow = bool(self.s.get("sidebar_collapsed"))
+        side = tk.Frame(root, bg=CARD, width=76 if narrow else 230)
         side.grid(row=0, column=0, sticky="ns")
         side.pack_propagate(False)
+        flat_button(side, "☰", self._toggle_sidebar, bg=CARD, hover=CARD2, fg=TXT, padx=12, pady=6).pack(
+            anchor="center" if narrow else "w", padx=12, pady=(12, 0))
         try:
             self._side_icon = tk.PhotoImage(data=ICON_B64)
-            tk.Label(side, image=self._side_icon, bg=CARD).pack(pady=(22, 6))
+            tk.Label(side, image=self._side_icon, bg=CARD).pack(pady=(10 if narrow else 6, 6))
         except Exception:
             pass
-        tk.Label(side, text="RGB Studio", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 16)).pack()
-        tk.Label(side, text=f"sürüm {APP_VERSION}", bg=CARD, fg=MUTED, font=FONT_S).pack(pady=(0, 18))
+        if not narrow:
+            tk.Label(side, text="RGB Studio", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 16)).pack()
+            tk.Label(side, text=f"sürüm {APP_VERSION}", bg=CARD, fg=MUTED, font=FONT_S).pack(pady=(0, 18))
         self.nav = {}
         for key, text in self.PAGES:
-            b = flat_button(side, text, lambda k=key: self._show_page(k), bg=CARD, hover=CARD2, fg=TXT, padx=18,
-                            pady=10, anchor="w")
-            b.pack(fill="x", padx=12, pady=2)
+            label = text.split("  ", 1)[0] if narrow else text
+            b = flat_button(side, label, lambda k=key: self._show_page(k), bg=CARD, hover=CARD2, fg=TXT,
+                            padx=10 if narrow else 18, pady=10, anchor="center" if narrow else "w")
+            b.pack(fill="x", padx=12 if not narrow else 8, pady=2)
             self.nav[key] = b
-        self.power_btn = flat_button(side, "⏻  Işıklar açık", self._toggle_power, padx=16, pady=10)
-        self.power_btn.pack(side="bottom", fill="x", padx=12, pady=16)
+        self.power_btn = flat_button(side, "⏻" if narrow else "⏻  Işıklar açık", self._toggle_power, padx=10, pady=10)
+        self.power_btn.pack(side="bottom", fill="x", padx=12 if not narrow else 8, pady=16)
+        if not self.power:
+            self.power_btn.base_bg = CARD2
+            self.power_btn.configure(bg=CARD2, text="⏻" if narrow else "⏻  Işıklar kapalı")
 
         # sağ taraf
         main = tk.Frame(root, bg=BG)
@@ -3526,6 +3929,36 @@ class App:
         self._build_system_page(self.pages["system"])
         root.bind_all("<MouseWheel>", self._on_wheel)
         self._show_page("preview")
+
+    def _rebuild_ui(self):
+        """Tema ya da menü değişince bütün arayüzü yeni renklerle yeniden kurar (motor çalışmaya devam eder)."""
+        page = self.page or "preview"
+        for w in list(self.root.winfo_children()):
+            try:
+                w.destroy()
+            except Exception:
+                pass
+        self._strip_last, self.fan_names, self._fan_err_shown = {}, (), None
+        self.fan_rows = {}
+        self._build_ui()
+        self._show_page(page)
+
+    def _toggle_sidebar(self):
+        self.s["sidebar_collapsed"] = not self.s.get("sidebar_collapsed")
+        self.root.after(10, self._rebuild_ui)
+
+    # ---- temalar ----
+    def _theme_colors(self, name):
+        if name in BUILTIN_THEMES:
+            return BUILTIN_THEMES[name]
+        t = next((t for t in self.user_themes if t["name"] == name), None)
+        return t["colors"] if t else BUILTIN_THEMES["Mor"]
+
+    def _apply_theme_name(self, name):
+        apply_theme(self._theme_colors(name))
+        self.s["theme"] = name
+        save_settings(self.s)
+        self.root.after(10, self._rebuild_ui)     # tıklanan düğme kendi komutu içinde silinmesin
 
     def _show_page(self, key):
         self.page = key
@@ -3599,22 +4032,48 @@ class App:
             return next((m for m in self.custom_modes if m["id"] == key[2:]), None)
         return None
 
+    @staticmethod
+    def _split_builtin(key):
+        """'b:Ad|Bas' -> ('Ad', 'Bas');  'b:Ad' -> ('Ad', '')"""
+        body = key[2:]
+        name, _, var = body.partition("|")
+        return name, var
+
     def _mode_cls(self, key):
         by_name = {e.name: e for e in ALL_EFFECTS}
         if key and key.startswith("b:"):
-            return by_name.get(key[2:])
+            name, var = self._split_builtin(key)
+            cls = by_name.get(name)
+            if var and (var not in FOCUS or not getattr(cls, "needs_audio", False)):
+                return None
+            return cls
         m = self._custom(key)
         return by_name.get(m["base"]) if m else None
 
     def _mode_name(self, key):
         m = self._custom(key)
-        return m["name"] if m else (key[2:] if key else "")
+        if m:
+            return m["name"]
+        if not key:
+            return ""
+        name, var = self._split_builtin(key)
+        return f"{name} ({var.lower()})" if var else name
+
+    def _mode_audio(self, key):
+        """Şarkı modu ses ayarları: odak (Tümü/Bas/Tiz), duyarlılık, vuruş eşiği."""
+        m = self._custom(key)
+        if m:
+            return {"focus": m.get("focus", "Tümü") if m.get("focus") in FOCUS else "Tümü",
+                    "sens": float(m.get("sens", 1.0)), "thr": float(m.get("thr", 1.5))}
+        var = self._split_builtin(key)[1] if key and key.startswith("b:") else ""
+        return {"focus": var or "Tümü", "sens": 1.0, "thr": 1.5}
 
     def _mode_sections(self):
         fav = [k for k in self.favorites if self._mode_cls(k) is not None]
         light = ["b:" + e.name for e in sorted(EFFECTS, key=lambda e: tr_key(e.name))]
         mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"]))]
-        music = ["b:" + e.name for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))]
+        music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
+                 for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
         secs = []
         if fav:
             secs.append(("★  FAVORİLER", fav))
@@ -3694,15 +4153,19 @@ class App:
         self.s["mode"] = key
         self.s["effect"] = cls.name
         m = self._custom(key)
-        if m:                                   # kendi modun: kaydettiğin renkleri, hızı ve yoğunluğu yükle
+        if m:                                   # kendi modun: kendi renkleri, hızı, parlaklığı ve yoğunluğu
             self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
             self._sync_palette()
             self._render_palette()
             self.speed_var.set(pct_from_speed(m.get("speed", 1.0)))
             self.intensity_var.set(int(m.get("intensity", 100)))
+            if "brightness" in m:
+                self.bright_var.set(int(m["brightness"]))
             self._on_sliders()
+        au = self._mode_audio(key)
         with self.lock:
             self.effect_cls = cls
+            self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
             self.instances = {}
         self._fill_mode_list()
         self.wake.set()
@@ -3729,7 +4192,8 @@ class App:
 
     def _current_settings(self):
         return {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
-                "speed": round(self.params.speed, 3), "intensity": int(round(self.intensity * 100))}
+                "speed": round(self.params.speed, 3), "intensity": int(round(self.intensity * 100)),
+                "brightness": int(round(self.brightness * 100))}
 
     def _unique_mode_name(self, name, skip_id=None):
         names = {m["name"] for m in self.custom_modes if m["id"] != skip_id} | {e.name for e in ALL_EFFECTS}
@@ -3739,22 +4203,14 @@ class App:
         return name
 
     def _save_as_new_mode(self):
+        """Seçili moddan yola çıkan yeni mod: kendi düzenleyicisinde renk, hız, parlaklık, yoğunluk (ve şarkı
+        modunda bas/tiz, duyarlılık, hassasiyet) ayarlanıp kaydedilir."""
         cls = self._mode_cls(self.mode_key)
-        name = ask_text(self.root, "Yeni mod", f"'{self._mode_name(self.mode_key)}' modu, şu anki renk paleti, hız ve "
-                                              "yoğunluk ayarlarıyla yeni bir mod olarak kaydedilecek.\nModun adı:",
-                        f"{self._mode_name(self.mode_key)} (benim)")
-        if not name:
+        if cls is None:
             return
-        self._add_custom_mode(name, cls.name)
-
-    def _add_custom_mode(self, name, base):
-        m = {"id": f"{int(time.time() * 1000):x}", "name": self._unique_mode_name(name), "base": base}
-        m.update(self._current_settings())
-        self.custom_modes.append(m)
-        self.s["custom_modes"] = self.custom_modes
-        self._sel_index = None
-        self._apply_mode("c:" + m["id"])
-        return m
+        data = self._current_settings()
+        data.update(self._mode_audio(self.mode_key))
+        self._mode_editor(None, cls.name, f"{self._mode_name(self.mode_key)} (benim)", data)
 
     def _edit_mode(self):
         m = self._custom(self.mode_key)
@@ -3762,38 +4218,139 @@ class App:
             messagebox.showinfo("RGB Studio", "Hazır modlar değiştirilemez. Bu modu düzenlemek için önce "
                                               "'Yeni mod olarak kaydet' ile kendi modunu oluştur.")
             return
+        data = {k: m[k] for k in ("palette", "speed", "intensity", "brightness", "focus", "sens", "thr") if k in m}
+        data.setdefault("brightness", int(round(self.brightness * 100)))
+        self._mode_editor(m, m["base"], m["name"], data)
+
+    def _mode_editor(self, m, base, name, data):
+        """Modun KENDİ ayarları: Ayarlar sayfasındaki değerlerden bağımsızdır."""
+        cls = {e.name: e for e in ALL_EFFECTS}.get(base)
+        music = bool(getattr(cls, "needs_audio", False))
         win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
-        win.title("Modu düzenle")
+        win.title("Modu düzenle" if m else "Yeni mod")
         win.transient(self.root)
-        win.resizable(False, False)
-        tk.Label(win, text=f"Temel mod: {m['base']}", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        win.minsize(520, 0)
+        tk.Label(win, text=("♪  " if music else "●  ") + f"Temel mod: {base}", bg=CARD, fg=MUTED, font=FONT,
+                 anchor="w").pack(fill="x")
         tk.Label(win, text="Modun adı", bg=CARD, fg=TXT, font=FONT, anchor="w").pack(fill="x", pady=(10, 0))
-        var = tk.StringVar(value=m["name"])
-        tk.Entry(win, textvariable=var, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
-                 width=36).pack(fill="x", pady=(4, 12), ipady=6)
-        upd = tk.BooleanVar(value=True)
-        purple_check(win, upd, None, "Şu anki renk paleti, hız ve yoğunluk ayarlarını bu moda kaydet").pack(anchor="w")
+        nvar = tk.StringVar(value=name)
+        tk.Entry(win, textvariable=nvar, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
+                 width=40).pack(fill="x", pady=(4, 12), ipady=6)
+
+        tk.Label(win, text="RENK PALETİ  (⠿ ile sürükleyerek sırala)", bg=CARD, fg=MUTED, font=FONT_S,
+                 anchor="w").pack(fill="x", pady=(0, 6))
+        items = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in data.get("palette") or []] or \
+            [{"rgb": (139, 92, 246), "on": True}]
+        pe = PaletteEditor(win, win, items)
+        pe.pack(fill="x", pady=(0, 12))
+
+        grid = tk.Frame(win, bg=CARD)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+        info = tk.Label(win, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left", wraplength=480)
+        vars_ = {}
+
+        def row(r, key, label, val, lo, hi, fmt, text):
+            v = tk.IntVar(value=int(val))
+            vars_[key] = v
+            tk.Label(grid, text=label, bg=CARD, fg=MUTED, font=FONT, width=11, anchor="w").grid(row=r, column=0,
+                                                                                               sticky="w", pady=6)
+            lbl = tk.Label(grid, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=7, anchor="e")
+
+            def changed():
+                lbl.configure(text=fmt(v.get()))
+                info.configure(text=text)
+
+            sc = ModernScale(grid, v, lo, hi, changed, length=260)
+            sc.grid(row=r, column=1, sticky="ew", padx=10)
+            sc.bind("<Enter>", lambda e: info.configure(text=text), add="+")
+            lbl.grid(row=r, column=2, sticky="e")
+            lbl.configure(text=fmt(v.get()))
+            return sc
+
+        pct = lambda x: f"%{x}"
+        row(0, "speed", "Hız", pct_from_speed(data.get("speed", 1.0)), 1, 100, pct, SLIDER_INFO["speed"])
+        row(1, "brightness", "Parlaklık", data.get("brightness", 100), 0, 100, pct, SLIDER_INFO["bright"])
+        row(2, "intensity", "Yoğunluk", data.get("intensity", 100), 1, 100, pct, SLIDER_INFO["intensity"])
+        focus = {"v": data.get("focus", "Tümü") if data.get("focus") in FOCUS else "Tümü"}
+        if music:
+            row(3, "sens", "Duyarlılık", int(round(float(data.get("sens", 1.0)) * 100)), 25, 300, pct,
+                "Duyarlılık: sesin ışığa ne kadar güçlü yansıdığı. Sessiz çalan şarkıda artır, ışıklar hep tavanda "
+                "kalıyorsa azalt. %100 = normal.")
+            thr = float(data.get("thr", 1.5))
+            k = min(range(len(THR_STEPS)), key=lambda i: abs(THR_STEPS[i] - thr))
+            row(4, "thr", "Hassasiyet", len(THR_STEPS) - k, 1, len(THR_STEPS),
+                lambda x: f"{x}/{len(THR_STEPS)}",
+                "Hassasiyet: vuruşun ne kadar kolay yakalandığı. Yüksek değer küçük vuruşları da yakalar (daha çok "
+                "yanıp söner), düşük değer yalnızca belirgin vuruşlarda tepki verir.")
+            ff = tk.Frame(win, bg=CARD)
+            ff.pack(fill="x", pady=(10, 0))
+            tk.Label(ff, text="Tepki veren ses", bg=CARD, fg=MUTED, font=FONT, width=11, anchor="w").pack(side="left")
+            fbtns = {}
+
+            def set_focus(f):
+                focus["v"] = f
+                info.configure(text="Tümü: bütün ses.  Bas: davul ve bas (vuruşlar).  Tiz: zil, vokal ve "
+                                    "yüksek sesler.")
+                for k2, b in fbtns.items():
+                    b.base_bg = ACC if k2 == f else CARD2
+                    b.configure(bg=b.base_bg, fg="#ffffff" if k2 == f else TXT)
+
+            for f in FOCUS:
+                fbtns[f] = flat_button(ff, f, lambda f=f: set_focus(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+                fbtns[f].pack(side="left", padx=(8, 0))
+            set_focus(focus["v"])
+        info.pack(fill="x", pady=(10, 0))
+        info.configure(text="Bu ayarlar sadece bu moda aittir; Ayarlar sayfasındaki değerleri değiştirmez.")
 
         def save():
-            self._update_custom_mode(m["id"], str(var.get() or "").strip(), bool(upd.get()))
+            nm = str(nvar.get() or "").strip()
+            if not nm:
+                return
+            out = {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in pe.items],
+                   "speed": round(speed_from_pct(vars_["speed"].get()), 3),
+                   "brightness": int(vars_["brightness"].get()), "intensity": int(vars_["intensity"].get())}
+            if music:
+                out.update({"focus": focus["v"], "sens": round(vars_["sens"].get() / 100, 2),
+                            "thr": THR_STEPS[len(THR_STEPS) - int(vars_["thr"].get())]})
             win.destroy()
+            if m:
+                self._update_custom_mode(m["id"], nm, out)
+            else:
+                self._add_custom_mode(nm, base, out)
 
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
         flat_button(btns, "Kaydet", save).pack(side="right")
         flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
         win.grab_set()
+        return win
 
-    def _update_custom_mode(self, mid, name, update_settings):
+    def _add_custom_mode(self, name, base, data=None):
+        m = {"id": f"{int(time.time() * 1000):x}", "name": self._unique_mode_name(name), "base": base}
+        m.update(data if isinstance(data, dict) else self._current_settings())
+        self.custom_modes.append(m)
+        self.s["custom_modes"] = self.custom_modes
+        self._sel_index = None
+        self._apply_mode("c:" + m["id"])
+        return m
+
+    def _update_custom_mode(self, mid, name, data):
+        """data: modun yeni ayarları (dict), True = şu anki ayarlar, False/None = sadece ad."""
         m = next((x for x in self.custom_modes if x["id"] == mid), None)
         if not m:
             return
         if name:
             m["name"] = self._unique_mode_name(name, skip_id=mid)
-        if update_settings:
+        if isinstance(data, dict):
+            m.update(data)
+        elif data:
             m.update(self._current_settings())
         self.s["custom_modes"] = self.custom_modes
-        self._fill_mode_list()
+        if self.mode_key == "c:" + mid and isinstance(data, dict):
+            self._apply_mode(self.mode_key)          # aktif mod düzenlendiyse hemen uygula
+        else:
+            self._fill_mode_list()
 
     def _delete_mode(self):
         m = self._custom(self.mode_key)
@@ -3828,12 +4385,14 @@ class App:
         c, ci = make_card(inner, "Renk paleti")
         c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
         lbl = tk.Label(ci, text="Tikli renkler efektlerde kullanılır. Renge tıklayarak değiştir, ✕ ile sil, "
-                                "istediğin kadar renk ekle.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+                                "istediğin kadar renk ekle. Sırayı değiştirmek için rengi ⠿ tutamağından tutup "
+                                "başka bir rengin üstüne sürükle.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                       justify="left")
         lbl.pack(fill="x", pady=(0, 10))
         auto_wrap(lbl, ci)
-        self.palette_flow = FlowFrame(ci)
-        self.palette_flow.pack(fill="x")
-        self._render_palette()
+        self.pal_editor = PaletteEditor(ci, self.root, self.palette, on_change=self._sync_palette)
+        self.pal_editor.pack(fill="x")
+        self.palette_flow = self.pal_editor.flow
 
         c, ci = make_card(inner, "Hız, parlaklık ve yoğunluk")
         c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
@@ -3844,17 +4403,19 @@ class App:
         self.speed_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
         self.bright_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
         self.intensity_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
-        for r, (name, var, lo, lbl2) in enumerate((("Hız", self.speed_var, 1, self.speed_lbl),
-                                                   ("Parlaklık", self.bright_var, 0, self.bright_lbl),
-                                                   ("Yoğunluk", self.intensity_var, 1, self.intensity_lbl))):
+        for r, (key, name, var, lo, lbl2) in enumerate((("speed", "Hız", self.speed_var, 1, self.speed_lbl),
+                                                        ("bright", "Parlaklık", self.bright_var, 0, self.bright_lbl),
+                                                        ("intensity", "Yoğunluk", self.intensity_var, 1,
+                                                         self.intensity_lbl))):
             tk.Label(ci, text=name, bg=CARD, fg=MUTED, font=FONT, width=10, anchor="w").grid(row=r, column=0, sticky="w", pady=8)
-            purple_scale(ci, var, lo, 100, 1, self._on_sliders, length=200).grid(row=r, column=1, sticky="ew", padx=10)
+            sc = purple_scale(ci, var, lo, 100, 1, lambda k=key: self._on_sliders(src=k), length=200)
+            sc.grid(row=r, column=1, sticky="ew", padx=10)
+            sc.bind("<Enter>", lambda e, k=key: self._slider_info(k), add="+")
             lbl2.grid(row=r, column=2, sticky="e")
-        info = tk.Label(ci, text="Yoğunluk: ışığın bir LED'den diğerine geçişi. %100'de ışık LED'den LED'e keskin atlar; "
-                                 "düşürdükçe yeni LED yumuşakça yanar, geride kalan LED yavaşça söner (iz bırakır).",
-                        bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
-        info.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
-        auto_wrap(info, ci)
+        self.slider_info_lbl = tk.Label(ci, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        self.slider_info_lbl.grid(row=3, column=0, columnspan=3, sticky="ew", pady=(6, 0))
+        auto_wrap(self.slider_info_lbl, ci)
+        self._slider_info("speed")
         self._on_sliders(apply=False)
 
         c, ci = make_card(inner, "Klavye ve fare tepkileri")
@@ -3873,8 +4434,10 @@ class App:
         self.react_flow = FlowFrame(ci)
         self.react_flow.pack(fill="x", pady=(6, 12))
         self._render_react_colors()
-        info = tk.Label(ci, text="Tuş ışığı / Flaş: basılan noktadan bir ışık dalgası çıkar ve Yerleşim sayfasındaki "
-                                 "gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.",
+        info = tk.Label(ci, text="Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve Yerleşim sayfasındaki "
+                                 "gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  "
+                                 "Tuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  "
+                                 "Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner.",
                         bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         info.pack(fill="x")
         auto_wrap(info, ci)
@@ -3899,23 +4462,11 @@ class App:
 
     # ---- palet ----
     def _render_palette(self):
-        for w in self.palette_flow.winfo_children():
-            w.destroy()
-        for i, p in enumerate(self.palette):
-            tile = tk.Frame(self.palette_flow, bg=CARD2, padx=8, pady=6)
-            var = tk.BooleanVar(value=p["on"])
-            TickCheck(tile, var, lambda i=i, v=var: self._palette_toggle(i, v.get()), bg=CARD2).pack(side="left")
-            hx = to_hex(p["rgb"])
-            tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
-                      command=lambda i=i: self._palette_pick(i)).pack(side="left", padx=6, ipady=6)
-            if len(self.palette) > 1:
-                tk.Button(tile, text="✕", bg=CARD2, fg=MUTED, activebackground=CARD2, activeforeground=PINK,
-                          relief="flat", bd=0, cursor="hand2", font=FONT_S,
-                          command=lambda i=i: self._palette_remove(i)).pack(side="left", padx=(2, 0))
-        if len(self.palette) < 16:
-            flat_button(self.palette_flow, "＋  Renk ekle", self._palette_add, bg=CARD2, hover=LINE, fg=TXT,
-                        padx=12, pady=9)
-        self.palette_flow.schedule()
+        self.pal_editor.set_items(self.palette)
+
+    def _palette_move(self, src, dst):
+        self.pal_editor.set_items(self.palette)
+        self.pal_editor.move(src, dst)
 
     def _sync_palette(self, save=True):
         if not self.palette:
@@ -4015,7 +4566,12 @@ class App:
             self.lock_btn.configure(bg=to_hex(res), activebackground=to_hex(res))
 
     # ---- hız / parlaklık / yoğunluk / akış / tepkiler ----
-    def _on_sliders(self, apply=True):
+    def _slider_info(self, key):
+        self.slider_info_lbl.configure(text=SLIDER_INFO[key])
+
+    def _on_sliders(self, apply=True, src=None):
+        if src:
+            self._slider_info(src)
         sp, br, it = int(self.speed_var.get()), int(self.bright_var.get()), int(self.intensity_var.get())
         self.speed_lbl.configure(text=f"%{sp}")
         self.bright_lbl.configure(text=f"%{br}")
@@ -4073,7 +4629,9 @@ class App:
             self.power = not self.power
             on = self.power
         self.power_btn.base_bg = ACC if on else CARD2
-        self.power_btn.configure(text="⏻  Işıklar açık" if on else "⏻  Işıklar kapalı", bg=self.power_btn.base_bg)
+        narrow = bool(self.s.get("sidebar_collapsed"))
+        self.power_btn.configure(text="⏻" if narrow else ("⏻  Işıklar açık" if on else "⏻  Işıklar kapalı"),
+                                 bg=self.power_btn.base_bg)
         self.wake.set()
 
     # ================= Cihazlar sayfası =================
@@ -4093,9 +4651,13 @@ class App:
             tk.Label(self.dev_inner, text="Cihaz yok. OpenRGB açılıyor olabilir; birkaç saniye bekle.",
                      bg=BG, fg=MUTED, font=FONT).grid(row=0, column=0, sticky="w", pady=8)
             return
+        hidden = set(self.s.get("hidden_zones") or [])
+        shown = [z for z in self.zone_info if z["zid"] not in hidden]
+        hid = sorted([z for z in self.zone_info if z["zid"] in hidden],
+                     key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
         r = 0
-        for group in sorted({z["group"] for z in self.zone_info}, key=tr_key):
-            zones = sorted([z for z in self.zone_info if z["group"] == group],
+        for group in sorted({z["group"] for z in shown}, key=tr_key):
+            zones = sorted([z for z in shown if z["group"] == group],
                            key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
             head = tk.Frame(self.dev_inner, bg=BG)
             head.grid(row=r, column=0, sticky="ew", pady=(10 if r else 0, 6))
@@ -4110,8 +4672,31 @@ class App:
             for z in zones:
                 self._device_row(r, z)
                 r += 1
+        # gizlenen cihazlar: açılır / kapanır panel
+        if hid:
+            open_ = getattr(self, "dev_hidden_open", False)
+            flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  Gizlenen cihazlar ({len(hid)})",
+                        self._toggle_dev_hidden, bg=BG, hover=CARD2, fg=MUTED, padx=6, pady=6,
+                        anchor="w").grid(row=r, column=0, sticky="w", pady=(14, 4))
+            r += 1
+            if open_:
+                for z in hid:
+                    self._device_row(r, z, hidden=True)
+                    r += 1
 
-    def _device_row(self, r, z):
+    def _toggle_dev_hidden(self):
+        self.dev_hidden_open = not getattr(self, "dev_hidden_open", False)
+        self._render_devices()
+
+    def _hide_zone(self, zid, hide):
+        """Cihazı listeden gizler / geri getirir. Sadece görünüm: ışığı açık/kapalı durumu değişmez."""
+        lst = [x for x in (self.s.get("hidden_zones") or []) if x != zid]
+        if hide:
+            lst.append(zid)
+        self.s["hidden_zones"] = lst
+        self._render_devices()
+
+    def _device_row(self, r, z, hidden=False):
         zid = z["zid"]
         row = tk.Frame(self.dev_inner, bg=CARD2, padx=14, pady=9)
         row.grid(row=r, column=0, sticky="ew", pady=3)
@@ -4135,8 +4720,14 @@ class App:
             parts.append(f"Parlaklık %{b}")
         tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED, font=FONT,
                  anchor="e").grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
+        if hidden:
+            flat_button(row, "👁  Göster", lambda: self._hide_zone(zid, False), bg=LINE, hover=ACC, fg=TXT,
+                        padx=12, pady=4).grid(row=0, column=4, rowspan=2)
+            return
         flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, hover=ACC, fg=TXT, padx=14,
                     pady=4).grid(row=0, column=4, rowspan=2)
+        flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=CARD2, hover=LINE, fg=MUTED, padx=10,
+                    pady=4).grid(row=0, column=5, rowspan=2, padx=(6, 0))
 
     def _toggle_zone(self, zid, on):
         with self.lock:
@@ -4227,21 +4818,24 @@ class App:
             self.wake.set()
 
         for o in ORDERS:
-            buttons[o] = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2, hover=LINE, padx=12, pady=6)
+            buttons[o] = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=6)
         set_order(orig_order)
 
         def slider(var, lo, hi, on_change, fmt="{}"):
             row = tk.Frame(body, bg=CARD)
             row.pack(fill="x")
             row.columnconfigure(0, weight=1)
-            lbl = tk.Label(row, text=fmt.format(var.get()), bg=CARD, fg=ACC_H, font=FONT_B, width=6)
+            lbl = tk.Label(row, text=fmt.format(var.get()), bg=CARD, fg=ACC_H, font=FONT_B, width=12)
 
             def changed():
                 lbl.configure(text=fmt.format(var.get()))
                 on_change()
 
-            purple_scale(row, var, lo, hi, 1, changed, length=300).grid(row=0, column=0, sticky="ew")
+            sc = purple_scale(row, var, lo, hi, 1, changed, length=300)
+            sc.grid(row=0, column=0, sticky="ew")
             lbl.grid(row=0, column=1, padx=8)
+            sc.value_lbl = lbl
+            return sc
 
         head("BU BÖLGENİN PARLAKLIĞI")
         bvar = tk.IntVar(value=self.zone_cfg.get(zid, {}).get("bright", 100))
@@ -4260,13 +4854,13 @@ class App:
                         self.test["leds"] = int(leds.get())
                 self.wake.set()
 
-            slider(leds, 1, min(TEST_LEDS, z["hi"]), on_leds)
+            slider(leds, 1, min(TEST_LEDS, z["hi"]), lambda: (on_leds(), fan_refresh()))
         elif not z["mat"]:
             head("LED SAYISI (GÖRÜNEN)")
             note(f"Bu bölgenin LED sayısı donanımda sabit ({orig_n}). Buradaki sayı, efektin kaç LED üzerinden "
                  "hesaplanacağını ve önizlemede kaç nokta görüneceğini belirler. Tek renkli 12V girişlerde "
                  "(LED_C) fan halkası çizmek için kullanışlıdır.")
-            slider(vleds, 1, 120, lambda: self._zone_live(zid, vleds=int(vleds.get())))
+            slider(vleds, 1, 120, lambda: (self._zone_live(zid, vleds=int(vleds.get())), fan_refresh()))
 
         # ---- ARGB fan halkası ----
         fan_cfg = dict(self.zone_cfg.get(zid, {}).get("fan") or {})
@@ -4276,19 +4870,45 @@ class App:
         fan_cfg.setdefault("inner", 0.4)
         fan_cfg.setdefault("start", -90)
         fan_cfg.setdefault("cw", True)
+        fan_ui = {}
+
+        def total_leds():
+            if resizable:
+                return max(1, int(leds.get()))
+            return max(1, int(vleds.get()) if not z["mat"] else orig_n)
+
+        def fan_refresh():
+            """Halka türüne göre iç halka ayarını aç/kapat; aralığı fan başına LED sayısına göre güncelle."""
+            sc = fan_ui.get("inner_sc")
+            if sc is None:
+                return
+            per = max(2, total_leds() // max(1, int(fan_ui["cnt"].get())))
+            both = fan_cfg.get("ring") == "İç + dış"
+            sc.set_range(1, per - 1)
+            sc.set_enabled(both)
+            v = int(fan_ui["inner"].get())
+            sc.value_lbl.configure(text=f"{v} / {per} LED" if both else "—", fg=ACC_H if both else MUTED)
+            fan_ui["inner_lbl"].configure(fg=MUTED if both else LINE)
+
         if z["fan_ok"] and not z["mat"]:
             head("ARGB FAN ŞEKLİ")
             note("Açıkken bu girişin LED'leri düz şerit yerine fan halkaları olarak yerleşir (Önizleme ve "
                  "Yerleşim'de yuvarlak görünür). Efektler halkaların gerçek konumuna göre akar.")
             on_var = tk.BooleanVar(value=fan_cfg["on"])
             cnt = tk.IntVar(value=int(fan_cfg["count"]))
-            inner = tk.IntVar(value=int(round(float(fan_cfg["inner"]) * 100)))
+            per0 = max(2, total_leds() // max(1, int(fan_cfg["count"])))
+            inner = tk.IntVar(value=int(fan_cfg.get("inner_leds") or
+                                        max(1, min(per0 - 1, round(per0 * float(fan_cfg["inner"]))))))
             ang = tk.IntVar(value=int(float(fan_cfg["start"]) + 90) % 360)
+            fan_ui.update(cnt=cnt, inner=inner)
 
             def push():
-                fan_cfg.update({"on": bool(on_var.get()), "count": int(cnt.get()), "inner": int(inner.get()) / 100,
-                                "start": int(ang.get()) - 90})
+                per = max(2, total_leds() // max(1, int(cnt.get())))
+                k = max(1, min(per - 1, int(inner.get())))
+                fan_cfg.update({"on": bool(on_var.get()), "count": int(cnt.get()), "inner_leds": k,
+                                "inner": round(k / per, 3), "start": int(ang.get()) - 90})
                 self._zone_live(zid, fan=dict(fan_cfg))
+                fan_refresh()
 
             purple_check(body, on_var, push, "ARGB fan halkası olarak göster").pack(anchor="w", pady=(2, 8))
             tk.Label(body, text="Fan sayısı", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
@@ -4307,9 +4927,10 @@ class App:
 
             for r in sorted(FAN_RINGS, key=tr_key):
                 ring_btns[r] = flat_button(ring_row, r, lambda r=r: set_ring(r), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
-            tk.Label(body, text="İç halkadaki LED oranı (İç + dış seçiliyse)", bg=CARD, fg=MUTED, font=FONT,
-                     anchor="w").pack(fill="x", pady=(8, 2))
-            slider(inner, 10, 90, push, "%{}")
+            fan_ui["inner_lbl"] = tk.Label(body, text="İç halkadaki LED sayısı (fan başına, sadece 'İç + dış' "
+                                                      "seçiliyken)", bg=CARD, fg=MUTED, font=FONT, anchor="w")
+            fan_ui["inner_lbl"].pack(fill="x", pady=(8, 2))
+            fan_ui["inner_sc"] = slider(inner, 1, max(1, per0 - 1), push, "{}")
             tk.Label(body, text="İlk LED'in yeri (0° = üst, saat yönünde)", bg=CARD, fg=MUTED, font=FONT,
                      anchor="w").pack(fill="x", pady=(8, 2))
             slider(ang, 0, 359, push, "{}°")
@@ -4333,8 +4954,40 @@ class App:
             for k, b in cw_btns.items():
                 b.base_bg = ACC if k == fan_cfg["cw"] else CARD2
                 b.configure(bg=b.base_bg)
+            fan_refresh()
+
+        def commit():
+            """Ayarları kaydeder (pencere açık kalır); Vazgeç artık bu noktaya döner."""
+            nonlocal orig_cfg, orig_order, orig_n
+            with self.lock:
+                if z["fan_ok"]:
+                    (self.fans.add if fan_var.get() else self.fans.discard)(zid)
+                cfg = self.zone_cfg.setdefault(zid, {})
+                cfg["bright"] = int(bvar.get())
+                if not resizable and not z["mat"]:
+                    cfg["vleds"] = int(vleds.get())
+                if zid in self.layout:
+                    self.layout[zid]["rev"] = bool(rev_var.get())
+                self.layout_ver += 1
+                orig_cfg = json.loads(json.dumps(self.zone_cfg.get(zid, {})))
+                orig_order = self.color_order.get(zid, "RGB")
+            if resizable:
+                orig_n = int(leds.get())
+            self.s["zone_cfg"] = self.zone_cfg
+            save_settings(self.s)
+            self.wake.set()
+
+        def apply_now():
+            commit()
+            try:
+                applied.configure(text="✓ Uygulandı")
+                win.after(1800, lambda: applied.configure(text=""))
+            except Exception:
+                pass
 
         def close(save):
+            if save:
+                commit()
             with self.lock:
                 self.test = None
                 if save:
@@ -4365,7 +5018,10 @@ class App:
         btns = tk.Frame(win, bg=CARD)
         btns.grid(row=1, column=0, sticky="ew", padx=24, pady=16)
         flat_button(btns, "Kaydet", lambda: close(True)).pack(side="right")
+        flat_button(btns, "Uygula", apply_now, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=(8, 0))
         flat_button(btns, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        applied = tk.Label(btns, text="", bg=CARD, fg=GREEN, font=FONT_B)
+        applied.pack(side="left")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))
         win.grab_set()
 
@@ -4410,7 +5066,8 @@ class App:
                                            padx=10, pady=5)
         info = tk.Label(fi, text="Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde "
                                  "merkez = LED sayısının yarısı).\nBirleşik: bütün cihazlar tek şerit gibidir; merkez, "
-                                 "ızgaradaki MERKEZ noktasıdır.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+                                 "ızgaradaki MERKEZ noktasıdır (fareyle tutup istediğin yere sürükleyebilirsin; "
+                                 "ışık merkeze en yakın LED'den başlar).", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         info.pack(fill="x")
         auto_wrap(info, fi)
         self._paint_flow()
@@ -4472,7 +5129,7 @@ class App:
     def _store_preset(self, name):
         with self.lock:
             data = {"name": name, "layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
-                    "direction": self.direction}
+                    "direction": self.direction, "center": list(self.layout_center)}
         old = next((p for p in self.layout_presets if p["name"] == name), None)
         if old:
             old.update(data)
@@ -4491,9 +5148,12 @@ class App:
                 self.flow = p["flow"]
             if p.get("direction") in DIRECTIONS:
                 self.direction = p["direction"]
+            if p.get("center"):
+                self.layout_center = (float(p["center"][0]), float(p["center"][1]))
             self.layout_ver += 1
             self.instances = {}
-        self.s.update({"layout": self.layout, "flow": self.flow, "direction": self.direction})
+        self.s.update({"layout": self.layout, "flow": self.flow, "direction": self.direction,
+                       "layout_center": list(self.layout_center)})
         self._paint_flow()
         self.layout_view.invalidate()
         self._set_status(f"'{name}' şeması yüklendi", "ok")
@@ -4547,7 +5207,10 @@ class App:
                     return
                 if action == "rotate":
                     b["vertical"] = not b.get("vertical", False)
+                    b["rot"] = not b.get("rot", False)
+                    cx, cy = b["x"] + b["w"] / 2, b["y"] + b["h"] / 2      # kendi merkezi etrafında döner
                     b["w"], b["h"] = b["h"], b["w"]
+                    b["x"], b["y"] = cx - b["w"] / 2, cy - b["h"] / 2
                 elif action == "reverse":
                     b["rev"] = not b.get("rev", False)
                 elif action in ("grow", "shrink"):
@@ -4558,6 +5221,19 @@ class App:
                 b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"]))
             self.layout_ver += 1
         self.s["layout"] = self.layout
+        self.layout_view.invalidate()
+        self.preview_view.invalidate()
+        self.wake.set()
+        # motor yeni konumları hesaplayınca çizimi hemen yenile (önizleme ışıkları kutuyla birlikte döner)
+        self.root.after(80, self.layout_view.invalidate)
+        self.root.after(80, self.preview_view.invalidate)
+
+    def _move_center(self, x, y):
+        with self.lock:
+            self.layout_center = (max(0.0, min(SCENE_W, x)), max(0.0, min(SCENE_H, y)))
+            self.layout_ver += 1
+            self.instances = {}
+        self.s["layout_center"] = list(self.layout_center)
         self.layout_view.invalidate()
         self.wake.set()
 
@@ -4571,7 +5247,7 @@ class App:
         inner.columnconfigure(0, weight=1)
         c, ci = make_card(inner, "Sıcaklıklar")
         c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
-        self.temp_lbl = tk.Label(ci, text="Okunuyor…", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 17), anchor="w",
+        self.temp_lbl = tk.Label(ci, text="Okunuyor…", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 15), anchor="w",
                                  justify="left")
         self.temp_lbl.pack(fill="x")
         auto_wrap(self.temp_lbl, ci)
@@ -4579,7 +5255,10 @@ class App:
         c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
         info = tk.Label(ci, text=(
             "BIOS: fanı anakart yönetir.  Sabit: seçtiğin yüzdede döner.  Sıcaklığa göre: işlemci fanları CPU'ya, "
-            f"ekran kartı fanları ekran kartı sıcaklığına göre hızlanır.\nGüvenlik: {int(PANIC_TEMP)}°C'de ilgili fanlar "
+            "ekran kartı fanları ekran kartı sıcaklığına göre hızlanır.  Özel eğri: her sıcaklık için istediğin "
+            "RPM'i sen girersin, hangi parçanın sıcaklığına bakılacağını da fan başına seçersin; program fanın "
+            "ölçülen devrini hedefe doğru adım adım ayarlar."
+            f"\nGüvenlik: {int(PANIC_TEMP)}°C'de ilgili fanlar "
             "%100 olur; kasa fanı %20, CPU ve ekran kartı fanı %30, pompa %50 altına inmez. Program kapanınca fanlar "
             "BIOS'a geri döner.\n\nHub'a bağlı fanlar (Asiahorse vb.): hub fanları SATA'dan besler; anakart sadece "
             "hub'ın 4 pinli PWM kablosunun takılı olduğu SYS_FAN girişini görür. O kablo takılıysa o girişte hub'daki "
@@ -4730,6 +5409,100 @@ class App:
                 flat_button(pf, p, lambda n=name, p=p: (self._set_fan(n, preset=p), self._paint_fan_row(n)),
                             bg=ACC if p == cfg["preset"] else LINE, hover=ACC_H, fg=TXT, padx=12, pady=4)
             pf.schedule()
+        elif cfg["mode"] == "Özel eğri":
+            self._paint_custom_curve(name, r["extra"], cfg)
+
+    def _paint_custom_curve(self, name, box, cfg):
+        """Özel eğri: sıcaklık kaynağı + (°C -> RPM) noktaları + küçük grafik."""
+        kind = next((f.get("kind") for f in self._last_fans if f["name"] == name), "case")
+        if not cfg.get("source"):
+            cfg["source"] = "Ekran kartı" if kind == "gpu" else "CPU"
+        if not cfg.get("points"):
+            cfg["points"] = [list(p) for p in CUSTOM_CURVE]
+        temps = getattr(self, "_last_temps", {}) or {}
+        sources = sorted(set(temps) | {"CPU", "Ekran kartı", "Anakart"} | {cfg["source"]}, key=tr_key)
+        tk.Label(box, text="Sıcaklık kaynağı", bg=CARD2, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        sf = FlowFrame(box, bg=CARD2)
+        sf.pack(fill="x", pady=(4, 8))
+        for src in sources:
+            label = (temp_icon(src) + "  " if temp_icon(src) else "") + src
+            if src in temps:
+                label += f"  {temps[src]:.0f}°C"
+            flat_button(sf, label, lambda src=src: (self._set_fan(name, source=src), self._paint_fan_row(name)),
+                        bg=ACC if src == cfg["source"] else LINE, hover=ACC_H, fg=TXT, padx=10, pady=4)
+        sf.schedule()
+        body = tk.Frame(box, bg=CARD2)
+        body.pack(fill="x")
+        pts_box = tk.Frame(body, bg=CARD2)
+        pts_box.grid(row=0, column=0, sticky="nw")
+        graph = tk.Canvas(body, width=280, height=130, bg=CANVAS_BG, highlightthickness=0)
+        graph.grid(row=0, column=1, sticky="nw", padx=(18, 0))
+        tk.Label(pts_box, text="Sıcaklık (°C)    Fan hızı (RPM)", bg=CARD2, fg=MUTED, font=FONT_S,
+                 anchor="w").grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 4))
+        pts = sorted([list(map(int, p)) for p in cfg["points"]], key=lambda p: p[0])
+
+        def store():
+            clean = sorted({int(t): int(v) for t, v in pts}.items())
+            self._set_fan(name, points=[list(p) for p in clean])
+            draw()
+
+        def commit(i, tv, rv):
+            try:
+                t = max(0, min(110, int(float(str(tv.get()).replace(",", ".")))))
+                v = max(0, min(6000, int(float(str(rv.get()).replace(",", ".")))))
+            except ValueError:
+                tv.set(str(pts[i][0]))
+                rv.set(str(pts[i][1]))
+                return
+            pts[i] = [t, v]
+            store()
+
+        for i, (t, v) in enumerate(pts):
+            tv, rv = tk.StringVar(value=str(t)), tk.StringVar(value=str(v))
+            for col, var in ((0, tv), (1, rv)):
+                e = tk.Entry(pts_box, textvariable=var, width=7, bg=CARD, fg=TXT, insertbackground=TXT,
+                             relief="flat", font=FONT, justify="center")
+                e.grid(row=i + 1, column=col, padx=(0, 8), pady=2, ipady=3)
+                e.bind("<Return>", lambda ev, i=i, tv=tv, rv=rv: commit(i, tv, rv))
+                e.bind("<FocusOut>", lambda ev, i=i, tv=tv, rv=rv: commit(i, tv, rv))
+            tk.Label(pts_box, text="°C → RPM", bg=CARD2, fg=MUTED, font=FONT_S).grid(row=i + 1, column=2)
+            if len(pts) > 2:
+                flat_button(pts_box, "✕", lambda i=i: (pts.pop(i), store(), self._paint_fan_row(name)), bg=CARD2,
+                            hover=LINE, fg=MUTED, padx=6, pady=1).grid(row=i + 1, column=3, padx=(6, 0))
+
+        def add_point():
+            t = min(110, (pts[-1][0] + 5) if pts else 40)
+            v = pts[-1][1] if pts else 1000
+            pts.append([t, v])
+            store()
+            self._paint_fan_row(name)
+
+        if len(pts) < 10:
+            flat_button(pts_box, "＋  Nokta ekle", add_point, bg=LINE, hover=ACC, fg=TXT, padx=10, pady=3).grid(
+                row=len(pts) + 1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+
+        def draw():
+            graph.delete("all")
+            W, H, P = 280, 130, 26
+            data = sorted({int(t): int(v) for t, v in pts}.items())
+            tmin, tmax = 20, 100
+            vmax = max(1000, max((v for _, v in data), default=1000) * 1.1)
+            X = lambda t: P + (W - P - 8) * (max(tmin, min(tmax, t)) - tmin) / (tmax - tmin)
+            Y = lambda v: H - 16 - (H - 26) * v / vmax
+            for t in range(tmin, tmax + 1, 20):
+                graph.create_line(X(t), 8, X(t), H - 16, fill=GRID1)
+                graph.create_text(X(t), H - 4, text=f"{t}°", fill=MUTED, font=FONT_S, anchor="s")
+            graph.create_text(4, 8, text=f"{int(vmax)}", fill=MUTED, font=FONT_S, anchor="nw")
+            if data:
+                line = [(X(tmin), Y(data[0][1]))] + [(X(t), Y(v)) for t, v in data] + [(X(tmax), Y(data[-1][1]))]
+                graph.create_line(*[c for p in line for c in p], fill=ACC, width=2)
+                for t, v in data:
+                    graph.create_oval(X(t) - 3, Y(v) - 3, X(t) + 3, Y(v) + 3, fill="#ffffff", outline=ACC)
+            cur = temps.get(cfg.get("source"))
+            if cur is not None:
+                graph.create_line(X(cur), 8, X(cur), H - 16, fill=PINK, dash=(4, 3))
+
+        draw()
 
     def _set_fan_mode(self, name, mode):
         self._set_fan(name, mode=mode)
@@ -4774,16 +5547,18 @@ class App:
             if r is None:
                 continue
             txt = "– RPM" if f["rpm"] is None else f"{int(f['rpm'])} RPM"
-            if f.get("target") is not None:
+            if f.get("rpm_target") is not None and f.get("target") is not None:
+                txt += f"  →  hedef {int(f['rpm_target'])} RPM  ·  %{int(f['target'])}"
+            elif f.get("target") is not None:
                 txt += f"  ·  %{int(f['target'])}"
             r["rpm"].configure(text=txt)
         if temps:
+            self._last_temps = dict(temps)
             main = {k: v for k, v in temps.items() if not k.startswith("💾")}
             disks = {k: v for k, v in temps.items() if k.startswith("💾")}
             hot = any(v >= PANIC_TEMP for v in main.values())
-            lines = ["      ".join(f"{k}  {v:.0f}°C" for k, v in sorted(main.items(), key=lambda kv: tr_key(kv[0])))]
-            if disks:
-                lines.append("      ".join(f"{k}  {v:.0f}°C" for k, v in sorted(disks.items(), key=lambda kv: tr_key(kv[0]))))
+            lines = [f"{temp_icon(k)}  {k}   {v:.0f}°C" for k, v in sorted(main.items(), key=lambda kv: tr_key(kv[0]))]
+            lines += [f"{k}   {v:.0f}°C" for k, v in sorted(disks.items(), key=lambda kv: tr_key(kv[0]))]
             self.temp_lbl.configure(text="\n".join(lines), fg=PINK if hot else TXT)
 
     def _restart_admin(self):
@@ -4915,8 +5690,31 @@ class App:
         for w in inner.winfo_children():
             w.destroy()
 
-        c, ci = make_card(inner, "Başlangıç")
+        c, ci = make_card(inner, "Tema")
         c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        tabs = FlowFrame(ci)
+        tabs.pack(fill="x", pady=(0, 10))
+        tab = getattr(self, "theme_tab", "builtin")
+        for key, text in (("builtin", "Hazır temalar"), ("mine", f"Temalarım ({len(self.user_themes)})")):
+            flat_button(tabs, text, lambda k=key: self._set_theme_tab(k), bg=ACC if tab == key else CARD2,
+                        hover=LINE, fg="#ffffff" if tab == key else TXT, padx=14, pady=6)
+        flat_button(tabs, "＋  Yeni tema oluştur", lambda: self._theme_editor(None), bg=CARD2, hover=LINE, fg=TXT,
+                    padx=14, pady=6)
+        grid = FlowFrame(ci, gap=10)
+        grid.pack(fill="x")
+        items = [(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] if tab == "builtin" else \
+            [(t["name"], t["colors"], True) for t in sorted(self.user_themes, key=lambda t: tr_key(t["name"]))]
+        if not items:
+            tk.Label(grid, text="Henüz kendi temanı oluşturmadın. '＋ Yeni tema oluştur' ile başla.", bg=CARD, fg=MUTED,
+                     font=FONT)
+        current = self.s.get("theme", "Mor")
+        for name, cols, mine in items:
+            self._theme_tile(grid, name, cols, mine, name == current)
+        grid.schedule()
+        tabs.schedule()
+
+        c, ci = make_card(inner, "Başlangıç")
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
         auto_var = tk.BooleanVar(value=autostart_enabled())
 
         def toggle_auto():
@@ -4956,6 +5754,129 @@ class App:
             flat_button(ci, "Eksik paketleri kur", lambda: self._install_deps(missing), padx=12, pady=5).pack(anchor="w", pady=(8, 0))
         else:
             tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
+
+    def _set_theme_tab(self, key):
+        self.theme_tab = key
+        self._render_system()
+
+    def _theme_tile(self, parent, name, cols, mine, current):
+        tile = tk.Frame(parent, bg=cols["card"], padx=12, pady=10, highlightthickness=2,
+                        highlightbackground=cols["accent"] if current else cols["line"])
+        tk.Label(tile, text=name, bg=cols["card"], fg=cols["text"], font=FONT_B, anchor="w").pack(fill="x")
+        sw = tk.Frame(tile, bg=cols["card"])
+        sw.pack(fill="x", pady=8)
+        for k, _ in THEME_KEYS:
+            tk.Label(sw, text="", bg=cols[k], width=3, height=1, bd=0, highlightthickness=1,
+                     highlightbackground=cols["line"]).pack(side="left", padx=1)
+        bf = tk.Frame(tile, bg=cols["card"])
+        bf.pack(fill="x")
+        if current:
+            tk.Label(bf, text="✓ Kullanılıyor", bg=cols["card"], fg=cols["accent"], font=FONT_S).pack(side="left")
+        else:
+            flat_button(bf, "Uygula", lambda n=name: self._apply_theme_name(n), bg=cols["accent"],
+                        hover=cols["accent"], padx=10, pady=3).pack(side="left")
+        if mine:
+            flat_button(bf, "✎", lambda n=name: self._theme_editor(n), bg=cols["surface"], hover=cols["line"],
+                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+            flat_button(bf, "🗑", lambda n=name: self._delete_theme(n), bg=cols["surface"], hover=cols["line"],
+                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+        return tile
+
+    def _theme_editor(self, name):
+        """6 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
+        old = next((t for t in self.user_themes if t["name"] == name), None)
+        cols = dict(old["colors"] if old else self._theme_colors(self.s.get("theme", "Mor")))
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Tema oluştur" if not old else "Temayı düzenle")
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text="Temanın adı", bg=CARD, fg=TXT, font=FONT, anchor="w").pack(fill="x")
+        nvar = tk.StringVar(value=name or f"Temam {len(self.user_themes) + 1}")
+        tk.Entry(win, textvariable=nvar, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
+                 width=32).pack(fill="x", pady=(4, 12), ipady=5)
+        body = tk.Frame(win, bg=CARD)
+        body.pack(fill="x")
+        rows = tk.Frame(body, bg=CARD)
+        rows.grid(row=0, column=0, sticky="n")
+        prev = tk.Frame(body, bg=CARD)
+        prev.grid(row=0, column=1, sticky="n", padx=(20, 0))
+        btns = {}
+
+        def draw_preview():
+            for w in prev.winfo_children():
+                w.destroy()
+            outer = tk.Frame(prev, bg=cols["bg"], padx=12, pady=12)
+            outer.pack()
+            tk.Label(outer, text="Önizleme", bg=cols["bg"], fg=cols["text"], font=FONT_B).pack(anchor="w")
+            card_ = tk.Frame(outer, bg=cols["card"], padx=12, pady=10, highlightthickness=1,
+                             highlightbackground=cols["line"])
+            card_.pack(fill="x", pady=(8, 0))
+            tk.Label(card_, text="KART BAŞLIĞI", bg=cols["card"], fg=_mixhex(cols["text"], cols["card"], 0.42),
+                     font=FONT_S).pack(anchor="w")
+            tk.Label(card_, text="Örnek yazı", bg=cols["card"], fg=cols["text"], font=FONT).pack(anchor="w", pady=4)
+            row_ = tk.Frame(card_, bg=cols["surface"], padx=8, pady=6)
+            row_.pack(fill="x")
+            tk.Label(row_, text="Cihaz satırı", bg=cols["surface"], fg=cols["text"], font=FONT).pack(side="left")
+            tk.Label(row_, text=" Düğme ", bg=cols["accent"], fg="#ffffff", font=FONT_S).pack(side="right")
+
+        def pick(k):
+            res = pick_color(self.root, hex_to_rgb(cols[k]), dict(THEME_KEYS)[k])
+            if res:
+                cols[k] = to_hex(res)
+                btns[k].configure(bg=cols[k], activebackground=cols[k])
+                draw_preview()
+
+        for i, (k, label) in enumerate(THEME_KEYS):
+            tk.Label(rows, text=label, bg=CARD, fg=TXT, font=FONT, width=10, anchor="w").grid(row=i, column=0, pady=4)
+            btns[k] = tk.Button(rows, text="", bg=cols[k], activebackground=cols[k], width=8, relief="flat", bd=0,
+                                cursor="hand2", command=lambda k=k: pick(k))
+            btns[k].grid(row=i, column=1, pady=4, ipady=4)
+        draw_preview()
+
+        def save(apply_now):
+            nm = str(nvar.get() or "").strip()
+            if not nm:
+                return
+            if nm in BUILTIN_THEMES or any(t["name"] == nm and t is not old for t in self.user_themes):
+                messagebox.showerror("RGB Studio", "Bu adla bir tema zaten var, başka bir ad seç.")
+                return
+            self._save_user_theme(name, nm, cols)
+            win.destroy()
+            if apply_now:
+                self._apply_theme_name(nm)
+            else:
+                self._render_system()
+
+        bf = tk.Frame(win, bg=CARD)
+        bf.pack(fill="x", pady=(16, 0))
+        flat_button(bf, "Kaydet ve uygula", lambda: save(True)).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: save(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
+        win.grab_set()
+
+    def _save_user_theme(self, old_name, name, cols):
+        t = next((t for t in self.user_themes if t["name"] == old_name), None)
+        if t:
+            t.update({"name": name, "colors": dict(cols)})
+            if self.s.get("theme") == old_name:
+                self.s["theme"] = name
+        else:
+            self.user_themes.append({"name": name, "colors": dict(cols)})
+        self.s["user_themes"] = self.user_themes
+        self.theme_tab = "mine"
+
+    def _delete_theme(self, name):
+        if not messagebox.askyesno("RGB Studio", f"'{name}' teması silinsin mi?"):
+            return
+        self._remove_user_theme(name)
+
+    def _remove_user_theme(self, name):
+        self.user_themes = [t for t in self.user_themes if t["name"] != name]
+        self.s["user_themes"] = self.user_themes
+        if self.s.get("theme") == name:
+            self._apply_theme_name("Mor")
+        else:
+            self._render_system()
 
     def _change_icon(self):
         path = filedialog.askopenfilename(title="İkon seç", filetypes=[("Resim / ikon", "*.png *.ico"), ("Hepsi", "*.*")])
@@ -5027,14 +5948,26 @@ class App:
                     pmap = [0]
                 else:
                     pmap = [min(nr - 1, int(i * nr / n_phys)) for i in range(n_phys)]
+                notes = []
+                if box.get("rot"):
+                    notes.append("döndürülmüş")
+                if box.get("rev"):
+                    notes.append("ters çevrilmiş")
+                label = f"{inf['title']}  ›  {inf['zone']}" + ("  ·  " + ", ".join(notes) if notes else "")
+                shape = box4(box)
+                if fan_on and circles:     # fan şekli: kutu, fanları saran kare / dikdörtgen olur
+                    m_ = max(R for _, _, R in circles) * 1.2
+                    shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
+                             max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
+                             max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
                 targets.append({
                     "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
                     "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
                     "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
                     "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
-                    "keys": inf.get("keys", {}), "label": f"{inf['title']}  ›  {inf['zone']}",
+                    "keys": inf.get("keys", {}), "label": label,
                     "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
-                    "box4": box4(box), "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100})
+                    "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100})
         if not targets:
             box = {"x": 100.0, "y": 270.0, "w": 800.0, "h": 80.0}
             targets = [{"id": "_onizleme", "zone": None, "dev": None, "dev_index": None, "z_start": 0,
@@ -5046,7 +5979,7 @@ class App:
         center = direction in CENTER_DIRS
         if flow == "Birleşik":
             # bütün cihazlar tek şerit: merkez, yerleşim alanının (ızgaradaki) merkez noktası
-            u = projector([pt for tg in targets for pt in tg["pos"]], direction, center=(SCENE_W / 2, SCENE_H / 2))
+            u = projector([pt for tg in targets for pt in tg["pos"]], direction, center=tuple(self.layout_center))
             for tg in targets:
                 tg["m"] = VIRTUAL
                 tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
@@ -5102,6 +6035,7 @@ class App:
         moded, auto_sized = set(), set()
         lanes, dev_bufs, pushed, push_time = {}, {}, {}, {}
         key_fx, click_fx, last_switch = [], [], 0.0
+        spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
         targets, tkey = [], None
         trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
         locks, next_lock = {}, 0.0        # Caps/Num/Scroll Lock durumu
@@ -5242,7 +6176,26 @@ class App:
                         self.params.colors, self.params.c1 = on, on[0]
                         self.params.c2 = on[1] if len(on) > 1 else on[0]
                         p = SimpleNamespace(**vars(self.params))
-                elif mode == "Tuş ışığı" and kind == "key":
+                elif mode == KB_KEY and kind == "key":
+                    for tg in targets:
+                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
+                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
+                            if idx is not None:
+                                spot_fx.append((now, tg["id"], idx))
+                                break
+                elif mode in (MS_ALL, MS_KEY) and kind == "click":
+                    mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
+                    if mode == MS_ALL:
+                        spot_fx.extend((now, tg["id"], None) for tg in mice)
+                    else:
+                        hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)]
+                                    if i is not None), None)
+                        if hit:
+                            spot_fx.append((now, hit[0]["id"], hit[1]))
+                        elif mice:        # LED adları düğmeyi söylemiyorsa: tek LED'li bölgeyi / ilk bölgeyi yak
+                            small = min(mice, key=lambda tg: tg["n"])
+                            spot_fx.append((now, small["id"], None))
+                elif mode == KB_WAVE and kind == "key":
                     origin = None
                     for tg in targets:
                         if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
@@ -5254,12 +6207,7 @@ class App:
                             origin = origin or (x + w / 2, y + h / 2)
                     if origin:
                         key_fx.append((now, origin))
-                elif mode == "Flaş" and kind == "click":
-                    for tg in targets:
-                        if tg["dtype"] == "MOUSE":
-                            x, y, w, h = tg["box4"]
-                            click_fx.append((now, (x + w / 2, y + h / 2)))
-                            break
+            spot_fx[:] = [f for f in spot_fx if now - f[0] < SPOT_TIME][-48:]
             key_fx[:] = [f for f in key_fx if now - f[0] < 1.2][-24:]
             click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
             fx = key_fx + click_fx
@@ -5279,7 +6227,7 @@ class App:
                 next_lock = now + 0.2
                 locks = read_lock_keys()
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
-            tau = (1.0 - intensity) * 1.2
+            tau = intensity_tau(intensity * 100)
             a_dn = 1.0 - math.exp(-dt / tau) if tau > 1e-3 else 1.0
             a_up = 1.0 - math.exp(-dt / (tau * 0.35)) if tau > 1e-3 else 1.0
             preview = {}
@@ -5306,6 +6254,15 @@ class App:
                         cols = prev
                     if bright > 0 and fx:
                         cols = ripple_overlay(cols, tg["pos"], fx, now, ripple_col)
+                    if bright > 0 and spot_fx:
+                        for t0, tid, idx in spot_fx:
+                            if tid != tg["id"]:
+                                continue
+                            k = max(0.0, 1 - (now - t0) / SPOT_TIME) ** 1.5
+                            cols = list(cols)
+                            for j in (range(n) if idx is None else (idx,)):
+                                if j < n:
+                                    cols[j] = mix(cols[j], ripple_col, k)
                     if bright > 0 and tg["dtype"] in ("KEYBOARD", "KEYPAD") and locks:
                         cols = list(cols)
                         for name, on in locks.items():
