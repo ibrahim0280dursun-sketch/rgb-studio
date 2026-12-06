@@ -55,7 +55,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
 | `yerlesim.py` | 237 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
-| `sahne.py` | 380 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların %100 değeri), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `SceneView` (Ctrl+A, alan seçimi `_band_*`) |
+| `sahne.py` | 380 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların %100 değeri), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `fit_dots` (çizimde noktaları kutuya sığdırır), `SceneView` (Ctrl+A, alan seçimi `_band_*`) |
 | `sayfa_onizleme.py` | 660 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: sağ panel sekmeleri `_pv_tab`, `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların, `_mode_own` |
 | `sayfa_ayarlar.py` | 335 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, akış/yön, `_toggle_power` |
 | `sayfa_cihazlar.py` | 479 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |

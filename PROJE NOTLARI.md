@@ -27,14 +27,14 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
   testler ve `testleri_calistir.py`
 - `surumler/` – eski sürümlerin anlık kopyaları (en fazla son 3 sürüm; program açılışta fazlasını siler, eskiler git geçmişinde)
-- `dagitim/` – paylaşılan zip'ler
+- Dağıtım zip'i GitHub Releases'ta (`.github/workflows/surum.yml` her birleştirmede hazırlar; `dagitim/` klasörü 12.8'de kaldırıldı)
 - `CHANGELOG.md` – sürüm geçmişi
 
 ## Çalışma kuralları (bu projede anlaştıklarımız)
 - Arayüz ve bütün mesajlar **Türkçe**. Seçilebilir listeler Türkçe alfabeye göre sıralı (`tr_key`).
 - Her sürümde `APP_VERSION` artar (tek kopya kilidi eski sürümü bununla değiştirir).
-- Her sürümde: testler → `program/` güncelle → `dagitim/` içine zip (`studio/` klasörü de zip'e girmeli,
-  `__pycache__` girmemeli) → CHANGELOG'a satır.
+- Her sürümde: testler → `program/` güncelle → CHANGELOG'a satır. Zip'i main'e birleştirince iş akışı hazırlar
+  (`studio/` klasörü de girer, `__pycache__` girmez).
 - Zip'e kişisel dosyalar girmez: `rgb_studio_ayarlar.json`, `loglar/`, `runtime/`.
 - Hatalar `loglar/hata_TARİH_SAAT.log`, ani kapanma `loglar/cokme_TARİH_SAAT.log`.
 - Kod değişince **önce test**: `python testler/testleri_calistir.py`.

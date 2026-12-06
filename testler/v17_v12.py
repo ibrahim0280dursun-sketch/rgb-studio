@@ -261,6 +261,11 @@ assert _k.install_root()==_kd                                   # zip'ten açıl
 _c=open(_k.cleanup_script([], _kd), encoding="utf-8").read()
 assert 'cd /d "%TEMP%"' in _c and "goto tekrar" in _c
 ok.append("12.6: kaldırma indirilen klasörün tamamını siler, kilitli klasörü tekrar dener")
+# --- 12.8) kutudaki noktalar taşmaz, renk seçici tonu korur
+_box=(0,0,100,150); _p,_r=r.fit_dots([(50,0),(10,20),(90,20),(50,150)], _box)
+assert all(_r<=px<=100-_r and _r<=py<=150-_r for px,py in _p), (_p,_r)
+assert r.fit_dots([(10,10),(30,10)], _box)[0]==[(10,10),(30,10)]       # sığan noktalar değişmez
+ok.append("12.8: LED noktaları kutuya sığar")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)
