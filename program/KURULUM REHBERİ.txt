@@ -12,7 +12,7 @@ Işıklara OpenRGB üzerinden ulaşır.
   • İnternet bağlantısı
   • Python, OpenRGB ve PawnIO sürücüsünü Kurulum.bat KENDİSİ kurar (Windows'un
     "winget" aracıyla). Hiçbirini önceden indirmene gerek yok.
-      Python 3.13   programın çalıştığı dil (sadece senin kullanıcın için kurulur)
+      Python        programın çalıştığı dil; en yeni sürümü bulunur (sadece senin kullanıcın için kurulur)
       OpenRGB       ışıklara ulaşan program; RGB Studio onu arka planda kendisi başlatır
       PawnIO        RAM / anakart ışıkları ve fan çipi için gereken küçük sürücü
     Bunlar zaten kuruluysa atlanır.
@@ -50,7 +50,8 @@ Işıklara OpenRGB üzerinden ulaşır.
     PawnIO   https://pawnio.eu/
 
   winget varsa tek tek de kurabilirsin:
-        winget install -e --id Python.Python.3.13 --scope user
+        winget search --id Python.Python.3.        (en büyük numaralıyı seç, ör. 3.15)
+        winget install -e --id Python.Python.3.15 --scope user
         winget install -e --id OpenRGB.OpenRGB
         winget install -e --id namazso.PawnIO
 

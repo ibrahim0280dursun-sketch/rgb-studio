@@ -6,12 +6,17 @@ rem Once "py" baslaticisini dene, yoksa "python" komutunu
 call :calistir && goto :eof
 
 echo.
-echo  Python bulunamadi. Simdi otomatik kuruluyor (Python 3.13, sadece bu kullanici icin)...
+echo  Python bulunamadi. En yeni Python surumu bulunup kuruluyor (sadece bu kullanici icin)...
 echo.
 winget --version >nul 2>&1 || goto :elle
-winget install -e --id Python.Python.3.13 --scope user --silent --accept-package-agreements --accept-source-agreements
+rem winget'teki Python.Python.3.X paketlerinin en yenisini bul (sabit surum yazili degil)
+set "PYMINOR="
+for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "$m = winget search --id Python.Python.3. --source winget --accept-source-agreements | Select-String -AllMatches 'Python\.Python\.3\.(\d+)' | ForEach-Object { $_.Matches } | ForEach-Object { [int]$_.Groups[1].Value } | Measure-Object -Maximum; $m.Maximum"`) do set "PYMINOR=%%v"
+if not defined PYMINOR goto :elle
+echo  Kurulacak surum: Python 3.%PYMINOR%
+winget install -e --id Python.Python.3.%PYMINOR% --scope user --silent --accept-package-agreements --accept-source-agreements
 rem Yeni kurulan Python bu pencerenin PATH'inde henuz yok, bilinen yerinden calistir
-set "PYDIR=%LOCALAPPDATA%\Programs\Python\Python313"
+set "PYDIR=%LOCALAPPDATA%\Programs\Python\Python3%PYMINOR%"
 if exist "%PYDIR%\python.exe" (
     set "PATH=%PYDIR%;%PYDIR%\Scripts;%PATH%"
     "%PYDIR%\python.exe" kurulum.py
@@ -23,7 +28,7 @@ call :calistir && goto :eof
 echo.
 echo  Python otomatik kurulamadi.
 echo.
-echo  1) Acilan sayfadan Python 3.13'u indirip kur.
+echo  1) Acilan sayfadan en yeni Python'u indirip kur.
 echo     Kurulumun ilk ekraninda "Add python.exe to PATH" kutusunu isaretle.
 echo  2) Sonra bu Kurulum.bat dosyasini tekrar cift tikla.
 echo.
