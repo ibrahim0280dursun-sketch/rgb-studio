@@ -9,10 +9,10 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from .tepkiler import KB_REACTIONS, lock_led_index, MOUSE_REACTIONS
+from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, lock_led_index, MOUSE_REACTIONS
 from .ayarlar import to_hex
 from .tema import ACC, ACC_H, CARD, CARD2, DANGER, FONT, FONT_B, LINE, MUTED, PINK, SUCCESS, TXT
-from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, PaletteEditor, pick_color, purple_check,
+from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, modal, PaletteEditor, pick_color, purple_check,
     purple_scale, ScrollFrame, set_button_bg, text_width_chars)
 from .yerlesim import DIRECTIONS
 from .sahne import (bright_from_pct, pct_from_speed, set_slider_max, SLIDER_INFO, SLIDER_MAX,
@@ -95,6 +95,15 @@ class AyarlarSayfasi:
         self.react_hint = tk.Label(ci, text="", bg=CARD, fg=PINK, font=FONT, anchor="w")
         self.react_hint.pack(fill="x", pady=(6, 0))
         self._paint_reactions()
+
+        # kısayol tuşları (12.9): bir ya da birkaç tuşa (aynı anda) basınca mod / renk değişir
+        tk.Label(ci, text="Kısayol tuşları (bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program "
+                          "arka plandayken de çalışır)", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                 justify="left").pack(fill="x", pady=(14, 6))
+        self.hotkey_box = tk.Frame(ci, bg=CARD)
+        self.hotkey_box.pack(fill="x")
+        flat_button(ci, "＋  Kısayol ekle", self._hotkey_dialog, bg=SUCCESS).pack(anchor="w", pady=(8, 0))
+        self._render_hotkeys()
 
         c, ci = make_card(inner, "Kilit tuşları (klavye)")
         self._lock_ci = ci
@@ -471,6 +480,113 @@ class AyarlarSayfasi:
                 self.dir_reset_btn.pack(anchor="w", pady=(0, 10), before=self.flow_info_lbl)
             else:
                 self.dir_reset_btn.pack_forget()
+
+    # ---- kısayol tuşları ----
+    def _render_hotkeys(self):
+        box = getattr(self, "hotkey_box", None)
+        if box is None or not box.winfo_exists():
+            return
+        for w in box.winfo_children():
+            w.destroy()
+        names = dict(HOTKEY_ACTIONS)
+        if not self.hotkeys:
+            tk.Label(box, text="Henüz kısayol yok.", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        for i, h in enumerate(self.hotkeys):
+            row = tk.Frame(box, bg=CARD2, padx=12, pady=8)
+            row.pack(fill="x", pady=3)
+            tk.Label(row, text=hotkey_label(h["keys"]), bg=CARD2, fg=TXT, font=FONT_B, anchor="w").pack(side="left")
+            tk.Label(row, text="  →  " + names.get(h.get("action"), "?"), bg=CARD2, fg=MUTED, font=FONT,
+                     anchor="w").pack(side="left")
+            flat_button(row, "Sil", lambda i=i: self._remove_hotkey(i), bg=DANGER, size="small").pack(side="right")
+
+    def _store_hotkeys(self):
+        self.s["hotkeys"] = [dict(h) for h in self.hotkeys]
+        INPUT.set_hotkeys(self.hotkeys)
+        self.wake.set()
+        self._render_hotkeys()
+
+    def _add_hotkey(self, keys, action):
+        keys = sorted(set(keys))
+        if not keys or action not in dict(HOTKEY_ACTIONS):
+            return False
+        self.hotkeys = [h for h in self.hotkeys if sorted(h["keys"]) != keys]   # aynı tuşlar: yenisi geçerli
+        self.hotkeys.append({"keys": keys, "action": action})
+        self._store_hotkeys()
+        return True
+
+    def _remove_hotkey(self, i):
+        if 0 <= i < len(self.hotkeys):
+            del self.hotkeys[i]
+            self._store_hotkeys()
+
+    def _hotkey_dialog(self):
+        """Kısayol ekle: eylemi seç, tuşlara (aynı anda) basıp bırak, kaydet. Tuşlar genel kancadan okunur:
+        klavye tuşları ve fare düğmeleri (sağ, orta, yan düğmeler; sol tık pencere için kullanıldığından olmaz)."""
+        INPUT.start()
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Kısayol ekle")
+        win.transient(self.root)
+        st = {"action": "mode", "keys": []}
+        tk.Label(win, text="Ne yapsın?", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        af = tk.Frame(win, bg=CARD)
+        af.pack(fill="x", pady=(6, 14))
+        abtn = {}
+
+        def paint():
+            for k, b in abtn.items():
+                set_button_bg(b, ACC if st["action"] == k else CARD2)
+
+        def pick(k):
+            st["action"] = k
+            paint()
+
+        for k, text in HOTKEY_ACTIONS:
+            abtn[k] = flat_button(af, text, lambda k=k: pick(k), bg=CARD2)
+            abtn[k].pack(side="left", padx=(0, 8))
+        tk.Label(win, text="Tuşlara aynı anda bas ve bırak (klavye ya da fare düğmesi):", bg=CARD, fg=MUTED,
+                 font=FONT, anchor="w").pack(fill="x")
+        keys_lbl = tk.Label(win, text="Bekleniyor…", bg=CARD2, fg=TXT, font=("Segoe UI Semibold", 13), padx=14,
+                            pady=12, anchor="w", width=28)
+        keys_lbl.pack(fill="x", pady=(6, 0))
+        if INPUT.error:
+            tk.Label(win, text=INPUT.error, bg=CARD, fg=PINK, font=FONT, anchor="w").pack(fill="x", pady=(6, 0))
+        bf = tk.Frame(win, bg=CARD)
+        bf.pack(fill="x", pady=(16, 0))
+
+        def again():
+            st["keys"] = []
+            INPUT.start_capture()
+            keys_lbl.configure(text="Bekleniyor…")
+
+        def close():
+            INPUT.stop_capture()
+            win.destroy()
+
+        def save():
+            if st["keys"] and self._add_hotkey(st["keys"], st["action"]):
+                close()
+            else:
+                keys_lbl.configure(text="Önce tuşlara bas.")
+
+        def poll():
+            if not win.winfo_exists():
+                return
+            cap = INPUT.capture
+            if cap is not None and cap:
+                st["keys"] = sorted(cap)
+                keys_lbl.configure(text=hotkey_label(st["keys"]) + ("" if INPUT.capture_done else "  …"))
+            win.after(80, poll)
+
+        flat_button(bf, "Kaydet", save, bg=SUCCESS).pack(side="right")
+        flat_button(bf, "Vazgeç", close, bg=DANGER).pack(side="right", padx=8)
+        flat_button(bf, "⟲  Yeniden kaydet", again, bg=CARD2).pack(side="left")
+        win.protocol("WM_DELETE_WINDOW", close)
+        paint()
+        again()
+        poll()
+        modal(win)
+        self._hotkey_win = {"win": win, "save": save, "pick": pick, "close": close, "state": st}
+        return win
 
     def _set_reaction(self, key, option):
         with self.lock:
