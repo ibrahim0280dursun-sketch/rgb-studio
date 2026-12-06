@@ -30,19 +30,53 @@ SLIDER_INFO = {
 }
 
 
+# Kaydırıcıların %100 değeri (Ayarlar > Hız, parlaklık ve yoğunluk > ⚙). App açılışta ayarlardan doldurur.
+#   speed_ms:     %100 hızda efektin bir turu (temel 1 sn'lik döngü) kaç ms sürer   (varsayılan 333 ms = 3 kat hız)
+#   bright:       %100 parlaklık LED'lerin gerçek gücünün yüzde kaçı                 (varsayılan %100)
+#   intensity_ms: %100 yoğunlukta LED'in sönme süresi (ms; 0 = anında)              (varsayılan 0)
+SLIDER_MAX_DEFAULT = {"speed_ms": 333, "bright": 100, "intensity_ms": 0}
+SLIDER_MAX = dict(SLIDER_MAX_DEFAULT)
+SLIDER_MAX_LIMITS = {"speed_ms": (50, 5000), "bright": (5, 100), "intensity_ms": (0, 2000)}
+
+
+def set_slider_max(d):
+    """Ayarlardaki değerleri sınırlar içinde SLIDER_MAX'a yazar (yerinde: bütün modüller aynı sözlüğü görür)."""
+    for k, (lo, hi) in SLIDER_MAX_LIMITS.items():
+        try:
+            v = float((d or {}).get(k, SLIDER_MAX_DEFAULT[k]))
+        except (TypeError, ValueError):
+            v = SLIDER_MAX_DEFAULT[k]
+        SLIDER_MAX[k] = int(round(max(lo, min(hi, v))))
+    return dict(SLIDER_MAX)
+
+
 def intensity_tau(pct):
-    """Yoğunluk %'sini geçiş süresine çevirir. Logaritmik: her %10 adım gözle benzer bir fark yaratır
-    (eski doğrusal hesapta %80'in üstü neredeyse aynı görünüyordu). %100 = anında, %1 ≈ 1.8 sn iz."""
+    """Yoğunluk %'sini geçiş süresine (sn) çevirir. Logaritmik: her %10 adım gözle benzer bir fark yaratır
+    (eski doğrusal hesapta %80'in üstü neredeyse aynı görünüyordu). %100 = SLIDER_MAX['intensity_ms']
+    (varsayılan 0 = anında), %1 ≈ 1.8 sn iz."""
     pct = max(1.0, min(100.0, float(pct)))
-    return 0.0 if pct >= 99.5 else 0.012 * 150 ** ((100 - pct) / 99)
+    base = 0.0 if pct >= 99.5 else 0.012 * 150 ** ((100 - pct) / 99)
+    return base + SLIDER_MAX["intensity_ms"] / 1000
+
+
+def _speed_range():
+    smax = 1000.0 / max(1, SLIDER_MAX["speed_ms"])
+    return smax / 30, smax                # %1 = %100'ün otuzda biri (varsayılanda 0.1 - 3.0 kat)
 
 
 def speed_from_pct(pct):
-    return 0.1 + 2.9 * (max(1, min(100, pct)) - 1) / 99
+    lo, hi = _speed_range()
+    return lo + (hi - lo) * (max(1, min(100, pct)) - 1) / 99
 
 
 def pct_from_speed(speed):
-    return int(round(1 + (max(0.1, min(3.0, speed)) - 0.1) / 2.9 * 99))
+    lo, hi = _speed_range()
+    return int(round(1 + (max(lo, min(hi, speed)) - lo) / (hi - lo) * 99))
+
+
+def bright_from_pct(pct):
+    """Parlaklık kaydırıcısı (%) -> gerçek parlaklık (0-1): %100 = SLIDER_MAX['bright']."""
+    return max(0.0, min(100.0, float(pct))) / 100 * SLIDER_MAX["bright"] / 100
 
 
 def dot_radius(pos, box):
@@ -77,13 +111,69 @@ class SceneView:
         self.sel = None
         self.drag = None
         self.geo = (1.0, 0.0, 0.0)
+        self.band = None          # alan seçimi: [x0, y0, dikdörtgen, ctrl, önceki seçim]
         self.canvas.bind("<Configure>", lambda e: self.invalidate())
         if self.selectable:
             self.canvas.bind("<ButtonPress-1>", self._press_select)
         if editable:
             self.canvas.bind("<ButtonPress-1>", self._press)
+        if self.selectable or editable:
             self.canvas.bind("<B1-Motion>", self._motion)
             self.canvas.bind("<ButtonRelease-1>", self._release)
+            for seq in ("<Control-a>", "<Control-A>"):
+                self.canvas.bind(seq, self._select_all)
+            self.canvas.bind("<Enter>", self._grab_focus, add="+")
+
+    # ---- seçim: Ctrl+A ve fareyle alan seçimi (iki sayfada da) ----
+    def _apply_sel(self, ids):
+        if self.selectable:
+            self.app._pv_select(set(ids))
+        else:
+            self.app._layout_select(set(ids))
+        self.key = None
+
+    def _grab_focus(self, e=None):
+        """Fare tuvalin üstündeyken Ctrl+A çalışsın (yazı kutusu odaktaysa odağı çalma)."""
+        try:
+            f = self.canvas.focus_get()
+            if f is None or f.winfo_class() not in ("Entry", "Text", "Spinbox"):
+                self.canvas.focus_set()
+        except Exception:
+            pass
+
+    def _select_all(self, e=None):
+        self._apply_sel(t["id"] for t in self.scene)
+        return "break"
+
+    def _start_band(self, e, ctrl):
+        self.band = [e.x, e.y, None, ctrl, set(self._selset())]
+
+    def _band_ids(self, x0, y0, x1, y1):
+        """Alanın içine herhangi bir yeri giren kutular."""
+        s, ox, oy = self.geo
+        ax0, ax1 = (min(x0, x1) - ox) / s, (max(x0, x1) - ox) / s
+        ay0, ay1 = (min(y0, y1) - oy) / s, (max(y0, y1) - oy) / s
+        return {t["id"] for t in self.scene
+                if t["box4"][0] <= ax1 and t["box4"][0] + t["box4"][2] >= ax0
+                and t["box4"][1] <= ay1 and t["box4"][1] + t["box4"][3] >= ay0}
+
+    def _band_motion(self, e):
+        b = self.band
+        if b[2] is None:
+            if abs(e.x - b[0]) < 4 and abs(e.y - b[1]) < 4:
+                return
+            b[2] = self.canvas.create_rectangle(b[0], b[1], e.x, e.y, outline=ACC_H, dash=(4, 3), width=1)
+        self.canvas.coords(b[2], b[0], b[1], e.x, e.y)
+
+    def _band_release(self, e):
+        b, self.band = self.band, None
+        if b[2] is None:                     # sürüklemeden boşluğa tıkladı: Ctrl yoksa seçim temizlenir
+            if not b[3]:
+                self._apply_sel(set())
+            return
+        self.canvas.delete(b[2])
+        ids = self._band_ids(b[0], b[1], e.x, e.y)
+        self._apply_sel((b[4] | ids) if b[3] else ids)
 
     def invalidate(self):
         self.key = None
@@ -120,10 +210,11 @@ class SceneView:
 
     def _press_select(self, e):
         """Önizleme: kutuya / kutucuğa tıklayınca seç ya da seçimden çıkar (grup üyeleri birlikte)."""
+        self.canvas.focus_set()
         idx = self._hit(e.x, e.y)
         if idx is None:
-            if not (getattr(e, "state", 0) & 0x0004):
-                self.app._pv_select(set())
+            self._start_band(e, bool(getattr(e, "state", 0) & 0x0004))
+            return
         else:
             self.app._pv_toggle(self.scene[idx]["id"])
         self.key = None
@@ -241,6 +332,7 @@ class SceneView:
         return None
 
     def _press(self, e):
+        self.canvas.focus_set()
         s, ox, oy = self.geo
         mx, my = getattr(self.app, "layout_center", (SCENE_W / 2, SCENE_H / 2))
         if math.hypot(e.x - (ox + mx * s), e.y - (oy + my * s)) <= 12:      # merkez işaretini tut
@@ -251,9 +343,7 @@ class SceneView:
         multi = getattr(self.app, "layout_multi", set())
         if idx is None:
             self.drag = None
-            if not ctrl:
-                self.app._layout_select(set())
-            self.key = None
+            self._start_band(e, ctrl)
             return
         zid = self.scene[idx]["id"]
         x, y, w, h = self.scene[idx]["box4"]
@@ -282,6 +372,9 @@ class SceneView:
         self.key = None
 
     def _motion(self, e):
+        if self.band:
+            self._band_motion(e)
+            return
         if not self.drag:
             return
         dx, dy = e.x - self.drag[0], e.y - self.drag[1]
@@ -297,6 +390,9 @@ class SceneView:
                 self.canvas.move(rev[zid], dx, dy)
 
     def _release(self, e):
+        if self.band:
+            self._band_release(e)
+            return
         if self.drag and self.drag[2] == "center":
             s, ox, oy = self.geo
             self.app._move_center((e.x - ox) / s, (e.y - oy) / s)

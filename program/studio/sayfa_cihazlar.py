@@ -11,9 +11,9 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from .ayarlar import AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, tr_key
+from .ayarlar import AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
 from .tema import DANGER, SUCCESS, ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, LINE, MUTED, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_check, purple_scale, ScrollFrame, set_button_bg
+from .parcaciklar import _button_outline, auto_wrap, flat_button, FlowFrame, make_card, purple_check, purple_scale, ScrollFrame, set_button_bg
 from .yerlesim import FAN_RINGS
 
 
@@ -199,21 +199,50 @@ class CihazlarSayfasi:
         test_btns = {}
         TEST_COLORS = (("Kırmızı", (255, 0, 0)), ("Yeşil", (0, 255, 0)), ("Mavi", (0, 0, 255)))
 
+        test_sel = {"v": None}
+
+        def hover_test(name, inside):
+            if test_sel["v"] != name:
+                tile, sq, lbl = test_btns[name]
+                bg = LINE if inside else CARD2
+                tile.configure(bg=bg)
+                lbl.configure(bg=bg)
+
+        def paint_test(sel):
+            """Seçili test rengi: kutu vurgu renginde, renk karesinde ✓ (diğerleri boş kare)."""
+            test_sel["v"] = sel
+            for k, (tile, sq, lbl) in test_btns.items():
+                on = k == sel
+                bg = ACC if on else CARD2
+                ol = ACC_H if on else _button_outline(CARD2)
+                tile.configure(bg=bg, highlightbackground=ol, highlightcolor=ol)
+                lbl.configure(bg=bg, fg="#ffffff" if on else TXT)
+                sq.configure(text="✓" if on else "")
+
         def set_test_color(name):
             rgb = dict(TEST_COLORS)[name]
             with self.lock:
                 if self.test is None:
                     self.test = {"zid": zid, "leds": int(leds.get())}
                 self.test["rgb"] = rgb
-            for k, b in test_btns.items():
-                set_button_bg(b, ACC if k == name else CARD2)
+            paint_test(name)
             self.wake.set()
 
         for i, (name, rgb) in enumerate(TEST_COLORS):
-            test_btns[name] = flat_button(test_row, "■  " + name, lambda n=name: set_test_color(n), bg=CARD2,
-                                          width=10)
-            test_btns[name].grid(row=0, column=i, padx=(0, 6))
-        set_button_bg(test_btns["Kırmızı"], ACC)
+            tile = tk.Frame(test_row, bg=CARD2, padx=10, pady=6, cursor="hand2", highlightthickness=3)
+            sq = tk.Label(tile, text="", bg=to_hex(rgb), fg="#ffffff", font=("Segoe UI Semibold", 10), width=2,
+                          cursor="hand2")
+            sq.pack(side="left", padx=(0, 8))
+            lbl = tk.Label(tile, text=name, bg=CARD2, fg=TXT, font=FONT_B, width=7, anchor="w", cursor="hand2")
+            lbl.pack(side="left")
+            for w in (tile, sq, lbl):
+                w.bind("<Button-1>", lambda e, n=name: set_test_color(n))
+            tile.bind("<Enter>", lambda e, n=name: hover_test(n, True))
+            tile.bind("<Leave>", lambda e, n=name: hover_test(n, False))
+            tile.grid(row=0, column=i, padx=(0, 6))
+            test_btns[name] = (tile, sq, lbl)
+        paint_test("Kırmızı")
+        win.test_color = set_test_color          # testler için
         order_row = tk.Frame(body, bg=CARD)          # sabit dizilim: düğmeler kaymaz
         order_row.pack(fill="x")
         orig_order = self.color_order.get(zid, "RGB")
@@ -422,8 +451,7 @@ class CihazlarSayfasi:
                 self.cmds.put(("resize", zid, max(int(leds.get()), z["lo"])))
             with self.lock:
                 self.test = None
-            for b in test_btns.values():
-                set_button_bg(b, CARD2)
+            paint_test(None)
             self.wake.set()
             try:
                 applied.configure(text="✓ Uygulandı (test rengi için bir renge bas)")

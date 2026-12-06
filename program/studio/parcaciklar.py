@@ -19,6 +19,7 @@ from .tema import _mixhex, ACC, ACC_H, BG, CARD, CARD2, DANGER, SUCCESS, FONT, F
 # Düğme boyutları (yatay, dikey iç boşluk). Bütün sayfalar bunları kullanır; tek tek padx/pady verilmez.
 BUTTON_SIZES = {"normal": (14, 6), "small": (10, 4), "menu": (18, 10)}
 SLIDER_LENGTH = 240          # bütün kaydırıcıların uzunluğu
+BUTTON_OUTLINE = 3           # bütün düğmelerin dış çizgisi (px)
 
 
 def _button_fg(bg, muted=False):
@@ -45,14 +46,25 @@ def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=No
     Yazı ve üzerine gelince rengi zeminden çıkar (fg / hover yalnızca tema önizlemesi gibi özel yerler için)."""
     bg = bg or ACC
     padx, pady = BUTTON_SIZES[size]
+    ol = _button_outline(bg)
+    opts = {"padx": padx, "pady": pady, "highlightthickness": 0 if size == "menu" else BUTTON_OUTLINE,
+            "highlightbackground": ol,
+            "highlightcolor": ol}
+    opts.update(kw)
     b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg or _button_fg(bg, muted),
                   activebackground=hover or _button_hover(bg), activeforeground=fg or _button_fg(bg, muted),
-                  relief="flat", bd=0, padx=padx, pady=pady, font=FONT_B, cursor="hand2",
-                  **{"highlightthickness": 0, **kw})
+                  relief="flat", bd=0, font=FONT_B, cursor="hand2", **opts)
     b.base_bg, b.hover_bg, b.fixed_fg, b.muted = bg, hover, fg, muted
     b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg or _button_hover(b.base_bg)))
     b.bind("<Leave>", lambda e: b.configure(bg=b.base_bg))
     return b
+
+
+def _button_outline(bg):
+    """Düğmenin 3 px dış çizgisi: zeminden bir ton açık, böylece düğme olduğu her zeminde belli olur."""
+    if bg in (ACC, DANGER, SUCCESS):
+        return _mixhex(bg, "#ffffff", 0.28)
+    return _mixhex(bg, ACC, 0.45)
 
 
 def text_width_chars(texts, font=None):
@@ -69,7 +81,9 @@ def set_button_bg(b, bg):
     """Seçili / seçili değil gibi durum değişince düğmenin zeminini ve ona uyan yazı rengini birlikte değiştirir."""
     b.base_bg = bg
     fg = getattr(b, "fixed_fg", None) or _button_fg(bg, getattr(b, "muted", False))
-    b.configure(bg=bg, fg=fg, activebackground=_button_hover(bg), activeforeground=fg)
+    ol = _button_outline(bg)
+    b.configure(bg=bg, fg=fg, activebackground=_button_hover(bg), activeforeground=fg, highlightbackground=ol,
+                highlightcolor=ol)
 
 
 class ModernScale(tk.Canvas if tk else object):
@@ -110,27 +124,34 @@ class ModernScale(tk.Canvas if tk else object):
         except (TypeError, ValueError):
             return 0.0
 
+    TH, HW = 8, 6           # ray yarı yüksekliği, tutamak yarı genişliği
+
+    def _span(self, w):
+        """Tutamağın ortasının gidebileceği aralık: tutamak rayın çerçevesinin İÇİNDE kalır."""
+        return self.PAD + self.HW + 2, w - self.PAD - self.HW - 2
+
     def redraw(self):
-        """Köşeli kaydırıcı: çerçeveli dikdörtgen ray, dolu kısım vurgu renginde, kare tutamak."""
+        """Köşeli kaydırıcı: çerçeveli dikdörtgen ray, dolu kısım vurgu renginde, kare tutamak rayın içinde."""
         try:
             w = max(int(self.winfo_width()), 60)
         except Exception:
             w = 240
         self.delete("all")
-        y, p = self.H / 2, self.PAD
-        x = p + (w - 2 * p) * self._frac()
+        y, p, th, hw = self.H / 2, self.PAD, self.TH, self.HW
+        a, b = self._span(w)
+        x = a + (b - a) * self._frac()
         on_col = ACC if self.enabled else LINE
-        th, hh, hw = 6, 10, 6                       # ray yarı yüksekliği, tutamak yarı yüksekliği / yarı genişliği
         self.create_rectangle(p, y - th, w - p, y + th, fill=CARD2, outline=LINE)
-        self.create_rectangle(p, y - th, x, y + th, fill=on_col, outline=on_col)
-        self.create_rectangle(x - hw, y - hh, x + hw, y + hh, fill="#ffffff" if self.enabled else MUTED,
-                              outline=_mixhex(on_col, "#000000", 0.3), width=2)
+        self.create_rectangle(p + 1, y - th + 1, x, y + th - 1, fill=on_col, outline="")
+        self.create_rectangle(x - hw, y - th + 2, x + hw, y + th - 2, fill="#ffffff" if self.enabled else MUTED,
+                              outline=_mixhex(on_col, "#000000", 0.3), width=1)
 
     def _drag(self, e):
         if not self.enabled:
             return
         w = max(int(self.winfo_width()), 60)
-        frac = max(0.0, min(1.0, (e.x - self.PAD) / max(1, w - 2 * self.PAD)))
+        a, b = self._span(w)
+        frac = max(0.0, min(1.0, (e.x - a) / max(1, b - a)))
         v = self.lo + frac * (self.hi - self.lo)
         v = round(v / self.res) * self.res
         v = int(v) if float(self.res).is_integer() else round(v, 4)
@@ -597,7 +618,7 @@ class PaletteEditor(tk.Frame if tk else object):
     SQ = 34          # karelerin kenarı (px)
 
     def __init__(self, parent, root, items, on_change=None, bg=None, max_items=16, tick=True,
-                 add_text="＋  Renk ekle", title="Rengi değiştir", reset=True):
+                 add_text="＋  Renk ekle", title="Rengi değiştir", reset=True, buttons_below=False):
         bg = bg or CARD
         super().__init__(parent, bg=bg)
         self.root_win, self.items, self.on_change, self.max_items = root, items, on_change, max_items
@@ -606,7 +627,31 @@ class PaletteEditor(tk.Frame if tk else object):
         self.flow.pack(fill="x")
         self.tiles = []
         self._drag_from = None
+        self.below = None
+        if buttons_below:              # ekle / sıfırla renklerin altında sabit satırda (renk eklenince kaymaz)
+            self.below = tk.Frame(self, bg=bg)
+            self.below.pack(fill="x", pady=(6, 0))
+            self.add_tile = self._button_tile(self.below, self.add_text, self._add, SUCCESS)
+            self.add_tile.pack(side="left", padx=(0, 6))
+            if self.reset_btn:
+                self._button_tile(self.below, "⟲  Sıfırla", self.reset, DANGER).pack(side="left")
         self.render()
+
+    def _button_tile(self, parent, text, cmd, bg):
+        """Renk karesiyle aynı yükseklikte düğme: renklerin durduğu çerçeveyle aynı çerçevenin içinde."""
+        tile = tk.Frame(parent, bg=CARD2, padx=6, pady=6, highlightthickness=2, highlightbackground=CARD2)
+        try:
+            import tkinter.font as tkfont
+            w = tkfont.Font(font=FONT_B).measure(text) + 2 * BUTTON_SIZES["normal"][0] + 2 * BUTTON_OUTLINE
+        except Exception:
+            w = 8 * len(text) + 40
+        hold = tk.Frame(tile, bg=CARD2, width=w, height=self.SQ)
+        hold.pack_propagate(False)
+        hold.pack()
+        b = flat_button(hold, text, cmd, bg=bg, pady=0)
+        b.pack(fill="both", expand=True)
+        tile.button = b
+        return tile
 
     def set_items(self, items):
         self.items = items
@@ -654,12 +699,13 @@ class PaletteEditor(tk.Frame if tk else object):
                 flat_button(last, "✕", lambda i=i: self.remove(i), bg=DANGER, size="small").pack(fill="both",
                                                                                               expand=True)
             self.tiles.append(tile)
-        if len(self.items) < self.max_items:
-            flat_button(self.flow, self.add_text, self._add, bg=SUCCESS,
-                        highlightthickness=2, highlightbackground=SUCCESS)
-        if self.reset_btn:
-            flat_button(self.flow, "⟲  Sıfırla", self.reset, bg=DANGER,
-                        highlightthickness=2, highlightbackground=DANGER)
+        if self.below is not None:
+            self.add_tile.button.configure(state="normal" if len(self.items) < self.max_items else "disabled")
+        else:
+            if len(self.items) < self.max_items:
+                self._button_tile(self.flow, self.add_text, self._add, SUCCESS)
+            if self.reset_btn:
+                self._button_tile(self.flow, "⟲  Sıfırla", self.reset, DANGER)
         self.flow.schedule()
 
     def reset(self):

@@ -260,25 +260,251 @@ def stop_openrgb():
     return procs
 
 
-def autostart_enabled():
-    if sys.platform != "win32":
-        return False
+# ---- Windows açılışında başlatma ----
+# Görev Yöneticisi > Başlangıç uygulamaları listesinde görünsün diye HKCU\...\Run'a "RGB Studio" kaydı yazılır
+# ("RGB Studio.exe --autostart"). Yönetici olarak onay sormadan açılması için RGB Studio.exe bu durumda
+# tetikleyicisi olmayan "RGB Studio" zamanlanmış görevini çalıştırır (görev yönetici yetkisiyle açar).
+# Kullanıcı Görev Yöneticisi'nden devre dışı bırakırsa Windows Run kaydını çalıştırmaz.
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+APPROVED_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
+RUN_NAME = "RGB Studio"
+LAUNCHER_EXE = os.path.join(APP_DIR, "RGB Studio.exe")
+
+TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>RGB Studio (Windows açılışında Başlangıç kaydı çalıştırır)</Description></RegistrationInfo>
+  <Triggers />
+  <Principals><Principal id="Author"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{cmd}</Command><Arguments>{args}</Arguments><WorkingDirectory>{cwd}</WorkingDirectory></Exec></Actions>
+</Task>
+"""
+
+
+def _xml(t):
+    return str(t).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _run_value():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+            return winreg.QueryValueEx(k, RUN_NAME)[0]
+    except OSError:
+        return None
+
+
+def _task_exists():
     r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME], capture_output=True, creationflags=NO_WINDOW)
     return r.returncode == 0
 
 
+def autostart_enabled():
+    if sys.platform != "win32":
+        return False
+    return bool(_run_value()) or _old_autostart()
+
+
+def _old_autostart():
+    """12.0'dan önceki biçim: oturum açılınca tetiklenen görev (Başlangıç listesinde görünmüyordu)."""
+    if not _task_exists():
+        return False
+    r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME, "/XML"], capture_output=True, text=True,
+                       creationflags=NO_WINDOW)
+    return "LogonTrigger" in (r.stdout or "")
+
+
 def set_autostart(on):
-    """Windows açılışında yönetici olarak başlat (Görev Zamanlayıcı ile, her açılışta onay sormaz)."""
+    """Windows açılışında başlat: Başlangıç uygulamalarında 'RGB Studio' olarak görünür, yönetici olarak ve
+    onay sormadan açılır (RGB Studio.exe yoksa Run kaydı doğrudan Python'u çalıştırır)."""
+    if sys.platform != "win32":
+        return False, "Yalnızca Windows'ta"
+    import tempfile
+    import winreg
+    msgs = []
     if on:
-        cmd = f'"{app_launcher()}" "{MAIN_SCRIPT}" --tray'
-        r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/TR", cmd, "/SC", "ONLOGON",
-                            "/RL", "HIGHEST", "/F"], capture_output=True, text=True, creationflags=NO_WINDOW)
-    else:
+        ensure_launcher_exe()
+        fd, xml_path = tempfile.mkstemp(suffix=".xml")
+        os.close(fd)
+        try:
+            with open(xml_path, "w", encoding="utf-16") as f:
+                f.write(TASK_XML.format(cmd=_xml(app_launcher()), args=_xml(f'"{MAIN_SCRIPT}" --tray'),
+                                        cwd=_xml(APP_DIR)))
+            r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/XML", xml_path, "/F"],
+                               capture_output=True, text=True, creationflags=NO_WINDOW)
+            task_ok = r.returncode == 0
+            msgs.append((r.stdout + r.stderr).strip())
+        finally:
+            try:
+                os.remove(xml_path)
+            except OSError:
+                pass
+        if os.path.isfile(LAUNCHER_EXE):
+            cmd = f'"{LAUNCHER_EXE}" --autostart'
+        else:
+            cmd = f'"{app_launcher()}" "{MAIN_SCRIPT}" --tray'
+        try:
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
+                winreg.SetValueEx(k, RUN_NAME, 0, winreg.REG_SZ, cmd)
+            try:            # daha önce Görev Yöneticisi'nden kapatıldıysa yeniden etkinleştir
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, APPROVED_KEY, 0, winreg.KEY_SET_VALUE) as k:
+                    winreg.DeleteValue(k, RUN_NAME)
+            except OSError:
+                pass
+            return True, "" if task_ok else "Yönetici görevi oluşturulamadı; açılışta onay sorulabilir. " + msgs[-1]
+        except OSError as e:
+            return False, str(e)
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, RUN_NAME)
+    except OSError:
+        pass
+    if _task_exists():
         r = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True, text=True,
                            creationflags=NO_WINDOW)
-    return r.returncode == 0, (r.stdout + r.stderr).strip()
+        if r.returncode != 0:
+            return False, (r.stdout + r.stderr).strip()
+    return True, ""
 
 
+def migrate_autostart():
+    """Eski biçimdeki otomatik başlatmayı yenisine çevirir (açılışta bir kez, arka planda)."""
+    try:
+        if sys.platform != "win32":
+            return
+        v = _run_value()
+        if (not v and _old_autostart()) or (v and os.path.isfile(LAUNCHER_EXE) and LAUNCHER_EXE not in v):
+            set_autostart(True)
+    except Exception:
+        pass
+
+
+def startup_setup():
+    """Açılışta arka planda: RGB Studio.exe'yi hazırla, otomatik başlatmayı yeni biçime çevir."""
+    ensure_launcher_exe()
+    migrate_autostart()
+
+
+# ---- RGB Studio.exe: program klasöründe çift tıklanınca programı açan küçük başlatıcı ----
+# Windows'ta hazır gelen .NET derleyicisiyle (csc.exe) programın kendisi oluşturur; ek indirme gerekmez.
+LAUNCHER_CS = r"""using System;
+using System.Diagnostics;
+using System.IO;
+using System.Reflection;
+using System.Text;
+
+[assembly: AssemblyTitle("RGB Studio")]
+[assembly: AssemblyDescription("RGB Studio")]
+[assembly: AssemblyProduct("RGB Studio")]
+[assembly: AssemblyCompany("RGB Studio")]
+[assembly: AssemblyFileVersion("@VER@")]
+[assembly: AssemblyVersion("@VER@")]
+
+static class RgbStudioLauncher
+{
+    const string PY = @"@PY@";
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        string dir = AppDomain.CurrentDomain.BaseDirectory;
+        if (Array.IndexOf(args, "--autostart") >= 0)
+        {
+            // Windows açılışı: yönetici görevini çalıştır (onay sormaz). Görev yoksa normal aç.
+            try
+            {
+                ProcessStartInfo t = new ProcessStartInfo("schtasks.exe", "/Run /TN \"RGB Studio\"");
+                t.UseShellExecute = false;
+                t.CreateNoWindow = true;
+                Process p = Process.Start(t);
+                p.WaitForExit(20000);
+                if (p.HasExited && p.ExitCode == 0) return 0;
+            }
+            catch (Exception) { }
+        }
+        string script = Path.Combine(dir, "rgb_studio.py");
+        string rt = Path.Combine(Path.Combine(dir, "runtime"), "RGB Studio.exe");
+        StringBuilder sb = new StringBuilder("\"" + script + "\"");
+        foreach (string a in args) sb.Append(" \"" + (a == "--autostart" ? "--tray" : a) + "\"");
+        string[] cands = { rt, PY, "pythonw.exe", "pyw.exe" };
+        foreach (string py in cands)
+        {
+            if (py.Length == 0 || (Path.IsPathRooted(py) && !File.Exists(py))) continue;
+            try
+            {
+                ProcessStartInfo s = new ProcessStartInfo(py, sb.ToString());
+                s.UseShellExecute = false;
+                s.WorkingDirectory = dir;
+                Process.Start(s);
+                return 0;
+            }
+            catch (Exception) { }
+        }
+        return 1;
+    }
+}
+"""
+
+
+def _csc():
+    win = os.environ.get("WINDIR", r"C:\Windows")
+    for fw in ("Framework64", "Framework"):
+        p = os.path.join(win, "Microsoft.NET", fw, "v4.0.30319", "csc.exe")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def ensure_launcher_exe(force=False):
+    """Program klasörüne 'RGB Studio.exe' koyar (yoksa ya da sürüm / Python değiştiyse yeniden derler).
+    Dönüş: exe yolu ya da None."""
+    if sys.platform != "win32":
+        return None
+    py = windowless_python()
+    ver = ".".join((APP_VERSION.split(".") + ["0", "0", "0"])[:4])
+    stamp = f"{ver}|{py}"
+    stamp_file = os.path.join(APP_DIR, "runtime", "launcher.txt")
+    try:
+        if not force and os.path.isfile(LAUNCHER_EXE) and open(stamp_file, encoding="utf-8").read() == stamp:
+            return LAUNCHER_EXE
+    except OSError:
+        pass
+    csc = _csc()
+    if not csc:
+        return LAUNCHER_EXE if os.path.isfile(LAUNCHER_EXE) else None
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="rgb_studio_exe_")
+    try:
+        src = os.path.join(tmp, "RgbStudio.cs")
+        with open(src, "w", encoding="utf-8") as f:
+            f.write(LAUNCHER_CS.replace("@VER@", ver).replace("@PY@", py.replace('"', '""')))
+        out = os.path.join(tmp, "RGB Studio.exe")
+        cmd = [csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{out}"]
+        ico = os.path.join(APP_DIR, "rgb_studio.ico")
+        if os.path.isfile(ico):
+            cmd.append(f"/win32icon:{ico}")
+        r = subprocess.run(cmd + [src], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60)
+        if r.returncode != 0 or not os.path.isfile(out):
+            return LAUNCHER_EXE if os.path.isfile(LAUNCHER_EXE) else None
+        try:
+            os.replace(out, LAUNCHER_EXE)
+        except OSError:          # eski exe o an çalışıyor olabilir
+            return LAUNCHER_EXE if os.path.isfile(LAUNCHER_EXE) else None
+        os.makedirs(os.path.dirname(stamp_file), exist_ok=True)
+        with open(stamp_file, "w", encoding="utf-8") as f:
+            f.write(stamp)
+        return LAUNCHER_EXE
+    except Exception:
+        return LAUNCHER_EXE if os.path.isfile(LAUNCHER_EXE) else None
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def claim_single_instance(on_show, wait=0.0, on_replace=None, alive=None):

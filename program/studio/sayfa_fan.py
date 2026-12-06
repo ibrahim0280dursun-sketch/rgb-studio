@@ -149,8 +149,7 @@ class FanSayfasi:
                         size="small").grid(row=0, column=3, padx=(6, 0))
             modes = FlowFrame(row, bg=CARD2)
             modes.grid(row=1, column=0, sticky="ew", pady=(8, 0))
-            extra = tk.Frame(row, bg=CARD2)
-            extra.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+            extra = tk.Frame(row, bg=CARD2)        # _paint_fan_row kurar (row=2)
             rr = {"rpm": rpm, "mode_btns": {}, "extra": extra, "cfg": cfg}
             self.fan_rows[name] = rr
             if not f["can_control"]:
@@ -166,8 +165,13 @@ class FanSayfasi:
         cfg = r["cfg"]
         for m, b in r["mode_btns"].items():
             set_button_bg(b, ACC if m == cfg["mode"] else LINE)
-        for w in r["extra"].winfo_children():
-            w.destroy()
+        # alt kutu her seferinde yeniden kurulur: içi boşalan Tk çerçevesi eski boyunda kalır (BIOS'a dönünce
+        # özel eğrinin yüksekliği kalıyordu)
+        old = r["extra"]
+        r["extra"] = tk.Frame(old.master, bg=CARD2)
+        old.destroy()
+        if cfg["mode"] in ("Sabit", "Sıcaklığa göre", "Özel eğri"):
+            r["extra"].grid(row=2, column=0, sticky="ew", pady=(6, 0))
         if cfg["mode"] == "Sabit":
             r["extra"].columnconfigure(0, weight=1)
             var = tk.IntVar(value=int(cfg["pct"]))

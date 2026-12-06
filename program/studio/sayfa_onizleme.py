@@ -16,29 +16,60 @@ from .efektler import EFFECTS
 from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
-from .tema import DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, LINE, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
-from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, set_button_bg
+from .tema import BG, DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, LINE, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
+from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, ScrollFrame,\
+    set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
 
 class OnizlemeSayfasi:
     # ================= Önizleme sayfası =================
     def _build_preview_page(self, pg):
-        pg.columnconfigure(1, weight=1)
+        # Yerleşim sayfasıyla aynı düzen: solda önizleme, sağda sekmeli panel
+        pg.columnconfigure(0, weight=1)
         pg.rowconfigure(0, weight=1)
-        mc, mi = make_card(pg, "Modlar")
-        mc.grid(row=0, column=0, rowspan=2, sticky="ns")
-        mi.rowconfigure(0, weight=1)
+        pc, pi = make_card(pg, "Önizleme")
+        pc.grid(row=0, column=0, sticky="nsew")
+        self.preview_view = SceneView(self, pi, selectable=True)
+        self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
+        self.hint.pack(fill="x", pady=(8, 0))
+        auto_wrap(self.hint, pi)
+
+        side = tk.Frame(pg, bg=BG, width=360)
+        side.grid(row=0, column=1, sticky="ns", padx=(16, 0))
+        side.grid_propagate(False)
+        side.columnconfigure(0, weight=1)
+        side.rowconfigure(1, weight=1)
+        self.pv_tabbar = FlowFrame(side, bg=BG)
+        self.pv_tabbar.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.pv_tab_btns = {}
+        for key, text in self.PV_TABS:
+            self.pv_tab_btns[key] = flat_button(self.pv_tabbar, text, lambda k=key: self._pv_tab(k), bg=CARD2)
+        self.pv_tabs = {}
+
+        # --- Modlar sekmesi (liste kendi kaydırma çubuğuyla boyu doldurur) ---
+        mt = tk.Frame(side, bg=BG)
+        mt.grid(row=1, column=0, sticky="nsew")
+        mt.columnconfigure(0, weight=1)
+        mt.rowconfigure(0, weight=1)
+        self.pv_tabs["mod"] = mt
+        mc, mi = make_card(mt, "Modlar")
+        mc.grid(row=0, column=0, sticky="nsew")
+        mi.rowconfigure(1, weight=1)
+        mi.columnconfigure(0, weight=1)
+        self.pv_mode_hint = tk.Label(mi, text="", bg=CARD, fg=ACC_H, font=FONT, anchor="w", justify="left")
+        self.pv_mode_hint.grid(row=0, column=0, columnspan=2, sticky="ew")
+        auto_wrap(self.pv_mode_hint, mi)
         self.listbox = tk.Listbox(mi, width=28, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
                                   selectbackground=ACC, selectforeground="#ffffff", activestyle="none",
                                   exportselection=False)
         sb = ttk.Scrollbar(mi, orient="vertical", command=self.listbox.yview)
         self.listbox.configure(yscrollcommand=sb.set)
-        self.listbox.grid(row=0, column=0, sticky="ns")
-        sb.grid(row=0, column=1, sticky="ns")
+        self.listbox.grid(row=1, column=0, sticky="nsew")
+        sb.grid(row=1, column=1, sticky="ns")
         self.listbox.bind("<<ListboxSelect>>", lambda e: self._on_effect())
         tools = FlowFrame(mi)
-        tools.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        tools.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.fav_btn = flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2)
         flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=SUCCESS)
         self.edit_btn = flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2)
@@ -47,20 +78,13 @@ class OnizlemeSayfasi:
         self._sel_index = None
         self._fill_mode_list()
 
-        pc, pi = make_card(pg, "Önizleme")
-        pc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
-        self.preview_view = SceneView(self, pi, selectable=True)
-        self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
-        self.hint.pack(fill="x", pady=(8, 0))
-        auto_wrap(self.hint, pi)
-
-        # cihaza / gruba özel mod: seçim, gruplar ve şemalar
-        low = tk.Frame(pg, bg=pg["bg"])
-        low.grid(row=1, column=1, sticky="ew", padx=(16, 0), pady=(16, 0))
-        low.columnconfigure(0, weight=3)
-        low.columnconfigure(1, weight=2)
-        sc, si = make_card(low, "Seçili cihazlar ve gruplar")
-        sc.grid(row=0, column=0, sticky="nsew")
+        # --- Seçim ve gruplar sekmesi: cihaza / gruba özel mod ---
+        sfx = ScrollFrame(side)
+        sfx.grid(row=1, column=0, sticky="nsew")
+        sfx.inner.columnconfigure(0, weight=1)
+        self.pv_tabs["secim"] = sfx
+        sc, si = make_card(sfx.inner, "Seçili cihazlar")
+        sc.grid(row=0, column=0, sticky="ew", pady=(0, 14))
         self.pv_info = tk.Label(si, text="", bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
         self.pv_info.pack(fill="x")
         auto_wrap(self.pv_info, si)
@@ -71,14 +95,36 @@ class OnizlemeSayfasi:
         flat_button(bf, "⟲  Seçililer genel moda dönsün", self._pv_reset_selected, bg=CARD2)
         flat_button(bf, "▣  Grupla", self._pv_group, bg=CARD2)
         flat_button(bf, "Gruptan çıkar", self._pv_ungroup, bg=DANGER)
-        self.pv_groups_box = tk.Frame(si, bg=CARD)
-        self.pv_groups_box.pack(fill="x", pady=(8, 0))
-        prc, pri = make_card(low, "Şemalar")
-        prc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
+        gc, gi = make_card(sfx.inner, "Gruplar")
+        gc.grid(row=1, column=0, sticky="ew")
+        self.pv_groups_box = tk.Frame(gi, bg=CARD)
+        self.pv_groups_box.pack(fill="x")
+
+        # --- Şemalar sekmesi ---
+        sfx2 = ScrollFrame(side)
+        sfx2.grid(row=1, column=0, sticky="nsew")
+        sfx2.inner.columnconfigure(0, weight=1)
+        self.pv_tabs["sema"] = sfx2
+        prc, pri = make_card(sfx2.inner, "Kayıtlı şemalar")
+        prc.grid(row=0, column=0, sticky="ew")
         flat_button(pri, "＋  Şu anki önizlemeyi kaydet", self._pv_save_preset, bg=SUCCESS).pack(anchor="w")
         self.pv_presets_box = tk.Frame(pri, bg=CARD)
         self.pv_presets_box.pack(fill="x", pady=(8, 0))
         self._pv_refresh()
+        self._pv_tab(getattr(self, "pv_tab", "mod"))
+
+    PV_TABS = (("mod", "Modlar"), ("secim", "Seçim"), ("sema", "Şemalar"))
+
+    def _pv_tab(self, key):
+        """Sağ panel sekmesi (Yerleşim sayfasındaki gibi: gizle/göster yerine öne al)."""
+        self.pv_tab = key
+        self.pv_tabs[key].tkraise()
+        counts = {"secim": len(self.preview_multi), "sema": len(self.preview_presets)}
+        for k, text in self.PV_TABS:
+            b = self.pv_tab_btns[k]
+            set_button_bg(b, ACC if k == key else CARD2)
+            b.configure(text=f"{text} ({counts[k]})" if counts.get(k) else text)
+        self.pv_tabbar.schedule()
 
     # ---- mod anahtarları: "b:<hazır mod>" / "c:<kendi mod no>" ----
     def _custom(self, key):
@@ -253,11 +299,13 @@ class OnizlemeSayfasi:
         self.s["favorites"] = list(self.favorites)
         self._sel_index = None
         self._fill_mode_list()
+        if hasattr(self, "_refresh_tray"):
+            self._refresh_tray()                 # tepsi menüsündeki favori modlar
 
     def _current_settings(self):
         return {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
                 "speed": round(self.params.speed, 3), "intensity": int(round(self.intensity * 100)),
-                "brightness": int(round(self.brightness * 100))}
+                "brightness": int(self.bright_pct)}
 
     def _unique_mode_name(self, name, skip_id=None):
         names = {m["name"] for m in self.custom_modes if m["id"] != skip_id} | {e.name for e in ALL_EFFECTS}
@@ -283,7 +331,7 @@ class OnizlemeSayfasi:
                                               "'Yeni mod olarak kaydet' ile kendi modunu oluştur.")
             return
         data = {k: m[k] for k in ("palette", "speed", "intensity", "brightness", "focus", "sens", "thr") if k in m}
-        data.setdefault("brightness", int(round(self.brightness * 100)))
+        data.setdefault("brightness", int(self.bright_pct))
         self._mode_editor(m, m["base"], m["name"], data)
 
     def _mode_editor(self, m, base, name, data):
@@ -305,7 +353,7 @@ class OnizlemeSayfasi:
                  anchor="w").pack(fill="x", pady=(0, 6))
         items = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in data.get("palette") or []] or \
             [{"rgb": (139, 92, 246), "on": True}]
-        pe = PaletteEditor(win, win, items)
+        pe = PaletteEditor(win, win, items, buttons_below=True)
         pe.pack(fill="x", pady=(0, 12))
 
         grid = tk.Frame(win, bg=CARD)
@@ -410,6 +458,8 @@ class OnizlemeSayfasi:
         elif data:
             m.update(self._current_settings())
         self.s["custom_modes"] = self.custom_modes
+        if "c:" + mid in self.zone_modes.values():
+            self._sync_zone_ov()                     # cihaza özel olarak kullanılıyorsa yeni ayarları motora ver
         if self.mode_key == "c:" + mid and isinstance(data, dict):
             self._apply_mode(self.mode_key)          # aktif mod düzenlendiyse hemen uygula
         else:
@@ -437,8 +487,20 @@ class OnizlemeSayfasi:
         self._apply_mode("b:" + m["base"] if self.mode_key == key else self.mode_key)
 
     # ================= Önizleme: cihaza / gruba özel mod, gruplar, şemalar =================
+    def _mode_own(self, key):
+        """Kendi modun renkleri, hızı, parlaklığı ve yoğunluğu (cihaza özel modda motor bunları kullanır);
+        hazır modlarda None (genel ayarlar geçerli)."""
+        m = self._custom(key)
+        if not m:
+            return None
+        on = [tuple(c["rgb"]) for c in m.get("palette") or [] if c.get("on", True)] or \
+            [tuple(c["rgb"]) for c in (m.get("palette") or [])[:1]]
+        return {"colors": on or None, "speed": float(m.get("speed", 1.0)),
+                "brightness": int(m.get("brightness", 100)) / 100, "intensity": max(1, int(m.get("intensity", 100))) / 100}
+
     def _sync_zone_ov(self):
-        """zone_modes'u motorun okuyacağı biçime çevirir: {bölge: (anahtar, sınıf, odak, duyarlılık, eşik)}."""
+        """zone_modes'u motorun okuyacağı biçime çevirir:
+        {bölge: (anahtar, sınıf, odak, duyarlılık, eşik, kendi ayarları ya da None)}."""
         ov = {}
         for z, k in list(self.zone_modes.items()):
             cls = self._mode_cls(k)
@@ -446,7 +508,7 @@ class OnizlemeSayfasi:
                 self.zone_modes.pop(z, None)
                 continue
             au = self._mode_audio(k)
-            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"])
+            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], self._mode_own(k))
         with self.lock:
             self.zone_ov = ov
         self.s["zone_modes"] = dict(self.zone_modes)
@@ -556,15 +618,20 @@ class OnizlemeSayfasi:
         names = {z["zid"]: z["title"] for z in getattr(self, "zone_info", [])}
         n = len(self.preview_multi)
         if n:
-            txt = (f"{n} cihaz seçili. Soldaki listeden bir moda tıklarsan yalnızca seçili cihazlara uygulanır "
+            txt = (f"{n} cihaz seçili. Modlar sekmesinde bir moda tıklarsan yalnızca seçili cihazlara uygulanır "
                    f"(genel modu seçmek onları genel moda döndürür).")
         else:
-            txt = ("Önizlemede cihazların sol üstündeki kutucuğa tıklayarak seç. Seçili cihaz yokken soldaki "
-                   "liste bütün cihazların genel modunu değiştirir.")
+            txt = ("Önizlemede cihazların sol üstündeki kutucuğa tıkla, fareyle alan çiz ya da Ctrl+A ile hepsini "
+                   "seç. Seçili cihaz yokken Modlar listesi bütün cihazların genel modunu değiştirir.")
         own = len(self.zone_modes)
         if own:
             txt += f"\nKendi modu olan cihaz: {own}."
         self.pv_info.configure(text=txt)
+        self.pv_mode_hint.configure(text=(f"{n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır." if n
+                                          else "Seçili cihaz yok: mod bütün cihazlara uygulanır."))
+        self.pv_mode_hint.grid_configure(pady=(0, 8))
+        if hasattr(self, "pv_tab_btns"):
+            self._pv_tab(getattr(self, "pv_tab", "mod"))
         for w in self.pv_groups_box.winfo_children():
             w.destroy()
         for g in self.preview_groups:

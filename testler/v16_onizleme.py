@@ -145,10 +145,10 @@ app._show_page("devices"); run_after(1)
 z=[z for z in app.zone_info if z["zone"]=="D_LED1"][0]; app._zone_dialog(z); run_after(1)
 win=[w for w in root.winfo_children() if w._cls=="Toplevel"][-1]
 btn=lambda t: [x for x in find(win, lambda c: c._cls=="Button") if x.kw.get("text")==t][0]
-btn("■  Yeşil").kw["command"](); assert app.test["rgb"]==(0,255,0)
+win.test_color("Yeşil"); assert app.test["rgb"]==(0,255,0)
 time.sleep(0.3)
 btn("Uygula").kw["command"](); assert app.test is None
-btn("■  Mavi").kw["command"](); assert app.test and app.test["rgb"]==(0,0,255)
+win.test_color("Mavi"); assert app.test and app.test["rgb"]==(0,0,255)
 btn("Vazgeç").kw["command"](); assert app.test is None
 ok.append("renk testi R/G/B, Uygula")
 print("\n".join("  ✓ "+x for x in ok), flush=True)

@@ -47,11 +47,26 @@ jobs:
           find out -name __pycache__ -prune -exec rm -rf {} +
           (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
 
+      - name: Sürüm notlarını CHANGELOG.md'den çıkar
+        run: |
+          # "## <sürüm>" bölümü; yoksa (sürüm otomatik artırıldıysa) en üstteki bölüm.
+          # Program yeni sürümü bulunca bu notları kullanıcıya gösterir.
+          python3 - "${{ steps.ver.outputs.v }}" <<'PY'
+          import re, sys
+          v = sys.argv[1]
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          parts = re.split(r"(?m)^## ", text)[1:]
+          secs = {p.split("\n", 1)[0].strip(): p.split("\n", 1)[1].strip() if "\n" in p else "" for p in parts}
+          body = secs.get(v) or (parts[0].split("\n", 1)[1].strip() if parts else "")
+          open("notlar.md", "w", encoding="utf-8").write(body or "Değişiklikler için CHANGELOG.md dosyasına bak.")
+          PY
+          cat notlar.md
+
       - name: GitHub Releases'a koy
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v${{ steps.ver.outputs.v }}" "RGB-Studio-v${{ steps.ver.outputs.v }}.zip" \
             --title "RGB Studio ${{ steps.ver.outputs.v }}" \
-            --notes "Otomatik yayın. Değişiklikler için CHANGELOG.md dosyasına bak." \
+            --notes-file notlar.md \
             --target "$(git rev-parse HEAD)"

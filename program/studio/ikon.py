@@ -15,7 +15,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import APP_DIR
-from .sistem import app_launcher, MAIN_SCRIPT, NO_WINDOW
+from .sistem import app_launcher, ensure_launcher_exe, MAIN_SCRIPT, NO_WINDOW
 
 
 # ----------------------------------------------------------------------------
@@ -178,9 +178,11 @@ def create_shortcut(icon=""):
     """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
     q = lambda p: str(p).replace("'", "''")
     script = MAIN_SCRIPT
+    exe = ensure_launcher_exe()           # program klasöründeki RGB Studio.exe (varsa kısayol ona gider)
     ps = ("$d=[Environment]::GetFolderPath('Desktop');"
-          "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));"
-          f"$s.TargetPath='{q(app_launcher())}';$s.Arguments='\"{q(script)}\"';"
+          "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));" +
+          (f"$s.TargetPath='{q(exe)}';$s.Arguments='';" if exe else
+           f"$s.TargetPath='{q(app_launcher())}';$s.Arguments='\"{q(script)}\"';") +
           f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(icon or ICON_ICO)}';$s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                        capture_output=True, text=True, creationflags=NO_WINDOW)
