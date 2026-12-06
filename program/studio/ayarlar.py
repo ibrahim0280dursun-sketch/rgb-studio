@@ -10,7 +10,7 @@ import shutil
 
 from .temel import clamp
 from .efektler import RainbowWave
-from .tepkiler import norm_led_name
+from .tepkiler import lock_led_map, norm_led_name
 
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # program/ klasörü
@@ -52,6 +52,7 @@ DEFAULTS = {
     "zone_modes": {},      # Önizleme: cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
     "preview_groups": [],  # Önizleme grupları [{id, name, members}]
     "preview_presets": [], # Önizleme şemaları [{"name", "mode", "zone_modes", "groups"}]
+    "split_groups": False, # False: Önizleme ve Yerleşim grupları / şemaları ortak (12.5)
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
@@ -221,6 +222,7 @@ def scan_devices(client):
                 "group": "Çevre birimleri" if dtype in PERIPHERALS else "Kasa içi",
                 # LED adları: tuş tepkileri klavye / fare türüne bakar; kilit tuşları her cihazda aranır
                 "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)},
+                "lock_leds": lock_led_map([norm_led_name(getattr(l, "name", "")) for l in z.leds]),
             })
     # aynı türden birden fazla cihaz varsa numarala (RAM 1, RAM 2)
     totals = {}

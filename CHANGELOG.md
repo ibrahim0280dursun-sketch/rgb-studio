@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 12.5
+- Önizleme ve Yerleşim aynı grupları ve şemaları kullanıyor: birinde kurduğun grup öbüründe de görünür, şema yerleşimi ve modları birlikte kaydeder / yükler. İstersen Ayarlar > "Önizleme ve Yerleşim grup / şemalarını ayır" ile ayrı tutabilirsin
+- Kilit tuşları: aynı adlı bütün LED'ler yanıyor (tuşun LED'i ve ayrı gösterge LED'i), Ayarlar'da hangi LED'in kullanıldığı yazıyor, "Klavyede göster" bu LED'leri klavyede sırayla beyaz yakıyor, seçilen renk koyuysa uyarıyor
+- Sistem > "Güncellemeleri şimdi denetle": program açıkken yeni sürüme bakar, varsa notlarını gösterip "Güncelle ve yeniden başlat" ile kurar
+- Programı kaldırma: Kaldir.bat (ya da Sistem > Programı kaldır) kurulumun tersi sırayla kısayolları, Windows açılışında başlatmayı, RGB Studio.exe'yi, sorarak OpenRGB / PawnIO'yu, Python paketlerini, program klasörünü ve kurulumun yüklediği Python'u kaldırır. Yalnızca kurulumun yüklediklerine dokunur (kurulum_kaydi.json)
+- RGB Studio.exe program klasöründe oluşmuyordu: Windows'un derleyicisi PNG'li ikonu okuyamıyordu; artık ayrı bir ikonla derleniyor (olmazsa ikonsuz), hata olursa loga yazılıyor. Kurulum da exe'yi hazırlayıp kısayolu ona bağlıyor
+- Kurulumda masaüstü kısayolu hatası: Türkçe karakterli masaüstü yolu ("Masaüstü", OneDrive) bozuluyordu, düzeltildi; konamazsa nedeni yazılıyor
+
 ## 12.4
 - Cihaz başlığının üzerine gelince program donuyordu (log oluşmuyordu, çünkü çökme değil sonsuz döngüydü): ipucu artık fare hareketiyle gösteriliyor, döngü yok
 - Bir mod ekledikten sonra ikinci kez mod eklenemiyor / düzenlenemiyordu: cihaz seçiliyken Modlar listesi ve Yeni mod / Düzenle / Sil / Favori artık seçili cihazların moduyla çalışıyor (eskiden genel modu kullanıyordu, liste donmuş gibi görünüyordu)

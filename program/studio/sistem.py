@@ -486,11 +486,23 @@ def ensure_launcher_exe(force=False):
             f.write(LAUNCHER_CS.replace("@VER@", ver).replace("@PY@", py.replace('"', '""')))
         out = os.path.join(tmp, "RGB Studio.exe")
         cmd = [csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{out}"]
-        ico = os.path.join(APP_DIR, "rgb_studio.ico")
-        if os.path.isfile(ico):
-            cmd.append(f"/win32icon:{ico}")
-        r = subprocess.run(cmd + [src], capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60)
-        if r.returncode != 0 or not os.path.isfile(out):
+        # csc.exe (.NET 4) PNG sıkıştırmalı ikonu okuyamaz: BMP biçimli rgb_studio_exe.ico kullanılır (12.5).
+        # O da olmazsa ikonsuz derlenir; exe yine çalışır.
+        tries = [cmd + [f"/win32icon:{ico}", src] for ico in (os.path.join(APP_DIR, "rgb_studio_exe.ico"),
+                                                               os.path.join(APP_DIR, "rgb_studio.ico"))
+                 if os.path.isfile(ico)] + [cmd + [src]]
+        errors = []
+        for c in tries:
+            r = subprocess.run(c, capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60)
+            if r.returncode == 0 and os.path.isfile(out):
+                break
+            errors.append(((r.stdout or "") + (r.stderr or "")).strip()[-600:])
+        else:
+            try:
+                from .kayit import write_log
+                write_log("RGB Studio.exe derlenemedi:\n" + "\n---\n".join(errors), "RGB Studio.exe")
+            except Exception:
+                pass
             return LAUNCHER_EXE if os.path.isfile(LAUNCHER_EXE) else None
         try:
             os.replace(out, LAUNCHER_EXE)

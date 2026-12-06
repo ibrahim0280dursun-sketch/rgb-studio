@@ -162,6 +162,17 @@ def lock_led_index(keys, name):
     return None
 
 
+def lock_led_map(names):
+    """LED adları listesinden (sırayla) her kilit tuşunun BÜTÜN LED'leri: {"caps": [12], "num": [37, 104]}.
+    Aynı adlı iki LED (ör. tuşun LED'i ve ayrı gösterge LED'i) varsa ikisi de yanar (sözlükte biri kayboluyordu)."""
+    out = {}
+    for name in LOCK_LED_NAMES:
+        hits = [i for i, n in enumerate(names) if lock_led_index({n: i}, name) is not None]
+        if hits:
+            out[name] = hits
+    return out
+
+
 def read_lock_keys():
     """Caps / Num / Scroll Lock açık mı (Windows). GetKeyState iş parçacığının tuş durumunu verir ve bu durum
     ancak iş parçacığı mesaj kuyruğuna baktığında sistemle eşitlenir. Bu yüzden önce PeekMessage ile kuyruğa
