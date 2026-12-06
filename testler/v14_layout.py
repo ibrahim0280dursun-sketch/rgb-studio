@@ -113,7 +113,7 @@ def ev(x,y,ctrl=False): return types.SimpleNamespace(x=x,y=y,state=4 if ctrl els
 sv._press(ev(*center_of(ram))); sv._release(ev(*center_of(ram)))
 assert app.layout_multi=={ram}
 sv._press(ev(*center_of(gpu),ctrl=True)); assert app.layout_multi=={ram,gpu}
-x,y,w,h=tgt(kb)["box4"]; cx,cy=ox+x*s_+4+7, oy+y*s_+4+7
+x,y,w,h=tgt(kb)["box4"]; c0=sv._chk_rect(ox+x*s_, oy+y*s_); cx,cy=(c0[0]+c0[2])/2, (c0[1]+c0[3])/2   # başlık kartındaki kutucuk
 sv._press(ev(cx,cy)); assert app.layout_multi=={ram,gpu,kb}, app.layout_multi
 sv._press(ev(cx,cy)); assert app.layout_multi=={ram,gpu}
 assert "2 cihaz seçili" in app.layout_sel_lbl.kw["text"]
@@ -161,7 +161,7 @@ app._ungroup_selected(); assert not app.layout_groups
 ok.append("gruplama: tek şerit, grup yönü, Gruplar sekmesi, şemaya kayıt")
 # 5) LED yerleşimi: ⚙ ile açılır, şablon, sürükle, cihazda LED gösterme, vazgeç / kaydet, döndür
 app._layout_select(set()); sv.invalidate(); sv.draw(app.scene_ui, app.preview); s_,ox,oy=sv.geo
-x,y,w,h=tgt("DRAM")["box4"]; gx,gy=ox+(x+w)*s_-4-7, oy+y*s_+4+7
+x,y,w,h=tgt("DRAM")["box4"]; g0=sv._gear_rect(ox+x*s_, oy+y*s_, w*s_); gx,gy=(g0[0]+g0[2])/2, (g0[1]+g0[3])/2
 sv._press(ev(gx,gy)); run_after(1)
 L=app._led_win; assert len(L["frac"])==8
 L["template"]("mouse"); assert app.layout[ram]["custom_pos"][0]==[0.5,0.08]

@@ -196,6 +196,11 @@ app._set_license_key(""); app._toggle_dev_ads(); run_after(2); assert not app.s[
 c=r.ad_card(app.root, r.TEST_ADS[1], wide=False); assert c.winfo_children()
 sb=r.ModernScrollbar(app.root, command=lambda *a: None); sb.set(0.2, 0.5); assert (sb.first, sb.last)==(0.2, 0.5)
 ok.append("v13 taslağı: hesap kartı, destekçi anahtarı, reklam testi, yeni kaydırma çubuğu")
+# --- 12.3) cihaz başlık kartı: uzun ad … ile kısalır, üstüne gelince tamamı
+v=app.preview_view
+assert v._fit_text("Klavye  ›  Keyboard  ›  çok uzun bir ad", 40).endswith("…") and v._fit_text("Kısa", 400)=="Kısa"
+assert v._fit_text("Bir şey", 5)==""
+ok.append("cihaz başlık kartı: kısaltma")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)
