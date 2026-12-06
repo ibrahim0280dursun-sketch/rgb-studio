@@ -2,7 +2,7 @@
 kullanıcıya gösterir (App._update_found), onaylanırsa zip'i indirir, program dosyalarının üstüne yazar,
 indirilen dosyaları siler ve programı yeniden başlatır. Güncellemeden sonraki ilk açılışta o sürümün notları
 "Yenilikler" olarak bir kez gösterilir (release_notes).
-Kullanıcı verisine (ayarlar, loglar, runtime) dokunmaz. Geliştirme klasöründe (.git varsa) çalışmaz.
+Kullanıcı verisine (ayarlar, loglar, runtime) dokunmaz. Yalnızca program rgb_studio.py ile açıldığında çalışır (testlerde çalışmaz).
 
 Bağlı olduğu modüller: ayarlar, kayit
 """
@@ -31,8 +31,10 @@ def version_tuple(v):
 
 
 def is_dev_copy():
-    """Kod deposunun içinden çalışıyorsa (geliştirme) güncelleme yapılmaz."""
-    return os.path.isdir(os.path.join(os.path.dirname(APP_DIR), ".git")) or os.path.isdir(os.path.join(APP_DIR, ".git"))
+    """Güncelleme yalnızca program gerçekten açıldığında (rgb_studio.py ile) yapılır; testler ya da başka betikler
+    içinden çalışırken yapılmaz. Klasörde .git olması artık engel değil (İbrahim'in proje klasörü de güncellenir)."""
+    import sys
+    return os.path.basename(sys.argv[0] if sys.argv else "").lower() != "rgb_studio.py"
 
 
 def _get(url, timeout=6):

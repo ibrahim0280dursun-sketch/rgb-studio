@@ -278,6 +278,10 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self._build_server_page(self.pages["server"])
         self._build_system_page(self.pages["system"])
         root.bind_all("<MouseWheel>", self._on_wheel)
+        # ayar ancak kullanıcı bir şey yapınca değişir: tıklama / tuş bırakılınca 2 sn sonra kaydet
+        # (zamanlayıcıyla sürekli denetlemek yok; değişen bir şey yoksa diske de yazılmaz)
+        root.bind_all("<ButtonRelease>", lambda e: self._schedule_save(), add="+")
+        root.bind_all("<KeyRelease>", lambda e: self._schedule_save(), add="+")
         self._show_page("preview")
 
     def _rebuild_ui(self):
@@ -410,6 +414,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             pass
 
     def _tray_action(self, action):
+        self._schedule_save()
         if action == "show":
             self.root.deiconify()
             self.root.lift()
@@ -742,10 +747,21 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         save_settings(self.s)
         self._saved_json = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
 
+    def _schedule_save(self, delay=2000):
+        """Bir değişiklikten sonra kaydı erteler: art arda tıklamalarda (kaydırıcı sürükleme gibi) yalnızca
+        sonuncusundan 2 sn sonra bir kez yazılır."""
+        if getattr(self, "_save_job", None):
+            try:
+                self.root.after_cancel(self._save_job)
+            except Exception:
+                pass
+        self._save_job = self.root.after(delay, self._autosave)
+
     def _autosave(self):
         """Ayarlar yalnızca kapanışta yazılırdı: bilgisayar kapanınca / yeniden başlayınca program kapanış
-        adımını yapamadan sonlandığından son değişiklikler kayboluyordu. Artık değişiklik olunca birkaç
-        saniyede bir diske yazılır (değişmediyse yazılmaz)."""
+        adımını yapamadan sonlandığından son değişiklikler kayboluyordu. Artık kullanıcı bir şey değiştirince
+        (_schedule_save) ve Windows kapanırken yazılır; içerik aynıysa diske yazılmaz."""
+        self._save_job = None
         if getattr(self, "_quitting", False) or getattr(self, "_settings_reset", False):
             return
         try:

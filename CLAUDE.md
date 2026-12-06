@@ -46,7 +46,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `parcaciklar.py` | 726 | Arayüz parçacıkları | `flat_button` / `set_button_bg`, `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
-| `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (.git varsa güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
+| `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
 | `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile program klasörüne `RGB Studio.exe`), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
 | `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
 | `yerlesim.py` | 237 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
@@ -60,7 +60,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
 | `sayfa_sistem.py` | 300 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
-| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_autosave` (~5 sn'de bir), `_quit` |
+| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir

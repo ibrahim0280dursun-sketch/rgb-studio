@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.1
+- Ayarlar artık zamanlayıcıyla denetlenmiyor: yalnızca bir şey değiştirdiğinde (tıklama / tuş bırakıldıktan 2 sn sonra, bir kez) ve Windows kapanırken kaydediliyor; içerik aynıysa diske yazılmıyor
+- Otomatik güncelleme klasörde .git olsa da çalışıyor (proje klasöründen açılan program da güncelleniyor); yalnızca testlerde kapalı
+
 ## 12.0
 - Yeni sürüm bulununca sürüm notları gösteriliyor; "Güncelle ve yeniden başlat" ile kuruluyor. Güncellemeden sonraki ilk açılışta yenilikler bir kez gösteriliyor. Yayın notları CHANGELOG.md'den otomatik alınıyor
 - Yeni mod: seçtiğin renkler, hız, parlaklık ve yoğunluk moda kaydediliyor ve uygulanıyor (önizlemede cihaz seçiliyken de: cihaza özel modlar artık kendi renk ve ayarlarıyla çalışıyor). Mod penceresinde "Renk ekle" ve "Sıfırla" renklerin altında sabit
