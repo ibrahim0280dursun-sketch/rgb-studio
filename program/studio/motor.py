@@ -611,8 +611,6 @@ class Motor:
                 self._show_release_notes(*data)
 
         self._tickn += 1
-        if self._tickn % 125 == 0:          # ~5 sn'de bir: değişen ayarlar diske (bilgisayar kapanınca kaybolmasın)
-            self._autosave()
         try:
             visible = str(self.root.state()) not in ("withdrawn", "iconic")
         except Exception:

@@ -138,6 +138,8 @@ assert r.load_settings()["react_kb"]=="Mod değiştir"
 app.react_kb="Kapalı"; app._autosave(); assert os.path.exists(r.SETTINGS_FILE+".yedek")
 open(r.SETTINGS_FILE,"w").write("{bozuk")
 assert r.load_settings()["react_kb"]=="Mod değiştir"            # bozuk dosya: son sağlam yedek
+app.react_kb="Renk değiştir"; app._schedule_save(); app._schedule_save(); run_after(1)
+assert r.load_settings()["react_kb"]=="Renk değiştir"           # değişiklikten sonra ertelenmiş kayıt
 ok.append("otomatik + güvenli kayıt")
 # --- 6) eski sürümler: en fazla 3
 import tempfile; td=tempfile.mkdtemp(); os.makedirs(os.path.join(td,"surumler"))

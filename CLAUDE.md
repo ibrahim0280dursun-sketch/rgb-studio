@@ -60,7 +60,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
 | `sayfa_sistem.py` | 300 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
-| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_autosave` (~5 sn'de bir), `_quit` |
+| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
