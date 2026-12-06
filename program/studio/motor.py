@@ -12,17 +12,14 @@ import time
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import messagebox
 except ImportError:  # sadece efekt testleri için
     tk = None
 
 try:
     from openrgb import OpenRGBClient
-    from openrgb.utils import RGBColor, ZoneType
 except ImportError:
     OpenRGBClient = None
-    RGBColor = None
-    ZoneType = None
 
 from .temel import BLACK, clamp, mix, WHITE
 from .ses import AUDIO

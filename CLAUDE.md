@@ -36,30 +36,30 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | Dosya | Satır | İçerik | Önemli adlar |
 |---|---|---|---|
 | `temel.py` | 35 | Renk yardımcıları | `clamp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
-| `efektler.py` | 930 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b)), `palette`, `pal`, `EFFECTS` |
+| `efektler.py` | 928 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b)), `palette`, `pal`, `EFFECTS` |
 | `ses.py` | 340 | Ses yakalama ve analiz | `open_capture`, `AudioAnalyzer` (FFT, bas/tiz vuruşu), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |
-| `sarki_modlari.py` | 370 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
+| `sarki_modlari.py` | 366 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
-| `ayarlar.py` | 210 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings`, `save_settings`, `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
-| `tema.py` | 90 | Temalar | `BUILTIN_THEMES`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
-| `parcaciklar.py` | 640 | Arayüz parçacıkları | `flat_button`, `make_card`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
-| `fan.py` | 320 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
-| `kayit.py` | 150 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
-| `sistem.py` | 365 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart`, `restart_as_admin`, `claim_single_instance` |
-| `ikon.py` | 190 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
-| `yerlesim.py` | 240 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
-| `kanal.py` | 110 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
-| `sahne.py` | 280 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `intensity_tau`, `speed_from_pct`, `dot_radius`, `SceneView` |
-| `sayfa_onizleme.py` | 400 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların |
-| `sayfa_ayarlar.py` | 340 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, akış/yön, `_toggle_power` |
-| `sayfa_cihazlar.py` | 450 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |
-| `sayfa_yerlesim.py` | 610 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
-| `sayfa_fan.py` | 350 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
-| `sayfa_sunucu.py` | 150 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
-| `sayfa_sistem.py` | 250 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut` |
-| `motor.py` | 600 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
-| `uygulama.py` | 610 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_quit` |
-| `baslat.py` | 90 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
+| `ayarlar.py` | 207 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings`, `save_settings`, `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
+| `tema.py` | 88 | Temalar | `BUILTIN_THEMES`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
+| `parcaciklar.py` | 634 | Arayüz parçacıkları | `flat_button`, `make_card`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
+| `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
+| `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
+| `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart`, `restart_as_admin`, `claim_single_instance` |
+| `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
+| `yerlesim.py` | 237 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
+| `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
+| `sahne.py` | 276 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `intensity_tau`, `speed_from_pct`, `dot_radius`, `SceneView` |
+| `sayfa_onizleme.py` | 402 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların |
+| `sayfa_ayarlar.py` | 337 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, akış/yön, `_toggle_power` |
+| `sayfa_cihazlar.py` | 453 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |
+| `sayfa_yerlesim.py` | 607 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
+| `sayfa_fan.py` | 352 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
+| `sayfa_sunucu.py` | 147 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
+| `sayfa_sistem.py` | 246 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut` |
+| `motor.py` | 599 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
+| `uygulama.py` | 606 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_quit` |
+| `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
 (ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/studio/*.py`.

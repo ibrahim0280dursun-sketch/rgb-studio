@@ -8,7 +8,7 @@ import colorsys
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import ttk
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -26,14 +26,6 @@ def flat_button(parent, text, cmd, bg=None, hover=None, fg="#ffffff", padx=16, p
     b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg))
     b.bind("<Leave>", lambda e: b.configure(bg=b.base_bg))
     return b
-
-
-def card(parent, title):
-    outer = tk.Frame(parent, bg=CARD, padx=22, pady=16, highlightthickness=1, highlightbackground=LINE)
-    tk.Label(outer, text=title.upper(), bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w", pady=(0, 12))
-    inner = tk.Frame(outer, bg=CARD)
-    inner.pack(fill="both", expand=True)
-    return outer, inner
 
 
 class ModernScale(tk.Canvas if tk else object):

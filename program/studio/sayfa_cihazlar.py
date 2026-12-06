@@ -8,7 +8,6 @@ import json
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 

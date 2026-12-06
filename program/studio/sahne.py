@@ -7,7 +7,6 @@ import math
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -144,11 +143,10 @@ class SceneView:
                 if sel:
                     cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
                                    font=("Segoe UI Semibold", 9), tags=(tag,))
-                if True:
-                    g0 = self._gear_rect(X, Y, w * s)
-                    cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
-                    cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
-                                   font=("Segoe UI Symbol", 9), tags=(tag,))
+                g0 = self._gear_rect(X, Y, w * s)
+                cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
+                cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
+                               font=("Segoe UI Symbol", 9), tags=(tag,))
         if self.editable:
             self._draw_groups(s, ox, oy)
             self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir

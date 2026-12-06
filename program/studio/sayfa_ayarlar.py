@@ -6,7 +6,6 @@ Bağlı olduğu modüller: ayarlar, parcaciklar, sahne, tema, tepkiler, yerlesim
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 
