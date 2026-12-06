@@ -99,7 +99,7 @@ class AyarlarSayfasi:
         c, ci = make_card(inner, "Kilit tuşları (klavye)")
         self._lock_ci = ci
         c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
-        tk.Label(ci, text="Açıkken o tuş seçtiğin renkte yanık kalsın:", bg=CARD, fg=MUTED, font=FONT,
+        tk.Label(ci, text="Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):", bg=CARD, fg=MUTED, font=FONT,
                  anchor="w").pack(fill="x", pady=(0, 6))
         lf = FlowFrame(ci)
         lf.pack(fill="x")
@@ -126,6 +126,18 @@ class AyarlarSayfasi:
         lbl.pack(fill="x", pady=(6, 0))
         auto_wrap(lbl, ci)
         ci = self._lock_ci
+        ff = FlowFrame(ci)
+        ff.pack(fill="x", pady=(8, 0))
+        self.lock_flash_var = tk.BooleanVar(value=self.lock_flash)
+        kt = tk.Frame(ff, bg=CARD2, padx=12, pady=6, highlightthickness=2, highlightbackground=CARD2)
+        purple_check(kt, self.lock_flash_var, self._set_lock_flash, "Açılıp kapanınca yanıp sönsün",
+                     bg=CARD2).pack(side="left")
+        tile = tk.Frame(ff, bg=CARD2, padx=12, pady=6, highlightthickness=2, highlightbackground=CARD2)
+        tk.Label(tile, text="Yanıp sönme rengi", bg=CARD2, fg=TXT, font=FONT).pack(side="left", padx=(0, 8))
+        self.lock_flash_btn = tk.Button(tile, text="", bg=to_hex(self.lock_flash_color),
+                                        activebackground=to_hex(self.lock_flash_color), width=4, relief="flat", bd=0,
+                                        cursor="hand2", command=self._pick_lock_flash_color)
+        self.lock_flash_btn.pack(side="left", ipady=6)
         self.lock_info = tk.Label(ci, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         self.lock_info.pack(fill="x", pady=(6, 0))
         auto_wrap(self.lock_info, ci)
@@ -280,6 +292,19 @@ class AyarlarSayfasi:
         self.s["lock_keys"] = dict(self.lock_keys)
         self._update_lock_info()
         self.wake.set()
+
+    def _set_lock_flash(self):
+        with self.lock:
+            self.lock_flash = bool(self.lock_flash_var.get())
+        self.s["lock_flash"] = self.lock_flash
+
+    def _pick_lock_flash_color(self):
+        res = pick_color(self.root, self.lock_flash_color, "Yanıp sönme rengi")
+        if res:
+            with self.lock:
+                self.lock_flash_color = tuple(res)
+            self.s["lock_flash_color"] = list(res)
+            self.lock_flash_btn.configure(bg=to_hex(res), activebackground=to_hex(res))
 
     def _pick_lock_color(self):
         res = pick_color(self.root, self.lock_color, "Kilit tuşu rengi")

@@ -6,6 +6,7 @@ Bağlı olduğu modüller: temel
 
 from collections import deque
 import colorsys
+import time
 import math
 import sys
 
@@ -88,11 +89,64 @@ def key_candidates(key):
     return []
 
 
+LOCK_FLASH_TIME = 0.7     # kilit tuşu açılıp kapanınca yanıp sönme süresi (sn)
+LOCK_KEY_NAMES = {"caps_lock": "caps", "num_lock": "num", "scroll_lock": "scroll"}
+LOCK_VKS = {0x14: "caps", 0x90: "num", 0x91: "scroll"}
+
+
+def lock_name_of(key):
+    """pynput tuşu bir kilit tuşuysa 'caps' / 'num' / 'scroll'."""
+    name = getattr(key, "name", None)
+    if name in LOCK_KEY_NAMES:
+        return LOCK_KEY_NAMES[name]
+    vk = getattr(key, "vk", None)
+    if vk is None:
+        vk = getattr(getattr(key, "value", None), "vk", None)
+    return LOCK_VKS.get(vk)
+
+
 class InputHooks:
     def __init__(self):
         self.events = deque(maxlen=128)
         self.started = False
         self.error = None
+        # kilit tuşları (12.6): GetKeyState program arka plandayken eski değeri verebiliyor (kilit açıkken renk
+        # yalnızca basış anında yanıyordu). Bu yüzden durum, genel klavye kancasındaki basışlardan izlenir.
+        self.lock_track = {}      # {ad: (açık mı, zaman)} kancada görülen son durum
+        self.lock_base = {}       # GetKeyState'ten okunan son değer (ilk durumu bilmek için)
+        self.lock_down = set()    # basılı tutulan kilit tuşları (otomatik tekrar durumu çevirmesin)
+        self.lock_flash = deque(maxlen=16)   # (ad, açıldı mı, zaman): açma / kapama yanıp sönmesi
+
+    def lock_key_press(self, key):
+        name = lock_name_of(key)
+        if name is None or name in self.lock_down:
+            return None
+        self.lock_down.add(name)
+        prev = self.lock_track.get(name, (self.lock_base.get(name, False), 0.0))[0]
+        now = time.time()
+        self.lock_track[name] = (not prev, now)
+        self.lock_flash.append((name, not prev, now))
+        return not prev
+
+    def lock_key_release(self, key):
+        self.lock_down.discard(lock_name_of(key))
+
+    def lock_seen(self, state, reliable):
+        """GetKeyState okuması. reliable (program öndeyken) ise izlenen durumu düzeltir; değilse yalnızca
+        henüz basış görülmemiş tuşların başlangıç değeri olur. Basıştan hemen sonra (0,5 sn) dokunulmaz."""
+        now = time.time()
+        for name, on in (state or {}).items():
+            self.lock_base[name] = bool(on)
+            t = self.lock_track.get(name, (None, 0.0))[1]
+            if reliable and now - t > 0.5 and name in self.lock_track:
+                self.lock_track[name] = (bool(on), t)
+
+    def locks(self, read):
+        """Motorun kullandığı durum: kancada görülen basışlar okunan değerin önüne geçer."""
+        out = dict(read or {})
+        for name, (on, _t) in list(self.lock_track.items()):
+            out[name] = on
+        return out
 
     def start(self):
         if self.started:
@@ -105,7 +159,11 @@ class InputHooks:
             self.started = False
             return
         try:
-            self.kl = keyboard.Listener(on_press=lambda k: self.events.append(("key", key_candidates(k))))
+            def on_press(k):
+                self.lock_key_press(k)
+                self.events.append(("key", key_candidates(k)))
+
+            self.kl = keyboard.Listener(on_press=on_press, on_release=self.lock_key_release)
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
                 if pressed:
                     self.events.append(("click", getattr(button, "name", None)))
