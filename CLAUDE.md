@@ -88,5 +88,5 @@
 - 19 testten 16'sı geçiyor.
 - `v14_layout` ve `v15_fan` **ara sıra** kalıyor: `tgt()` motor sahneyi kurmadan çağrılınca `IndexError` veriyor
   (`wait_for` istisnayı yakalamıyor). Program hatası değil, testteki zamanlama yarışı.
-- `stuck_test` bu ortamda kalıyor (`kill_other_instances` sahte "zombi" kopyayı kapatamıyor; büyük olasılıkla `psutil` kurulu değil)
+- `stuck_test` bu ortamda kalıyor (bu ortamda `psutil` kurulu olmadığı için `kill_other_instances` sahte "zombi" kopyayı kapatamıyor)
   ve geride kalan zombi süreç çıktı borusunu açık tuttuğu için `testleri_calistir.py` bekleyip kalabiliyor.
