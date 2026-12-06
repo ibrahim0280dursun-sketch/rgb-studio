@@ -1869,6 +1869,8 @@ DEFAULTS = {
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
+    "priority_mode": True,         # ışıkta öncelik bizde: çakışan program varken renkleri sürekli yeniden yaz
+    "auto_close_conflicts": False, # çakışan ışık programlarını otomatik kapat
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
     "sidebar_collapsed": False,
@@ -2089,7 +2091,8 @@ def flat_button(parent, text, cmd, bg=None, hover=None, fg="#ffffff", padx=16, p
     bg = bg or ACC
     hover = hover or ACC_H
     b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=hover, activeforeground=fg,
-                  relief="flat", bd=0, padx=padx, pady=pady, font=FONT_B, cursor="hand2", highlightthickness=0, **kw)
+                  relief="flat", bd=0, padx=padx, pady=pady, font=FONT_B, cursor="hand2",
+                  **{"highlightthickness": 0, **kw})
     b.base_bg, b.hover_bg = bg, hover
     b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg))
     b.bind("<Leave>", lambda e: b.configure(bg=b.base_bg))
@@ -2222,25 +2225,46 @@ class ScrollFrame(tk.Frame if tk else object):
         self.sb.grid(row=0, column=1, sticky="ns")
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
-        self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
-        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._win, width=e.width))
+        self.inner.bind("<Configure>", lambda e: self._fit())
+        self.canvas.bind("<Configure>", lambda e: (self.canvas.itemconfigure(self._win, width=e.width), self._fit()))
         self.canvas.scroll_owner = self
+
+    def _fit(self):
+        """Kaydırma alanı en az görünür alan kadar: içerik kısaysa yukarı/aşağı kaymaz, üstte boşluk kalmaz."""
+        try:
+            ch = self.canvas.winfo_height()
+            ih = self.inner.winfo_reqheight()
+            cw = self.canvas.winfo_width()
+            self.canvas.configure(scrollregion=(0, 0, cw, max(ih, ch)))
+            if ih <= ch:
+                self.canvas.yview_moveto(0)
+        except Exception:
+            pass
+
+    def can_scroll(self):
+        try:
+            return self.inner.winfo_reqheight() > self.canvas.winfo_height()
+        except Exception:
+            return True
 
 
 class FlowFrame(tk.Frame if tk else object):
     """Düğmeleri yan yana dizer; sığmayanlar alt satıra geçer (pencere daralınca üst üste binmez)."""
 
-    def __init__(self, parent, bg=None, gap=6):
+    def __init__(self, parent, bg=None, gap=8, equal_height=True):
         bg = bg or CARD
         super().__init__(parent, bg=bg, height=1)
         self.gap = gap
+        self.equal_height = equal_height      # True: aynı satırdaki öğeler aynı yükseklikte
         self.flow_width = 0          # DİKKAT: tkinter '_w' adını kendisi kullanır, ona dokunma
         self.bind("<Configure>", self._on_conf)
+
+    _busy = False          # bütün FlowFrame'ler için: yerleşim sırasında iç içe yerleşim başlatılmaz
 
     def _on_conf(self, e):
         if e.width != self.flow_width:
             self.flow_width = e.width
-            self.relayout()
+            self.schedule()          # hemen değil, Tk boşta kalınca (iç içe çağrı / sonsuz döngü olmasın)
 
     def schedule(self):
         """Yeni eklenen öğelerin boyutu Tk boşta kalınca hesaplanır: yerleşimi o ana ertele."""
@@ -2252,12 +2276,30 @@ class FlowFrame(tk.Frame if tk else object):
         self._pending = False
         self.relayout()
 
+    def _run_retry(self):
+        self._retry = False
+        self.relayout()
+
     def relayout(self):
+        if FlowFrame._busy:
+            # başka bir yerleşim sürüyor (onun update_idletasks'ı içindeyiz). after_idle KULLANMA: Tk onu aynı
+            # update_idletasks içinde hemen tekrar çalıştırır ve arayüz sonsuz döngüde donar. Zamanlayıcı kullan.
+            if not getattr(self, "_retry", False):
+                self._retry = True
+                self.after(15, self._run_retry)
+            return
         try:
             if not self.winfo_exists():      # tema değişince eski arayüz silinmiş olabilir
                 return
         except Exception:
             return
+        FlowFrame._busy = True
+        try:
+            self._relayout()
+        finally:
+            FlowFrame._busy = False
+
+    def _relayout(self):
         try:
             self.update_idletasks()          # çocukların gerçek boyutu hesaplansın (yoksa genişlik 1 gelir)
         except Exception:
@@ -2269,15 +2311,29 @@ class FlowFrame(tk.Frame if tk else object):
                 self.after(50, self.relayout)
             return
         self._tries = 0
-        x = y = rowh = 0
+        rows, cur, x = [], [], 0
         for w in self.winfo_children():
             ww, hh = w.winfo_reqwidth(), w.winfo_reqheight()
             if x > 0 and x + ww > width:
-                x, y, rowh = 0, y + rowh + self.gap, 0
-            w.place(x=x, y=y)
+                rows.append(cur)
+                cur, x = [], 0
+            cur.append((w, x, ww, hh))
             x += ww + self.gap
-            rowh = max(rowh, hh)
-        self.configure(height=max(1, y + rowh))
+        if cur:
+            rows.append(cur)
+        y = 0
+        for row in rows:
+            rowh = max(hh for _, _, _, hh in row)
+            for w, x, ww, hh in row:
+                if self.equal_height:
+                    w.place(x=x, y=y, height=rowh)
+                else:
+                    w.place(x=x, y=y)
+            y += rowh + self.gap
+        new_h = max(1, y - self.gap if rows else 1)
+        if new_h != getattr(self, "_last_h", None):      # aynı yükseklik: tekrar ayarlama (titreme döngüsü olmasın)
+            self._last_h = new_h
+            self.configure(height=new_h)
 
 
 def auto_wrap(label, container, margin=20):
@@ -2316,10 +2372,11 @@ class ColorPicker:
         self.result = None
         r, g, b = [x / 255 for x in initial]
         self.h, self.s, self.v = colorsys.rgb_to_hsv(r, g, b)
+        self.SV = ColorPicker.SV
         self.win = win = tk.Toplevel(root, bg=CARD, padx=22, pady=18)
         win.title(title)
         win.transient(root)
-        win.resizable(False, False)
+        win.resizable(True, True)
         tk.Label(win, text=title, bg=CARD, fg=TXT, font=("Segoe UI Semibold", 14), anchor="w").pack(fill="x", pady=(0, 12))
         top = tk.Frame(win, bg=CARD)
         top.pack()
@@ -2328,8 +2385,10 @@ class ColorPicker:
         self.sv.grid(row=0, column=0)
         self.hue = tk.Canvas(top, width=22, height=S, highlightthickness=0, bg=CARD, cursor="hand2")
         self.hue.grid(row=0, column=1, padx=(12, 0))
-        right = tk.Frame(top, bg=CARD)
+        right = tk.Frame(top, bg=CARD, width=150, height=S)      # sabit alan: HEX/RGB yazısı boyutu değiştirmez
         right.grid(row=0, column=2, sticky="n", padx=(18, 0))
+        right.pack_propagate(False)
+        self.right = right
         self.swatch = tk.Label(right, text="", bg="#000000", width=12, height=3, bd=0)
         self.swatch.pack(fill="x")
         tk.Label(right, text="HEX", bg=CARD, fg=MUTED, font=FONT_S, anchor="w").pack(fill="x", pady=(12, 2))
@@ -2339,7 +2398,7 @@ class ColorPicker:
         ent.pack(fill="x", ipady=4)
         ent.bind("<Return>", lambda e: self._from_hex())
         ent.bind("<FocusOut>", lambda e: self._from_hex())
-        self.rgb_lbl = tk.Label(right, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w")
+        self.rgb_lbl = tk.Label(right, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", width=16)
         self.rgb_lbl.pack(fill="x", pady=(8, 0))
         tk.Label(win, text="HAZIR RENKLER", bg=CARD, fg=MUTED, font=FONT_S, anchor="w").pack(fill="x", pady=(14, 6))
         grid = tk.Frame(win, bg=CARD)
@@ -2351,6 +2410,20 @@ class ColorPicker:
         btns.pack(fill="x", pady=(16, 0))
         flat_button(btns, "Tamam", self._ok).pack(side="right")
         flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        self._make_images()
+        for ev in ("<Button-1>", "<B1-Motion>"):
+            self.sv.bind(ev, self._on_sv)
+            self.hue.bind(ev, self._on_hue)
+        self._refresh()
+        self._base = None
+        self._resize_job = None
+        win.bind("<Configure>", self._on_win_configure)
+        win.grab_set()
+
+    def _make_images(self):
+        S = self.SV
+        self.sv.delete("all")
+        self.hue.delete("all")
         self._hue_img = tk.PhotoImage(width=22, height=S)
         rows = []
         for y in range(S):
@@ -2363,12 +2436,35 @@ class ColorPicker:
         self.sv.create_image(0, 0, image=self._sv_img, anchor="nw")
         self._sv_mark = self.sv.create_oval(0, 0, 0, 0, outline="#ffffff", width=2)
         self._hue_mark = self.hue.create_rectangle(0, 0, 22, 0, outline="#ffffff", width=2)
-        for ev in ("<Button-1>", "<B1-Motion>"):
-            self.sv.bind(ev, self._on_sv)
-            self.hue.bind(ev, self._on_hue)
         self._drawn_h = None
+
+    def _on_win_configure(self, e):
+        if e.widget is not self.win:
+            return
+        if self._base is None:                     # ilk açılış boyutu = %100
+            self._base = (max(1, e.width), max(1, e.height))
+            return
+        if self._resize_job is not None:
+            try:
+                self.win.after_cancel(self._resize_job)
+            except Exception:
+                pass
+        self._resize_job = self.win.after(120, lambda: self.resize_to(e.width, e.height))
+
+    def resize_to(self, w, h):
+        """Pencere boyutu değişince renk alanı oranlı büyür / küçülür; HEX alanı sabit kalır."""
+        self._resize_job = None
+        bw, bh = self._base or (w, h)
+        k = min(w / bw, h / bh)
+        S = int(max(120, min(520, ColorPicker.SV * k)))
+        if S == self.SV:
+            return
+        self.SV = S
+        self.sv.configure(width=S, height=S)
+        self.hue.configure(height=S)
+        self.right.configure(height=S)
+        self._make_images()
         self._refresh()
-        win.grab_set()
 
     def _render_sv(self):
         S = self.SV
@@ -2466,11 +2562,13 @@ class PaletteEditor(tk.Frame if tk else object):
     """Renk paleti düzenleyici: tikle seç, renge tıkla değiştir, ✕ sil, ＋ ekle, ⠿ tutamağından
     sürükleyerek sırayı değiştir. items = [{"rgb": (r,g,b), "on": bool}] listesi yerinde değiştirilir."""
 
-    def __init__(self, parent, root, items, on_change=None, bg=None, max_items=16):
+    def __init__(self, parent, root, items, on_change=None, bg=None, max_items=16, tick=True,
+                 add_text="＋  Renk ekle", title="Rengi değiştir"):
         bg = bg or CARD
         super().__init__(parent, bg=bg)
         self.root_win, self.items, self.on_change, self.max_items = root, items, on_change, max_items
-        self.flow = FlowFrame(self, bg=bg)
+        self.tick, self.add_text, self.title = tick, add_text, title
+        self.flow = FlowFrame(self, bg=bg, equal_height=True)
         self.flow.pack(fill="x")
         self.tiles = []
         self._drag_from = None
@@ -2500,8 +2598,9 @@ class PaletteEditor(tk.Frame if tk else object):
             handle.bind("<Button-1>", lambda e, i=i: self._drag_start(i))
             handle.bind("<B1-Motion>", self._drag_move)
             handle.bind("<ButtonRelease-1>", self._drag_end)
-            var = tk.BooleanVar(value=p["on"])
-            TickCheck(tile, var, lambda i=i, v=var: self._toggle(i, v.get()), bg=CARD2).pack(side="left")
+            if self.tick:
+                var = tk.BooleanVar(value=p["on"])
+                TickCheck(tile, var, lambda i=i, v=var: self._toggle(i, v.get()), bg=CARD2).pack(side="left")
             hx = to_hex(p["rgb"])
             tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
                       command=lambda i=i: self._pick(i)).pack(side="left", padx=6, ipady=6)
@@ -2511,7 +2610,8 @@ class PaletteEditor(tk.Frame if tk else object):
                           command=lambda i=i: self.remove(i)).pack(side="left", padx=(2, 0))
             self.tiles.append(tile)
         if len(self.items) < self.max_items:
-            flat_button(self.flow, "＋  Renk ekle", self._add, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=9)
+            flat_button(self.flow, self.add_text, self._add, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6,
+                        highlightthickness=2, highlightbackground=CARD2)
         self.flow.schedule()
 
     # --- düzenleme ---
@@ -2521,7 +2621,7 @@ class PaletteEditor(tk.Frame if tk else object):
             self._changed(rerender=False)
 
     def _pick(self, i):
-        res = pick_color(self.root_win, self.items[i]["rgb"], "Rengi değiştir")
+        res = pick_color(self.root_win, self.items[i]["rgb"], self.title)
         if res:
             self.items[i]["rgb"] = tuple(res)
             self._changed()
@@ -2612,10 +2712,8 @@ def is_admin():
 def restart_as_admin(extra=()):
     """Programı yönetici olarak yeniden açar (UAC onayı bir kez sorulur). Başarılıysa True."""
     import ctypes
-    script = os.path.abspath(sys.argv[0])
-    exe = sys.executable
-    if exe.lower().endswith("python.exe") and os.path.isfile(exe[:-10] + "pythonw.exe"):
-        exe = exe[:-10] + "pythonw.exe"
+    script = MAIN_SCRIPT
+    exe = app_launcher()
     args = " ".join([f'"{script}"', "--elevated", *[f'"{a}"' for a in extra]])
     rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, args, os.path.dirname(script), 1)
     return int(rc) > 32
@@ -2937,7 +3035,41 @@ def missing_packages():
     return out
 
 
+# ---- "RGB Studio.exe": Kurulum.bat'ın runtime klasörüne hazırladığı, Görev Yöneticisi'nde
+#      "RGB Studio" adıyla görünen Python çalıştırıcısı ----
+MAIN_SCRIPT = os.path.abspath(__file__)
+RUNTIME_DIR = os.path.join(APP_DIR, "runtime")
+RUNTIME_EXE = os.path.join(RUNTIME_DIR, "RGB Studio.exe")
+
+
+def running_as_app_exe():
+    return os.path.basename(sys.executable).lower() == "rgb studio.exe"
+
+
+def base_python_dir():
+    """Asıl Python kurulumunun klasörü (runtime\\base_python.txt'de yazılı)."""
+    try:
+        with open(os.path.join(RUNTIME_DIR, "base_python.txt"), encoding="utf-8") as f:
+            d = f.read().strip()
+        if os.path.isdir(d):
+            return d
+    except OSError:
+        pass
+    return sys.base_prefix
+
+
+def app_launcher():
+    """Programı açmak için kullanılacak .exe: varsa RGB Studio.exe, yoksa pencere açmayan pythonw."""
+    if os.path.isfile(RUNTIME_EXE):
+        return RUNTIME_EXE
+    return windowless_python()
+
+
 def console_python():
+    if running_as_app_exe():                  # pip gibi araçlar asıl Python ile çalışsın
+        cand = os.path.join(base_python_dir(), "python.exe")
+        if os.path.isfile(cand):
+            return cand
     exe = sys.executable
     if exe.lower().endswith("pythonw.exe"):
         cand = exe[:-len("pythonw.exe")] + "python.exe"
@@ -2947,6 +3079,10 @@ def console_python():
 
 
 def windowless_python():
+    if running_as_app_exe():
+        cand = os.path.join(base_python_dir(), "pythonw.exe")
+        if os.path.isfile(cand):
+            return cand
     exe = sys.executable
     if exe.lower().endswith("python.exe"):
         cand = exe[:-len("python.exe")] + "pythonw.exe"
@@ -2962,7 +3098,7 @@ def pip_install(pkgs):
 
 
 def relaunch(extra=()):
-    subprocess.Popen([windowless_python(), os.path.abspath(sys.argv[0]), *extra], cwd=APP_DIR,
+    subprocess.Popen([app_launcher(), MAIN_SCRIPT, *extra], cwd=APP_DIR,
                      creationflags=DETACHED, close_fds=True)
 
 
@@ -3016,6 +3152,79 @@ def find_openrgb(saved=""):
 
 ORGB_MODES = ("Görünmez (sadece sunucu)", "Tepside küçültülmüş")      # alfabetik
 
+# Işıkları kendisi yöneten, aynı cihazlara yazıp çakışan programlar (işlem adları küçük harfle)
+CONFLICT_APPS = (
+    ("ASUS Armoury Crate / Aura", ("armourycrate.exe", "armourycrate.service.exe", "armourycrate.usersessionhelper.exe",
+                                   "aurawallpaperservice.exe", "lightingservice.exe")),
+    ("Corsair iCUE", ("icue.exe", "corsair.service.exe")),
+    ("Gigabyte Control Center", ("gcc.exe", "controlcenter.exe", "gigabytecontrolcenter.exe")),
+    ("Gigabyte RGB Fusion", ("rgbfusion.exe", "rgb_fusion.exe", "rgb_ fusion.exe", "rgbfusion2.exe", "check_kill.exe")),
+    ("Logitech G HUB", ("lghub.exe", "lghub_agent.exe", "lghub_system_tray.exe")),
+    ("MSI Mystic Light", ("ledkeeper2.exe", "mysticlight.exe", "mystic_light_service.exe")),
+    ("NZXT CAM", ("nzxt cam.exe",)),
+    ("Razer Synapse", ("razer synapse 3.exe", "razer synapse service.exe", "razerappengine.exe")),
+    ("SignalRGB", ("signalrgb.exe", "signalrgblauncher.exe")),
+    ("SteelSeries GG", ("steelseriesgg.exe", "steelseriesggclient.exe", "steelseriesengine.exe",
+                        "steelseriesprism.exe")),
+)
+
+
+def find_conflicts():
+    """Açık olan çakışan ışık programları: [{"app", "procs": [(pid, ad)]}] (alfabetik)."""
+    try:
+        import psutil
+    except Exception:
+        return []
+    found = {}
+    lookup = {exe: app for app, exes in CONFLICT_APPS for exe in exes}
+    for p in psutil.process_iter(["name"]):
+        name = (p.info.get("name") or "").lower()
+        app = lookup.get(name)
+        if app:
+            found.setdefault(app, []).append((p.pid, p.info.get("name") or name))
+    return [{"app": a, "procs": sorted(found[a], key=lambda x: x[1].lower())} for a in sorted(found, key=tr_key)]
+
+
+def close_processes(pids, timeout=4.0):
+    """Verilen işlemleri kapatır (önce nazikçe, kapanmazsa zorla). Kapatılan sayısını döndürür."""
+    try:
+        import psutil
+    except Exception:
+        return 0
+    procs = []
+    for pid in pids:
+        try:
+            pr = psutil.Process(pid)
+            pr.terminate()
+            procs.append(pr)
+        except Exception:
+            pass
+    gone, alive = psutil.wait_procs(procs, timeout=timeout) if procs else ([], [])
+    for pr in alive:
+        try:
+            pr.kill()
+        except Exception:
+            pass
+    return len(procs)
+
+
+def raise_priority(pids=None):
+    """Bu programın (ve verilen işlemlerin, ör. OpenRGB) Windows önceliğini 'Yüksek' yapar: başka ışık
+    programları ve oyunlar işlemciyi doldurduğunda bile ışık kareleri zamanında gider."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import psutil
+        for p in [psutil.Process()] + [psutil.Process(x) for x in (pids or [])]:
+            try:
+                if p.nice() != psutil.HIGH_PRIORITY_CLASS:
+                    p.nice(psutil.HIGH_PRIORITY_CLASS)
+            except Exception:
+                pass
+        return True
+    except Exception:
+        return False
+
 
 def launch_openrgb(exe, port, hidden=False):
     """OpenRGB'yi SDK sunucusu açık başlatır. hidden=True: penceresiz, tepsi simgesiz (sadece sunucu).
@@ -3052,7 +3261,7 @@ def autostart_enabled():
 def set_autostart(on):
     """Windows açılışında yönetici olarak başlat (Görev Zamanlayıcı ile, her açılışta onay sormaz)."""
     if on:
-        cmd = f'"{windowless_python()}" "{os.path.abspath(sys.argv[0])}" --tray'
+        cmd = f'"{app_launcher()}" "{MAIN_SCRIPT}" --tray'
         r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/TR", cmd, "/SC", "ONLOGON",
                             "/RL", "HIGHEST", "/F"], capture_output=True, text=True, creationflags=NO_WINDOW)
     else:
@@ -3061,14 +3270,15 @@ def set_autostart(on):
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-APP_VERSION = "11.0"
+APP_VERSION = "11.6"
 
 
-def claim_single_instance(on_show, wait=0.0, on_replace=None):
+def claim_single_instance(on_show, wait=0.0, on_replace=None, alive=None):
     """Tek kopya kilidi. Dönüş: True (bu kopya çalışsın), False (aynı sürüm zaten açık, o öne geldi),
     "old" (eski, devri bilmeyen bir sürüm açık).
     Açık olan kopya FARKLI sürümse kendini kapatır ve bu kopya onun yerine geçer."""
     deadline = time.time() + wait
+    replace_since = None
     while True:
         # 1) açık bir kopya var mı? (bağlanabiliyorsak var)
         try:
@@ -3085,6 +3295,9 @@ def claim_single_instance(on_show, wait=0.0, on_replace=None):
             finally:
                 c.close()
             if reply == b"replace":            # eski kopya kapanıyor, yerini almak için bekle
+                replace_since = replace_since or time.time()
+                if time.time() - replace_since > 8:
+                    return "stuck"             # "kapanıyorum" dedi ama kapanmıyor: arayüzü çökmüş, takılı kalmış
                 deadline = time.time() + 12
                 time.sleep(0.3)
                 continue
@@ -3114,7 +3327,8 @@ def claim_single_instance(on_show, wait=0.0, on_replace=None):
                 conn, _ = srv.accept()
                 msg = conn.recv(32).decode("utf-8", "ignore")
                 other = msg[5:] if msg.startswith("show:") else ""
-                replace = bool(other and other != APP_VERSION and on_replace is not None)
+                stuck = alive is not None and not alive()      # aynı sürüm ama arayüzü donmuş / çökmüş
+                replace = bool(other and (other != APP_VERSION or stuck) and on_replace is not None)
                 conn.sendall(b"replace" if replace else b"same")
                 try:                     # önce karşı taraf kapatsın: kapı boşta beklemede kalmasın
                     conn.settimeout(2)
@@ -3123,6 +3337,8 @@ def claim_single_instance(on_show, wait=0.0, on_replace=None):
                     pass
                 conn.close()
                 (on_replace if replace else on_show)()
+                if replace:                      # arayüz kapanamazsa bile birkaç saniye içinde mutlaka kapan
+                    threading.Thread(target=_force_exit_later, args=(6.0,), daemon=True).start()
             except OSError:
                 return
 
@@ -3291,10 +3507,10 @@ def icon_for_shortcut(custom=""):
 def create_shortcut(icon=""):
     """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
     q = lambda p: str(p).replace("'", "''")
-    script = os.path.abspath(sys.argv[0])
+    script = MAIN_SCRIPT
     ps = ("$d=[Environment]::GetFolderPath('Desktop');"
           "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));"
-          f"$s.TargetPath='{q(windowless_python())}';$s.Arguments='\"{q(script)}\"';"
+          f"$s.TargetPath='{q(app_launcher())}';$s.Arguments='\"{q(script)}\"';"
           f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(icon or ICON_ICO)}';$s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                        capture_output=True, text=True, creationflags=NO_WINDOW)
@@ -3401,6 +3617,12 @@ def fan_layout(n, box, fan):
         j = 0
         for cnt, rad, ru in groups:
             for q in range(cnt):
+                if k == 1:                    # tek LED (ör. LED_C2): fanın tam ortasında
+                    pos.append((cx, cy))
+                    seq.append((j, k))
+                    radial.append(ru)
+                    j += 1
+                    continue
                 a = start + sign * 2 * math.pi * q / max(1, cnt)
                 pos.append((cx + rad * math.cos(a), cy + rad * math.sin(a)))
                 seq.append((j, k))
@@ -3597,6 +3819,24 @@ def pct_from_speed(speed):
     return int(round(1 + (max(0.1, min(3.0, speed)) - 0.1) / 2.9 * 99))
 
 
+def dot_radius(pos, box):
+    """LED noktasının yarıçapı (yerleşim birimi): komşu LED'e değmez ve cihaz kutusunun dışına taşmaz."""
+    if not pos:
+        return 2.0
+    x, y, w, h = box
+    pts = pos if len(pos) <= 400 else pos[::max(1, len(pos) // 400)]
+    uniq = list(dict.fromkeys((round(px, 2), round(py, 2)) for px, py in pts))
+    nn = float("inf")
+    for i, (ax, ay) in enumerate(uniq):
+        for bx, by in uniq[i + 1:]:
+            d = math.hypot(ax - bx, ay - by)
+            if d < nn:
+                nn = d
+    edge = min(min(px - x, x + w - px, py - y, y + h - py) for px, py in uniq)
+    r = min(nn * 0.42, max(1.0, edge) * 0.9, 22.0)
+    return max(1.0, r)
+
+
 class SceneView:
     """Cihazları yerleşimdeki yerlerinde, LED'leri canlı renkleriyle çizer. editable=True ise sürüklenebilir."""
 
@@ -3663,12 +3903,7 @@ class SceneView:
                                outline=LINE, width=2, tags=(tag,))
                 cv.create_oval(CX - R * s * 0.22, CY - R * s * 0.22, CX + R * s * 0.22, CY + R * s * 0.22,
                                fill=CARD2, outline="", tags=(tag,))
-            n = len(t["pos"])
-            spacing = math.sqrt(max(1.0, w * h) / max(1, n)) * s
-            if t.get("circles"):
-                R0 = t["circles"][0][2]
-                spacing = min(spacing, 2 * math.pi * R0 / max(1, n / len(t["circles"])) * s)
-            r = max(1.5, min(spacing * 0.36, 22 * s))      # pencere büyüdükçe LED noktaları da büyür
+            r = max(1.5, dot_radius(t["pos"], t["box4"]) * s)     # pencere büyüdükçe noktalar da büyür
             dots = []
             for px, py in t["pos"]:
                 X2, Y2 = ox + px * s, oy + py * s
@@ -3807,6 +4042,8 @@ class App:
         self.connected_at = 0.0
         self.orgb_user_stopped = False
         self.orgb_state = {"up": False, "procs": 0, "pid": None}
+        self.conflicts = []            # açık olan çakışan ışık programları
+        self._conf_key = None
         self._last_fans = []
         self.power = True
         kb = OLD_REACTIONS.get(self.s.get("react_kb"), self.s.get("react_kb"))
@@ -3836,19 +4073,26 @@ class App:
         if "--tray" in sys.argv and self.tray is not None:
             root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
+        threading.Thread(target=self._conflict_watch, daemon=True).start()
         root.after(1500, self._check_deps)
 
     def _on_ui_error(self, exc, val, tb):
-        import traceback
-        text = "".join(traceback.format_exception(exc, val, tb))
+        """Arayüzdeki bir hata programı asla kapatmaz: kaydedilir, durum satırında gösterilir."""
         try:
-            with open(os.path.join(APP_DIR, "rgb_studio_hata.log"), "a", encoding="utf-8") as f:
-                f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION} (arayüz) =====\n{text}\n")
-        except OSError:
-            pass
-        try:
-            self._set_status("Bir hata oldu, rgb_studio_hata.log dosyasına yazıldı", "bad")
-        except Exception:
+            import traceback
+            try:
+                text = "".join(traceback.format_exception(exc, val, tb, limit=30))
+            except BaseException:             # ör. RecursionError: iz bile yazılamıyorsa kısa bilgi yaz
+                text = f"{getattr(exc, '__name__', exc)}: {val}"
+            try:
+                path = write_log(text, "arayüz")
+            except OSError:
+                path = None
+            try:
+                self._set_status("Bir hata oldu, 'loglar' klasörüne kaydedildi" if path else "Bir hata oldu", "bad")
+            except BaseException:
+                pass
+        except BaseException:
             pass
 
     # ================= Arayüz iskeleti =================
@@ -3980,7 +4224,8 @@ class App:
         w = e.widget
         while w is not None:
             if isinstance(w, ScrollFrame):
-                w.canvas.yview_scroll(int(-e.delta / 120), "units")
+                if w.can_scroll():
+                    w.canvas.yview_scroll(int(-e.delta / 120), "units")
                 return
             if isinstance(w, tk.Listbox):
                 return
@@ -4431,9 +4676,11 @@ class App:
                                                       hover=LINE, fg=TXT, padx=12, pady=5)
         tk.Label(ci, text="Tepki renkleri ('Renk değiştir' sırayla bunlara geçer; tuş dalgası da bu renkte olur)",
                  bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x")
-        self.react_flow = FlowFrame(ci)
-        self.react_flow.pack(fill="x", pady=(6, 12))
-        self._render_react_colors()
+        self.react_items = [{"rgb": tuple(c), "on": True} for c in self.react_colors]
+        self.react_editor = PaletteEditor(ci, self.root, self.react_items, on_change=self._react_changed, tick=False,
+                                          add_text="＋  Renk", title="Tepki rengi")
+        self.react_editor.pack(fill="x", pady=(6, 12))
+        self.react_flow = self.react_editor.flow
         info = tk.Label(ci, text="Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve Yerleşim sayfasındaki "
                                  "gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  "
                                  "Tuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  "
@@ -4455,10 +4702,13 @@ class App:
         for key, text in (("caps", "Caps Lock"), ("num", "Num Lock"), ("scroll", "Scroll Lock")):
             v = tk.BooleanVar(value=bool(self.lock_keys.get(key)))
             self.lock_vars[key] = v
-            purple_check(lf, v, lambda k=key: self._set_lock(k), text)
-        self.lock_btn = tk.Button(lf, text="  Renk  ", bg=to_hex(self.lock_color), fg="#000000", relief="flat", bd=0,
-                                  cursor="hand2", font=FONT_S, activebackground=to_hex(self.lock_color),
-                                  command=self._pick_lock_color)
+            kt = tk.Frame(lf, bg=CARD2, padx=12, pady=6, highlightthickness=2, highlightbackground=CARD2)
+            purple_check(kt, v, lambda k=key: self._set_lock(k), text, bg=CARD2).pack(side="left")
+        tile = tk.Frame(lf, bg=CARD2, padx=12, pady=6, highlightthickness=2, highlightbackground=CARD2)
+        tk.Label(tile, text="Renk", bg=CARD2, fg=TXT, font=FONT).pack(side="left", padx=(0, 8))
+        self.lock_btn = tk.Button(tile, text="", bg=to_hex(self.lock_color), activebackground=to_hex(self.lock_color),
+                                  width=4, relief="flat", bd=0, cursor="hand2", command=self._pick_lock_color)
+        self.lock_btn.pack(side="left", ipady=6)
 
     # ---- palet ----
     def _render_palette(self):
@@ -4513,20 +4763,17 @@ class App:
 
     # ---- tepki renkleri ve kilit tuşları ----
     def _render_react_colors(self):
-        for w in self.react_flow.winfo_children():
-            w.destroy()
-        for i, c in enumerate(self.react_colors):
-            tile = tk.Frame(self.react_flow, bg=CARD2, padx=6, pady=5)
-            hx = to_hex(c)
-            tk.Button(tile, text="", bg=hx, activebackground=hx, width=3, relief="flat", bd=0, cursor="hand2",
-                      command=lambda i=i: self._react_pick(i)).pack(side="left", ipady=4)
-            if len(self.react_colors) > 1:
-                tk.Button(tile, text="✕", bg=CARD2, fg=MUTED, activebackground=CARD2, activeforeground=PINK,
-                          relief="flat", bd=0, cursor="hand2", font=FONT_S,
-                          command=lambda i=i: self._react_remove(i)).pack(side="left", padx=(4, 0))
-        if len(self.react_colors) < 16:
-            flat_button(self.react_flow, "＋  Renk", self._react_add, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=6)
-        self.react_flow.schedule()
+        self.react_items[:] = [{"rgb": tuple(c), "on": True} for c in self.react_colors]
+        self.react_editor.set_items(self.react_items)
+
+    def _react_changed(self):
+        """Düzenleyicide (ekle / sil / değiştir / sürükle) değişince tepki renklerini güncelle."""
+        with self.lock:
+            self.react_colors = [tuple(p["rgb"]) for p in self.react_items]
+        self.s["react_colors"] = [list(c) for c in self.react_colors]
+
+    def _react_move(self, src, dst):
+        self.react_editor.move(src, dst)
 
     def _save_react_colors(self):
         with self.lock:
@@ -4672,17 +4919,19 @@ class App:
             for z in zones:
                 self._device_row(r, z)
                 r += 1
-        # gizlenen cihazlar: açılır / kapanır panel
-        if hid:
-            open_ = getattr(self, "dev_hidden_open", False)
-            flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  Gizlenen cihazlar ({len(hid)})",
-                        self._toggle_dev_hidden, bg=BG, hover=CARD2, fg=MUTED, padx=6, pady=6,
-                        anchor="w").grid(row=r, column=0, sticky="w", pady=(14, 4))
-            r += 1
-            if open_:
-                for z in hid:
-                    self._device_row(r, z, hidden=True)
-                    r += 1
+        # gizlenen cihazlar: Fan sayfasındaki gibi açılır / kapanır panel
+        open_ = getattr(self, "dev_hidden_open", False)
+        flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  Gizli cihazlar ({len(hid)})",
+                    self._toggle_dev_hidden, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=6,
+                    anchor="w").grid(row=r, column=0, sticky="ew", pady=(12, 0))
+        r += 1
+        if open_:
+            if not hid:
+                tk.Label(self.dev_inner, text="Gizli cihaz yok.", bg=BG, fg=MUTED, font=FONT,
+                         anchor="w").grid(row=r, column=0, sticky="w", pady=(6, 0))
+            for z in hid:
+                self._device_row(r, z, hidden=True)
+                r += 1
 
     def _toggle_dev_hidden(self):
         self.dev_hidden_open = not getattr(self, "dev_hidden_open", False)
@@ -4698,8 +4947,17 @@ class App:
 
     def _device_row(self, r, z, hidden=False):
         zid = z["zid"]
-        row = tk.Frame(self.dev_inner, bg=CARD2, padx=14, pady=9)
+        row = tk.Frame(self.dev_inner, bg=CARD2, padx=14, pady=8 if hidden else 9)
         row.grid(row=r, column=0, sticky="ew", pady=3)
+        if hidden:                         # gizliler: sade satır + Göster (Fan sayfasıyla aynı)
+            row.columnconfigure(0, weight=1)
+            tk.Label(row, text=f"{z['title']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT_B,
+                     anchor="w").grid(row=0, column=0, sticky="w")
+            tk.Label(row, text=f"{z['n']} LED", bg=CARD2, fg=MUTED, font=FONT, anchor="e").grid(
+                row=0, column=1, sticky="e", padx=10)
+            flat_button(row, "👁  Göster", lambda: self._hide_zone(zid, False), bg=LINE, hover=ACC, fg=TXT,
+                        padx=10, pady=3).grid(row=0, column=2)
+            return
         row.columnconfigure(2, weight=1)
         var = tk.BooleanVar(value=zid in self.sel)
         purple_check(row, var, lambda: self._toggle_zone(zid, var.get()), bg=CARD2).grid(row=0, column=0, rowspan=2)
@@ -4720,10 +4978,6 @@ class App:
             parts.append(f"Parlaklık %{b}")
         tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED, font=FONT,
                  anchor="e").grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
-        if hidden:
-            flat_button(row, "👁  Göster", lambda: self._hide_zone(zid, False), bg=LINE, hover=ACC, fg=TXT,
-                        padx=12, pady=4).grid(row=0, column=4, rowspan=2)
-            return
         flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, hover=ACC, fg=TXT, padx=14,
                     pady=4).grid(row=0, column=4, rowspan=2)
         flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=CARD2, hover=LINE, fg=MUTED, padx=10,
@@ -5018,8 +5272,8 @@ class App:
         btns = tk.Frame(win, bg=CARD)
         btns.grid(row=1, column=0, sticky="ew", padx=24, pady=16)
         flat_button(btns, "Kaydet", lambda: close(True)).pack(side="right")
-        flat_button(btns, "Uygula", apply_now, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=(8, 0))
-        flat_button(btns, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(btns, "Uygula", apply_now, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(btns, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
         applied = tk.Label(btns, text="", bg=CARD, fg=GREEN, font=FONT_B)
         applied.pack(side="left")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))
@@ -5594,8 +5848,28 @@ class App:
         flat_button(bf, "■  Durdur", self._stop_openrgb_user, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6)
         flat_button(bf, "⟲  Yeniden başlat", self._restart_openrgb, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6)
 
-        c, ci = make_card(inner, "Başlatma")
+        c, ci = make_card(inner, "Işık önceliği ve çakışan programlar")
         c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        self.prio_var = tk.BooleanVar(value=self.s.get("priority_mode", True))
+        purple_check(ci, self.prio_var, self._set_priority_mode,
+                     "Işıkta öncelik RGB Studio'da olsun (başka program renk yazarsa hemen geri al)").pack(anchor="w")
+        self.autoclose_var = tk.BooleanVar(value=self.s.get("auto_close_conflicts", False))
+        purple_check(ci, self.autoclose_var,
+                     lambda: self.s.__setitem__("auto_close_conflicts", bool(self.autoclose_var.get())),
+                     "Çakışan ışık programlarını otomatik kapat (açılır açılmaz)").pack(anchor="w", pady=(6, 0))
+        lbl = tk.Label(ci, text="RGB Fusion, SteelSeries GG gibi programlar da aynı cihazlara renk yazar; ikisi "
+                                "birden yazınca ışıklar 'sapıtır'. Öncelik açıkken RGB Studio yüksek öncelikle çalışır, "
+                                "cihazları düzenli olarak yeniden kendi moduna alır ve renkleri saniyede 10 kez tekrar "
+                                "yazar. Hiç titreme olmaması için en kesin çözüm diğer programı kapatmaktır.",
+                       bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x", pady=(8, 10))
+        auto_wrap(lbl, ci)
+        self.conf_box = tk.Frame(ci, bg=CARD)
+        self.conf_box.pack(fill="x")
+        self._conf_key = None
+
+        c, ci = make_card(inner, "Başlatma")
+        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
         tk.Label(ci, text="OpenRGB nasıl çalışsın", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
         mf = FlowFrame(ci)
         mf.pack(fill="x", pady=(6, 10))
@@ -5614,7 +5888,7 @@ class App:
         auto_wrap(lbl, ci)
 
         c, ci = make_card(inner, "OpenRGB konumu")
-        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
+        c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
         self.srv_path = tk.Label(ci, text="", bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
         self.srv_path.pack(fill="x")
         auto_wrap(self.srv_path, ci)
@@ -5622,13 +5896,13 @@ class App:
                     pady=5).pack(anchor="w", pady=(8, 0))
 
         c, ci = make_card(inner, "OpenRGB'nin bulduğu cihazlar")
-        c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
+        c.grid(row=4, column=0, sticky="ew", pady=(0, 16))
         self.srv_devs = tk.Label(ci, text="", bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
         self.srv_devs.pack(fill="x")
         auto_wrap(self.srv_devs, ci)
 
         c, ci = make_card(inner, "OpenRGB neden ayrı bir program")
-        c.grid(row=4, column=0, sticky="ew")
+        c.grid(row=5, column=0, sticky="ew")
         lbl = tk.Label(ci, text=(
             "OpenRGB açık kaynak ama C++ ile yazılmış büyük bir program; donanıma (USB, SMBus) yönetici sürücüleriyle "
             "erişiyor. Onu bu Python uygulamasının içine derleyip gömmek pratik değil ve her OpenRGB güncellemesinde "
@@ -5637,6 +5911,10 @@ class App:
             bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         lbl.pack(fill="x")
         auto_wrap(lbl, ci)
+
+    def _set_priority_mode(self):
+        self.s["priority_mode"] = bool(self.prio_var.get())
+        self.wake.set()
 
     def _set_orgb_mode(self, m):
         self.s["orgb_mode"] = m
@@ -5675,6 +5953,7 @@ class App:
         self.srv_devs.configure(text="\n".join(f"•  {d}   ({len(zs)} bölge)" for d, zs in
                                                sorted(devs.items(), key=lambda kv: tr_key(kv[0])))
                                 or "Cihaz yok.")
+        self._render_conflicts()
 
     # ================= Sistem sayfası =================
     def _build_system_page(self, pg):
@@ -6000,17 +6279,23 @@ class App:
                 if center and 0.0 in radial and 1.0 in radial:          # iç + dış çerçeve: içten dışa
                     us = [r if direction == "Merkezden dışa" else 1 - r for r in radial]
                     m = 6
-                elif center:                                            # tek halka: her fanın ortasından
-                    us = []
-                    for j, k in tg["seq"]:
-                        c = (k - 1) / 2
-                        dd = abs(j - c) / c if c > 0 else 0.0
-                        us.append(dd if direction == "Merkezden dışa" else 1 - dd)
-                    m = max(2, math.ceil(max(k for _, k in tg["seq"]) / 2) + 1)
                 else:
-                    u = projector(tg["pos"], direction)
-                    us = [u(px, py) for px, py in tg["pos"]]
-                    m = n
+                    # başlangıç ve yön, fanları saran karenin ortasına göre hesaplanır
+                    bx, by, bw, bh = tg["box4"]
+                    mid = (bx + bw / 2, by + bh / 2)
+                    ds = [math.hypot(px - mid[0], py - mid[1]) for px, py in tg["pos"]]
+                    if center and max(ds) - min(ds) < 1e-3 * max(1.0, max(ds)):
+                        # tek fan, tek halka: bütün LED'ler ortaya eşit uzaklıkta -> halkanın sırasına göre
+                        us = []
+                        for j, k in tg["seq"]:
+                            c = (k - 1) / 2
+                            dd = abs(j - c) / c if c > 0 else 0.0
+                            us.append(dd if direction == "Merkezden dışa" else 1 - dd)
+                        m = max(2, math.ceil(max(k for _, k in tg["seq"]) / 2) + 1)
+                    else:
+                        u = projector(tg["pos"], direction, center=mid)
+                        us = [u(px, py) for px, py in tg["pos"]]
+                        m = max(2, min(n, 48))
             else:                                                       # tek sıra LED: n/2 merkez
                 us = linear_u(n, direction)
                 if tg["rev"]:
@@ -6034,6 +6319,7 @@ class App:
         next_try, next_scan = 0.0, 0.0
         moded, auto_sized = set(), set()
         lanes, dev_bufs, pushed, push_time = {}, {}, {}, {}
+        next_reassert = 0.0
         key_fx, click_fx, last_switch = [], [], 0.0
         spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
         targets, tkey = [], None
@@ -6300,9 +6586,16 @@ class App:
                             except Exception:
                                 pass
                         moded.add(di)
+                # öncelik: başka bir ışık programı açıkken cihazları sık sık yeniden bizim moda alır ve
+                # değişmeyen kareyi de 10 kez/sn tekrar yazar -> diğer programın yazdığı renk hemen ezilir
+                fight = bool(self.conflicts) and self.s.get("priority_mode", True)
+                if fight and now >= next_reassert:
+                    next_reassert = now + 3.0
+                    moded.clear()
+                repush = 0.1 if fight else 2.0
                 for di, buf in dev_bufs.items():
                     tb = tuple(buf)
-                    if tb == pushed.get(di) and now - push_time.get(di, 0.0) < 2.0:
+                    if tb == pushed.get(di) and now - push_time.get(di, 0.0) < repush:
                         continue
                     ln = lanes.get(di)
                     if ln is None:
@@ -6328,6 +6621,7 @@ class App:
 
     # ================= Ekran yenileme =================
     def _tick(self):
+        self.ui_beat = time.time()            # arayüz yaşıyor (tek kopya kilidi bunu kontrol eder)
         while True:
             try:
                 kind, data = self.uiq.get_nowait()
@@ -6491,6 +6785,72 @@ class App:
                     return
                 time.sleep(0.5)
 
+    def _conflict_watch(self):
+        """Çakışan ışık programlarını izler; istenirse kapatır; önceliği yükseltir."""
+        while self.running:
+            try:
+                conf = find_conflicts()
+                self.conflicts = conf
+                if self.s.get("priority_mode", True):
+                    raise_priority([p.pid for p in openrgb_processes()])
+                if conf and self.s.get("auto_close_conflicts"):
+                    n = close_processes([pid for c in conf for pid, _ in c["procs"]])
+                    if n:
+                        self.uiq.put(("status", (f"Çakışan ışık programı kapatıldı: "
+                                                 f"{', '.join(c['app'] for c in conf)}", "ok")))
+                        self.conflicts = find_conflicts()
+            except Exception:
+                pass
+            for _ in range(8):
+                if not self.running:
+                    return
+                time.sleep(0.5)
+
+    def _close_conflict(self, app=None):
+        targets = [c for c in self.conflicts if app is None or c["app"] == app]
+        if not targets:
+            return
+        names = ", ".join(c["app"] for c in targets)
+        extra = ""
+        if any(c["app"] == "SteelSeries GG" for c in targets):
+            extra = "\n\nNot: SteelSeries GG kapanınca Sonar ses ayarları ve GG'deki makrolar da kapanır."
+        if not messagebox.askyesno("RGB Studio", f"{names} kapatılsın mı?{extra}"):
+            return
+        pids = [pid for c in targets for pid, _ in c["procs"]]
+
+        def work():
+            close_processes(pids)
+            self.conflicts = find_conflicts()
+            self.uiq.put(("status", (f"Kapatıldı: {names}", "ok")))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _render_conflicts(self):
+        key = tuple((c["app"], tuple(n for _, n in c["procs"])) for c in self.conflicts)
+        if key == self._conf_key:
+            return
+        self._conf_key = key
+        box = self.conf_box
+        for w in box.winfo_children():
+            w.destroy()
+        if not self.conflicts:
+            tk.Label(box, text="✓  Işıkları etkileyen başka bir program açık değil.", bg=CARD, fg=GREEN, font=FONT,
+                     anchor="w").pack(fill="x")
+            return
+        tk.Label(box, text="Bu programlar da ışıklara yazıyor; açık kaldıkça renkler arada değişebilir:", bg=CARD,
+                 fg=PINK, font=FONT, anchor="w").pack(fill="x", pady=(0, 6))
+        for c in self.conflicts:
+            row = tk.Frame(box, bg=CARD2, padx=14, pady=8)
+            row.pack(fill="x", pady=3)
+            row.columnconfigure(0, weight=1)
+            tk.Label(row, text=c["app"], bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
+            procs = ", ".join(sorted({n for _, n in c["procs"]}, key=str.lower))
+            tk.Label(row, text=procs, bg=CARD2, fg=MUTED, font=FONT, anchor="w").grid(row=1, column=0, sticky="w")
+            flat_button(row, "Kapat", lambda a=c["app"]: self._close_conflict(a), padx=14, pady=4).grid(
+                row=0, column=1, rowspan=2)
+        if len(self.conflicts) > 1:
+            flat_button(box, "Hepsini kapat", lambda: self._close_conflict(None), padx=14, pady=5).pack(
+                anchor="w", pady=(8, 0))
+
     def _start_openrgb(self, exe):
         try:
             launch_openrgb(exe, self.s["port"], hidden=self.s.get("orgb_mode") == ORGB_MODES[0])
@@ -6609,6 +6969,34 @@ class App:
         self.root.after(150, self.root.destroy)
 
 
+def kill_other_instances():
+    """Bu bilgisayarda açık olan diğer RGB Studio kopyalarını kapatır."""
+    try:
+        import psutil
+        me = os.getpid()
+        procs = []
+        for pr in psutil.process_iter(["pid", "name", "cmdline"]):
+            name = (pr.info.get("name") or "").lower()
+            args = [str(x).lower() for x in (pr.info.get("cmdline") or [])]
+            is_us = name.startswith(("python", "py.exe", "py")) and any(
+                os.path.basename(x).startswith("rgb_studio") and x.endswith((".py", ".pyw")) for x in args)
+            if pr.info["pid"] != me and is_us:
+                try:
+                    pr.terminate()
+                    procs.append(pr)
+                except Exception:
+                    pass
+        gone, alive = psutil.wait_procs(procs, timeout=5)
+        for pr in alive:
+            try:
+                pr.kill()
+            except Exception:
+                pass
+        return True
+    except Exception:
+        return False
+
+
 def replace_old_version():
     """Devri bilmeyen eski bir sürüm (ör. v8) tepside açıksa sorup kapatır."""
     r = tk.Tk()
@@ -6618,19 +7006,31 @@ def replace_old_version():
     r.destroy()
     if not ok:
         return False
+    return kill_other_instances()
+
+
+def shutdown_process():
+    """Program hangi yoldan biterse bitsin: fanları BIOS'a ver, tepsi simgesini kaldır, işlemi sonlandır.
+    (Önceden arayüz çökünce tepsi simgesi işlemi açık tutuyor, yeni sürüm açılamıyordu.)"""
     try:
-        import psutil
-        me = os.getpid()
-        procs = []
-        for pr in psutil.process_iter(["pid", "cmdline"]):
-            cmd = " ".join(pr.info.get("cmdline") or []).lower()
-            if pr.info["pid"] != me and "rgb_studio" in cmd and "python" in cmd:
-                pr.terminate()
-                procs.append(pr)
-        psutil.wait_procs(procs, timeout=5)
-    except Exception:
-        return False
-    return True
+        FAN.stop(wait=2.0)
+    except BaseException:
+        pass
+    app = APP_HOLDER.get("app")
+    if app is not None and getattr(app, "tray", None) is not None:
+        try:
+            app.tray.stop()
+        except BaseException:
+            pass
+
+
+def _force_exit_later(delay):
+    time.sleep(delay)
+    shutdown_process()
+    os._exit(0)
+
+
+APP_HOLDER = {}
 
 
 def main():
@@ -6642,12 +7042,19 @@ def main():
         except Exception:
             pass          # onay verilmezse normal yetkiyle devam (fan kontrolü ve RAM çalışmayabilir)
     # 2) tek kopya: aynı sürüm açıksa onu öne getir; farklı sürüm açıksa o kapanır, bu açılır
-    holder = {}
+    holder = APP_HOLDER
     post = lambda msg: holder["app"].uiq.put(("tray", msg)) if "app" in holder else None
+
+    def alive():
+        app = holder.get("app")
+        return app is None or time.time() - getattr(app, "ui_beat", time.time()) < 20
     wait = 8.0 if ("--elevated" in sys.argv or "--restarted" in sys.argv) else 0.0
-    got = claim_single_instance(lambda: post("show"), wait, on_replace=lambda: post("quit"))
+    got = claim_single_instance(lambda: post("show"), wait, on_replace=lambda: post("quit"), alive=alive)
+    if got == "stuck":                       # eski kopya takılı kalmış (ör. arayüzü çökmüş): kapat, yerine geç
+        kill_other_instances()
+        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"), alive=alive)
     if got == "old" and replace_old_version():
-        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"))
+        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"), alive=alive)
     if got is not True:
         return
     set_app_id()
@@ -6656,18 +7063,34 @@ def main():
     root.mainloop()
 
 
+LOG_DIR = os.path.join(APP_DIR, "loglar")
+_LOG_FILE = {}
+
+
+def write_log(text, where=""):
+    """Hataları 'loglar' klasörüne yazar. Her çalıştırmanın ilk hatası yeni bir dosya açar:
+    loglar/hata_2026-12-05_22-16-35.log  (aynı çalıştırmadaki sonraki hatalar aynı dosyaya eklenir)."""
+    os.makedirs(LOG_DIR, exist_ok=True)
+    path = _LOG_FILE.get("path")
+    if not path:
+        path = os.path.join(LOG_DIR, time.strftime("hata_%Y-%m-%d_%H-%M-%S.log"))
+        _LOG_FILE["path"] = path
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION}"
+                f"{'  (' + where + ')' if where else ''} =====\n{text}\n")
+    return path
+
+
 def report_crash(exc_text):
-    path = os.path.join(APP_DIR, "rgb_studio_hata.log")
     try:
-        with open(path, "a", encoding="utf-8") as f:
-            f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION} =====\n{exc_text}\n")
+        path = write_log(exc_text)
     except OSError:
-        pass
+        path = "(yazılamadı)"
     try:
         r = tk.Tk()
         r.withdraw()
         messagebox.showerror("RGB Studio", "Program bir hatayla karşılaştı.\n\nAyrıntılar şu dosyaya yazıldı:\n"
-                             f"{path}\n\nBu dosyayı Claude'a gönderirsen düzeltebiliriz.\n\n{exc_text[-600:]}")
+                             f"{path}\n\nBu dosyayı programı sana veren kişiye gönderirsen düzeltilebilir.\n\n{exc_text[-600:]}")
         r.destroy()
     except Exception:
         pass
@@ -6679,3 +7102,6 @@ if __name__ == "__main__":
         main()
     except Exception:
         report_crash(traceback.format_exc())
+    finally:
+        shutdown_process()
+        os._exit(0)          # arka planda kalan iş parçacıkları (tepsi vb.) işlemi açık tutmasın
