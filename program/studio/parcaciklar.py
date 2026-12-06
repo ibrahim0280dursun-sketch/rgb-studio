@@ -440,7 +440,7 @@ class FlowFrame(tk.Frame if tk else object):
             self.configure(height=new_h)
 
 
-def auto_wrap(label, container, margin=20):
+def auto_wrap(label, container, margin=44):
     """Etiketin satır genişliğini kapsayıcısına göre ayarlar (taşan yazı alta kayar).
     Kapsayıcı başına TEK bağlantı kurulur; silinmiş etiketler listeden kendiliğinden çıkar. (Eskiden her yeniden
     çizimde yeni bağlantı ekleniyor, silinmiş etiketlere ulaşmaya çalışıp binlerce hata yazıyordu.)"""
@@ -498,6 +498,51 @@ def modal(win):
     except Exception:
         pass
     return win
+
+
+class ButtonGrid(tk.Frame if tk else object):
+    """Düğmeleri eşit genişlikte sütunlara dizer (ör. her satırda iki). Düğme bu çerçeveye flat_button ile
+    yaratılır, sonra add(düğme, span) ile yerleştirilir; span sütun kadar yer kaplar."""
+
+    def __init__(self, parent, cols=2, bg=None, gap=8):
+        super().__init__(parent, bg=bg or CARD)
+        self.cols, self.gap, self.n = cols, gap, 0
+        for c in range(cols):
+            self.columnconfigure(c, weight=1, uniform="esit")
+
+    def add(self, b, span=1):
+        r, c = divmod(self.n, self.cols)
+        if c + span > self.cols:
+            r, c = r + 1, 0
+        g = self.gap // 2
+        b.grid(row=r, column=c, columnspan=span, sticky="ew", padx=(0 if c == 0 else g, 0 if c + span == self.cols else g),
+               pady=(0 if r == 0 else self.gap, 0))
+        self.n = r * self.cols + c + span
+        return b
+
+    def schedule(self):
+        """FlowFrame ile aynı arayüz (yeniden dizme gerekmez)."""
+
+
+def tab_panel(parent, tabs, on_select, width=360):
+    """Sekmeli yan panel: sekme düğmeleri panelin başlık şeridinde, eşit genişlikte; içerik altta.
+    Döndürür: (panel, şerit, gövde, {anahtar: düğme}). Gövdede sekmeler row=0, column=0 hücresinde üst üste durur."""
+    panel = tk.Frame(parent, bg=BG, width=width, highlightthickness=1, highlightbackground=LINE)
+    panel.grid_propagate(False)
+    panel.columnconfigure(0, weight=1)
+    panel.rowconfigure(1, weight=1)
+    hb = panel_head_bg()
+    strip = ButtonGrid(panel, cols=len(tabs), bg=hb, gap=6)
+    strip.configure(padx=10, pady=10)
+    strip.grid(row=0, column=0, sticky="ew")
+    btns = {}
+    for key, text in tabs:
+        btns[key] = strip.add(flat_button(strip, text, lambda k=key: on_select(k), bg=CARD2, size="small"))
+    body = tk.Frame(panel, bg=BG, padx=10, pady=10)
+    body.grid(row=1, column=0, sticky="nsew")
+    body.columnconfigure(0, weight=1)
+    body.rowconfigure(0, weight=1)
+    return panel, strip, body, btns
 
 
 def popup_menu(root, items, x, y):

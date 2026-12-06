@@ -6,6 +6,7 @@
 - Düğmelere üzerine gelme, tıklama ve açma / kapama animasyonu; süre, açılma, koyulaşma ve çerçeve kalınlığı tema düzenleyiciden ayarlanıyor
 - Temalar paylaşılabiliyor: Sistem > Tema > "Paylaş" ile dosyaya kaydet ya da tek satırlık paylaşım kodunu kopyala; "İçe aktar" ile dosyadan ya da koddan ekle
 - Kaydırıcı tutamağı dolu kısmın içinde, maks değerin gerisinde kalıyor
+- Önizleme ve Yerleşim panelinde sekmeler panelin başlığında, eşit genişlikte; yön, akış ve araç düğmeleri her satırda iki eşit düğme; Modlar altında "Yeni mod" tam genişlikte, Favori / Düzenle / Sil eşit (favori olunca vurgu renginde)
 - Önizleme ve Yerleşim sayfalarında panel solda; Yerleşim'de "Seçili cihazlar" artık "Seçim" sekmesinde (Önizleme gibi)
 - Sağ tuşu basılı tutup alan seçebilir, sağ tıklayarak seçililer için hızlı menü açabilirsin: Yerleşim'de yön, akış, döndür, grupla; Önizleme'de mod ata, grup bağla / çöz, genel moda döndür
 - Önizleme / Yerleşim tuvalinde cihaz adları birbirinin ve LED'lerin üstüne binmiyor (çakışırsa bir satır yukarı çıkıyor, zeminli)

@@ -43,7 +43,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
 | `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
-| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
+| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
 | `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
@@ -90,7 +90,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - **Cihaz yerleşimi / yön:** `yerlesim.py` ve `motor.py` `_build_targets`.
 - **Sağ tuş menüsü (tuvalde):** `SceneView._press3/_release3` → `_pv_menu_items` (Önizleme) / `_layout_menu_items` (Yerleşim).
 - **Tema paylaşma:** `tema.theme_to_code` / `theme_from_text`; Sistem sayfasında `_theme_share_menu`, `_import_theme_*`.
-- Önizleme ve Yerleşim: panel solda (sütun 0), tuval sağda; Yerleşim sekmeleri Ayarlar / Seçim / Şemalar.
+- Önizleme ve Yerleşim: panel solda (sütun 0, `tab_panel`: sekmeler panelin başlık şeridinde), tuval sağda; Yerleşim sekmeleri
+  Ayarlar / Seçim / Şemalar. Düğme dizileri `ButtonGrid` (her satırda iki eşit düğme; `auto_wrap` payı 44 px).
 
 ## Bilinmesi gerekenler (tuzaklar)
 - **Tema renkleri:** modüller renkleri `from .tema import CARD` ile alır. `apply_theme` yeni renkleri bu kopyaların
