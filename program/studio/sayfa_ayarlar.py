@@ -97,6 +97,7 @@ class AyarlarSayfasi:
         self._paint_reactions()
 
         c, ci = make_card(inner, "Kilit tuşları (klavye)")
+        self._lock_ci = ci
         c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
         tk.Label(ci, text="Açıkken o tuş seçtiğin renkte yanık kalsın:", bg=CARD, fg=MUTED, font=FONT,
                  anchor="w").pack(fill="x", pady=(0, 6))
@@ -113,10 +114,36 @@ class AyarlarSayfasi:
         self.lock_btn = tk.Button(tile, text="", bg=to_hex(self.lock_color), activebackground=to_hex(self.lock_color),
                                   width=4, relief="flat", bd=0, cursor="hand2", command=self._pick_lock_color)
         self.lock_btn.pack(side="left", ipady=6)
+        c, ci = make_card(inner, "Gruplar ve şemalar")
+        c.grid(row=4, column=0, sticky="ew", pady=(0, 16))
+        self.split_var = tk.BooleanVar(value=bool(getattr(self, "split_groups", False)))
+        purple_check(ci, self.split_var, lambda: self._set_split_groups(self.split_var.get()),
+                     "Önizleme ve Yerleşim grup / şemalarını ayır").pack(anchor="w")
+        lbl = tk.Label(ci, text="Kapalıyken iki sayfa aynı grupları ve şemaları kullanır: birinde kurduğun grup "
+                                "öbüründe de görünür, şema yerleşimi ve modları birlikte kaydeder / yükler. Açarsan "
+                                "her sayfanın grupları ve şemaları ayrı tutulur.", bg=CARD, fg=MUTED, font=FONT,
+                       anchor="w", justify="left")
+        lbl.pack(fill="x", pady=(6, 0))
+        auto_wrap(lbl, ci)
+        ci = self._lock_ci
         self.lock_info = tk.Label(ci, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         self.lock_info.pack(fill="x", pady=(6, 0))
         auto_wrap(self.lock_info, ci)
+        flat_button(ci, "Klavyede göster", self._show_lock_leds, bg=CARD2, size="small").pack(anchor="w", pady=(6, 0))
         self._update_lock_info()
+
+    def _show_lock_leds(self, step=0):
+        """Bulunan kilit LED'lerini cihazda sırayla 1,5 sn beyaz yakar (diğer LED'ler söner)."""
+        found = list(getattr(self, "_lock_found", []))
+        if not found:
+            self._update_lock_info()
+            found = list(getattr(self, "_lock_found", []))
+        with self.lock:
+            self.led_probe = found[step] if step < len(found) else None
+        self.wake.set()
+        if step < len(found):
+            self.root.after(1500, lambda: self._show_lock_leds(step + 1))
+        return found
 
     def _update_lock_info(self):
         """Kilit tuşu LED'i bulunan cihazları yazar; hiç yoksa LED adlarını loga yazar (sorunu bulmak için)."""
@@ -124,21 +151,30 @@ class AyarlarSayfasi:
         if lbl is None or not lbl.winfo_exists():
             return
         info = list(getattr(self, "zone_info", None) or [])
-        found = []
+        found, self._lock_found = [], []
         for z in info:
-            keys = z.get("keys") or {}
-            hit = [t for k, t in (("caps", "Caps"), ("num", "Num"), ("scroll", "Scroll"))
-                   if lock_led_index(keys, k) is not None]
+            lmap = z.get("lock_leds")
+            if lmap is None:
+                lmap = {k: [i] for k in ("caps", "num", "scroll")
+                        for i in [lock_led_index(z.get("keys") or {}, k)] if i is not None}
+            hit = []
+            for k, t in (("caps", "Caps"), ("num", "Num"), ("scroll", "Scroll")):
+                if lmap.get(k):
+                    hit.append(f"{t} (LED {', '.join(str(i) for i in lmap[k])})")
+                    self._lock_found += [(z["zid"], i) for i in lmap[k]]
             if hit:
-                found.append(f"{z.get('title') or z.get('dev')} ({', '.join(hit)})")
+                found.append(f"{z.get('title') or z.get('dev')}: {', '.join(hit)}")
+        dark = max(self.lock_color) < 200
         if found:
-            lbl.config(text="Kilit LED'i bulunan: " + "; ".join(found))
+            lbl.config(text="Kilit LED'i bulunan: " + "; ".join(found) + (
+                "\nSeçtiğin renk koyu: klavyede sönük görünebilir, daha parlak bir renk seç." if dark else "")
+                + "\n'Klavyede göster' bu LED'leri sırayla beyaz yakar: yanan tuş kilit tuşu değilse bana bildir.")
         elif info:
             lbl.config(text="Cihazlarında Caps / Num / Scroll Lock LED'i bulunamadı."
                        + (" Klavyenin LED adları loglar klasörüne yazıldı." if any(
                            z.get("dtype") in ("KEYBOARD", "KEYPAD") for z in info) else ""))
             kbs = [z for z in info if z.get("dtype") in ("KEYBOARD", "KEYPAD")]
-            if kbs and not getattr(self, "_lock_logged", False):
+            if kbs and any(self.lock_keys.values()) and not getattr(self, "_lock_logged", False):
                 self._lock_logged = True
                 try:
                     from .kayit import write_log
@@ -242,6 +278,7 @@ class AyarlarSayfasi:
         with self.lock:
             self.lock_keys[key] = bool(self.lock_vars[key].get())
         self.s["lock_keys"] = dict(self.lock_keys)
+        self._update_lock_info()
         self.wake.set()
 
     def _pick_lock_color(self):
@@ -250,6 +287,7 @@ class AyarlarSayfasi:
             with self.lock:
                 self.lock_color = tuple(res)
             self.s["lock_color"] = list(res)
+            self._update_lock_info()
             self.lock_btn.configure(bg=to_hex(res), activebackground=to_hex(res))
 
     # ---- kaydırıcıların %100 değeri ----

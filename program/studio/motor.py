@@ -121,7 +121,7 @@ class Motor:
                     "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
                     "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
                     "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
-                    "keys": inf.get("keys", {}), "label": label,
+                    "keys": inf.get("keys", {}), "lock_leds": inf.get("lock_leds"), "label": label,
                     "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
                     "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100})
         if not targets:
@@ -506,10 +506,18 @@ class Motor:
                                     cols[j] = mix(cols[j], ripple_col, k)
                     if bright > 0 and locks and tg["keys"]:      # kilit tuşu LED'i olan her cihaz (klavye türü şart değil)
                         cols = list(cols)
+                        lmap = tg.get("lock_leds")
                         for name, on in locks.items():
-                            idx = lock_led_index(tg["keys"], name)
-                            if on and lock_cfg.get(name) and idx is not None and idx < n:
-                                cols[idx] = lock_col
+                            if not (on and lock_cfg.get(name)):
+                                continue
+                            if lmap is not None:
+                                idxs = lmap.get(name, ())
+                            else:
+                                i1 = lock_led_index(tg["keys"], name)
+                                idxs = () if i1 is None else (i1,)
+                            for idx in idxs:
+                                if idx < n:
+                                    cols[idx] = lock_col
                     if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
                         cols = [(18, 18, 18)] * n
                         if 0 <= probe[1] < n:
@@ -610,6 +618,8 @@ class Motor:
                 self._update_found(*data)
             elif kind == "update_failed":
                 self._set_status("Güncelleme yapılamadı: " + str(data), "warn")
+            elif kind == "update_check":
+                self._update_checked(data)
             elif kind == "whats_new":
                 self._show_release_notes(*data)
 

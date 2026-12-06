@@ -19,7 +19,7 @@ rem Yeni kurulan Python bu pencerenin PATH'inde henuz yok, bilinen yerinden cali
 set "PYDIR=%LOCALAPPDATA%\Programs\Python\Python3%PYMINOR%"
 if exist "%PYDIR%\python.exe" (
     set "PATH=%PYDIR%;%PYDIR%\Scripts;%PATH%"
-    "%PYDIR%\python.exe" kurulum.py
+    "%PYDIR%\python.exe" kurulum.py --python Python.Python.3.%PYMINOR%
     goto :eof
 )
 call :calistir && goto :eof

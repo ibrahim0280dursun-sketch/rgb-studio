@@ -634,6 +634,7 @@ class OnizlemeSayfasi:
 
     def _pv_store(self):
         self.s["preview_groups"] = self.preview_groups
+        self._mirror_groups("preview")
         self.preview_view.invalidate()
         self._pv_refresh()
 
@@ -642,6 +643,9 @@ class OnizlemeSayfasi:
         if not name or not name.strip():
             return
         name = name.strip()
+        if self._shared():                 # ortak şema: yerleşim, akış ve yön de kaydedilir
+            self._store_preset(name)
+            return
         self.preview_presets = [p for p in self.preview_presets if p["name"] != name]
         self.preview_presets.append({"name": name, "mode": self.mode_key, "zone_modes": dict(self.zone_modes),
                                      "groups": [dict(g, members=list(g["members"])) for g in self.preview_groups]})
@@ -652,6 +656,12 @@ class OnizlemeSayfasi:
         p = next((p for p in self.preview_presets if p["name"] == name), None)
         if not p:
             return
+        if self._shared() and "layout" in p and not getattr(self, "_loading_shared", False):
+            self._loading_shared = True
+            try:
+                self._load_preset(name)              # ortak şema: yerleşim de yüklenir
+            finally:
+                self._loading_shared = False
         self.preview_multi = set()
         self.zone_modes = dict(p.get("zone_modes") or {})
         self.preview_groups = [dict(g, members=list(g["members"])) for g in (p.get("groups") or [])]
@@ -665,6 +675,9 @@ class OnizlemeSayfasi:
     def _pv_delete_preset(self, name):
         self.preview_presets = [p for p in self.preview_presets if p["name"] != name]
         self.s["preview_presets"] = self.preview_presets
+        if self._shared():
+            self.layout_presets = [p for p in self.layout_presets if p["name"] != name]
+            self._mirror_presets("preview")
         self._pv_refresh()
 
     def _pv_refresh(self):

@@ -216,6 +216,26 @@ if not app.preview_groups:
     app._pv_refresh()
     assert any("Henüz grup yok" in str(w.kw.get("text")) for w in app.pv_groups_box.winfo_children())
 ok.append("12.4: Türkçe büyük harf, kilit LED adları, mod hedefi, boş grup yazısı")
+# --- 12.5) ortak grup / şemalar, kilit LED haritası, elle güncelleme denetimi
+assert r.lock_led_map(["a","num lock","x","num lock led","caps_lock"])=={"num":[1,3],"caps":[4]}
+assert not app.split_groups
+zs=[t["id"] for t in app.scene_ui][:2]
+if len(zs)==2:
+    app.preview_multi=set(zs); app._pv_group()
+    assert any(set(g["members"])==set(zs) for g in app.layout_groups), app.layout_groups   # Önizleme -> Yerleşim
+    gid=next(g["id"] for g in app.layout_groups if set(g["members"])==set(zs))
+    app._delete_group(gid); assert not any(set(g["members"])==set(zs) for g in app.preview_groups)  # Yerleşim -> Önizleme
+    app.preview_multi=set()
+app._store_preset("Ortak"); assert any(p["name"]=="Ortak" and "zone_modes" in p for p in app.preview_presets)
+app._pv_delete_preset("Ortak"); assert not any(p["name"]=="Ortak" for p in app.layout_presets)
+app._set_split_groups(True)
+app._store_preset("Ayrı"); assert not any(p["name"]=="Ayrı" for p in app.preview_presets)
+app._set_split_groups(False); assert any(p["name"]=="Ayrı" for p in app.preview_presets)   # birleşince görünür
+app.layout_presets=[p for p in app.layout_presets if p["name"]!="Ayrı"]; app._save_presets()
+assert "güncel" in app._update_checked(None) and "Denetlenemedi" in app._update_checked("Denetlenemedi: x")
+shown=[]; app._show_release_notes=lambda *a: shown.append(a)
+assert "12.99" in app._update_checked(("12.99","http://x","- not")) and shown
+ok.append("12.5: ortak grup / şemalar, kilit LED haritası, elle güncelleme denetimi")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

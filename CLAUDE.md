@@ -29,6 +29,10 @@
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz
   `self.uiq` kuyruğu (`_tick` 40 ms'de bir boşaltır). `self.wake` (Event) motoru hemen uyandırır.
 - **Kural:** Tk'ye yalnızca ana iş parçacığından dokunulur. Diğerleri `uiq`'ya yazar.
+- Kurulum / kaldırma: `program/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar
+  (`record`: python, winget, packages); `program/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır) tersi sırayla kaldırır.
+  `rgb_studio_exe.ico` BMP biçimli ikondur: csc.exe PNG'li `rgb_studio.ico`'yu okuyamaz (`ensure_launcher_exe`).
+  Yeni dağıtım dosyası eklersen `.github/workflows/surum.yml` zip listesine de ekle.
 - Ayarlar: `program/rgb_studio_ayarlar.json` (`load_settings` / `save_settings`, `DEFAULTS`, `SETTINGS_VERSION = 5`).
 
 ## Dosya haritası (`program/studio/`)
@@ -59,7 +63,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
 | `reklam.py` | 70 | Reklam alanları (v13, şimdilik test) | `TEST_ADS` (kart: title/text/image/link), `ads_enabled` (`dev_ads` açık ve `license_key` yok), `ad_card` |
-| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
+| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_check_updates_now` / `_update_checked`, `_uninstall`, `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
 | `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
@@ -109,6 +113,9 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   sonsuz döngüye girer ve program log bırakmadan donar (12.3). İpucu `SceneView._hover_motion` ile (`<Motion>` + `_heads`).
 - Önizlemede cihaz seçiliyken Modlar listesi seçililerin modunu hedefler: `_target_key()` (karışıksa None).
 - `ScrollFrame(fill=True)`: içerik kısaysa ağırlıklı satırdaki kart alta kadar uzar; çubuk yalnızca taşınca görünür.
+- Grup / şemalar varsayılan olarak iki sayfada ortak (`split_groups` False): `_mirror_groups`, `_mirror_presets`,
+  `_merge_shared` (sayfa_yerlesim). Grup ya da şema değiştiren yeni kod `_save_groups` / `_pv_store` / `_save_presets` üzerinden geçmeli.
+- Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 

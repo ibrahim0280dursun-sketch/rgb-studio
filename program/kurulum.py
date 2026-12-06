@@ -6,7 +6,8 @@
    kopyası; adı, açıklaması ve simgesi RGB Studio olur. Görev Yöneticisi'nde "Python" yerine
    "RGB Studio" görünür. Hazırlanamazsa program normal Python ile çalışır, hiçbir şey bozulmaz.
    (Önce 2. adım: OpenRGB ve PawnIO sürücüsü yoksa winget ile kurulur.)
-3) Klasöre ve masaüstüne "RGB Studio" kısayolu koyar, programı açar.
+3) Program klasörüne "RGB Studio.exe" (csc.exe ile), klasöre ve masaüstüne "RGB Studio" kısayolu koyar,
+   programı açar. Kurduklarını kurulum_kaydi.json'a yazar; Kaldir.bat (kaldirma.py) bunları ters sırayla kaldırır.
 """
 import ctypes
 import os
@@ -46,6 +47,31 @@ PACKAGES = [  # (pip paketi, ne işe yarar)
     ("pillow", "tepsi simgesi ve ikonlar"),
 ]
 BASE = sys.base_prefix
+RECORD = os.path.join(APP_DIR, "kurulum_kaydi.json")   # kaldirma.py neyi kurduğumuzu buradan bilir
+
+
+def record(key, value):
+    """Kurulumun yüklediklerini kaydeder (kaldırırken yalnızca bizim kurduklarımız kaldırılsın diye)."""
+    import json
+    try:
+        data = json.load(open(RECORD, encoding="utf-8"))
+    except Exception:
+        data = {}
+    if isinstance(data.get(key), list):
+        data[key] = sorted(set(data[key]) | set(value))
+    else:
+        data[key] = value
+    with open(RECORD, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def _pip_has(pkg):
+    try:
+        from importlib import metadata
+        metadata.version(pkg)
+        return True
+    except Exception:
+        return False
 
 
 def line(text=""):
@@ -62,16 +88,21 @@ def head(text):
 # ----------------------------------------------------------------------------- paketler
 def install_packages():
     head("1/4  Gerekli paketler kuruluyor")
-    failed = []
+    failed, new = [], []
     for pkg, why in PACKAGES:
         line(f"  •  {pkg:<16} ({why}) ...")
+        had = _pip_has(pkg)
         r = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", pkg],
                            capture_output=True, text=True)
         if r.returncode == 0:
             line("     tamam")
+            if not had:
+                new.append(pkg)
         else:
             failed.append(pkg)
             line("     KURULAMADI  ->  " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:160])
+    if new:
+        record("packages", new)
     return failed
 
 
@@ -109,6 +140,8 @@ def _winget_install(pkg_id, name):
                         "--accept-package-agreements", "--accept-source-agreements"])
     ok = r.returncode == 0
     line("     tamam" if ok else f"     KURULAMADI (winget kodu {r.returncode})")
+    if ok:
+        record("winget", [pkg_id])
     return ok
 
 
@@ -389,20 +422,48 @@ def build_runtime():
 
 
 # ----------------------------------------------------------------------------- kısayollar
-def make_shortcut(lnk, target, args):
+def make_shortcut(lnk, target, args, desktop=False):
+    """Kısayol oluşturur. desktop=True: lnk yalnızca dosya adıdır, masaüstü klasörü PowerShell içinde bulunur
+    (eskiden yol Python'a okunup geri veriliyordu; "Masaüstü" / OneDrive gibi Türkçe karakterli yollar
+    konsol kod sayfasında bozulup kısayol konamıyordu)."""
     q = lambda p: str(p).replace("'", "''")
-    ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('" + q(lnk) + "');"
+    where = (f"(Join-Path ([Environment]::GetFolderPath('Desktop')) '{q(lnk)}')" if desktop else f"'{q(lnk)}'")
+    ps = ("$ErrorActionPreference='Stop';$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + where + ");"
           f"$s.TargetPath='{q(target)}';$s.Arguments='{q(args)}';$s.WorkingDirectory='{q(APP_DIR)}';"
           f"$s.IconLocation='{q(ICON)}';$s.Description='RGB Studio';$s.Save()")
-    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
-                       capture_output=True, text=True)
+    try:
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                           capture_output=True, text=True, errors="replace", timeout=60)
+    except Exception as e:
+        line(f"     ({e})")
+        return False
+    if r.returncode != 0:
+        err = (r.stderr or r.stdout or "").strip().splitlines()
+        line("     (" + (err[0][:160] if err else f"kod {r.returncode}") + ")")
     return r.returncode == 0
+
+
+def launcher_exe():
+    """Program klasörüne çift tıklanınca açan 'RGB Studio.exe' (programın kendisi de açılışta yapar)."""
+    try:
+        sys.path.insert(0, APP_DIR)
+        from studio.sistem import ensure_launcher_exe
+        exe = ensure_launcher_exe(force=True)
+    except Exception as e:
+        line(f"  RGB Studio.exe (program klasörü) hazırlanamadı: {e}")
+        return None
+    line("  Program klasörüne 'RGB Studio.exe' kondu (çift tıklayınca program açılır)." if exe else
+         "  Program klasörüne 'RGB Studio.exe' konamadı (ayrıntı loglar klasöründe); kısayol kullanılacak.")
+    return exe
 
 
 def shortcuts(exe):
     head("4/4  Kısayollar")
-    target = exe or os.path.join(BASE, "pythonw.exe")
-    args = f'"{SCRIPT}"'
+    launcher = launcher_exe()
+    if launcher:
+        target, args = launcher, ""
+    else:
+        target, args = exe or os.path.join(BASE, "pythonw.exe"), f'"{SCRIPT}"'
     ok = make_shortcut(os.path.join(APP_DIR, "RGB Studio.lnk"), target, args)
     line("  Klasöre 'RGB Studio' kısayolu " + ("kondu." if ok else "KONAMADI."))
     try:
@@ -410,12 +471,9 @@ def shortcuts(exe):
     except EOFError:
         ans = "e"
     if ans in ("", "e", "evet", "y"):
-        desk = subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
-                              capture_output=True, text=True).stdout.strip() or os.path.join(os.path.expanduser("~"),
-                                                                                             "Desktop")
-        ok = make_shortcut(os.path.join(desk, "RGB Studio.lnk"), target, args)
+        ok = make_shortcut("RGB Studio.lnk", target, args, desktop=True)
         line("  Masaüstüne kısayol " + ("kondu." if ok else "KONAMADI."))
-    return target
+    return exe or os.path.join(BASE, "pythonw.exe")
 
 
 def main():
@@ -431,6 +489,10 @@ def main():
     if sys.version_info < (3, 10):
         line("  Python 3.10 veya daha yeni bir sürüm gerekli. python.org'dan güncel Python'u kur.")
         return 1
+    if "--python" in sys.argv[1:]:            # Kurulum.bat Python'u kendisi kurduysa
+        i = sys.argv.index("--python")
+        if i + 1 < len(sys.argv):
+            record("python", sys.argv[i + 1])
     failed = install_packages()
     if "openrgb-python" in failed:
         line("\n  openrgb-python kurulamadı; internet bağlantısını kontrol edip Kurulum.bat'ı tekrar çalıştır.")
@@ -446,6 +508,7 @@ def main():
         line("  Elle kurman gerekenler: " + ", ".join(missing) + " (indirme sayfaları açıldı).")
         line("  Kurduktan sonra programı açman yeterli; Kurulum.bat'ı tekrar çalıştırmana gerek yok.")
     line("  Bundan sonra programı 'RGB Studio' kısayolu ile aç.")
+    line("  Kaldırmak istersen: program klasöründeki Kaldir.bat (ya da Sistem > Programı kaldır).")
     line("  İlk açılışta Windows yönetici izni sorar: 'Evet' de (fanlar ve RAM ışıkları için gerekli).")
     try:
         input("\n  Programı şimdi açmak için Enter'a bas...")

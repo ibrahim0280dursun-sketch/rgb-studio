@@ -81,6 +81,12 @@ class SistemSayfasi:
         purple_check(ci, upd_var, lambda: self.s.__setitem__("auto_update", upd_var.get()),
                      f"Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm {APP_VERSION})"
                      ).pack(anchor="w", pady=(6, 0))
+        uf = tk.Frame(ci, bg=CARD)
+        uf.pack(fill="x", pady=(10, 0))
+        self.upd_btn = flat_button(uf, "⟳  Güncellemeleri şimdi denetle", self._check_updates_now, bg=CARD2)
+        self.upd_btn.pack(side="left")
+        self.upd_lbl = tk.Label(uf, text=f"Şu anki sürüm: {APP_VERSION}", bg=CARD, fg=MUTED, font=FONT, anchor="w")
+        self.upd_lbl.pack(side="left", padx=(12, 0))
         if self.tray is None:
             tk.Label(ci, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
                      font=FONT).pack(anchor="w", pady=(4, 0))
@@ -128,6 +134,13 @@ class SistemSayfasi:
                           "döner ve program yeniden başlar.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
                  justify="left").pack(fill="x")
         flat_button(ci, "⟲  Bütün ayarları sıfırla", self._reset_all_settings, bg=DANGER).pack(anchor="w", pady=(8, 0))
+        lbl = tk.Label(ci, text="Programı kaldır: RGB Studio kapanır ve kaldırma penceresi açılır. Kurulumun yüklediği "
+                                "her şey (kısayollar, Windows açılışında başlatma, RGB Studio.exe, istersen OpenRGB, "
+                                "PawnIO, Python paketleri ve program klasörü) kurulumun tersi sırayla kaldırılır.",
+                       bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x", pady=(14, 0))
+        auto_wrap(lbl, ci)
+        flat_button(ci, "🗑  Programı kaldır", self._uninstall, bg=DANGER).pack(anchor="w", pady=(8, 0))
 
     def _set_tray_item(self, key, on):
         items = [k for k, _ in self.TRAY_ITEMS if k in self.s.get("tray_items", self.TRAY_DEFAULT)]
@@ -137,6 +150,54 @@ class SistemSayfasi:
             items.remove(key)
         self.s["tray_items"] = [k for k, _ in self.TRAY_ITEMS if k in items]
         self._refresh_tray()
+
+    def _check_updates_now(self):
+        """Sistem > 'Güncellemeleri şimdi denetle': GitHub'daki son sürüme bakar (arka planda).
+        Yeni sürüm varsa notlarını 'Güncelle ve yeniden başlat' düğmesiyle gösterir."""
+        import threading
+        from . import guncelleme
+        if getattr(self, "upd_lbl", None) is not None:
+            self.upd_lbl.configure(text="Denetleniyor…")
+
+        def work():
+            try:
+                self.uiq.put(("update_check", guncelleme.check_latest()))
+            except Exception as e:
+                self.uiq.put(("update_check", f"Denetlenemedi: {e}"))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _update_checked(self, res):
+        lbl = getattr(self, "upd_lbl", None)
+        if isinstance(res, tuple):
+            ver, url, notes = res
+            text = f"Yeni sürüm var: {ver} (şu an {APP_VERSION})"
+            self._show_release_notes(ver, notes, url)
+        elif isinstance(res, str):
+            text = res
+        else:
+            text = f"En güncel sürümü kullanıyorsun ({APP_VERSION}) ✓"
+        if lbl is not None and lbl.winfo_exists():
+            lbl.configure(text=text)
+        return text
+
+    def _uninstall(self):
+        """Kaldir.bat'ı açar ve programı kapatır (kaldırma açık programı da kapatır)."""
+        from .ayarlar import APP_DIR
+        bat = os.path.join(APP_DIR, "Kaldir.bat")
+        if not os.path.isfile(bat):
+            messagebox.showerror("RGB Studio", "Kaldir.bat bulunamadı. Programı güncelleyip tekrar dene.")
+            return False
+        if not messagebox.askyesno("RGB Studio", "RGB Studio kaldırılsın mı? Program kapanacak ve kaldırma "
+                                                 "penceresi açılacak; orada her adımı tek tek sorar."):
+            return False
+        try:
+            os.startfile(bat)
+        except Exception as e:
+            messagebox.showerror("RGB Studio", f"Kaldırma başlatılamadı: {e}")
+            return False
+        self._quit()
+        return True
 
     def _reset_all_settings(self):
         if not messagebox.askyesno("RGB Studio", "Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden "

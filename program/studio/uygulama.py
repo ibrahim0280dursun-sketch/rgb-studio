@@ -109,6 +109,9 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.preview_groups = [dict(g) for g in (self.s.get("preview_groups") or [])]
         self.preview_presets = [dict(p) for p in (self.s.get("preview_presets") or [])]
         self.preview_multi = set()
+        self.split_groups = bool(self.s.get("split_groups"))
+        if not self.split_groups:          # ortak: iki sayfanın grup ve şemalarını birleştir
+            self._merge_shared()
         self.zone_ov = {}
         self._sync_zone_ov()
         au = self._mode_audio(self.mode_key)
@@ -741,6 +744,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
                 "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
                 "preview_groups": self.preview_groups, "preview_presets": self.preview_presets,
+                "split_groups": self.split_groups,
                 "color_order": self.color_order, "react_kb": self.react_kb, "react_ms": self.react_ms,
                 "palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
                 "flow": self.flow, "direction": self.direction, "layout": self.layout, "zone_cfg": self.zone_cfg,

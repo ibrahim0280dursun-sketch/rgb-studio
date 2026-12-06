@@ -136,10 +136,93 @@ class YerlesimSayfasi:
             self.layout_ver += 1
             self.instances = {}
         self.s["layout_groups"] = self.layout_groups
+        self._mirror_groups("layout")
         self._render_groups()
         self._paint_flow()
         self.layout_view.invalidate()
         self.wake.set()
+
+    # ---- ortak gruplar / şemalar (Ayarlar'da "ayır" kapalıyken Önizleme ile Yerleşim aynı listeyi kullanır) ----
+    def _shared(self):
+        return not getattr(self, "split_groups", False)
+
+    def _mirror_groups(self, src):
+        """Ortaksa bir sayfanın gruplarını öbürüne kopyalar (Yerleşim'e özel 'dir' alanı korunur)."""
+        if not self._shared():
+            return
+        if src == "layout":
+            self.preview_groups = [{"id": g["id"], "name": g["name"], "members": list(g["members"])}
+                                   for g in self.layout_groups if len(g["members"]) > 1]
+            self.s["preview_groups"] = self.preview_groups
+            if hasattr(self, "preview_view"):
+                self.preview_view.invalidate()
+            self._pv_refresh()
+        else:
+            old = {g["id"]: g for g in self.layout_groups}
+            with self.lock:
+                self.layout_groups = [dict({k: v for k, v in old.get(g["id"], {}).items() if k == "dir"},
+                                           id=g["id"], name=g["name"], members=list(g["members"]))
+                                      for g in self.preview_groups]
+                self.layout_ver += 1
+                self.instances = {}
+            self.s["layout_groups"] = self.layout_groups
+            self._render_groups()
+            if hasattr(self, "layout_view"):
+                self.layout_view.invalidate()
+            self.wake.set()
+
+    def _mirror_presets(self, src):
+        """Ortaksa iki şema listesini aynı yapar: aynı adlı şemanın Yerleşim ve Önizleme bilgileri birleşir."""
+        if not self._shared():
+            return
+        a, b = (self.layout_presets, self.preview_presets) if src == "layout" else \
+            (self.preview_presets, self.layout_presets)
+        other = {p["name"]: p for p in b}
+        merged = [dict(other.get(p["name"], {}), **p) for p in a]
+        self.layout_presets = merged
+        self.preview_presets = [dict(p) for p in merged]
+        self.s["layout_presets"], self.s["preview_presets"] = self.layout_presets, self.preview_presets
+        if hasattr(self, "preset_box"):
+            self._render_presets()
+        self._pv_refresh()
+
+    def _merge_shared(self):
+        """Ayrı tutulmuş listeleri birleştirir (açılışta ve 'ayır' kapatılınca). Yerleşim grupları esastır;
+        Önizleme'deki, onlarla çakışmayan gruplar eklenir. Şemalar ada göre birleşir."""
+        if getattr(self, "layout_presets", None) is None:      # açılışta sayfa henüz kurulmadı
+            self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
+        used = {m for g in self.layout_groups for m in g["members"]}
+        ids = {g["id"] for g in self.layout_groups}
+        for g in self.preview_groups:
+            if g["id"] not in ids and not used & set(g["members"]) and len(g["members"]) > 1:
+                self.layout_groups.append({"id": g["id"], "name": g["name"], "members": list(g["members"])})
+                used |= set(g["members"])
+        self.preview_groups = [{"id": g["id"], "name": g["name"], "members": list(g["members"])}
+                               for g in self.layout_groups if len(g["members"]) > 1]
+        names = {}
+        for p in list(self.preview_presets) + list(self.layout_presets):
+            names[p["name"]] = dict(names.get(p["name"], {}), **p)
+        self.layout_presets = list(names.values())
+        self.preview_presets = [dict(p) for p in self.layout_presets]
+        self.s.update({"layout_groups": self.layout_groups, "preview_groups": self.preview_groups,
+                       "layout_presets": self.layout_presets, "preview_presets": self.preview_presets})
+
+    def _set_split_groups(self, on):
+        self.split_groups = bool(on)
+        self.s["split_groups"] = self.split_groups
+        if not self.split_groups:
+            with self.lock:
+                self._merge_shared()
+                self.layout_ver += 1
+                self.instances = {}
+            self._render_groups()
+            if hasattr(self, "preset_box"):
+                self._render_presets()
+            self._pv_refresh()
+            for v in ("preview_view", "layout_view"):
+                if hasattr(self, v):
+                    getattr(self, v).invalidate()
+            self.wake.set()
 
     def _group_selected(self):
         ids = sorted(z for z in self.layout_multi if z in self.layout)
@@ -448,6 +531,7 @@ class YerlesimSayfasi:
 
     def _save_presets(self):
         self.s["layout_presets"] = self.layout_presets
+        self._mirror_presets("layout")
         self._render_presets()
         if hasattr(self, "lay_tab_btns"):
             self._lay_tab(self.lay_tab)
@@ -463,6 +547,8 @@ class YerlesimSayfasi:
             data = {"name": name, "layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
                     "direction": self.direction, "center": list(self.layout_center),
                     "groups": json.loads(json.dumps(self.layout_groups))}
+        if self._shared():                 # ortak şema: Önizleme'nin modları da kaydedilir
+            data.update({"mode": self.mode_key, "zone_modes": dict(self.zone_modes)})
         old = next((p for p in self.layout_presets if p["name"] == name), None)
         if old:
             old.update(data)
@@ -476,7 +562,8 @@ class YerlesimSayfasi:
         if not p:
             return
         with self.lock:
-            self.layout = json.loads(json.dumps(p.get("layout") or {}))
+            if "layout" in p:                  # yalnızca Önizleme'de kaydedilmiş ortak şemada yerleşim yok
+                self.layout = json.loads(json.dumps(p.get("layout") or {}))
             if p.get("flow") in FLOWS:
                 self.flow = p["flow"]
             if p.get("direction") in DIRECTIONS:
@@ -492,6 +579,12 @@ class YerlesimSayfasi:
         self._render_groups()
         self._paint_flow()
         self.layout_view.invalidate()
+        if self._shared() and not getattr(self, "_loading_shared", False) and "zone_modes" in p:
+            self._loading_shared = True
+            try:
+                self._pv_apply_preset(name)          # ortak şema: modlar da yüklenir
+            finally:
+                self._loading_shared = False
         self._set_status(f"'{name}' şeması yüklendi", "ok")
         self.wake.set()
 
@@ -509,6 +602,8 @@ class YerlesimSayfasi:
     def _delete_preset(self, name):
         if messagebox.askyesno("RGB Studio", f"'{name}' şeması silinsin mi?"):
             self.layout_presets = [p for p in self.layout_presets if p["name"] != name]
+            if self._shared():
+                self.preview_presets = [p for p in self.preview_presets if p["name"] != name]
             self._save_presets()
 
     def _fav_preset(self, name):
