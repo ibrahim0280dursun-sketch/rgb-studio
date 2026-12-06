@@ -131,7 +131,7 @@ cp.resize_to(200,200); assert cp.SV==120
 ok.append("renk seçici: sabit HEX alanı, oranlı büyüme")
 # 6) cihazlar: gizli panel her zaman (Fan sayfası gibi)
 app._show_page("devices"); app.dev_hidden_open=False; app._render_devices()
-b=find(app.dev_inner, lambda c: c._cls=="Button" and "Gizli cihazlar (0)" in str(c.kw.get("text")))
+b=find(app.dev_inner, lambda c: c._cls=="Button" and "GİZLİ CİHAZLAR (0)" in str(c.kw.get("text")))
 assert b and b[0].kw["bg"]==r.CARD2 and b[0]._box._gm=="grid"
 ok.append("gizli cihazlar paneli Fan sayfasıyla aynı")
 # 7) çakışan programlar: tespit, listeleme, kapatma, öncelik

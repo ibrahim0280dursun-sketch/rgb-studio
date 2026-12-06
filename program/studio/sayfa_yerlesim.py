@@ -38,14 +38,15 @@ class YerlesimSayfasi:
         panel.grid(row=0, column=0, sticky="ns")      # sekmeler panelin başlık şeridinde
         self.lay_tabs = {}
         for key in ("ayar", "grup", "sema"):
-            sfx = ScrollFrame(side)
+            sfx = ScrollFrame(side, fill=True)        # son kart panelin altına kadar uzar (Önizleme gibi)
             sfx.grid(row=0, column=0, sticky="nsew")
             sfx.inner.columnconfigure(0, weight=1)
             self.lay_tabs[key] = sfx
         inner = self.lay_tabs["ayar"].inner
 
         fc, fi = make_card(inner, "Efekt akışı")
-        fc.grid(row=0, column=0, sticky="ew", pady=(0, 14))
+        fc.grid(row=0, column=0, sticky="nsew")
+        inner.rowconfigure(0, weight=1)
         self.flow_btns = {}
         ff = ButtonGrid(fi)                        # her satırda iki eşit düğme
         ff.pack(fill="x", pady=(0, 10))
@@ -98,10 +99,12 @@ class YerlesimSayfasi:
         auto_wrap(hint, ti)
 
         gc, self.group_box = make_card(gi, "Gruplar")
-        gc.grid(row=1, column=0, sticky="ew")
+        gc.grid(row=1, column=0, sticky="nsew")
+        gi.rowconfigure(1, weight=1)
 
         pc, pi = make_card(self.lay_tabs["sema"].inner, "Kayıtlı şemalar")
-        pc.grid(row=0, column=0, sticky="ew")
+        pc.grid(row=0, column=0, sticky="nsew")
+        self.lay_tabs["sema"].inner.rowconfigure(0, weight=1)
         flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset, bg=SUCCESS).pack(anchor="w", pady=(0, 10))
         self.preset_box = tk.Frame(pi, bg=CARD)
         self.preset_box.pack(fill="x")

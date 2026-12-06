@@ -71,7 +71,7 @@ class OnizlemeSayfasi:
         self._fill_mode_list()
 
         # --- Seçim ve gruplar sekmesi: cihaza / gruba özel mod ---
-        sfx = ScrollFrame(side)
+        sfx = ScrollFrame(side, fill=True)
         sfx.grid(row=0, column=0, sticky="nsew")
         sfx.inner.columnconfigure(0, weight=1)
         self.pv_tabs["secim"] = sfx
@@ -88,17 +88,19 @@ class OnizlemeSayfasi:
         bf.add(flat_button(bf, "Gruptan çıkar", self._pv_ungroup, bg=DANGER))
         bf.add(flat_button(bf, "⟲  Seçililer genel moda dönsün", self._pv_reset_selected, bg=CARD2), span=2)
         gc, gi = make_card(sfx.inner, "Gruplar")
-        gc.grid(row=1, column=0, sticky="ew")
+        gc.grid(row=1, column=0, sticky="nsew")
+        sfx.inner.rowconfigure(1, weight=1)
         self.pv_groups_box = tk.Frame(gi, bg=CARD)
         self.pv_groups_box.pack(fill="x")
 
         # --- Şemalar sekmesi ---
-        sfx2 = ScrollFrame(side)
+        sfx2 = ScrollFrame(side, fill=True)
         sfx2.grid(row=0, column=0, sticky="nsew")
         sfx2.inner.columnconfigure(0, weight=1)
         self.pv_tabs["sema"] = sfx2
         prc, pri = make_card(sfx2.inner, "Kayıtlı şemalar")
-        prc.grid(row=0, column=0, sticky="ew")
+        prc.grid(row=0, column=0, sticky="nsew")
+        sfx2.inner.rowconfigure(0, weight=1)
         flat_button(pri, "＋  Şu anki önizlemeyi kaydet", self._pv_save_preset, bg=SUCCESS).pack(anchor="w")
         self.pv_presets_box = tk.Frame(pri, bg=CARD)
         self.pv_presets_box.pack(fill="x", pady=(8, 0))
@@ -193,15 +195,17 @@ class OnizlemeSayfasi:
             lb.insert("end", title)
             lb.itemconfigure("end", fg=MUTED, selectbackground=CARD, selectforeground=MUTED)
             self.list_map.append(None)
+            target = self._target_key()
             for k in keys:
-                active = k == self.mode_key
+                active = k == target
                 text = ("  ▶  " if active else "      ") + self._mode_name(k) + ("   ★" if k in favs else "")
                 lb.insert("end", text)
                 if active:
                     lb.itemconfigure("end", fg=ACC_H)
                 self.list_map.append(k)
-        if clicked is None or clicked >= len(self.list_map) or self.list_map[clicked] != self.mode_key:
-            clicked = self.list_map.index(self.mode_key) if self.mode_key in self.list_map else None
+        target = self._target_key()
+        if clicked is None or clicked >= len(self.list_map) or self.list_map[clicked] != target:
+            clicked = self.list_map.index(target) if target in self.list_map else None
             if clicked is not None and self._sel_index is None:
                 top = None                                  # ilk açılış: aktif mod görünsün
         self._sel_index = clicked
@@ -214,13 +218,24 @@ class OnizlemeSayfasi:
             lb.yview_moveto(top)
         self._update_mode_ui()
 
+    def _target_key(self):
+        """Modlar listesinin üzerinde çalıştığı mod. Önizlemede cihaz seçiliyse seçililerin ortak modu (hepsi
+        aynı değilse None), değilse genel mod. Favori / Yeni mod / Düzenle / Sil bu modla çalışır.
+        (12.3'e kadar hep genel modu kullanıyordu: cihaz seçiliyken liste 'donmuş' gibi görünüyordu.)"""
+        if getattr(self, "preview_multi", None):
+            ks = {self.zone_modes.get(z, self.mode_key) for z in self.preview_multi}
+            return ks.pop() if len(ks) == 1 else None
+        return self.mode_key
+
     def _update_mode_ui(self):
         cls = self._mode_cls(self.mode_key)
         mine = self._custom(self.mode_key) is not None
         icon = "♪" if getattr(cls, "needs_audio", False) else ("✦" if mine else "●")
         extra = f"   (temel: {cls.name})" if mine and cls else ""
         self.mode_badge.configure(text=f"{icon}  Aktif mod:  {self._mode_name(self.mode_key)}{extra}")
-        fav = self.mode_key in self.favorites
+        tk_ = self._target_key()
+        mine = self._custom(tk_) is not None
+        fav = tk_ in self.favorites
         self.fav_btn.configure(text="★  Favori" if fav else "☆  Favori")    # favoriyse vurgu renginde
         set_button_bg(self.fav_btn, ACC if fav else CARD2)
         for b in (self.edit_btn, self.del_btn):
@@ -284,10 +299,13 @@ class OnizlemeSayfasi:
         self._apply_mode(nxt)
 
     def _toggle_favorite(self):
-        if self.mode_key in self.favorites:
-            self.favorites.remove(self.mode_key)
+        key = self._target_key()
+        if key is None:
+            return
+        if key in self.favorites:
+            self.favorites.remove(key)
         else:
-            self.favorites.append(self.mode_key)
+            self.favorites.append(key)
         self.s["favorites"] = list(self.favorites)
         self._sel_index = None
         self._fill_mode_list()
@@ -309,15 +327,21 @@ class OnizlemeSayfasi:
     def _save_as_new_mode(self):
         """Seçili moddan yola çıkan yeni mod: kendi düzenleyicisinde renk, hız, parlaklık, yoğunluk (ve şarkı
         modunda bas/tiz, duyarlılık, hassasiyet) ayarlanıp kaydedilir."""
-        cls = self._mode_cls(self.mode_key)
+        key = self._target_key()
+        cls = self._mode_cls(key)
         if cls is None:
+            messagebox.showinfo("RGB Studio", "Seçili cihazların modları farklı. Önce listeden bir mod seç.")
             return
-        data = self._current_settings()
-        data.update(self._mode_audio(self.mode_key))
-        self._mode_editor(None, cls.name, f"{self._mode_name(self.mode_key)} (benim)", data)
+        m = self._custom(key)
+        if m:                                    # kendi modundan yola çıkıyorsa onun ayarları
+            data = {k: m[k] for k in ("palette", "speed", "intensity", "brightness") if k in m}
+        else:
+            data = self._current_settings()
+        data.update(self._mode_audio(key))
+        self._mode_editor(None, cls.name, f"{self._mode_name(key)} (benim)", data)
 
     def _edit_mode(self):
-        m = self._custom(self.mode_key)
+        m = self._custom(self._target_key())
         if not m:
             messagebox.showinfo("RGB Studio", "Hazır modlar değiştirilemez. Bu modu düzenlemek için önce "
                                               "'Yeni mod olarak kaydet' ile kendi modunu oluştur.")
@@ -466,12 +490,13 @@ class OnizlemeSayfasi:
         if "c:" + mid in self.zone_modes.values():
             self._sync_zone_ov()                     # cihaza özel olarak kullanılıyorsa yeni ayarları motora ver
         if self.mode_key == "c:" + mid and isinstance(data, dict):
+            multi, self.preview_multi = self.preview_multi, set()   # genel mod: seçili cihazlara dokunma
             self._apply_mode(self.mode_key)          # aktif mod düzenlendiyse hemen uygula
-        else:
-            self._fill_mode_list()
+            self.preview_multi = multi
+        self._fill_mode_list()
 
     def _delete_mode(self):
-        m = self._custom(self.mode_key)
+        m = self._custom(self._target_key())
         if not m:
             messagebox.showinfo("RGB Studio", "Sadece kendi oluşturduğun modlar silinebilir.")
             return
@@ -489,7 +514,13 @@ class OnizlemeSayfasi:
             self.favorites.remove(key)
         self.s["custom_modes"], self.s["favorites"] = self.custom_modes, list(self.favorites)
         self._sel_index = None
-        self._apply_mode("b:" + m["base"] if self.mode_key == key else self.mode_key)
+        self._sync_zone_ov()                     # bu modu kullanan cihazlar genel moda döner
+        if self.mode_key == key:
+            multi, self.preview_multi = self.preview_multi, set()
+            self._apply_mode("b:" + m["base"])
+            self.preview_multi = multi
+        self._pv_refresh()
+        self._fill_mode_list()
 
     # ================= Önizleme: cihaza / gruba özel mod, gruplar, şemalar =================
     def _mode_own(self, key):
@@ -659,6 +690,12 @@ class OnizlemeSayfasi:
             self._pv_tab(getattr(self, "pv_tab", "mod"))
         for w in self.pv_groups_box.winfo_children():
             w.destroy()
+        if not self.preview_groups:              # Yerleşim'deki gibi bilgi yazısı (boş kalmasın)
+            info = tk.Label(self.pv_groups_box, text="Henüz grup yok. Önizlemede birden fazla cihaz seçip "
+                            "'Grupla'ya bas (ya da sağ tıklayıp 'Grup bağla'). Gruptaki cihazlar birlikte seçilir ve "
+                            "aynı modu alır.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+            info.pack(fill="x")
+            auto_wrap(info, self.pv_groups_box)
         for g in self.preview_groups:
             row = tk.Frame(self.pv_groups_box, bg=CARD2, padx=12, pady=6)
             row.pack(fill="x", pady=2)
@@ -691,3 +728,6 @@ class OnizlemeSayfasi:
             flat_button(row, "Uygula", lambda n=p["name"]: self._pv_apply_preset(n), bg=SUCCESS,
                         size="small").pack(side="right", padx=(0, 6))
         self.preview_view.invalidate()
+        if hasattr(self, "listbox"):
+            self._sel_index = None
+            self._fill_mode_list()               # ▶ işareti ve düğmeler seçili cihazların moduna göre

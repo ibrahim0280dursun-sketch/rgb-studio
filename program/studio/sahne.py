@@ -114,6 +114,8 @@ class SceneView:
         self.geo = (1.0, 0.0, 0.0)
         self.band = None          # alan seçimi: [x0, y0, dikdörtgen, ctrl, önceki seçim]
         self.canvas.bind("<Configure>", lambda e: self.invalidate())
+        self.canvas.bind("<Motion>", self._hover_motion, add="+")      # başlık kartı ipucu
+        self.canvas.bind("<Leave>", lambda e: (setattr(self, "_tip_key", None), self._hide_tip()), add="+")
         if self.selectable:
             self.canvas.bind("<ButtonPress-1>", self._press_select)
         if editable:
@@ -265,7 +267,7 @@ class SceneView:
         self.HEAD_FONT = ("Segoe UI Semibold", int(max(7, min(10, self.HEAD // 2 - 1))))
         if self.editable:
             self._draw_grid(s, ox, oy)
-        over = []
+        over, self._heads, self._tip_key = [], [], None
         for idx, t in enumerate(scene):
             x, y, w, h = t["box4"]
             tag = f"t{idx}"
@@ -353,18 +355,30 @@ class SceneView:
         short = self._fit_text(label, right - left)
         cv.create_text(left, hy + self.HEAD / 2, text=short, anchor="w", fill=TXT if sel else MUTED,
                        font=self.HEAD_FONT, tags=(tag, head_tag, "head"))
-        if short != label:                       # kısaldıysa: üstüne gelince tam ad
-            try:
-                cv.tag_bind(head_tag, "<Enter>", lambda e, t=label, x=X, y=hy: self._show_tip(t, x, y))
-                cv.tag_bind(head_tag, "<Leave>", lambda e: self._hide_tip())
-            except Exception:
-                pass
+        if short != label:                       # kısaldıysa: üstüne gelince tam ad (_hover_motion)
+            self._heads.append(((X, hy, X + Wpx, hy + self.HEAD), label))
+
+    def _hover_motion(self, e):
+        """Fare bir başlık kartının üstündeyse kısaltılmış adın tamamını gösterir. Öğe bağlantısı (tag_bind
+        Enter/Leave) KULLANMA: ipucu çizilince Tk 'current' öğeyi yeniden seçer, Enter/Leave sonsuz döngüye
+        girip arayüz donuyordu (12.3'te 'üstüne gelince çöktü')."""
+        hit = next((h for h in getattr(self, "_heads", []) if h[0][0] <= e.x <= h[0][2] and h[0][1] <= e.y <= h[0][3]),
+                   None)
+        key = hit[0] if hit else None
+        if key == getattr(self, "_tip_key", None):
+            return
+        self._tip_key = key
+        if hit:
+            self._show_tip(hit[1], hit[0][0], hit[0][1])
+        else:
+            self._hide_tip()
 
     def _show_tip(self, text, x, y):
         cv = self.canvas
         self._hide_tip()
         try:
-            tid = cv.create_text(x + 4, y - 4, text=text, anchor="sw", fill=TXT, font=self.HEAD_FONT, tags=("tip",))
+            tid = cv.create_text(x + 4, y - 4, text=text, anchor="sw", fill=TXT, font=self.HEAD_FONT, tags=("tip",),
+                                 state="disabled")
             bb = cv.bbox(tid)
             if bb and bb[1] < 0:                  # tuvalin üstüne taşarsa başlığın altında
                 cv.move(tid, 0, self.HEAD + 8 + (bb[3] - bb[1]))
@@ -375,7 +389,7 @@ class SceneView:
                 bb = cv.bbox(tid)
             if bb:
                 r = cv.create_rectangle(bb[0] - 6, bb[1] - 3, bb[2] + 6, bb[3] + 3, fill=CARD, outline=ACC,
-                                        tags=("tip",))
+                                        tags=("tip",), state="disabled")
                 cv.tag_raise(tid, r)
         except Exception:
             pass

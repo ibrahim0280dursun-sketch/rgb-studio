@@ -186,9 +186,9 @@ with r.FAN.lock:
                 {"name":"System Fan #1","rpm":0.0,"can_control":True,"kind":"case"}]
     r.FAN.temps={"CPU":50.0,"💾 Samsung SSD 980":41.0}; r.FAN.error=None
 app._show_page("fan"); app._update_fan_page(); app._hide_fan("System Fan #1", True)
-assert "System Fan #1" in app.s["hidden_fans"] and "Gizli fanlar (1)" in app.hidden_btn.kw["text"]
+assert "System Fan #1" in app.s["hidden_fans"] and "GİZLİ FANLAR (1)" in app.hidden_btn.kw["text"]
 app._toggle_hidden_panel(); assert "▾" in app.hidden_btn.kw["text"] and app.hidden_list._gm=="pack"
-app._hide_fan("System Fan #1", False); assert "Gizli fanlar (0)" in app.hidden_btn.kw["text"]
+app._hide_fan("System Fan #1", False); assert "GİZLİ FANLAR (0)" in app.hidden_btn.kw["text"]
 assert "Samsung SSD 980   41°C" in app.temp_lbl.kw["text"]; assert "\n" in app.temp_lbl.kw["text"] and "🖥  CPU" in app.temp_lbl.kw["text"]
 ok.append("fan gizleme paneli + disk sıcaklığı")
 # 13) sayfalar + diyaloglar (sıkı Tk)
