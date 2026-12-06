@@ -219,8 +219,8 @@ def scan_devices(client):
                 "slow": dtype == "DRAM" or no_direct, "dtype": dtype,
                 "dev_index": dev_index, "z_start": z_start,
                 "group": "Çevre birimleri" if dtype in PERIPHERALS else "Kasa içi",
-                "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)}
-                if dtype in ("KEYBOARD", "KEYPAD", "MOUSE") else {},
+                # LED adları: tuş tepkileri klavye / fare türüne bakar; kilit tuşları her cihazda aranır
+                "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)},
             })
     # aynı türden birden fazla cihaz varsa numarala (RAM 1, RAM 2)
     totals = {}

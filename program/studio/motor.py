@@ -451,7 +451,10 @@ class Motor:
             # Caps / Num / Scroll Lock durumu (sadece açıldıysa, 5 kez/sn)
             if any(lock_cfg.values()) and now >= next_lock:
                 next_lock = now + 0.2
-                locks = read_lock_keys()
+                with self.lock:
+                    ui_lock = getattr(self, "lock_state", None)
+                # arayüz iş parçacığının okuduğu değer (Tk mesaj işlediği için güncel) varsa o, yoksa burada oku
+                locks = ui_lock[1] if ui_lock and time.time() - ui_lock[0] < 1.0 else read_lock_keys()
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
             def alphas(it):
                 tau = intensity_tau(it * 100)
@@ -611,6 +614,11 @@ class Motor:
                 self._show_release_notes(*data)
 
         self._tickn += 1
+        if self._tickn % 5 == 0 and any(self.lock_keys.values()):   # kilit tuşları: 0,2 sn'de bir, ana iş parçacığında
+            st = read_lock_keys()
+            if st:
+                with self.lock:
+                    self.lock_state = (time.time(), st)
         try:
             visible = str(self.root.state()) not in ("withdrawn", "iconic")
         except Exception:

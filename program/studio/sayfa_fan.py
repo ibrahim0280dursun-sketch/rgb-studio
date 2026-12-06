@@ -56,7 +56,7 @@ class FanSayfasi:
         self.fan_list.columnconfigure(0, weight=1)
         # gizlenen fanlar: açılıp kapanan panel
         self.hidden_open = False
-        self.hidden_btn = flat_button(ci, "▸  Gizli fanlar (0)", self._toggle_hidden_panel, bg=CARD2, anchor="w")
+        self.hidden_btn = flat_button(ci, "▸  GİZLİ FANLAR (0)", self._toggle_hidden_panel, bg=CARD2, anchor="w")
         self.hidden_btn.pack(fill="x", pady=(12, 0))
         self.hidden_list = tk.Frame(ci, bg=CARD)
         self.hidden_list.columnconfigure(0, weight=1)
@@ -72,7 +72,7 @@ class FanSayfasi:
 
     def _paint_hidden_btn(self):
         k = len([n for n in self.s.get("hidden_fans", []) if any(f["name"] == n for f in self._last_fans)])
-        self.hidden_btn.configure(text=f"{'▾' if self.hidden_open else '▸'}  Gizli fanlar ({k})")
+        self.hidden_btn.configure(text=f"{'▾' if self.hidden_open else '▸'}  GİZLİ FANLAR ({k})")
 
     def _hide_fan(self, name, hide):
         hidden = self.s.setdefault("hidden_fans", [])

@@ -9,7 +9,7 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS
+from .tepkiler import KB_REACTIONS, lock_led_index, MOUSE_REACTIONS
 from .ayarlar import to_hex
 from .tema import ACC, ACC_H, CARD, CARD2, DANGER, FONT, FONT_B, LINE, MUTED, PINK, SUCCESS, TXT
 from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, PaletteEditor, pick_color, purple_check,
@@ -113,6 +113,42 @@ class AyarlarSayfasi:
         self.lock_btn = tk.Button(tile, text="", bg=to_hex(self.lock_color), activebackground=to_hex(self.lock_color),
                                   width=4, relief="flat", bd=0, cursor="hand2", command=self._pick_lock_color)
         self.lock_btn.pack(side="left", ipady=6)
+        self.lock_info = tk.Label(ci, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        self.lock_info.pack(fill="x", pady=(6, 0))
+        auto_wrap(self.lock_info, ci)
+        self._update_lock_info()
+
+    def _update_lock_info(self):
+        """Kilit tuşu LED'i bulunan cihazları yazar; hiç yoksa LED adlarını loga yazar (sorunu bulmak için)."""
+        lbl = getattr(self, "lock_info", None)
+        if lbl is None or not lbl.winfo_exists():
+            return
+        info = list(getattr(self, "zone_info", None) or [])
+        found = []
+        for z in info:
+            keys = z.get("keys") or {}
+            hit = [t for k, t in (("caps", "Caps"), ("num", "Num"), ("scroll", "Scroll"))
+                   if lock_led_index(keys, k) is not None]
+            if hit:
+                found.append(f"{z.get('title') or z.get('dev')} ({', '.join(hit)})")
+        if found:
+            lbl.config(text="Kilit LED'i bulunan: " + "; ".join(found))
+        elif info:
+            lbl.config(text="Cihazlarında Caps / Num / Scroll Lock LED'i bulunamadı."
+                       + (" Klavyenin LED adları loglar klasörüne yazıldı." if any(
+                           z.get("dtype") in ("KEYBOARD", "KEYPAD") for z in info) else ""))
+            kbs = [z for z in info if z.get("dtype") in ("KEYBOARD", "KEYPAD")]
+            if kbs and not getattr(self, "_lock_logged", False):
+                self._lock_logged = True
+                try:
+                    from .kayit import write_log
+                    write_log("Kilit tuşu LED'i bulunamadı. LED adları:\n" + "\n".join(
+                        f"{z.get('dev')} / {z.get('zone')} [{z.get('dtype')}]: {sorted(z.get('keys') or {})[:200]}"
+                        for z in kbs[:6]), "kilit tuşları")
+                except Exception:
+                    pass
+        else:
+            lbl.config(text="")
 
     # ---- palet ----
     def _render_palette(self):

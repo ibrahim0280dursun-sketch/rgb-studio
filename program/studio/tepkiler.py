@@ -129,39 +129,53 @@ class InputHooks:
 INPUT = InputHooks()
 
 
-LOCK_LED_NAMES = {     # OpenRGB / üretici LED adları (norm_led_name sonrası): ilk bulunan kullanılır
+LOCK_LED_NAMES = {     # OpenRGB / üretici LED adları (norm_led_name sonrası): önce tam eşleşme aranır
     "caps": ("caps lock", "capslock", "caps", "caps lock led", "key: caps lock"),
     "num": ("num lock", "numlock", "number lock", "num", "number pad lock", "numpad lock", "num lock led"),
     "scroll": ("scroll lock", "scrolllock", "scroll", "scr lock", "scrlk", "scroll lock led"),
 }
+LOCK_LED_PARTS = {     # tam eşleşme yoksa: boşluk / alt çizgi / tire atılmış adın içinde geçen parça
+    "caps": ("capslock", "capslk", "caps"),
+    "num": ("numlock", "numlk", "numberlock", "numpadlock"),
+    "scroll": ("scrolllock", "scrolllk", "scrlock", "scrlk", "scroll"),
+}
+
+
+def _compact(name):
+    return "".join(ch for ch in str(name).lower() if ch.isalnum())
 
 
 def lock_led_index(keys, name):
-    """Klavyenin LED adları sözlüğünde (keys: ad -> sıra) kilit tuşunun LED'i; yoksa None."""
+    """Cihazın LED adları sözlüğünde (keys: ad -> sıra) kilit tuşunun LED'i; yoksa None.
+    Önce bilinen adlar, sonra "Caps_Lock", "CapsLock LED", "Key: Num-Lock" gibi yazımlar denenir."""
     for cand in LOCK_LED_NAMES.get(name, ()):
         if cand in keys:
             return keys[cand]
+    compact = {_compact(k): i for k, i in keys.items()}
+    for part in LOCK_LED_PARTS.get(name, ()):
+        if part in compact:
+            return compact[part]
+    for part in LOCK_LED_PARTS.get(name, ())[:2]:
+        for k, i in compact.items():
+            if part in k:
+                return i
     return None
 
 
 def read_lock_keys():
-    """Caps / Num / Scroll Lock açık mı (Windows). GetKeyState iş parçacığına özeldir: mesaj kuyruğu olmayan
-    motor iş parçacığında güncellenmeyebilir; bu yüzden okurken öndeki pencerenin iş parçacığına kısa süre
-    bağlanılır (o iş parçacığı tuşları işlediği için durum günceldir)."""
+    """Caps / Num / Scroll Lock açık mı (Windows). GetKeyState iş parçacığının tuş durumunu verir ve bu durum
+    ancak iş parçacığı mesaj kuyruğuna baktığında sistemle eşitlenir. Bu yüzden önce PeekMessage ile kuyruğa
+    bakılır (mesaj alınmaz). Arayüz iş parçacığı (Tk sürekli mesaj işler) bunu ayrıca 0,2 sn'de bir okur."""
     if sys.platform != "win32":
         return {}
     try:
         import ctypes
-        u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
-        me = k32.GetCurrentThreadId()
-        fg = u32.GetWindowThreadProcessId(u32.GetForegroundWindow(), None)
-        attached = bool(fg and fg != me and u32.AttachThreadInput(me, fg, True))
-        try:
-            gks = u32.GetKeyState
-            return {"caps": bool(gks(0x14) & 1), "num": bool(gks(0x90) & 1), "scroll": bool(gks(0x91) & 1)}
-        finally:
-            if attached:
-                u32.AttachThreadInput(me, fg, False)
+        from ctypes import wintypes
+        u32 = ctypes.windll.user32
+        msg = wintypes.MSG()
+        u32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)     # PM_NOREMOVE: yalnızca eşitlensin
+        gks = u32.GetKeyState
+        return {"caps": bool(gks(0x14) & 1), "num": bool(gks(0x90) & 1), "scroll": bool(gks(0x91) & 1)}
     except Exception:
         return {}
 

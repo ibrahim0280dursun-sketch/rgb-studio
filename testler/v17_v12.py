@@ -201,6 +201,21 @@ v=app.preview_view
 assert v._fit_text("Klavye  ›  Keyboard  ›  çok uzun bir ad", 40).endswith("…") and v._fit_text("Kısa", 400)=="Kısa"
 assert v._fit_text("Bir şey", 5)==""
 ok.append("cihaz başlık kartı: kısaltma")
+# --- 12.4) Türkçe büyük harf, kilit LED adları, mod hedefi, boş grup yazısı
+assert r.tr_upper("Gizli cihazlar")=="GİZLİ CİHAZLAR" and r.tr_upper("ışık")=="IŞIK"
+assert r.lock_led_index({"caps_lock":3},"caps")==3 and r.lock_led_index({"num lock led":5},"num")==5
+assert r.lock_led_index({"scrlk":2},"scroll")==2 and r.lock_led_index({"numpad 1":4},"num") is None
+with app.lock: app.preview_multi=set()
+assert app._target_key()==app.mode_key
+zs=[t["id"] for t in app.scene_ui][:2]
+if len(zs)==2:
+    app.zone_modes={zs[0]:"a", zs[1]:"a"}; app.preview_multi=set(zs); assert app._target_key()=="a"
+    app.zone_modes={zs[0]:"a", zs[1]:"b"}; assert app._target_key() is None
+    app.zone_modes={}; app.preview_multi=set()
+if not app.preview_groups:
+    app._pv_refresh()
+    assert any("Henüz grup yok" in str(w.kw.get("text")) for w in app.pv_groups_box.winfo_children())
+ok.append("12.4: Türkçe büyük harf, kilit LED adları, mod hedefi, boş grup yazısı")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

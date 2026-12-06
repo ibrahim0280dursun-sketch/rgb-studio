@@ -43,7 +43,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
 | `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
-| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
+| `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header` / `tr_upper`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
 | `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
@@ -105,6 +105,11 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   `r._force_exit_later` gibi adları değiştirerek sahte hâle getirir. Bu, `rgb_studio.py`'deki uyum katmanı
   sayesinde çalışır. Bir adı yeniden adlandırırken testlerde de ara.
 - `fan_worker` Windows'ta `spawn` ile ayrı süreçte açılır.
+- Tuvalde `tag_bind("<Enter>/<Leave>")` ile imlecin altına yeni öğe çizme: Tk "current" öğeyi yeniden seçer, Enter/Leave
+  sonsuz döngüye girer ve program log bırakmadan donar (12.3). İpucu `SceneView._hover_motion` ile (`<Motion>` + `_heads`).
+- Önizlemede cihaz seçiliyken Modlar listesi seçililerin modunu hedefler: `_target_key()` (karışıksa None).
+- `ScrollFrame(fill=True)`: içerik kısaysa ağırlıklı satırdaki kart alta kadar uzar; çubuk yalnızca taşınca görünür.
+- Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
 ## Test durumu (2026-12-06, Linux bulut ortamında)

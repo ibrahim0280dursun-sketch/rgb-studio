@@ -164,7 +164,7 @@ def set_button_bg(b, bg):
 
 class ModernScale(tk.Canvas if tk else object):
     """Tuval tabanlı kaydırıcı: tema renginde ray, vurgu renginde dolu kısım, her temada görünen BEYAZ tutamak."""
-    PAD, H = 11, 26
+    PAD, H = 0, 26          # PAD 0: ray üstündeki yazının en solundan başlar (12.4)
 
     def __init__(self, parent, var, frm, to, cmd=None, length=None, bg=None, res=1):
         length = length or SLIDER_LENGTH
@@ -219,7 +219,7 @@ class ModernScale(tk.Canvas if tk else object):
         on_col = ACC if self.enabled else LINE
         # ray; dolu kısım tutamağın sağ kenarına kadar gider, tutamak dolu kısmın İÇİNDE durur
         # (en büyük değerde de rayın sonunu geçmez: rayla tek parça görünür)
-        self.create_rectangle(p, y - th, w - p, y + th, fill=CARD2, outline=LINE)
+        self.create_rectangle(p, y - th, w - p - 1, y + th, fill=CARD2, outline=LINE)
         self.create_rectangle(p + 1, y - th + 1, x + hw + 1, y + th - 1, fill=on_col, outline="")
         self.create_rectangle(x - hw + 1, y - th + 3, x + hw - 1, y + th - 3, fill="#ffffff" if self.enabled else MUTED,
                               outline="")
@@ -371,11 +371,14 @@ class ModernScrollbar(tk.Canvas if tk else object):
 
 
 class ScrollFrame(tk.Frame if tk else object):
-    """İçeriği taşarsa kaydırılabilen alan (fare tekerleği ile)."""
+    """İçeriği taşarsa kaydırılabilen alan (fare tekerleği ile). Kaydırma çubuğu yalnızca içerik taşınca görünür.
+    fill=True: içerik kısaysa iç alan görünür yüksekliğe uzar (ağırlıklı satırdaki kart alta kadar iner,
+    Önizleme'nin Modlar sekmesi gibi). Hangi satırın uzayacağını sayfa inner.rowconfigure(..., weight=1) ile seçer."""
 
-    def __init__(self, parent, bg=None):
+    def __init__(self, parent, bg=None, fill=False):
         bg = bg or BG
         super().__init__(parent, bg=bg)
+        self.fill = fill
         self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
         self.sb = ModernScrollbar(self, command=self.canvas.yview, bg=bg)
         self.inner = tk.Frame(self.canvas, bg=bg)
@@ -383,6 +386,8 @@ class ScrollFrame(tk.Frame if tk else object):
         self.canvas.configure(yscrollcommand=self.sb.set)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         self.sb.grid(row=0, column=1, sticky="ns")
+        self.sb.grid_remove()                     # taşma olunca _fit gösterir
+        self._sb_on = False
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
         self.inner.bind("<Configure>", lambda e: self._fit())
@@ -390,11 +395,22 @@ class ScrollFrame(tk.Frame if tk else object):
         self.canvas.scroll_owner = self
 
     def _fit(self):
-        """Kaydırma alanı en az görünür alan kadar: içerik kısaysa yukarı/aşağı kaymaz, üstte boşluk kalmaz."""
+        """Kaydırma alanı en az görünür alan kadar: içerik kısaysa yukarı/aşağı kaymaz, üstte boşluk kalmaz.
+        Çubuk yalnızca taşınca görünür; o anki genişliğe göre karar verildiği için gidip gelmez
+        (çubuk açılınca alan daralır, içerik uzar, yine taşar; kapanınca genişler, yine sığar)."""
         try:
             ch = self.canvas.winfo_height()
             ih = self.inner.winfo_reqheight()
             cw = self.canvas.winfo_width()
+            over = ih > ch > 1
+            if over != self._sb_on:
+                self._sb_on = over
+                if over:
+                    self.sb.grid()
+                else:
+                    self.sb.grid_remove()
+            if self.fill:
+                self.canvas.itemconfigure(self._win, height=max(ih, ch))
             self.canvas.configure(scrollregion=(0, 0, cw, max(ih, ch)))
             if ih <= ch:
                 self.canvas.yview_moveto(0)
@@ -632,11 +648,16 @@ def panel_head_bg():
     return _mixhex(CARD, ACC, 0.22)
 
 
+def tr_upper(text):
+    """Türkçe büyük harf: i → İ, ı → I ("Gizli cihazlar" → "GİZLİ CİHAZLAR"; str.upper() "GIZLI" yapar)."""
+    return str(text).replace("i", "İ").replace("ı", "I").upper()
+
+
 def panel_header(parent, title):
     """Panel başlığı: arka planlı şerit ve içinde büyük harfli başlık. Şeride düğme eklenecekse bg=LINE ver."""
     hb = panel_head_bg()
     head = tk.Frame(parent, bg=hb, padx=20, pady=8)
-    tk.Label(head, text=title.upper(), bg=hb, fg=TXT, font=FONT_B, anchor="w").pack(side="left")
+    tk.Label(head, text=tr_upper(title), bg=hb, fg=TXT, font=FONT_B, anchor="w").pack(side="left")
     return head
 
 

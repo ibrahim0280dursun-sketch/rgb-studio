@@ -56,7 +56,7 @@ class CihazlarSayfasi:
                 self._device_row(i, z, parent=ci)
         # gizlenen cihazlar: Fan sayfasındaki gibi açılır / kapanır panel
         open_ = getattr(self, "dev_hidden_open", False)
-        flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  Gizli cihazlar ({len(hid)})",
+        flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  GİZLİ CİHAZLAR ({len(hid)})",
                     self._toggle_dev_hidden, bg=CARD2,
                     anchor="w").grid(row=r, column=0, sticky="ew", pady=(12, 0))
         r += 1
@@ -148,6 +148,7 @@ class CihazlarSayfasi:
             self.fans = {f for f in self.fans if f in ok_ids or f not in all_ids}
             self.zone_info = info
         self.s["known"] = sorted(known)
+        self._update_lock_info()
         self._render_devices()
 
     def _zone_dialog(self, z):

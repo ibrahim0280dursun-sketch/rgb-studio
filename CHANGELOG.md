@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 12.4
+- Cihaz başlığının üzerine gelince program donuyordu (log oluşmuyordu, çünkü çökme değil sonsuz döngüydü): ipucu artık fare hareketiyle gösteriliyor, döngü yok
+- Bir mod ekledikten sonra ikinci kez mod eklenemiyor / düzenlenemiyordu: cihaz seçiliyken Modlar listesi ve Yeni mod / Düzenle / Sil / Favori artık seçili cihazların moduyla çalışıyor (eskiden genel modu kullanıyordu, liste donmuş gibi görünüyordu)
+- Kilit tuşları (Caps / Num / Scroll Lock): tuş durumu arayüz iş parçacığında okunuyor (her zaman güncel), "Caps_Lock", "CapsLock LED" gibi farklı LED adları da bulunuyor, klavye olarak tanınmayan cihazlarda da aranıyor. Ayarlar'da hangi cihazda kilit LED'i bulunduğu yazıyor; bulunamazsa klavyenin LED adları loglar klasörüne yazılıyor
+- Yerleşim panelinin iç kutusu Önizleme'deki gibi panelin altına ve sağına kadar uzanıyor; kaydırma çubuğu yalnızca içerik sığmayınca görünüyor
+- Kaydırıcının rayı üstündeki yazının en solundan başlıyor
+- GİZLİ FANLAR / GİZLİ CİHAZLAR büyük harfle; panel başlıklarında Türkçe büyük harf (İ)
+- Önizleme'de grup yokken Gruplar kutusunda bilgilendirme yazısı
+
 ## 12.3
 - Önizleme ve Yerleşim tuvalinde her cihazın üstünde küçük bir başlık kartı: seçim kutucuğu, cihaz adı ve (Yerleşim'de) ⚙ LED yerleşimi düğmesi bir arada. Ad kutudan uzunsa … ile kısalır, fare başlığın üstüne gelince tamamı görünür. Başlık pencere boyuna göre ölçeklenir, grup çerçevesi başlığı da içine alır
 

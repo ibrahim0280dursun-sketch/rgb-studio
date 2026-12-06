@@ -183,7 +183,7 @@ ok.append("klavye/fare tepkileri: aynı sıra, sadece tuş, tüm fare")
 # 9) cihaz gizleme + açılır panel
 ram=[z for z in app.zone_info if z["zone"]=="DRAM"][0]["zid"]
 app._show_page("devices"); app._hide_zone(ram, True); run_after(1)
-btns=find(app.dev_inner, lambda c: c._cls=="Button" and "Gizli cihazlar (1)" in str(c.kw.get("text")))
+btns=find(app.dev_inner, lambda c: c._cls=="Button" and "GİZLİ CİHAZLAR (1)" in str(c.kw.get("text")))
 assert btns and "▸" in btns[0].kw["text"]
 app._toggle_dev_hidden(); run_after(1)
 assert find(app.dev_inner, lambda c: c._cls=="Button" and "Göster" in str(c.kw.get("text")))
