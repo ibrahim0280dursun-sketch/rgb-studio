@@ -211,8 +211,6 @@ def led_positions(n, mat, box):
 
 CENTER_DIRS = ("Merkezden dışa", "Dıştan merkeze")
 FAN_RINGS = ("Dış çerçeve", "İç + dış", "İç çerçeve")
-RING_ORDERS = ("Ardışık", "Sıralı")   # İç + dış: halkalar sırayla mı (önce biri, sonra öteki) yoksa LED LED dönüşümlü mü
-RING_FIRST = ("Dış", "İç")
 
 
 def projector(points, direction, center=None):

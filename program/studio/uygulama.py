@@ -14,7 +14,7 @@ import time
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import ttk, messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -324,7 +324,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
     def _start_tray(self):
         try:
             import pystray
-            from PIL import Image, ImageDraw
+            from PIL import Image, ImageDraw  # noqa: F401  (yalnızca kurulu mu diye bakılıyor)
         except Exception:
             return
         try:

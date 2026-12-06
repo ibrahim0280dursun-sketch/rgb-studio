@@ -5,7 +5,7 @@ Bağlı olduğu modüller: ayarlar, fan, parcaciklar, sistem, tema
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import messagebox
 except ImportError:  # sadece efekt testleri için
     tk = None
 

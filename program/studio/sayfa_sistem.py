@@ -7,7 +7,7 @@ import os
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 

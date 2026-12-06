@@ -12,17 +12,14 @@ import time
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox, filedialog
+    from tkinter import messagebox
 except ImportError:  # sadece efekt testleri için
     tk = None
 
 try:
     from openrgb import OpenRGBClient
-    from openrgb.utils import RGBColor, ZoneType
 except ImportError:
     OpenRGBClient = None
-    RGBColor = None
-    ZoneType = None
 
 from .temel import BLACK, clamp, mix, WHITE
 from .ses import AUDIO
@@ -224,6 +221,7 @@ class Motor:
         key_fx, click_fx, last_switch = [], [], 0.0
         spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
         targets, tkey = [], None
+        cfg_ver, zone_cfg, layout, zone_key = None, {}, {}, ""   # bölge ayarı / yerleşim kopyası (layout_ver değişince)
         trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
         locks, next_lock = {}, 0.0        # Caps/Num/Scroll Lock durumu
         host, port = self.s["host"], int(self.s["port"])
@@ -322,8 +320,12 @@ class Motor:
                 test = dict(self.test) if self.test else None
                 react_kb, react_ms = self.react_kb, self.react_ms
                 flow, direction, lver = self.flow, self.direction, self.layout_ver
-                zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
-                layout = {k: dict(v) for k, v in self.layout.items()}
+                if lver != cfg_ver:
+                    # bölge ayarları ve yerleşim her değiştiğinde layout_ver artar: kopya sadece o zaman alınır
+                    # (eskiden her karede kopyalanıp JSON'a çevriliyordu)
+                    zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
+                    layout = {k: dict(v) for k, v in self.layout.items()}
+                    zone_key, cfg_ver = json.dumps(zone_cfg, sort_keys=True), lver
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
@@ -334,7 +336,7 @@ class Motor:
                 AUDIO.stop()
 
             key = (sig, client is not None, frozenset(sel), frozenset(fans), lver, flow, direction,
-                   tuple(sorted(orders.items())), json.dumps(zone_cfg, sort_keys=True),
+                   tuple(sorted(orders.items())), zone_key,
                    test["zid"] if test else None, len(layout))
             if key != tkey:
                 targets = self._build_targets(client, zones, info, sel, fans, orders, test, flow, direction,
