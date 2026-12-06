@@ -5,6 +5,8 @@
 - v14 / v15 testleri motorun sahneyi kurmasını bekliyor (ara sıra kalmıyorlar)
 - Kod temizliği: kullanılmayan tkinter / openrgb importları, kullanılmayan `card()` ve `RING_ORDERS`/`RING_FIRST`, sahne.py'deki gereksiz `if True:` kaldırıldı (davranış aynı, 19/19 test geçiyor)
 - Kurulum: Python, OpenRGB ve PawnIO sürücüsü yoksa Kurulum.bat winget ile kendisi kuruyor (winget yoksa indirme sayfalarını açıyor); kurulumun gösterdiği sürüm numarası düzeltildi
+- Arayüz standardı: bütün düğmeler tek biçimde (iki boyut + menü, renk zeminden otomatik), seçili düğmelerin yazı rengi tutarlı, kaydırıcılar aynı uzunlukta; panel başlıklarının arka planı var (Cihazlar sayfasındaki grup başlıkları dahil)
+- Arayüz düzeltmeleri: onay kutusu karesi yazının yüksekliğinde (Cihazlar sayfasında iki satıra hizalı), köşeli kaydırıcı, Cihazlar sayfasındaki gruplar başlıklı panel; temalara iki renk eklendi: sil / vazgeç / gizle düğmeleri kızıl, kaydet / onayla / uygula düğmeleri yeşil (eski kullanıcı temaları eksik renkleri Mor temadan alır)
 
 ## 11.11
 - Fan kutularında da LED yerleşimi (⚙), fan çerçeveleri editörde görünür

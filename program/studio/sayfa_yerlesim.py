@@ -15,8 +15,9 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, tr_key
-from .tema import _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID3, LINE, MUTED, TXT
-from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ScrollFrame
+from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID3,
+                   LINE, MUTED, TXT)
+from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ScrollFrame, set_button_bg
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE_H,
     SCENE_W)
 from .sahne import SceneView
@@ -42,8 +43,7 @@ class YerlesimSayfasi:
         self.lay_tabbar.grid(row=0, column=0, sticky="ew", pady=(0, 10))
         self.lay_tab_btns = {}
         for key, text in (("ayar", "Ayarlar"), ("grup", "Gruplar"), ("sema", "Şemalar")):
-            self.lay_tab_btns[key] = flat_button(self.lay_tabbar, text, lambda k=key: self._lay_tab(k), bg=CARD2,
-                                                 hover=LINE, fg=TXT, padx=14, pady=6)
+            self.lay_tab_btns[key] = flat_button(self.lay_tabbar, text, lambda k=key: self._lay_tab(k), bg=CARD2)
         self.lay_tabs = {}
         for key in ("ayar", "grup", "sema"):
             sfx = ScrollFrame(side)
@@ -58,7 +58,7 @@ class YerlesimSayfasi:
         ff = FlowFrame(fi)
         ff.pack(fill="x", pady=(0, 10))
         for f in FLOWS:
-            self.flow_btns[f] = flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+            self.flow_btns[f] = flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2)
         self.dir_title = tk.Label(fi, text="Başlangıç ve yön", bg=CARD, fg=MUTED, font=FONT, anchor="w",
                                   justify="left")
         self.dir_title.pack(fill="x")
@@ -67,10 +67,8 @@ class YerlesimSayfasi:
         df = FlowFrame(fi)
         df.pack(fill="x", pady=(6, 10))
         for d in DIRECTIONS:
-            self.dir_btns[d] = flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2, hover=LINE, fg=TXT,
-                                           padx=10, pady=5)
-        self.dir_reset_btn = flat_button(fi, "⟲  Seçililer genel yöne dönsün", self._clear_dir_override, bg=CARD2,
-                                         hover=LINE, fg=TXT, padx=10, pady=5)
+            self.dir_btns[d] = flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2)
+        self.dir_reset_btn = flat_button(fi, "⟲  Seçililer genel yöne dönsün", self._clear_dir_override, bg=CARD2)
         info = tk.Label(fi, text="Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde "
                                  "merkez = LED sayısının yarısı). Cihaz seçiliyken başlangıç ve yön sadece seçili "
                                  "cihazlara (ya da gruplarına) uygulanır.\nBirleşik: bütün cihazlar tek şerit gibidir; "
@@ -90,15 +88,13 @@ class YerlesimSayfasi:
         tf.pack(fill="x", pady=(8, 0))
         for text, act in (("↕  Döndür", "rotate"), ("⇄  Ters çevir", "reverse"), ("＋  Büyüt", "grow"),
                           ("－  Küçült", "shrink"), ("⟲  Varsayılan yerleşim", "reset")):
-            flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+            flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2)
         gf = FlowFrame(ti)
         gf.pack(fill="x", pady=(8, 0))
-        flat_button(gf, "▣  Grupla", self._group_selected, padx=12, pady=5)
-        flat_button(gf, "Gruptan çıkar", self._ungroup_selected, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
-        flat_button(gf, "⚙  LED yerleşimi", lambda: self._led_editor(self.layout_sel), bg=CARD2, hover=LINE, fg=TXT,
-                    padx=10, pady=5)
-        flat_button(gf, "Seçimi temizle", lambda: self._layout_select(set()), bg=CARD2, hover=LINE, fg=TXT, padx=10,
-                    pady=5)
+        flat_button(gf, "▣  Grupla", self._group_selected)
+        flat_button(gf, "Gruptan çıkar", self._ungroup_selected, bg=CARD2)
+        flat_button(gf, "⚙  LED yerleşimi", lambda: self._led_editor(self.layout_sel), bg=CARD2)
+        flat_button(gf, "Seçimi temizle", lambda: self._layout_select(set()), bg=CARD2)
         hint = tk.Label(ti, text="Ctrl basılıyken tıklayarak ya da kutunun köşesindeki seçim kutucuğuyla birden fazla "
                                  "cihaz seç. Seçilileri birlikte sürükleyebilir, döndürebilir, gruplayabilirsin. "
                                  "Kutudaki ⚙ simgesi LED'lerin yerini ayarlama penceresini açar.",
@@ -112,7 +108,7 @@ class YerlesimSayfasi:
 
         pc, pi = make_card(self.lay_tabs["sema"].inner, "Kayıtlı şemalar")
         pc.grid(row=0, column=0, sticky="ew")
-        flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset, padx=12, pady=6).pack(anchor="w", pady=(0, 10))
+        flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset, bg=SUCCESS).pack(anchor="w", pady=(0, 10))
         self.preset_box = tk.Frame(pi, bg=CARD)
         self.preset_box.pack(fill="x")
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
@@ -130,8 +126,8 @@ class YerlesimSayfasi:
         counts = {"grup": len(self.layout_groups), "sema": len(getattr(self, "layout_presets", []))}
         for k, b in self.lay_tab_btns.items():
             base = {"ayar": "Ayarlar", "grup": "Gruplar", "sema": "Şemalar"}[k]
-            b.base_bg = ACC if k == key else CARD2
-            b.configure(text=f"{base} ({counts[k]})" if k in counts else base, bg=b.base_bg,
+            set_button_bg(b, ACC if k == key else CARD2)
+            b.configure(text=f"{base} ({counts[k]})" if k in counts else base, 
                         fg="#ffffff" if k == key else TXT)
         self.lay_tabbar.schedule()
 
@@ -227,11 +223,11 @@ class YerlesimSayfasi:
             auto_wrap(info, row)
             bf = FlowFrame(row, bg=CARD2)
             bf.pack(fill="x")
-            flat_button(bf, "Seç", lambda i=g["id"]: self._select_group(i), padx=12, pady=4)
-            flat_button(bf, "Ad değiştir", lambda i=g["id"]: self._rename_group(i), bg=LINE, hover=ACC, fg=TXT,
-                        padx=10, pady=4)
-            flat_button(bf, "Dağıt", lambda i=g["id"]: self._delete_group(i), bg=LINE, hover=ACC, fg=TXT,
-                        padx=10, pady=4)
+            flat_button(bf, "Seç", lambda i=g["id"]: self._select_group(i), size="small")
+            flat_button(bf, "Ad değiştir", lambda i=g["id"]: self._rename_group(i), bg=LINE,
+                        size="small")
+            flat_button(bf, "Dağıt", lambda i=g["id"]: self._delete_group(i), bg=LINE,
+                        size="small")
 
     # ---- LED yerleşimi (cihazın LED'lerini elle konumlandırma) ----
     def _set_custom_pos(self, zid, frac):
@@ -382,10 +378,9 @@ class YerlesimSayfasi:
         tf.pack(fill="x", pady=(12, 0))
         tk.Label(tf, text="Şablon:", bg=CARD, fg=MUTED, font=FONT)
         flat_button(tf, "Fan ayarına göre (varsayılan)" if fan_circles else "Tek sıra (varsayılan)",
-                    lambda: template("line"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
-        flat_button(tf, "Fare: üst · sağ · alt · sol", lambda: template("mouse"), bg=CARD2, hover=LINE, fg=TXT,
-                    padx=10, pady=5)
-        flat_button(tf, "Halka", lambda: template("ring"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+                    lambda: template("line"), bg=CARD2)
+        flat_button(tf, "Fare: üst · sağ · alt · sol", lambda: template("mouse"), bg=CARD2)
+        flat_button(tf, "Halka", lambda: template("ring"), bg=CARD2)
 
         def close(save):
             nonlocal orig
@@ -405,9 +400,9 @@ class YerlesimSayfasi:
 
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(14, 0))
-        flat_button(bf, "Kaydet", lambda: close(True)).pack(side="right")
-        flat_button(bf, "Uygula", lambda: close(None), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
-        flat_button(bf, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: close(True), bg=SUCCESS).pack(side="right")
+        flat_button(bf, "Uygula", lambda: close(None), bg=SUCCESS).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", lambda: close(False), bg=DANGER).pack(side="right")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))
         draw()
         win.grab_set()
@@ -435,9 +430,9 @@ class YerlesimSayfasi:
             tk.Label(row, text=name, bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=1, sticky="w")
             bf = FlowFrame(row, bg=CARD2)
             bf.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
-            flat_button(bf, "Yükle", lambda n=name: self._load_preset(n), bg=ACC, padx=10, pady=3)
-            flat_button(bf, "Ad değiştir", lambda n=name: self._rename_preset(n), bg=LINE, hover=ACC, fg=TXT, padx=10, pady=3)
-            flat_button(bf, "Sil", lambda n=name: self._delete_preset(n), bg=LINE, hover=ACC, fg=TXT, padx=10, pady=3)
+            flat_button(bf, "Yükle", lambda n=name: self._load_preset(n), bg=ACC, size="small")
+            flat_button(bf, "Ad değiştir", lambda n=name: self._rename_preset(n), bg=LINE, size="small")
+            flat_button(bf, "Sil", lambda n=name: self._delete_preset(n), bg=DANGER, size="small")
 
     def _save_presets(self):
         self.s["layout_presets"] = self.layout_presets

@@ -11,9 +11,9 @@ except ImportError:  # sadece efekt testleri için
 
 from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS
 from .ayarlar import to_hex
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, LINE, MUTED, PINK, TXT
+from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, MUTED, PINK, TXT
 from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, PaletteEditor, pick_color, purple_check,
-    purple_scale, ScrollFrame)
+    purple_scale, ScrollFrame, set_button_bg)
 from .yerlesim import DIRECTIONS
 from .sahne import pct_from_speed, SLIDER_INFO, speed_from_pct
 
@@ -54,7 +54,7 @@ class AyarlarSayfasi:
                                                         ("intensity", "Yoğunluk", self.intensity_var, 1,
                                                          self.intensity_lbl))):
             tk.Label(ci, text=name, bg=CARD, fg=MUTED, font=FONT, width=10, anchor="w").grid(row=r, column=0, sticky="w", pady=8)
-            sc = purple_scale(ci, var, lo, 100, 1, lambda k=key: self._on_sliders(src=k), length=200)
+            sc = purple_scale(ci, var, lo, 100, 1, lambda k=key: self._on_sliders(src=k))
             sc.grid(row=r, column=1, sticky="ew", padx=10)
             sc.bind("<Enter>", lambda e, k=key: self._slider_info(k), add="+")
             lbl2.grid(row=r, column=2, sticky="e")
@@ -73,8 +73,7 @@ class AyarlarSayfasi:
             fr.pack(fill="x", pady=(6, 12))
             self.react_btns[key] = {}
             for o in options:
-                self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2,
-                                                      hover=LINE, fg=TXT, padx=12, pady=5)
+                self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2)
         tk.Label(ci, text="Tepki renkleri ('Renk değiştir' sırayla bunlara geçer; tuş dalgası da bu renkte olur)",
                  bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x")
         self.react_items = [{"rgb": tuple(c), "on": True} for c in self.react_colors]
@@ -287,14 +286,12 @@ class AyarlarSayfasi:
 
     def _paint_flow(self):
         for f, b in self.flow_btns.items():
-            b.base_bg = ACC if f == self.flow else CARD2
-            b.configure(bg=b.base_bg)
+            set_button_bg(b, ACC if f == self.flow else CARD2)
         sel = [z for z in self.layout_multi if z in self.layout]
         dirs = {self._effective_dir(z) for z in sel} if sel else {self.direction}
         cur = next(iter(dirs)) if len(dirs) == 1 else None
         for d, b in self.dir_btns.items():
-            b.base_bg = ACC if d == cur else CARD2
-            b.configure(bg=b.base_bg)
+            set_button_bg(b, ACC if d == cur else CARD2)
         if hasattr(self, "dir_title"):
             if sel:
                 txt = f"Başlangıç ve yön  —  seçili {len(sel)} cihaz" + ("" if cur else "  (farklı yönler)")
@@ -323,14 +320,13 @@ class AyarlarSayfasi:
         current = {"kb": self.react_kb, "ms": self.react_ms}
         for key, btns in self.react_btns.items():
             for o, b in btns.items():
-                b.base_bg = ACC if o == current[key] else CARD2
-                b.configure(bg=b.base_bg)
+                set_button_bg(b, ACC if o == current[key] else CARD2)
 
     def _toggle_power(self):
         with self.lock:
             self.power = not self.power
             on = self.power
-        self.power_btn.base_bg = ACC if on else CARD2
+        set_button_bg(self.power_btn, ACC if on else CARD2)
         narrow = bool(self.s.get("sidebar_collapsed"))
         self.power_btn.configure(text="⏻" if narrow else ("⏻  Işıklar açık" if on else "⏻  Işıklar kapalı"),
                                  bg=self.power_btn.base_bg)
