@@ -16,8 +16,8 @@ from .efektler import EFFECTS
 from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
-from .tema import DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, set_button_bg
+from .tema import DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, LINE, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
+from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
 
@@ -27,7 +27,7 @@ class OnizlemeSayfasi:
         pg.columnconfigure(1, weight=1)
         pg.rowconfigure(0, weight=1)
         mc, mi = make_card(pg, "Modlar")
-        mc.grid(row=0, column=0, sticky="ns")
+        mc.grid(row=0, column=0, rowspan=2, sticky="ns")
         mi.rowconfigure(0, weight=1)
         self.listbox = tk.Listbox(mi, width=28, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
                                   selectbackground=ACC, selectforeground="#ffffff", activestyle="none",
@@ -49,10 +49,36 @@ class OnizlemeSayfasi:
 
         pc, pi = make_card(pg, "Önizleme")
         pc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
-        self.preview_view = SceneView(self, pi, editable=False)
+        self.preview_view = SceneView(self, pi, selectable=True)
         self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
         self.hint.pack(fill="x", pady=(8, 0))
         auto_wrap(self.hint, pi)
+
+        # cihaza / gruba özel mod: seçim, gruplar ve şemalar
+        low = tk.Frame(pg, bg=pg["bg"])
+        low.grid(row=1, column=1, sticky="ew", padx=(16, 0), pady=(16, 0))
+        low.columnconfigure(0, weight=3)
+        low.columnconfigure(1, weight=2)
+        sc, si = make_card(low, "Seçili cihazlar ve gruplar")
+        sc.grid(row=0, column=0, sticky="nsew")
+        self.pv_info = tk.Label(si, text="", bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
+        self.pv_info.pack(fill="x")
+        auto_wrap(self.pv_info, si)
+        bf = FlowFrame(si)
+        bf.pack(fill="x", pady=(8, 0))
+        flat_button(bf, "Tümünü seç", lambda: self._pv_select(set(self._pv_visible())), bg=CARD2)
+        flat_button(bf, "Seçimi kaldır", lambda: self._pv_select(set()), bg=CARD2)
+        flat_button(bf, "⟲  Seçililer genel moda dönsün", self._pv_reset_selected, bg=CARD2)
+        flat_button(bf, "▣  Grupla", self._pv_group, bg=CARD2)
+        flat_button(bf, "Gruptan çıkar", self._pv_ungroup, bg=DANGER)
+        self.pv_groups_box = tk.Frame(si, bg=CARD)
+        self.pv_groups_box.pack(fill="x", pady=(8, 0))
+        prc, pri = make_card(low, "Şemalar")
+        prc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
+        flat_button(pri, "＋  Şu anki önizlemeyi kaydet", self._pv_save_preset, bg=SUCCESS).pack(anchor="w")
+        self.pv_presets_box = tk.Frame(pri, bg=CARD)
+        self.pv_presets_box.pack(fill="x", pady=(8, 0))
+        self._pv_refresh()
 
     # ---- mod anahtarları: "b:<hazır mod>" / "c:<kendi mod no>" ----
     def _custom(self, key):
@@ -177,6 +203,15 @@ class OnizlemeSayfasi:
     def _apply_mode(self, key):
         cls = self._mode_cls(key)
         if cls is None:
+            return
+        if self.preview_multi:                  # önizlemede cihaz seçiliyse mod yalnızca seçililere
+            for z in self.preview_multi:
+                if key == self.mode_key:
+                    self.zone_modes.pop(z, None)
+                else:
+                    self.zone_modes[z] = key
+            self._sync_zone_ov()
+            self._pv_refresh()
             return
         self.mode_key = key
         self.s["mode"] = key
@@ -400,3 +435,167 @@ class OnizlemeSayfasi:
         self.s["custom_modes"], self.s["favorites"] = self.custom_modes, list(self.favorites)
         self._sel_index = None
         self._apply_mode("b:" + m["base"] if self.mode_key == key else self.mode_key)
+
+    # ================= Önizleme: cihaza / gruba özel mod, gruplar, şemalar =================
+    def _sync_zone_ov(self):
+        """zone_modes'u motorun okuyacağı biçime çevirir: {bölge: (anahtar, sınıf, odak, duyarlılık, eşik)}."""
+        ov = {}
+        for z, k in list(self.zone_modes.items()):
+            cls = self._mode_cls(k)
+            if cls is None:
+                self.zone_modes.pop(z, None)
+                continue
+            au = self._mode_audio(k)
+            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"])
+        with self.lock:
+            self.zone_ov = ov
+        self.s["zone_modes"] = dict(self.zone_modes)
+        self.wake.set()
+
+    def _pv_visible(self):
+        hidden = set(self.s.get("hidden_zones") or [])
+        return [z["zid"] for z in getattr(self, "zone_info", []) if z["zid"] not in hidden]
+
+    def _pv_group_of(self, zid):
+        return next((g for g in self.preview_groups if zid in g["members"]), None)
+
+    def _pv_select(self, ids):
+        self.preview_multi = set(ids)
+        self._pv_refresh()
+
+    def _pv_toggle(self, zid):
+        """Bir cihazı seçer / bırakır; gruptaysa bütün grup birlikte."""
+        g = self._pv_group_of(zid)
+        ids = set(g["members"]) if g else {zid}
+        if zid in self.preview_multi:
+            self.preview_multi -= ids
+        else:
+            self.preview_multi |= ids
+        self._pv_refresh()
+
+    def _pv_reset_selected(self):
+        for z in self.preview_multi:
+            self.zone_modes.pop(z, None)
+        self._sync_zone_ov()
+        self._pv_refresh()
+
+    def _pv_group(self):
+        ids = sorted(self.preview_multi)
+        if len(ids) < 2:
+            messagebox.showinfo("RGB Studio", "Gruplamak için önizlemede en az iki cihaz seç (kutudaki seçim "
+                                              "kutucuğuna tıkla).")
+            return
+        used = {g["name"] for g in self.preview_groups}
+        k = 1
+        while f"Grup {k}" in used:
+            k += 1
+        for g in self.preview_groups:                       # bir cihaz tek bir grupta olur
+            g["members"] = [m for m in g["members"] if m not in ids]
+        self.preview_groups = [g for g in self.preview_groups if len(g["members"]) > 1]
+        self.preview_groups.append({"id": f"p{int(time.time() * 1000):x}", "name": f"Grup {k}", "members": ids})
+        self._pv_store()
+
+    def _pv_ungroup(self, gid=None):
+        for g in self.preview_groups:
+            if gid is not None:
+                if g["id"] == gid:
+                    g["members"] = []
+            else:
+                g["members"] = [m for m in g["members"] if m not in self.preview_multi]
+        self.preview_groups = [g for g in self.preview_groups if len(g["members"]) > 1]
+        self._pv_store()
+
+    def _pv_rename_group(self, gid):
+        g = next((g for g in self.preview_groups if g["id"] == gid), None)
+        if not g:
+            return
+        name = ask_text(self.root, "Grubun adı", "Yeni ad:", g["name"])
+        if name and name.strip():
+            g["name"] = name.strip()
+            self._pv_store()
+
+    def _pv_store(self):
+        self.s["preview_groups"] = self.preview_groups
+        self.preview_view.invalidate()
+        self._pv_refresh()
+
+    def _pv_save_preset(self):
+        name = ask_text(self.root, "Şemayı kaydet", "Şemanın adı:", f"Şema {len(self.preview_presets) + 1}")
+        if not name or not name.strip():
+            return
+        name = name.strip()
+        self.preview_presets = [p for p in self.preview_presets if p["name"] != name]
+        self.preview_presets.append({"name": name, "mode": self.mode_key, "zone_modes": dict(self.zone_modes),
+                                     "groups": [dict(g, members=list(g["members"])) for g in self.preview_groups]})
+        self.s["preview_presets"] = self.preview_presets
+        self._pv_refresh()
+
+    def _pv_apply_preset(self, name):
+        p = next((p for p in self.preview_presets if p["name"] == name), None)
+        if not p:
+            return
+        self.preview_multi = set()
+        self.zone_modes = dict(p.get("zone_modes") or {})
+        self.preview_groups = [dict(g, members=list(g["members"])) for g in (p.get("groups") or [])]
+        self.s["preview_groups"] = self.preview_groups
+        if self._mode_cls(p.get("mode")):
+            self._sel_index = None
+            self._apply_mode(p["mode"])
+        self._sync_zone_ov()
+        self._pv_store()
+
+    def _pv_delete_preset(self, name):
+        self.preview_presets = [p for p in self.preview_presets if p["name"] != name]
+        self.s["preview_presets"] = self.preview_presets
+        self._pv_refresh()
+
+    def _pv_refresh(self):
+        """Seçim bilgisini, grup listesini ve şema listesini yeniden yazar."""
+        if not hasattr(self, "pv_info"):
+            return
+        names = {z["zid"]: z["title"] for z in getattr(self, "zone_info", [])}
+        n = len(self.preview_multi)
+        if n:
+            txt = (f"{n} cihaz seçili. Soldaki listeden bir moda tıklarsan yalnızca seçili cihazlara uygulanır "
+                   f"(genel modu seçmek onları genel moda döndürür).")
+        else:
+            txt = ("Önizlemede cihazların sol üstündeki kutucuğa tıklayarak seç. Seçili cihaz yokken soldaki "
+                   "liste bütün cihazların genel modunu değiştirir.")
+        own = len(self.zone_modes)
+        if own:
+            txt += f"\nKendi modu olan cihaz: {own}."
+        self.pv_info.configure(text=txt)
+        for w in self.pv_groups_box.winfo_children():
+            w.destroy()
+        for g in self.preview_groups:
+            row = tk.Frame(self.pv_groups_box, bg=CARD2, padx=12, pady=6)
+            row.pack(fill="x", pady=2)
+            members = ", ".join(names.get(m, m) for m in g["members"])
+            mk = {self.zone_modes.get(m) for m in g["members"]}
+            mode = self._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"
+            row.columnconfigure(0, weight=1)
+            tk.Label(row, text=f"▣ {g['name']}  ·  {mode}", bg=CARD2, fg=TXT, font=FONT_B,
+                     anchor="w").grid(row=0, column=0, sticky="w")
+            ml = tk.Label(row, text=members, bg=CARD2, fg=MUTED, font=FONT, anchor="w", justify="left")
+            ml.grid(row=1, column=0, sticky="w")
+            bb = tk.Frame(row, bg=CARD2)
+            bb.grid(row=0, column=1, rowspan=2, sticky="e")
+            flat_button(bb, "Çöz", lambda gid=g["id"]: self._pv_ungroup(gid), bg=DANGER, size="small").pack(side="right")
+            flat_button(bb, "✎", lambda gid=g["id"]: self._pv_rename_group(gid), bg=LINE,
+                        size="small").pack(side="right", padx=(0, 6))
+            flat_button(bb, "Seç", lambda g=g: self._pv_select(set(g["members"])), bg=LINE,
+                        size="small").pack(side="right", padx=(0, 6))
+        for w in self.pv_presets_box.winfo_children():
+            w.destroy()
+        if not self.preview_presets:
+            tk.Label(self.pv_presets_box, text="Henüz şema yok.", bg=CARD, fg=MUTED, font=FONT,
+                     anchor="w").pack(fill="x")
+        for p in self.preview_presets:
+            row = tk.Frame(self.pv_presets_box, bg=CARD2, padx=12, pady=6)
+            row.pack(fill="x", pady=2)
+            tk.Label(row, text=p["name"], bg=CARD2, fg=TXT, font=FONT_B, anchor="w").pack(side="left")
+            flat_button(row, "Sil", lambda n=p["name"]: self._pv_delete_preset(n), bg=DANGER,
+                        size="small").pack(side="right")
+            flat_button(row, "Uygula", lambda n=p["name"]: self._pv_apply_preset(n), bg=SUCCESS,
+                        size="small").pack(side="right", padx=(0, 6))
+        self.preview_view.invalidate()

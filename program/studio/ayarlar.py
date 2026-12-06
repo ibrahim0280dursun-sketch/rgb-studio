@@ -47,6 +47,9 @@ DEFAULTS = {
     "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
+    "zone_modes": {},      # Önizleme: cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
+    "preview_groups": [],  # Önizleme grupları [{id, name, members}]
+    "preview_presets": [], # Önizleme şemaları [{"name", "mode", "zone_modes", "groups"}]
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
@@ -57,6 +60,7 @@ DEFAULTS = {
     "sidebar_collapsed": False,
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
+    "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36
 AUTO_FAN_LEDS = 60          # LED sayısı girilmemiş ARGB girişine otomatik verilen değer
@@ -204,4 +208,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "11.11"
+APP_VERSION = "11.12"

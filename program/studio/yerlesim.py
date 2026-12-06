@@ -13,8 +13,8 @@ import math
 
 FPS = 50
 FLOWS = ("Ayrı ayrı", "Birleşik")                                  # alfabetik
-DIRECTIONS = ("Aşağıdan yukarı", "Dıştan merkeze", "Merkezden dışa", "Sağdan sola", "Soldan sağa",
-              "Yukarıdan aşağı")                                   # alfabetik
+DIRECTIONS = ("Aşağıdan yukarı", "Yukarıdan aşağı", "Sağdan sola", "Soldan sağa", "Merkezden dışa",
+              "Dıştan merkeze")                                    # İbrahim'in istediği sabit sıra (alfabetik değil)
 SCENE_W, SCENE_H = 1000.0, 620.0
 VIRTUAL = 120               # birleşik akışta tüm cihazlar bu uzunlukta tek bir şerit gibi hesaplanır
 

@@ -11,7 +11,7 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from .ayarlar import save_settings, to_hex, tr_key
+from .ayarlar import APP_VERSION, save_settings, to_hex, tr_key
 from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
                    hex_to_rgb, MUTED,
     PINK, THEME_KEYS, TXT)
@@ -70,6 +70,10 @@ class SistemSayfasi:
         tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
         purple_check(ci, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
                      "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
+        upd_var = tk.BooleanVar(value=self.s.get("auto_update", True))
+        purple_check(ci, upd_var, lambda: self.s.__setitem__("auto_update", upd_var.get()),
+                     f"Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm {APP_VERSION})"
+                     ).pack(anchor="w", pady=(6, 0))
         if self.tray is None:
             tk.Label(ci, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
                      font=FONT).pack(anchor="w", pady=(4, 0))

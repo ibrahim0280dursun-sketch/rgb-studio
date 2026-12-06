@@ -28,6 +28,7 @@ from .tema import (theme_full, DANGER, ACC, ACC_H, apply_theme, BG, BUILTIN_THEM
 from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
 from .kayit import write_log
+from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb)
 from .ikon import apply_window_icon, ICON_B64, load_icon_image
@@ -98,6 +99,13 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         if self._mode_cls(self.mode_key) is None:
             self.mode_key = "b:" + self.effect_cls.name
         self.effect_cls = self._mode_cls(self.mode_key)
+        # Önizleme: cihaza / gruba özel mod, gruplar, şemalar
+        self.zone_modes = {k: v for k, v in (self.s.get("zone_modes") or {}).items() if self._mode_cls(v)}
+        self.preview_groups = [dict(g) for g in (self.s.get("preview_groups") or [])]
+        self.preview_presets = [dict(p) for p in (self.s.get("preview_presets") or [])]
+        self.preview_multi = set()
+        self.zone_ov = {}
+        self._sync_zone_ov()
         au = self._mode_audio(self.mode_key)
         self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
@@ -142,6 +150,9 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
+        if self.s.get("auto_update", True):        # yeni sürüm varsa arka planda indirip kurar
+            threading.Thread(target=guncelleme.run, args=(lambda v: self.uiq.put(("updated", v)),),
+                             daemon=True).start()
         root.after(1500, self._check_deps)
 
     def _on_ui_error(self, exc, val, tb):
@@ -576,6 +587,14 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         else:
             messagebox.showerror("RGB Studio", "Kurulum başarısız oldu:\n\n" + output)
 
+    def _updated(self, ver):
+        """Yeni sürüm kuruldu: yeni sürümü başlatıp bu kopyayı kapatır."""
+        self._set_status(f"Yeni sürüm {ver} kuruldu, yeniden başlatılıyor…", "ok")
+        try:
+            relaunch(["--restarted"])
+        finally:
+            self.root.after(800, self._quit)
+
     def _quit(self):
         if self._quitting:
             return
@@ -589,7 +608,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
                 "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors],
                 "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
-                "layout_presets": self.layout_presets,
+                "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
+                "preview_groups": self.preview_groups, "preview_presets": self.preview_presets,
                 "color_order": self.color_order, "react_kb": self.react_kb, "react_ms": self.react_ms,
                 "palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
                 "flow": self.flow, "direction": self.direction, "layout": self.layout, "zone_cfg": self.zone_cfg,
