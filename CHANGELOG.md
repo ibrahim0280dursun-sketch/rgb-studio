@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.9
+- Yeni: kısayol tuşları. Ayarlar > Klavye ve fare tepkileri altında "Kısayol ekle" ile bir tuş ya da aynı anda basılacak birkaç tuş (ör. Ctrl + Shift + M) atanıp mod ya da renk değiştirilebiliyor. Klavye tuşları ve fare düğmeleri (sağ, orta, yan geri / ileri) seçilebilir; program arka plandayken de çalışır. Renk değiştir, tepki renkleri arasında sırayla geçer
+
 ## 12.8
 - Önizleme tuvali Yerleşim'le aynı görünüyor: ızgaralı arka plan ve dolu cihaz kutuları
 - Kutularda LED noktaları kutunun çizgisine ve üstteki başlığa taşmıyor (kenardaki LED'ler çizimde içeri alınıyor)

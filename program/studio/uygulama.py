@@ -22,7 +22,7 @@ except ImportError:  # sadece efekt testleri için
 from .efektler import RainbowWave
 from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
-from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
+from .tepkiler import INPUT, KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
 from .tema import (theme_full, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
@@ -121,6 +121,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.react_idx = 0
         self.lock_keys = dict(self.s.get("lock_keys") or {})
         self.lock_color = tuple(self.s.get("lock_color") or (0, 255, 140))
+        self.hotkeys = [dict(h) for h in (self.s.get("hotkeys") or []) if h.get("keys")]
+        INPUT.set_hotkeys(self.hotkeys)
         self.lock_flash = bool(self.s.get("lock_flash", True))
         self.lock_flash_color = tuple(self.s.get("lock_flash_color") or (255, 255, 255))
         self.dev_count = 0
@@ -744,7 +746,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
                 "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors],
                 "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
-                "lock_flash": self.lock_flash, "lock_flash_color": list(self.lock_flash_color),
+                "lock_flash": self.lock_flash, "hotkeys": [dict(h) for h in self.hotkeys], "lock_flash_color": list(self.lock_flash_color),
                 "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
                 "preview_groups": self.preview_groups, "preview_presets": self.preview_presets,
                 "split_groups": self.split_groups,

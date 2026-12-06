@@ -266,6 +266,24 @@ _box=(0,0,100,150); _p,_r=r.fit_dots([(50,0),(10,20),(90,20),(50,150)], _box)
 assert all(_r<=px<=100-_r and _r<=py<=150-_r for px,py in _p), (_p,_r)
 assert r.fit_dots([(10,10),(30,10)], _box)[0]==[(10,10),(30,10)]       # sığan noktalar değişmez
 ok.append("12.8: LED noktaları kutuya sığar")
+# --- 12.9) kısayol tuşları: birden çok tuş aynı anda, klavye ya da fare; mod / renk değiştir
+I=r.INPUT; I.down.clear(); I.drain()
+K=lambda **kw: _ty.SimpleNamespace(**{"name": None, "vk": None, "char": None, **kw})
+assert r.hotkey_name(K(name="ctrl_l"))=="ctrl" and r.hotkey_name(K(vk=0x4D, char="\r"))=="m" and r.hotkey_name(K(name="f5"))=="f5"
+assert r.hotkey_label(["m","ctrl","shift"])=="Ctrl + Shift + M" and "Fare geri" in r.hotkey_label(["mouse:x1"])
+w=app._hotkey_dialog(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl"); run_after(3)
+app._hotkey_win["pick"]("color"); app._hotkey_win["save"]()
+assert app.hotkeys==[{"keys": ["ctrl", "m"], "action": "color"}] and I.capture is None and app.s["hotkeys"]==app.hotkeys
+assert app._add_hotkey(["mouse:x1"], "mode") and len(app.hotkeys)==2
+I.drain(); assert I.key_down("m") is None                      # tek başına M: kısayol değil
+assert I.key_down("ctrl")=="color"; assert I.key_down("ctrl") is None   # basılı tutmak tekrar çalıştırmaz
+I.key_up("ctrl"); I.key_up("m"); assert I.key_down("mouse:x1")=="mode"; I.key_up("mouse:x1")
+assert I.key_down("mouse:left") is None                         # sol tık hiçbir zaman kısayol değil
+with app.lock: app.react_colors=[(7,7,7),(9,9,9)]
+before=app.react_idx; I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
+assert wait_for(lambda: app.react_idx>before), "kısayol rengi değiştirmedi"
+app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[] and I.hotkeys==[]
+ok.append("12.9: kısayol tuşları (birleşim, fare düğmesi, mod / renk değiştir)")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

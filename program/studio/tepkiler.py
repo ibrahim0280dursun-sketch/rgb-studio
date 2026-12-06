@@ -105,6 +105,47 @@ def lock_name_of(key):
     return LOCK_VKS.get(vk)
 
 
+# ---- kısayol tuşları (12.9): klavye tuşları ve fare düğmeleri, aynı anda birden çok tuş ----
+HOTKEY_ACTIONS = (("mode", "Mod değiştir"), ("color", "Renk değiştir"))
+_HK_ALIAS = {"ctrl_l": "ctrl", "ctrl_r": "ctrl", "shift_l": "shift", "shift_r": "shift", "alt_l": "alt",
+             "alt_r": "alt", "alt_gr": "alt", "cmd": "win", "cmd_l": "win", "cmd_r": "win"}
+_HK_LABEL = {"ctrl": "Ctrl", "shift": "Shift", "alt": "Alt", "win": "Win", "space": "Boşluk", "enter": "Enter",
+             "esc": "Esc", "tab": "Tab", "backspace": "Geri sil", "caps_lock": "Caps Lock", "delete": "Delete",
+             "insert": "Insert", "home": "Home", "end": "End", "page_up": "Page Up", "page_down": "Page Down",
+             "up": "↑", "down": "↓", "left": "←", "right": "→", "pause": "Pause", "menu": "Menü",
+             "print_screen": "Print Screen", "num_lock": "Num Lock", "scroll_lock": "Scroll Lock",
+             "mouse:right": "Fare sağ", "mouse:middle": "Fare orta", "mouse:x1": "Fare geri (yan)",
+             "mouse:x2": "Fare ileri (yan)"}
+_HK_ORDER = {"ctrl": 0, "shift": 1, "alt": 2, "win": 3}
+
+
+def hotkey_name(key):
+    """pynput tuşunu kısayol adına çevirir: 'ctrl', 'f5', 'a', '7', 'num 3'... (Ctrl basılıyken harfler kontrol
+    karakteri olduğu için harf / rakam sanal tuş kodundan okunur)."""
+    vk = getattr(key, "vk", None)
+    if vk is None:
+        vk = getattr(getattr(key, "value", None), "vk", None)
+    name = getattr(key, "name", None)
+    if name:
+        return _HK_ALIAS.get(name, name)
+    if vk is not None:
+        if 0x41 <= vk <= 0x5A or 0x30 <= vk <= 0x39:
+            return chr(vk).lower()
+        if 0x60 <= vk <= 0x69:
+            return f"num {vk - 0x60}"
+        if vk in OEM_KEYS:
+            return OEM_KEYS[vk][-1]
+        return f"vk{vk}"
+    ch = getattr(key, "char", None)
+    return ch.lower() if ch else None
+
+
+def hotkey_label(keys):
+    """['ctrl', 'm'] -> 'Ctrl + M' (değiştirici tuşlar önde)."""
+    ks = sorted(keys, key=lambda k: (_HK_ORDER.get(k, 9), str(k)))
+    return " + ".join(_HK_LABEL.get(k, k.upper() if len(k) <= 3 else k.replace("_", " ").title()) for k in ks)
+
+
 class InputHooks:
     def __init__(self):
         self.events = deque(maxlen=128)
@@ -116,6 +157,44 @@ class InputHooks:
         self.lock_base = {}       # GetKeyState'ten okunan son değer (ilk durumu bilmek için)
         self.lock_down = set()    # basılı tutulan kilit tuşları (otomatik tekrar durumu çevirmesin)
         self.lock_flash = deque(maxlen=16)   # (ad, açıldı mı, zaman): açma / kapama yanıp sönmesi
+        self.down = set()           # şu an basılı tuşlar / fare düğmeleri (kısayollar için)
+        self.hotkeys = []           # [(frozenset(tuşlar), eylem)]
+        self.capture = None         # kısayol kaydederken basılan tuşlar (set); None: kayıt yok
+        self.capture_done = False
+
+    def set_hotkeys(self, items):
+        self.hotkeys = [(frozenset(h.get("keys") or ()), h.get("action")) for h in (items or []) if h.get("keys")]
+
+    def start_capture(self):
+        self.capture, self.capture_done = set(), False
+
+    def stop_capture(self):
+        keys, self.capture, self.capture_done = sorted(self.capture or ()), None, False
+        return keys
+
+    def key_down(self, name):
+        """Tuş / düğme basıldı. Kısayolun bütün tuşları basılıysa ve bu tuş onlardan biriyse kısayol çalışır
+        (basılı tutmanın otomatik tekrarı ikinci kez çalıştırmaz)."""
+        if not name or name == "mouse:left" or name in self.down:
+            return None
+        self.down.add(name)
+        if self.capture is not None:
+            if self.capture_done:              # bıraktıktan sonra yeniden basıldı: yeni birleşim
+                self.capture.clear()
+                self.capture_done = False
+            self.capture.add(name)
+            return None
+        fired = None
+        for keys, action in self.hotkeys:
+            if name in keys and keys <= self.down:
+                self.events.append(("hotkey", action))
+                fired = action
+        return fired
+
+    def key_up(self, name):
+        self.down.discard(name)
+        if self.capture and not self.down:
+            self.capture_done = True          # bütün tuşlar bırakıldı: kayıt tamam
 
     def lock_key_press(self, key):
         name = lock_name_of(key)
@@ -161,12 +240,22 @@ class InputHooks:
         try:
             def on_press(k):
                 self.lock_key_press(k)
+                self.key_down(hotkey_name(k))
                 self.events.append(("key", key_candidates(k)))
 
-            self.kl = keyboard.Listener(on_press=on_press, on_release=self.lock_key_release)
+            def on_release(k):
+                self.lock_key_release(k)
+                self.key_up(hotkey_name(k))
+
+            self.kl = keyboard.Listener(on_press=on_press, on_release=on_release)
+
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
+                name = "mouse:" + str(getattr(button, "name", ""))
                 if pressed:
+                    self.key_down(name)
                     self.events.append(("click", getattr(button, "name", None)))
+                else:
+                    self.key_up(name)
 
             self.ml = mouse.Listener(on_click=on_click)
             self.kl.daemon = self.ml.daemon = True

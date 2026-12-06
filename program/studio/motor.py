@@ -370,10 +370,13 @@ class Motor:
                 trails = {k: v for k, v in trails.items() if any(tg["id"] == k for tg in targets)}
 
             # --- klavye / fare tepkileri ---
-            if react_kb != "Kapalı" or react_ms != "Kapalı" or any(lock_cfg.values()):
-                INPUT.start()                  # kilit tuşları da kancadan izlenir
+            if react_kb != "Kapalı" or react_ms != "Kapalı" or any(lock_cfg.values()) or INPUT.hotkeys:
+                INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
             for kind, data in (INPUT.drain() if INPUT.started else []):
-                mode = react_kb if kind == "key" else react_ms
+                if kind == "hotkey":           # kısayol tuşu: mod ya da renk değiştir (12.9)
+                    mode = "Mod değiştir" if data == "mode" else "Renk değiştir"   # renkler: tepki renkleri
+                else:
+                    mode = react_kb if kind == "key" else react_ms
                 if mode == "Mod değiştir" and now - last_switch > 0.4:
                     last_switch = now
                     self.uiq.put(("next_mode", None))
