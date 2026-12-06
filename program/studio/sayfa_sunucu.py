@@ -10,8 +10,8 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import tr_key
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, GREEN, LINE, MUTED, PINK, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_check, ScrollFrame
+from .tema import ACC, ACC_H, CARD, CARD2, FONT, GREEN, MUTED, PINK, TXT
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
 from .sistem import ORGB_MODES, server_up
 
 
@@ -35,9 +35,9 @@ class SunucuSayfasi:
         auto_wrap(self.srv_detail, ci)
         bf = FlowFrame(ci)
         bf.pack(fill="x")
-        flat_button(bf, "▶  Başlat", self._start_openrgb_user, padx=14, pady=6)
-        flat_button(bf, "■  Durdur", self._stop_openrgb_user, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6)
-        flat_button(bf, "⟲  Yeniden başlat", self._restart_openrgb, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6)
+        flat_button(bf, "▶  Başlat", self._start_openrgb_user)
+        flat_button(bf, "■  Durdur", self._stop_openrgb_user, bg=CARD2)
+        flat_button(bf, "⟲  Yeniden başlat", self._restart_openrgb, bg=CARD2)
 
         c, ci = make_card(inner, "Işık önceliği ve çakışan programlar")
         c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
@@ -66,8 +66,7 @@ class SunucuSayfasi:
         mf.pack(fill="x", pady=(6, 10))
         self.orgb_mode_btns = {}
         for m in ORGB_MODES:
-            self.orgb_mode_btns[m] = flat_button(mf, m, lambda m=m: self._set_orgb_mode(m), bg=CARD2, hover=LINE,
-                                                 fg=TXT, padx=12, pady=5)
+            self.orgb_mode_btns[m] = flat_button(mf, m, lambda m=m: self._set_orgb_mode(m), bg=CARD2)
         self._paint_orgb_mode()
         self.orgb_watch_var = tk.BooleanVar(value=self.s.get("orgb_watch", True))
         purple_check(ci, self.orgb_watch_var, lambda: self.s.__setitem__("orgb_watch", bool(self.orgb_watch_var.get())),
@@ -83,8 +82,7 @@ class SunucuSayfasi:
         self.srv_path = tk.Label(ci, text="", bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
         self.srv_path.pack(fill="x")
         auto_wrap(self.srv_path, ci)
-        flat_button(ci, "Konumu değiştir", self._locate_openrgb, bg=CARD2, hover=LINE, fg=TXT, padx=12,
-                    pady=5).pack(anchor="w", pady=(8, 0))
+        flat_button(ci, "Konumu değiştir", self._locate_openrgb, bg=CARD2).pack(anchor="w", pady=(8, 0))
 
         c, ci = make_card(inner, "OpenRGB'nin bulduğu cihazlar")
         c.grid(row=4, column=0, sticky="ew", pady=(0, 16))
@@ -117,8 +115,7 @@ class SunucuSayfasi:
     def _paint_orgb_mode(self):
         cur = self.s.get("orgb_mode", ORGB_MODES[1])
         for m, b in self.orgb_mode_btns.items():
-            b.base_bg = ACC if m == cur else CARD2
-            b.configure(bg=b.base_bg)
+            set_button_bg(b, ACC if m == cur else CARD2)
 
     def _update_server_page(self):
         st = self.orgb_state

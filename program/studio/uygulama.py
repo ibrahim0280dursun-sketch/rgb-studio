@@ -25,7 +25,7 @@ from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .tema import (ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
     MUTED, PINK, TXT)
-from .parcaciklar import flat_button, ScrollFrame
+from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
 from .kayit import write_log
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
@@ -193,7 +193,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         side = tk.Frame(root, bg=CARD, width=76 if narrow else 230)
         side.grid(row=0, column=0, sticky="ns")
         side.pack_propagate(False)
-        flat_button(side, "☰", self._toggle_sidebar, bg=CARD, hover=CARD2, fg=TXT, padx=12, pady=6).pack(
+        flat_button(side, "☰", self._toggle_sidebar, bg=CARD).pack(
             anchor="center" if narrow else "w", padx=12, pady=(12, 0))
         try:
             self._side_icon = tk.PhotoImage(data=ICON_B64)
@@ -206,15 +206,15 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.nav = {}
         for key, text in self.PAGES:
             label = text.split("  ", 1)[0] if narrow else text
-            b = flat_button(side, label, lambda k=key: self._show_page(k), bg=CARD, hover=CARD2, fg=TXT,
-                            padx=10 if narrow else 18, pady=10, anchor="center" if narrow else "w")
+            b = flat_button(side, label, lambda k=key: self._show_page(k), bg=CARD,
+                            size="menu", anchor="center" if narrow else "w")
             b.pack(fill="x", padx=12 if not narrow else 8, pady=2)
             self.nav[key] = b
-        self.power_btn = flat_button(side, "⏻" if narrow else "⏻  Işıklar açık", self._toggle_power, padx=10, pady=10)
+        self.power_btn = flat_button(side, "⏻" if narrow else "⏻  Işıklar açık", self._toggle_power, size="menu")
         self.power_btn.pack(side="bottom", fill="x", padx=12 if not narrow else 8, pady=16)
         if not self.power:
-            self.power_btn.base_bg = CARD2
-            self.power_btn.configure(bg=CARD2, text="⏻" if narrow else "⏻  Işıklar kapalı")
+            set_button_bg(self.power_btn, CARD2)
+            self.power_btn.configure(text="⏻" if narrow else "⏻  Işıklar kapalı")
 
         # sağ taraf
         main = tk.Frame(root, bg=BG)
@@ -287,8 +287,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.page = key
         self.pages[key].tkraise()
         for k, b in self.nav.items():
-            b.base_bg = ACC if k == key else CARD
-            b.configure(bg=b.base_bg)
+            set_button_bg(b, ACC if k == key else CARD)
         self.page_title.configure(text=dict(self.PAGES)[key].split("  ", 1)[-1])
         if key == "fan":
             FAN.start()
@@ -482,10 +481,10 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             tk.Label(row, text=c["app"], bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
             procs = ", ".join(sorted({n for _, n in c["procs"]}, key=str.lower))
             tk.Label(row, text=procs, bg=CARD2, fg=MUTED, font=FONT, anchor="w").grid(row=1, column=0, sticky="w")
-            flat_button(row, "Kapat", lambda a=c["app"]: self._close_conflict(a), padx=14, pady=4).grid(
+            flat_button(row, "Kapat", lambda a=c["app"]: self._close_conflict(a), size="small").grid(
                 row=0, column=1, rowspan=2)
         if len(self.conflicts) > 1:
-            flat_button(box, "Hepsini kapat", lambda: self._close_conflict(None), padx=14, pady=5).pack(
+            flat_button(box, "Hepsini kapat", lambda: self._close_conflict(None)).pack(
                 anchor="w", pady=(8, 0))
 
     def _start_openrgb(self, exe):

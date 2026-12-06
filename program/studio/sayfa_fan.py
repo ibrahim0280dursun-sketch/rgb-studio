@@ -11,7 +11,7 @@ except ImportError:  # sadece efekt testleri için
 
 from .ayarlar import tr_key
 from .tema import ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, LINE, MUTED, PINK, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_scale, ScrollFrame
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_scale, ScrollFrame, set_button_bg
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .sistem import restart_as_admin
 
@@ -56,8 +56,7 @@ class FanSayfasi:
         self.fan_list.columnconfigure(0, weight=1)
         # gizlenen fanlar: açılıp kapanan panel
         self.hidden_open = False
-        self.hidden_btn = flat_button(ci, "▸  Gizli fanlar (0)", self._toggle_hidden_panel, bg=CARD2, hover=LINE,
-                                      fg=TXT, padx=12, pady=6, anchor="w")
+        self.hidden_btn = flat_button(ci, "▸  Gizli fanlar (0)", self._toggle_hidden_panel, bg=CARD2, anchor="w")
         self.hidden_btn.pack(fill="x", pady=(12, 0))
         self.hidden_list = tk.Frame(ci, bg=CARD)
         self.hidden_list.columnconfigure(0, weight=1)
@@ -122,8 +121,8 @@ class FanSayfasi:
             tk.Label(row, text=self._fan_title(name), bg=CARD2, fg=MUTED, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
             rpm = tk.Label(row, text="", bg=CARD2, fg=MUTED, font=FONT, anchor="e")
             rpm.grid(row=0, column=1, sticky="e", padx=10)
-            flat_button(row, "👁  Göster", lambda n=name: self._hide_fan(n, False), bg=LINE, hover=ACC, fg=TXT,
-                        padx=10, pady=3).grid(row=0, column=2)
+            flat_button(row, "👁  Göster", lambda n=name: self._hide_fan(n, False), bg=LINE,
+                        size="small").grid(row=0, column=2)
             self.fan_rows[name] = {"rpm": rpm, "mode_btns": {}, "extra": None, "cfg": saved[name]}
         self._paint_hidden_btn()
         shown = [f for f in order if f["name"] not in hidden]
@@ -144,10 +143,10 @@ class FanSayfasi:
             tk.Label(top, text=title, bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
             rpm = tk.Label(top, text="", bg=CARD2, fg=ACC_H, font=FONT, anchor="e")
             rpm.grid(row=0, column=1, sticky="e", padx=10)
-            flat_button(top, "✎  Adlandır", lambda n=name: self._rename_fan(n), bg=LINE, hover=ACC, fg=TXT,
-                        padx=10, pady=3).grid(row=0, column=2)
-            flat_button(top, "Gizle", lambda n=name: self._hide_fan(n, True), bg=LINE, hover=ACC, fg=TXT,
-                        padx=10, pady=3).grid(row=0, column=3, padx=(6, 0))
+            flat_button(top, "✎  Adlandır", lambda n=name: self._rename_fan(n), bg=LINE,
+                        size="small").grid(row=0, column=2)
+            flat_button(top, "Gizle", lambda n=name: self._hide_fan(n, True), bg=LINE,
+                        size="small").grid(row=0, column=3, padx=(6, 0))
             modes = FlowFrame(row, bg=CARD2)
             modes.grid(row=1, column=0, sticky="ew", pady=(8, 0))
             extra = tk.Frame(row, bg=CARD2)
@@ -159,16 +158,14 @@ class FanSayfasi:
                 modes.schedule()
                 continue
             for m in FAN_MODES:
-                rr["mode_btns"][m] = flat_button(modes, m, lambda n=name, m=m: self._set_fan_mode(n, m), bg=LINE,
-                                                 hover=ACC, fg=TXT, padx=12, pady=4)
+                rr["mode_btns"][m] = flat_button(modes, m, lambda n=name, m=m: self._set_fan_mode(n, m), bg=LINE, size="small")
             self._paint_fan_row(name)
 
     def _paint_fan_row(self, name):
         r = self.fan_rows[name]
         cfg = r["cfg"]
         for m, b in r["mode_btns"].items():
-            b.base_bg = ACC if m == cfg["mode"] else LINE
-            b.configure(bg=b.base_bg)
+            set_button_bg(b, ACC if m == cfg["mode"] else LINE)
         for w in r["extra"].winfo_children():
             w.destroy()
         if cfg["mode"] == "Sabit":
@@ -180,14 +177,14 @@ class FanSayfasi:
                 self._set_fan(n, pct=int(v.get()))
                 l.configure(text=f"%{int(v.get())}")
 
-            purple_scale(r["extra"], var, 0, 100, 1, on_pct, length=200, bg=CARD2).grid(row=0, column=0, sticky="ew")
+            purple_scale(r["extra"], var, 0, 100, 1, on_pct, bg=CARD2).grid(row=0, column=0, sticky="ew")
             lbl.grid(row=0, column=1, padx=8)
         elif cfg["mode"] == "Sıcaklığa göre":
             pf = FlowFrame(r["extra"], bg=CARD2)
             pf.pack(fill="x")
             for p in sorted(FAN_PRESETS, key=tr_key):
                 flat_button(pf, p, lambda n=name, p=p: (self._set_fan(n, preset=p), self._paint_fan_row(n)),
-                            bg=ACC if p == cfg["preset"] else LINE, hover=ACC_H, fg=TXT, padx=12, pady=4)
+                            bg=ACC if p == cfg["preset"] else LINE, size="small")
             pf.schedule()
         elif cfg["mode"] == "Özel eğri":
             self._paint_custom_curve(name, r["extra"], cfg)
@@ -209,7 +206,7 @@ class FanSayfasi:
             if src in temps:
                 label += f"  {temps[src]:.0f}°C"
             flat_button(sf, label, lambda src=src: (self._set_fan(name, source=src), self._paint_fan_row(name)),
-                        bg=ACC if src == cfg["source"] else LINE, hover=ACC_H, fg=TXT, padx=10, pady=4)
+                        bg=ACC if src == cfg["source"] else LINE, size="small")
         sf.schedule()
         body = tk.Frame(box, bg=CARD2)
         body.pack(fill="x")
@@ -247,8 +244,7 @@ class FanSayfasi:
                 e.bind("<FocusOut>", lambda ev, i=i, tv=tv, rv=rv: commit(i, tv, rv))
             tk.Label(pts_box, text="°C → RPM", bg=CARD2, fg=MUTED, font=FONT_S).grid(row=i + 1, column=2)
             if len(pts) > 2:
-                flat_button(pts_box, "✕", lambda i=i: (pts.pop(i), store(), self._paint_fan_row(name)), bg=CARD2,
-                            hover=LINE, fg=MUTED, padx=6, pady=1).grid(row=i + 1, column=3, padx=(6, 0))
+                flat_button(pts_box, "✕", lambda i=i: (pts.pop(i), store(), self._paint_fan_row(name)), bg=CARD2, size="small", muted=True).grid(row=i + 1, column=3, padx=(6, 0))
 
         def add_point():
             t = min(110, (pts[-1][0] + 5) if pts else 40)
@@ -258,7 +254,7 @@ class FanSayfasi:
             self._paint_fan_row(name)
 
         if len(pts) < 10:
-            flat_button(pts_box, "＋  Nokta ekle", add_point, bg=LINE, hover=ACC, fg=TXT, padx=10, pady=3).grid(
+            flat_button(pts_box, "＋  Nokta ekle", add_point, bg=LINE, size="small").grid(
                 row=len(pts) + 1, column=0, columnspan=4, sticky="w", pady=(6, 0))
 
         def draw():

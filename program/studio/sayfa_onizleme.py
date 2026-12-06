@@ -16,8 +16,8 @@ from .efektler import EFFECTS
 from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, LINE, MUTED, PINK, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor
+from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
 
@@ -39,10 +39,10 @@ class OnizlemeSayfasi:
         self.listbox.bind("<<ListboxSelect>>", lambda e: self._on_effect())
         tools = FlowFrame(mi)
         tools.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
-        self.fav_btn = flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
-        flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
-        self.edit_btn = flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
-        self.del_btn = flat_button(tools, "🗑  Sil", self._delete_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        self.fav_btn = flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2)
+        flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=CARD2)
+        self.edit_btn = flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2)
+        self.del_btn = flat_button(tools, "🗑  Sil", self._delete_mode, bg=CARD2)
         self.list_map = []
         self._sel_index = None
         self._fill_mode_list()
@@ -159,8 +159,8 @@ class OnizlemeSayfasi:
         fav = self.mode_key in self.favorites
         self.fav_btn.configure(text="★  Favoriden çıkar" if fav else "☆  Favori")
         for b in (self.edit_btn, self.del_btn):
-            b.base_bg = CARD2 if mine else CARD
-            b.configure(bg=b.base_bg, fg=TXT if mine else MUTED)
+            set_button_bg(b, CARD2 if mine else CARD)
+            b.configure(fg=TXT if mine else MUTED)
         self.fav_btn.master.schedule()
 
     def _on_effect(self):
@@ -289,7 +289,7 @@ class OnizlemeSayfasi:
                 lbl.configure(text=fmt(v.get()))
                 info.configure(text=text)
 
-            sc = ModernScale(grid, v, lo, hi, changed, length=260)
+            sc = ModernScale(grid, v, lo, hi, changed)
             sc.grid(row=r, column=1, sticky="ew", padx=10)
             sc.bind("<Enter>", lambda e: info.configure(text=text), add="+")
             lbl.grid(row=r, column=2, sticky="e")
@@ -321,11 +321,10 @@ class OnizlemeSayfasi:
                 info.configure(text="Tümü: bütün ses.  Bas: davul ve bas (vuruşlar).  Tiz: zil, vokal ve "
                                     "yüksek sesler.")
                 for k2, b in fbtns.items():
-                    b.base_bg = ACC if k2 == f else CARD2
-                    b.configure(bg=b.base_bg, fg="#ffffff" if k2 == f else TXT)
+                    set_button_bg(b, ACC if k2 == f else CARD2)
 
             for f in FOCUS:
-                fbtns[f] = flat_button(ff, f, lambda f=f: set_focus(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+                fbtns[f] = flat_button(ff, f, lambda f=f: set_focus(f), bg=CARD2)
                 fbtns[f].pack(side="left", padx=(8, 0))
             set_focus(focus["v"])
         info.pack(fill="x", pady=(10, 0))
@@ -350,7 +349,7 @@ class OnizlemeSayfasi:
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
         flat_button(btns, "Kaydet", save).pack(side="right")
-        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
         win.grab_set()
         return win
 

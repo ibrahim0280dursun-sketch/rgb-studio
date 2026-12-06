@@ -12,7 +12,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, to_hex, tr_key
-from .tema import (_mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, hex_to_rgb, LINE, MUTED,
+from .tema import (_mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, hex_to_rgb, MUTED,
     PINK, THEME_KEYS, TXT)
 from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, pick_color, purple_check, ScrollFrame
 from .sistem import autostart_enabled, missing_packages, set_autostart
@@ -40,10 +40,8 @@ class SistemSayfasi:
         tabs.pack(fill="x", pady=(0, 10))
         tab = getattr(self, "theme_tab", "builtin")
         for key, text in (("builtin", "Hazır temalar"), ("mine", f"Temalarım ({len(self.user_themes)})")):
-            flat_button(tabs, text, lambda k=key: self._set_theme_tab(k), bg=ACC if tab == key else CARD2,
-                        hover=LINE, fg="#ffffff" if tab == key else TXT, padx=14, pady=6)
-        flat_button(tabs, "＋  Yeni tema oluştur", lambda: self._theme_editor(None), bg=CARD2, hover=LINE, fg=TXT,
-                    padx=14, pady=6)
+            flat_button(tabs, text, lambda k=key: self._set_theme_tab(k), bg=ACC if tab == key else CARD2)
+        flat_button(tabs, "＋  Yeni tema oluştur", lambda: self._theme_editor(None), bg=CARD2)
         grid = FlowFrame(ci, gap=10)
         grid.pack(fill="x")
         items = [(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] if tab == "builtin" else \
@@ -83,9 +81,9 @@ class SistemSayfasi:
         auto_wrap(lbl, ci)
         fr = FlowFrame(ci)
         fr.pack(fill="x", pady=(8, 0))
-        flat_button(fr, "İkonu değiştir", self._change_icon, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
-        flat_button(fr, "Varsayılan ikon", lambda: self._set_icon(""), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
-        flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "İkonu değiştir", self._change_icon, bg=CARD2)
+        flat_button(fr, "Varsayılan ikon", lambda: self._set_icon(""), bg=CARD2)
+        flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2)
 
         c, ci = make_card(inner, "Paketler")
         c.grid(row=3, column=0, sticky="ew")
@@ -95,7 +93,7 @@ class SistemSayfasi:
                            justify="left")
             lbl.pack(fill="x")
             auto_wrap(lbl, ci)
-            flat_button(ci, "Eksik paketleri kur", lambda: self._install_deps(missing), padx=12, pady=5).pack(anchor="w", pady=(8, 0))
+            flat_button(ci, "Eksik paketleri kur", lambda: self._install_deps(missing)).pack(anchor="w", pady=(8, 0))
         else:
             tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
 
@@ -118,12 +116,12 @@ class SistemSayfasi:
             tk.Label(bf, text="✓ Kullanılıyor", bg=cols["card"], fg=cols["accent"], font=FONT_S).pack(side="left")
         else:
             flat_button(bf, "Uygula", lambda n=name: self._apply_theme_name(n), bg=cols["accent"],
-                        hover=cols["accent"], padx=10, pady=3).pack(side="left")
+                        hover=cols["accent"], size="small").pack(side="left")
         if mine:
             flat_button(bf, "✎", lambda n=name: self._theme_editor(n), bg=cols["surface"], hover=cols["line"],
-                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+                        fg=cols["text"], size="small").pack(side="left", padx=(6, 0))
             flat_button(bf, "🗑", lambda n=name: self._delete_theme(n), bg=cols["surface"], hover=cols["line"],
-                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+                        fg=cols["text"], size="small").pack(side="left", padx=(6, 0))
         return tile
 
     def _theme_editor(self, name):
@@ -194,8 +192,8 @@ class SistemSayfasi:
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(16, 0))
         flat_button(bf, "Kaydet ve uygula", lambda: save(True)).pack(side="right")
-        flat_button(bf, "Kaydet", lambda: save(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
-        flat_button(bf, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: save(False), bg=CARD2).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", win.destroy, bg=CARD2).pack(side="right")
         win.grab_set()
 
     def _save_user_theme(self, old_name, name, cols):

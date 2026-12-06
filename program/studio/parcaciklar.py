@@ -1,4 +1,4 @@
-"""Arayüz parçacıkları: flat_button, make_card, ModernScale, TickCheck, ScrollFrame, FlowFrame,
+"""Arayüz parçacıkları: flat_button / set_button_bg (tek düğme biçimi), make_card, ModernScale, TickCheck, ScrollFrame, FlowFrame,
 auto_wrap, ColorPicker / pick_color, ask_text, PaletteEditor.
 
 Bağlı olduğu modüller: ayarlar, tema
@@ -13,26 +13,58 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import to_hex
-from .tema import ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, LINE, MUTED, PINK, TXT
+from .tema import _mixhex, ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, LINE, MUTED, PINK, TXT
 
 
-def flat_button(parent, text, cmd, bg=None, hover=None, fg="#ffffff", padx=16, pady=8, **kw):
+# Düğme boyutları (yatay, dikey iç boşluk). Bütün sayfalar bunları kullanır; tek tek padx/pady verilmez.
+BUTTON_SIZES = {"normal": (14, 6), "small": (10, 4), "menu": (18, 10)}
+SLIDER_LENGTH = 240          # bütün kaydırıcıların uzunluğu
+
+
+def _button_fg(bg, muted=False):
+    """Yazı rengi zeminden çıkar: vurgu renginde beyaz, diğerlerinde tema yazı rengi."""
+    if bg == ACC:
+        return "#ffffff"
+    return MUTED if muted else TXT
+
+
+def _button_hover(bg):
+    """Üzerine gelince bir ton açık: vurgu → vurgu açığı, kart → kart2 → çizgi → vurguya doğru."""
+    if bg == ACC:
+        return ACC_H
+    if bg == LINE:
+        return _mixhex(LINE, ACC, 0.35)
+    return CARD2 if bg == CARD else LINE
+
+
+def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=None, fg=None, **kw):
+    """Uygulamanın tek düğmesi. bg verilmezse vurgu renginde ana düğme; bg=CARD2 ikincil düğme.
+    Yazı ve üzerine gelince rengi zeminden çıkar (fg / hover yalnızca tema önizlemesi gibi özel yerler için)."""
     bg = bg or ACC
-    hover = hover or ACC_H
-    b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=hover, activeforeground=fg,
+    padx, pady = BUTTON_SIZES[size]
+    b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg or _button_fg(bg, muted),
+                  activebackground=hover or _button_hover(bg), activeforeground=fg or _button_fg(bg, muted),
                   relief="flat", bd=0, padx=padx, pady=pady, font=FONT_B, cursor="hand2",
                   **{"highlightthickness": 0, **kw})
-    b.base_bg, b.hover_bg = bg, hover
-    b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg))
+    b.base_bg, b.hover_bg, b.fixed_fg, b.muted = bg, hover, fg, muted
+    b.bind("<Enter>", lambda e: b.configure(bg=b.hover_bg or _button_hover(b.base_bg)))
     b.bind("<Leave>", lambda e: b.configure(bg=b.base_bg))
     return b
+
+
+def set_button_bg(b, bg):
+    """Seçili / seçili değil gibi durum değişince düğmenin zeminini ve ona uyan yazı rengini birlikte değiştirir."""
+    b.base_bg = bg
+    fg = getattr(b, "fixed_fg", None) or _button_fg(bg, getattr(b, "muted", False))
+    b.configure(bg=bg, fg=fg, activebackground=_button_hover(bg), activeforeground=fg)
 
 
 class ModernScale(tk.Canvas if tk else object):
     """Tuval tabanlı kaydırıcı: tema renginde ray, vurgu renginde dolu kısım, her temada görünen BEYAZ tutamak."""
     PAD, H = 11, 26
 
-    def __init__(self, parent, var, frm, to, cmd=None, length=240, bg=None, res=1):
+    def __init__(self, parent, var, frm, to, cmd=None, length=None, bg=None, res=1):
+        length = length or SLIDER_LENGTH
         bg = bg or CARD
         super().__init__(parent, width=length, height=self.H, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
         self.var, self.lo, self.hi, self.cmd, self.res = var, frm, to, cmd, res
@@ -94,7 +126,7 @@ class ModernScale(tk.Canvas if tk else object):
                 self.cmd()
 
 
-def purple_scale(parent, var, frm, to, res, cmd, length=240, bg=None):
+def purple_scale(parent, var, frm, to, res, cmd, length=None, bg=None):
     return ModernScale(parent, var, frm, to, cmd, length, bg, res)
 
 
@@ -287,11 +319,24 @@ def auto_wrap(label, container, margin=20):
         pass
 
 
+def panel_head_bg():
+    """Panel başlığı şeridinin rengi: kart rengine biraz vurgu karışmış hâli (her temada görünür)."""
+    return _mixhex(CARD, ACC, 0.22)
+
+
+def panel_header(parent, title):
+    """Panel başlığı: arka planlı şerit ve içinde büyük harfli başlık. Şeride düğme eklenecekse bg=LINE ver."""
+    hb = panel_head_bg()
+    head = tk.Frame(parent, bg=hb, padx=20, pady=8)
+    tk.Label(head, text=title.upper(), bg=hb, fg=TXT, font=FONT_B, anchor="w").pack(side="left")
+    return head
+
+
 def make_card(parent, title, bg=None):
     bg = bg or CARD
-    outer = tk.Frame(parent, bg=bg, padx=20, pady=16, highlightthickness=1, highlightbackground=LINE)
-    tk.Label(outer, text=title.upper(), bg=bg, fg=MUTED, font=FONT_S, anchor="w").pack(fill="x", pady=(0, 10))
-    inner = tk.Frame(outer, bg=bg)
+    outer = tk.Frame(parent, bg=bg, highlightthickness=1, highlightbackground=LINE)
+    panel_header(outer, title).pack(fill="x")
+    inner = tk.Frame(outer, bg=bg, padx=20, pady=14)
     inner.pack(fill="both", expand=True)
     return outer, inner
 
@@ -355,7 +400,7 @@ class ColorPicker:
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
         flat_button(btns, "Tamam", self._ok).pack(side="right")
-        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
         self._make_images()
         for ev in ("<Button-1>", "<B1-Motion>"):
             self.sv.bind(ev, self._on_sv)
@@ -503,7 +548,7 @@ def ask_text(root, title, prompt, initial=""):
     btns = tk.Frame(win, bg=CARD)
     btns.pack(fill="x")
     flat_button(btns, "Kaydet", ok).pack(side="right")
-    flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+    flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
     win.grab_set()
     root.wait_window(win)
     return res["v"]
@@ -561,7 +606,7 @@ class PaletteEditor(tk.Frame if tk else object):
                           command=lambda i=i: self.remove(i)).pack(side="left", padx=(2, 0))
             self.tiles.append(tile)
         if len(self.items) < self.max_items:
-            flat_button(self.flow, self.add_text, self._add, bg=CARD2, hover=LINE, fg=TXT, padx=14, pady=6,
+            flat_button(self.flow, self.add_text, self._add, bg=CARD2,
                         highlightthickness=2, highlightbackground=CARD2)
         self.flow.schedule()
 

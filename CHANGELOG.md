@@ -5,6 +5,7 @@
 - v14 / v15 testleri motorun sahneyi kurmasını bekliyor (ara sıra kalmıyorlar)
 - Kod temizliği: kullanılmayan tkinter / openrgb importları, kullanılmayan `card()` ve `RING_ORDERS`/`RING_FIRST`, sahne.py'deki gereksiz `if True:` kaldırıldı (davranış aynı, 19/19 test geçiyor)
 - Kurulum: Python, OpenRGB ve PawnIO sürücüsü yoksa Kurulum.bat winget ile kendisi kuruyor (winget yoksa indirme sayfalarını açıyor); kurulumun gösterdiği sürüm numarası düzeltildi
+- Arayüz standardı: bütün düğmeler tek biçimde (iki boyut + menü, renk zeminden otomatik), seçili düğmelerin yazı rengi tutarlı, kaydırıcılar aynı uzunlukta; panel başlıklarının arka planı var (Cihazlar sayfasındaki grup başlıkları dahil)
 
 ## 11.11
 - Fan kutularında da LED yerleşimi (⚙), fan çerçeveleri editörde görünür
