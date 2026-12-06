@@ -27,7 +27,7 @@ from types import SimpleNamespace
 
 try:
     import tkinter as tk
-    from tkinter import ttk, colorchooser, messagebox
+    from tkinter import ttk, colorchooser, messagebox, filedialog
 except ImportError:  # sadece efekt testleri için
     tk = None
 
@@ -502,6 +502,418 @@ EFFECTS = [
 ]
 
 
+# ----------------------------------------------------------------------------
+# Ek ışık modları
+# ----------------------------------------------------------------------------
+def pal(stops, x):
+    """Renk durakları arasında döngüsel geçiş (x: 0..1)."""
+    x = x % 1.0
+    pos = x * len(stops)
+    k = int(pos)
+    return mix(stops[k % len(stops)], stops[(k + 1) % len(stops)], pos - k)
+
+
+class Plasma(Effect):
+    name = "Plazma"
+
+    def frame(self, t, dt, p):
+        n, s = self.n, t * p.speed
+        return [hsv(0.5 * math.sin(i / n * 9.42 + s) * 0.5 + 0.25 * math.sin(i / n * 18.85 - s * 1.3) + s * 0.05)
+                for i in range(n)]
+
+
+class Disco(Effect):
+    name = "Disko"
+
+    def setup(self, n):
+        super().setup(n)
+        self.cols = [hsv(random.random()) for _ in range(n)]
+        self.next = 0.0
+
+    def frame(self, t, dt, p):
+        if t >= self.next:
+            self.cols = [hsv(random.random()) for _ in range(self.n)]
+            self.next = t + 0.5 / max(0.1, p.speed)
+        return list(self.cols)
+
+
+class Neon(Effect):
+    name = "Neon tabela"
+
+    def setup(self, n):
+        super().setup(n)
+        self.off_until = 0.0
+
+    def frame(self, t, dt, p):
+        if t > self.off_until and random.random() < 0.012 * p.speed:
+            self.off_until = t + random.uniform(0.04, 0.25)
+        k = (0.85 + 0.15 * random.random()) if t >= self.off_until else 0.06
+        return [scale(p.c1, k)] * self.n
+
+
+class Candle(Effect):
+    name = "Mum ışığı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.v = [0.7] * n
+
+    def frame(self, t, dt, p):
+        out = []
+        for i in range(self.n):
+            self.v[i] += (random.uniform(0.4, 1.0) - self.v[i]) * min(1.0, dt * 8 * p.speed)
+            out.append(scale((255, 105, 18), self.v[i]))
+        return out
+
+
+class Sunset(Effect):
+    name = "Gün batımı"
+    STOPS = [(255, 90, 0), (255, 0, 90), (120, 0, 190)]
+
+    def frame(self, t, dt, p):
+        n = self.n
+        return [pal(self.STOPS, i / n + t * 0.03 * p.speed) for i in range(n)]
+
+
+class Forest(Effect):
+    name = "Orman"
+    STOPS = [(0, 90, 0), (40, 200, 30), (140, 255, 40), (0, 130, 60)]
+
+    def frame(self, t, dt, p):
+        n, s = self.n, t * p.speed
+        return [scale(pal(self.STOPS, i / n * 1.5 + s * 0.04), 0.55 + 0.45 * (math.sin(i * 1.7 + s * 2) + 1) / 2)
+                for i in range(n)]
+
+
+class Cyberpunk(Effect):
+    name = "Siberpunk"
+    STOPS = [(255, 0, 140), (120, 0, 255), (0, 230, 255)]
+
+    def frame(self, t, dt, p):
+        n = self.n
+        out = [pal(self.STOPS, i / n * 2 + t * 0.12 * p.speed) for i in range(n)]
+        if random.random() < 0.03 * p.speed:
+            j = random.randrange(n)
+            for k in range(j, min(n, j + max(1, n // 10))):
+                out[k] = WHITE
+        return out
+
+
+class Ice(Effect):
+    name = "Buz"
+
+    def setup(self, n):
+        super().setup(n)
+        self.k = [0.0] * n
+
+    def frame(self, t, dt, p):
+        decay = 0.5 ** (dt * 6)
+        out = []
+        for i in range(self.n):
+            self.k[i] *= decay
+            if random.random() < 0.02 * p.speed:
+                self.k[i] = 1.0
+            base = scale(mix((60, 160, 255), (180, 235, 255), (math.sin(i * 0.9 + t * p.speed) + 1) / 2), 0.45)
+            out.append(mix(base, WHITE, self.k[i]))
+        return out
+
+
+class Galaxy(Effect):
+    name = "Galaksi"
+    STOPS = [(25, 0, 70), (70, 0, 140), (10, 15, 90)]
+
+    def setup(self, n):
+        super().setup(n)
+        self.k = [0.0] * n
+        self.c = [WHITE] * n
+
+    def frame(self, t, dt, p):
+        decay = 0.5 ** (dt * 3 * p.speed)
+        out = []
+        for i in range(self.n):
+            self.k[i] *= decay
+            if random.random() < 0.01 * p.speed:
+                self.k[i], self.c[i] = 1.0, random.choice((WHITE, (255, 120, 230), (150, 200, 255)))
+            out.append(mix(pal(self.STOPS, i / self.n + t * 0.02 * p.speed), self.c[i], self.k[i]))
+        return out
+
+
+class BlueFire(Fire):
+    name = "Mavi alev"
+
+    @staticmethod
+    def heat_color(h):
+        h = max(0.0, min(1.0, h))
+        if h < 0.33:
+            return (0, 0, h / 0.33 * 255)
+        if h < 0.66:
+            return (0, (h - 0.33) / 0.33 * 170, 255)
+        return ((h - 0.66) / 0.34 * 200, 170 + (h - 0.66) / 0.34 * 85, 255)
+
+
+class Bounce(Effect):
+    name = "Zıplayan toplar"
+
+    def setup(self, n):
+        super().setup(n)
+        self.balls = [[random.random(), random.uniform(0.5, 2.0), i] for i in range(3)]
+
+    def frame(self, t, dt, p):
+        n = self.n
+        out = [BLACK] * n
+        g = 2.5 * p.speed
+        cols = (p.c1, p.c2, hsv(t * 0.1))
+        for b in self.balls:
+            b[1] -= g * dt
+            b[0] += b[1] * dt
+            if b[0] <= 0:
+                b[0], b[1] = 0.0, abs(b[1]) * 0.88
+                if b[1] < 0.6 * math.sqrt(p.speed):
+                    b[1] = random.uniform(1.6, 2.2) * math.sqrt(p.speed)
+            b[0] = min(1.0, b[0])
+            pos = b[0] * (n - 1)
+            for i in range(n):
+                k = max(0.0, 1 - abs(i - pos) / 1.5)
+                if k:
+                    out[i] = add(out[i], scale(cols[b[2]], k))
+        return out
+
+
+class Snake(Effect):
+    name = "Yılan"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        head = int(t * p.speed * n * 0.4) % n
+        length = max(2, n // 4)
+        out = [BLACK] * n
+        for j in range(length):
+            out[(head - j) % n] = scale(mix(p.c1, p.c2, j / length), 1 - 0.7 * j / length)
+        return out
+
+
+class Fill(Effect):
+    name = "Dolum"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        ph = (t * p.speed * 0.4) % 2
+        level = (ph if ph < 1 else 2 - ph) * n
+        return [mix(scale(p.c2, 0.05), p.c1, max(0.0, min(1.0, level - i))) for i in range(n)]
+
+
+class CenterWave(Effect):
+    name = "Merkezden dalga"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        c = (n - 1) / 2
+        out = []
+        for i in range(n):
+            d = abs(i - c) / max(1.0, n / 2)
+            v = (math.sin(2 * math.pi * (d * 2 - t * p.speed * 0.8)) + 1) / 2
+            out.append(hsv(t * 0.05 + d * 0.3, 1, 0.08 + 0.92 * v * v))
+        return out
+
+
+class Radar(Effect):
+    name = "Radar"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        pos = (t * p.speed * 0.5 % 1) * n
+        return [add(scale(p.c1, math.exp(-((pos - i) % n) / max(1.0, n * 0.15))), scale(p.c1, 0.03)) for i in range(n)]
+
+
+class PulseTrain(Effect):
+    name = "Nabız dalgası"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        gap = max(2.0, n / 3)
+        out = []
+        for i in range(n):
+            x = ((i - t * p.speed * n * 0.3) / gap) % 1
+            k = max(0.0, 1 - abs(x - 0.5) * 4) ** 2
+            out.append(mix(scale(p.c2, 0.1), p.c1, k))
+        return out
+
+
+class MatrixRain(Effect):
+    name = "Matrix yağmuru"
+
+    def setup(self, n):
+        super().setup(n)
+        self.b = [0.0] * n
+        self.drops = []
+
+    def frame(self, t, dt, p):
+        n = self.n
+        self.b = [x * (0.5 ** (dt * 4)) for x in self.b]
+        if random.random() < 0.08 * p.speed or not self.drops:
+            self.drops.append([0.0, random.uniform(0.6, 1.4)])
+        alive = []
+        for d in self.drops:
+            d[0] += dt * p.speed * n * 0.5 * d[1]
+            if d[0] < n:
+                self.b[int(d[0])] = 1.0
+                alive.append(d)
+        self.drops = alive[-8:]
+        return [scale(mix((0, 255, 60), (210, 255, 210), x ** 6), x) for x in self.b]
+
+
+class Christmas(Effect):
+    name = "Yılbaşı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.k = [0.0] * n
+
+    def frame(self, t, dt, p):
+        step = int(t * p.speed * 2)
+        out = []
+        for i in range(self.n):
+            self.k[i] *= 0.5 ** (dt * 6)
+            if random.random() < 0.01 * p.speed:
+                self.k[i] = 1.0
+            base = (220, 0, 0) if (i + step) % 2 == 0 else (0, 170, 0)
+            out.append(mix(base, WHITE, self.k[i]))
+        return out
+
+
+class RedWhite(Effect):
+    name = "Kırmızı beyaz dalga"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        return [mix((230, 0, 0), WHITE, ((math.sin(2 * math.pi * (i / n * 2 - t * 0.5 * p.speed)) + 1) / 2) ** 3)
+                for i in range(n)]
+
+
+class Glitch(Effect):
+    name = "Glitch"
+
+    def setup(self, n):
+        super().setup(n)
+        self.segs = []
+
+    def frame(self, t, dt, p):
+        n = self.n
+        if random.random() < 0.06 * p.speed:
+            a = random.randrange(n)
+            self.segs.append((a, min(n, a + random.randint(1, max(1, n // 4))),
+                              random.choice((WHITE, hsv(random.random()), p.c2)), t + random.uniform(0.04, 0.2)))
+        self.segs = [s for s in self.segs if s[3] > t]
+        out = [p.c1] * n
+        for a, b, c, _ in self.segs:
+            for i in range(a, b):
+                out[i] = c
+        return out
+
+
+class RainbowStars(Effect):
+    name = "Renkli yıldızlar"
+
+    def setup(self, n):
+        super().setup(n)
+        self.ph = [random.random() for _ in range(n)]
+        self.f = [random.uniform(0.2, 0.6) for _ in range(n)]
+
+    def frame(self, t, dt, p):
+        out = []
+        for i in range(self.n):
+            x = t * p.speed * self.f[i] + self.ph[i]
+            k = max(0.0, math.sin(2 * math.pi * x)) ** 4
+            out.append(hsv((self.ph[i] + math.floor(x)) * 0.37, 1, k))
+        return out
+
+
+class SineWave(Effect):
+    name = "Sinüs dalgası"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        return [scale(p.c1, 0.05 + 0.95 * ((math.sin(2 * math.pi * (i / n * 2 - t * p.speed * 0.6)) + 1) / 2) ** 2)
+                for i in range(n)]
+
+
+class DualScanner(Effect):
+    name = "Çift tarayıcı"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        x = (t * p.speed * 0.8) % 2
+        x = x if x < 1 else 2 - x
+        a, b = x * (n - 1), (1 - x) * (n - 1)
+        w = max(1.5, n * 0.1)
+        return [add(scale(p.c1, max(0.0, 1 - abs(i - a) / w) ** 1.5), scale(p.c2, max(0.0, 1 - abs(i - b) / w) ** 1.5))
+                for i in range(n)]
+
+
+class ColorBlocks(Effect):
+    name = "Renk blokları"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        step = int(t * p.speed * 1.5)
+        return [hsv((int(i * 4 / n) / 4) + step * 0.125) for i in range(n)]
+
+
+class RainbowStrobe(Effect):
+    name = "Gökkuşağı flaşı"
+
+    def frame(self, t, dt, p):
+        x = t * p.speed * 6
+        return [hsv(int(x) * 0.11) if x % 1 < 0.15 else BLACK] * self.n
+
+
+class Waterfall(Effect):
+    name = "Şelale"
+    STOPS = [(0, 40, 120), (0, 150, 255), (200, 240, 255), (0, 90, 200)]
+
+    def frame(self, t, dt, p):
+        n = self.n
+        return [pal(self.STOPS, i / n * 1.5 - t * 0.4 * p.speed) for i in range(n)]
+
+
+class Pastel(Effect):
+    name = "Pastel döngü"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        return [hsv(t * 0.06 * p.speed + i / n * 0.2, 0.4, 1) for i in range(n)]
+
+
+class ShootingStar(Effect):
+    name = "Kayan yıldız"
+
+    def setup(self, n):
+        super().setup(n)
+        self.star = None
+
+    def frame(self, t, dt, p):
+        n = self.n
+        if self.star is None and random.random() < 0.02 * p.speed:
+            self.star = [0.0, random.uniform(0.8, 1.6)]
+        out = [scale(p.c2, 0.06)] * n
+        if self.star is not None:
+            self.star[0] += dt * p.speed * n * self.star[1]
+            pos = self.star[0]
+            tail = max(2.0, n * 0.3)
+            out = [add(out[i], scale(mix(WHITE, p.c1, (pos - i) / tail), max(0.0, 1 - (pos - i) / tail) ** 2))
+                   if 0 <= pos - i <= tail else out[i] for i in range(n)]
+            if pos - tail > n:
+                self.star = None
+        return out
+
+
+EFFECTS += [
+    Plasma, Disco, Neon, Candle, Sunset, Forest, Cyberpunk, Ice, Galaxy, BlueFire, Bounce, Snake, Fill,
+    CenterWave, Radar, PulseTrain, MatrixRain, Christmas, RedWhite, Glitch, RainbowStars, SineWave,
+    DualScanner, ColorBlocks, RainbowStrobe, Waterfall, Pastel, ShootingStar,
+]
+
+
 
 
 # ----------------------------------------------------------------------------
@@ -527,7 +939,125 @@ def friendly_audio_error(e):
         return "Windows ses sistemi hazır değildi, yeniden deneniyor…"
     if "0x88890004" in msg.lower():
         return "Ses cihazı değişti/çıkarıldı, yeniden bağlanıyor…"
+    if "yüklü değil" in msg and "|" in msg:
+        return "Şarkı modu için ses kütüphanesi bulunamadı. Ayarlar (⚙) > Eksik paketleri kur."
     return f"Ses yakalanamadı ({msg}), yeniden deneniyor…"
+
+
+BLOCK = 1024
+
+
+def patch_audio_libs():
+    """soundcard'ın Windows'taki iki bilinen hatasına yama:
+    1) bazı Windows 11 + Python 3.11+ sistemlerde 'ole32' yüklenemiyor -> 'ole32.dll' dene
+    2) NumPy 2.x'te numpy.fromstring (binary mod) kaldırıldı -> frombuffer kullan"""
+    try:
+        import cffi
+        if not getattr(cffi.FFI, "_rgb_patched", False):
+            orig = cffi.FFI.dlopen
+
+            def dlopen(self, name, *a, **k):
+                try:
+                    return orig(self, name, *a, **k)
+                except OSError:
+                    if isinstance(name, str) and not name.lower().endswith(".dll"):
+                        return orig(self, name + ".dll", *a, **k)
+                    raise
+
+            cffi.FFI.dlopen = dlopen
+            cffi.FFI._rgb_patched = True
+    except Exception:
+        pass
+    try:
+        import numpy as np
+        if not getattr(np, "_rgb_patched", False):
+            orig_fs = np.fromstring
+
+            def fromstring(string, dtype=float, count=-1, *, sep="", **kw):
+                if sep == "":
+                    return np.frombuffer(string, dtype=dtype, count=count).copy()
+                return orig_fs(string, dtype=dtype, count=count, sep=sep, **kw)
+
+            np.fromstring = fromstring
+            np._rgb_patched = True
+    except Exception:
+        pass
+
+
+class SoundcardCapture:
+    name = "soundcard"
+
+    def __init__(self):
+        patch_audio_libs()
+        import soundcard as sc
+        warnings.filterwarnings("ignore", category=getattr(sc, "SoundcardRuntimeWarning", RuntimeWarning))
+        spk = sc.default_speaker()
+        mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
+        self.rate = 48000
+        self._ctx = mic.recorder(samplerate=self.rate, blocksize=BLOCK)
+        self._rec = self._ctx.__enter__()
+
+    def read(self, n):
+        return self._rec.record(numframes=n)
+
+    def close(self):
+        self._ctx.__exit__(None, None, None)
+
+
+class PyAudioCapture:
+    name = "PyAudioWPatch"
+
+    def __init__(self):
+        import numpy as np
+        import pyaudiowpatch as pyaudio
+        self.np = np
+        self.pa = pyaudio.PyAudio()
+        try:
+            wasapi = self.pa.get_host_api_info_by_type(pyaudio.paWASAPI)
+            dev = self.pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
+            if not dev.get("isLoopbackDevice"):
+                for lb in self.pa.get_loopback_device_info_generator():
+                    if dev["name"] in lb["name"]:
+                        dev = lb
+                        break
+                else:
+                    raise RuntimeError("varsayılan hoparlör için loopback bulunamadı")
+            self.ch = max(1, int(dev["maxInputChannels"]))
+            self.rate = int(dev["defaultSampleRate"])
+            self.stream = self.pa.open(format=pyaudio.paFloat32, channels=self.ch, rate=self.rate, input=True,
+                                       input_device_index=dev["index"], frames_per_buffer=BLOCK)
+        except Exception:
+            self.pa.terminate()
+            raise
+
+    def read(self, n):
+        raw = self.stream.read(n, exception_on_overflow=False)
+        return self.np.frombuffer(raw, dtype=self.np.float32).reshape(-1, self.ch)
+
+    def close(self):
+        try:
+            self.stream.stop_stream()
+            self.stream.close()
+        finally:
+            self.pa.terminate()
+
+
+CAPTURE_BACKENDS = [SoundcardCapture, PyAudioCapture]
+
+
+def open_capture(skip=()):
+    """Sırayla ses yakalama yollarını dener. Hepsi başarısızsa hepsinin hatasını birlikte bildirir."""
+    errors = []
+    for cls in CAPTURE_BACKENDS:
+        if cls.name in skip:
+            continue
+        try:
+            return cls()
+        except ImportError:
+            errors.append(f"{cls.name} yüklü değil")
+        except Exception as e:
+            errors.append(f"{cls.name}: {e}")
+    raise RuntimeError(" | ".join(errors) or "ses yakalama yolu yok")
 
 
 class AudioAnalyzer:
@@ -543,6 +1073,8 @@ class AudioAnalyzer:
         self.updated = 0.0
         self.beat_time = -10.0
         self.beats = 0
+        self.bad = set()
+        self.backend = ""
 
     def _empty(self):
         return {"level": 0.0, "bass": 0.0, "mid": 0.0, "treble": 0.0, "bands": [0.0] * self.BANDS}
@@ -569,23 +1101,27 @@ class AudioAnalyzer:
         com_init()
         try:
             import numpy as np
-            import soundcard as sc
-        except Exception:
-            self.error = "Şarkı modu için komut satırında: pip install soundcard numpy"
+        except Exception as e:
+            self.error = f"numpy yüklenemedi: {e}"
             self.started = False
             return
-        warnings.filterwarnings("ignore", category=getattr(sc, "SoundcardRuntimeWarning", RuntimeWarning))
-        rate, block = 44100, 1024
-        freqs = np.fft.rfftfreq(block, 1 / rate)
-        edges = np.geomspace(40, 12000, self.BANDS + 1)
-        band_idx = []
-        for i in range(self.BANDS):
-            a = int(np.searchsorted(freqs, edges[i]))
-            b = max(int(np.searchsorted(freqs, edges[i + 1])), a + 1)
-            band_idx.append((a, b))
-        masks = {"bass": (freqs >= 20) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
-                 "treble": (freqs >= 2000) & (freqs < 10000)}
-        window = np.hanning(block)
+        fftcache = {}
+
+        def analyser(rate):
+            if rate not in fftcache:
+                freqs = np.fft.rfftfreq(BLOCK, 1 / rate)
+                edges = np.geomspace(40, 12000, self.BANDS + 1)
+                band_idx = []
+                for i in range(self.BANDS):
+                    a = int(np.searchsorted(freqs, edges[i]))
+                    b = max(int(np.searchsorted(freqs, edges[i + 1])), a + 1)
+                    band_idx.append((a, b))
+                masks = {"bass": (freqs >= 20) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
+                         "treble": (freqs >= 2000) & (freqs < 10000)}
+                fftcache[rate] = (band_idx, masks)
+            return fftcache[rate]
+
+        window = np.hanning(BLOCK)
         peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
         band_peak = np.full(self.BANDS, 1e-6)
         bass_avg, last_beat = 0.0, 0.0
@@ -593,44 +1129,55 @@ class AudioAnalyzer:
             if not self.active:
                 time.sleep(0.1)
                 continue
+            cap = None
             try:
-                spk = sc.default_speaker()
-                mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
-                with mic.recorder(samplerate=rate) as rec:
-                    self.error = None
-                    while self.active:
-                        data = rec.record(numframes=block)
-                        if data.ndim > 1:
-                            data = data.mean(axis=1)
-                        data = np.pad(data, (0, max(0, block - len(data))))[:block]
-                        spec = np.abs(np.fft.rfft(data * window))
-                        raw = {"level": float(np.sqrt(np.mean(data ** 2)))}
-                        for k, m in masks.items():
-                            raw[k] = float(spec[m].mean())
-                        bands = np.array([spec[a:b].mean() for a, b in band_idx])
-                        now = time.perf_counter()
-                        if raw["level"] < 1e-4:          # sessizlik
-                            out = self._empty()
-                        else:
-                            out = {}
-                            for k, v in raw.items():
-                                peaks[k] = max(peaks[k] * 0.997, v, 1e-6)
-                                out[k] = min(1.0, (v / peaks[k]) ** 0.8)
-                            band_peak = np.maximum(np.maximum(band_peak * 0.997, bands), 1e-6)
-                            out["bands"] = [float(x) for x in np.clip(bands / band_peak, 0, 1) ** 0.8]
-                        b = raw["bass"]
-                        bass_avg = b if bass_avg == 0 else bass_avg * 0.95 + b * 0.05
-                        beat = b > bass_avg * 1.45 and out["bass"] > 0.35 and now - last_beat > 0.2
+                cap = open_capture(self.bad)
+                self.backend = cap.name
+                band_idx, masks = analyser(cap.rate)
+                self.error = None
+                while self.active:
+                    data = cap.read(BLOCK)
+                    if data.ndim > 1:
+                        data = data.mean(axis=1)
+                    data = np.pad(data, (0, max(0, BLOCK - len(data))))[:BLOCK]
+                    spec = np.abs(np.fft.rfft(data * window))
+                    raw = {"level": float(np.sqrt(np.mean(data ** 2)))}
+                    for k, m in masks.items():
+                        raw[k] = float(spec[m].mean())
+                    bands = np.array([spec[a:b].mean() for a, b in band_idx])
+                    now = time.perf_counter()
+                    if raw["level"] < 1e-4:          # sessizlik
+                        out = self._empty()
+                    else:
+                        out = {}
+                        for k, v in raw.items():
+                            peaks[k] = max(peaks[k] * 0.997, v, 1e-6)
+                            out[k] = min(1.0, (v / peaks[k]) ** 0.8)
+                        band_peak = np.maximum(np.maximum(band_peak * 0.997, bands), 1e-6)
+                        out["bands"] = [float(x) for x in np.clip(bands / band_peak, 0, 1) ** 0.8]
+                    b = raw["bass"]
+                    bass_avg = b if bass_avg == 0 else bass_avg * 0.95 + b * 0.05
+                    beat = b > bass_avg * 1.45 and out["bass"] > 0.35 and now - last_beat > 0.2
+                    if beat:
+                        last_beat = now
+                    with self.lock:
+                        self.state, self.updated = out, now
                         if beat:
-                            last_beat = now
-                        with self.lock:
-                            self.state, self.updated = out, now
-                            if beat:
-                                self.beat_time, self.beats = now, self.beats + 1
+                            self.beat_time, self.beats = now, self.beats + 1
             except Exception as e:
+                if cap is not None:                      # okurken bozulan yolu bir sonraki denemede atla
+                    self.bad.add(cap.name)
+                    if len(self.bad) >= len(CAPTURE_BACKENDS):
+                        self.bad.clear()
                 self.error = friendly_audio_error(e)
                 com_init()
                 time.sleep(1.5)
+            finally:
+                if cap is not None:
+                    try:
+                        cap.close()
+                    except Exception:
+                        pass
 
 
 AUDIO = AudioAnalyzer()
@@ -721,8 +1268,230 @@ class MusicConfetti(MusicEffect):
         return list(self.buf)
 
 
-MUSIC_EFFECTS = [MusicPulse, MusicBeatColors, MusicSpectrum, MusicVU, MusicWave, MusicConfetti]
+
+
+class MusicBassFlash(MusicEffect):
+    name = "Bas flaşı"
+
+    def frame(self, t, dt, p):
+        a = AUDIO.snapshot()
+        k = max(a["beat"], a["bass"] ** 2 * 0.6)
+        return [mix(scale(p.c2, 0.15), mix(p.c1, WHITE, 0.4), k)] * self.n
+
+
+class MusicCenterVU(MusicEffect):
+    name = "Merkezden ses"
+
+    def setup(self, n):
+        super().setup(n)
+        self.lv = 0.0
+
+    def frame(self, t, dt, p):
+        a = AUDIO.snapshot()
+        self.lv = max(a["level"], self.lv - dt * 1.5)
+        n = self.n
+        c = (n - 1) / 2
+        half = max(1.0, n / 2)
+        out = []
+        for i in range(n):
+            d = abs(i - c) / half
+            k = max(0.0, min(1.0, (self.lv - d) * half))
+            out.append(hsv(0.33 * (1 - d), 1, max(0.03, k)))
+        return out
+
+
+class MusicBeatComet(MusicEffect):
+    name = "Ritim kuyruklu yıldız"
+
+    def setup(self, n):
+        super().setup(n)
+        self.pos = 0.0
+
+    def frame(self, t, dt, p):
+        a = AUDIO.snapshot()
+        n = self.n
+        self.pos = (self.pos + dt * p.speed * n * (0.2 + 1.8 * a["bass"])) % n
+        col = hsv(a["beats"] * 0.17)
+        tail = max(2.0, n * 0.4)
+        return [scale(col, max(0.0, 1 - ((self.pos - i) % n) / tail) ** 2 * (0.3 + 0.7 * max(a["level"], a["beat"])))
+                for i in range(n)]
+
+
+class MusicSpectrumFlow(MusicEffect):
+    name = "Spektrum akışı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.buf = [BLACK] * n
+        self.acc = 0.0
+
+    def frame(self, t, dt, p):
+        a = AUDIO.snapshot()
+        bands = a["bands"]
+        dom = max(range(len(bands)), key=lambda i: bands[i])
+        new = hsv(0.8 * dom / len(bands), 1, a["level"])
+        self.acc += dt * 30 * p.speed
+        while self.acc >= 1:
+            self.acc -= 1
+            self.buf = [new] + self.buf[:-1]
+        return list(self.buf)
+
+
+class MusicTreble(MusicEffect):
+    name = "Tiz parıltısı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.k = [0.0] * n
+
+    def frame(self, t, dt, p):
+        a = AUDIO.snapshot()
+        base = scale(p.c1, 0.05 + 0.5 * a["bass"])
+        out = []
+        for i in range(self.n):
+            self.k[i] *= 0.5 ** (dt * 10)
+            if random.random() < a["treble"] * 0.15:
+                self.k[i] = 1.0
+            out.append(mix(base, mix(p.c2, WHITE, 0.5), self.k[i]))
+        return out
+
+
+MUSIC_EFFECTS = [MusicPulse, MusicBeatColors, MusicSpectrum, MusicVU, MusicWave, MusicConfetti,
+                 MusicBassFlash, MusicCenterVU, MusicBeatComet, MusicSpectrumFlow, MusicTreble]
 ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS
+
+
+# ----------------------------------------------------------------------------
+# Klavye / fare tepkileri (pip install pynput)
+# Basılan tuş sadece o anki ışık efekti için kullanılır, hiçbir yere kaydedilmez.
+# ----------------------------------------------------------------------------
+from collections import deque
+
+KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", "Tuş ışığı")      # alfabetik
+MOUSE_REACTIONS = ("Flaş", "Kapalı", "Mod değiştir", "Renk değiştir")
+
+SPECIAL_KEYS = {
+    "space": ["space"], "enter": ["enter", "return"], "shift": ["left shift"], "shift_l": ["left shift"],
+    "shift_r": ["right shift"], "ctrl": ["left control", "left ctrl"], "ctrl_l": ["left control", "left ctrl"],
+    "ctrl_r": ["right control", "right ctrl"], "alt": ["left alt"], "alt_l": ["left alt"],
+    "alt_r": ["right alt"], "alt_gr": ["right alt"], "cmd": ["left windows", "left win"],
+    "cmd_l": ["left windows", "left win"], "cmd_r": ["right windows", "right win"],
+    "backspace": ["backspace"], "tab": ["tab"], "caps_lock": ["caps lock"], "esc": ["escape", "esc"],
+    "up": ["up arrow", "up"], "down": ["down arrow", "down"], "left": ["left arrow", "left"],
+    "right": ["right arrow", "right"], "delete": ["delete"], "insert": ["insert"], "home": ["home"],
+    "end": ["end"], "page_up": ["page up"], "page_down": ["page down"], "print_screen": ["print screen"],
+    "scroll_lock": ["scroll lock"], "pause": ["pause/break", "pause"], "menu": ["menu"],
+    "num_lock": ["num lock"],
+}
+OEM_KEYS = {0xBA: [";"], 0xBB: ["="], 0xBC: [","], 0xBD: ["-"], 0xBE: ["."], 0xBF: ["/"], 0xC0: ["`"],
+            0xDB: ["["], 0xDC: ["\\ (ansi)", "\\"], 0xDD: ["]"], 0xDE: ["'"], 0xE2: ["\\ (iso)", "#"]}
+
+
+def norm_led_name(name):
+    n = str(name or "").strip().lower()
+    return n[4:].strip() if n.startswith("key:") else n
+
+
+def key_candidates(key):
+    """pynput tuşunu OpenRGB LED adlarına çevirir (fiziksel konuma göre; Türkçe Q klavyede de çalışır)."""
+    name = getattr(key, "name", None)
+    vk = getattr(key, "vk", None)
+    if vk is None:
+        vk = getattr(getattr(key, "value", None), "vk", None)
+    if name:
+        if name in SPECIAL_KEYS:
+            return SPECIAL_KEYS[name]
+        if len(name) <= 3 and name.startswith("f") and name[1:].isdigit():
+            return [name]
+    if vk is not None:
+        if 0x41 <= vk <= 0x5A:
+            return [chr(vk).lower()]
+        if 0x30 <= vk <= 0x39:
+            return [chr(vk)]
+        if 0x60 <= vk <= 0x69:
+            return [f"number pad {vk - 0x60}", f"numpad {vk - 0x60}"]
+        if vk in OEM_KEYS:
+            return OEM_KEYS[vk]
+    ch = getattr(key, "char", None)
+    if ch and len(ch) == 1:
+        return [ch.lower()]
+    return []
+
+
+class InputHooks:
+    def __init__(self):
+        self.events = deque(maxlen=128)
+        self.started = False
+        self.error = None
+
+    def start(self):
+        if self.started:
+            return
+        self.started = True
+        try:
+            from pynput import keyboard, mouse
+        except Exception:
+            self.error = "Klavye/fare tepkisi için pynput gerekli. Ayarlar (⚙) > Eksik paketleri kur."
+            self.started = False
+            return
+        try:
+            self.kl = keyboard.Listener(on_press=lambda k: self.events.append(("key", key_candidates(k))))
+            def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
+                if pressed:
+                    self.events.append(("click", None))
+
+            self.ml = mouse.Listener(on_click=on_click)
+            self.kl.daemon = self.ml.daemon = True
+            self.kl.start()
+            self.ml.start()
+            self.error = None
+        except Exception as e:
+            self.error = f"Klavye/fare dinlenemedi: {e}"
+            self.started = False
+
+    def drain(self):
+        out = []
+        while self.events:
+            out.append(self.events.popleft())
+        return out
+
+
+INPUT = InputHooks()
+
+
+def rotate_hue(c, deg):
+    h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in c))
+    r, g, b = colorsys.hsv_to_rgb((h + deg / 360) % 1, s, v)
+    return (int(r * 255), int(g * 255), int(b * 255))
+
+
+def key_overlay(cols, target, fx, now, color):
+    """Basılan tuştan yayılan dalga + tuşun kendisi parlar."""
+    n = len(cols)
+    mat = target.get("mat")
+    keys = target.get("keys") or {}
+    out = list(cols)
+    for t0, cands in fx:
+        age = now - t0
+        fade = max(0.0, 1 - age / 1.0)
+        if fade <= 0:
+            continue
+        idx = next((keys[c] for c in cands if c in keys), None)
+        if mat:
+            w, h, col, row = mat
+            cc, rr = (col[idx], row[idx]) if idx is not None else ((w - 1) / 2, (h - 1) / 2)
+            dist = [math.hypot(col[i] - cc, (row[i] - rr) * 1.2) for i in range(n)]
+        else:
+            c0 = idx if idx is not None else (n - 1) / 2
+            dist = [abs(i - c0) for i in range(n)]
+        radius = age * 18
+        for i in range(n):
+            k = math.exp(-((dist[i] - radius) ** 2) / 2.0) * fade * 0.8
+            if i == idx:
+                k = max(k, math.exp(-age * 3))
+            if k > 0.01:
+                out[i] = mix(out[i], color, min(1.0, k))
+    return out
 
 
 # ----------------------------------------------------------------------------
@@ -861,7 +1630,9 @@ def scan_devices(client):
                 "kind_tr": kind_tr, "kind_no": kind_count[kind_tr], "mat": mat,
                 "fan_ok": mat is None and dtype in FAN_DEVICE_TYPES,
                 "fan_hint": any(k in z.name.upper() for k in FAN_HINTS),
-                "slow": dtype == "DRAM",
+                "slow": dtype == "DRAM", "dtype": dtype,
+                "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)}
+                if dtype in ("KEYBOARD", "KEYPAD") else {},
             })
     # aynı türden birden fazla cihaz varsa numarala (RAM 1, RAM 2)
     totals = {}
@@ -957,11 +1728,16 @@ def is_admin():
         return False
 
 
-def restart_as_admin():
+def restart_as_admin(extra=()):
+    """Programı yönetici olarak yeniden açar (UAC onayı bir kez sorulur). Başarılıysa True."""
     import ctypes
     script = os.path.abspath(sys.argv[0])
-    exe = sys.executable.replace("python.exe", "pythonw.exe") if sys.executable.endswith("python.exe") else sys.executable
-    ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, f'"{script}"', os.path.dirname(script), 1)
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and os.path.isfile(exe[:-10] + "pythonw.exe"):
+        exe = exe[:-10] + "pythonw.exe"
+    args = " ".join([f'"{script}"', "--elevated", *[f'"{a}"' for a in extra]])
+    rc = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, args, os.path.dirname(script), 1)
+    return int(rc) > 32
 
 
 def curve_value(points, temp):
@@ -1146,6 +1922,179 @@ FAN = FanManager()
 
 
 # ----------------------------------------------------------------------------
+# Sistem otomasyonu: OpenRGB'yi başlat, Windows açılışı, eksik paketler, tek kopya
+# ----------------------------------------------------------------------------
+import importlib.util
+import socket
+import subprocess
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+TASK_NAME = "RGB Studio"
+INSTANCE_PORT = 46769
+NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0                  # CREATE_NO_WINDOW
+DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETACHED_PROCESS | NEW_PROCESS_GROUP
+PACKAGES = {   # import adı -> pip paketi
+    "openrgb": "openrgb-python", "psutil": "psutil", "numpy": "numpy", "soundcard": "soundcard",
+    "pyaudiowpatch": "PyAudioWPatch", "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
+    "pystray": "pystray", "PIL": "pillow",
+}
+
+
+def missing_packages():
+    out = []
+    for mod, pkg in PACKAGES.items():
+        if mod == "pyaudiowpatch" and sys.platform != "win32":
+            continue
+        try:
+            if importlib.util.find_spec(mod) is None:
+                out.append(pkg)
+        except Exception:
+            out.append(pkg)
+    return out
+
+
+def console_python():
+    exe = sys.executable
+    if exe.lower().endswith("pythonw.exe"):
+        cand = exe[:-len("pythonw.exe")] + "python.exe"
+        if os.path.isfile(cand):
+            return cand
+    return exe
+
+
+def windowless_python():
+    exe = sys.executable
+    if exe.lower().endswith("python.exe"):
+        cand = exe[:-len("python.exe")] + "pythonw.exe"
+        if os.path.isfile(cand):
+            return cand
+    return exe
+
+
+def pip_install(pkgs):
+    r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade", *pkgs],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
+    return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
+
+
+def relaunch(extra=()):
+    subprocess.Popen([windowless_python(), os.path.abspath(sys.argv[0]), *extra], cwd=APP_DIR,
+                     creationflags=DETACHED, close_fds=True)
+
+
+def server_up(host, port, timeout=0.4):
+    try:
+        socket.create_connection((host, int(port)), timeout).close()
+        return True
+    except OSError:
+        return False
+
+
+def openrgb_processes():
+    try:
+        import psutil
+        return [p for p in psutil.process_iter(["name"]) if (p.info.get("name") or "").lower() == "openrgb.exe"]
+    except Exception:
+        return []
+
+
+def find_openrgb(saved=""):
+    """OpenRGB.exe'yi bilinen yerlerde ve kullanıcı klasörlerinde (3 seviye) arar."""
+    env = os.environ.get
+    fixed = [saved,
+             os.path.join(env("ProgramFiles", ""), "OpenRGB", "OpenRGB.exe"),
+             os.path.join(env("ProgramFiles(x86)", ""), "OpenRGB", "OpenRGB.exe"),
+             os.path.join(env("LOCALAPPDATA", ""), "Programs", "OpenRGB", "OpenRGB.exe"),
+             os.path.join(env("LOCALAPPDATA", ""), "OpenRGB", "OpenRGB.exe"),
+             os.path.join(APP_DIR, "OpenRGB", "OpenRGB.exe"), os.path.join(APP_DIR, "OpenRGB.exe")]
+    for c in fixed:
+        if c and os.path.isfile(c):
+            return c
+    home = os.path.expanduser("~")
+    roots = [APP_DIR, os.path.join(home, "Desktop"), os.path.join(home, "Downloads"), os.path.join(home, "Documents"),
+             os.path.join(home, "OneDrive", "Desktop"), os.path.join(home, "OneDrive", "Masaüstü"),
+             os.path.join(home, "Masaüstü"), "C:\\"]
+    for root in roots:
+        if not os.path.isdir(root):
+            continue
+        base = root.rstrip("\\/").count(os.sep)
+        depth = 2 if root == "C:\\" else 3
+        for cur, dirs, files in os.walk(root):
+            if cur.rstrip("\\/").count(os.sep) - base >= depth:
+                dirs[:] = []
+            dirs[:] = [d for d in dirs if d.lower() not in ("windows", "$recycle.bin", "programdata", "appdata",
+                                                           "node_modules", ".git", "system volume information")]
+            for f in files:
+                if f.lower() == "openrgb.exe":
+                    return os.path.join(cur, f)
+    return None
+
+
+def launch_openrgb(exe, port):
+    """OpenRGB'yi tepsiye küçültülmüş ve SDK sunucusu açık başlatır. Bizim program yönetici olduğu için o da yönetici olur."""
+    args = [exe, "--startminimized", "--server"]
+    if int(port) != 6742:
+        args += ["--server-port", str(port)]
+    subprocess.Popen(args, cwd=os.path.dirname(exe), creationflags=DETACHED, close_fds=True)
+
+
+def autostart_enabled():
+    if sys.platform != "win32":
+        return False
+    r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME], capture_output=True, creationflags=NO_WINDOW)
+    return r.returncode == 0
+
+
+def set_autostart(on):
+    """Windows açılışında yönetici olarak başlat (Görev Zamanlayıcı ile, her açılışta onay sormaz)."""
+    if on:
+        cmd = f'"{windowless_python()}" "{os.path.abspath(sys.argv[0])}" --tray'
+        r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/TR", cmd, "/SC", "ONLOGON",
+                            "/RL", "HIGHEST", "/F"], capture_output=True, text=True, creationflags=NO_WINDOW)
+    else:
+        r = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True, text=True,
+                           creationflags=NO_WINDOW)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def claim_single_instance(on_show, wait=0.0):
+    """İkinci kopya açılırsa ilk kopyayı öne getirir ve kendini kapatır.
+    wait: yeniden başlatmada eski kopyanın kapanmasını bu kadar saniye bekle."""
+    deadline = time.time() + wait
+    while True:
+        srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        try:
+            srv.bind(("127.0.0.1", INSTANCE_PORT))
+            break
+        except OSError:
+            srv.close()
+            if time.time() < deadline:
+                time.sleep(0.25)
+                continue
+            try:
+                c = socket.create_connection(("127.0.0.1", INSTANCE_PORT), 1)
+                c.sendall(b"show")
+                c.close()
+            except OSError:
+                pass
+            return False
+    srv.listen(2)
+
+    def serve():
+        while True:
+            try:
+                conn, _ = srv.accept()
+                conn.recv(16)
+                conn.close()
+                on_show()
+            except OSError:
+                return
+
+    threading.Thread(target=serve, daemon=True).start()
+    return True
+
+
+# ----------------------------------------------------------------------------
 # Uygulama
 # OpenRGB ile SADECE motor iş parçacığı konuşur (bağlantı bozulmasın diye).
 # Arayüz motora self.cmds kuyruğuyla komut yollar, motor arayüze self.uiq ile haber verir.
@@ -1177,6 +2126,10 @@ class App:
         by_name = {e.name: e for e in ALL_EFFECTS}
         self.effect_cls = by_name.get(self.s["effect"], RainbowWave)
         self.power = True
+        self.react_kb = self.s.get("react_kb", "Kapalı")
+        self.react_ms = self.s.get("react_ms", "Kapalı")
+        self.tray = None
+        self._quitting = False
         self.test = None           # {"zid", "leds"}: ayar penceresindeki kırmızı test
         self.zone_info = []
         self.preview = {}
@@ -1189,7 +2142,12 @@ class App:
         self._build_ui()
         threading.Thread(target=self._engine, daemon=True).start()
         root.after(60, self._tick)
-        root.protocol("WM_DELETE_WINDOW", self._on_close)
+        root.protocol("WM_DELETE_WINDOW", self._on_window_close)
+        self._start_tray()
+        if "--tray" in sys.argv and self.tray is not None:
+            root.withdraw()
+        threading.Thread(target=self._launcher, daemon=True).start()
+        root.after(1200, self._check_deps)
 
     # ================= Arayüz =================
     def _build_ui(self):
@@ -1204,6 +2162,7 @@ class App:
             self.tab_btns[key] = b
         self.mode_badge = tk.Label(head, text="", bg=CARD2, fg=TXT, font=FONT_B, padx=16, pady=7)
         self.mode_badge.pack(side="left", padx=(24, 0))
+        flat_button(head, "⚙", self._settings_dialog, bg=CARD2, hover=LINE, fg=TXT, padx=14).pack(side="right", padx=(10, 0))
         self.power_btn = flat_button(head, "⏻  Açık", self._toggle_power)
         self.power_btn.pack(side="right")
         self.status = tk.Label(head, text="●  OpenRGB bekleniyor…", bg=CARD2, fg=MUTED, font=FONT, padx=14, pady=7)
@@ -1255,8 +2214,10 @@ class App:
         self.hint.pack(fill="x", pady=(8, 0))
 
         # Ayarlar: tek satır
-        cv, ci = card(right, "Ayarlar")
+        cv, cbox = card(right, "Ayarlar")
         cv.pack(fill="x", pady=(20, 0))
+        ci = tk.Frame(cbox, bg=CARD)
+        ci.pack(fill="x")
         self.c1_btn = flat_button(ci, "Renk 1", lambda: self._pick(1), width=9)
         self.c1_btn.pack(side="left")
         self.c2_btn = flat_button(ci, "Renk 2", lambda: self._pick(2), width=9)
@@ -1268,6 +2229,22 @@ class App:
         tk.Label(ci, text="Parlaklık", bg=CARD, fg=MUTED, font=FONT).pack(side="left")
         self.bright_var = tk.DoubleVar(value=self.brightness * 100)
         purple_scale(ci, self.bright_var, 0, 100, 1, self._on_sliders).pack(side="left", padx=10)
+
+        # klavye / fare tepkileri
+        self.react_btns = {}
+        for key, label, options in (("kb", "Klavye tuşa basınca", KB_REACTIONS), ("ms", "Fare tıklayınca", MOUSE_REACTIONS)):
+            row = tk.Frame(cbox, bg=CARD)
+            row.pack(fill="x", pady=(14, 0))
+            tk.Label(row, text=label, bg=CARD, fg=MUTED, font=FONT, width=18, anchor="w").pack(side="left")
+            self.react_btns[key] = {}
+            for o in options:
+                b = flat_button(row, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2, hover=LINE, fg=TXT,
+                                padx=12, pady=5)
+                b.pack(side="left", padx=(0, 6))
+                self.react_btns[key][o] = b
+        self.react_hint = tk.Label(cbox, text="", bg=CARD, fg=PINK, font=FONT, anchor="w")
+        self.react_hint.pack(fill="x", pady=(8, 0))
+        self._paint_reactions()
 
         # Cihazlar: kaydırılabilir liste
         dv, di = card(right, "Cihazlar")
@@ -1340,11 +2317,13 @@ class App:
 
     def _restart_admin(self):
         try:
-            restart_as_admin()
+            ok = restart_as_admin()
         except Exception as e:
-            messagebox.showerror("RGB Studio", f"Yönetici olarak başlatılamadı:\n{e}")
+            ok, err = False, e
+        if not ok:
+            messagebox.showerror("RGB Studio", "Yönetici olarak başlatılamadı (onay verilmedi).")
             return
-        self._on_close()
+        self._quit()
 
     def _build_fan_rows(self, fans):
         for w in self.fan_list.winfo_children():
@@ -1663,6 +2642,8 @@ class App:
             w, h, col, row = target["mat"]
             cols = self._instance(target["id"], cls, w).frame(t, dt, p)
             return [cols[col[i]] for i in range(n)]
+        if n == 1:   # 12V girişler (LED_C1/C2) tek renk: efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
+            return [self._instance(target["id"], cls, 12).frame(t, dt, p)[0]]
         return self._instance(target["id"], cls, n).frame(t, dt, p)
 
     def _engine(self):
@@ -1671,6 +2652,7 @@ class App:
         client, zones, info_by_id, sig = None, {}, {}, ()
         next_try, next_scan = 0.0, 0.0
         moded, last_sent, last_time, auto_sized = set(), {}, {}, set()
+        key_fx, click_fx, last_switch = [], [], 0.0
 
         if OpenRGBClient is None:
             self.uiq.put(("status", ("openrgb-python yüklü değil: pip install openrgb-python", "bad")))
@@ -1753,6 +2735,29 @@ class App:
                 sel, fans = set(self.sel), set(self.fans)
                 orders = dict(self.color_order)
                 test = dict(self.test) if self.test else None
+                react_kb, react_ms = self.react_kb, self.react_ms
+
+            # --- klavye / fare tepkileri ---
+            if react_kb != "Kapalı" or react_ms != "Kapalı":
+                INPUT.start()
+            for kind, data in (INPUT.drain() if INPUT.started else []):
+                mode = react_kb if kind == "key" else react_ms
+                if mode == "Mod değiştir" and now - last_switch > 0.4:
+                    last_switch = now
+                    self.uiq.put(("next_mode", None))
+                elif mode == "Renk değiştir" and now - last_switch > 0.08:
+                    last_switch = now
+                    with self.lock:
+                        self.params.c1 = rotate_hue(self.params.c1, 30)
+                        self.params.c2 = rotate_hue(self.params.c2, 30)
+                        p = SimpleNamespace(**vars(self.params))
+                    self.uiq.put(("colors", None))
+                elif mode == "Tuş ışığı" and kind == "key":
+                    key_fx.append((now, data))
+                elif mode == "Flaş" and kind == "click":
+                    click_fx.append(now)
+            key_fx[:] = [f for f in key_fx if now - f[0] < 1.0][-24:]
+            click_fx[:] = [c for c in click_fx if now - c < 0.5][-8:]
 
             targets = []
             if client is not None:
@@ -1765,6 +2770,7 @@ class App:
                     targets.append({"id": zid, "zone": z, "dev": d, "n": len(z.leds), "mat": inf["mat"],
                                     "kind": "fan" if is_fan else ("matrix" if inf["mat"] else "linear"),
                                     "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing,
+                                    "dtype": inf.get("dtype", ""), "keys": inf.get("keys", {}),
                                     "label": f"{inf['title']}  ›  {inf['zone']}"})
             if not targets:
                 targets = [{"id": "_onizleme", "zone": None, "n": PREVIEW_LEDS, "mat": None, "kind": "fan",
@@ -1788,6 +2794,12 @@ class App:
                     except Exception:
                         raw = [BLACK] * n
                     cols = [(clamp(r * bright), clamp(g * bright), clamp(b * bright)) for r, g, b in raw]
+                    if bright > 0 and key_fx and tg.get("dtype") in ("KEYBOARD", "KEYPAD"):
+                        cols = key_overlay(cols, tg, key_fx, now, mix(p.c2, WHITE, 0.3))
+                    if bright > 0 and click_fx and tg.get("dtype") == "MOUSE":
+                        k = max(math.exp(-(now - c) * 8) for c in click_fx)
+                        cols = [mix(c, mix(p.c2, WHITE, 0.3), k) for c in cols]
+                    cols = [(clamp(r), clamp(g), clamp(b)) for r, g, b in cols]
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None:
                     sends.append((tg, [reorder(c, tg["order"]) for c in cols]))
@@ -1842,6 +2854,18 @@ class App:
                 self._on_devices(data)
             elif kind == "error":
                 messagebox.showerror("RGB Studio", data)
+            elif kind == "next_mode":
+                self._next_mode()
+            elif kind == "colors":
+                self._paint_color_buttons()
+            elif kind == "tray":
+                self._tray_action(data)
+            elif kind == "openrgb_restart?":
+                self._ask_restart_openrgb()
+            elif kind == "openrgb_locate?":
+                self._locate_openrgb()
+            elif kind == "deps_done":
+                self._deps_done(*data)
 
         with self.lock:
             preview, layout, mats = dict(self.preview), self.preview_layout, dict(self.preview_mats)
@@ -1861,6 +2885,7 @@ class App:
             c = first[int(i * len(first) / k)] if first else mix(hex_to_rgb(ACC), hex_to_rgb(PINK), i / k)
             self.strip.itemconfigure(it, fill=to_hex(c))
 
+        self.react_hint.configure(text=INPUT.error or "")
         if getattr(cls, "needs_audio", False):
             self.hint.configure(text=AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç.",
                                 fg=PINK if AUDIO.error else ACC_H)
@@ -1913,23 +2938,267 @@ class App:
             self.dots[zid] = items
             y += row_h
 
-    def _on_close(self):
+    # ================= Klavye / fare tepkileri =================
+    def _set_reaction(self, key, option):
+        with self.lock:
+            if key == "kb":
+                self.react_kb = option
+            else:
+                self.react_ms = option
+        self.s["react_kb" if key == "kb" else "react_ms"] = option
+        self._paint_reactions()
+
+    def _paint_reactions(self):
+        current = {"kb": self.react_kb, "ms": self.react_ms}
+        for key, btns in self.react_btns.items():
+            for o, b in btns.items():
+                b.base_bg = ACC if o == current[key] else CARD2
+                b.configure(bg=b.base_bg)
+
+    def _next_mode(self):
+        cur = self.list_map[self._sel_index]
+        group = getattr(cur, "needs_audio", False)
+        idx = [i for i, e in enumerate(self.list_map) if e is not None and getattr(e, "needs_audio", False) == group]
+        if not idx:
+            return
+        nxt = idx[(idx.index(self._sel_index) + 1) % len(idx)] if self._sel_index in idx else idx[0]
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(nxt)
+        self.listbox.see(nxt)
+        self._on_effect()
+
+    # ================= Sistem tepsisi =================
+    def _start_tray(self):
+        try:
+            import pystray
+            from PIL import Image, ImageDraw
+        except Exception:
+            return
+        try:
+            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            d.ellipse((4, 4, 60, 60), fill=(139, 92, 246, 255))
+            d.ellipse((18, 18, 46, 46), fill=(217, 70, 239, 255))
+
+            def post(action):
+                return lambda icon, item: self.uiq.put(("tray", action))
+
+            menu = pystray.Menu(pystray.MenuItem("RGB Studio'yu göster", post("show"), default=True),
+                                pystray.MenuItem("Işıkları aç / kapat", post("power")),
+                                pystray.MenuItem("Çıkış", post("quit")))
+            self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", menu)
+            self.tray.run_detached()
+        except Exception:
+            self.tray = None
+
+    def _tray_action(self, action):
+        if action == "show":
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+        elif action == "power":
+            self._toggle_power()
+        elif action == "quit":
+            self._quit()
+
+    def _on_window_close(self):
+        if self.tray is not None and self.s.get("keep_in_tray", True):
+            self.root.withdraw()
+            if not self.s.get("tray_told"):
+                self.s["tray_told"] = True
+                try:
+                    self.tray.notify("Arka planda çalışmaya devam ediyor. Saatin yanındaki mor simgeden açabilirsin.",
+                                     "RGB Studio")
+                except Exception:
+                    pass
+        else:
+            self._quit()
+
+    # ================= OpenRGB'yi otomatik başlat =================
+    def _launcher(self):
+        if sys.platform != "win32":
+            return
+        host, port = self.s["host"], int(self.s["port"])
+        if server_up(host, port):
+            return
+        if openrgb_processes():                       # açılıyor olabilir, biraz bekle
+            for _ in range(24):
+                if server_up(host, port):
+                    return
+                time.sleep(0.5)
+            self.uiq.put(("openrgb_restart?", None))
+            return
+        exe = find_openrgb(self.s.get("openrgb_path", ""))
+        if not exe:
+            self.uiq.put(("openrgb_locate?", None))
+            return
+        self.s["openrgb_path"] = exe
+        self._start_openrgb(exe)
+
+    def _start_openrgb(self, exe):
+        try:
+            launch_openrgb(exe, self.s["port"])
+            self.uiq.put(("status", ("OpenRGB başlatılıyor…", "wait")))
+        except Exception as e:
+            self.uiq.put(("error", f"OpenRGB başlatılamadı:\n{e}"))
+
+    def _restart_openrgb(self):
+        def work():
+            procs = openrgb_processes()
+            exe = None
+            for pr in procs:
+                try:
+                    exe = exe or pr.exe()
+                except Exception:
+                    pass
+            exe = exe or find_openrgb(self.s.get("openrgb_path", ""))
+            for pr in procs:
+                try:
+                    pr.terminate()
+                except Exception:
+                    pass
+            try:
+                import psutil
+                psutil.wait_procs(procs, timeout=6)
+            except Exception:
+                time.sleep(3)
+            if exe:
+                self.s["openrgb_path"] = exe
+                self._start_openrgb(exe)
+            else:
+                self.uiq.put(("openrgb_locate?", None))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _ask_restart_openrgb(self):
+        if messagebox.askyesno("RGB Studio", "OpenRGB açık ama SDK sunucusu kapalı.\n\n"
+                                             "Kapatıp sunucusu açık şekilde yeniden başlatayım mı?"):
+            self._restart_openrgb()
+
+    def _locate_openrgb(self):
+        messagebox.showinfo("RGB Studio", "OpenRGB.exe bulunamadı. Açılan pencereden OpenRGB.exe dosyasını seç,\n"
+                                          "konumu kaydedilir ve bir daha sorulmaz.")
+        path = filedialog.askopenfilename(title="OpenRGB.exe dosyasını seç",
+                                          filetypes=[("OpenRGB", "OpenRGB.exe"), ("Programlar", "*.exe")])
+        if path:
+            self.s["openrgb_path"] = os.path.normpath(path)
+            save_settings(self.s)
+            if server_up(self.s["host"], self.s["port"]):
+                return
+            if openrgb_processes():
+                self._restart_openrgb()
+            else:
+                self._start_openrgb(self.s["openrgb_path"])
+
+    # ================= Eksik paketler =================
+    def _check_deps(self):
+        missing = missing_packages()
+        if not missing or self.s.get("deps_declined") == missing:
+            return
+        if messagebox.askyesno("RGB Studio", "Bazı özellikler için şu paketler eksik:\n\n  " + "\n  ".join(missing) +
+                               "\n\nŞimdi otomatik kurayım mı? (internet gerekir, 1-2 dakika sürebilir)"):
+            self._install_deps(missing)
+        else:
+            self.s["deps_declined"] = missing
+
+    def _install_deps(self, pkgs):
+        self._set_status("Paketler kuruluyor…", "wait")
+        threading.Thread(target=lambda: self.uiq.put(("deps_done", pip_install(pkgs))), daemon=True).start()
+
+    def _deps_done(self, ok, output):
+        if ok:
+            if messagebox.askyesno("RGB Studio", "Paketler kuruldu. Program yeniden başlatılsın mı?"):
+                relaunch(["--restarted"])
+                self._quit()
+        else:
+            messagebox.showerror("RGB Studio", "Kurulum başarısız oldu:\n\n" + output)
+
+    # ================= Ayarlar penceresi =================
+    def _settings_dialog(self):
+        win = tk.Toplevel(self.root, bg=CARD, padx=28, pady=22)
+        win.title("Ayarlar")
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text="Ayarlar", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 15)).pack(anchor="w", pady=(0, 14))
+
+        def section(text):
+            tk.Label(win, text=text, bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w", pady=(14, 6))
+
+        section("BAŞLANGIÇ")
+        auto_var = tk.BooleanVar(value=autostart_enabled())
+
+        def toggle_auto():
+            ok, msg = set_autostart(auto_var.get())
+            if not ok:
+                messagebox.showerror("RGB Studio", f"Ayarlanamadı:\n{msg}", parent=win)
+            auto_var.set(autostart_enabled())
+
+        purple_check(win, auto_var, toggle_auto, "Windows açılınca otomatik başlat (yönetici olarak, onay sormadan)").pack(anchor="w")
+        tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
+        purple_check(win, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
+                     "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
+        if self.tray is None:
+            tk.Label(win, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
+                     font=FONT).pack(anchor="w", pady=(4, 0))
+
+        section("OPENRGB")
+        path = self.s.get("openrgb_path") or "henüz bulunamadı"
+        tk.Label(win, text=path, bg=CARD, fg=TXT, font=FONT, wraplength=560, justify="left").pack(anchor="w")
+        row = tk.Frame(win, bg=CARD)
+        row.pack(anchor="w", pady=(8, 0))
+        flat_button(row, "Konumu değiştir", lambda: (win.destroy(), self._locate_openrgb()), bg=CARD2, hover=LINE,
+                    fg=TXT, padx=12, pady=5).pack(side="left")
+        flat_button(row, "Sunucuyla yeniden başlat", lambda: (win.destroy(), self._restart_openrgb()), bg=CARD2,
+                    hover=LINE, fg=TXT, padx=12, pady=5).pack(side="left", padx=8)
+
+        section("PAKETLER")
+        missing = missing_packages()
+        if missing:
+            tk.Label(win, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, wraplength=560,
+                     justify="left").pack(anchor="w")
+            flat_button(win, "Eksik paketleri kur", lambda: (win.destroy(), self._install_deps(missing)),
+                        padx=12, pady=5).pack(anchor="w", pady=(8, 0))
+        else:
+            tk.Label(win, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
+
+        flat_button(win, "Kapat", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(anchor="e", pady=(22, 0))
+
+    def _quit(self):
+        if self._quitting:
+            return
+        self._quitting = True
         self.running = False
         with self.lock:
             self.s.update({
                 "c1": list(self.params.c1), "c2": list(self.params.c2),
                 "speed": round(self.params.speed, 2), "brightness": round(self.brightness * 100),
                 "effect": self.effect_cls.name, "selected": sorted(self.sel), "fans": sorted(self.fans),
-                "color_order": self.color_order,
+                "color_order": self.color_order, "react_kb": self.react_kb, "react_ms": self.react_ms,
             })
         save_settings(self.s)
         FAN.stop(wait=2.0)
+        if self.tray is not None:
+            try:
+                self.tray.stop()
+            except Exception:
+                pass
         self.root.after(150, self.root.destroy)
 
 
 def main():
+    # 1) yönetici değilsek bir kez onay isteyip yönetici olarak yeniden aç
+    if sys.platform == "win32" and not is_admin() and "--elevated" not in sys.argv:
+        try:
+            if restart_as_admin([a for a in sys.argv[1:] if a not in ("--elevated", "--restarted")]):
+                return
+        except Exception:
+            pass          # onay verilmezse normal yetkiyle devam (fan kontrolü ve RAM çalışmayabilir)
+    # 2) tek kopya: zaten açıksa onu öne getir
+    holder = {}
+    wait = 8.0 if ("--elevated" in sys.argv or "--restarted" in sys.argv) else 0.0
+    if not claim_single_instance(lambda: holder["app"].uiq.put(("tray", "show")) if "app" in holder else None, wait):
+        return
     root = tk.Tk()
-    App(root)
+    holder["app"] = App(root)
     root.mainloop()
 
 
