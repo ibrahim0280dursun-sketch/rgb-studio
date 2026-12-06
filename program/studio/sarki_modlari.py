@@ -7,7 +7,7 @@ import math
 import random
 
 from .temel import add, BLACK, hsv, mix, scale, WHITE
-from .efektler import Effect, EFFECTS, palette
+from .efektler import Effect, EFFECTS, palette, PALET
 from .ses import AUDIO
 
 
@@ -363,4 +363,8 @@ MUSIC_EFFECTS = [MusicPulse, MusicBeatColors, MusicSpectrum, MusicVU, MusicWave,
                  MusicCometSpectrum, MusicBars, MusicBeatRing, MusicScanner, MusicDisco, MusicHeart,
                  MusicTrebleRain, MusicMirror]
 
+for _c in (MusicBassFlash, MusicTreble):
+    _c.colors = 2
+for _c in (MusicPulse, MusicBeatRing, MusicScanner, MusicHeart):
+    _c.colors = PALET
 ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS

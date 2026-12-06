@@ -119,6 +119,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]
         self.react_idx = 0
+        self.color_switch = "random" if self.s.get("color_switch") == "random" else "list"
         self.lock_keys = dict(self.s.get("lock_keys") or {})
         self.lock_color = tuple(self.s.get("lock_color") or (0, 255, 140))
         self.hotkeys = [dict(h) for h in (self.s.get("hotkeys") or []) if h.get("keys")]
@@ -744,7 +745,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "speed": round(self.params.speed, 3), "brightness": int(self.bright_pct), "slider_max": dict(SLIDER_MAX),
                 "effect": self.effect_cls.name, "mode": self.mode_key, "selected": sorted(self.sel),
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
-                "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors],
+                "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors], "color_switch": self.color_switch,
                 "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
                 "lock_flash": self.lock_flash, "hotkeys": [dict(h) for h in self.hotkeys], "lock_flash_color": list(self.lock_flash_color),
                 "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),

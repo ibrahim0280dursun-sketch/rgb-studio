@@ -78,8 +78,14 @@ class AyarlarSayfasi:
             for o in options:
                 self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2,
                                                       width=rw)
-        tk.Label(ci, text="Tepki renkleri ('Renk değiştir' sırayla bunlara geçer; tuş dalgası da bu renkte olur)",
-                 bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x")
+        tk.Label(ci, text="'Renk değiştir' (tepki ya da kısayol) şu renklere geçsin", bg=CARD, fg=MUTED, font=FONT,
+                 anchor="w", justify="left").pack(fill="x")
+        fr = FlowFrame(ci)
+        fr.pack(fill="x", pady=(6, 12))
+        self.color_switch_btns = {k: flat_button(fr, t, lambda k=k: self._set_color_switch(k), bg=CARD2, width=rw)
+                                  for k, t in (("list", "Atadığım renkler"), ("random", "Rastgele renk"))}
+        tk.Label(ci, text="Tepki renkleri ('Atadığım renkler' seçiliyse sırayla bunlara geçer; tuş dalgası da bu renkte "
+                          "olur)", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x")
         self.react_items = [{"rgb": tuple(c), "on": True} for c in self.react_colors]
         self.react_editor = PaletteEditor(ci, self.root, self.react_items, on_change=self._react_changed, tick=False,
                                           add_text="＋  Renk", title="Tepki rengi", reset=False)
@@ -550,6 +556,12 @@ class AyarlarSayfasi:
         keys_lbl.pack(fill="x", pady=(6, 0))
         if INPUT.error:
             tk.Label(win, text=INPUT.error, bg=CARD, fg=PINK, font=FONT, anchor="w").pack(fill="x", pady=(6, 0))
+        tip = tk.Label(win, text="Fareni yan / ek tuşları burada görünmüyorsa: farenin DPI tuşu gibi bazı tuşları "
+                                 "Windows'a hiç ulaşmaz, fare kendi içinde işler. Farenin yazılımında (ör. SteelSeries "
+                                 "GG > fare > Düğmeler) o tuşa kullanmadığın bir klavye tuşu ya da birleşimi ata (ör. "
+                                 "F13 ya da Ctrl + Alt + F12), sonra burada o tuşa bas.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left",
+                       wraplength=420)
+        tip.pack(fill="x", pady=(8, 0))
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(16, 0))
 
@@ -597,7 +609,15 @@ class AyarlarSayfasi:
         self.s["react_kb" if key == "kb" else "react_ms"] = option
         self._paint_reactions()
 
+    def _set_color_switch(self, key):
+        with self.lock:
+            self.color_switch = key
+        self.s["color_switch"] = key
+        self._paint_reactions()
+
     def _paint_reactions(self):
+        for k, b in getattr(self, "color_switch_btns", {}).items():
+            set_button_bg(b, ACC if k == self.color_switch else CARD2)
         current = {"kb": self.react_kb, "ms": self.react_ms}
         for key, btns in self.react_btns.items():
             for o, b in btns.items():

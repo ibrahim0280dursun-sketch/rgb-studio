@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.10
+- Modlar listesinde her modun yanında kaç renk kullandığı yazıyor: ● 1 renk, ●● 2 renk, ●●● palet (paletteki bütün işaretli renkler). İşaretsiz modlar kendi renklerini kullanır, "Renk değiştir" onları değiştirmez
+- "Renk değiştir" (tepki ya da kısayol) için seçim: Ayarlar > Klavye ve fare tepkileri > "Atadığım renkler" (tepki renkleri sırayla) ya da "Rastgele renk"
+- Kısayol tuşları: F13–F24 tuşları da atanabiliyor. Farenin DPI tuşu gibi Windows'a ulaşmayan tuşlar için kısayol penceresinde ipucu var (fare yazılımında o tuşa bir klavye tuşu ata)
+
 ## 12.9
 - Yeni: kısayol tuşları. Ayarlar > Klavye ve fare tepkileri altında "Kısayol ekle" ile bir tuş ya da aynı anda basılacak birkaç tuş (ör. Ctrl + Shift + M) atanıp mod ya da renk değiştirilebiliyor. Klavye tuşları ve fare düğmeleri (sağ, orta, yan geri / ileri) seçilebilir; program arka plandayken de çalışır. Renk değiştir, tepki renkleri arasında sırayla geçer
 
