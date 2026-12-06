@@ -1,0 +1,207 @@
+"""Ayarlar dosyası (DEFAULTS, load_settings, save_settings), program sürümü (APP_VERSION),
+Türkçe sıralama (tr_key) ve OpenRGB cihaz taraması (scan_devices).
+
+Bağlı olduğu modüller: efektler, temel, tepkiler
+"""
+
+import json
+import os
+
+from .temel import clamp
+from .efektler import RainbowWave
+from .tepkiler import norm_led_name
+
+
+APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # program/ klasörü
+SETTINGS_FILE = os.path.join(APP_DIR, "rgb_studio_ayarlar.json")
+
+# ----------------------------------------------------------------------------
+# Ayarlar
+# ----------------------------------------------------------------------------
+SETTINGS_VERSION = 5
+DEFAULTS = {
+    "version": SETTINGS_VERSION,
+    "host": "127.0.0.1", "port": 6742,
+    "c1": [139, 92, 246], "c2": [217, 70, 239],
+    "speed": 1.0, "brightness": 100,
+    "effect": RainbowWave.name,
+    "selected": [],        # aktif bölgeler
+    "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
+    "fans": [],            # fan bağlı bölgeler
+    "color_order": {},     # {bölge: "BGR"} renk kanalı sırası düzeltmesi
+    "fan_cfg": {},         # {fan adı: {"mode", "pct", "preset"}}
+    "palette": [{"rgb": [139, 92, 246], "on": True}, {"rgb": [217, 70, 239], "on": True},
+                {"rgb": [0, 200, 255], "on": False}, {"rgb": [255, 120, 0], "on": False}],
+    "flow": "Ayrı ayrı",   # efekt akışı
+    "direction": "Soldan sağa",
+    "layout": {},          # {bölge: {"x","y","w","h","vertical","rev"}} yerleşim alanında
+    "zone_cfg": {},        # {bölge: {"bright": 0-100}}
+    "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
+    "hide_idle_fans": False,
+    "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
+    "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
+    "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
+    "lock_keys": {"caps": False, "num": False, "scroll": False},
+    "lock_color": [0, 255, 140],
+    "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
+    "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]
+    "favorites": [],       # mod anahtarları
+    "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
+    "hidden_fans": [],
+    "orgb_mode": "Tepside küçültülmüş",
+    "orgb_watch": True,
+    "priority_mode": True,         # ışıkta öncelik bizde: çakışan program varken renkleri sürekli yeniden yaz
+    "auto_close_conflicts": False, # çakışan ışık programlarını otomatik kapat
+    "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
+    "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
+    "sidebar_collapsed": False,
+    "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
+    "layout_center": [500.0, 310.0],
+}
+PREVIEW_LEDS = 36
+AUTO_FAN_LEDS = 60          # LED sayısı girilmemiş ARGB girişine otomatik verilen değer
+TEST_LEDS = 120             # LED sayısı bulma testinde açılan kapasite
+RESCAN_EVERY = 10.0         # saniye; OpenRGB'de yeni bulunan cihazları yakalamak için
+ORDERS = tuple(sorted(("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")))
+PERIPHERALS = {"KEYBOARD", "MOUSE", "MOUSEMAT", "HEADSET", "HEADSET_STAND", "GAMEPAD", "KEYPAD", "SPEAKER",
+               "MICROPHONE", "ACCESSORY"}
+FAN_DEVICE_TYPES = {"MOTHERBOARD", "LEDSTRIP", "COOLER", "CASE", "UNKNOWN"}
+FAN_HINTS = ("D_LED", "D LED", "DLED", "ARGB", "ADDRESSABLE", "LED_C", "LED C", "FAN")
+DEVICE_TR = {"MOTHERBOARD": "Anakart", "DRAM": "RAM", "GPU": "Ekran kartı", "COOLER": "Soğutucu",
+             "LEDSTRIP": "LED şerit", "KEYBOARD": "Klavye", "MOUSE": "Fare", "MOUSEMAT": "Mousepad",
+             "HEADSET": "Kulaklık", "HEADSET_STAND": "Kulaklık standı", "GAMEPAD": "Oyun kolu",
+             "LIGHT": "Lamba", "SPEAKER": "Hoparlör", "STORAGE": "Disk", "CASE": "Kasa",
+             "MICROPHONE": "Mikrofon", "ACCESSORY": "Aksesuar", "KEYPAD": "Tuş takımı"}
+
+
+def load_settings():
+    s = dict(DEFAULTS)
+    try:
+        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
+            old = json.load(f)
+        if old.get("version") == SETTINGS_VERSION:
+            s.update(old)
+        else:   # eski sürüm: renk/hız/parlaklık/efekt taşınır, cihaz seçimleri sıfırlanır
+            for k in ("c1", "c2", "speed", "brightness", "effect", "host", "port"):
+                if k in old:
+                    s[k] = old[k]
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def save_settings(s):
+    try:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+
+
+TR_ALPHA = "abcçdefgğhıijklmnoöprsştuüvyz"
+
+
+def tr_key(text):
+    """Türkçe alfabeye göre sıralama anahtarı (ç, ğ, ı, ö, ş, ü doğru yerde)."""
+    t = str(text).replace("I", "ı").replace("İ", "i").lower()
+    key = []
+    for ch in t:
+        if ch in TR_ALPHA:
+            key.append(20 + TR_ALPHA.index(ch))
+        elif ch.isdigit():
+            key.append(5 + int(ch) if ch in "0123456789" else 15)
+        elif ch.isspace():
+            key.append(0)
+        else:
+            key.append(100 + ord(ch))
+    return key
+
+
+def to_hex(c):
+    return "#%02x%02x%02x" % tuple(clamp(x) for x in c)
+
+
+def type_name(obj):
+    t = getattr(obj, "type", None)
+    return str(getattr(t, "name", t)).upper()
+
+
+def reorder(c, order):
+    if order == "RGB":
+        return c
+    return tuple(c["RGB".index(ch)] for ch in order)
+
+
+def matrix_columns(zone):
+    """Matris bölge (klavye) ise: (genişlik, yükseklik, led->sütun, led->satır). Değilse None."""
+    mm = getattr(zone, "matrix_map", None)
+    if type_name(zone) != "MATRIX" or not mm or not mm[0]:
+        return None
+    n = len(zone.leds)
+    h, w = len(mm), len(mm[0])
+    col, row = [0] * n, [0] * n
+    seen = False
+    for r, line in enumerate(mm):
+        for c, v in enumerate(line):
+            if v is not None and 0 <= v < n:
+                col[v], row[v], seen = c, r, True
+    return (w, h, col, row) if seen else None
+
+
+def scan_devices(client):
+    """OpenRGB cihazlarını tarar. Dönüş: (id -> (cihaz, bölge), arayüz bilgi listesi).
+    Aynı isimli cihazlar (ör. 2 RAM) konumlarından ayırt edilir, biri diğerini ezmez."""
+    zones, info = {}, []
+    used, kind_count = {}, {}
+    for di, d in enumerate(client.devices):
+        dtype = type_name(d)
+        modes = [str(getattr(m, "name", "")).lower() for m in (getattr(d, "modes", None) or [])]
+        no_direct = bool(modes) and not any(m in ("direct", "custom") for m in modes)
+        dev_index = getattr(d, "id", di)
+        offset = 0
+        loc = str(getattr(getattr(d, "metadata", None), "location", "") or "")
+        base = f"{d.name} @{loc}" if loc else d.name
+        used[base] = used.get(base, 0) + 1
+        dev_key = base if used[base] == 1 else f"{base} #{used[base]}"
+        kind_tr = DEVICE_TR.get(dtype, "Cihaz")
+        kind_count[kind_tr] = kind_count.get(kind_tr, 0) + 1
+        for z in d.zones:
+            n = len(z.leds)
+            z_start, offset = offset, offset + n
+            ztype = type_name(z)
+            if hasattr(z, "leds_max"):
+                lo, hi = z.leds_min, z.leds_max
+            elif ztype not in ("SINGLE", "MATRIX") and dtype in FAN_DEVICE_TYPES:
+                lo, hi = 0, 1024          # anakart ARGB (Digital LED) girişleri boyutlandırılabilir
+            else:
+                lo = hi = n
+            if n == 0 and not hi:
+                continue
+            zid = f"{dev_key}|{z.name}"
+            mat = matrix_columns(z)
+            zones[zid] = (d, z)
+            info.append({
+                "zid": zid, "dev": d.name, "zone": z.name, "n": n, "lo": lo or 0, "hi": hi or 0,
+                "kind_tr": kind_tr, "kind_no": kind_count[kind_tr], "mat": mat,
+                "fan_ok": mat is None and dtype in FAN_DEVICE_TYPES,
+                "fan_hint": any(k in z.name.upper() for k in FAN_HINTS),
+                "slow": dtype == "DRAM" or no_direct, "dtype": dtype,
+                "dev_index": dev_index, "z_start": z_start,
+                "group": "Çevre birimleri" if dtype in PERIPHERALS else "Kasa içi",
+                "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)}
+                if dtype in ("KEYBOARD", "KEYPAD", "MOUSE") else {},
+            })
+    # aynı türden birden fazla cihaz varsa numarala (RAM 1, RAM 2)
+    totals = {}
+    for z in info:
+        totals[z["kind_tr"]] = max(totals.get(z["kind_tr"], 0), z["kind_no"])
+    for z in info:
+        z["title"] = f"{z['kind_tr']} {z['kind_no']}" if totals[z["kind_tr"]] > 1 else z["kind_tr"]
+    return zones, info
+
+
+def signature(info):
+    return tuple((z["zid"], z["n"]) for z in info)
+
+
+APP_VERSION = "11.11"

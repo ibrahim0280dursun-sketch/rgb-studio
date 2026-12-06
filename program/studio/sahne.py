@@ -1,0 +1,278 @@
+"""Kaydırıcı yardımcıları (hız, yoğunluk) ve SceneView: Önizleme ve Yerleşim tuvalini çizer, sürüklemeyi yönetir.
+
+Bağlı olduğu modüller: ayarlar, tema, yerlesim
+"""
+
+import math
+
+try:
+    import tkinter as tk
+    from tkinter import ttk, colorchooser, messagebox, filedialog
+except ImportError:  # sadece efekt testleri için
+    tk = None
+
+from .ayarlar import to_hex
+from .tema import _mixhex, ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT_S, GRID1, GRID2, GRID3, LINE, MUTED, PINK, TXT
+from .yerlesim import SCENE_H, SCENE_W
+
+
+# ----------------------------------------------------------------------------
+# Uygulama
+# OpenRGB ile motor iş parçacığı ve cihaz kanalları konuşur; arayüz sadece çizer.
+# Arayüz motora self.cmds ile komut yollar, motor arayüze self.uiq ile haber verir.
+# ----------------------------------------------------------------------------
+SLIDER_INFO = {
+    "speed": "Hız: efektin ne kadar hızlı aktığı ya da değiştiği. %1 çok yavaş, %100 en hızlı.",
+    "bright": "Parlaklık: bütün cihazların genel ışık gücü. %0'da ışıklar söner; cihaz başına parlaklığı "
+              "Cihazlar sayfasından ayrıca ayarlayabilirsin.",
+    "intensity": "Yoğunluk: ışığın bir LED'den diğerine geçişi. %100'de ışık LED'den LED'e keskin atlar; "
+                 "düşürdükçe yeni LED yumuşakça yanar, geride kalan LED yavaşça söner (iz bırakır). "
+                 "Ölçek eşit aralıklıdır: her %10 benzer bir fark yaratır.",
+}
+
+
+def intensity_tau(pct):
+    """Yoğunluk %'sini geçiş süresine çevirir. Logaritmik: her %10 adım gözle benzer bir fark yaratır
+    (eski doğrusal hesapta %80'in üstü neredeyse aynı görünüyordu). %100 = anında, %1 ≈ 1.8 sn iz."""
+    pct = max(1.0, min(100.0, float(pct)))
+    return 0.0 if pct >= 99.5 else 0.012 * 150 ** ((100 - pct) / 99)
+
+
+def speed_from_pct(pct):
+    return 0.1 + 2.9 * (max(1, min(100, pct)) - 1) / 99
+
+
+def pct_from_speed(speed):
+    return int(round(1 + (max(0.1, min(3.0, speed)) - 0.1) / 2.9 * 99))
+
+
+def dot_radius(pos, box):
+    """LED noktasının yarıçapı (yerleşim birimi): komşu LED'e değmez ve cihaz kutusunun dışına taşmaz."""
+    if not pos:
+        return 2.0
+    x, y, w, h = box
+    pts = pos if len(pos) <= 400 else pos[::max(1, len(pos) // 400)]
+    uniq = list(dict.fromkeys((round(px, 2), round(py, 2)) for px, py in pts))
+    nn = float("inf")
+    for i, (ax, ay) in enumerate(uniq):
+        for bx, by in uniq[i + 1:]:
+            d = math.hypot(ax - bx, ay - by)
+            if d < nn:
+                nn = d
+    edge = min(min(px - x, x + w - px, py - y, y + h - py) for px, py in uniq)
+    r = min(nn * 0.42, max(1.0, edge) * 0.9, 22.0)
+    return max(1.0, r)
+
+
+class SceneView:
+    """Cihazları yerleşimdeki yerlerinde, LED'leri canlı renkleriyle çizer. editable=True ise sürüklenebilir."""
+
+    def __init__(self, app, parent, editable=False):
+        self.app, self.editable = app, editable
+        self.canvas = tk.Canvas(parent, bg=CANVAS_BG, highlightthickness=0, height=280)
+        self.canvas.pack(fill="both", expand=True)
+        self.key = None
+        self.dots, self.last, self.scene, self.tags = {}, {}, [], {}
+        self.sel = None
+        self.drag = None
+        self.geo = (1.0, 0.0, 0.0)
+        self.canvas.bind("<Configure>", lambda e: self.invalidate())
+        if editable:
+            self.canvas.bind("<ButtonPress-1>", self._press)
+            self.canvas.bind("<B1-Motion>", self._motion)
+            self.canvas.bind("<ButtonRelease-1>", self._release)
+
+    def invalidate(self):
+        self.key = None
+
+    def draw(self, scene, preview):
+        cv = self.canvas
+        W, H = max(cv.winfo_width(), 200), max(cv.winfo_height(), 150)
+        groups = tuple((g["id"], g["name"], tuple(g["members"])) for g in getattr(self.app, "layout_groups", []))
+        key = (W, H, frozenset(getattr(self.app, "layout_multi", ())) if self.editable else None, groups,
+               getattr(self.app, "layout_center", None),
+               tuple((t["id"], t["label"], tuple(round(v, 1) for v in t["box4"]),
+                      tuple(round(c, 1) for p in t["pos"][:2] + t["pos"][-1:] for c in p)) for t in scene))
+        if key != self.key:
+            self._rebuild(scene, W, H)
+            self.key = key
+        for tid, dots in self.dots.items():
+            cols = preview.get(tid)
+            if not cols:
+                continue
+            for dot, c in zip(dots, cols):
+                hx = to_hex(c)
+                if self.last.get(dot) != hx:
+                    cv.itemconfigure(dot, fill=hx)
+                    self.last[dot] = hx
+
+    def _rebuild(self, scene, W, H):
+        cv = self.canvas
+        cv.delete("all")
+        self.dots, self.last, self.tags, self.scene = {}, {}, {}, list(scene)
+        s = min((W - 30) / SCENE_W, (H - 30) / SCENE_H)
+        ox, oy = (W - SCENE_W * s) / 2, (H - SCENE_H * s) / 2
+        self.geo = (s, ox, oy)
+        lab_font = ("Segoe UI Semibold", max(7, min(15, int(round(10 * s)))))   # yazı da pencereyle büyür
+        if self.editable:
+            self._draw_grid(s, ox, oy)
+        for idx, t in enumerate(scene):
+            x, y, w, h = t["box4"]
+            tag = f"t{idx}"
+            self.tags[tag] = t["id"]
+            X, Y = ox + x * s, oy + y * s
+            sel = self.editable and t["id"] in getattr(self.app, "layout_multi", ())
+            cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
+                                fill=CARD if self.editable else "", tags=(tag,))
+            cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
+                           tags=(tag,))
+            for cx, cy, R in t.get("circles") or []:          # ARGB fan halkası çerçeveleri
+                CX, CY = ox + cx * s, oy + cy * s
+                cv.create_oval(CX - R * s * 1.12, CY - R * s * 1.12, CX + R * s * 1.12, CY + R * s * 1.12,
+                               outline=LINE, width=2, tags=(tag,))
+                cv.create_oval(CX - R * s * 0.22, CY - R * s * 0.22, CX + R * s * 0.22, CY + R * s * 0.22,
+                               fill=CARD2, outline="", tags=(tag,))
+            r = max(1.5, dot_radius(t["pos"], t["box4"]) * s)     # pencere büyüdükçe noktalar da büyür
+            dots = []
+            for px, py in t["pos"]:
+                X2, Y2 = ox + px * s, oy + py * s
+                dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
+            self.dots[t["id"]] = dots
+            if self.editable:                 # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
+                c0 = self._chk_rect(X, Y)
+                cv.create_rectangle(*c0, fill=ACC if sel else CARD2, outline=ACC_H if sel else LINE, tags=(tag,))
+                if sel:
+                    cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
+                                   font=("Segoe UI Semibold", 9), tags=(tag,))
+                if True:
+                    g0 = self._gear_rect(X, Y, w * s)
+                    cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
+                    cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
+                                   font=("Segoe UI Symbol", 9), tags=(tag,))
+        if self.editable:
+            self._draw_groups(s, ox, oy)
+            self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
+
+    CHK = 15
+
+    def _chk_rect(self, X, Y):
+        return (X + 4, Y + 4, X + 4 + self.CHK, Y + 4 + self.CHK)
+
+    def _gear_rect(self, X, Y, Wpx):
+        return (X + Wpx - 4 - self.CHK, Y + 4, X + Wpx - 4, Y + 4 + self.CHK)
+
+    def _draw_groups(self, s, ox, oy):
+        """Grupları kesik çizgili çerçeveyle gösterir."""
+        cv = self.canvas
+        by_id = {t["id"]: t for t in self.scene}
+        for g in getattr(self.app, "layout_groups", []):
+            boxes = [by_id[m]["box4"] for m in g["members"] if m in by_id]
+            if not boxes:
+                continue
+            x0 = min(b[0] for b in boxes) - 10
+            y0 = min(b[1] for b in boxes) - 10
+            x1 = max(b[0] + b[2] for b in boxes) + 10
+            y1 = max(b[1] + b[3] for b in boxes) + 10
+            cv.create_rectangle(ox + x0 * s, oy + y0 * s, ox + x1 * s, oy + y1 * s, outline=PINK, dash=(5, 4),
+                                width=1)
+            cv.create_text(ox + x0 * s + 4, oy + y1 * s + 3, text="▣ " + g["name"], anchor="nw", fill=PINK,
+                           font=FONT_S)
+
+    def _draw_grid(self, s, ox, oy):
+        """Grafik kâğıdı gibi arka plan: her 50 birimde ince, her 250 birimde belirgin çizgi; merkez işaretli."""
+        cv = self.canvas
+        W, H = SCENE_W * s, SCENE_H * s
+        cv.create_rectangle(ox, oy, ox + W, oy + H, fill=_mixhex(CANVAS_BG, "#000000", 0.2), outline=LINE)
+        for k in range(0, int(SCENE_W) + 1, 50):
+            x = ox + k * s
+            cv.create_line(x, oy, x, oy + H, fill=GRID1 if k % 250 else GRID2)
+        for k in range(0, int(SCENE_H) + 1, 50):
+            y = oy + k * s
+            cv.create_line(ox, y, ox + W, y, fill=GRID1 if k % 250 else GRID2)
+
+    def _draw_center(self, s, ox, oy):
+        cv = self.canvas
+        W, H = SCENE_W * s, SCENE_H * s
+        mx, my = getattr(self.app, "layout_center", (SCENE_W / 2, SCENE_H / 2))
+        cx, cy = ox + mx * s, oy + my * s
+        cv.create_line(cx, oy, cx, oy + H, fill=GRID3, dash=(6, 4), tags=("center",))
+        cv.create_line(ox, cy, ox + W, cy, fill=GRID3, dash=(6, 4), tags=("center",))
+        cv.create_oval(cx - 9, cy - 9, cx + 9, cy + 9, outline=ACC_H, width=2, fill=CANVAS_BG, tags=("center",))
+        cv.create_oval(cx - 3, cy - 3, cx + 3, cy + 3, fill=ACC_H, outline="", tags=("center",))
+        cv.create_text(cx + 12, cy - 12, text="MERKEZ", anchor="sw", fill=ACC_H, font=FONT_S, tags=("center",))
+
+    def _hit(self, ex, ey):
+        s, ox, oy = self.geo
+        sx, sy = (ex - ox) / s, (ey - oy) / s
+        for idx in range(len(self.scene) - 1, -1, -1):
+            x, y, w, h = self.scene[idx]["box4"]
+            if x - 8 <= sx <= x + w + 8 and y - 8 <= sy <= y + h + 8:
+                return idx
+        return None
+
+    def _press(self, e):
+        s, ox, oy = self.geo
+        mx, my = getattr(self.app, "layout_center", (SCENE_W / 2, SCENE_H / 2))
+        if math.hypot(e.x - (ox + mx * s), e.y - (oy + my * s)) <= 12:      # merkez işaretini tut
+            self.drag = [e.x, e.y, "center", 0.0, 0.0]
+            return
+        idx = self._hit(e.x, e.y)
+        ctrl = bool(getattr(e, "state", 0) & 0x0004)
+        multi = getattr(self.app, "layout_multi", set())
+        if idx is None:
+            self.drag = None
+            if not ctrl:
+                self.app._layout_select(set())
+            self.key = None
+            return
+        zid = self.scene[idx]["id"]
+        x, y, w, h = self.scene[idx]["box4"]
+        X, Y = ox + x * s, oy + y * s
+        c0, g0 = self._chk_rect(X, Y), self._gear_rect(X, Y, w * s)
+        if c0[0] - 2 <= e.x <= c0[2] + 2 and c0[1] - 2 <= e.y <= c0[3] + 2:     # seçim kutucuğu
+            self.drag = None
+            self.app._layout_toggle(zid)
+            return
+        if g0[0] - 2 <= e.x <= g0[2] + 2 and g0[1] - 2 <= e.y <= g0[3] + 2:
+            self.drag = None
+            self.app._layout_select({zid})
+            self.app._led_editor(zid)
+            return
+        if ctrl:                                     # Ctrl + tıklama: seçime ekle / çıkar
+            self.drag = None
+            self.app._layout_toggle(zid)
+            return
+        if zid in multi and len(multi) > 1:          # seçili gruptan birini tuttu: hepsi birlikte taşınır
+            ids = [z for z in multi if any(t["id"] == z for t in self.scene)]
+        else:
+            ids = [zid]
+            self.app._layout_select({zid})
+        self.app.layout_sel = zid
+        self.drag = [e.x, e.y, ids, 0.0, 0.0]
+        self.key = None
+
+    def _motion(self, e):
+        if not self.drag:
+            return
+        dx, dy = e.x - self.drag[0], e.y - self.drag[1]
+        self.drag[0], self.drag[1] = e.x, e.y
+        self.drag[3] += dx
+        self.drag[4] += dy
+        if self.drag[2] == "center":
+            self.canvas.move("center", dx, dy)
+            return
+        rev = {v: k for k, v in self.tags.items()}
+        for zid in self.drag[2]:
+            if zid in rev:
+                self.canvas.move(rev[zid], dx, dy)
+
+    def _release(self, e):
+        if self.drag and self.drag[2] == "center":
+            s, ox, oy = self.geo
+            self.app._move_center((e.x - ox) / s, (e.y - oy) / s)
+            self.drag = None
+            return
+        if self.drag and (abs(self.drag[3]) > 0 or abs(self.drag[4]) > 0):
+            s = self.geo[0]
+            self.app._move_boxes(self.drag[2], self.drag[3] / s, self.drag[4] / s)
+        self.drag = None

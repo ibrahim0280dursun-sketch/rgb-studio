@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## Yayınlanmadı (geliştirme)
+- Kod tek dosyadan `program/studio/` altında 25 modüle bölündü (davranış aynı, `rgb_studio.py` giriş noktası olarak kaldı)
+- v14 / v15 testleri motorun sahneyi kurmasını bekliyor (ara sıra kalmıyorlar)
+
 ## 11.11
 - Fan kutularında da LED yerleşimi (⚙), fan çerçeveleri editörde görünür
 - İç + dış halka için "Sıralı" / "Ardışık" LED sırası ve "ilk halka" seçimi

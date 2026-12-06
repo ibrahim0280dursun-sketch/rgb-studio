@@ -1,0 +1,322 @@
+"""Fan kontrolü: LibreHardwareMonitor ile AYRI SÜREÇTE (fan_worker) okur ve ayarlar.
+fan_target: bir fanın hedef yüzdesi (saf fonksiyon). FanManager (tekil: FAN) ana programdaki temsilcidir.
+
+Bağlı olduğu modüller: ayarlar
+"""
+
+import sys
+import threading
+import time
+
+from .ayarlar import tr_key
+
+
+# ----------------------------------------------------------------------------
+# Fan hızı: LibreHardwareMonitor (pip install HardwareMonitor) üzerinden
+# Yönetici yetkisi ve PawnIO sürücüsü gerekir. Kendi iş parçacığında çalışır.
+# ----------------------------------------------------------------------------
+FAN_MODES = ("BIOS", "Özel eğri", "Sabit", "Sıcaklığa göre")           # alfabetik
+CUSTOM_CURVE = [[30, 600], [50, 900], [65, 1300], [75, 1700], [85, 2200]]   # °C -> RPM (varsayılan)
+FAN_RPM_GUESS = 2000.0      # RPM ölçülemezse yüzdeye çevirmek için tahmini en yüksek devir
+FAN_PRESETS = {                                          # °C -> fan %
+    "Dengeli":    [(40, 30), (60, 45), (70, 65), (80, 90), (85, 100)],
+    "Performans": [(40, 45), (60, 65), (70, 85), (78, 100)],
+    "Sessiz":     [(40, 25), (60, 35), (70, 50), (80, 80), (85, 100)],
+}
+PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
+FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
+
+
+def is_admin():
+    if sys.platform != "win32":
+        return True
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
+
+def curve_value(points, temp):
+    if temp is None:
+        return points[-1][1]                  # sıcaklık okunamıyorsa güvenli taraf
+    if temp <= points[0][0]:
+        return points[0][1]
+    for (t0, v0), (t1, v1) in zip(points, points[1:]):
+        if temp <= t1:
+            return v0 + (v1 - v0) * (temp - t0) / (t1 - t0)
+    return points[-1][1]
+
+
+def fan_kind(name, htype=""):
+    u = name.upper()
+    if "GPU" in str(htype).upper() or "GPU" in u:
+        return "gpu"
+    if "PUMP" in u or "POMPA" in u or "OPT" in u:
+        return "pump"
+    if "CPU" in u:
+        return "cpu"
+    return "case"
+
+
+def temp_icon(name):
+    """Sıcaklık kaynağının simgesi."""
+    if name.startswith("💾"):
+        return ""
+    return {"CPU": "🖥", "Ekran kartı": "🎮", "Anakart": "🧩"}.get(name, "🌡")
+
+
+def fan_target(cfg, kind, temps, rpm=None, state=None):
+    """Bir fanın hedef yüzdesi. None = BIOS'a bırak. Ekran kartı fanları ekran kartı sıcaklığına bakar.
+    'Özel eğri': kullanıcının seçtiği sıcaklık kaynağına göre hedef RPM; fanın ölçülen devriyle
+    karşılaştırılıp yüzde adım adım ayarlanır (kapalı döngü). state: fan başına {"pct", "rpm_target"}."""
+    mode = cfg.get("mode", "BIOS")
+    if mode == "BIOS":
+        return None
+    temp = temps.get("Ekran kartı") if kind == "gpu" else temps.get("CPU")
+    if mode == "Özel eğri":
+        src = cfg.get("source")
+        stemp = temps.get(src) if src else temp
+        pts = sorted((float(t), float(v)) for t, v in (cfg.get("points") or CUSTOM_CURVE))
+        target_rpm = curve_value(pts, stemp) if pts else 0.0
+        st = state if state is not None else {}
+        st["rpm_target"] = target_rpm
+        if rpm:                                   # kapalı döngü: ölçülen devre göre yüzdeyi düzelt
+            pct = float(st.get("pct", target_rpm / FAN_RPM_GUESS * 100))
+            pct += max(-8.0, min(8.0, (target_rpm - rpm) * 0.02))
+        else:
+            pct = target_rpm / FAN_RPM_GUESS * 100
+        if (stemp is not None and stemp >= PANIC_TEMP) or (temp is not None and temp >= PANIC_TEMP):
+            pct = 100.0
+        pct = max(float(FAN_MIN[kind]), min(100.0, pct))
+        st["pct"] = pct
+        return pct
+    if mode == "Sabit":
+        pct = float(cfg.get("pct", 60))
+    else:
+        pct = curve_value(FAN_PRESETS.get(cfg.get("preset", "Dengeli"), FAN_PRESETS["Dengeli"]), temp)
+    if temp is not None and temp >= PANIC_TEMP:
+        pct = 100.0
+    return max(float(FAN_MIN[kind]), min(100.0, pct))
+
+
+def _hw_walk(hw):
+    hw.Update()
+    yield hw
+    for sub in hw.SubHardware:
+        yield from _hw_walk(sub)
+
+
+def read_hardware(computer):
+    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları."""
+    fans, controls, cpu_t, gpu_t, board_t = {}, {}, [], [], []
+    disks = {}                                   # disk adı -> sıcaklıklar
+    htypes = {}
+    for top in computer.Hardware:
+        for hw in _hw_walk(top):
+            htype = str(getattr(hw, "HardwareType", "")).upper()
+            hid = str(hw.Identifier)
+            htypes[hid] = htype
+            for sn in hw.Sensors:
+                stype = str(sn.SensorType).split(".")[-1].upper()
+                val = sn.Value
+                val = None if val is None else float(val)
+                key = (hid, int(sn.Index))
+                if stype == "FAN":
+                    fans[key] = (sn.Name, val)
+                elif stype == "CONTROL":
+                    controls[key] = (sn.Name, val, sn.Control)
+                elif stype == "TEMPERATURE" and val is not None and 0 < val < 125:
+                    n = sn.Name.upper()
+                    if "STORAGE" in htype or "HDD" in htype or "SSD" in htype:
+                        dname = str(getattr(hw, "Name", "") or "Disk")
+                        disks.setdefault(dname, []).append((0 if n in ("TEMPERATURE", "COMPOSITE TEMPERATURE") else 1, val))
+                    elif "GPU" in htype:
+                        gpu_t.append((0 if "CORE" in n else 1, val))
+                    elif "CPU" in htype:
+                        cpu_t.append((0 if ("TCTL" in n or "PACKAGE" in n or "TDIE" in n) else 1, val))
+                    elif "MOTHERBOARD" in htype or "SUPERIO" in htype:
+                        board_t.append(val)
+
+    def best(lst):
+        if not lst:
+            return None
+        p = min(x for x, _ in lst)
+        return max(v for x, v in lst if x == p)
+
+    temps = {}
+    for k, v in (("CPU", best(cpu_t)), ("Ekran kartı", best(gpu_t)), ("Anakart", max(board_t) if board_t else None)):
+        if v is not None:
+            temps[k] = v
+    for dname, lst in disks.items():             # HDD / SSD / M.2 NVMe
+        v = best(lst)
+        if v is not None:
+            temps["💾 " + dname] = v
+    rows, seen = [], {}
+    for key in sorted(set(fans) | set(controls)):
+        fname, rpm = fans.get(key, (None, None))
+        cname, pct, ctrl = controls.get(key, (None, None, None))
+        name = fname or cname or f"Fan {key[1] + 1}"
+        if "GPU" in htypes.get(key[0], "") and "GPU" not in name.upper():
+            name = f"GPU {name}"
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            name = f"{name} ({seen[name]})"
+        rows.append({"name": name, "rpm": rpm, "pct": pct, "ctrl": ctrl, "can_control": ctrl is not None,
+                     "kind": fan_kind(name, htypes.get(key[0], ""))})
+    rows.sort(key=lambda r: tr_key(r["name"]))
+    return rows, temps
+
+
+def fan_worker(conn):
+    """AYRI SÜREÇTE çalışır: LibreHardwareMonitor ana programı (ve ışıkları) kilitlemesin.
+    Kapanırken (ya da ana program beklenmedik şekilde kapanırsa) bütün fanları BIOS'a geri verir."""
+    def send(msg):
+        conn.send(msg)
+
+    if not is_admin():
+        send({"error": "admin"})
+        return
+    try:
+        from HardwareMonitor.Hardware import Computer
+    except Exception:
+        send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
+        return
+    computer, touched, applied, cfg, states = None, {}, {}, {}, {}
+    try:
+        computer = Computer()
+        computer.IsMotherboardEnabled = True
+        computer.IsCpuEnabled = True
+        computer.IsControllerEnabled = True
+        computer.IsGpuEnabled = True
+        computer.IsStorageEnabled = True
+        computer.Open()
+        while True:
+            while conn.poll():
+                msg = conn.recv()
+                if msg == "stop":
+                    return
+                if isinstance(msg, dict):
+                    cfg = msg
+            rows, temps = read_hardware(computer)
+            out = []
+            for r in rows:
+                ctrl = r.pop("ctrl")
+                fc = cfg.get(r["name"], {})
+                st = states.setdefault(r["name"], {})
+                if fc.get("mode") != "Özel eğri":
+                    st.clear()
+                target = fan_target(fc, r["kind"], temps, r["rpm"], st) if ctrl is not None else None
+                r["target"] = target
+                r["rpm_target"] = st.get("rpm_target")
+                if ctrl is not None:
+                    try:
+                        if target is None:
+                            if applied.get(r["name"]) is not None:
+                                ctrl.SetDefault()
+                                applied[r["name"]] = None
+                        elif applied.get(r["name"]) is None or abs(applied[r["name"]] - target) >= 1:
+                            ctrl.SetSoftware(float(target))
+                            applied[r["name"]] = target
+                            touched[r["name"]] = ctrl
+                    except Exception as e:
+                        r["error"] = str(e)
+                out.append(r)
+            err = None
+            if not any(r["rpm"] or r["can_control"] for r in out):
+                err = "Anakartın fan çipi okunamadı. PawnIO kurulu mu, Gigabyte Control Center kapalı mı?"
+            send({"fans": out, "temps": temps, "error": err})
+            for _ in range(10):
+                if conn.poll():
+                    break
+                time.sleep(0.1)
+    except (EOFError, BrokenPipeError, OSError):
+        pass                                    # ana program kapandı
+    except Exception as e:
+        try:
+            send({"error": f"Fan kontrolü başlatılamadı: {e}"})
+        except Exception:
+            pass
+    finally:
+        for ctrl in touched.values():           # kontrolü BIOS'a geri ver
+            try:
+                ctrl.SetDefault()
+            except Exception:
+                pass
+        if computer is not None:
+            try:
+                computer.Close()
+            except Exception:
+                pass
+
+
+class FanManager:
+    """Ana programdaki temsilci: ayrı süreçle boru (pipe) üzerinden konuşur."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cfg = {}
+        self.fans = []
+        self.temps = {}
+        self.error = None
+        self.proc = None
+        self.conn = None
+        self.running = False
+
+    def start(self):
+        if self.proc is not None and self.proc.is_alive():
+            return
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn") if sys.platform == "win32" else mp.get_context()
+        parent, child = ctx.Pipe()
+        self.proc = ctx.Process(target=fan_worker, args=(child,), daemon=True)
+        self.proc.start()
+        self.conn, self.running = parent, True
+        self._push()
+        threading.Thread(target=self._reader, daemon=True).start()
+
+    def _reader(self):
+        while self.running:
+            try:
+                msg = self.conn.recv()
+            except (EOFError, OSError):
+                break
+            with self.lock:
+                if "fans" in msg:
+                    self.fans, self.temps = msg["fans"], msg["temps"]
+                self.error = msg.get("error")
+        self.running = False
+
+    def _push(self):
+        if self.conn is not None:
+            try:
+                with self.lock:
+                    cfg = {k: dict(v) for k, v in self.cfg.items()}
+                self.conn.send(cfg)
+            except Exception:
+                pass
+
+    def set_cfg(self, name, **kw):
+        with self.lock:
+            self.cfg.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"}).update(kw)
+        self._push()
+
+    def snapshot(self):
+        with self.lock:
+            return [dict(f) for f in self.fans], dict(self.temps), self.error
+
+    def stop(self, wait=3.0):
+        self.running = False
+        if self.conn is not None:
+            try:
+                self.conn.send("stop")
+            except Exception:
+                pass
+        if self.proc is not None:
+            self.proc.join(wait)
+            if self.proc.is_alive():
+                self.proc.terminate()
+
+
+FAN = FanManager()
