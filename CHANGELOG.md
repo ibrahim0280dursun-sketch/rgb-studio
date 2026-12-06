@@ -4,6 +4,7 @@
 - Kod tek dosyadan `program/studio/` altında 25 modüle bölündü (davranış aynı, `rgb_studio.py` giriş noktası olarak kaldı)
 - v14 / v15 testleri motorun sahneyi kurmasını bekliyor (ara sıra kalmıyorlar)
 - Kod temizliği: kullanılmayan tkinter / openrgb importları, kullanılmayan `card()` ve `RING_ORDERS`/`RING_FIRST`, sahne.py'deki gereksiz `if True:` kaldırıldı (davranış aynı, 19/19 test geçiyor)
+- Kurulum: Python, OpenRGB ve PawnIO sürücüsü yoksa Kurulum.bat winget ile kendisi kuruyor (winget yoksa indirme sayfalarını açıyor); kurulumun gösterdiği sürüm numarası düzeltildi
 
 ## 11.11
 - Fan kutularında da LED yerleşimi (⚙), fan çerçeveleri editörde görünür

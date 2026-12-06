@@ -9,14 +9,13 @@ Işıklara OpenRGB üzerinden ulaşır.
 1) GEREKENLER
 -------------
   • Windows 10 ya da 11 (64 bit)
-  • Python 3.12 veya daha yenisi (64 bit)   ->  https://www.python.org/downloads/windows/
-      Kurulumun ilk ekranında "Add python.exe to PATH" kutusunu MUTLAKA işaretle.
-  • OpenRGB                                  ->  https://openrgb.org
-      İndirip istediğin bir klasöre çıkarman yeterli (ör. C:\OpenRGB).
-      RGB Studio onu kendisi bulur, arka planda kendisi başlatır.
-      OpenRGB ilk açılışta bir sürücü kurmak isterse izin ver (RAM ve anakart
-      ışıkları için gerekir).
-  • İnternet bağlantısı (kurulum sırasında birkaç paket indirilir)
+  • İnternet bağlantısı
+  • Python, OpenRGB ve PawnIO sürücüsünü Kurulum.bat KENDİSİ kurar (Windows'un
+    "winget" aracıyla). Hiçbirini önceden indirmene gerek yok.
+      Python        programın çalıştığı dil; en yeni sürümü bulunur (sadece senin kullanıcın için kurulur)
+      OpenRGB       ışıklara ulaşan program; RGB Studio onu arka planda kendisi başlatır
+      PawnIO        RAM / anakart ışıkları ve fan çipi için gereken küçük sürücü
+    Bunlar zaten kuruluysa atlanır.
 
 
 2) KURULUM (TEK SEFERLİK)
@@ -26,7 +25,9 @@ Işıklara OpenRGB üzerinden ulaşır.
   2. "Kurulum.bat" dosyasına çift tıkla.
      Windows "bilinmeyen yayımcı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".
   3. Kurulum şunları kendisi yapar:
+       - Python yoksa kurar
        - Gerekli Python paketlerini indirir
+       - OpenRGB ve PawnIO yoksa kurar (Windows izin sorarsa "Evet" de)
        - "runtime" klasörüne RGB Studio.exe hazırlar
          (Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
        - Klasöre ve istersen masaüstüne "RGB Studio" kısayolu koyar
@@ -41,6 +42,19 @@ Işıklara OpenRGB üzerinden ulaşır.
 
 3) KURULUM.BAT ÇALIŞMAZSA: ELLE KURULUM (CMD KOMUTLARI)
 -------------------------------------------------------
+  Eski Windows'ta "winget" olmayabilir (Microsoft Store > "Uygulama Yükleyicisi"
+  ile gelir). O zaman şunları kendin indirip kur, sonra Kurulum.bat'ı tekrar aç:
+    Python   https://www.python.org/downloads/windows/
+             (ilk ekranda "Add python.exe to PATH" kutusunu MUTLAKA işaretle)
+    OpenRGB  https://openrgb.org/releases.html
+    PawnIO   https://pawnio.eu/
+
+  winget varsa tek tek de kurabilirsin:
+        winget search --id Python.Python.3.        (en büyük numaralıyı seç, ör. 3.15)
+        winget install -e --id Python.Python.3.15 --scope user
+        winget install -e --id OpenRGB.OpenRGB
+        winget install -e --id namazso.PawnIO
+
   Başlat menüsüne "cmd" yaz, Komut İstemi'ni aç ve sırayla çalıştır:
 
     Python kurulu mu?
