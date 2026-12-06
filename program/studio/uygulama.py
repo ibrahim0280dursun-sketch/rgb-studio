@@ -6,6 +6,7 @@ Bağlı olduğu modüller: ayarlar, efektler, fan, ikon, kayit, motor, parcacikl
 """
 
 from types import SimpleNamespace
+import json
 import os
 import queue
 import sys
@@ -23,14 +24,15 @@ from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
 from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .ayarlar import APP_VERSION, load_settings, save_settings
-from .tema import (theme_full, DANGER, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
+from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
+from .tema import (theme_full, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
     MUTED, PINK, TXT)
 from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
 from .kayit import write_log
 from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
-    openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb)
+    openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
 from .ikon import apply_window_icon, ICON_B64, load_icon_image
 from .yerlesim import DIRECTIONS, FLOWS, SCENE_H, SCENE_W
 from .sayfa_onizleme import OnizlemeSayfasi
@@ -44,8 +46,8 @@ from .motor import Motor
 
 
 class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, FanSayfasi, SunucuSayfasi, SistemSayfasi, Motor):
-    PAGES = (("preview", "💡  Önizleme"), ("settings", "🎨  Ayarlar"), ("devices", "🖥  Cihazlar"),
-             ("layout", "🧭  Yerleşim"), ("fan", "🌀  Fan"), ("server", "🛰  Sunucu"), ("system", "⚙  Sistem"))
+    PAGES = (("preview", "💡  Önizleme"), ("layout", "🧭  Yerleşim"), ("settings", "🎨  Ayarlar"),
+             ("devices", "🖥  Cihazlar"), ("fan", "🌀  Fan"), ("server", "🛰  Sunucu"), ("system", "⚙  Sistem"))
 
     def __init__(self, root):
         self.root = root
@@ -90,7 +92,9 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             self.palette = [{"rgb": tuple(self.s["c1"]), "on": True}, {"rgb": tuple(self.s["c2"]), "on": True}]
         self.params = SimpleNamespace(c1=self.palette[0]["rgb"], c2=self.palette[0]["rgb"], colors=[],
                                       speed=float(self.s["speed"]))
-        self.brightness = self.s["brightness"] / 100
+        set_slider_max(self.s.get("slider_max"))
+        self.bright_pct = max(0, min(100, int(self.s["brightness"])))
+        self.brightness = bright_from_pct(self.bright_pct)
         by_name = {e.name: e for e in ALL_EFFECTS}
         self.effect_cls = by_name.get(self.s["effect"], RainbowWave)
         self.custom_modes = [dict(m) for m in (self.s.get("custom_modes") or [])]
@@ -145,13 +149,23 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         threading.Thread(target=self._engine, daemon=True).start()
         root.after(60, self._tick)
         root.protocol("WM_DELETE_WINDOW", self._on_window_close)
+        # Windows kapanırken / yeniden başlarken (WM_QUERYENDSESSION) ayarları hemen yaz
+        root.protocol("WM_SAVE_YOURSELF", lambda: self._save_now())
         self._start_tray()
         if "--tray" in sys.argv and self.tray is not None:
             root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
-        if self.s.get("auto_update", True):        # yeni sürüm varsa arka planda indirip kurar
-            threading.Thread(target=guncelleme.run, args=(lambda v: self.uiq.put(("updated", v)),),
+        if self.s.get("auto_update", True):        # yeni sürüm varsa notlarını gösterip onaylanınca kurar
+            threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
+                             daemon=True).start()
+        threading.Thread(target=guncelleme.trim_old_versions, daemon=True).start()   # en fazla 3 eski sürüm
+        if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
+            threading.Thread(target=startup_setup, daemon=True).start()
+        if self.s.get("seen_version") != APP_VERSION and not guncelleme.is_dev_copy():
+            # güncellemeden sonraki ilk açılış: bu sürümün yenilikleri bir kez gösterilir
+            self.s["seen_version"] = APP_VERSION
+            threading.Thread(target=guncelleme.whats_new, args=(lambda *n: self.uiq.put(("whats_new", n)),),
                              daemon=True).start()
         root.after(1500, self._check_deps)
 
@@ -241,6 +255,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.mode_badge.grid(row=1, column=0, sticky="w", pady=(2, 0))
         self.status = tk.Label(head, text="●  OpenRGB bekleniyor…", bg=CARD2, fg=MUTED, font=FONT, padx=14, pady=7)
         self.status.grid(row=0, column=1, rowspan=2, sticky="e")
+        if getattr(self, "_status_now", None):
+            self._set_status(*self._status_now)
         self.strip = tk.Canvas(main, height=4, bg=BG, highlightthickness=0)
         self.strip.grid(row=1, column=0, sticky="ew", padx=26, pady=(14, 0))
         self.strip_items = [self.strip.create_rectangle(0, 0, 0, 4, fill=ACC, outline="") for _ in range(60)]
@@ -326,6 +342,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             self.strip.coords(it, width * i / k, 0, width * (i + 1) / k + 1, 4)
 
     def _set_status(self, text, state):
+        self._status_now = (text, state)       # arayüz yeniden kurulunca (tema, menü daraltma) geri yazılır
         self.status.configure(text="●  " + text, fg={"ok": GREEN, "wait": MUTED, "bad": PINK}[state])
 
 
@@ -340,16 +357,57 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         try:
             img = load_icon_image(self.s.get("icon", ""))
 
-            def post(action):
-                return lambda icon, item: self.uiq.put(("tray", action))
-
-            menu = pystray.Menu(pystray.MenuItem("RGB Studio'yu göster", post("show"), default=True),
-                                pystray.MenuItem("Işıkları aç / kapat", post("power")),
-                                pystray.MenuItem("Çıkış", post("quit")))
-            self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", menu)
+            self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", self._tray_menu())
             self.tray.run_detached()
         except Exception:
             self.tray = None
+
+    # Sistem simgesine sağ tıklama menüsü: "göster" ve "çıkış" hep var, diğerleri Sistem sayfasından seçilir
+    TRAY_ITEMS = (("power", "Işıkları aç / kapat"), ("next_mode", "Sonraki mod"), ("favorites", "Favori modlar"),
+                  ("bright", "Parlaklık"), ("page", "Sayfa aç"), ("restart_orgb", "OpenRGB'yi yeniden başlat"),
+                  ("restart", "RGB Studio'yu yeniden başlat"))
+    TRAY_DEFAULT = ["power", "next_mode", "favorites"]
+
+    def _tray_menu(self):
+        import pystray
+
+        def post(action):
+            return lambda icon, item: self.uiq.put(("tray", action))
+
+        on = set(self.s.get("tray_items", self.TRAY_DEFAULT))
+        items = [pystray.MenuItem("RGB Studio'yu göster", post("show"), default=True)]
+        if "power" in on:
+            items.append(pystray.MenuItem("Işıkları aç / kapat", post("power")))
+        if "next_mode" in on:
+            items.append(pystray.MenuItem("Sonraki mod", post("next")))
+        if "favorites" in on and self.favorites:
+            items.append(pystray.MenuItem("Favori modlar", pystray.Menu(
+                *[pystray.MenuItem(self._mode_name(k), post("mode:" + k)) for k in self.favorites])))
+        if "bright" in on:
+            items.append(pystray.MenuItem("Parlaklık", pystray.Menu(
+                *[pystray.MenuItem(f"%{v}", post(f"bright:{v}")) for v in (100, 75, 50, 25, 10)])))
+        if "page" in on:
+            items.append(pystray.MenuItem("Sayfa aç", pystray.Menu(
+                *[pystray.MenuItem(t, post("page:" + k)) for k, t in self._tray_pages()])))
+        if "restart_orgb" in on:
+            items.append(pystray.MenuItem("OpenRGB'yi yeniden başlat", post("orgb")))
+        if "restart" in on:
+            items.append(pystray.MenuItem("RGB Studio'yu yeniden başlat", post("restart")))
+        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Çıkış", post("quit"))]
+        return pystray.Menu(*items)
+
+    def _tray_pages(self):
+        return [(k, t.split("  ", 1)[-1]) for k, t in self.PAGES]
+
+    def _refresh_tray(self):
+        """Menü seçenekleri ya da favoriler değişince tepsi menüsünü yeniler."""
+        if self.tray is None:
+            return
+        try:
+            self.tray.menu = self._tray_menu()
+            self.tray.update_menu()
+        except Exception:
+            pass
 
     def _tray_action(self, action):
         if action == "show":
@@ -358,6 +416,23 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             self.root.focus_force()
         elif action == "power":
             self._toggle_power()
+        elif action == "next":
+            self._next_mode()
+        elif action.startswith("mode:"):
+            self._sel_index = None
+            self._apply_mode(action[5:])
+        elif action.startswith("bright:"):
+            self.bright_var.set(int(action[7:]))
+            self._on_sliders()
+        elif action.startswith("page:"):
+            self._tray_action("show")
+            self._show_page(action[5:])
+        elif action == "orgb":
+            self._restart_openrgb()
+        elif action == "restart":
+            self._save_now()
+            relaunch(["--restarted"])
+            self._quit()
         elif action == "quit":
             self._quit()
 
@@ -587,6 +662,40 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         else:
             messagebox.showerror("RGB Studio", "Kurulum başarısız oldu:\n\n" + output)
 
+    def _show_release_notes(self, ver, notes, url=None):
+        """Sürüm notları penceresi. url verilirse yeni sürüm bulunmuştur: 'Güncelle' ile kurulur."""
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("RGB Studio " + ("yeni sürüm" if url else "yenilikler"))
+        win.transient(self.root)
+        win.minsize(520, 0)
+        head = (f"Yeni sürüm bulundu: {ver}  (şu an {APP_VERSION})" if url
+                else f"RGB Studio {ver} sürümüne güncellendi. Yenilikler:")
+        tk.Label(win, text=head, bg=CARD, fg=TXT, font=FONT_B, anchor="w").pack(fill="x", pady=(0, 10))
+        box = tk.Frame(win, bg=CARD2, padx=12, pady=10)
+        box.pack(fill="both", expand=True)
+        lines = [("•  " + ln.strip()[2:]) if ln.strip().startswith(("- ", "* ")) else ln.replace("#", "").strip()
+                 for ln in str(notes or "Not yazılmamış.").splitlines()]
+        tk.Label(box, text="\n".join(lines).strip(), bg=CARD2, fg=TXT, font=FONT, anchor="w", justify="left",
+                 wraplength=620).pack(fill="both", expand=True)
+        btns = tk.Frame(win, bg=CARD)
+        btns.pack(fill="x", pady=(14, 0))
+        if url:
+            def go():
+                win.destroy()
+                self._set_status(f"{ver} indiriliyor…", "ok")
+                threading.Thread(target=guncelleme.install_async,
+                                 args=(ver, url, lambda v: self.uiq.put(("updated", v)),
+                                       lambda e: self.uiq.put(("update_failed", e))), daemon=True).start()
+
+            flat_button(btns, "Güncelle ve yeniden başlat", go, bg=SUCCESS).pack(side="right")
+            flat_button(btns, "Sonra", win.destroy, bg=DANGER).pack(side="right", padx=8)
+        else:
+            flat_button(btns, "Tamam", win.destroy, bg=SUCCESS).pack(side="right")
+        return win
+
+    def _update_found(self, ver, url, notes):
+        self._show_release_notes(ver, notes, url)
+
     def _updated(self, ver):
         """Yeni sürüm kuruldu: yeni sürümü başlatıp bu kopyayı kapatır."""
         self._set_status(f"Yeni sürüm {ver} kuruldu, yeniden başlatılıyor…", "ok")
@@ -601,9 +710,21 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self._quitting = True
         self.running = False
         self.wake.set()
+        if not getattr(self, "_settings_reset", False):     # "Bütün ayarları sıfırla" sonrası yazılmaz
+            self._save_now()
+        FAN.stop(wait=3.0)
+        if self.tray is not None:
+            try:
+                self.tray.stop()
+            except Exception:
+                pass
+        self.root.after(150, self.root.destroy)
+
+    def _collect_settings(self):
+        """Bellekteki bütün ayarları self.s'e yazar."""
         with self.lock:
             self.s.update({
-                "speed": round(self.params.speed, 3), "brightness": round(self.brightness * 100),
+                "speed": round(self.params.speed, 3), "brightness": int(self.bright_pct), "slider_max": dict(SLIDER_MAX),
                 "effect": self.effect_cls.name, "mode": self.mode_key, "selected": sorted(self.sel),
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
                 "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors],
@@ -615,11 +736,23 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "flow": self.flow, "direction": self.direction, "layout": self.layout, "zone_cfg": self.zone_cfg,
                 "c1": list(self.params.c1), "c2": list(self.params.c2),
             })
+
+    def _save_now(self):
+        self._collect_settings()
         save_settings(self.s)
-        FAN.stop(wait=3.0)
-        if self.tray is not None:
-            try:
-                self.tray.stop()
-            except Exception:
-                pass
-        self.root.after(150, self.root.destroy)
+        self._saved_json = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
+
+    def _autosave(self):
+        """Ayarlar yalnızca kapanışta yazılırdı: bilgisayar kapanınca / yeniden başlayınca program kapanış
+        adımını yapamadan sonlandığından son değişiklikler kayboluyordu. Artık değişiklik olunca birkaç
+        saniyede bir diske yazılır (değişmediyse yazılmaz)."""
+        if getattr(self, "_quitting", False) or getattr(self, "_settings_reset", False):
+            return
+        try:
+            self._collect_settings()
+            cur = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
+            if cur != getattr(self, "_saved_json", None):
+                save_settings(self.s)
+                self._saved_json = cur
+        except Exception as e:
+            write_log(f"otomatik kayıt yapılamadı: {e}", "ayarlar")

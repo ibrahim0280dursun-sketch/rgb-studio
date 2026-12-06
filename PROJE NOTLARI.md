@@ -26,7 +26,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
   testler ve `testleri_calistir.py`
-- `surumler/` – eski sürümlerin anlık kopyaları (v7 … v11.10)
+- `surumler/` – eski sürümlerin anlık kopyaları (en fazla son 3 sürüm; program açılışta fazlasını siler, eskiler git geçmişinde)
 - `dagitim/` – paylaşılan zip'ler
 - `CHANGELOG.md` – sürüm geçmişi
 

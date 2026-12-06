@@ -15,9 +15,9 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, tr_key
-from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID3,
+from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, GRID2, GRID3,
                    LINE, MUTED, TXT)
-from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ScrollFrame, set_button_bg
+from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE_H,
     SCENE_W)
 from .sahne import SceneView
@@ -286,13 +286,25 @@ class YerlesimSayfasi:
             lb.insert("end", f"{i + 1:>2}  ·  {names.get(i, 'LED ' + str(i + 1))}")
         st = {"sel": None, "drag": None}
         X0, Y0 = 20, 20
+        # grafik kâğıdı: ~16 px'lik kareler, her 4 karede belirgin çizgi; LED'ler çizgilerin kesiştiği yere yapışır
+        gx, gy = max(2, int(round(cw / 16))), max(2, int(round(ch / 16)))
+        snap_var = tk.BooleanVar(value=self.s.get("led_snap", True))
+        purple_check(side, snap_var, lambda: self.s.__setitem__("led_snap", bool(snap_var.get())),
+                     "Çizgilere yapıştır (Shift: serbest)").pack(anchor="w", pady=(8, 0))
 
         def to_canvas(fx, fy):
             return X0 + fx * cw, Y0 + fy * ch
 
         def draw():
             cv.delete("all")
-            cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline=LINE, width=2, fill=_mixhex(CANVAS_BG, CARD, 0.5))
+            cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline="", fill=_mixhex(CANVAS_BG, CARD, 0.5))
+            for k in range(1, gx):
+                x = X0 + k * cw / gx
+                cv.create_line(x, Y0, x, Y0 + ch, fill=GRID2 if k % 4 == 0 else GRID1)
+            for k in range(1, gy):
+                y = Y0 + k * ch / gy
+                cv.create_line(X0, y, X0 + cw, y, fill=GRID2 if k % 4 == 0 else GRID1)
+            cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline=LINE, width=2)
             for fcx, fcy, fR in fan_circles:            # fan çerçeveleri (yol gösterici)
                 ax, ay = to_canvas((fcx - bx) / bw, (fcy - by) / bh)
                 rx, ry = fR * 1.12 / bw * cw, fR * 1.12 / bh * ch
@@ -342,7 +354,10 @@ class YerlesimSayfasi:
             i = st["drag"]
             if i is None:
                 return
-            frac[i] = [max(0.0, min(1.0, (e.x - X0) / cw)), max(0.0, min(1.0, (e.y - Y0) / ch))]
+            fx, fy = max(0.0, min(1.0, (e.x - X0) / cw)), max(0.0, min(1.0, (e.y - Y0) / ch))
+            if snap_var.get() and not (getattr(e, "state", 0) & 0x0001):     # Shift basılı değilse yapıştır
+                fx, fy = round(fx * gx) / gx, round(fy * gy) / gy
+            frac[i] = [fx, fy]
             draw()
 
         def release(e):

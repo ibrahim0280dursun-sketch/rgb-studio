@@ -23,13 +23,13 @@ except ImportError:
 
 from .temel import BLACK, clamp, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, read_lock_keys, ripple_overlay, SPOT_TIME
+from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
     led_positions, linear_u, projector, VIRTUAL)
 from .kanal import Lane, rgb_of
-from .sahne import intensity_tau
+from .sahne import bright_from_pct, intensity_tau
 
 
 class Motor:
@@ -316,6 +316,7 @@ class Motor:
                 cls = self.effect_cls
                 p = SimpleNamespace(**vars(self.params))
                 bright = self.brightness if self.power else 0.0
+                power = bool(self.power)
                 sel, fans = set(self.sel), set(self.fans)
                 orders = dict(self.color_order)
                 test = dict(self.test) if self.test else None
@@ -333,11 +334,21 @@ class Motor:
                 zone_ov = dict(getattr(self, "zone_ov", {}))   # cihaza özel mod: {zid: (anahtar, sınıf, odak, duy., eşik)}
 
             # cihaza özel modların parametreleri (renk / hız ortak, şarkı modu ayarı moda özel)
-            ov_p = {}
-            for ok, ocls, ofocus, osens, othr in zone_ov.values():
+            # kendi modunun renk / hız / parlaklık / yoğunluğu varsa o kullanılır
+            ov_p, ov_own = {}, {}
+            for ov in zone_ov.values():
+                ok, ocls, ofocus, osens, othr = ov[:5]
+                own = ov[5] if len(ov) > 5 else None
                 if ok not in ov_p:
                     op = SimpleNamespace(**vars(p))
                     op.focus, op.sens, op.thr = ofocus, osens, othr
+                    if own:
+                        if own.get("colors"):
+                            op.colors = list(own["colors"])
+                            op.c1 = op.colors[0]
+                            op.c2 = op.colors[1] if len(op.colors) > 1 else op.colors[0]
+                        op.speed = own.get("speed", op.speed)
+                        ov_own[ok] = own
                     ov_p[ok] = (ocls, op)
             if getattr(cls, "needs_audio", False) or any(getattr(c, "needs_audio", False) for c, _ in ov_p.values()):
                 AUDIO.start()
@@ -442,9 +453,12 @@ class Motor:
                 next_lock = now + 0.2
                 locks = read_lock_keys()
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
-            tau = intensity_tau(intensity * 100)
-            a_dn = 1.0 - math.exp(-dt / tau) if tau > 1e-3 else 1.0
-            a_up = 1.0 - math.exp(-dt / (tau * 0.35)) if tau > 1e-3 else 1.0
+            def alphas(it):
+                tau = intensity_tau(it * 100)
+                return ((1.0 - math.exp(-dt / tau)) if tau > 1e-3 else 1.0,
+                        (1.0 - math.exp(-dt / (tau * 0.35))) if tau > 1e-3 else 1.0)
+            a_dn0, a_up0 = alphas(intensity)
+            own_a = {k: alphas(o.get("intensity", intensity)) for k, o in ov_own.items()}
             preview = {}
             for tg in targets:
                 n = tg["n"]
@@ -459,7 +473,13 @@ class Motor:
                                            key=tg["id"] + ((":" + mk) if mk else ""))
                     except Exception:
                         raw = [BLACK] * n
-                    b = bright * tg["mul"]
+                    own = ov_own.get(mk) if mk else None
+                    if own:                               # kendi modunun parlaklığı ve yoğunluğu
+                        b = (bright_from_pct(own.get("brightness", 1.0) * 100) if power else 0.0) * tg["mul"]
+                        a_dn, a_up = own_a[mk]
+                    else:
+                        b = bright * tg["mul"]
+                        a_dn, a_up = a_dn0, a_up0
                     cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
                     if a_dn < 1.0:
                         prev = trails.get(tg["id"])
@@ -481,10 +501,10 @@ class Motor:
                             for j in (range(n) if idx is None else (idx,)):
                                 if j < n:
                                     cols[j] = mix(cols[j], ripple_col, k)
-                    if bright > 0 and tg["dtype"] in ("KEYBOARD", "KEYPAD") and locks:
+                    if bright > 0 and locks and tg["keys"]:      # kilit tuşu LED'i olan her cihaz (klavye türü şart değil)
                         cols = list(cols)
                         for name, on in locks.items():
-                            idx = tg["keys"].get(name + " lock")
+                            idx = lock_led_index(tg["keys"], name)
                             if on and lock_cfg.get(name) and idx is not None and idx < n:
                                 cols[idx] = lock_col
                     if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
@@ -583,8 +603,16 @@ class Motor:
                 self._deps_done(*data)
             elif kind == "updated":
                 self._updated(data)
+            elif kind == "update_found":
+                self._update_found(*data)
+            elif kind == "update_failed":
+                self._set_status("Güncelleme yapılamadı: " + str(data), "warn")
+            elif kind == "whats_new":
+                self._show_release_notes(*data)
 
         self._tickn += 1
+        if self._tickn % 125 == 0:          # ~5 sn'de bir: değişen ayarlar diske (bilgisayar kapanınca kaybolmasın)
+            self._autosave()
         try:
             visible = str(self.root.state()) not in ("withdrawn", "iconic")
         except Exception:

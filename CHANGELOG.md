@@ -1,5 +1,23 @@
 # Sürüm geçmişi
 
+## 12.0
+- Yeni sürüm bulununca sürüm notları gösteriliyor; "Güncelle ve yeniden başlat" ile kuruluyor. Güncellemeden sonraki ilk açılışta yenilikler bir kez gösteriliyor. Yayın notları CHANGELOG.md'den otomatik alınıyor
+- Yeni mod: seçtiğin renkler, hız, parlaklık ve yoğunluk moda kaydediliyor ve uygulanıyor (önizlemede cihaz seçiliyken de: cihaza özel modlar artık kendi renk ve ayarlarıyla çalışıyor). Mod penceresinde "Renk ekle" ve "Sıfırla" renklerin altında sabit
+- Önizleme ve Yerleşim: Ctrl+A hepsini seçer; boş yerden fareyle alan çizince alana değen bütün kutular seçilir (Ctrl ile seçime eklenir)
+- Önizleme sayfası Yerleşim gibi: solda önizleme, sağda sekmeli panel (Modlar, Seçim, Şemalar)
+- Hız, parlaklık ve yoğunluk için "⚙ %100 değerleri": %100 hızın kaç ms, %100 parlaklığın gerçekte yüzde kaç, %100 yoğunlukta sönme süresinin kaç ms olacağı seçilebiliyor
+- Kaydırıcı tutamağı rayın içinde; bütün düğmelerde 3 px dış çizgi; palet ve tepki renklerinde "Renk ekle" / "Sıfırla" renk kareleriyle aynı yükseklikte
+- Kilit tuşları: Caps / Num / Scroll Lock durumu artık doğru okunuyor (motor iş parçacığında güncellenmiyordu), farklı LED adları ve klavye olarak tanınmayan cihazlar da destekleniyor
+- Renk sırası testinde kırmızı / yeşil / mavi kutuları kendi renginde, seçili olan ✓ ile belli
+- Fan: özel eğriden BIOS'a geçince kutu eski boyuna dönüyor
+- Sistem: kullanılan tema "✓ Kullanılıyor" kutusunda; "Bütün ayarları sıfırla" düğmesi; sistem simgesi (sağ tık) menüsüne neler konacağı seçilebiliyor (sonraki mod, favori modlar, parlaklık, sayfa aç, OpenRGB'yi / RGB Studio'yu yeniden başlat)
+- Ayarlar artık birkaç saniyede bir ve Windows kapanırken kaydediliyor, dosya güvenli yazılıyor (bilgisayar yeniden başlayınca son değişiklikler kayboluyordu)
+- Windows açılışında başlatma Görev Yöneticisi > Başlangıç uygulamaları listesinde "RGB Studio" olarak görünüyor (yine yönetici olarak, onay sormadan)
+- Program klasöründe "RGB Studio.exe": çift tıklayınca program açılıyor (Windows'un kendi .NET derleyicisiyle program hazırlıyor; masaüstü kısayolu da buna gidiyor)
+- LED yerleşimi penceresinde grafik kâğıdı arka plan; LED'ler çizgilerin kesiştiği yere yapışıyor (Shift ile serbest)
+- Sol menü sırası: Önizleme, Yerleşim, Ayarlar, Cihazlar, Fan, Sunucu, Sistem. Menü daraltılınca üstteki bağlantı durumu sıfırlanmıyor
+- surumler/ klasöründe en fazla son 3 eski sürüm kalıyor
+
 ## 11.12
 - Önizleme: cihazları kutucukla seç, grupla; seçiliyken tıklanan mod yalnızca seçililere uygulanır (her cihaza / gruba ayrı mod). Önizleme şemaları: kaydet, uygula, sil. Cihazlar sayfasında gizlenen cihazlar önizlemede görünmez
 - Renk paleti: her renk yan yana eşit kareler (sürükle - seç - renk - sil), "Sıfırla" düğmesi paleti tek beyaz renge indirir; tepki renkleri de aynı tasarımda

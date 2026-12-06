@@ -15,8 +15,8 @@ from .ayarlar import APP_VERSION, save_settings, to_hex, tr_key
 from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
                    hex_to_rgb, MUTED,
     PINK, THEME_KEYS, TXT)
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, pick_color, purple_check, ScrollFrame
-from .sistem import autostart_enabled, missing_packages, set_autostart
+from .parcaciklar import BUTTON_OUTLINE, BUTTON_SIZES, auto_wrap, flat_button, FlowFrame, make_card, pick_color, purple_check, ScrollFrame
+from .sistem import autostart_enabled, missing_packages, relaunch, set_autostart
 from .ikon import apply_window_icon, create_shortcut, icon_for_shortcut, load_icon_image
 
 
@@ -66,7 +66,8 @@ class SistemSayfasi:
                 messagebox.showerror("RGB Studio", f"Ayarlanamadı:\n{msg}")
             auto_var.set(autostart_enabled())
 
-        purple_check(ci, auto_var, toggle_auto, "Windows açılınca otomatik başlat (yönetici olarak, onay sormadan)").pack(anchor="w")
+        purple_check(ci, auto_var, toggle_auto, "Windows açılınca otomatik başlat (Görev Yöneticisi > Başlangıç "
+                                                "uygulamaları listesinde 'RGB Studio' olarak görünür)").pack(anchor="w")
         tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
         purple_check(ci, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
                      "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
@@ -102,6 +103,50 @@ class SistemSayfasi:
         else:
             tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
 
+        c, ci = make_card(inner, "Sistem simgesi menüsü")
+        c.grid(row=4, column=0, sticky="ew", pady=(16, 0))
+        tk.Label(ci, text="Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):",
+                 bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x", pady=(0, 6))
+        on = list(self.s.get("tray_items", self.TRAY_DEFAULT))
+        tf = FlowFrame(ci)
+        tf.pack(fill="x")
+        for key, text in self.TRAY_ITEMS:
+            v = tk.BooleanVar(value=key in on)
+            kt = tk.Frame(tf, bg=CARD2, padx=12, pady=6)
+            purple_check(kt, v, lambda k=key, v=v: self._set_tray_item(k, v.get()), text, bg=CARD2).pack(side="left")
+        tf.schedule()
+
+        c, ci = make_card(inner, "Sıfırlama")
+        c.grid(row=5, column=0, sticky="ew", pady=(16, 0))
+        tk.Label(ci, text="Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline "
+                          "döner ve program yeniden başlar.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                 justify="left").pack(fill="x")
+        flat_button(ci, "⟲  Bütün ayarları sıfırla", self._reset_all_settings, bg=DANGER).pack(anchor="w", pady=(8, 0))
+
+    def _set_tray_item(self, key, on):
+        items = [k for k, _ in self.TRAY_ITEMS if k in self.s.get("tray_items", self.TRAY_DEFAULT)]
+        if on and key not in items:
+            items.append(key)
+        elif not on and key in items:
+            items.remove(key)
+        self.s["tray_items"] = [k for k, _ in self.TRAY_ITEMS if k in items]
+        self._refresh_tray()
+
+    def _reset_all_settings(self):
+        if not messagebox.askyesno("RGB Studio", "Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden "
+                                                 "başlayacak. Bu geri alınamaz."):
+            return False
+        from . import ayarlar
+        self._settings_reset = True          # kapanışta eski ayarlar yeniden yazılmasın
+        for p in (ayarlar.SETTINGS_FILE, ayarlar.SETTINGS_FILE + ".yedek", ayarlar.SETTINGS_FILE + ".tmp"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        relaunch(["--restarted"])
+        self._quit()
+        return True
+
     def _set_theme_tab(self, key):
         self.theme_tab = key
         self._render_system()
@@ -118,7 +163,11 @@ class SistemSayfasi:
         bf = tk.Frame(tile, bg=cols["card"])
         bf.pack(fill="x")
         if current:
-            tk.Label(bf, text="✓ Kullanılıyor", bg=cols["card"], fg=cols["accent"], font=FONT_S).pack(side="left")
+            # Uygula düğmesiyle aynı boyda kutu: çerçevesi temanın vurgu renginde, tıklanmaz
+            px, py = BUTTON_SIZES["small"]
+            tk.Label(bf, text="✓  Kullanılıyor", bg=cols["card"], fg=cols["accent"], font=FONT_B, padx=px, pady=py,
+                     highlightthickness=BUTTON_OUTLINE, highlightbackground=cols["accent"],
+                     highlightcolor=cols["accent"]).pack(side="left")
         else:
             flat_button(bf, "Uygula", lambda n=name: self._apply_theme_name(n), bg=cols["accent"],
                         hover=cols["accent"], size="small").pack(side="left")

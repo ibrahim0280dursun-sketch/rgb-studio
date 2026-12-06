@@ -129,14 +129,39 @@ class InputHooks:
 INPUT = InputHooks()
 
 
+LOCK_LED_NAMES = {     # OpenRGB / üretici LED adları (norm_led_name sonrası): ilk bulunan kullanılır
+    "caps": ("caps lock", "capslock", "caps", "caps lock led", "key: caps lock"),
+    "num": ("num lock", "numlock", "number lock", "num", "number pad lock", "numpad lock", "num lock led"),
+    "scroll": ("scroll lock", "scrolllock", "scroll", "scr lock", "scrlk", "scroll lock led"),
+}
+
+
+def lock_led_index(keys, name):
+    """Klavyenin LED adları sözlüğünde (keys: ad -> sıra) kilit tuşunun LED'i; yoksa None."""
+    for cand in LOCK_LED_NAMES.get(name, ()):
+        if cand in keys:
+            return keys[cand]
+    return None
+
+
 def read_lock_keys():
-    """Caps / Num / Scroll Lock açık mı (Windows)."""
+    """Caps / Num / Scroll Lock açık mı (Windows). GetKeyState iş parçacığına özeldir: mesaj kuyruğu olmayan
+    motor iş parçacığında güncellenmeyebilir; bu yüzden okurken öndeki pencerenin iş parçacığına kısa süre
+    bağlanılır (o iş parçacığı tuşları işlediği için durum günceldir)."""
     if sys.platform != "win32":
         return {}
     try:
         import ctypes
-        gks = ctypes.windll.user32.GetKeyState
-        return {"caps": bool(gks(0x14) & 1), "num": bool(gks(0x90) & 1), "scroll": bool(gks(0x91) & 1)}
+        u32, k32 = ctypes.windll.user32, ctypes.windll.kernel32
+        me = k32.GetCurrentThreadId()
+        fg = u32.GetWindowThreadProcessId(u32.GetForegroundWindow(), None)
+        attached = bool(fg and fg != me and u32.AttachThreadInput(me, fg, True))
+        try:
+            gks = u32.GetKeyState
+            return {"caps": bool(gks(0x14) & 1), "num": bool(gks(0x90) & 1), "scroll": bool(gks(0x91) & 1)}
+        finally:
+            if attached:
+                u32.AttachThreadInput(me, fg, False)
     except Exception:
         return {}
 

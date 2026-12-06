@@ -112,11 +112,11 @@ ok.append("kendi mod: kaydet/yükle/adlandır/sil")
 # 4) palet silme: renkler kaybolmaz, yeni renk eklenince görünür
 app.palette=[{"rgb":(255,0,0),"on":True},{"rgb":(0,255,0),"on":True},{"rgb":(0,0,255),"on":True}]; app._sync_palette(); app._render_palette()
 app._palette_remove(1); run_after(2)
-tiles=[w for w in app.palette_flow.winfo_children() if w._cls=="Frame"]
+tiles=[w for w in app.palette_flow.winfo_children() if w._cls=="Frame" and not hasattr(w, "button")]
 assert len(tiles)==2 and [p["rgb"] for p in app.palette]==[(255,0,0),(0,0,255)]
 r.pick_color=lambda root, init, title="": (10,200,30)
 app._palette_add(); run_after(2)
-assert len([w for w in app.palette_flow.winfo_children() if w._cls=="Frame"])==3 and app.params.colors[-1]==(10,200,30)
+assert len([w for w in app.palette_flow.winfo_children() if w._cls=="Frame" and not hasattr(w, "button")])==3 and app.params.colors[-1]==(10,200,30)
 ok.append("palet silme/ekleme")
 # 5) tik kutusu: tıklayınca işaret görünür, kapatınca kalkar
 v=tk.BooleanVar(value=False); hits=[]; tc=r.TickCheck(root, v, lambda: hits.append(v.get()), "deneme")

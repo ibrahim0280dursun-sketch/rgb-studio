@@ -11,11 +11,12 @@ except ImportError:  # sadece efekt testleri için
 
 from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS
 from .ayarlar import to_hex
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, MUTED, PINK, TXT
+from .tema import ACC, ACC_H, CARD, CARD2, DANGER, FONT, FONT_B, LINE, MUTED, PINK, SUCCESS, TXT
 from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, PaletteEditor, pick_color, purple_check,
     purple_scale, ScrollFrame, set_button_bg, text_width_chars)
 from .yerlesim import DIRECTIONS
-from .sahne import pct_from_speed, SLIDER_INFO, speed_from_pct
+from .sahne import (bright_from_pct, pct_from_speed, set_slider_max, SLIDER_INFO, SLIDER_MAX,
+    SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, speed_from_pct)
 
 
 class AyarlarSayfasi:
@@ -42,9 +43,10 @@ class AyarlarSayfasi:
 
         c, ci = make_card(inner, "Hız, parlaklık ve yoğunluk")
         c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        flat_button(c.head, "⚙  %100 değerleri", self._slider_max_dialog, bg=LINE, size="small").pack(side="right")
         ci.columnconfigure(1, weight=1)
         self.speed_var = tk.IntVar(value=pct_from_speed(self.params.speed))
-        self.bright_var = tk.IntVar(value=int(round(self.brightness * 100)))
+        self.bright_var = tk.IntVar(value=int(self.bright_pct))
         self.intensity_var = tk.IntVar(value=int(round(self.intensity * 100)))
         self.speed_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
         self.bright_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
@@ -214,6 +216,67 @@ class AyarlarSayfasi:
             self.s["lock_color"] = list(res)
             self.lock_btn.configure(bg=to_hex(res), activebackground=to_hex(res))
 
+    # ---- kaydırıcıların %100 değeri ----
+    SLIDER_MAX_ROWS = (("speed_ms", "Hız", "ms",
+                        "%100 hızda efektin bir turu kaç milisaniye sürsün. Küçük sayı = daha hızlı. %1 hız bunun "
+                        "30 katı yavaştır."),
+                       ("bright", "Parlaklık", "%",
+                        "%100 parlaklık LED'lerin gerçek gücünün yüzde kaçı olsun. Işıklar çok parlaksa düşür."),
+                       ("intensity_ms", "Yoğunluk", "ms",
+                        "%100 yoğunlukta LED'in sönme süresi (milisaniye). 0 = anında geçiş; büyüdükçe en "
+                        "yüksek yoğunlukta da kısa bir iz kalır."))
+
+    def _slider_max_dialog(self):
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Kaydırıcıların %100 değeri")
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text="Kaydırıcı %100'deyken arka planda kullanılan değer:", bg=CARD, fg=TXT, font=FONT_B,
+                 anchor="w").pack(fill="x", pady=(0, 10))
+        vars_ = {}
+        for key, name, unit, info in self.SLIDER_MAX_ROWS:
+            lo, hi = SLIDER_MAX_LIMITS[key]
+            row = tk.Frame(win, bg=CARD2, padx=12, pady=8)
+            row.pack(fill="x", pady=3)
+            tk.Label(row, text=name, bg=CARD2, fg=TXT, font=FONT_B, width=10, anchor="w").grid(row=0, column=0,
+                                                                                            sticky="w")
+            v = tk.StringVar(value=str(SLIDER_MAX[key]))
+            vars_[key] = v
+            tk.Spinbox(row, from_=lo, to=hi, textvariable=v, width=7, bg=CARD, fg=TXT, buttonbackground=LINE,
+                       insertbackground=TXT, relief="flat", font=FONT, increment=10 if hi > 100 else 5,
+                       justify="right").grid(row=0, column=1, sticky="w", ipady=3)
+            tk.Label(row, text=f"{unit}   (varsayılan {SLIDER_MAX_DEFAULT[key]}, {lo}-{hi})", bg=CARD2, fg=MUTED,
+                     font=FONT).grid(row=0, column=2, sticky="w", padx=(8, 0))
+            tk.Label(row, text=info, bg=CARD2, fg=MUTED, font=FONT, anchor="w", justify="left",
+                     wraplength=440).grid(row=1, column=0, columnspan=3, sticky="w", pady=(4, 0))
+
+        def apply(vals):
+            self._set_slider_max(vals)
+            win.destroy()
+
+        def read():
+            out = {}
+            for k, v in vars_.items():
+                try:
+                    out[k] = float(str(v.get()).replace(",", "."))
+                except ValueError:
+                    out[k] = SLIDER_MAX[k]
+            return out
+
+        btns = tk.Frame(win, bg=CARD)
+        btns.pack(fill="x", pady=(12, 0))
+        flat_button(btns, "⟲  Varsayılan", lambda: apply(dict(SLIDER_MAX_DEFAULT)), bg=CARD2).pack(side="left")
+        flat_button(btns, "Kaydet", lambda: apply(read()), bg=SUCCESS).pack(side="right")
+        flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
+        win.grab_set()
+        return win
+
+    def _set_slider_max(self, vals):
+        """%100 değerlerini değiştirir. Hız kaydırıcısı aynı yüzdede kalır (yeni hız o yüzdeden hesaplanır)."""
+        with self.lock:
+            self.s["slider_max"] = set_slider_max(vals)
+        self._on_sliders()
+
     # ---- hız / parlaklık / yoğunluk / akış / tepkiler ----
     def _slider_info(self, key):
         self.slider_info_lbl.configure(text=SLIDER_INFO[key])
@@ -228,7 +291,8 @@ class AyarlarSayfasi:
         if apply:
             with self.lock:
                 self.params.speed = speed_from_pct(sp)
-                self.brightness = br / 100
+                self.bright_pct = br
+                self.brightness = bright_from_pct(br)
                 self.intensity = max(1, it) / 100
             self.s["intensity"] = it
             self.wake.set()

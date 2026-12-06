@@ -41,26 +41,26 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `ses.py` | 340 | Ses yakalama ve analiz | `open_capture`, `AudioAnalyzer` (FFT, bas/tiz vuruşu), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |
 | `sarki_modlari.py` | 366 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay` |
-| `ayarlar.py` | 211 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings`, `save_settings`, `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
+| `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
 | `parcaciklar.py` | 726 | Arayüz parçacıkları | `flat_button` / `set_button_bg`, `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header`, `ModernScale`, `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
-| `guncelleme.py` | 99 | Otomatik güncelleme | `check_latest` (GitHub Releases), `install` (zip'i indir, üstüne yaz, sil), `run`, `is_dev_copy` (.git varsa güncellemez) |
-| `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart`, `restart_as_admin`, `claim_single_instance` |
+| `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (.git varsa güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
+| `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile program klasörüne `RGB Studio.exe`), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
 | `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
 | `yerlesim.py` | 237 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
-| `sahne.py` | 308 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `intensity_tau`, `speed_from_pct`, `dot_radius`, `SceneView` |
-| `sayfa_onizleme.py` | 597 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların |
+| `sahne.py` | 380 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların %100 değeri), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `SceneView` (Ctrl+A, alan seçimi `_band_*`) |
+| `sayfa_onizleme.py` | 660 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: sağ panel sekmeleri `_pv_tab`, `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların, `_mode_own` |
 | `sayfa_ayarlar.py` | 335 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, akış/yön, `_toggle_power` |
 | `sayfa_cihazlar.py` | 479 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |
 | `sayfa_yerlesim.py` | 602 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
-| `sayfa_sistem.py` | 250 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut` |
+| `sayfa_sistem.py` | 300 | Sistem sayfası | `SistemSayfasi`: `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
-| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_quit` |
+| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_autosave` (~5 sn'de bir), `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
@@ -78,6 +78,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   sil / vazgeç / gizle / kapat `bg=DANGER`, kaydet / onayla / uygula `bg=SUCCESS` (temanın 'danger' / 'success' renkleri).
   Seçili / seçili değil için `set_button_bg(b, ACC if sel else CARD2)` (yazı rengini de ayarlar). Onay kutusu `purple_check` (kare yazı yüksekliğinde; iki satırlık yazıda `set_size`),
   kaydırıcı `purple_scale` (uzunluk `SLIDER_LENGTH`), panel `make_card` (başlık şeridi `panel_header`).
+  Bütün düğmelerde `BUTTON_OUTLINE` (3 px) dış çizgi (menü düğmeleri hariç). Renk karesi yanındaki düğme `PaletteEditor._button_tile`.
+- **Cihaza özel mod:** `zone_ov[z] = (anahtar, sınıf, odak, duy., eşik, kendi ayarları)`; kendi modunun renk/hız/parlaklık/yoğunluğu motorda `ov_own`.
 - **Fan davranışı:** `fan.py` `fan_target` ve `fan_worker`; arayüzü `sayfa_fan.py`.
 - **Önizlemede cihaza özel mod:** `sayfa_onizleme.py` `_pv_*` (seçim `preview_multi`, `preview_groups`, `preview_presets`),
   `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır; `SceneView(selectable=True)`).
@@ -94,7 +96,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   `r._force_exit_later` gibi adları değiştirerek sahte hâle getirir. Bu, `rgb_studio.py`'deki uyum katmanı
   sayesinde çalışır. Bir adı yeniden adlandırırken testlerde de ara.
 - `fan_worker` Windows'ta `spawn` ile ayrı süreçte açılır.
+- Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` FlowFrame içinde Tk'yi döndürdü (donma); "Kullanılıyor" kutusu Label.
 
 ## Test durumu (2026-12-06, Linux bulut ortamında)
-- 20 testin hepsi geçiyor (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
+- 21 testin hepsi geçiyor (`v17_v12`: 12.0 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
 - `v14_layout` ve `v15_fan` eskiden ara sıra kalıyordu (motor sahneyi kurmadan kontrol ediliyordu); testler artık bekliyor.

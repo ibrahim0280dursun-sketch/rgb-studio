@@ -134,7 +134,7 @@ assert any(p["on"] for p in app.palette), "en az bir renk açık kalmalı"
 app._render_palette(); run_after(1)
 # --- 5) hız/parlaklık yüzdesi
 app.speed_var.set(100); app.bright_var.set(40); app._on_sliders()
-assert abs(app.params.speed-3.0)<1e-6 and app.brightness==0.4 and app.speed_lbl.kw["text"]=="%100" and app.bright_lbl.kw["text"]=="%40"
+assert abs(app.params.speed-r.speed_from_pct(100))<1e-6 and app.params.speed>2.9 and app.brightness==0.4 and app.speed_lbl.kw["text"]=="%100" and app.bright_lbl.kw["text"]=="%40"
 # --- 6) yerleşim aracı
 app._layout_selected(msid); before=dict(app.layout[msid]); app._layout_tool("rotate"); app._layout_tool("reverse"); app._move_box(msid, 50, -20)
 after=app.layout[msid]; assert after["vertical"]!=before["vertical"] and after["rev"]!=before.get("rev",False)

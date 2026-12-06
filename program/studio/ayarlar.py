@@ -6,6 +6,7 @@ Bağlı olduğu modüller: efektler, temel, tepkiler
 
 import json
 import os
+import shutil
 
 from .temel import clamp
 from .efektler import RainbowWave
@@ -40,6 +41,7 @@ DEFAULTS = {
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
+    "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0},   # kaydırıcıların %100 değeri
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],
@@ -60,6 +62,7 @@ DEFAULTS = {
     "sidebar_collapsed": False,
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
+    "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36
@@ -78,11 +81,18 @@ DEVICE_TR = {"MOTHERBOARD": "Anakart", "DRAM": "RAM", "GPU": "Ekran kartı", "CO
              "MICROPHONE": "Mikrofon", "ACCESSORY": "Aksesuar", "KEYPAD": "Tuş takımı"}
 
 
+def _read_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def load_settings():
     s = dict(DEFAULTS)
     try:
-        with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
-            old = json.load(f)
+        try:
+            old = _read_json(SETTINGS_FILE)
+        except ValueError:
+            old = _read_json(SETTINGS_FILE + ".yedek")   # bozuk dosya: son sağlam kopya (dosya yoksa ilk kurulum)
         if old.get("version") == SETTINGS_VERSION:
             s.update(old)
         else:   # eski sürüm: renk/hız/parlaklık/efekt taşınır, cihaz seçimleri sıfırlanır
@@ -95,11 +105,26 @@ def load_settings():
 
 
 def save_settings(s):
+    """Güvenli yazma: önce geçici dosyaya yazılır, diske işlenir, sonra tek adımda yerine konur. Elektrik kesilir /
+    bilgisayar kapanırsa ayar dosyası yarım kalıp sıfırlanmaz; bir önceki sağlam dosya .yedek olarak durur."""
+    tmp = SETTINGS_FILE + ".tmp"
     try:
-        with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(s, f, ensure_ascii=False, indent=2)
-    except OSError:
-        pass
+            f.flush()
+            os.fsync(f.fileno())
+        if os.path.exists(SETTINGS_FILE):
+            try:
+                _read_json(SETTINGS_FILE)                      # sağlamsa yedeğe kopyala (asıl dosya hiç eksik kalmaz)
+                shutil.copy2(SETTINGS_FILE, SETTINGS_FILE + ".yedek")
+            except (OSError, ValueError):
+                pass
+        os.replace(tmp, SETTINGS_FILE)
+    except (OSError, TypeError, ValueError):
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
 
 
 TR_ALPHA = "abcçdefgğhıijklmnoöprsştuüvyz"
@@ -208,4 +233,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "11.12"
+APP_VERSION = "12.0"
