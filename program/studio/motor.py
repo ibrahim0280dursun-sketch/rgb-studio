@@ -1,0 +1,597 @@
+"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası), _engine (50 FPS döngü:
+bağlan, hesapla, cihazlara gönder) ve _tick (arayüzü yenileme, uiq kuyruğunu boşaltma).
+
+Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, tema, temel, tepkiler, yerlesim
+"""
+
+from types import SimpleNamespace
+import json
+import math
+import queue
+import time
+
+try:
+    import tkinter as tk
+    from tkinter import ttk, colorchooser, messagebox, filedialog
+except ImportError:  # sadece efekt testleri için
+    tk = None
+
+try:
+    from openrgb import OpenRGBClient
+    from openrgb.utils import RGBColor, ZoneType
+except ImportError:
+    OpenRGBClient = None
+    RGBColor = None
+    ZoneType = None
+
+from .temel import BLACK, clamp, mix, WHITE
+from .ses import AUDIO
+from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, read_lock_keys, ripple_overlay, SPOT_TIME
+from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
+from .tema import ACC, ACC_H, hex_to_rgb, PINK
+from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
+    led_positions, linear_u, projector, VIRTUAL)
+from .kanal import Lane, rgb_of
+from .sahne import intensity_tau
+
+
+class Motor:
+    # ================= Motor =================
+    def _instance(self, key, cls, m):
+        inst = self.instances.get(key)
+        if inst is None or type(inst) is not cls or inst.n != m:
+            inst = cls()
+            inst.setup(m)
+            self.instances[key] = inst
+        return inst
+
+    def _build_targets(self, client, zones, info, sel, fans, orders, test, flow, direction, layout, zone_cfg):
+        """Aktif bölgeler + her LED'in yerleşimdeki konumu ve akış sırası. Sadece ayar değişince çalışır."""
+        targets = []
+        with self.lock:
+            groups = {g["id"]: dict(g) for g in self.layout_groups}
+        groups_of = {m: g["id"] for g in groups.values() for m in g["members"]}
+        if client is not None:
+            missing = [z for z in info if z["zid"] not in layout]
+            if missing:
+                new = default_layout(info, layout, fans)
+                layout.update(new)
+                with self.lock:
+                    for k, v in new.items():
+                        self.layout.setdefault(k, dict(v))
+            for inf in info:
+                zid = inf["zid"]
+                testing = test is not None and test["zid"] == zid
+                if zid not in zones or ((zid not in sel) and not testing):
+                    continue
+                d, z = zones[zid]
+                n_phys = len(z.leds)
+                if n_phys == 0:
+                    continue
+                cfg = zone_cfg.get(zid, {})
+                vleds = int(cfg.get("vleds") or 0)
+                resizable = inf["hi"] > inf["lo"]
+                nr = vleds if (vleds > 0 and not resizable and not inf["mat"] and not testing) else n_phys
+                box = layout.get(zid) or {"x": 100.0, "y": 100.0, "w": 200.0, "h": 50.0}
+                fan = cfg.get("fan") if inf["fan_ok"] else None
+                fan_on = bool(fan and fan.get("on")) and not inf["mat"]
+                seq = radial = circles = None
+                if fan_on:
+                    pos, seq, radial, circles = fan_layout(nr, box, fan)
+                    cpos = custom_positions(nr, box)
+                    if cpos is not None:              # fan LED'leri elle yerleştirildi
+                        pos = cpos
+                else:
+                    pos = led_positions(nr, inf["mat"], box)
+                if nr == n_phys:
+                    pmap = None
+                elif n_phys == 1:
+                    pmap = [0]
+                else:
+                    pmap = [min(nr - 1, int(i * nr / n_phys)) for i in range(n_phys)]
+                notes = []
+                if box.get("rot"):
+                    notes.append("döndürülmüş")
+                if box.get("rev"):
+                    notes.append("ters çevrilmiş")
+                if custom_positions(nr, box) is not None:
+                    notes.append("özel LED yerleşimi")
+                if box.get("dir") in DIRECTIONS and not groups_of.get(zid):
+                    notes.append("yön: " + box["dir"].lower())
+                label = f"{inf['title']}  ›  {inf['zone']}" + ("  ·  " + ", ".join(notes) if notes else "")
+                shape = box4(box)
+                if fan_on and circles:     # fan şekli: kutu, fanları saran kare / dikdörtgen olur
+                    m_ = max(R for _, _, R in circles) * 1.2
+                    shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
+                             max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
+                             max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
+                    if custom_positions(nr, box) is not None:   # elle taşınan LED'ler kutunun dışında kalmasın
+                        pad = 6.0
+                        x0 = min([shape[0]] + [p_[0] - pad for p_ in pos])
+                        y0 = min([shape[1]] + [p_[1] - pad for p_ in pos])
+                        x1 = max([shape[0] + shape[2]] + [p_[0] + pad for p_ in pos])
+                        y1 = max([shape[1] + shape[3]] + [p_[1] + pad for p_ in pos])
+                        shape = (x0, y0, x1 - x0, y1 - y0)
+                gid = groups_of.get(zid)
+                if gid:
+                    notes.append(f"grup: {groups[gid]['name']}")
+                    label = f"{inf['title']}  ›  {inf['zone']}  ·  " + ", ".join(notes)
+                tdir = (groups[gid].get("dir") if gid else box.get("dir")) or direction
+                targets.append({
+                    "dir": tdir if tdir in DIRECTIONS else direction, "gid": gid,
+                    "custom": custom_positions(nr, box) is not None,
+                    "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
+                    "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
+                    "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
+                    "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
+                    "keys": inf.get("keys", {}), "label": label,
+                    "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
+                    "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100})
+        if not targets:
+            box = {"x": 100.0, "y": 270.0, "w": 800.0, "h": 80.0}
+            targets = [{"id": "_onizleme", "zone": None, "dev": None, "dev_index": None, "z_start": 0,
+                        "n": PREVIEW_LEDS, "n_phys": PREVIEW_LEDS, "pmap": None, "mat": None, "kind": "fan",
+                        "slow": False, "order": "RGB", "test": False, "dtype": "", "keys": {},
+                        "label": "Önizleme (OpenRGB bağlı değil)", "pos": led_positions(PREVIEW_LEDS, None, box),
+                        "seq": None, "radial": None, "circles": [], "fan_on": False, "box4": box4(box),
+                        "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False}]
+        if flow == "Birleşik":
+            # bütün cihazlar tek şerit: merkez, yerleşim alanının (ızgaradaki) merkez noktası
+            u = projector([pt for tg in targets for pt in tg["pos"]], direction, center=tuple(self.layout_center))
+            for tg in targets:
+                tg["m"] = VIRTUAL
+                tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
+            return targets
+        # gruplar: gruptaki cihazlar tek şerit gibi, grubun yönüyle ve grubun ortasına göre akar
+        for gid in {tg["gid"] for tg in targets if tg.get("gid")}:
+            members = [tg for tg in targets if tg.get("gid") == gid]
+            pts = [pt for tg in members for pt in tg["pos"]]
+            gdir = members[0]["dir"]
+            xs, ys = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
+            u = projector(pts, gdir, center=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+            for tg in members:
+                tg["m"] = VIRTUAL
+                tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
+        for tg in targets:
+            if tg.get("gid"):
+                continue
+            n = tg["n"]
+            direction = tg["dir"]
+            center = direction in CENTER_DIRS
+            if n == 1:
+                tg["m"], tg["uidx"] = 12, [0]
+                continue
+            if tg.get("custom"):                    # elle yerleştirilen LED'ler: gerçek konuma göre
+                # merkez = cihaz kutusunun ortası (LED'lerin dağılımına göre değil); sıra her LED'e ayrı
+                bx, by, bw, bh = tg["box4"]
+                u = projector(tg["pos"], direction, center=(bx + bw / 2, by + bh / 2))
+                us = [u(px, py) for px, py in tg["pos"]]
+                m = max(2, n)
+            elif tg["mat"]:
+                W, H = tg["mat"][0], tg["mat"][1]
+                m = W if direction in ("Soldan sağa", "Sağdan sola") else \
+                    H if direction in ("Yukarıdan aşağı", "Aşağıdan yukarı") else math.ceil(max(W, H) / 2) + 1
+                u = projector(tg["pos"], direction)
+                us = [u(px, py) for px, py in tg["pos"]]
+            elif tg["fan_on"]:
+                radial = tg["radial"]
+                if center and 0.0 in radial and 1.0 in radial:          # iç + dış çerçeve: içten dışa
+                    us = [r if direction == "Merkezden dışa" else 1 - r for r in radial]
+                    m = 6
+                else:
+                    # başlangıç ve yön, fanları saran karenin ortasına göre hesaplanır
+                    bx, by, bw, bh = tg["box4"]
+                    mid = (bx + bw / 2, by + bh / 2)
+                    ds = [math.hypot(px - mid[0], py - mid[1]) for px, py in tg["pos"]]
+                    if center and max(ds) - min(ds) < 1e-3 * max(1.0, max(ds)):
+                        # tek fan, tek halka: bütün LED'ler ortaya eşit uzaklıkta -> halkanın sırasına göre
+                        us = []
+                        for j, k in tg["seq"]:
+                            c = (k - 1) / 2
+                            dd = abs(j - c) / c if c > 0 else 0.0
+                            us.append(dd if direction == "Merkezden dışa" else 1 - dd)
+                        m = max(2, math.ceil(max(k for _, k in tg["seq"]) / 2) + 1)
+                    else:
+                        u = projector(tg["pos"], direction, center=mid)
+                        us = [u(px, py) for px, py in tg["pos"]]
+                        m = max(2, min(n, 48))
+            else:                                                       # tek sıra LED: n/2 merkez
+                us = linear_u(n, direction)
+                if tg["rev"]:
+                    us = us[::-1]
+                m = math.ceil(n / 2) + (n % 2 == 0) if center else n
+            tg["m"] = max(2, m)
+            tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
+        return targets
+
+    def _render(self, tg, cls, t, dt, p, flow, vframe, gframes=None):
+        if flow == "Birleşik":
+            return [vframe[k] for k in tg["uidx"]]
+        if tg.get("gid") and gframes and tg["gid"] in gframes:
+            return [gframes[tg["gid"]][k] for k in tg["uidx"]]
+        if tg["n"] == 1:   # 12V girişler (LED_C1/C2): efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
+            return [self._instance(tg["id"], cls, 12).frame(t, dt, p)[0]]
+        cols = self._instance(tg["id"], cls, tg["m"]).frame(t, dt, p)
+        return [cols[k] for k in tg["uidx"]]
+
+    def _engine(self):
+        start = last = time.perf_counter()
+        client, zones, info, sig = None, {}, [], ()
+        next_try, next_scan = 0.0, 0.0
+        moded, auto_sized = set(), set()
+        lanes, dev_bufs, pushed, push_time = {}, {}, {}, {}
+        next_reassert = 0.0
+        key_fx, click_fx, last_switch = [], [], 0.0
+        spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
+        targets, tkey = [], None
+        trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
+        locks, next_lock = {}, 0.0        # Caps/Num/Scroll Lock durumu
+        host, port = self.s["host"], int(self.s["port"])
+
+        if OpenRGBClient is None:
+            self.uiq.put(("status", ("openrgb-python yüklü değil: Sistem > Eksik paketleri kur", "bad")))
+
+        def stop_lanes():
+            for ln in lanes.values():
+                ln.stop()
+            lanes.clear()
+            dev_bufs.clear()
+            pushed.clear()
+
+        def drop(msg):
+            nonlocal client, next_try, tkey
+            stop_lanes()
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+            client, next_try, tkey = None, time.perf_counter() + 2.0, None
+            self.connected = False
+            self.uiq.put(("status", (msg, "bad")))
+
+        def rescan(force=False):
+            nonlocal zones, info, sig, tkey
+            zones, info = scan_devices(client)
+            for z in info:
+                if (z["fan_ok"] and z["fan_hint"] and z["n"] == 0 and z["hi"] > z["lo"]
+                        and z["zid"] not in auto_sized):
+                    auto_sized.add(z["zid"])
+                    zones[z["zid"]][1].resize(min(AUTO_FAN_LEDS, z["hi"]))
+                    time.sleep(0.3)
+                    client.update()
+                    zones, info = scan_devices(client)
+            new_sig = signature(info)
+            if force or new_sig != sig:
+                sig, tkey = new_sig, None
+                moded.clear()
+                stop_lanes()
+                self.uiq.put(("devices", info))
+                self.uiq.put(("status", (f"Bağlı  ·  {len(client.devices)} cihaz", "ok")))
+            self.dev_count = len(client.devices)
+
+        while self.running:
+            now = time.perf_counter()
+            dt, last, t = min(0.1, now - last), now, now - start
+
+            # --- bağlantı ---
+            if client is None and OpenRGBClient is not None and now >= next_try:
+                try:
+                    client = OpenRGBClient(host, port, "RGB Studio")
+                    self.connected, self.connected_at = True, time.perf_counter()
+                    rescan(force=True)
+                    next_scan = now + RESCAN_EVERY
+                except Exception:
+                    client, next_try = None, now + 3.0
+                    self.connected = False
+                    self.uiq.put(("status", ("OpenRGB bekleniyor…", "wait")))
+
+            # --- komutlar ---
+            while True:
+                try:
+                    cmd = self.cmds.get_nowait()
+                except queue.Empty:
+                    break
+                if cmd[0] == "resize" and client is not None and cmd[1] in zones:
+                    try:
+                        z = zones[cmd[1]][1]
+                        if len(z.leds) != cmd[2]:
+                            z.resize(cmd[2])
+                            time.sleep(0.3)
+                            client.update()
+                            rescan()
+                    except Exception as e:
+                        self.uiq.put(("error", f"LED sayısı değiştirilemedi:\n{e}"))
+
+            if client is not None and now >= next_scan:
+                next_scan = now + RESCAN_EVERY
+                try:
+                    client.update()
+                    rescan()
+                except Exception:
+                    drop("Bağlantı koptu, yeniden bağlanıyor…")
+            if any(ln.error for ln in lanes.values()):
+                drop("Bağlantı koptu, yeniden bağlanıyor…")
+
+            # --- ayarların kopyası ---
+            with self.lock:
+                cls = self.effect_cls
+                p = SimpleNamespace(**vars(self.params))
+                bright = self.brightness if self.power else 0.0
+                sel, fans = set(self.sel), set(self.fans)
+                orders = dict(self.color_order)
+                test = dict(self.test) if self.test else None
+                react_kb, react_ms = self.react_kb, self.react_ms
+                flow, direction, lver = self.flow, self.direction, self.layout_ver
+                zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
+                layout = {k: dict(v) for k, v in self.layout.items()}
+                intensity = self.intensity
+                react_cols = list(self.react_colors)
+                lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
+
+            if getattr(cls, "needs_audio", False):
+                AUDIO.start()
+            else:
+                AUDIO.stop()
+
+            key = (sig, client is not None, frozenset(sel), frozenset(fans), lver, flow, direction,
+                   tuple(sorted(orders.items())), json.dumps(zone_cfg, sort_keys=True),
+                   test["zid"] if test else None, len(layout))
+            if key != tkey:
+                targets = self._build_targets(client, zones, info, sel, fans, orders, test, flow, direction,
+                                              layout, zone_cfg)
+                tkey = key
+                with self.lock:
+                    self.scene_ui = [{"id": tg["id"], "label": tg["label"], "box4": tg["box4"], "pos": tg["pos"],
+                                      "circles": tg["circles"]} for tg in targets]
+                trails = {k: v for k, v in trails.items() if any(tg["id"] == k for tg in targets)}
+
+            # --- klavye / fare tepkileri ---
+            if react_kb != "Kapalı" or react_ms != "Kapalı":
+                INPUT.start()
+            for kind, data in (INPUT.drain() if INPUT.started else []):
+                mode = react_kb if kind == "key" else react_ms
+                if mode == "Mod değiştir" and now - last_switch > 0.4:
+                    last_switch = now
+                    self.uiq.put(("next_mode", None))
+                elif mode == "Renk değiştir" and now - last_switch > 0.08 and react_cols:
+                    # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
+                    last_switch = now
+                    with self.lock:
+                        self.react_idx += 1
+                        k = max(1, len(self.params.colors))
+                        on = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(k)]
+                        self.params.colors, self.params.c1 = on, on[0]
+                        self.params.c2 = on[1] if len(on) > 1 else on[0]
+                        p = SimpleNamespace(**vars(self.params))
+                elif mode == KB_KEY and kind == "key":
+                    for tg in targets:
+                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
+                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
+                            if idx is not None:
+                                spot_fx.append((now, tg["id"], idx))
+                                break
+                elif mode in (MS_ALL, MS_KEY) and kind == "click":
+                    mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
+                    if mode == MS_ALL:
+                        spot_fx.extend((now, tg["id"], None) for tg in mice)
+                    else:
+                        hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)]
+                                    if i is not None), None)
+                        if hit:
+                            spot_fx.append((now, hit[0]["id"], hit[1]))
+                        elif mice:        # LED adları düğmeyi söylemiyorsa: tek LED'li bölgeyi / ilk bölgeyi yak
+                            small = min(mice, key=lambda tg: tg["n"])
+                            spot_fx.append((now, small["id"], None))
+                elif mode == KB_WAVE and kind == "key":
+                    origin = None
+                    for tg in targets:
+                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
+                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
+                            if idx is not None:
+                                origin = tg["pos"][idx]
+                                break
+                            x, y, w, h = tg["box4"]
+                            origin = origin or (x + w / 2, y + h / 2)
+                    if origin:
+                        key_fx.append((now, origin))
+            spot_fx[:] = [f for f in spot_fx if now - f[0] < SPOT_TIME][-48:]
+            key_fx[:] = [f for f in key_fx if now - f[0] < 1.2][-24:]
+            click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
+            fx = key_fx + click_fx
+
+            # --- kareyi hesapla ---
+            vframe = None
+            if flow == "Birleşik":
+                try:
+                    vframe = self._instance("_sahne", cls, VIRTUAL).frame(t, dt, p)
+                except Exception:
+                    vframe = [BLACK] * VIRTUAL
+            gframes = {}
+            if flow != "Birleşik":
+                for gid in {tg.get("gid") for tg in targets if tg.get("gid")}:
+                    try:
+                        gframes[gid] = self._instance("_grup:" + gid, cls, VIRTUAL).frame(t, dt, p)
+                    except Exception:
+                        gframes[gid] = [BLACK] * VIRTUAL
+            with self.lock:
+                probe = self.led_probe
+            with self.lock:
+                ri = self.react_idx
+            ripple_col = tuple(react_cols[ri % len(react_cols)]) if react_cols else mix(p.c2, WHITE, 0.3)
+            # Caps / Num / Scroll Lock durumu (sadece açıldıysa, 5 kez/sn)
+            if any(lock_cfg.values()) and now >= next_lock:
+                next_lock = now + 0.2
+                locks = read_lock_keys()
+            # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
+            tau = intensity_tau(intensity * 100)
+            a_dn = 1.0 - math.exp(-dt / tau) if tau > 1e-3 else 1.0
+            a_up = 1.0 - math.exp(-dt / (tau * 0.35)) if tau > 1e-3 else 1.0
+            preview = {}
+            for tg in targets:
+                n = tg["n"]
+                if tg["test"]:
+                    k = max(0, min(n, int(test["leds"])))
+                    cols = [(255, 0, 0)] * k + [BLACK] * (n - k)
+                else:
+                    try:
+                        raw = self._render(tg, cls, t, dt, p, flow, vframe, gframes)
+                    except Exception:
+                        raw = [BLACK] * n
+                    b = bright * tg["mul"]
+                    cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
+                    if a_dn < 1.0:
+                        prev = trails.get(tg["id"])
+                        if prev is None or len(prev) != n:
+                            prev = cols
+                        else:
+                            prev = [tuple(o + (c - o) * (a_up if c > o else a_dn) for o, c in zip(pc, nc))
+                                    for pc, nc in zip(prev, cols)]
+                        trails[tg["id"]] = prev
+                        cols = prev
+                    if bright > 0 and fx:
+                        cols = ripple_overlay(cols, tg["pos"], fx, now, ripple_col)
+                    if bright > 0 and spot_fx:
+                        for t0, tid, idx in spot_fx:
+                            if tid != tg["id"]:
+                                continue
+                            k = max(0.0, 1 - (now - t0) / SPOT_TIME) ** 1.5
+                            cols = list(cols)
+                            for j in (range(n) if idx is None else (idx,)):
+                                if j < n:
+                                    cols[j] = mix(cols[j], ripple_col, k)
+                    if bright > 0 and tg["dtype"] in ("KEYBOARD", "KEYPAD") and locks:
+                        cols = list(cols)
+                        for name, on in locks.items():
+                            idx = tg["keys"].get(name + " lock")
+                            if on and lock_cfg.get(name) and idx is not None and idx < n:
+                                cols[idx] = lock_col
+                    if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
+                        cols = [(18, 18, 18)] * n
+                        if 0 <= probe[1] < n:
+                            cols[probe[1]] = (255, 255, 255)
+                    cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]
+                preview[tg["id"]] = cols
+                if tg["zone"] is not None and client is not None:
+                    di = tg["dev_index"]
+                    if di not in dev_bufs:
+                        dev_bufs[di] = [rgb_of(c) for c in (getattr(tg["dev"], "colors", None) or [])] or \
+                            [BLACK] * len(getattr(tg["dev"], "leds", []) or [0] * (tg["z_start"] + n))
+                    buf = dev_bufs[di]
+                    np_ = tg["n_phys"]
+                    if len(buf) < tg["z_start"] + np_:
+                        buf.extend([BLACK] * (tg["z_start"] + np_ - len(buf)))
+                    phys = cols if tg["pmap"] is None else [cols[k] for k in tg["pmap"]]
+                    order = tg["order"]
+                    buf[tg["z_start"]:tg["z_start"] + np_] = [reorder(c, order) for c in phys]
+            with self.lock:
+                self.preview = preview
+
+            # --- cihazlara gönder: her cihaz kendi kanalından, en son kare ---
+            if client is not None:
+                slow_devs = {tg["dev_index"] for tg in targets if tg["slow"]}
+                for tg in targets:
+                    di = tg["dev_index"]
+                    if tg["dev"] is not None and di not in moded:
+                        try:
+                            tg["dev"].set_custom_mode()
+                        except Exception:
+                            try:
+                                tg["dev"].set_mode("direct")
+                            except Exception:
+                                pass
+                        moded.add(di)
+                # öncelik: başka bir ışık programı açıkken cihazları sık sık yeniden bizim moda alır ve
+                # değişmeyen kareyi de 10 kez/sn tekrar yazar -> diğer programın yazdığı renk hemen ezilir
+                fight = bool(self.conflicts) and self.s.get("priority_mode", True)
+                if fight and now >= next_reassert:
+                    next_reassert = now + 3.0
+                    moded.clear()
+                repush = 0.1 if fight else 2.0
+                for di, buf in dev_bufs.items():
+                    tb = tuple(buf)
+                    if tb == pushed.get(di) and now - push_time.get(di, 0.0) < repush:
+                        continue
+                    ln = lanes.get(di)
+                    if ln is None:
+                        ln = Lane(host, port, di, 0.05 if di in slow_devs else 0.0)
+                        ln.start()
+                        lanes[di] = ln
+                    ln.push(list(buf))
+                    pushed[di], push_time[di] = tb, now
+
+            # --- bekle: kare süresi dolana kadar ya da bir değişiklik/vuruş olana kadar ---
+            remaining = 1.0 / FPS - (time.perf_counter() - now)
+            if remaining > 0:
+                self.wake.wait(remaining)
+            self.wake.clear()
+
+        AUDIO.stop()
+        stop_lanes()
+        if client is not None:
+            try:
+                client.disconnect()
+            except Exception:
+                pass
+
+    # ================= Ekran yenileme =================
+    def _tick(self):
+        self.ui_beat = time.time()            # arayüz yaşıyor (tek kopya kilidi bunu kontrol eder)
+        while True:
+            try:
+                kind, data = self.uiq.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "status":
+                self._set_status(*data)
+            elif kind == "devices":
+                self._on_devices(data)
+            elif kind == "error":
+                messagebox.showerror("RGB Studio", data)
+            elif kind == "next_mode":
+                self._next_mode()
+            elif kind == "colors":
+                self._render_palette()
+            elif kind == "tray":
+                self._tray_action(data)
+            elif kind == "openrgb_restart?":
+                self._ask_restart_openrgb()
+            elif kind == "openrgb_locate?":
+                self._locate_openrgb()
+            elif kind == "deps_done":
+                self._deps_done(*data)
+
+        self._tickn += 1
+        try:
+            visible = str(self.root.state()) not in ("withdrawn", "iconic")
+        except Exception:
+            visible = True
+        if visible:
+            if self.page in ("preview", "layout"):
+                with self.lock:
+                    scene, preview = list(self.scene_ui), dict(self.preview)
+                (self.preview_view if self.page == "preview" else self.layout_view).draw(scene, preview)
+            if self._tickn % 3 == 0:
+                with self.lock:
+                    first = next(iter(self.preview.values()), [])
+                k = len(self.strip_items)
+                for i, it in enumerate(self.strip_items):
+                    c = first[int(i * len(first) / k)] if first else mix(hex_to_rgb(ACC), hex_to_rgb(PINK), i / k)
+                    hx = to_hex(c)
+                    if self._strip_last.get(i) != hx:
+                        self.strip.itemconfigure(it, fill=hx)
+                        self._strip_last[i] = hx
+            if self.page == "fan" and self._tickn % 25 == 1:
+                self._update_fan_page()
+            if self.page == "server" and self._tickn % 12 == 1:
+                self._update_server_page()
+            if self._tickn % 10 == 0:
+                cls = self.effect_cls
+                self.react_hint.configure(text=INPUT.error or "")
+                if getattr(cls, "needs_audio", False):
+                    self.hint.configure(text=AUDIO.error or f"♪  Bilgisayarda çalan sesi dinliyor"
+                                        f"{' (' + AUDIO.backend + ')' if AUDIO.backend else ''}. Bir şarkı aç.",
+                                        fg=PINK if AUDIO.error else ACC_H)
+                else:
+                    self.hint.configure(text="")
+        if self.running:
+            self.root.after(40, self._tick)

@@ -1,0 +1,246 @@
+"""App'in Sistem sayfası: temalar ve tema düzenleyici, açılışta başlatma, tepsi, ikon, kısayol, paketler.
+
+Bağlı olduğu modüller: ayarlar, ikon, parcaciklar, sistem, tema
+"""
+
+import os
+
+try:
+    import tkinter as tk
+    from tkinter import ttk, colorchooser, messagebox, filedialog
+except ImportError:  # sadece efekt testleri için
+    tk = None
+
+from .ayarlar import save_settings, to_hex, tr_key
+from .tema import (_mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, hex_to_rgb, LINE, MUTED,
+    PINK, THEME_KEYS, TXT)
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, pick_color, purple_check, ScrollFrame
+from .sistem import autostart_enabled, missing_packages, set_autostart
+from .ikon import apply_window_icon, create_shortcut, icon_for_shortcut, load_icon_image
+
+
+class SistemSayfasi:
+    # ================= Sistem sayfası =================
+    def _build_system_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        sf = ScrollFrame(pg)
+        sf.grid(row=0, column=0, sticky="nsew")
+        self.sys_inner = sf.inner
+        self.sys_inner.columnconfigure(0, weight=1)
+
+    def _render_system(self):
+        inner = self.sys_inner
+        for w in inner.winfo_children():
+            w.destroy()
+
+        c, ci = make_card(inner, "Tema")
+        c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        tabs = FlowFrame(ci)
+        tabs.pack(fill="x", pady=(0, 10))
+        tab = getattr(self, "theme_tab", "builtin")
+        for key, text in (("builtin", "Hazır temalar"), ("mine", f"Temalarım ({len(self.user_themes)})")):
+            flat_button(tabs, text, lambda k=key: self._set_theme_tab(k), bg=ACC if tab == key else CARD2,
+                        hover=LINE, fg="#ffffff" if tab == key else TXT, padx=14, pady=6)
+        flat_button(tabs, "＋  Yeni tema oluştur", lambda: self._theme_editor(None), bg=CARD2, hover=LINE, fg=TXT,
+                    padx=14, pady=6)
+        grid = FlowFrame(ci, gap=10)
+        grid.pack(fill="x")
+        items = [(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] if tab == "builtin" else \
+            [(t["name"], t["colors"], True) for t in sorted(self.user_themes, key=lambda t: tr_key(t["name"]))]
+        if not items:
+            tk.Label(grid, text="Henüz kendi temanı oluşturmadın. '＋ Yeni tema oluştur' ile başla.", bg=CARD, fg=MUTED,
+                     font=FONT)
+        current = self.s.get("theme", "Mor")
+        for name, cols, mine in items:
+            self._theme_tile(grid, name, cols, mine, name == current)
+        grid.schedule()
+        tabs.schedule()
+
+        c, ci = make_card(inner, "Başlangıç")
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        auto_var = tk.BooleanVar(value=autostart_enabled())
+
+        def toggle_auto():
+            ok, msg = set_autostart(auto_var.get())
+            if not ok:
+                messagebox.showerror("RGB Studio", f"Ayarlanamadı:\n{msg}")
+            auto_var.set(autostart_enabled())
+
+        purple_check(ci, auto_var, toggle_auto, "Windows açılınca otomatik başlat (yönetici olarak, onay sormadan)").pack(anchor="w")
+        tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
+        purple_check(ci, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
+                     "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
+        if self.tray is None:
+            tk.Label(ci, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
+                     font=FONT).pack(anchor="w", pady=(4, 0))
+
+        c, ci = make_card(inner, "İkon ve kısayol")
+        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
+        lbl = tk.Label(ci, text=("Özel ikon: " + self.s["icon"]) if self.s.get("icon") else "Yerleşik RGB Studio ikonu",
+                       bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x")
+        auto_wrap(lbl, ci)
+        fr = FlowFrame(ci)
+        fr.pack(fill="x", pady=(8, 0))
+        flat_button(fr, "İkonu değiştir", self._change_icon, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "Varsayılan ikon", lambda: self._set_icon(""), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+
+        c, ci = make_card(inner, "Paketler")
+        c.grid(row=3, column=0, sticky="ew")
+        missing = missing_packages()
+        if missing:
+            lbl = tk.Label(ci, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, anchor="w",
+                           justify="left")
+            lbl.pack(fill="x")
+            auto_wrap(lbl, ci)
+            flat_button(ci, "Eksik paketleri kur", lambda: self._install_deps(missing), padx=12, pady=5).pack(anchor="w", pady=(8, 0))
+        else:
+            tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
+
+    def _set_theme_tab(self, key):
+        self.theme_tab = key
+        self._render_system()
+
+    def _theme_tile(self, parent, name, cols, mine, current):
+        tile = tk.Frame(parent, bg=cols["card"], padx=12, pady=10, highlightthickness=2,
+                        highlightbackground=cols["accent"] if current else cols["line"])
+        tk.Label(tile, text=name, bg=cols["card"], fg=cols["text"], font=FONT_B, anchor="w").pack(fill="x")
+        sw = tk.Frame(tile, bg=cols["card"])
+        sw.pack(fill="x", pady=8)
+        for k, _ in THEME_KEYS:
+            tk.Label(sw, text="", bg=cols[k], width=3, height=1, bd=0, highlightthickness=1,
+                     highlightbackground=cols["line"]).pack(side="left", padx=1)
+        bf = tk.Frame(tile, bg=cols["card"])
+        bf.pack(fill="x")
+        if current:
+            tk.Label(bf, text="✓ Kullanılıyor", bg=cols["card"], fg=cols["accent"], font=FONT_S).pack(side="left")
+        else:
+            flat_button(bf, "Uygula", lambda n=name: self._apply_theme_name(n), bg=cols["accent"],
+                        hover=cols["accent"], padx=10, pady=3).pack(side="left")
+        if mine:
+            flat_button(bf, "✎", lambda n=name: self._theme_editor(n), bg=cols["surface"], hover=cols["line"],
+                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+            flat_button(bf, "🗑", lambda n=name: self._delete_theme(n), bg=cols["surface"], hover=cols["line"],
+                        fg=cols["text"], padx=8, pady=3).pack(side="left", padx=(6, 0))
+        return tile
+
+    def _theme_editor(self, name):
+        """6 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
+        old = next((t for t in self.user_themes if t["name"] == name), None)
+        cols = dict(old["colors"] if old else self._theme_colors(self.s.get("theme", "Mor")))
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Tema oluştur" if not old else "Temayı düzenle")
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text="Temanın adı", bg=CARD, fg=TXT, font=FONT, anchor="w").pack(fill="x")
+        nvar = tk.StringVar(value=name or f"Temam {len(self.user_themes) + 1}")
+        tk.Entry(win, textvariable=nvar, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
+                 width=32).pack(fill="x", pady=(4, 12), ipady=5)
+        body = tk.Frame(win, bg=CARD)
+        body.pack(fill="x")
+        rows = tk.Frame(body, bg=CARD)
+        rows.grid(row=0, column=0, sticky="n")
+        prev = tk.Frame(body, bg=CARD)
+        prev.grid(row=0, column=1, sticky="n", padx=(20, 0))
+        btns = {}
+
+        def draw_preview():
+            for w in prev.winfo_children():
+                w.destroy()
+            outer = tk.Frame(prev, bg=cols["bg"], padx=12, pady=12)
+            outer.pack()
+            tk.Label(outer, text="Önizleme", bg=cols["bg"], fg=cols["text"], font=FONT_B).pack(anchor="w")
+            card_ = tk.Frame(outer, bg=cols["card"], padx=12, pady=10, highlightthickness=1,
+                             highlightbackground=cols["line"])
+            card_.pack(fill="x", pady=(8, 0))
+            tk.Label(card_, text="KART BAŞLIĞI", bg=cols["card"], fg=_mixhex(cols["text"], cols["card"], 0.42),
+                     font=FONT_S).pack(anchor="w")
+            tk.Label(card_, text="Örnek yazı", bg=cols["card"], fg=cols["text"], font=FONT).pack(anchor="w", pady=4)
+            row_ = tk.Frame(card_, bg=cols["surface"], padx=8, pady=6)
+            row_.pack(fill="x")
+            tk.Label(row_, text="Cihaz satırı", bg=cols["surface"], fg=cols["text"], font=FONT).pack(side="left")
+            tk.Label(row_, text=" Düğme ", bg=cols["accent"], fg="#ffffff", font=FONT_S).pack(side="right")
+
+        def pick(k):
+            res = pick_color(self.root, hex_to_rgb(cols[k]), dict(THEME_KEYS)[k])
+            if res:
+                cols[k] = to_hex(res)
+                btns[k].configure(bg=cols[k], activebackground=cols[k])
+                draw_preview()
+
+        for i, (k, label) in enumerate(THEME_KEYS):
+            tk.Label(rows, text=label, bg=CARD, fg=TXT, font=FONT, width=10, anchor="w").grid(row=i, column=0, pady=4)
+            btns[k] = tk.Button(rows, text="", bg=cols[k], activebackground=cols[k], width=8, relief="flat", bd=0,
+                                cursor="hand2", command=lambda k=k: pick(k))
+            btns[k].grid(row=i, column=1, pady=4, ipady=4)
+        draw_preview()
+
+        def save(apply_now):
+            nm = str(nvar.get() or "").strip()
+            if not nm:
+                return
+            if nm in BUILTIN_THEMES or any(t["name"] == nm and t is not old for t in self.user_themes):
+                messagebox.showerror("RGB Studio", "Bu adla bir tema zaten var, başka bir ad seç.")
+                return
+            self._save_user_theme(name, nm, cols)
+            win.destroy()
+            if apply_now:
+                self._apply_theme_name(nm)
+            else:
+                self._render_system()
+
+        bf = tk.Frame(win, bg=CARD)
+        bf.pack(fill="x", pady=(16, 0))
+        flat_button(bf, "Kaydet ve uygula", lambda: save(True)).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: save(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
+        win.grab_set()
+
+    def _save_user_theme(self, old_name, name, cols):
+        t = next((t for t in self.user_themes if t["name"] == old_name), None)
+        if t:
+            t.update({"name": name, "colors": dict(cols)})
+            if self.s.get("theme") == old_name:
+                self.s["theme"] = name
+        else:
+            self.user_themes.append({"name": name, "colors": dict(cols)})
+        self.s["user_themes"] = self.user_themes
+        self.theme_tab = "mine"
+
+    def _delete_theme(self, name):
+        if not messagebox.askyesno("RGB Studio", f"'{name}' teması silinsin mi?"):
+            return
+        self._remove_user_theme(name)
+
+    def _remove_user_theme(self, name):
+        self.user_themes = [t for t in self.user_themes if t["name"] != name]
+        self.s["user_themes"] = self.user_themes
+        if self.s.get("theme") == name:
+            self._apply_theme_name("Mor")
+        else:
+            self._render_system()
+
+    def _change_icon(self):
+        path = filedialog.askopenfilename(title="İkon seç", filetypes=[("Resim / ikon", "*.png *.ico"), ("Hepsi", "*.*")])
+        if path:
+            self._set_icon(os.path.normpath(path))
+
+    def _set_icon(self, path):
+        self.s["icon"] = path
+        save_settings(self.s)
+        apply_window_icon(self.root, path)
+        if self.tray is not None:
+            try:
+                self.tray.icon = load_icon_image(path)
+            except Exception:
+                pass
+        self._render_system()
+
+    def _make_shortcut(self):
+        ok, msg = create_shortcut(icon_for_shortcut(self.s.get("icon", "")))
+        if ok:
+            messagebox.showinfo("RGB Studio", "Masaüstüne 'RGB Studio' kısayolu oluşturuldu.")
+        else:
+            messagebox.showerror("RGB Studio", f"Kısayol oluşturulamadı:\n{msg}")

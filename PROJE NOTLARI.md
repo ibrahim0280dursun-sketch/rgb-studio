@@ -20,7 +20,8 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   (v11.11'deki "Ardışık" seçeneği bunun için).
 
 ## Klasör yapısı
-- `program/` – dağıtılan dosyalar: `rgb_studio.py` (tek dosya, ~7.300 satır),
+- `program/` – dağıtılan dosyalar: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 25 küçük
+  dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
@@ -32,12 +33,13 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 ## Çalışma kuralları (bu projede anlaştıklarımız)
 - Arayüz ve bütün mesajlar **Türkçe**. Seçilebilir listeler Türkçe alfabeye göre sıralı (`tr_key`).
 - Her sürümde `APP_VERSION` artar (tek kopya kilidi eski sürümü bununla değiştirir).
-- Her sürümde: testler → `program/` güncelle → `dagitim/` içine zip → CHANGELOG'a satır.
+- Her sürümde: testler → `program/` güncelle → `dagitim/` içine zip (`studio/` klasörü de zip'e girmeli,
+  `__pycache__` girmemeli) → CHANGELOG'a satır.
 - Zip'e kişisel dosyalar girmez: `rgb_studio_ayarlar.json`, `loglar/`, `runtime/`.
 - Hatalar `loglar/hata_TARİH_SAAT.log`, ani kapanma `loglar/cokme_TARİH_SAAT.log`.
 - Kod değişince **önce test**: `python testler/testleri_calistir.py`.
 
-## Mimari özeti (rgb_studio.py içinde)
+## Mimari özeti (`program/studio/` içinde; dosya haritası `CLAUDE.md`'de)
 - Efektler: `Effect` sınıfları (`frame(t, dt, p)`), şarkı modları `MusicEffect` (`self.audio(p)`
   ile odak Tümü/Bas/Tiz, duyarlılık, hassasiyet).
 - Motor (`_engine`): 50 FPS, `threading.Event` ile uyanır. Her cihaz için ayrı `Lane`
@@ -59,6 +61,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 - Sahte Tk her şeyi yakalamaz (gerçek geometri yok). Gerçek pencerede deneme şart.
 
 ## Açık işler / fikirler
-- `rgb_studio.py`'yi modüllere bölmek (motor, arayüz, fan, efektler, sistem).
+- ~~`rgb_studio.py`'yi modüllere bölmek~~ (2026-12-06 yapıldı: `program/studio/`). Sırada: parça parça
+  performans ve kod iyileştirmeleri.
 - Kuzenin ekran kartı için OpenRGB'ye "New Device" talebi (kart kimliği lazım).
 - v11.10 grup çökmesi: v11.10'dan sonra tekrar çökerse `loglar/cokme_*.log` incelenecek.

@@ -93,13 +93,17 @@ def tgt(sub): return [t for t in app.scene_ui if sub in t["id"]][0]
 def wait_for(cond, sec=2.0):
     t0=time.time()
     while time.time()-t0<sec:
-        if cond(): return True
+        try:
+            if cond(): return True
+        except (IndexError, KeyError):    # motor sahneyi henüz kurmadı
+            pass
         time.sleep(0.02)
     return False
 ok=[]
 zid=lambda name: [z for z in app.zone_info if z["zone"]==name][0]["zid"]
 ram=[z["zid"] for z in app.zone_info if z["zone"]=="DRAM"][0]; gpu=zid("GPU"); kb=zid("Keyboard"); c2=zid("LED_C2")
 app._show_page("layout"); run_after(2)
+assert wait_for(lambda: tgt(ram) and tgt(kb), 5), "motor sahneyi kurmadı"   # yeni seçilen cihazlar sahnede
 sv=app.layout_view; sv.invalidate(); sv.draw(app.scene_ui, app.preview)
 s_,ox,oy=sv.geo
 def center_of(z):

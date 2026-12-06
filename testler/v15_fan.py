@@ -94,7 +94,10 @@ def tgt(sub): return [t for t in app.scene_ui if sub in t["id"]][0]
 def wait_for(cond, sec=2.0):
     t0=time.time()
     while time.time()-t0<sec:
-        if cond(): return True
+        try:
+            if cond(): return True
+        except (IndexError, KeyError):    # motor sahneyi henüz kurmadı
+            pass
         time.sleep(0.02)
     return False
 ok=[]

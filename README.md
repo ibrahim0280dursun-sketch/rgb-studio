@@ -8,7 +8,7 @@ fan hızlarını da ayarlayan Windows programı (Python + Tkinter, ışıklar Op
 Ayrıntılar: `program/KURULUM REHBERİ.txt`.
 
 ## Geliştirenler
-- Kod: `program/rgb_studio.py`
+- Kod: `program/rgb_studio.py` (giriş noktası) ve `program/studio/` (konu konu modüller, harita: `CLAUDE.md`)
 - Testler: `python testler/testleri_calistir.py` (gerçek ekran / OpenRGB gerekmez)
 - Proje notları, donanım, kurallar, öğrenilen dersler: `PROJE NOTLARI.md`
 - Sürüm geçmişi: `CHANGELOG.md`, eski sürümler: `surumler/`

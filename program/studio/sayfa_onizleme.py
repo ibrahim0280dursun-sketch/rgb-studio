@@ -1,0 +1,402 @@
+"""App'in Önizleme sayfası ve mod yönetimi (mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>',
+favoriler, kendi modların, mod düzenleyici).
+
+Bağlı olduğu modüller: ayarlar, efektler, parcaciklar, sahne, sarki_modlari, ses, tema
+"""
+
+import time
+
+try:
+    import tkinter as tk
+    from tkinter import ttk, colorchooser, messagebox, filedialog
+except ImportError:  # sadece efekt testleri için
+    tk = None
+
+from .efektler import EFFECTS
+from .ses import FOCUS, THR_STEPS
+from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
+from .ayarlar import tr_key
+from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, LINE, MUTED, PINK, TXT
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor
+from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
+
+
+class OnizlemeSayfasi:
+    # ================= Önizleme sayfası =================
+    def _build_preview_page(self, pg):
+        pg.columnconfigure(1, weight=1)
+        pg.rowconfigure(0, weight=1)
+        mc, mi = make_card(pg, "Modlar")
+        mc.grid(row=0, column=0, sticky="ns")
+        mi.rowconfigure(0, weight=1)
+        self.listbox = tk.Listbox(mi, width=28, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
+                                  selectbackground=ACC, selectforeground="#ffffff", activestyle="none",
+                                  exportselection=False)
+        sb = ttk.Scrollbar(mi, orient="vertical", command=self.listbox.yview)
+        self.listbox.configure(yscrollcommand=sb.set)
+        self.listbox.grid(row=0, column=0, sticky="ns")
+        sb.grid(row=0, column=1, sticky="ns")
+        self.listbox.bind("<<ListboxSelect>>", lambda e: self._on_effect())
+        tools = FlowFrame(mi)
+        tools.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
+        self.fav_btn = flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        self.edit_btn = flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        self.del_btn = flat_button(tools, "🗑  Sil", self._delete_mode, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        self.list_map = []
+        self._sel_index = None
+        self._fill_mode_list()
+
+        pc, pi = make_card(pg, "Önizleme")
+        pc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
+        self.preview_view = SceneView(self, pi, editable=False)
+        self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
+        self.hint.pack(fill="x", pady=(8, 0))
+        auto_wrap(self.hint, pi)
+
+    # ---- mod anahtarları: "b:<hazır mod>" / "c:<kendi mod no>" ----
+    def _custom(self, key):
+        if key and key.startswith("c:"):
+            return next((m for m in self.custom_modes if m["id"] == key[2:]), None)
+        return None
+
+    @staticmethod
+    def _split_builtin(key):
+        """'b:Ad|Bas' -> ('Ad', 'Bas');  'b:Ad' -> ('Ad', '')"""
+        body = key[2:]
+        name, _, var = body.partition("|")
+        return name, var
+
+    def _mode_cls(self, key):
+        by_name = {e.name: e for e in ALL_EFFECTS}
+        if key and key.startswith("b:"):
+            name, var = self._split_builtin(key)
+            cls = by_name.get(name)
+            if var and (var not in FOCUS or not getattr(cls, "needs_audio", False)):
+                return None
+            return cls
+        m = self._custom(key)
+        return by_name.get(m["base"]) if m else None
+
+    def _mode_name(self, key):
+        m = self._custom(key)
+        if m:
+            return m["name"]
+        if not key:
+            return ""
+        name, var = self._split_builtin(key)
+        return f"{name} ({var.lower()})" if var else name
+
+    def _mode_audio(self, key):
+        """Şarkı modu ses ayarları: odak (Tümü/Bas/Tiz), duyarlılık, vuruş eşiği."""
+        m = self._custom(key)
+        if m:
+            return {"focus": m.get("focus", "Tümü") if m.get("focus") in FOCUS else "Tümü",
+                    "sens": float(m.get("sens", 1.0)), "thr": float(m.get("thr", 1.5))}
+        var = self._split_builtin(key)[1] if key and key.startswith("b:") else ""
+        return {"focus": var or "Tümü", "sens": 1.0, "thr": 1.5}
+
+    def _mode_sections(self):
+        fav = [k for k in self.favorites if self._mode_cls(k) is not None]
+        light = ["b:" + e.name for e in sorted(EFFECTS, key=lambda e: tr_key(e.name))]
+        mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"]))]
+        music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
+                 for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
+        secs = []
+        if fav:
+            secs.append(("★  FAVORİLER", fav))
+        secs.append(("IŞIK MODLARI", light))
+        if mine:
+            secs.append(("✦  MODLARIM", mine))
+        secs.append(("♪  ŞARKI MODLARI", music))
+        return secs
+
+    def _fill_mode_list(self):
+        """Listeyi yeniden doldurur; kaydırma konumu ve tıklanan satır yerinde kalır."""
+        lb = self.listbox
+        try:
+            top = lb.yview()[0]
+        except Exception:
+            top = 0.0
+        clicked = self._sel_index
+        lb.delete(0, "end")
+        self.list_map = []
+        favs = set(self.favorites)
+        for title, keys in self._mode_sections():
+            if self.list_map:
+                lb.insert("end", "")
+                self.list_map.append(None)
+            lb.insert("end", title)
+            lb.itemconfigure("end", fg=MUTED, selectbackground=CARD, selectforeground=MUTED)
+            self.list_map.append(None)
+            for k in keys:
+                active = k == self.mode_key
+                text = ("  ▶  " if active else "      ") + self._mode_name(k) + ("   ★" if k in favs else "")
+                lb.insert("end", text)
+                if active:
+                    lb.itemconfigure("end", fg=ACC_H)
+                self.list_map.append(k)
+        if clicked is None or clicked >= len(self.list_map) or self.list_map[clicked] != self.mode_key:
+            clicked = self.list_map.index(self.mode_key) if self.mode_key in self.list_map else None
+            if clicked is not None and self._sel_index is None:
+                top = None                                  # ilk açılış: aktif mod görünsün
+        self._sel_index = clicked
+        lb.selection_clear(0, "end")
+        if clicked is not None:
+            lb.selection_set(clicked)
+        if top is None and clicked is not None:
+            lb.see(clicked)
+        elif top is not None:
+            lb.yview_moveto(top)
+        self._update_mode_ui()
+
+    def _update_mode_ui(self):
+        cls = self._mode_cls(self.mode_key)
+        mine = self._custom(self.mode_key) is not None
+        icon = "♪" if getattr(cls, "needs_audio", False) else ("✦" if mine else "●")
+        extra = f"   (temel: {cls.name})" if mine and cls else ""
+        self.mode_badge.configure(text=f"{icon}  Aktif mod:  {self._mode_name(self.mode_key)}{extra}")
+        fav = self.mode_key in self.favorites
+        self.fav_btn.configure(text="★  Favoriden çıkar" if fav else "☆  Favori")
+        for b in (self.edit_btn, self.del_btn):
+            b.base_bg = CARD2 if mine else CARD
+            b.configure(bg=b.base_bg, fg=TXT if mine else MUTED)
+        self.fav_btn.master.schedule()
+
+    def _on_effect(self):
+        sel = self.listbox.curselection()
+        if not sel or self.list_map[sel[0]] is None:
+            self.listbox.selection_clear(0, "end")
+            if self._sel_index is not None:
+                self.listbox.selection_set(self._sel_index)
+            return
+        self._sel_index = sel[0]
+        self._apply_mode(self.list_map[sel[0]])
+
+    def _apply_mode(self, key):
+        cls = self._mode_cls(key)
+        if cls is None:
+            return
+        self.mode_key = key
+        self.s["mode"] = key
+        self.s["effect"] = cls.name
+        m = self._custom(key)
+        if m:                                   # kendi modun: kendi renkleri, hızı, parlaklığı ve yoğunluğu
+            self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
+            self._sync_palette()
+            self._render_palette()
+            self.speed_var.set(pct_from_speed(m.get("speed", 1.0)))
+            self.intensity_var.set(int(m.get("intensity", 100)))
+            if "brightness" in m:
+                self.bright_var.set(int(m["brightness"]))
+            self._on_sliders()
+        au = self._mode_audio(key)
+        with self.lock:
+            self.effect_cls = cls
+            self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
+            self.instances = {}
+        self._fill_mode_list()
+        self.wake.set()
+
+    def _next_mode(self):
+        cur = self._mode_cls(self.mode_key)
+        group = getattr(cur, "needs_audio", False)
+        order = [k for _, keys in self._mode_sections()[1 if self.favorites else 0:] for k in keys]
+        keys = [k for k in order if getattr(self._mode_cls(k), "needs_audio", False) == group]
+        if not keys:
+            return
+        nxt = keys[(keys.index(self.mode_key) + 1) % len(keys)] if self.mode_key in keys else keys[0]
+        self._sel_index = None
+        self._apply_mode(nxt)
+
+    def _toggle_favorite(self):
+        if self.mode_key in self.favorites:
+            self.favorites.remove(self.mode_key)
+        else:
+            self.favorites.append(self.mode_key)
+        self.s["favorites"] = list(self.favorites)
+        self._sel_index = None
+        self._fill_mode_list()
+
+    def _current_settings(self):
+        return {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
+                "speed": round(self.params.speed, 3), "intensity": int(round(self.intensity * 100)),
+                "brightness": int(round(self.brightness * 100))}
+
+    def _unique_mode_name(self, name, skip_id=None):
+        names = {m["name"] for m in self.custom_modes if m["id"] != skip_id} | {e.name for e in ALL_EFFECTS}
+        base, k = name, 2
+        while name in names:
+            name, k = f"{base} {k}", k + 1
+        return name
+
+    def _save_as_new_mode(self):
+        """Seçili moddan yola çıkan yeni mod: kendi düzenleyicisinde renk, hız, parlaklık, yoğunluk (ve şarkı
+        modunda bas/tiz, duyarlılık, hassasiyet) ayarlanıp kaydedilir."""
+        cls = self._mode_cls(self.mode_key)
+        if cls is None:
+            return
+        data = self._current_settings()
+        data.update(self._mode_audio(self.mode_key))
+        self._mode_editor(None, cls.name, f"{self._mode_name(self.mode_key)} (benim)", data)
+
+    def _edit_mode(self):
+        m = self._custom(self.mode_key)
+        if not m:
+            messagebox.showinfo("RGB Studio", "Hazır modlar değiştirilemez. Bu modu düzenlemek için önce "
+                                              "'Yeni mod olarak kaydet' ile kendi modunu oluştur.")
+            return
+        data = {k: m[k] for k in ("palette", "speed", "intensity", "brightness", "focus", "sens", "thr") if k in m}
+        data.setdefault("brightness", int(round(self.brightness * 100)))
+        self._mode_editor(m, m["base"], m["name"], data)
+
+    def _mode_editor(self, m, base, name, data):
+        """Modun KENDİ ayarları: Ayarlar sayfasındaki değerlerden bağımsızdır."""
+        cls = {e.name: e for e in ALL_EFFECTS}.get(base)
+        music = bool(getattr(cls, "needs_audio", False))
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Modu düzenle" if m else "Yeni mod")
+        win.transient(self.root)
+        win.minsize(520, 0)
+        tk.Label(win, text=("♪  " if music else "●  ") + f"Temel mod: {base}", bg=CARD, fg=MUTED, font=FONT,
+                 anchor="w").pack(fill="x")
+        tk.Label(win, text="Modun adı", bg=CARD, fg=TXT, font=FONT, anchor="w").pack(fill="x", pady=(10, 0))
+        nvar = tk.StringVar(value=name)
+        tk.Entry(win, textvariable=nvar, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT,
+                 width=40).pack(fill="x", pady=(4, 12), ipady=6)
+
+        tk.Label(win, text="RENK PALETİ  (⠿ ile sürükleyerek sırala)", bg=CARD, fg=MUTED, font=FONT_S,
+                 anchor="w").pack(fill="x", pady=(0, 6))
+        items = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in data.get("palette") or []] or \
+            [{"rgb": (139, 92, 246), "on": True}]
+        pe = PaletteEditor(win, win, items)
+        pe.pack(fill="x", pady=(0, 12))
+
+        grid = tk.Frame(win, bg=CARD)
+        grid.pack(fill="x")
+        grid.columnconfigure(1, weight=1)
+        info = tk.Label(win, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left", wraplength=480)
+        vars_ = {}
+
+        def row(r, key, label, val, lo, hi, fmt, text):
+            v = tk.IntVar(value=int(val))
+            vars_[key] = v
+            tk.Label(grid, text=label, bg=CARD, fg=MUTED, font=FONT, width=11, anchor="w").grid(row=r, column=0,
+                                                                                               sticky="w", pady=6)
+            lbl = tk.Label(grid, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=7, anchor="e")
+
+            def changed():
+                lbl.configure(text=fmt(v.get()))
+                info.configure(text=text)
+
+            sc = ModernScale(grid, v, lo, hi, changed, length=260)
+            sc.grid(row=r, column=1, sticky="ew", padx=10)
+            sc.bind("<Enter>", lambda e: info.configure(text=text), add="+")
+            lbl.grid(row=r, column=2, sticky="e")
+            lbl.configure(text=fmt(v.get()))
+            return sc
+
+        pct = lambda x: f"%{x}"
+        row(0, "speed", "Hız", pct_from_speed(data.get("speed", 1.0)), 1, 100, pct, SLIDER_INFO["speed"])
+        row(1, "brightness", "Parlaklık", data.get("brightness", 100), 0, 100, pct, SLIDER_INFO["bright"])
+        row(2, "intensity", "Yoğunluk", data.get("intensity", 100), 1, 100, pct, SLIDER_INFO["intensity"])
+        focus = {"v": data.get("focus", "Tümü") if data.get("focus") in FOCUS else "Tümü"}
+        if music:
+            row(3, "sens", "Duyarlılık", int(round(float(data.get("sens", 1.0)) * 100)), 25, 300, pct,
+                "Duyarlılık: sesin ışığa ne kadar güçlü yansıdığı. Sessiz çalan şarkıda artır, ışıklar hep tavanda "
+                "kalıyorsa azalt. %100 = normal.")
+            thr = float(data.get("thr", 1.5))
+            k = min(range(len(THR_STEPS)), key=lambda i: abs(THR_STEPS[i] - thr))
+            row(4, "thr", "Hassasiyet", len(THR_STEPS) - k, 1, len(THR_STEPS),
+                lambda x: f"{x}/{len(THR_STEPS)}",
+                "Hassasiyet: vuruşun ne kadar kolay yakalandığı. Yüksek değer küçük vuruşları da yakalar (daha çok "
+                "yanıp söner), düşük değer yalnızca belirgin vuruşlarda tepki verir.")
+            ff = tk.Frame(win, bg=CARD)
+            ff.pack(fill="x", pady=(10, 0))
+            tk.Label(ff, text="Tepki veren ses", bg=CARD, fg=MUTED, font=FONT, width=11, anchor="w").pack(side="left")
+            fbtns = {}
+
+            def set_focus(f):
+                focus["v"] = f
+                info.configure(text="Tümü: bütün ses.  Bas: davul ve bas (vuruşlar).  Tiz: zil, vokal ve "
+                                    "yüksek sesler.")
+                for k2, b in fbtns.items():
+                    b.base_bg = ACC if k2 == f else CARD2
+                    b.configure(bg=b.base_bg, fg="#ffffff" if k2 == f else TXT)
+
+            for f in FOCUS:
+                fbtns[f] = flat_button(ff, f, lambda f=f: set_focus(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+                fbtns[f].pack(side="left", padx=(8, 0))
+            set_focus(focus["v"])
+        info.pack(fill="x", pady=(10, 0))
+        info.configure(text="Bu ayarlar sadece bu moda aittir; Ayarlar sayfasındaki değerleri değiştirmez.")
+
+        def save():
+            nm = str(nvar.get() or "").strip()
+            if not nm:
+                return
+            out = {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in pe.items],
+                   "speed": round(speed_from_pct(vars_["speed"].get()), 3),
+                   "brightness": int(vars_["brightness"].get()), "intensity": int(vars_["intensity"].get())}
+            if music:
+                out.update({"focus": focus["v"], "sens": round(vars_["sens"].get() / 100, 2),
+                            "thr": THR_STEPS[len(THR_STEPS) - int(vars_["thr"].get())]})
+            win.destroy()
+            if m:
+                self._update_custom_mode(m["id"], nm, out)
+            else:
+                self._add_custom_mode(nm, base, out)
+
+        btns = tk.Frame(win, bg=CARD)
+        btns.pack(fill="x", pady=(16, 0))
+        flat_button(btns, "Kaydet", save).pack(side="right")
+        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        win.grab_set()
+        return win
+
+    def _add_custom_mode(self, name, base, data=None):
+        m = {"id": f"{int(time.time() * 1000):x}", "name": self._unique_mode_name(name), "base": base}
+        m.update(data if isinstance(data, dict) else self._current_settings())
+        self.custom_modes.append(m)
+        self.s["custom_modes"] = self.custom_modes
+        self._sel_index = None
+        self._apply_mode("c:" + m["id"])
+        return m
+
+    def _update_custom_mode(self, mid, name, data):
+        """data: modun yeni ayarları (dict), True = şu anki ayarlar, False/None = sadece ad."""
+        m = next((x for x in self.custom_modes if x["id"] == mid), None)
+        if not m:
+            return
+        if name:
+            m["name"] = self._unique_mode_name(name, skip_id=mid)
+        if isinstance(data, dict):
+            m.update(data)
+        elif data:
+            m.update(self._current_settings())
+        self.s["custom_modes"] = self.custom_modes
+        if self.mode_key == "c:" + mid and isinstance(data, dict):
+            self._apply_mode(self.mode_key)          # aktif mod düzenlendiyse hemen uygula
+        else:
+            self._fill_mode_list()
+
+    def _delete_mode(self):
+        m = self._custom(self.mode_key)
+        if not m:
+            messagebox.showinfo("RGB Studio", "Sadece kendi oluşturduğun modlar silinebilir.")
+            return
+        if not messagebox.askyesno("RGB Studio", f"'{m['name']}' modu silinsin mi?"):
+            return
+        self._remove_custom_mode(m["id"])
+
+    def _remove_custom_mode(self, mid):
+        m = next((x for x in self.custom_modes if x["id"] == mid), None)
+        if not m:
+            return
+        self.custom_modes.remove(m)
+        key = "c:" + mid
+        if key in self.favorites:
+            self.favorites.remove(key)
+        self.s["custom_modes"], self.s["favorites"] = self.custom_modes, list(self.favorites)
+        self._sel_index = None
+        self._apply_mode("b:" + m["base"] if self.mode_key == key else self.mode_key)
