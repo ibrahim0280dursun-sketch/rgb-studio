@@ -2337,8 +2337,33 @@ class FlowFrame(tk.Frame if tk else object):
 
 
 def auto_wrap(label, container, margin=20):
-    """Etiketin satır genişliğini kapsayıcısına göre ayarlar (taşan yazı alta kayar)."""
-    container.bind("<Configure>", lambda e: label.configure(wraplength=max(120, e.width - margin)), add="+")
+    """Etiketin satır genişliğini kapsayıcısına göre ayarlar (taşan yazı alta kayar).
+    Kapsayıcı başına TEK bağlantı kurulur; silinmiş etiketler listeden kendiliğinden çıkar. (Eskiden her yeniden
+    çizimde yeni bağlantı ekleniyor, silinmiş etiketlere ulaşmaya çalışıp binlerce hata yazıyordu.)"""
+    targets = getattr(container, "_wrap_targets", None)
+    if targets is None:
+        targets = container._wrap_targets = []
+
+        def on_conf(e, c=container):
+            alive = []
+            for lbl, m in c._wrap_targets:
+                try:
+                    if lbl.winfo_exists():
+                        lbl.configure(wraplength=max(120, e.width - m))
+                        alive.append((lbl, m))
+                except Exception:
+                    pass
+            c._wrap_targets[:] = alive
+
+        container.bind("<Configure>", on_conf, add="+")
+    targets[:] = [(lbl, m) for lbl, m in targets if lbl is not label]
+    targets.append((label, margin))
+    try:
+        w = container.winfo_width()
+        if w > 1:
+            label.configure(wraplength=max(120, w - margin))
+    except Exception:
+        pass
 
 
 def make_card(parent, title, bg=None):
@@ -2454,6 +2479,11 @@ class ColorPicker:
     def resize_to(self, w, h):
         """Pencere boyutu değişince renk alanı oranlı büyür / küçülür; HEX alanı sabit kalır."""
         self._resize_job = None
+        try:
+            if not self.win.winfo_exists():        # pencere bu arada kapandıysa
+                return
+        except Exception:
+            return
         bw, bh = self._base or (w, h)
         k = min(w / bw, h / bh)
         S = int(max(120, min(520, ColorPicker.SV * k)))
@@ -3270,7 +3300,7 @@ def set_autostart(on):
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-APP_VERSION = "11.6"
+APP_VERSION = "11.10"
 
 
 def claim_single_instance(on_show, wait=0.0, on_replace=None, alive=None):
@@ -3636,8 +3666,40 @@ def fan_layout(n, box, fan):
     return pos, seq, radial, circles
 
 
+def custom_positions(n, box):
+    """LED yerleşimi penceresinde elle yerleştirilen LED'ler (kutuya göre 0..1). Yoksa None."""
+    cp = box.get("custom_pos")
+    if not cp or len(cp) != n:
+        return None
+    x, y, w, h = box4(box)
+    return [(x + max(0.0, min(1.0, fx)) * w, y + max(0.0, min(1.0, fy)) * h) for fx, fy in cp]
+
+
+def mouse_template(n):
+    """Fare şablonu: 1 üstte, sağda sıra, 1 altta, solda sıra (saat yönünde, üstten başlar)."""
+    if n <= 0:
+        return []
+    if n < 4:
+        return [((i + 0.5) / n, 0.5) for i in range(n)]
+    side = (n - 2) // 2
+    right, left = side, n - 2 - side
+    out = [(0.5, 0.08)]
+    out += [(0.9, 0.25 + 0.5 * (i + 0.5) / right) for i in range(right)]
+    out += [(0.5, 0.92)]
+    out += [(0.1, 0.75 - 0.5 * (i + 0.5) / left) for i in range(left)]
+    return out
+
+
+def ring_template(n):
+    return [(0.5 + 0.4 * math.cos(-math.pi / 2 + 2 * math.pi * i / n),
+             0.5 + 0.4 * math.sin(-math.pi / 2 + 2 * math.pi * i / n)) for i in range(n)]
+
+
 def led_positions(n, mat, box):
     """Bölgedeki her LED'in yerleşim alanındaki konumu."""
+    custom = custom_positions(n, box)
+    if custom is not None:
+        return custom
     x, y, w, h = box4(box)
     rev = box.get("rev", False)
     if mat:
@@ -3861,7 +3923,9 @@ class SceneView:
     def draw(self, scene, preview):
         cv = self.canvas
         W, H = max(cv.winfo_width(), 200), max(cv.winfo_height(), 150)
-        key = (W, H, self.sel, getattr(self.app, "layout_center", None),
+        groups = tuple((g["id"], g["name"], tuple(g["members"])) for g in getattr(self.app, "layout_groups", []))
+        key = (W, H, frozenset(getattr(self.app, "layout_multi", ())) if self.editable else None, groups,
+               getattr(self.app, "layout_center", None),
                tuple((t["id"], t["label"], tuple(round(v, 1) for v in t["box4"]),
                       tuple(round(c, 1) for p in t["pos"][:2] + t["pos"][-1:] for c in p)) for t in scene))
         if key != self.key:
@@ -3892,7 +3956,7 @@ class SceneView:
             tag = f"t{idx}"
             self.tags[tag] = t["id"]
             X, Y = ox + x * s, oy + y * s
-            sel = t["id"] == self.sel
+            sel = self.editable and t["id"] in getattr(self.app, "layout_multi", ())
             cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
                                 fill=CARD if self.editable else "", tags=(tag,))
             cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=lab_font,
@@ -3909,8 +3973,45 @@ class SceneView:
                 X2, Y2 = ox + px * s, oy + py * s
                 dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
             self.dots[t["id"]] = dots
+            if self.editable:                 # seçim kutucuğu (sol üst) ve LED yerleşimi simgesi (sağ üst)
+                c0 = self._chk_rect(X, Y)
+                cv.create_rectangle(*c0, fill=ACC if sel else CARD2, outline=ACC_H if sel else LINE, tags=(tag,))
+                if sel:
+                    cv.create_text((c0[0] + c0[2]) / 2, (c0[1] + c0[3]) / 2, text="✓", fill="#ffffff",
+                                   font=("Segoe UI Semibold", 9), tags=(tag,))
+                if not t.get("circles"):
+                    g0 = self._gear_rect(X, Y, w * s)
+                    cv.create_rectangle(*g0, fill=CARD2, outline=LINE, tags=(tag,))
+                    cv.create_text((g0[0] + g0[2]) / 2, (g0[1] + g0[3]) / 2, text="⚙", fill=TXT,
+                                   font=("Segoe UI Symbol", 9), tags=(tag,))
         if self.editable:
+            self._draw_groups(s, ox, oy)
             self._draw_center(s, ox, oy)      # eksenler ve merkez cihazların ÖNÜNDE çizilir
+
+    CHK = 15
+
+    def _chk_rect(self, X, Y):
+        return (X + 4, Y + 4, X + 4 + self.CHK, Y + 4 + self.CHK)
+
+    def _gear_rect(self, X, Y, Wpx):
+        return (X + Wpx - 4 - self.CHK, Y + 4, X + Wpx - 4, Y + 4 + self.CHK)
+
+    def _draw_groups(self, s, ox, oy):
+        """Grupları kesik çizgili çerçeveyle gösterir."""
+        cv = self.canvas
+        by_id = {t["id"]: t for t in self.scene}
+        for g in getattr(self.app, "layout_groups", []):
+            boxes = [by_id[m]["box4"] for m in g["members"] if m in by_id]
+            if not boxes:
+                continue
+            x0 = min(b[0] for b in boxes) - 10
+            y0 = min(b[1] for b in boxes) - 10
+            x1 = max(b[0] + b[2] for b in boxes) + 10
+            y1 = max(b[1] + b[3] for b in boxes) + 10
+            cv.create_rectangle(ox + x0 * s, oy + y0 * s, ox + x1 * s, oy + y1 * s, outline=PINK, dash=(5, 4),
+                                width=1)
+            cv.create_text(ox + x0 * s + 4, oy + y1 * s + 3, text="▣ " + g["name"], anchor="nw", fill=PINK,
+                           font=FONT_S)
 
     def _draw_grid(self, s, ox, oy):
         """Grafik kâğıdı gibi arka plan: her 50 birimde ince, her 250 birimde belirgin çizgi; merkez işaretli."""
@@ -3951,9 +4052,38 @@ class SceneView:
             self.drag = [e.x, e.y, "center", 0.0, 0.0]
             return
         idx = self._hit(e.x, e.y)
-        self.sel = self.scene[idx]["id"] if idx is not None else None
-        self.drag = [e.x, e.y, idx, 0.0, 0.0] if idx is not None else None
-        self.app._layout_selected(self.sel)
+        ctrl = bool(getattr(e, "state", 0) & 0x0004)
+        multi = getattr(self.app, "layout_multi", set())
+        if idx is None:
+            self.drag = None
+            if not ctrl:
+                self.app._layout_select(set())
+            self.key = None
+            return
+        zid = self.scene[idx]["id"]
+        x, y, w, h = self.scene[idx]["box4"]
+        X, Y = ox + x * s, oy + y * s
+        c0, g0 = self._chk_rect(X, Y), self._gear_rect(X, Y, w * s)
+        if c0[0] - 2 <= e.x <= c0[2] + 2 and c0[1] - 2 <= e.y <= c0[3] + 2:     # seçim kutucuğu
+            self.drag = None
+            self.app._layout_toggle(zid)
+            return
+        if not self.scene[idx].get("circles") and g0[0] - 2 <= e.x <= g0[2] + 2 and g0[1] - 2 <= e.y <= g0[3] + 2:
+            self.drag = None
+            self.app._layout_select({zid})
+            self.app._led_editor(zid)
+            return
+        if ctrl:                                     # Ctrl + tıklama: seçime ekle / çıkar
+            self.drag = None
+            self.app._layout_toggle(zid)
+            return
+        if zid in multi and len(multi) > 1:          # seçili gruptan birini tuttu: hepsi birlikte taşınır
+            ids = [z for z in multi if any(t["id"] == z for t in self.scene)]
+        else:
+            ids = [zid]
+            self.app._layout_select({zid})
+        self.app.layout_sel = zid
+        self.drag = [e.x, e.y, ids, 0.0, 0.0]
         self.key = None
 
     def _motion(self, e):
@@ -3963,7 +4093,13 @@ class SceneView:
         self.drag[0], self.drag[1] = e.x, e.y
         self.drag[3] += dx
         self.drag[4] += dy
-        self.canvas.move("center" if self.drag[2] == "center" else f"t{self.drag[2]}", dx, dy)
+        if self.drag[2] == "center":
+            self.canvas.move("center", dx, dy)
+            return
+        rev = {v: k for k, v in self.tags.items()}
+        for zid in self.drag[2]:
+            if zid in rev:
+                self.canvas.move(rev[zid], dx, dy)
 
     def _release(self, e):
         if self.drag and self.drag[2] == "center":
@@ -3973,7 +4109,7 @@ class SceneView:
             return
         if self.drag and (abs(self.drag[3]) > 0 or abs(self.drag[4]) > 0):
             s = self.geo[0]
-            self.app._move_box(self.scene[self.drag[2]]["id"], self.drag[3] / s, self.drag[4] / s)
+            self.app._move_boxes(self.drag[2], self.drag[3] / s, self.drag[4] / s)
         self.drag = None
 
 
@@ -4014,6 +4150,9 @@ class App:
         self.layout_ver = 0
         lc = self.s.get("layout_center") or [SCENE_W / 2, SCENE_H / 2]
         self.layout_center = (float(lc[0]), float(lc[1]))      # Birleşik akışta merkez (sürüklenebilir)
+        self.layout_groups = [dict(g) for g in (self.s.get("layout_groups") or [])]   # [{id, name, members, dir}]
+        self.layout_multi = set()          # yerleşimde seçili cihazlar (Ctrl ile çoklu)
+        self.led_probe = None              # (bölge, LED no): LED yerleşimi penceresinde yanıp gösterilen LED
         self.flow = self.s.get("flow") if self.s.get("flow") in FLOWS else FLOWS[0]
         self.direction = self.s.get("direction") if self.s.get("direction") in DIRECTIONS else "Soldan sağa"
         self.palette = [{"rgb": tuple(p["rgb"]), "on": bool(p.get("on", True))} for p in (self.s.get("palette") or [])]
@@ -4077,13 +4216,24 @@ class App:
         root.after(1500, self._check_deps)
 
     def _on_ui_error(self, exc, val, tb):
-        """Arayüzdeki bir hata programı asla kapatmaz: kaydedilir, durum satırında gösterilir."""
+        """Arayüzdeki bir hata programı asla kapatmaz: kaydedilir, durum satırında gösterilir.
+        Aynı hata art arda gelirse kaydı şişirmez: 30 sn'de bir, kaç kez tekrarlandığıyla yazılır."""
         try:
             import traceback
             try:
                 text = "".join(traceback.format_exception(exc, val, tb, limit=30))
             except BaseException:             # ör. RecursionError: iz bile yazılamıyorsa kısa bilgi yaz
                 text = f"{getattr(exc, '__name__', exc)}: {val}"
+            seen = self.__dict__.setdefault("_err_seen", {})
+            sig = text[-400:]
+            now = time.time()
+            last, count = seen.get(sig, (0.0, 0))
+            if now - last < 30:
+                seen[sig] = (last, count + 1)
+                return
+            if count:
+                text += f"\n(bu hata önceki kayıttan sonra {count} kez daha tekrarlandı)"
+            seen[sig] = (now, 0)
             try:
                 path = write_log(text, "arayüz")
             except OSError:
@@ -4839,11 +4989,48 @@ class App:
         self._paint_flow()
         self.wake.set()
 
+    def _group_of(self, zid):
+        return next((g for g in self.layout_groups if zid in g["members"]), None)
+
+    def _effective_dir(self, zid):
+        g = self._group_of(zid)
+        d = (g.get("dir") if g else (self.layout.get(zid) or {}).get("dir"))
+        return d if d in DIRECTIONS else self.direction
+
     def _set_direction(self, d):
+        sel = [z for z in self.layout_multi if z in self.layout]
         with self.lock:
-            self.direction = d
+            if sel:                      # seçili cihazlar (ya da grupları) kendi yönünü alır
+                for zid in sel:
+                    g = self._group_of(zid)
+                    if g:
+                        g["dir"] = d
+                    else:
+                        self.layout[zid]["dir"] = d
+                self.layout_ver += 1
+            else:
+                self.direction = d
             self.instances = {}
-        self.s["direction"] = d
+        if sel:
+            self.s["layout"], self.s["layout_groups"] = self.layout, self.layout_groups
+            self._render_groups()
+        else:
+            self.s["direction"] = d
+        self._paint_flow()
+        self.wake.set()
+
+    def _clear_dir_override(self):
+        with self.lock:
+            for zid in self.layout_multi:
+                g = self._group_of(zid)
+                if g:
+                    g.pop("dir", None)
+                if zid in self.layout:
+                    self.layout[zid].pop("dir", None)
+            self.layout_ver += 1
+            self.instances = {}
+        self.s["layout"], self.s["layout_groups"] = self.layout, self.layout_groups
+        self._render_groups()
         self._paint_flow()
         self.wake.set()
 
@@ -4851,9 +5038,26 @@ class App:
         for f, b in self.flow_btns.items():
             b.base_bg = ACC if f == self.flow else CARD2
             b.configure(bg=b.base_bg)
+        sel = [z for z in self.layout_multi if z in self.layout]
+        dirs = {self._effective_dir(z) for z in sel} if sel else {self.direction}
+        cur = next(iter(dirs)) if len(dirs) == 1 else None
         for d, b in self.dir_btns.items():
-            b.base_bg = ACC if d == self.direction else CARD2
+            b.base_bg = ACC if d == cur else CARD2
             b.configure(bg=b.base_bg)
+        if hasattr(self, "dir_title"):
+            if sel:
+                txt = f"Başlangıç ve yön  —  seçili {len(sel)} cihaz" + ("" if cur else "  (farklı yönler)")
+                if self.flow == "Birleşik":
+                    txt += "\nBirleşik akışta bütün cihazlar tek şerittir; cihaz yönleri 'Ayrı ayrı'da geçerli."
+            else:
+                txt = "Başlangıç ve yön  —  bütün cihazlar"
+            self.dir_title.configure(text=txt, fg=ACC_H if sel else MUTED)
+            overridden = any((self.layout.get(z) or {}).get("dir") or (self._group_of(z) or {}).get("dir")
+                             for z in sel)
+            if overridden:
+                self.dir_reset_btn.pack(anchor="w", pady=(0, 10), before=self.flow_info_lbl)
+            else:
+                self.dir_reset_btn.pack_forget()
 
     def _set_reaction(self, key, option):
         with self.lock:
@@ -5235,7 +5439,7 @@ class App:
             commit()
             try:
                 applied.configure(text="✓ Uygulandı")
-                win.after(1800, lambda: applied.configure(text=""))
+                win.after(1800, lambda: applied.winfo_exists() and applied.configure(text=""))
             except Exception:
                 pass
 
@@ -5299,10 +5503,21 @@ class App:
         side.grid_propagate(False)
         side.rowconfigure(0, weight=1)
         side.columnconfigure(0, weight=1)
-        sf = ScrollFrame(side)
-        sf.grid(row=0, column=0, sticky="nsew")
-        inner = sf.inner
-        inner.columnconfigure(0, weight=1)
+        side.rowconfigure(1, weight=1)
+        side.rowconfigure(0, weight=0)
+        self.lay_tabbar = FlowFrame(side, bg=BG)
+        self.lay_tabbar.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        self.lay_tab_btns = {}
+        for key, text in (("ayar", "Ayarlar"), ("grup", "Gruplar"), ("sema", "Şemalar")):
+            self.lay_tab_btns[key] = flat_button(self.lay_tabbar, text, lambda k=key: self._lay_tab(k), bg=CARD2,
+                                                 hover=LINE, fg=TXT, padx=14, pady=6)
+        self.lay_tabs = {}
+        for key in ("ayar", "grup", "sema"):
+            sfx = ScrollFrame(side)
+            sfx.grid(row=1, column=0, sticky="nsew")
+            sfx.inner.columnconfigure(0, weight=1)
+            self.lay_tabs[key] = sfx
+        inner = self.lay_tabs["ayar"].inner
 
         fc, fi = make_card(inner, "Efekt akışı")
         fc.grid(row=0, column=0, sticky="ew", pady=(0, 14))
@@ -5311,25 +5526,31 @@ class App:
         ff.pack(fill="x", pady=(0, 10))
         for f in FLOWS:
             self.flow_btns[f] = flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
-        tk.Label(fi, text="Başlangıç ve yön", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        self.dir_title = tk.Label(fi, text="Başlangıç ve yön", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                                  justify="left")
+        self.dir_title.pack(fill="x")
+        auto_wrap(self.dir_title, fi)
         self.dir_btns = {}
         df = FlowFrame(fi)
         df.pack(fill="x", pady=(6, 10))
         for d in DIRECTIONS:
             self.dir_btns[d] = flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2, hover=LINE, fg=TXT,
                                            padx=10, pady=5)
+        self.dir_reset_btn = flat_button(fi, "⟲  Seçililer genel yöne dönsün", self._clear_dir_override, bg=CARD2,
+                                         hover=LINE, fg=TXT, padx=10, pady=5)
         info = tk.Label(fi, text="Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde "
-                                 "merkez = LED sayısının yarısı).\nBirleşik: bütün cihazlar tek şerit gibidir; merkez, "
-                                 "ızgaradaki MERKEZ noktasıdır (fareyle tutup istediğin yere sürükleyebilirsin; "
+                                 "merkez = LED sayısının yarısı). Cihaz seçiliyken başlangıç ve yön sadece seçili "
+                                 "cihazlara (ya da gruplarına) uygulanır.\nBirleşik: bütün cihazlar tek şerit gibidir; "
+                                 "merkez, ızgaradaki MERKEZ noktasıdır (fareyle tutup istediğin yere sürükleyebilirsin; "
                                  "ışık merkeze en yakın LED'den başlar).", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        self.flow_info_lbl = info
         info.pack(fill="x")
         auto_wrap(info, fi)
         self._paint_flow()
 
-        tc, ti = make_card(inner, "Seçili cihaz")
+        tc, ti = make_card(inner, "Seçili cihazlar")
         tc.grid(row=1, column=0, sticky="ew", pady=(0, 14))
-        self.layout_sel_lbl = tk.Label(ti, text="Düzenlemek için bir cihaza tıkla.", bg=CARD, fg=MUTED, font=FONT,
-                                       anchor="w", justify="left")
+        self.layout_sel_lbl = tk.Label(ti, text="", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
         self.layout_sel_lbl.pack(fill="x")
         auto_wrap(self.layout_sel_lbl, ti)
         tf = FlowFrame(ti)
@@ -5337,14 +5558,320 @@ class App:
         for text, act in (("↕  Döndür", "rotate"), ("⇄  Ters çevir", "reverse"), ("＋  Büyüt", "grow"),
                           ("－  Küçült", "shrink"), ("⟲  Varsayılan yerleşim", "reset")):
             flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        gf = FlowFrame(ti)
+        gf.pack(fill="x", pady=(8, 0))
+        flat_button(gf, "▣  Grupla", self._group_selected, padx=12, pady=5)
+        flat_button(gf, "Gruptan çıkar", self._ungroup_selected, bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        flat_button(gf, "⚙  LED yerleşimi", lambda: self._led_editor(self.layout_sel), bg=CARD2, hover=LINE, fg=TXT,
+                    padx=10, pady=5)
+        flat_button(gf, "Seçimi temizle", lambda: self._layout_select(set()), bg=CARD2, hover=LINE, fg=TXT, padx=10,
+                    pady=5)
+        hint = tk.Label(ti, text="Ctrl basılıyken tıklayarak ya da kutunun köşesindeki seçim kutucuğuyla birden fazla "
+                                 "cihaz seç. Seçilileri birlikte sürükleyebilir, döndürebilir, gruplayabilirsin. "
+                                 "Kutudaki ⚙ simgesi LED'lerin yerini ayarlama penceresini açar.",
+                        bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        hint.pack(fill="x", pady=(10, 0))
+        auto_wrap(hint, ti)
 
-        pc, pi = make_card(inner, "Kayıtlı şemalar")
-        pc.grid(row=2, column=0, sticky="ew")
+        gi = self.lay_tabs["grup"].inner
+        gc, self.group_box = make_card(gi, "Gruplar")
+        gc.grid(row=0, column=0, sticky="ew")
+
+        pc, pi = make_card(self.lay_tabs["sema"].inner, "Kayıtlı şemalar")
+        pc.grid(row=0, column=0, sticky="ew")
         flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset, padx=12, pady=6).pack(anchor="w", pady=(0, 10))
         self.preset_box = tk.Frame(pi, bg=CARD)
         self.preset_box.pack(fill="x")
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
         self._render_presets()
+        self._render_groups()
+        self._lay_tab(getattr(self, "lay_tab", "ayar"))
+        self._layout_select(set(self.layout_multi))
+
+    # ---- sağ panel sekmeleri ----
+    def _lay_tab(self, key):
+        self.lay_tab = key
+        # sekmeler aynı hücrede üst üste durur; sadece öne alınır (gizle/göster yapılmaz: Windows'ta
+        # içinde pencere taşıyan tuvallerin sık sık gizlenip gösterilmesi Tk'yi çökertebiliyor)
+        self.lay_tabs[key].tkraise()
+        counts = {"grup": len(self.layout_groups), "sema": len(getattr(self, "layout_presets", []))}
+        for k, b in self.lay_tab_btns.items():
+            base = {"ayar": "Ayarlar", "grup": "Gruplar", "sema": "Şemalar"}[k]
+            b.base_bg = ACC if k == key else CARD2
+            b.configure(text=f"{base} ({counts[k]})" if k in counts else base, bg=b.base_bg,
+                        fg="#ffffff" if k == key else TXT)
+        self.lay_tabbar.schedule()
+
+    # ---- gruplar ----
+    def _save_groups(self):
+        with self.lock:
+            # boş kalan grupları at, olmayan cihazları temizle
+            self.layout_groups = [g for g in self.layout_groups if g["members"]]
+            self.layout_ver += 1
+            self.instances = {}
+        self.s["layout_groups"] = self.layout_groups
+        self._render_groups()
+        self._paint_flow()
+        self.layout_view.invalidate()
+        self.wake.set()
+
+    def _group_selected(self):
+        ids = sorted(z for z in self.layout_multi if z in self.layout)
+        if len(ids) < 2:
+            messagebox.showinfo("RGB Studio", "Gruplamak için en az iki cihaz seç (Ctrl + tıklama ya da kutudaki "
+                                              "seçim kutucuğu).")
+            return
+        used = {g["name"] for g in self.layout_groups}
+        k = 1
+        while f"Grup {k}" in used:
+            k += 1
+        # ad sormadan hemen oluştur (adı Gruplar sekmesinden değiştirilebilir)
+        self.root.after(1, lambda: self._make_group(f"Grup {k}", ids))
+
+    def _make_group(self, name, ids):
+        dirs = {self._effective_dir(z) for z in ids}
+        with self.lock:
+            for g in self.layout_groups:                       # bir cihaz tek bir grupta olur
+                g["members"] = [m for m in g["members"] if m not in ids]
+            g = {"id": f"g{int(time.time() * 1000):x}", "name": name, "members": list(ids)}
+            if len(dirs) == 1 and next(iter(dirs)) != self.direction:
+                g["dir"] = next(iter(dirs))
+            self.layout_groups.append(g)
+        self._save_groups()
+        self._lay_tab(self.lay_tab)
+        return g
+
+    def _ungroup_selected(self):
+        with self.lock:
+            for g in self.layout_groups:
+                g["members"] = [m for m in g["members"] if m not in self.layout_multi]
+        self._save_groups()
+        self._lay_tab(self.lay_tab)
+
+    def _delete_group(self, gid):
+        with self.lock:
+            self.layout_groups = [g for g in self.layout_groups if g["id"] != gid]
+        self._save_groups()
+        self._lay_tab(self.lay_tab)
+
+    def _rename_group(self, gid):
+        g = next((g for g in self.layout_groups if g["id"] == gid), None)
+        if not g:
+            return
+        name = ask_text(self.root, "Grubun adı", "Yeni ad:", g["name"])
+        if name:
+            g["name"] = name
+            self._save_groups()
+
+    def _select_group(self, gid):
+        g = next((g for g in self.layout_groups if g["id"] == gid), None)
+        if g:
+            self._layout_select(set(g["members"]))
+            self._lay_tab("ayar")
+
+    def _render_groups(self):
+        box = getattr(self, "group_box", None)
+        if box is None:
+            return
+        for w in box.winfo_children():
+            w.destroy()
+        if not self.layout_groups:
+            lbl = tk.Label(box, text="Henüz grup yok. Yerleşimde birden fazla cihaz seçip 'Grupla'ya bas. Gruptaki "
+                                     "cihazlarda efekt tek şerit gibi, grubun başlangıç ve yönüyle akar.",
+                           bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+            lbl.pack(fill="x")
+            auto_wrap(lbl, box)
+            return
+        for g in sorted(self.layout_groups, key=lambda g: tr_key(g["name"])):
+            row = tk.Frame(box, bg=CARD2, padx=12, pady=10)
+            row.pack(fill="x", pady=4)
+            tk.Label(row, text="▣  " + g["name"], bg=CARD2, fg=TXT, font=FONT_B, anchor="w").pack(fill="x")
+            members = sorted((self._zone_title(m) for m in g["members"]), key=tr_key)
+            d = g.get("dir") if g.get("dir") in DIRECTIONS else f"genel ({self.direction.lower()})"
+            info = tk.Label(row, text="\n".join("•  " + m for m in members) + f"\nYön: {d}", bg=CARD2, fg=MUTED,
+                            font=FONT, anchor="w", justify="left")
+            info.pack(fill="x", pady=(4, 6))
+            auto_wrap(info, row)
+            bf = FlowFrame(row, bg=CARD2)
+            bf.pack(fill="x")
+            flat_button(bf, "Seç", lambda i=g["id"]: self._select_group(i), padx=12, pady=4)
+            flat_button(bf, "Ad değiştir", lambda i=g["id"]: self._rename_group(i), bg=LINE, hover=ACC, fg=TXT,
+                        padx=10, pady=4)
+            flat_button(bf, "Dağıt", lambda i=g["id"]: self._delete_group(i), bg=LINE, hover=ACC, fg=TXT,
+                        padx=10, pady=4)
+
+    # ---- LED yerleşimi (cihazın LED'lerini elle konumlandırma) ----
+    def _set_custom_pos(self, zid, frac):
+        with self.lock:
+            b = self.layout.get(zid)
+            if b is None:
+                return
+            if frac:
+                b["custom_pos"] = [[round(fx, 4), round(fy, 4)] for fx, fy in frac]
+            else:
+                b.pop("custom_pos", None)
+            self.layout_ver += 1
+        self.s["layout"] = self.layout
+        self.layout_view.invalidate()
+        self.wake.set()
+
+    def _led_editor(self, zid):
+        if not zid or zid not in self.layout:
+            messagebox.showinfo("RGB Studio", "Önce yerleşimde bir cihaz seç.")
+            return
+        tg = next((t for t in self.scene_ui if t["id"] == zid), None)
+        if tg is None:
+            return
+        n = len(tg["pos"])
+        if tg.get("circles"):
+            messagebox.showinfo("RGB Studio", "Bu girişte ARGB fan halkası açık; LED yerleri fan ayarından gelir "
+                                              "(Cihazlar > Ayarla > ARGB fan şekli).")
+            return
+        z = next((z for z in self.zone_info if z["zid"] == zid), {})
+        names = {i: k for k, i in (z.get("keys") or {}).items()}
+        box = self.layout[zid]
+        orig = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
+        bx, by, bw, bh = box4(box)
+        frac = [((px - bx) / bw if bw else 0.5, (py - by) / bh if bh else 0.5) for px, py in tg["pos"]]
+        frac = [[max(0.0, min(1.0, fx)), max(0.0, min(1.0, fy))] for fx, fy in frac]
+
+        win = tk.Toplevel(self.root, bg=CARD, padx=20, pady=16)
+        win.title("LED yerleşimi")
+        win.transient(self.root)
+        tk.Label(win, text="LED yerleşimi  ·  " + self._zone_title(zid), bg=CARD, fg=TXT,
+                 font=("Segoe UI Semibold", 14), anchor="w").pack(fill="x")
+        note = tk.Label(win, text="Noktaları cihazdaki gerçek yerlerine sürükle. Bir LED'e tıklayınca cihazda o LED "
+                                  "beyaz yanar (hangisi olduğunu görürsün), diğerleri söner.", bg=CARD, fg=MUTED,
+                        font=FONT, anchor="w", justify="left", wraplength=640)
+        note.pack(fill="x", pady=(4, 10))
+        body = tk.Frame(win, bg=CARD)
+        body.pack(fill="both", expand=True)
+        S = 420
+        k_ = S / max(bw, bh)
+        cw, ch = max(160, bw * k_), max(160, bh * k_)
+        cv = tk.Canvas(body, width=cw + 40, height=ch + 40, bg=CANVAS_BG, highlightthickness=0)
+        cv.grid(row=0, column=0, sticky="n")
+        side = tk.Frame(body, bg=CARD)
+        side.grid(row=0, column=1, sticky="ns", padx=(16, 0))
+        lb = tk.Listbox(side, width=26, height=14, bg=CARD2, fg=TXT, font=FONT, bd=0, highlightthickness=0,
+                        selectbackground=ACC, selectforeground="#ffffff", activestyle="none", exportselection=False)
+        lb.pack(fill="y", expand=True)
+        for i in range(n):
+            lb.insert("end", f"{i + 1:>2}  ·  {names.get(i, 'LED ' + str(i + 1))}")
+        st = {"sel": None, "drag": None}
+        X0, Y0 = 20, 20
+
+        def to_canvas(fx, fy):
+            return X0 + fx * cw, Y0 + fy * ch
+
+        def draw():
+            cv.delete("all")
+            cv.create_rectangle(X0, Y0, X0 + cw, Y0 + ch, outline=LINE, width=2, fill=_mixhex(CANVAS_BG, CARD, 0.5))
+            mx, my = X0 + cw / 2, Y0 + ch / 2          # kutunun ortası: "merkezden dışa" buradan başlar
+            cv.create_line(mx, Y0, mx, Y0 + ch, fill=GRID3, dash=(4, 4))
+            cv.create_line(X0, my, X0 + cw, my, fill=GRID3, dash=(4, 4))
+            cv.create_oval(mx - 5, my - 5, mx + 5, my + 5, outline=ACC_H, width=2)
+            r = max(9, min(16, 0.4 * min(cw, ch) / max(2, math.sqrt(n))))
+            for i, (fx, fy) in enumerate(frac):
+                x, y = to_canvas(fx, fy)
+                on = i == st["sel"]
+                cv.create_oval(x - r, y - r, x + r, y + r, fill="#ffffff" if on else ACC, outline=ACC_H, width=2,
+                               tags=("led", f"l{i}"))
+                cv.create_text(x, y, text=str(i + 1), fill="#000000" if on else "#ffffff", font=FONT_S,
+                               tags=("led", f"l{i}"))
+
+        def select(i):
+            st["sel"] = i
+            with self.lock:
+                self.led_probe = (zid, i) if i is not None else None
+            self.wake.set()
+            lb.selection_clear(0, "end")
+            if i is not None:
+                lb.selection_set(i)
+                lb.see(i)
+            draw()
+
+        def nearest(ex, ey):
+            best, bd = None, 1e9
+            for i, (fx, fy) in enumerate(frac):
+                x, y = to_canvas(fx, fy)
+                d = math.hypot(ex - x, ey - y)
+                if d < bd:
+                    best, bd = i, d
+            return best if bd <= 22 else None
+
+        def press(e):
+            i = nearest(e.x, e.y)
+            if i is not None:
+                select(i)
+                st["drag"] = i
+
+        def motion(e):
+            i = st["drag"]
+            if i is None:
+                return
+            frac[i] = [max(0.0, min(1.0, (e.x - X0) / cw)), max(0.0, min(1.0, (e.y - Y0) / ch))]
+            draw()
+
+        def release(e):
+            if st["drag"] is not None:
+                st["drag"] = None
+                self._set_custom_pos(zid, frac)          # canlı uygula
+
+        cv.bind("<Button-1>", press)
+        cv.bind("<B1-Motion>", motion)
+        cv.bind("<ButtonRelease-1>", release)
+        lb.bind("<<ListboxSelect>>", lambda e: select(lb.curselection()[0]) if lb.curselection() else None)
+
+        def template(kind):
+            if kind == "line":
+                self._set_custom_pos(zid, None)
+                pos = led_positions(n, z.get("mat"), dict(box, custom_pos=None))
+                new = [((px - bx) / bw, (py - by) / bh) for px, py in pos]
+            elif kind == "mouse":
+                new = mouse_template(n)
+            else:
+                new = ring_template(n)
+            frac[:] = [[fx, fy] for fx, fy in new]
+            if kind != "line":
+                self._set_custom_pos(zid, frac)
+            draw()
+
+        tf = FlowFrame(win)
+        tf.pack(fill="x", pady=(12, 0))
+        tk.Label(tf, text="Şablon:", bg=CARD, fg=MUTED, font=FONT)
+        flat_button(tf, "Tek sıra (varsayılan)", lambda: template("line"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+        flat_button(tf, "Fare: üst · sağ · alt · sol", lambda: template("mouse"), bg=CARD2, hover=LINE, fg=TXT,
+                    padx=10, pady=5)
+        flat_button(tf, "Halka", lambda: template("ring"), bg=CARD2, hover=LINE, fg=TXT, padx=10, pady=5)
+
+        def close(save):
+            nonlocal orig
+            with self.lock:
+                self.led_probe = None
+            if save is None:                       # Uygula: kaydet, pencere açık kalsın
+                orig = json.loads(json.dumps(self.layout[zid].get("custom_pos"))) \
+                    if self.layout[zid].get("custom_pos") else None
+                save_settings(self.s)
+                return
+            if not save:
+                self._set_custom_pos(zid, orig)
+            else:
+                save_settings(self.s)
+            self.wake.set()
+            win.destroy()
+
+        bf = tk.Frame(win, bg=CARD)
+        bf.pack(fill="x", pady=(14, 0))
+        flat_button(bf, "Kaydet", lambda: close(True)).pack(side="right")
+        flat_button(bf, "Uygula", lambda: close(None), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right")
+        win.protocol("WM_DELETE_WINDOW", lambda: close(False))
+        draw()
+        win.grab_set()
+        self._led_win = {"win": win, "frac": frac, "select": select, "template": template, "close": close,
+                         "press": press, "motion": motion, "release": release, "to_canvas": to_canvas}
+        return win
 
     # ---- kayıtlı şemalar ----
     def _render_presets(self):
@@ -5373,6 +5900,8 @@ class App:
     def _save_presets(self):
         self.s["layout_presets"] = self.layout_presets
         self._render_presets()
+        if hasattr(self, "lay_tab_btns"):
+            self._lay_tab(self.lay_tab)
 
     def _save_preset(self):
         name = ask_text(self.root, "Şemayı kaydet", "Şu anki yerleşim, akış ve yön bu adla kaydedilecek:",
@@ -5383,7 +5912,8 @@ class App:
     def _store_preset(self, name):
         with self.lock:
             data = {"name": name, "layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
-                    "direction": self.direction, "center": list(self.layout_center)}
+                    "direction": self.direction, "center": list(self.layout_center),
+                    "groups": json.loads(json.dumps(self.layout_groups))}
         old = next((p for p in self.layout_presets if p["name"] == name), None)
         if old:
             old.update(data)
@@ -5404,10 +5934,13 @@ class App:
                 self.direction = p["direction"]
             if p.get("center"):
                 self.layout_center = (float(p["center"][0]), float(p["center"][1]))
+            if "groups" in p:
+                self.layout_groups = json.loads(json.dumps(p.get("groups") or []))
             self.layout_ver += 1
             self.instances = {}
         self.s.update({"layout": self.layout, "flow": self.flow, "direction": self.direction,
-                       "layout_center": list(self.layout_center)})
+                       "layout_center": list(self.layout_center), "layout_groups": self.layout_groups})
+        self._render_groups()
         self._paint_flow()
         self.layout_view.invalidate()
         self._set_status(f"'{name}' şeması yüklendi", "ok")
@@ -5435,20 +5968,54 @@ class App:
                 p["fav"] = not p.get("fav")
         self._save_presets()
 
-    def _layout_selected(self, zid):
-        self.layout_sel = zid
+    def _zone_title(self, zid):
         z = next((z for z in self.zone_info if z["zid"] == zid), None)
-        self.layout_sel_lbl.configure(text=f"Seçili: {z['title']}  ›  {z['zone']}" if z else
-                                      "Düzenlemek için bir cihaza tıkla.", fg=ACC_H if z else MUTED)
+        return f"{z['title']}  ›  {z['zone']}" if z else zid
+
+    def _layout_selected(self, zid):
+        self._layout_select({zid} if zid else set())
+
+    def _layout_select(self, ids):
+        """Yerleşimde seçili cihazlar (Ctrl ya da seçim kutucuğu ile birden fazla)."""
+        self.layout_multi = set(ids)
+        self.layout_sel = next(iter(sorted(self.layout_multi)), None) if len(self.layout_multi) == 1 else \
+            (self.layout_sel if self.layout_sel in self.layout_multi else next(iter(sorted(self.layout_multi)), None))
+        n = len(self.layout_multi)
+        if n == 0:
+            txt, col = "Düzenlemek için bir cihaza tıkla.", MUTED
+        elif n == 1:
+            txt, col = "Seçili: " + self._zone_title(self.layout_sel), ACC_H
+        else:
+            names = sorted((self._zone_title(z) for z in self.layout_multi), key=tr_key)
+            txt, col = f"{n} cihaz seçili:\n" + "\n".join("•  " + x for x in names), ACC_H
+        if hasattr(self, "layout_sel_lbl"):
+            self.layout_sel_lbl.configure(text=txt, fg=col)
+            self._paint_flow()
+        if hasattr(self, "layout_view"):
+            self.layout_view.invalidate()
+
+    def _layout_toggle(self, zid):
+        sel = set(self.layout_multi)
+        sel.symmetric_difference_update({zid})
+        self._layout_select(sel)
 
     def _move_box(self, zid, dx, dy):
+        self._move_boxes([zid], dx, dy)
+
+    def _move_boxes(self, ids, dx, dy):
         with self.lock:
-            b = self.layout.get(zid)
-            if b:
-                b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"] + dx))
-                b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"] + dy))
+            boxes = [self.layout[z] for z in ids if z in self.layout]
+            if boxes:            # hep birlikte taşınır; alan dışına taşan olmasın diye ortak sınır
+                dx = max(dx, max(-b["x"] for b in boxes))
+                dx = min(dx, min(SCENE_W - b["w"] - b["x"] for b in boxes))
+                dy = max(dy, max(-b["y"] for b in boxes))
+                dy = min(dy, min(SCENE_H - b["h"] - b["y"] for b in boxes))
+                for b in boxes:
+                    b["x"] += dx
+                    b["y"] += dy
                 self.layout_ver += 1
         self.s["layout"] = self.layout
+        self.layout_view.invalidate()
         self.wake.set()
 
     def _layout_tool(self, action):
@@ -5456,23 +6023,29 @@ class App:
             if action == "reset":
                 self.layout = {}
             else:
-                b = self.layout.get(self.layout_sel)
-                if not b:
+                boxes = [self.layout[z] for z in sorted(self.layout_multi) if z in self.layout]
+                if not boxes:
                     return
-                if action == "rotate":
-                    b["vertical"] = not b.get("vertical", False)
-                    b["rot"] = not b.get("rot", False)
-                    cx, cy = b["x"] + b["w"] / 2, b["y"] + b["h"] / 2      # kendi merkezi etrafında döner
-                    b["w"], b["h"] = b["h"], b["w"]
-                    b["x"], b["y"] = cx - b["w"] / 2, cy - b["h"] / 2
-                elif action == "reverse":
-                    b["rev"] = not b.get("rev", False)
-                elif action in ("grow", "shrink"):
-                    k = 1.2 if action == "grow" else 1 / 1.2
-                    b["w"] = max(30.0, min(SCENE_W, b["w"] * k))
-                    b["h"] = max(30.0, min(SCENE_H, b["h"] * k))
-                b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"]))
-                b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"]))
+                for b in boxes:
+                    cp = b.get("custom_pos")
+                    if action == "rotate":
+                        b["vertical"] = not b.get("vertical", False)
+                        b["rot"] = not b.get("rot", False)
+                        cx, cy = b["x"] + b["w"] / 2, b["y"] + b["h"] / 2      # kendi merkezi etrafında döner
+                        b["w"], b["h"] = b["h"], b["w"]
+                        b["x"], b["y"] = cx - b["w"] / 2, cy - b["h"] / 2
+                        if cp:                       # elle yerleştirilen LED'ler de 90° döner
+                            b["custom_pos"] = [[1 - fy, fx] for fx, fy in cp]
+                    elif action == "reverse":
+                        b["rev"] = not b.get("rev", False)
+                        if cp:                       # elle yerleştirilenler yatayda aynalanır
+                            b["custom_pos"] = [[1 - fx, fy] for fx, fy in cp]
+                    elif action in ("grow", "shrink"):
+                        k = 1.2 if action == "grow" else 1 / 1.2
+                        b["w"] = max(30.0, min(SCENE_W, b["w"] * k))
+                        b["h"] = max(30.0, min(SCENE_H, b["h"] * k))
+                    b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"]))
+                    b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"]))
             self.layout_ver += 1
         self.s["layout"] = self.layout
         self.layout_view.invalidate()
@@ -6192,6 +6765,9 @@ class App:
     def _build_targets(self, client, zones, info, sel, fans, orders, test, flow, direction, layout, zone_cfg):
         """Aktif bölgeler + her LED'in yerleşimdeki konumu ve akış sırası. Sadece ayar değişince çalışır."""
         targets = []
+        with self.lock:
+            groups = {g["id"]: dict(g) for g in self.layout_groups}
+        groups_of = {m: g["id"] for g in groups.values() for m in g["members"]}
         if client is not None:
             missing = [z for z in info if z["zid"] not in layout]
             if missing:
@@ -6232,6 +6808,10 @@ class App:
                     notes.append("döndürülmüş")
                 if box.get("rev"):
                     notes.append("ters çevrilmiş")
+                if box.get("custom_pos") and not fan_on:
+                    notes.append("özel LED yerleşimi")
+                if box.get("dir") in DIRECTIONS and not groups_of.get(zid):
+                    notes.append("yön: " + box["dir"].lower())
                 label = f"{inf['title']}  ›  {inf['zone']}" + ("  ·  " + ", ".join(notes) if notes else "")
                 shape = box4(box)
                 if fan_on and circles:     # fan şekli: kutu, fanları saran kare / dikdörtgen olur
@@ -6239,7 +6819,14 @@ class App:
                     shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
                              max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
                              max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
+                gid = groups_of.get(zid)
+                if gid:
+                    notes.append(f"grup: {groups[gid]['name']}")
+                    label = f"{inf['title']}  ›  {inf['zone']}  ·  " + ", ".join(notes)
+                tdir = (groups[gid].get("dir") if gid else box.get("dir")) or direction
                 targets.append({
+                    "dir": tdir if tdir in DIRECTIONS else direction, "gid": gid,
+                    "custom": (not fan_on) and custom_positions(nr, box) is not None,
                     "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
                     "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
                     "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
@@ -6254,8 +6841,7 @@ class App:
                         "slow": False, "order": "RGB", "test": False, "dtype": "", "keys": {},
                         "label": "Önizleme (OpenRGB bağlı değil)", "pos": led_positions(PREVIEW_LEDS, None, box),
                         "seq": None, "radial": None, "circles": [], "fan_on": False, "box4": box4(box),
-                        "rev": False, "mul": 1.0}]
-        center = direction in CENTER_DIRS
+                        "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False}]
         if flow == "Birleşik":
             # bütün cihazlar tek şerit: merkez, yerleşim alanının (ızgaradaki) merkez noktası
             u = projector([pt for tg in targets for pt in tg["pos"]], direction, center=tuple(self.layout_center))
@@ -6263,12 +6849,32 @@ class App:
                 tg["m"] = VIRTUAL
                 tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
             return targets
+        # gruplar: gruptaki cihazlar tek şerit gibi, grubun yönüyle ve grubun ortasına göre akar
+        for gid in {tg["gid"] for tg in targets if tg.get("gid")}:
+            members = [tg for tg in targets if tg.get("gid") == gid]
+            pts = [pt for tg in members for pt in tg["pos"]]
+            gdir = members[0]["dir"]
+            xs, ys = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
+            u = projector(pts, gdir, center=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
+            for tg in members:
+                tg["m"] = VIRTUAL
+                tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
         for tg in targets:
+            if tg.get("gid"):
+                continue
             n = tg["n"]
+            direction = tg["dir"]
+            center = direction in CENTER_DIRS
             if n == 1:
                 tg["m"], tg["uidx"] = 12, [0]
                 continue
-            if tg["mat"]:
+            if tg.get("custom"):                    # elle yerleştirilen LED'ler: gerçek konuma göre
+                # merkez = cihaz kutusunun ortası (LED'lerin dağılımına göre değil); sıra her LED'e ayrı
+                bx, by, bw, bh = tg["box4"]
+                u = projector(tg["pos"], direction, center=(bx + bw / 2, by + bh / 2))
+                us = [u(px, py) for px, py in tg["pos"]]
+                m = max(2, n)
+            elif tg["mat"]:
                 W, H = tg["mat"][0], tg["mat"][1]
                 m = W if direction in ("Soldan sağa", "Sağdan sola") else \
                     H if direction in ("Yukarıdan aşağı", "Aşağıdan yukarı") else math.ceil(max(W, H) / 2) + 1
@@ -6305,9 +6911,11 @@ class App:
             tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
         return targets
 
-    def _render(self, tg, cls, t, dt, p, flow, vframe):
+    def _render(self, tg, cls, t, dt, p, flow, vframe, gframes=None):
         if flow == "Birleşik":
             return [vframe[k] for k in tg["uidx"]]
+        if tg.get("gid") and gframes and tg["gid"] in gframes:
+            return [gframes[tg["gid"]][k] for k in tg["uidx"]]
         if tg["n"] == 1:   # 12V girişler (LED_C1/C2): efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
             return [self._instance(tg["id"], cls, 12).frame(t, dt, p)[0]]
         cols = self._instance(tg["id"], cls, tg["m"]).frame(t, dt, p)
@@ -6505,6 +7113,15 @@ class App:
                     vframe = self._instance("_sahne", cls, VIRTUAL).frame(t, dt, p)
                 except Exception:
                     vframe = [BLACK] * VIRTUAL
+            gframes = {}
+            if flow != "Birleşik":
+                for gid in {tg.get("gid") for tg in targets if tg.get("gid")}:
+                    try:
+                        gframes[gid] = self._instance("_grup:" + gid, cls, VIRTUAL).frame(t, dt, p)
+                    except Exception:
+                        gframes[gid] = [BLACK] * VIRTUAL
+            with self.lock:
+                probe = self.led_probe
             with self.lock:
                 ri = self.react_idx
             ripple_col = tuple(react_cols[ri % len(react_cols)]) if react_cols else mix(p.c2, WHITE, 0.3)
@@ -6524,7 +7141,7 @@ class App:
                     cols = [(255, 0, 0)] * k + [BLACK] * (n - k)
                 else:
                     try:
-                        raw = self._render(tg, cls, t, dt, p, flow, vframe)
+                        raw = self._render(tg, cls, t, dt, p, flow, vframe, gframes)
                     except Exception:
                         raw = [BLACK] * n
                     b = bright * tg["mul"]
@@ -6555,6 +7172,10 @@ class App:
                             idx = tg["keys"].get(name + " lock")
                             if on and lock_cfg.get(name) and idx is not None and idx < n:
                                 cols[idx] = lock_col
+                    if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
+                        cols = [(18, 18, 18)] * n
+                        if 0 <= probe[1] < n:
+                            cols[probe[1]] = (255, 255, 255)
                     cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and client is not None:
@@ -7009,11 +7630,84 @@ def replace_old_version():
     return kill_other_instances()
 
 
+_CRASH_FILE = {}
+
+
+def enable_crash_diagnostics(get_beat):
+    """Program log yazamadan kapanırsa ya da donarsa bile iz kalsın:
+    - faulthandler: Tk / Python iç çökmesinde bütün iş parçacıklarının yığınını dosyaya yazar
+    - donma bekçisi: arayüz 10 sn cevap vermezse ana iş parçacığının o anki yerini yazar
+    - iş parçacığı hataları (motor vb.) da kaydedilir"""
+    try:
+        import faulthandler
+        os.makedirs(LOG_DIR, exist_ok=True)
+        for old in os.listdir(LOG_DIR):            # önceki çalıştırmalardan kalan boş çökme dosyaları
+            if old.startswith("cokme_"):
+                p_ = os.path.join(LOG_DIR, old)
+                try:
+                    with open(p_, encoding="utf-8", errors="ignore") as fh:
+                        if len(fh.read().strip().splitlines()) <= 1:
+                            fh.close()
+                            os.remove(p_)
+                except OSError:
+                    pass
+        path = os.path.join(LOG_DIR, time.strftime("cokme_%Y-%m-%d_%H-%M-%S.log"))
+        f = open(path, "w", encoding="utf-8")
+        f.write(f"RGB Studio {APP_VERSION} - bu dosya sadece program aniden kapanırsa dolar\n")
+        f.flush()
+        faulthandler.enable(file=f, all_threads=True)
+        _CRASH_FILE.update(path=path, file=f, size=f.tell())
+    except Exception:
+        pass
+
+    def thread_hook(args):
+        try:
+            import traceback
+            write_log("".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)),
+                      f"iş parçacığı: {getattr(args.thread, 'name', '?')}")
+        except Exception:
+            pass
+    threading.excepthook = thread_hook
+
+    def watch():
+        import traceback
+        main_id = threading.main_thread().ident
+        reported = False
+        while True:
+            time.sleep(2.0)
+            beat = get_beat()
+            if beat is None:
+                continue
+            stuck = time.time() - beat
+            if stuck > 10 and not reported:
+                reported = True
+                frame = sys._current_frames().get(main_id)
+                stack = "".join(traceback.format_stack(frame)) if frame else "(yığın alınamadı)"
+                try:
+                    write_log(f"Arayüz {stuck:.0f} sn'dir cevap vermiyor. Ana iş parçacığı şu anda burada:\n{stack}",
+                              "donma")
+                except Exception:
+                    pass
+            elif stuck < 3:
+                reported = False
+    threading.Thread(target=watch, daemon=True, name="donma-bekcisi").start()
+
+
 def shutdown_process():
     """Program hangi yoldan biterse bitsin: fanları BIOS'a ver, tepsi simgesini kaldır, işlemi sonlandır.
     (Önceden arayüz çökünce tepsi simgesi işlemi açık tutuyor, yeni sürüm açılamıyordu.)"""
     try:
         FAN.stop(wait=2.0)
+    except BaseException:
+        pass
+    try:                                   # düzgün kapandı: boş kalan çökme dosyasını sil
+        import faulthandler
+        faulthandler.disable()
+        f = _CRASH_FILE.get("file")
+        if f is not None:
+            f.close()
+            if os.path.getsize(_CRASH_FILE["path"]) <= _CRASH_FILE.get("size", 0):
+                os.remove(_CRASH_FILE["path"])
     except BaseException:
         pass
     app = APP_HOLDER.get("app")
@@ -7058,6 +7752,7 @@ def main():
     if got is not True:
         return
     set_app_id()
+    enable_crash_diagnostics(lambda: getattr(holder.get("app"), "ui_beat", None))
     root = tk.Tk()
     holder["app"] = App(root)
     root.mainloop()
