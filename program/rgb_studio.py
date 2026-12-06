@@ -79,6 +79,12 @@ def add(c1, c2):
 # Efektler
 # p.c1, p.c2 : renkler (r, g, b)   p.speed : hız çarpanı (1.0 = normal)
 # ----------------------------------------------------------------------------
+def palette(p):
+    """Paletteki işaretli renkler (en az 1). Eski çağrılar için c1/c2'ye düşer."""
+    cols = getattr(p, "colors", None)
+    return list(cols) if cols else [p.c1, p.c2]
+
+
 class Effect:
     name = "?"
 
@@ -113,7 +119,8 @@ class TwoColorBreathing(Effect):
     def frame(self, t, dt, p):
         x = t * p.speed * 0.35
         k = math.sin(math.pi * (x % 1)) ** 2
-        c = p.c1 if int(x) % 2 == 0 else p.c2
+        cols = palette(p)
+        c = cols[int(x) % len(cols)]
         return [scale(c, 0.02 + 0.98 * k)] * self.n
 
 
@@ -154,6 +161,9 @@ class Gradient(Effect):
 
     def frame(self, t, dt, p):
         n = self.n
+        cols = palette(p)
+        if len(cols) > 2:
+            return [pal(cols, i / n + t * 0.1 * p.speed) for i in range(n)]
         return [mix(p.c1, p.c2, (math.sin(2 * math.pi * (i / n + t * 0.15 * p.speed)) + 1) / 2) for i in range(n)]
 
 
@@ -163,7 +173,8 @@ class HalfSpin(Effect):
     def frame(self, t, dt, p):
         n = self.n
         off = t * p.speed * 0.5
-        return [p.c1 if ((i / n + off) % 1) < 0.5 else p.c2 for i in range(n)]
+        cols = palette(p)
+        return [cols[min(len(cols) - 1, int(((i / n + off) % 1) * len(cols)))] for i in range(n)]
 
 
 class Comet(Effect):
@@ -218,7 +229,9 @@ class TheaterChase(Effect):
 
     def frame(self, t, dt, p):
         step = int(t * p.speed * 8)
-        return [p.c1 if (i + step) % 3 == 0 else scale(p.c2, 0.08) for i in range(self.n)]
+        cols = palette(p)
+        on = cols[(step // 3) % len(cols)]
+        return [on if (i + step) % 3 == 0 else scale(p.c2, 0.08) for i in range(self.n)]
 
 
 class RainbowChase(Effect):
@@ -235,11 +248,12 @@ class ColorWipe(Effect):
 
     def frame(self, t, dt, p):
         n = self.n
-        step = int(t * p.speed * n * 0.8) % (2 * n)
-        if step < n:
-            return [p.c1 if i <= step else p.c2 for i in range(n)]
-        step -= n
-        return [p.c2 if i <= step else p.c1 for i in range(n)]
+        cols = palette(p)
+        k = len(cols)
+        step = int(t * p.speed * n * 0.8) % (k * n)
+        seg, pos = divmod(step, n)
+        new, old = cols[(seg + 1) % k], cols[seg % k]
+        return [new if i <= pos else old for i in range(n)]
 
 
 class Police(Effect):
@@ -285,7 +299,7 @@ class Twinkle(Effect):
             self.k[i] *= decay
             if self.k[i] < 0.05 and random.random() < 0.03 * p.speed:
                 self.k[i] = 1.0
-                self.col[i] = random.choice((p.c1, p.c2))
+                self.col[i] = random.choice(palette(p))
             out.append(scale(self.col[i], self.k[i]))
         return out
 
@@ -446,7 +460,7 @@ class Ripple(Effect):
     def frame(self, t, dt, p):
         n = self.n
         if random.random() < 0.025 * p.speed or not self.drops:
-            self.drops.append([random.randrange(n), 0.0, random.choice((p.c1, p.c2))])
+            self.drops.append([random.randrange(n), 0.0, random.choice(palette(p))])
         out = [BLACK] * n
         alive = []
         for d in self.drops:
@@ -662,7 +676,7 @@ class Bounce(Effect):
         n = self.n
         out = [BLACK] * n
         g = 2.5 * p.speed
-        cols = (p.c1, p.c2, hsv(t * 0.1))
+        cols = palette(p) + [hsv(t * 0.1)]
         for b in self.balls:
             b[1] -= g * dt
             b[0] += b[1] * dt
@@ -675,7 +689,7 @@ class Bounce(Effect):
             for i in range(n):
                 k = max(0.0, 1 - abs(i - pos) / 1.5)
                 if k:
-                    out[i] = add(out[i], scale(cols[b[2]], k))
+                    out[i] = add(out[i], scale(cols[b[2] % len(cols)], k))
         return out
 
 
@@ -688,7 +702,9 @@ class Snake(Effect):
         length = max(2, n // 4)
         out = [BLACK] * n
         for j in range(length):
-            out[(head - j) % n] = scale(mix(p.c1, p.c2, j / length), 1 - 0.7 * j / length)
+            cols = palette(p)
+            col = pal(cols, j / length * (len(cols) - 1) / len(cols)) if len(cols) > 2 else mix(p.c1, p.c2, j / length)
+            out[(head - j) % n] = scale(col, 1 - 0.7 * j / length)
         return out
 
 
@@ -907,7 +923,22 @@ class ShootingStar(Effect):
         return out
 
 
-EFFECTS += [
+class PaletteCycle(Effect):
+    name = "Palet döngüsü"
+
+    def frame(self, t, dt, p):
+        return [pal(palette(p), t * 0.15 * p.speed)] * self.n
+
+
+class PaletteWave(Effect):
+    name = "Palet dalgası"
+
+    def frame(self, t, dt, p):
+        n, cols = self.n, palette(p)
+        return [pal(cols, i / n - t * 0.2 * p.speed) for i in range(n)]
+
+
+EFFECTS += [PaletteCycle, PaletteWave,
     Plasma, Disco, Neon, Candle, Sunset, Forest, Cyberpunk, Ice, Galaxy, BlueFire, Bounce, Snake, Fill,
     CenterWave, Radar, PulseTrain, MatrixRain, Christmas, RedWhite, Glitch, RainbowStars, SineWave,
     DualScanner, ColorBlocks, RainbowStrobe, Waterfall, Pastel, ShootingStar,
@@ -921,6 +952,7 @@ EFFECTS += [
 # ----------------------------------------------------------------------------
 import queue
 import warnings
+from collections import deque
 
 
 def com_init():
@@ -940,11 +972,13 @@ def friendly_audio_error(e):
     if "0x88890004" in msg.lower():
         return "Ses cihazı değişti/çıkarıldı, yeniden bağlanıyor…"
     if "yüklü değil" in msg and "|" in msg:
-        return "Şarkı modu için ses kütüphanesi bulunamadı. Ayarlar (⚙) > Eksik paketleri kur."
+        return "Şarkı modu için ses kütüphanesi bulunamadı. Sistem > Eksik paketleri kur."
     return f"Ses yakalanamadı ({msg}), yeniden deneniyor…"
 
 
-BLOCK = 1024
+BLOCK = 512            # her okumada gelen örnek (48 kHz'de ~11 ms)
+WINDOW = 2048          # frekans analizi penceresi (bas için yeterli çözünürlük)
+ONSET = 1024           # vuruş tespiti için kısa pencere (~21 ms): bas başlar başlamaz yakalar
 
 
 def patch_audio_libs():
@@ -1075,6 +1109,7 @@ class AudioAnalyzer:
         self.beats = 0
         self.bad = set()
         self.backend = ""
+        self.wake = None          # motorun uyandırma olayı (threading.Event)
 
     def _empty(self):
         return {"level": 0.0, "bass": 0.0, "mid": 0.0, "treble": 0.0, "bands": [0.0] * self.BANDS}
@@ -1105,26 +1140,25 @@ class AudioAnalyzer:
             self.error = f"numpy yüklenemedi: {e}"
             self.started = False
             return
-        fftcache = {}
+        cache = {}
 
         def analyser(rate):
-            if rate not in fftcache:
-                freqs = np.fft.rfftfreq(BLOCK, 1 / rate)
+            if rate not in cache:
+                freqs = np.fft.rfftfreq(WINDOW, 1 / rate)
                 edges = np.geomspace(40, 12000, self.BANDS + 1)
                 band_idx = []
                 for i in range(self.BANDS):
                     a = int(np.searchsorted(freqs, edges[i]))
                     b = max(int(np.searchsorted(freqs, edges[i + 1])), a + 1)
                     band_idx.append((a, b))
-                masks = {"bass": (freqs >= 20) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
+                masks = {"bass": (freqs >= 30) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
                          "treble": (freqs >= 2000) & (freqs < 10000)}
-                fftcache[rate] = (band_idx, masks)
-            return fftcache[rate]
+                sf = np.fft.rfftfreq(ONSET, 1 / rate)
+                cache[rate] = (band_idx, masks, (sf >= 30) & (sf < 160))
+            return cache[rate]
 
-        window = np.hanning(BLOCK)
-        peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
-        band_peak = np.full(self.BANDS, 1e-6)
-        bass_avg, last_beat = 0.0, 0.0
+        window = np.hanning(WINDOW).astype(np.float32)
+        swin = np.hanning(ONSET).astype(np.float32)
         while True:
             if not self.active:
                 time.sleep(0.1)
@@ -1133,37 +1167,54 @@ class AudioAnalyzer:
             try:
                 cap = open_capture(self.bad)
                 self.backend = cap.name
-                band_idx, masks = analyser(cap.rate)
+                band_idx, masks, smask = analyser(cap.rate)
                 self.error = None
+                ring = np.zeros(WINDOW, dtype=np.float32)
+                peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
+                band_peak = np.full(self.BANDS, 1e-6)
+                ehist = deque(maxlen=90)                # ~1 sn bas enerjisi geçmişi
+                prev_e, last_beat = 0.0, 0.0
                 while self.active:
                     data = cap.read(BLOCK)
                     if data.ndim > 1:
                         data = data.mean(axis=1)
-                    data = np.pad(data, (0, max(0, BLOCK - len(data))))[:BLOCK]
-                    spec = np.abs(np.fft.rfft(data * window))
+                    data = np.asarray(data, dtype=np.float32)[:BLOCK]
+                    k = len(data)
+                    if k == 0:
+                        continue
+                    ring = np.roll(ring, -k)
+                    ring[-k:] = data
+                    spec = np.abs(np.fft.rfft(ring * window))
                     raw = {"level": float(np.sqrt(np.mean(data ** 2)))}
-                    for k, m in masks.items():
-                        raw[k] = float(spec[m].mean())
+                    for name, m in masks.items():
+                        raw[name] = float(spec[m].mean())
                     bands = np.array([spec[a:b].mean() for a, b in band_idx])
                     now = time.perf_counter()
                     if raw["level"] < 1e-4:          # sessizlik
                         out = self._empty()
                     else:
                         out = {}
-                        for k, v in raw.items():
-                            peaks[k] = max(peaks[k] * 0.997, v, 1e-6)
-                            out[k] = min(1.0, (v / peaks[k]) ** 0.8)
+                        for name, v in raw.items():
+                            peaks[name] = max(peaks[name] * 0.997, v, 1e-6)
+                            out[name] = min(1.0, (v / peaks[name]) ** 0.8)
                         band_peak = np.maximum(np.maximum(band_peak * 0.997, bands), 1e-6)
                         out["bands"] = [float(x) for x in np.clip(bands / band_peak, 0, 1) ** 0.8]
-                    b = raw["bass"]
-                    bass_avg = b if bass_avg == 0 else bass_avg * 0.95 + b * 0.05
-                    beat = b > bass_avg * 1.45 and out["bass"] > 0.35 and now - last_beat > 0.2
+                    # vuruş: son ~21 ms'deki bas enerjisi, son 1 sn ortalamasının belirgin üstüne ani çıkarsa
+                    short = np.abs(np.fft.rfft(ring[-ONSET:] * swin))
+                    e = float((short[smask] ** 2).sum())
+                    avg = (sum(ehist) / len(ehist)) if ehist else e
+                    beat = (len(ehist) > 20 and raw["level"] > 1e-3 and e > 1.5 * avg and e > prev_e * 1.05
+                            and now - last_beat > 0.16)
+                    ehist.append(e)
+                    prev_e = e
                     if beat:
                         last_beat = now
                     with self.lock:
                         self.state, self.updated = out, now
                         if beat:
                             self.beat_time, self.beats = now, self.beats + 1
+                    if beat and self.wake is not None:
+                        self.wake.set()                # motoru hemen uyandır: ışık vuruşla aynı anda
             except Exception as e:
                 if cap is not None:                      # okurken bozulan yolu bir sonraki denemede atla
                     self.bad.add(cap.name)
@@ -1192,7 +1243,8 @@ class MusicPulse(MusicEffect):
 
     def frame(self, t, dt, p):
         a = AUDIO.snapshot()
-        c = p.c1 if a["beats"] % 2 == 0 else p.c2
+        cols = palette(p)
+        c = cols[a["beats"] % len(cols)]
         return [scale(c, 0.05 + 0.95 * max(a["beat"], a["bass"] * 0.5))] * self.n
 
 
@@ -1431,7 +1483,7 @@ class InputHooks:
         try:
             from pynput import keyboard, mouse
         except Exception:
-            self.error = "Klavye/fare tepkisi için pynput gerekli. Ayarlar (⚙) > Eksik paketleri kur."
+            self.error = "Klavye/fare tepkisi için pynput gerekli. Sistem > Eksik paketleri kur."
             self.started = False
             return
         try:
@@ -1465,31 +1517,25 @@ def rotate_hue(c, deg):
     return (int(r * 255), int(g * 255), int(b * 255))
 
 
-def key_overlay(cols, target, fx, now, color):
-    """Basılan tuştan yayılan dalga + tuşun kendisi parlar."""
-    n = len(cols)
-    mat = target.get("mat")
-    keys = target.get("keys") or {}
+RIPPLE_SPEED = 900.0     # yerleşim birimi / sn (yerleşim alanı 1000 birim genişliğinde)
+RIPPLE_WIDTH = 45.0
+
+
+def ripple_overlay(cols, positions, fx, now, color):
+    """Tuşa basılan / tıklanan noktadan yayılan halka. Konumlar yerleşim alanında olduğu için
+    dalga klavyeden kasa fanlarına, fareye, her cihaza gerçek mesafesine göre ulaşır."""
     out = list(cols)
-    for t0, cands in fx:
+    w2 = 2 * RIPPLE_WIDTH ** 2
+    for t0, (ox, oy) in fx:
         age = now - t0
-        fade = max(0.0, 1 - age / 1.0)
+        fade = max(0.0, 1 - age / 1.2)
         if fade <= 0:
             continue
-        idx = next((keys[c] for c in cands if c in keys), None)
-        if mat:
-            w, h, col, row = mat
-            cc, rr = (col[idx], row[idx]) if idx is not None else ((w - 1) / 2, (h - 1) / 2)
-            dist = [math.hypot(col[i] - cc, (row[i] - rr) * 1.2) for i in range(n)]
-        else:
-            c0 = idx if idx is not None else (n - 1) / 2
-            dist = [abs(i - c0) for i in range(n)]
-        radius = age * 18
-        for i in range(n):
-            k = math.exp(-((dist[i] - radius) ** 2) / 2.0) * fade * 0.8
-            if i == idx:
-                k = max(k, math.exp(-age * 3))
-            if k > 0.01:
+        radius = age * RIPPLE_SPEED
+        for i, (px, py) in enumerate(positions):
+            d = math.hypot(px - ox, py - oy)
+            k = math.exp(-((d - radius) ** 2) / w2) * fade * 0.9
+            if k > 0.02:
                 out[i] = mix(out[i], color, min(1.0, k))
     return out
 
@@ -1509,12 +1555,23 @@ DEFAULTS = {
     "fans": [],            # fan bağlı bölgeler
     "color_order": {},     # {bölge: "BGR"} renk kanalı sırası düzeltmesi
     "fan_cfg": {},         # {fan adı: {"mode", "pct", "preset"}}
+    "palette": [{"rgb": [139, 92, 246], "on": True}, {"rgb": [217, 70, 239], "on": True},
+                {"rgb": [0, 200, 255], "on": False}, {"rgb": [255, 120, 0], "on": False}],
+    "flow": "Ayrı ayrı",   # efekt akışı
+    "direction": "Soldan sağa",
+    "layout": {},          # {bölge: {"x","y","w","h","vertical","rev"}} yerleşim alanında
+    "zone_cfg": {},        # {bölge: {"bright": 0-100}}
+    "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
+    "hide_idle_fans": False,
+    "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
 }
 PREVIEW_LEDS = 36
 AUTO_FAN_LEDS = 60          # LED sayısı girilmemiş ARGB girişine otomatik verilen değer
 TEST_LEDS = 120             # LED sayısı bulma testinde açılan kapasite
 RESCAN_EVERY = 10.0         # saniye; OpenRGB'de yeni bulunan cihazları yakalamak için
 ORDERS = tuple(sorted(("RGB", "RBG", "GRB", "GBR", "BRG", "BGR")))
+PERIPHERALS = {"KEYBOARD", "MOUSE", "MOUSEMAT", "HEADSET", "HEADSET_STAND", "GAMEPAD", "KEYPAD", "SPEAKER",
+               "MICROPHONE", "ACCESSORY"}
 FAN_DEVICE_TYPES = {"MOTHERBOARD", "LEDSTRIP", "COOLER", "CASE", "UNKNOWN"}
 FAN_HINTS = ("D_LED", "D LED", "DLED", "ARGB", "ADDRESSABLE", "LED_C", "LED C", "FAN")
 DEVICE_TR = {"MOTHERBOARD": "Anakart", "DRAM": "RAM", "GPU": "Ekran kartı", "COOLER": "Soğutucu",
@@ -1603,8 +1660,12 @@ def scan_devices(client):
     Aynı isimli cihazlar (ör. 2 RAM) konumlarından ayırt edilir, biri diğerini ezmez."""
     zones, info = {}, []
     used, kind_count = {}, {}
-    for d in client.devices:
+    for di, d in enumerate(client.devices):
         dtype = type_name(d)
+        modes = [str(getattr(m, "name", "")).lower() for m in (getattr(d, "modes", None) or [])]
+        no_direct = bool(modes) and not any(m in ("direct", "custom") for m in modes)
+        dev_index = getattr(d, "id", di)
+        offset = 0
         loc = str(getattr(getattr(d, "metadata", None), "location", "") or "")
         base = f"{d.name} @{loc}" if loc else d.name
         used[base] = used.get(base, 0) + 1
@@ -1613,6 +1674,7 @@ def scan_devices(client):
         kind_count[kind_tr] = kind_count.get(kind_tr, 0) + 1
         for z in d.zones:
             n = len(z.leds)
+            z_start, offset = offset, offset + n
             ztype = type_name(z)
             if hasattr(z, "leds_max"):
                 lo, hi = z.leds_min, z.leds_max
@@ -1630,7 +1692,9 @@ def scan_devices(client):
                 "kind_tr": kind_tr, "kind_no": kind_count[kind_tr], "mat": mat,
                 "fan_ok": mat is None and dtype in FAN_DEVICE_TYPES,
                 "fan_hint": any(k in z.name.upper() for k in FAN_HINTS),
-                "slow": dtype == "DRAM", "dtype": dtype,
+                "slow": dtype == "DRAM" or no_direct, "dtype": dtype,
+                "dev_index": dev_index, "z_start": z_start,
+                "group": "Çevre birimleri" if dtype in PERIPHERALS else "Kasa içi",
                 "keys": {norm_led_name(getattr(l, "name", "")): k for k, l in enumerate(z.leds)}
                 if dtype in ("KEYBOARD", "KEYPAD") else {},
             })
@@ -1704,18 +1768,83 @@ def purple_check(parent, var, cmd, text="", bg=CARD):
                           cursor="hand2")
 
 
+class ScrollFrame(tk.Frame if tk else object):
+    """İçeriği taşarsa kaydırılabilen alan (fare tekerleği ile)."""
+
+    def __init__(self, parent, bg=BG):
+        super().__init__(parent, bg=bg)
+        self.canvas = tk.Canvas(self, bg=bg, highlightthickness=0, bd=0)
+        self.sb = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
+        self.inner = tk.Frame(self.canvas, bg=bg)
+        self._win = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
+        self.canvas.configure(yscrollcommand=self.sb.set)
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        self.sb.grid(row=0, column=1, sticky="ns")
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+        self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
+        self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfigure(self._win, width=e.width))
+        self.canvas.scroll_owner = self
+
+
+class FlowFrame(tk.Frame if tk else object):
+    """Düğmeleri yan yana dizer; sığmayanlar alt satıra geçer (pencere daralınca üst üste binmez)."""
+
+    def __init__(self, parent, bg=CARD, gap=6):
+        super().__init__(parent, bg=bg, height=1)
+        self.gap = gap
+        self.flow_width = 0          # DİKKAT: tkinter '_w' adını kendisi kullanır, ona dokunma
+        self.bind("<Configure>", self._on_conf)
+
+    def _on_conf(self, e):
+        if e.width != self.flow_width:
+            self.flow_width = e.width
+            self.relayout()
+
+    def relayout(self):
+        width = self.flow_width or self.winfo_width()
+        if width <= 1:                       # henüz ekrana yerleşmedi: kısa aralıkla birkaç kez dene
+            self._tries = getattr(self, "_tries", 0) + 1
+            if self._tries < 20:
+                self.after(50, self.relayout)
+            return
+        self._tries = 0
+        x = y = rowh = 0
+        for w in self.winfo_children():
+            ww, hh = w.winfo_reqwidth(), w.winfo_reqheight()
+            if x > 0 and x + ww > width:
+                x, y, rowh = 0, y + rowh + self.gap, 0
+            w.place(x=x, y=y)
+            x += ww + self.gap
+            rowh = max(rowh, hh)
+        self.configure(height=max(1, y + rowh))
+
+
+def auto_wrap(label, container, margin=20):
+    """Etiketin satır genişliğini kapsayıcısına göre ayarlar (taşan yazı alta kayar)."""
+    container.bind("<Configure>", lambda e: label.configure(wraplength=max(120, e.width - margin)), add="+")
+
+
+def make_card(parent, title, bg=CARD):
+    outer = tk.Frame(parent, bg=bg, padx=20, pady=16, highlightthickness=1, highlightbackground=LINE)
+    tk.Label(outer, text=title.upper(), bg=bg, fg=MUTED, font=FONT_S, anchor="w").pack(fill="x", pady=(0, 10))
+    inner = tk.Frame(outer, bg=bg)
+    inner.pack(fill="both", expand=True)
+    return outer, inner
+
+
 # ----------------------------------------------------------------------------
 # Fan hızı: LibreHardwareMonitor (pip install HardwareMonitor) üzerinden
 # Yönetici yetkisi ve PawnIO sürücüsü gerekir. Kendi iş parçacığında çalışır.
 # ----------------------------------------------------------------------------
 FAN_MODES = ("BIOS", "Sabit", "Sıcaklığa göre")           # alfabetik
-FAN_PRESETS = {                                          # CPU °C -> fan %
+FAN_PRESETS = {                                          # °C -> fan %
     "Dengeli":    [(40, 30), (60, 45), (70, 65), (80, 90), (85, 100)],
     "Performans": [(40, 45), (60, 65), (70, 85), (78, 100)],
     "Sessiz":     [(40, 25), (60, 35), (70, 50), (80, 80), (85, 100)],
 }
-PANIC_TEMP = 85.0            # bu sıcaklıkta kontrol edilen tüm fanlar %100
-FAN_MIN = {"pump": 50, "cpu": 30, "case": 20}
+PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
+FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
 
 
 def is_admin():
@@ -1751,8 +1880,10 @@ def curve_value(points, temp):
     return points[-1][1]
 
 
-def fan_kind(name):
+def fan_kind(name, htype=""):
     u = name.upper()
+    if "GPU" in str(htype).upper() or "GPU" in u:
+        return "gpu"
     if "PUMP" in u or "POMPA" in u or "OPT" in u:
         return "pump"
     if "CPU" in u:
@@ -1760,127 +1891,117 @@ def fan_kind(name):
     return "case"
 
 
-def fan_target(cfg, kind, cpu_temp):
-    """Bir fanın hedef yüzdesi. None = BIOS'a bırak."""
+def fan_target(cfg, kind, temps):
+    """Bir fanın hedef yüzdesi. None = BIOS'a bırak. Ekran kartı fanları ekran kartı sıcaklığına bakar."""
     mode = cfg.get("mode", "BIOS")
     if mode == "BIOS":
         return None
+    temp = temps.get("Ekran kartı") if kind == "gpu" else temps.get("CPU")
     if mode == "Sabit":
         pct = float(cfg.get("pct", 60))
     else:
-        pct = curve_value(FAN_PRESETS.get(cfg.get("preset", "Dengeli"), FAN_PRESETS["Dengeli"]), cpu_temp)
-    if cpu_temp is not None and cpu_temp >= PANIC_TEMP:
+        pct = curve_value(FAN_PRESETS.get(cfg.get("preset", "Dengeli"), FAN_PRESETS["Dengeli"]), temp)
+    if temp is not None and temp >= PANIC_TEMP:
         pct = 100.0
     return max(float(FAN_MIN[kind]), min(100.0, pct))
 
 
-class FanManager:
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.cfg = {}            # fan adı -> {"mode", "pct", "preset"}
-        self.fans = []           # [{"name", "rpm", "pct", "can_control", "kind", "target"}]
-        self.temps = {}          # {"CPU": 55.0, ...}
-        self.error = None
-        self.running = False
-        self.thread = None
+def _hw_walk(hw):
+    hw.Update()
+    yield hw
+    for sub in hw.SubHardware:
+        yield from _hw_walk(sub)
 
-    def start(self):
-        if not self.running:
-            self.running = True
-            self.thread = threading.Thread(target=self._run, daemon=True)
-            self.thread.start()
 
-    def stop(self, wait=2.0):
-        self.running = False
-        if self.thread is not None:
-            self.thread.join(wait)
+def read_hardware(computer):
+    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları."""
+    fans, controls, cpu_t, gpu_t, board_t = {}, {}, [], [], []
+    htypes = {}
+    for top in computer.Hardware:
+        for hw in _hw_walk(top):
+            htype = str(getattr(hw, "HardwareType", "")).upper()
+            hid = str(hw.Identifier)
+            htypes[hid] = htype
+            for sn in hw.Sensors:
+                stype = str(sn.SensorType).split(".")[-1].upper()
+                val = sn.Value
+                val = None if val is None else float(val)
+                key = (hid, int(sn.Index))
+                if stype == "FAN":
+                    fans[key] = (sn.Name, val)
+                elif stype == "CONTROL":
+                    controls[key] = (sn.Name, val, sn.Control)
+                elif stype == "TEMPERATURE" and val is not None and 0 < val < 125:
+                    n = sn.Name.upper()
+                    if "GPU" in htype:
+                        gpu_t.append((0 if "CORE" in n else 1, val))
+                    elif "CPU" in htype:
+                        cpu_t.append((0 if ("TCTL" in n or "PACKAGE" in n or "TDIE" in n) else 1, val))
+                    elif "MOTHERBOARD" in htype or "SUPERIO" in htype:
+                        board_t.append(val)
 
-    def set_cfg(self, name, **kw):
-        with self.lock:
-            self.cfg.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"}).update(kw)
+    def best(lst):
+        if not lst:
+            return None
+        p = min(x for x, _ in lst)
+        return max(v for x, v in lst if x == p)
 
-    def snapshot(self):
-        with self.lock:
-            return [dict(f) for f in self.fans], dict(self.temps), self.error
+    temps = {}
+    for k, v in (("CPU", best(cpu_t)), ("Ekran kartı", best(gpu_t)), ("Anakart", max(board_t) if board_t else None)):
+        if v is not None:
+            temps[k] = v
+    rows, seen = [], {}
+    for key in sorted(set(fans) | set(controls)):
+        fname, rpm = fans.get(key, (None, None))
+        cname, pct, ctrl = controls.get(key, (None, None, None))
+        name = fname or cname or f"Fan {key[1] + 1}"
+        if "GPU" in htypes.get(key[0], "") and "GPU" not in name.upper():
+            name = f"GPU {name}"
+        seen[name] = seen.get(name, 0) + 1
+        if seen[name] > 1:
+            name = f"{name} ({seen[name]})"
+        rows.append({"name": name, "rpm": rpm, "pct": pct, "ctrl": ctrl, "can_control": ctrl is not None,
+                     "kind": fan_kind(name, htypes.get(key[0], ""))})
+    rows.sort(key=lambda r: tr_key(r["name"]))
+    return rows, temps
 
-    @staticmethod
-    def _walk(hw):
-        hw.Update()
-        yield hw
-        for sub in hw.SubHardware:
-            yield from FanManager._walk(sub)
 
-    def _read(self, computer):
-        fans, controls, cpu_temps, board_temps = {}, {}, [], []
-        for top in computer.Hardware:
-            for hw in self._walk(top):
-                htype = str(getattr(hw, "HardwareType", "")).upper()
-                for sn in hw.Sensors:
-                    stype = str(sn.SensorType).split(".")[-1].upper()
-                    val = sn.Value
-                    val = None if val is None else float(val)
-                    key = (str(hw.Identifier), int(sn.Index))
-                    if stype == "FAN":
-                        fans[key] = (sn.Name, val)
-                    elif stype == "CONTROL":
-                        controls[key] = (sn.Name, val, sn.Control)
-                    elif stype == "TEMPERATURE" and val is not None and 0 < val < 125:
-                        if "CPU" in htype:
-                            n = sn.Name.upper()
-                            pri = 0 if ("TCTL" in n or "PACKAGE" in n or "TDIE" in n) else 1
-                            cpu_temps.append((pri, val))
-                        elif "MOTHERBOARD" in htype or "SUPERIO" in htype:
-                            board_temps.append(val)
-        cpu = None
-        if cpu_temps:
-            best = min(p for p, _ in cpu_temps)
-            cpu = max(v for p, v in cpu_temps if p == best)
-        temps = {}
-        if cpu is not None:
-            temps["CPU"] = cpu
-        if board_temps:
-            temps["Anakart"] = max(board_temps)
-        rows, seen = [], {}
-        for key in sorted(set(fans) | set(controls)):
-            fname, rpm = fans.get(key, (None, None))
-            cname, pct, ctrl = controls.get(key, (None, None, None))
-            name = fname or cname or f"Fan {key[1] + 1}"
-            seen[name] = seen.get(name, 0) + 1
-            if seen[name] > 1:
-                name = f"{name} ({seen[name]})"
-            rows.append({"name": name, "rpm": rpm, "pct": pct, "ctrl": ctrl,
-                         "can_control": ctrl is not None, "kind": fan_kind(name)})
-        rows.sort(key=lambda r: tr_key(r["name"]))
-        return rows, temps, cpu
+def fan_worker(conn):
+    """AYRI SÜREÇTE çalışır: LibreHardwareMonitor ana programı (ve ışıkları) kilitlemesin.
+    Kapanırken (ya da ana program beklenmedik şekilde kapanırsa) bütün fanları BIOS'a geri verir."""
+    def send(msg):
+        conn.send(msg)
 
-    def _run(self):
-        if not is_admin():
-            self.error = "admin"
-            self.running = False
-            return
-        try:
-            from HardwareMonitor.Hardware import Computer
-        except Exception:
-            self.error = "Fan kontrolü için komut satırında: pip install HardwareMonitor"
-            self.running = False
-            return
-        computer, touched, applied = None, {}, {}
-        try:
-            computer = Computer()
-            computer.IsMotherboardEnabled = True
-            computer.IsCpuEnabled = True
-            computer.IsControllerEnabled = True
-            computer.Open()
-            while self.running:
-                rows, temps, cpu = self._read(computer)
-                with self.lock:
-                    cfg = {k: dict(v) for k, v in self.cfg.items()}
-                for r in rows:
-                    target = fan_target(cfg.get(r["name"], {}), r["kind"], cpu) if r["can_control"] else None
-                    r["target"] = target
-                    ctrl = r.pop("ctrl")
-                    if ctrl is None:
-                        continue
+    if not is_admin():
+        send({"error": "admin"})
+        return
+    try:
+        from HardwareMonitor.Hardware import Computer
+    except Exception:
+        send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
+        return
+    computer, touched, applied, cfg = None, {}, {}, {}
+    try:
+        computer = Computer()
+        computer.IsMotherboardEnabled = True
+        computer.IsCpuEnabled = True
+        computer.IsControllerEnabled = True
+        computer.IsGpuEnabled = True
+        computer.Open()
+        while True:
+            while conn.poll():
+                msg = conn.recv()
+                if msg == "stop":
+                    return
+                if isinstance(msg, dict):
+                    cfg = msg
+            rows, temps = read_hardware(computer)
+            out = []
+            for r in rows:
+                ctrl = r.pop("ctrl")
+                target = fan_target(cfg.get(r["name"], {}), r["kind"], temps) if ctrl is not None else None
+                r["target"] = target
+                if ctrl is not None:
                     try:
                         if target is None:
                             if applied.get(r["name"]) is not None:
@@ -1892,30 +2013,101 @@ class FanManager:
                             touched[r["name"]] = ctrl
                     except Exception as e:
                         r["error"] = str(e)
-                if not any(r["rpm"] or r["can_control"] for r in rows):
-                    self.error = "Anakartın fan çipi okunamadı. PawnIO kurulu mu, Gigabyte Control Center kapalı mı?"
-                else:
-                    self.error = None
+                out.append(r)
+            err = None
+            if not any(r["rpm"] or r["can_control"] for r in out):
+                err = "Anakartın fan çipi okunamadı. PawnIO kurulu mu, Gigabyte Control Center kapalı mı?"
+            send({"fans": out, "temps": temps, "error": err})
+            for _ in range(10):
+                if conn.poll():
+                    break
+                time.sleep(0.1)
+    except (EOFError, BrokenPipeError, OSError):
+        pass                                    # ana program kapandı
+    except Exception as e:
+        try:
+            send({"error": f"Fan kontrolü başlatılamadı: {e}"})
+        except Exception:
+            pass
+    finally:
+        for ctrl in touched.values():           # kontrolü BIOS'a geri ver
+            try:
+                ctrl.SetDefault()
+            except Exception:
+                pass
+        if computer is not None:
+            try:
+                computer.Close()
+            except Exception:
+                pass
+
+
+class FanManager:
+    """Ana programdaki temsilci: ayrı süreçle boru (pipe) üzerinden konuşur."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.cfg = {}
+        self.fans = []
+        self.temps = {}
+        self.error = None
+        self.proc = None
+        self.conn = None
+        self.running = False
+
+    def start(self):
+        if self.proc is not None and self.proc.is_alive():
+            return
+        import multiprocessing as mp
+        ctx = mp.get_context("spawn") if sys.platform == "win32" else mp.get_context()
+        parent, child = ctx.Pipe()
+        self.proc = ctx.Process(target=fan_worker, args=(child,), daemon=True)
+        self.proc.start()
+        self.conn, self.running = parent, True
+        self._push()
+        threading.Thread(target=self._reader, daemon=True).start()
+
+    def _reader(self):
+        while self.running:
+            try:
+                msg = self.conn.recv()
+            except (EOFError, OSError):
+                break
+            with self.lock:
+                if "fans" in msg:
+                    self.fans, self.temps = msg["fans"], msg["temps"]
+                self.error = msg.get("error")
+        self.running = False
+
+    def _push(self):
+        if self.conn is not None:
+            try:
                 with self.lock:
-                    self.fans, self.temps = rows, temps
-                for _ in range(10):
-                    if not self.running:
-                        break
-                    time.sleep(0.1)
-        except Exception as e:
-            self.error = f"Fan kontrolü başlatılamadı: {e}"
-        finally:
-            for ctrl in touched.values():      # kapanırken kontrolü BIOS'a geri ver
-                try:
-                    ctrl.SetDefault()
-                except Exception:
-                    pass
-            if computer is not None:
-                try:
-                    computer.Close()
-                except Exception:
-                    pass
-            self.running = False
+                    cfg = {k: dict(v) for k, v in self.cfg.items()}
+                self.conn.send(cfg)
+            except Exception:
+                pass
+
+    def set_cfg(self, name, **kw):
+        with self.lock:
+            self.cfg.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"}).update(kw)
+        self._push()
+
+    def snapshot(self):
+        with self.lock:
+            return [dict(f) for f in self.fans], dict(self.temps), self.error
+
+    def stop(self, wait=3.0):
+        self.running = False
+        if self.conn is not None:
+            try:
+                self.conn.send("stop")
+            except Exception:
+                pass
+        if self.proc is not None:
+            self.proc.join(wait)
+            if self.proc.is_alive():
+                self.proc.terminate()
 
 
 FAN = FanManager()
@@ -2057,12 +2249,42 @@ def set_autostart(on):
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 
-def claim_single_instance(on_show, wait=0.0):
-    """İkinci kopya açılırsa ilk kopyayı öne getirir ve kendini kapatır.
-    wait: yeniden başlatmada eski kopyanın kapanmasını bu kadar saniye bekle."""
+APP_VERSION = "9.2"
+
+
+def claim_single_instance(on_show, wait=0.0, on_replace=None):
+    """Tek kopya kilidi. Dönüş: True (bu kopya çalışsın), False (aynı sürüm zaten açık, o öne geldi),
+    "old" (eski, devri bilmeyen bir sürüm açık).
+    Açık olan kopya FARKLI sürümse kendini kapatır ve bu kopya onun yerine geçer."""
     deadline = time.time() + wait
     while True:
+        # 1) açık bir kopya var mı? (bağlanabiliyorsak var)
+        try:
+            c = socket.create_connection(("127.0.0.1", INSTANCE_PORT), 1)
+        except OSError:
+            c = None
+        if c is not None:
+            try:
+                c.settimeout(2)
+                c.sendall(f"show:{APP_VERSION}".encode())
+                reply = c.recv(16)
+            except OSError:
+                reply = b""
+            finally:
+                c.close()
+            if reply == b"replace":            # eski kopya kapanıyor, yerini almak için bekle
+                deadline = time.time() + 12
+                time.sleep(0.3)
+                continue
+            if reply == b"same":
+                return False
+            if time.time() < deadline:         # (yeniden başlatma) eski kopya hâlâ kapanıyor olabilir
+                time.sleep(0.25)
+                continue
+            return "old"
+        # 2) kimse dinlemiyor: kapıyı al (kapanmış eski kopyanın bekleyen bağlantıları engel olmasın)
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             srv.bind(("127.0.0.1", INSTANCE_PORT))
             break
@@ -2071,22 +2293,24 @@ def claim_single_instance(on_show, wait=0.0):
             if time.time() < deadline:
                 time.sleep(0.25)
                 continue
-            try:
-                c = socket.create_connection(("127.0.0.1", INSTANCE_PORT), 1)
-                c.sendall(b"show")
-                c.close()
-            except OSError:
-                pass
-            return False
+            return True                        # kilit alınamadı ama kimse de açık değil: yine de çalış
     srv.listen(2)
 
     def serve():
         while True:
             try:
                 conn, _ = srv.accept()
-                conn.recv(16)
+                msg = conn.recv(32).decode("utf-8", "ignore")
+                other = msg[5:] if msg.startswith("show:") else ""
+                replace = bool(other and other != APP_VERSION and on_replace is not None)
+                conn.sendall(b"replace" if replace else b"same")
+                try:                     # önce karşı taraf kapatsın: kapı boşta beklemede kalmasın
+                    conn.settimeout(2)
+                    conn.recv(1)
+                except OSError:
+                    pass
                 conn.close()
-                on_show()
+                (on_replace if replace else on_show)()
             except OSError:
                 return
 
@@ -2095,50 +2319,537 @@ def claim_single_instance(on_show, wait=0.0):
 
 
 # ----------------------------------------------------------------------------
-# Uygulama
-# OpenRGB ile SADECE motor iş parçacığı konuşur (bağlantı bozulmasın diye).
-# Arayüz motora self.cmds kuyruğuyla komut yollar, motor arayüze self.uiq ile haber verir.
+# Uygulama ikonu ve masaüstü kısayolu
 # ----------------------------------------------------------------------------
+import base64
+import io
+
+ICON_B64 = (
+    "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"
+)
+ICON_ICO = os.path.join(APP_DIR, "rgb_studio.ico")
+APP_ID = "RGBStudio.App"
+
+
+def set_app_id():
+    """Görev çubuğunda Python simgesi yerine RGB Studio ikonu görünsün."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
+        except Exception:
+            pass
+
+
+def load_icon_image(custom=""):
+    """Tepsi için PIL resmi: özel ikon > rgb_studio.ico > gömülü ikon."""
+    from PIL import Image
+    for path in (custom, ICON_ICO):
+        if path and os.path.isfile(path):
+            try:
+                return Image.open(path).convert("RGBA")
+            except Exception:
+                pass
+    return Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGBA")
+
+
+def apply_window_icon(root, custom=""):
+    try:
+        if sys.platform == "win32":
+            ico = custom if custom.lower().endswith(".ico") and os.path.isfile(custom) else ICON_ICO
+            if not custom.lower().endswith(".png") and os.path.isfile(ico):
+                root.iconbitmap(default=ico)
+                return
+        img = tk.PhotoImage(file=custom) if custom.lower().endswith(".png") and os.path.isfile(custom) \
+            else tk.PhotoImage(data=ICON_B64)
+        root.iconphoto(True, img)
+        root._icon_ref = img
+    except Exception:
+        pass
+
+
+def icon_for_shortcut(custom=""):
+    """Kısayol için .ico yolu (gerekirse PNG'den üretir)."""
+    if custom.lower().endswith(".ico") and os.path.isfile(custom):
+        return custom
+    target = os.path.join(APP_DIR, "rgb_studio_custom.ico") if custom else ICON_ICO
+    if custom or not os.path.isfile(ICON_ICO):
+        try:
+            img = load_icon_image(custom)
+            img.save(target, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        except Exception:
+            return ""
+    return target
+
+
+def create_shortcut(icon=""):
+    """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
+    q = lambda p: str(p).replace("'", "''")
+    script = os.path.abspath(sys.argv[0])
+    ps = ("$d=[Environment]::GetFolderPath('Desktop');"
+          "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));"
+          f"$s.TargetPath='{q(windowless_python())}';$s.Arguments='\"{q(script)}\"';"
+          f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(icon or ICON_ICO)}';$s.Save()")
+    r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
+    return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+# ----------------------------------------------------------------------------
+# Yerleşim (sahne): cihazların masadaki/kasadaki yeri, efekt akış yönü
+# ----------------------------------------------------------------------------
+import struct
+
+FPS = 50
+FLOWS = ("Ayrı ayrı", "Birleşik")                                  # alfabetik
+DIRECTIONS = ("Aşağıdan yukarı", "Dıştan merkeze", "Merkezden dışa", "Sağdan sola", "Soldan sağa",
+              "Yukarıdan aşağı")                                   # alfabetik
+SCENE_W, SCENE_H = 1000.0, 620.0
+VIRTUAL = 120               # birleşik akışta tüm cihazlar bu uzunlukta tek bir şerit gibi hesaplanır
+
+
+def default_layout(info, existing, fans):
+    """Yerleşimi olmayan bölgeler için başlangıç yeri: kasa içi üstte, klavye altta, fare sağında."""
+    out = {}
+    fan_x, case_i, per_x = 40.0, 0, 860.0
+    def is_fan(z):   # motor ilk taradığında fan işaretleri henüz gelmemiş olabilir: girişin adına da bak
+        return z["zid"] in fans or (z["fan_ok"] and z["fan_hint"] and z["n"] > 1)
+
+    taken_fan = sum(1 for z in info if z["zid"] in existing and is_fan(z))
+    fan_x += taken_fan * 90
+    for z in info:
+        zid = z["zid"]
+        if zid in existing:
+            continue
+        if is_fan(z):
+            out[zid] = {"x": fan_x, "y": 40.0, "w": 60.0, "h": 300.0, "vertical": True, "rev": False}
+            fan_x += 90
+        elif z["group"] == "Kasa içi":
+            col, row = divmod(case_i, 4)
+            out[zid] = {"x": 330.0 + col * 250, "y": 40.0 + row * 80, "w": 220.0, "h": 50.0,
+                        "vertical": False, "rev": False}
+            case_i += 1
+        elif z["mat"]:
+            out[zid] = {"x": 250.0, "y": 420.0, "w": 460.0, "h": 150.0, "vertical": False, "rev": False}
+        elif z["dtype"] == "MOUSE":
+            out[zid] = {"x": 740.0, "y": 450.0, "w": 80.0, "h": 110.0, "vertical": True, "rev": False}
+        else:
+            out[zid] = {"x": per_x, "y": 420.0, "w": 110.0, "h": 60.0, "vertical": False, "rev": False}
+            per_x = min(SCENE_W - 120, per_x + 20)
+    return out
+
+
+def box4(box):
+    return (box["x"], box["y"], box["w"], box["h"])
+
+
+def led_positions(n, mat, box):
+    """Bölgedeki her LED'in yerleşim alanındaki konumu."""
+    x, y, w, h = box4(box)
+    rev = box.get("rev", False)
+    if mat:
+        W, H, col, row = mat
+        out = []
+        for i in range(n):
+            c = (W - 1 - col[i]) if rev else col[i]
+            out.append((x + (c + 0.5) / W * w, y + (row[i] + 0.5) / H * h))
+        return out
+    if n <= 1:
+        return [(x + w / 2, y + h / 2)] * n
+    out = []
+    for i in range(n):
+        t = (i + 0.5) / n
+        if rev:
+            t = 1 - t
+        out.append((x + w / 2, y + t * h) if box.get("vertical") else (x + t * w, y + h / 2))
+    return out
+
+
+def projector(points, direction):
+    """Konumu 0..1 aralığında bir 'akış sırası'na çevirir (seçilen başlangıç ve yöne göre)."""
+    if not points:
+        return lambda px, py: 0.0
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    sw, sh = max(1e-6, x1 - x0), max(1e-6, y1 - y0)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    md = max(1e-6, max(math.hypot(px - cx, py - cy) for px, py in points))
+    return {
+        "Soldan sağa": lambda px, py: (px - x0) / sw,
+        "Sağdan sola": lambda px, py: (x1 - px) / sw,
+        "Yukarıdan aşağı": lambda px, py: (py - y0) / sh,
+        "Aşağıdan yukarı": lambda px, py: (y1 - py) / sh,
+        "Merkezden dışa": lambda px, py: math.hypot(px - cx, py - cy) / md,
+        "Dıştan merkeze": lambda px, py: 1 - math.hypot(px - cx, py - cy) / md,
+    }.get(direction, lambda px, py: (px - x0) / sw)
+
+
+# ----------------------------------------------------------------------------
+# Cihaz kanalları: her cihaz OpenRGB'ye KENDİ bağlantısıyla, en son kareyi gönderir.
+# Gönderdikten sonra OpenRGB'nin işlediğini teyit eder (ping) -> kuyruk birikmez, gecikme olmaz.
+# Yavaş bir cihaz (RAM, bazı ekran kartları) diğerlerini bekletmez.
+# ----------------------------------------------------------------------------
+PKT_COUNT, PKT_NAME, PKT_UPDATELEDS = 0, 50, 1050
+
+
+def _recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("OpenRGB bağlantıyı kapattı")
+        buf += chunk
+    return bytes(buf)
+
+
+def _send_pkt(sock, dev, pkt, data=b""):
+    sock.sendall(b"ORGB" + struct.pack("<III", dev, pkt, len(data)) + data)
+
+
+def _ping(sock):
+    """OpenRGB önceki paketleri işleyene kadar bekler."""
+    _send_pkt(sock, 0, PKT_COUNT)
+    while True:
+        hdr = _recv_exact(sock, 16)
+        if hdr[:4] != b"ORGB":
+            raise ConnectionError("OpenRGB'den beklenmeyen cevap")
+        _, pkt, size = struct.unpack("<III", hdr[4:])
+        if size:
+            _recv_exact(sock, size)
+        if pkt == PKT_COUNT:
+            return
+
+
+def pack_leds(colors):
+    body = bytearray(struct.pack("<H", len(colors)))
+    for r, g, b in colors:
+        body += bytes((r, g, b, 0))
+    return struct.pack("<I", len(body) + 4) + bytes(body)
+
+
+class Lane(threading.Thread):
+    def __init__(self, host, port, dev_index, min_interval=0.0):
+        super().__init__(daemon=True)
+        self.host, self.port, self.dev = host, int(port), dev_index
+        self.min_interval = min_interval
+        self.slot = None
+        self.ev = threading.Event()
+        self.alive = True
+        self.error = None
+        self.sent = 0
+
+    def push(self, colors):
+        self.slot = colors
+        self.ev.set()
+
+    def stop(self):
+        self.alive = False
+        self.ev.set()
+
+    def run(self):
+        sock = None
+        last = 0.0
+        try:
+            sock = socket.create_connection((self.host, self.port), 3)
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            sock.settimeout(5)
+            _send_pkt(sock, 0, PKT_NAME, f"RGB Studio kanal {self.dev}".encode() + b"\0")
+            while self.alive:
+                if not self.ev.wait(1.0):
+                    continue
+                self.ev.clear()
+                wait = self.min_interval - (time.perf_counter() - last)
+                if wait > 0:
+                    time.sleep(wait)
+                colors = self.slot
+                if colors is None or not self.alive:
+                    continue
+                _send_pkt(sock, self.dev, PKT_UPDATELEDS, pack_leds(colors))
+                last = time.perf_counter()
+                _ping(sock)
+                self.sent += 1
+        except Exception as e:
+            if self.alive:
+                self.error = e
+        finally:
+            if sock is not None:
+                try:
+                    sock.close()
+                except Exception:
+                    pass
+
+
+def rgb_of(c):
+    return (int(getattr(c, "red", getattr(c, "r", 0))), int(getattr(c, "green", getattr(c, "g", 0))),
+            int(getattr(c, "blue", getattr(c, "b", 0))))
+
+
+# ----------------------------------------------------------------------------
+# Uygulama
+# OpenRGB ile motor iş parçacığı ve cihaz kanalları konuşur; arayüz sadece çizer.
+# Arayüz motora self.cmds ile komut yollar, motor arayüze self.uiq ile haber verir.
+# ----------------------------------------------------------------------------
+def speed_from_pct(pct):
+    return 0.1 + 2.9 * (max(1, min(100, pct)) - 1) / 99
+
+
+def pct_from_speed(speed):
+    return int(round(1 + (max(0.1, min(3.0, speed)) - 0.1) / 2.9 * 99))
+
+
+class SceneView:
+    """Cihazları yerleşimdeki yerlerinde, LED'leri canlı renkleriyle çizer. editable=True ise sürüklenebilir."""
+
+    def __init__(self, app, parent, editable=False):
+        self.app, self.editable = app, editable
+        self.canvas = tk.Canvas(parent, bg=CANVAS_BG, highlightthickness=0, height=280)
+        self.canvas.pack(fill="both", expand=True)
+        self.key = None
+        self.dots, self.last, self.scene, self.tags = {}, {}, [], {}
+        self.sel = None
+        self.drag = None
+        self.geo = (1.0, 0.0, 0.0)
+        self.canvas.bind("<Configure>", lambda e: self.invalidate())
+        if editable:
+            self.canvas.bind("<ButtonPress-1>", self._press)
+            self.canvas.bind("<B1-Motion>", self._motion)
+            self.canvas.bind("<ButtonRelease-1>", self._release)
+
+    def invalidate(self):
+        self.key = None
+
+    def draw(self, scene, preview):
+        cv = self.canvas
+        W, H = max(cv.winfo_width(), 200), max(cv.winfo_height(), 150)
+        key = (W, H, self.sel, tuple((t["id"], tuple(round(v, 1) for v in t["box4"]), len(t["pos"])) for t in scene))
+        if key != self.key:
+            self._rebuild(scene, W, H)
+            self.key = key
+        for tid, dots in self.dots.items():
+            cols = preview.get(tid)
+            if not cols:
+                continue
+            for dot, c in zip(dots, cols):
+                hx = to_hex(c)
+                if self.last.get(dot) != hx:
+                    cv.itemconfigure(dot, fill=hx)
+                    self.last[dot] = hx
+
+    def _rebuild(self, scene, W, H):
+        cv = self.canvas
+        cv.delete("all")
+        self.dots, self.last, self.tags, self.scene = {}, {}, {}, list(scene)
+        s = min((W - 30) / SCENE_W, (H - 30) / SCENE_H)
+        ox, oy = (W - SCENE_W * s) / 2, (H - SCENE_H * s) / 2
+        self.geo = (s, ox, oy)
+        if self.editable:
+            cv.create_rectangle(ox, oy, ox + SCENE_W * s, oy + SCENE_H * s, outline=LINE, dash=(4, 4))
+        for idx, t in enumerate(scene):
+            x, y, w, h = t["box4"]
+            tag = f"t{idx}"
+            self.tags[tag] = t["id"]
+            X, Y = ox + x * s, oy + y * s
+            sel = t["id"] == self.sel
+            cv.create_rectangle(X, Y, X + w * s, Y + h * s, outline=ACC if sel else LINE, width=2 if sel else 1,
+                                fill=CARD if self.editable else "", tags=(tag,))
+            cv.create_text(X + 2, Y - 4, text=t["label"], anchor="sw", fill=ACC_H if sel else MUTED, font=FONT_S,
+                           tags=(tag,))
+            n = len(t["pos"])
+            spacing = math.sqrt(max(1.0, w * h) / max(1, n)) * s
+            r = max(1.5, min(7.0, spacing * 0.33))
+            dots = []
+            for px, py in t["pos"]:
+                X2, Y2 = ox + px * s, oy + py * s
+                dots.append(cv.create_oval(X2 - r, Y2 - r, X2 + r, Y2 + r, fill="#000", outline="", tags=(tag,)))
+            self.dots[t["id"]] = dots
+
+    def _hit(self, ex, ey):
+        s, ox, oy = self.geo
+        sx, sy = (ex - ox) / s, (ey - oy) / s
+        for idx in range(len(self.scene) - 1, -1, -1):
+            x, y, w, h = self.scene[idx]["box4"]
+            if x - 8 <= sx <= x + w + 8 and y - 8 <= sy <= y + h + 8:
+                return idx
+        return None
+
+    def _press(self, e):
+        idx = self._hit(e.x, e.y)
+        self.sel = self.scene[idx]["id"] if idx is not None else None
+        self.drag = [e.x, e.y, idx, 0.0, 0.0] if idx is not None else None
+        self.app._layout_selected(self.sel)
+        self.key = None
+
+    def _motion(self, e):
+        if not self.drag:
+            return
+        dx, dy = e.x - self.drag[0], e.y - self.drag[1]
+        self.drag[0], self.drag[1] = e.x, e.y
+        self.drag[3] += dx
+        self.drag[4] += dy
+        self.canvas.move(f"t{self.drag[2]}", dx, dy)
+
+    def _release(self, e):
+        if self.drag and (abs(self.drag[3]) > 0 or abs(self.drag[4]) > 0):
+            s = self.geo[0]
+            self.app._move_box(self.scene[self.drag[2]]["id"], self.drag[3] / s, self.drag[4] / s)
+        self.drag = None
+
+
 class App:
+    PAGES = (("preview", "💡  Önizleme"), ("settings", "🎨  Ayarlar"), ("devices", "🖥  Cihazlar"),
+             ("layout", "🧭  Yerleşim"), ("fan", "🌀  Fan"), ("system", "⚙  Sistem"))
+
     def __init__(self, root):
         self.root = root
         self.s = load_settings()
         root.title("RGB Studio")
         root.configure(bg=BG)
-        root.geometry("1500x980")
-        root.minsize(1200, 820)
+        root.geometry("1400x900")
+        root.minsize(980, 660)
         try:
-            root.state("zoomed")      # Windows'ta tam ekran başlat
-        except tk.TclError:
+            root.state("zoomed")
+        except Exception:
             pass
+        apply_window_icon(root, self.s.get("icon", ""))
 
         self.lock = threading.Lock()
         self.cmds = queue.Queue()
         self.uiq = queue.Queue()
+        self.wake = threading.Event()          # mod/renk değişince ve bas vurunca motoru hemen uyandırır
+        AUDIO.wake = self.wake
         self.running = True
+        self._quitting = False
 
-        # motorla paylaşılan ayarlar (lock ile)
+        # ---- motorla paylaşılan ayarlar (lock ile) ----
         self.sel = set(self.s.get("selected") or [])
         self.fans = set(self.s.get("fans") or [])
         self.color_order = dict(self.s.get("color_order") or {})
-        self.params = SimpleNamespace(c1=tuple(self.s["c1"]), c2=tuple(self.s["c2"]), speed=float(self.s["speed"]))
+        self.zone_cfg = {k: dict(v) for k, v in (self.s.get("zone_cfg") or {}).items()}
+        self.layout = {k: dict(v) for k, v in (self.s.get("layout") or {}).items()}
+        self.layout_ver = 0
+        self.flow = self.s.get("flow") if self.s.get("flow") in FLOWS else FLOWS[0]
+        self.direction = self.s.get("direction") if self.s.get("direction") in DIRECTIONS else "Soldan sağa"
+        self.palette = [{"rgb": tuple(p["rgb"]), "on": bool(p.get("on", True))} for p in (self.s.get("palette") or [])]
+        if not self.palette:
+            self.palette = [{"rgb": tuple(self.s["c1"]), "on": True}, {"rgb": tuple(self.s["c2"]), "on": True}]
+        self.params = SimpleNamespace(c1=self.palette[0]["rgb"], c2=self.palette[0]["rgb"], colors=[],
+                                      speed=float(self.s["speed"]))
         self.brightness = self.s["brightness"] / 100
         by_name = {e.name: e for e in ALL_EFFECTS}
         self.effect_cls = by_name.get(self.s["effect"], RainbowWave)
         self.power = True
         self.react_kb = self.s.get("react_kb", "Kapalı")
         self.react_ms = self.s.get("react_ms", "Kapalı")
+        self.test = None
         self.tray = None
-        self._quitting = False
-        self.test = None           # {"zid", "leds"}: ayar penceresindeki kırmızı test
         self.zone_info = []
         self.preview = {}
-        self.preview_layout = ()
-        self.preview_mats = {}
-        self._layout_key = None
+        self.scene_ui = []
         self.instances = {}
-        self.dots = {}
+        self.page = None
+        self.layout_sel = None
+        self._tickn = 0
+        self._strip_last = {}
+        self.fan_names = ()
+        self.fan_rows = {}
+        self._sync_palette(save=False)
 
+        root.report_callback_exception = self._on_ui_error
         self._build_ui()
         threading.Thread(target=self._engine, daemon=True).start()
         root.after(60, self._tick)
@@ -2147,41 +2858,136 @@ class App:
         if "--tray" in sys.argv and self.tray is not None:
             root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
-        root.after(1200, self._check_deps)
+        root.after(1500, self._check_deps)
 
-    # ================= Arayüz =================
+    def _on_ui_error(self, exc, val, tb):
+        import traceback
+        text = "".join(traceback.format_exception(exc, val, tb))
+        try:
+            with open(os.path.join(APP_DIR, "rgb_studio_hata.log"), "a", encoding="utf-8") as f:
+                f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION} (arayüz) =====\n{text}\n")
+        except OSError:
+            pass
+        try:
+            self._set_status("Bir hata oldu, rgb_studio_hata.log dosyasına yazıldı", "bad")
+        except Exception:
+            pass
+
+    # ================= Arayüz iskeleti =================
     def _build_ui(self):
-        head = tk.Frame(self.root, bg=BG)
-        head.pack(fill="x", padx=28, pady=(20, 0))
-        tk.Label(head, text="RGB Studio", bg=BG, fg=TXT, font=FONT_T).pack(side="left")
-        # sayfa sekmeleri
-        self.tab_btns = {}
-        for key, text in (("light", "💡  Işık"), ("fan", "🌀  Fan")):
-            b = flat_button(head, text, lambda k=key: self._show_page(k), bg=CARD2, hover=LINE, fg=TXT, padx=20)
-            b.pack(side="left", padx=(24 if key == "light" else 6, 0))
-            self.tab_btns[key] = b
-        self.mode_badge = tk.Label(head, text="", bg=CARD2, fg=TXT, font=FONT_B, padx=16, pady=7)
-        self.mode_badge.pack(side="left", padx=(24, 0))
-        flat_button(head, "⚙", self._settings_dialog, bg=CARD2, hover=LINE, fg=TXT, padx=14).pack(side="right", padx=(10, 0))
-        self.power_btn = flat_button(head, "⏻  Açık", self._toggle_power)
-        self.power_btn.pack(side="right")
+        root = self.root
+        st = ttk.Style()
+        try:
+            st.theme_use("clam")
+        except Exception:
+            pass
+        st.configure("Vertical.TScrollbar", background=CARD2, troughcolor=BG, bordercolor=BG, arrowcolor=MUTED,
+                     lightcolor=CARD2, darkcolor=CARD2)
+        root.columnconfigure(1, weight=1)
+        root.rowconfigure(0, weight=1)
+
+        # kenar menü
+        side = tk.Frame(root, bg=CARD, width=230)
+        side.grid(row=0, column=0, sticky="ns")
+        side.pack_propagate(False)
+        try:
+            self._side_icon = tk.PhotoImage(data=ICON_B64)
+            tk.Label(side, image=self._side_icon, bg=CARD).pack(pady=(22, 6))
+        except Exception:
+            pass
+        tk.Label(side, text="RGB Studio", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 16)).pack()
+        tk.Label(side, text=f"sürüm {APP_VERSION}", bg=CARD, fg=MUTED, font=FONT_S).pack(pady=(0, 18))
+        self.nav = {}
+        for key, text in self.PAGES:
+            b = flat_button(side, text, lambda k=key: self._show_page(k), bg=CARD, hover=CARD2, fg=TXT, padx=18,
+                            pady=10, anchor="w")
+            b.pack(fill="x", padx=12, pady=2)
+            self.nav[key] = b
+        self.power_btn = flat_button(side, "⏻  Işıklar açık", self._toggle_power, padx=16, pady=10)
+        self.power_btn.pack(side="bottom", fill="x", padx=12, pady=16)
+
+        # sağ taraf
+        main = tk.Frame(root, bg=BG)
+        main.grid(row=0, column=1, sticky="nsew")
+        main.columnconfigure(0, weight=1)
+        main.rowconfigure(2, weight=1)
+        head = tk.Frame(main, bg=BG)
+        head.grid(row=0, column=0, sticky="ew", padx=26, pady=(20, 0))
+        head.columnconfigure(0, weight=1)
+        self.page_title = tk.Label(head, text="", bg=BG, fg=TXT, font=FONT_T, anchor="w")
+        self.page_title.grid(row=0, column=0, sticky="w")
+        self.mode_badge = tk.Label(head, text="", bg=BG, fg=ACC_H, font=FONT_B, anchor="w")
+        self.mode_badge.grid(row=1, column=0, sticky="w", pady=(2, 0))
         self.status = tk.Label(head, text="●  OpenRGB bekleniyor…", bg=CARD2, fg=MUTED, font=FONT, padx=14, pady=7)
-        self.status.pack(side="right", padx=12)
+        self.status.grid(row=0, column=1, rowspan=2, sticky="e")
+        self.strip = tk.Canvas(main, height=4, bg=BG, highlightthickness=0)
+        self.strip.grid(row=1, column=0, sticky="ew", padx=26, pady=(14, 0))
+        self.strip_items = [self.strip.create_rectangle(0, 0, 0, 4, fill=ACC, outline="") for _ in range(60)]
+        self.strip.bind("<Configure>", lambda e: self._layout_strip(e.width))
+        box = tk.Frame(main, bg=BG)
+        box.grid(row=2, column=0, sticky="nsew", padx=26, pady=18)
+        box.rowconfigure(0, weight=1)
+        box.columnconfigure(0, weight=1)
+        self.pages = {}
+        for key, _ in self.PAGES:
+            f = tk.Frame(box, bg=BG)
+            f.grid(row=0, column=0, sticky="nsew")
+            self.pages[key] = f
+        self._build_preview_page(self.pages["preview"])
+        self._build_settings_page(self.pages["settings"])
+        self._build_devices_page(self.pages["devices"])
+        self._build_layout_page(self.pages["layout"])
+        self._build_fan_page(self.pages["fan"])
+        self._build_system_page(self.pages["system"])
+        root.bind_all("<MouseWheel>", self._on_wheel)
+        self._show_page("preview")
 
-        self.strip = tk.Canvas(self.root, height=4, bg=BG, highlightthickness=0)
-        self.strip.pack(fill="x", padx=28, pady=(16, 0))
-        self.strip_items = [self.strip.create_rectangle(0, 0, 0, 4, fill=ACC, outline="") for _ in range(120)]
-        self.strip.bind("<Configure>", lambda e: self._layout_strip())
+    def _show_page(self, key):
+        self.page = key
+        self.pages[key].tkraise()
+        for k, b in self.nav.items():
+            b.base_bg = ACC if k == key else CARD
+            b.configure(bg=b.base_bg)
+        self.page_title.configure(text=dict(self.PAGES)[key].split("  ", 1)[-1])
+        if key == "fan":
+            FAN.start()
+        elif key == "system":
+            self._render_system()
+        self.preview_view.invalidate()
+        self.layout_view.invalidate()
 
-        self.pages = {"light": tk.Frame(self.root, bg=BG), "fan": tk.Frame(self.root, bg=BG)}
-        main = self.pages["light"]
+    def _on_wheel(self, e):
+        w = e.widget
+        while w is not None:
+            if isinstance(w, ScrollFrame):
+                w.canvas.yview_scroll(int(-e.delta / 120), "units")
+                return
+            if isinstance(w, tk.Listbox):
+                return
+            w = getattr(w, "master", None)
 
-        # Sol: modlar
-        left, li = card(main, "Modlar")
-        left.pack(side="left", fill="y")
-        self.listbox = tk.Listbox(li, width=26, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
+    def _layout_strip(self, width):
+        k = len(self.strip_items)
+        for i, it in enumerate(self.strip_items):
+            self.strip.coords(it, width * i / k, 0, width * (i + 1) / k + 1, 4)
+
+    def _set_status(self, text, state):
+        self.status.configure(text="●  " + text, fg={"ok": GREEN, "wait": MUTED, "bad": PINK}[state])
+
+    # ================= Önizleme sayfası =================
+    def _build_preview_page(self, pg):
+        pg.columnconfigure(1, weight=1)
+        pg.rowconfigure(0, weight=1)
+        mc, mi = make_card(pg, "Modlar")
+        mc.grid(row=0, column=0, sticky="ns")
+        mi.rowconfigure(0, weight=1)
+        self.listbox = tk.Listbox(mi, width=26, bg=CARD, fg=TXT, font=FONT, bd=0, highlightthickness=0,
                                   selectbackground=ACC, selectforeground="#ffffff", activestyle="none",
                                   exportselection=False)
+        sb = ttk.Scrollbar(mi, orient="vertical", command=self.listbox.yview)
+        self.listbox.configure(yscrollcommand=sb.set)
+        self.listbox.grid(row=0, column=0, sticky="ns")
+        sb.grid(row=0, column=1, sticky="ns")
         self.list_map = []
         for title, group in (("IŞIK MODLARI", sorted(EFFECTS, key=lambda e: tr_key(e.name))),
                              ("♪  ŞARKI MODLARI", sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name)))):
@@ -2199,382 +3005,15 @@ class App:
         self.listbox.selection_set(self._sel_index)
         self.listbox.see(self._sel_index)
         self.listbox.bind("<<ListboxSelect>>", lambda e: self._on_effect())
-        self.listbox.pack(fill="both", expand=True)
 
-        right = tk.Frame(main, bg=BG)
-        right.pack(side="left", fill="both", expand=True, padx=(20, 0))
-
-        # Önizleme
-        pv, pi = card(right, "Önizleme")
-        pv.pack(fill="both", expand=True)
-        self.canvas = tk.Canvas(pi, height=300, bg=CANVAS_BG, highlightthickness=0)
-        self.canvas.pack(fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: setattr(self, "_layout_key", None))
-        self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w")
+        pc, pi = make_card(pg, "Önizleme")
+        pc.grid(row=0, column=1, sticky="nsew", padx=(16, 0))
+        self.preview_view = SceneView(self, pi, editable=False)
+        self.hint = tk.Label(pi, text="", bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
         self.hint.pack(fill="x", pady=(8, 0))
+        auto_wrap(self.hint, pi)
 
-        # Ayarlar: tek satır
-        cv, cbox = card(right, "Ayarlar")
-        cv.pack(fill="x", pady=(20, 0))
-        ci = tk.Frame(cbox, bg=CARD)
-        ci.pack(fill="x")
-        self.c1_btn = flat_button(ci, "Renk 1", lambda: self._pick(1), width=9)
-        self.c1_btn.pack(side="left")
-        self.c2_btn = flat_button(ci, "Renk 2", lambda: self._pick(2), width=9)
-        self.c2_btn.pack(side="left", padx=(10, 32))
-        self._paint_color_buttons()
-        tk.Label(ci, text="Hız", bg=CARD, fg=MUTED, font=FONT).pack(side="left")
-        self.speed_var = tk.DoubleVar(value=self.params.speed)
-        purple_scale(ci, self.speed_var, 0.1, 3.0, 0.05, self._on_sliders).pack(side="left", padx=(10, 32))
-        tk.Label(ci, text="Parlaklık", bg=CARD, fg=MUTED, font=FONT).pack(side="left")
-        self.bright_var = tk.DoubleVar(value=self.brightness * 100)
-        purple_scale(ci, self.bright_var, 0, 100, 1, self._on_sliders).pack(side="left", padx=10)
-
-        # klavye / fare tepkileri
-        self.react_btns = {}
-        for key, label, options in (("kb", "Klavye tuşa basınca", KB_REACTIONS), ("ms", "Fare tıklayınca", MOUSE_REACTIONS)):
-            row = tk.Frame(cbox, bg=CARD)
-            row.pack(fill="x", pady=(14, 0))
-            tk.Label(row, text=label, bg=CARD, fg=MUTED, font=FONT, width=18, anchor="w").pack(side="left")
-            self.react_btns[key] = {}
-            for o in options:
-                b = flat_button(row, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2, hover=LINE, fg=TXT,
-                                padx=12, pady=5)
-                b.pack(side="left", padx=(0, 6))
-                self.react_btns[key][o] = b
-        self.react_hint = tk.Label(cbox, text="", bg=CARD, fg=PINK, font=FONT, anchor="w")
-        self.react_hint.pack(fill="x", pady=(8, 0))
-        self._paint_reactions()
-
-        # Cihazlar: kaydırılabilir liste
-        dv, di = card(right, "Cihazlar")
-        dv.pack(fill="both", pady=(20, 0))
-        self.dev_canvas = tk.Canvas(di, bg=CARD, highlightthickness=0, height=280)
-        self.dev_canvas.pack(side="left", fill="both", expand=True)
-        self.dev_frame = tk.Frame(self.dev_canvas, bg=CARD)
-        self._dev_win = self.dev_canvas.create_window(0, 0, window=self.dev_frame, anchor="nw")
-        self.dev_frame.bind("<Configure>", lambda e: self.dev_canvas.configure(scrollregion=self.dev_canvas.bbox("all")))
-        self.dev_canvas.bind("<Configure>", lambda e: self.dev_canvas.itemconfigure(self._dev_win, width=e.width))
-        self.dev_canvas.bind_all("<MouseWheel>", self._on_wheel)
-        self._render_devices()
-        self._build_fan_page(self.pages["fan"])
-        self._show_page("light")
-
-    def _show_page(self, key):
-        for k, page in self.pages.items():
-            page.pack_forget()
-            b = self.tab_btns[k]
-            b.base_bg = ACC if k == key else CARD2
-            b.configure(bg=b.base_bg)
-        self.pages[key].pack(fill="both", expand=True, padx=28, pady=20)
-        self.page = key
-        if key == "light":
-            self.mode_badge.pack(side="left", padx=(24, 0))
-        else:
-            self.mode_badge.pack_forget()
-            FAN.start()
-
-    # ================= Fan sayfası =================
-    def _build_fan_page(self, page):
-        self.fan_rows = {}
-        self.fan_names = ()
-        top = tk.Frame(page, bg=BG)
-        top.pack(fill="x")
-        tc, ti = card(top, "Sıcaklıklar")
-        tc.pack(side="left", fill="y")
-        self.temp_lbl = tk.Label(ti, text="–", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 18), justify="left")
-        self.temp_lbl.pack(anchor="w")
-        ic, ii = card(top, "Bilgi")
-        ic.pack(side="left", fill="both", expand=True, padx=(20, 0))
-        tk.Label(ii, text=("BIOS: fanı anakart yönetir (program dokunmaz).   Sabit: seçtiğin yüzdede döner.\n"
-                           f"Sıcaklığa göre: CPU sıcaklığına göre hızlanır.   Güvenlik: CPU {int(PANIC_TEMP)}°C olursa tüm fanlar %100.\n"
-                           "Program kapanınca bütün fanlar BIOS kontrolüne geri döner. Gigabyte Control Center kapalı olmalı."),
-                 bg=CARD, fg=MUTED, font=FONT, justify="left").pack(anchor="w")
-
-        fc, fi = card(page, "Fanlar")
-        fc.pack(fill="both", expand=True, pady=(20, 0))
-        self.fan_msg = tk.Frame(fi, bg=CARD)
-        self.fan_msg.pack(fill="x")
-        self.fan_list = tk.Frame(fi, bg=CARD)
-        self.fan_list.pack(fill="both", expand=True)
-        self._fan_err_shown = None
-
-    def _fan_message(self, err):
-        if err == self._fan_err_shown:
-            return
-        self._fan_err_shown = err
-        for w in self.fan_msg.winfo_children():
-            w.destroy()
-        if not err:
-            return
-        if err == "admin":
-            tk.Label(self.fan_msg, text="Fan hızını değiştirmek için program yönetici olarak çalışmalı.",
-                     bg=CARD, fg=PINK, font=FONT).pack(side="left", pady=(0, 12))
-            flat_button(self.fan_msg, "Yönetici olarak yeniden başlat", self._restart_admin).pack(side="left", padx=12, pady=(0, 12))
-        else:
-            tk.Label(self.fan_msg, text=err, bg=CARD, fg=PINK, font=FONT, wraplength=900,
-                     justify="left").pack(side="left", pady=(0, 12))
-
-    def _restart_admin(self):
-        try:
-            ok = restart_as_admin()
-        except Exception as e:
-            ok, err = False, e
-        if not ok:
-            messagebox.showerror("RGB Studio", "Yönetici olarak başlatılamadı (onay verilmedi).")
-            return
-        self._quit()
-
-    def _build_fan_rows(self, fans):
-        for w in self.fan_list.winfo_children():
-            w.destroy()
-        self.fan_rows = {}
-        saved = self.s.setdefault("fan_cfg", {})
-        for f in fans:
-            name = f["name"]
-            cfg = saved.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"})
-            FAN.set_cfg(name, **cfg)
-            row = tk.Frame(self.fan_list, bg=CARD2, padx=14, pady=10)
-            row.pack(fill="x", pady=4)
-            tk.Label(row, text=name, bg=CARD2, fg=TXT, font=FONT_B, width=20, anchor="w").pack(side="left")
-            rpm = tk.Label(row, text="", bg=CARD2, fg=ACC_H, font=FONT, width=16, anchor="w")
-            rpm.pack(side="left")
-            mode_box = tk.Frame(row, bg=CARD2)
-            mode_box.pack(side="left", padx=(10, 20))
-            extra = tk.Frame(row, bg=CARD2)
-            extra.pack(side="left", fill="x", expand=True)
-            r = {"rpm": rpm, "mode_btns": {}, "extra": extra, "cfg": cfg, "can": f["can_control"]}
-            self.fan_rows[name] = r
-            if not f["can_control"]:
-                tk.Label(mode_box, text="Bu fan sadece okunabiliyor", bg=CARD2, fg=MUTED, font=FONT).pack(side="left")
-                continue
-            for m in FAN_MODES:
-                b = flat_button(mode_box, m, lambda n=name, m=m: self._set_fan_mode(n, m), bg=LINE, hover=ACC,
-                                fg=TXT, padx=12, pady=4)
-                b.pack(side="left", padx=(0, 4))
-                r["mode_btns"][m] = b
-            self._paint_fan_row(name)
-
-    def _paint_fan_row(self, name):
-        r = self.fan_rows[name]
-        cfg = r["cfg"]
-        for m, b in r["mode_btns"].items():
-            b.base_bg = ACC if m == cfg["mode"] else LINE
-            b.configure(bg=b.base_bg)
-        for w in r["extra"].winfo_children():
-            w.destroy()
-        if cfg["mode"] == "Sabit":
-            var = tk.IntVar(value=int(cfg["pct"]))
-            lbl = tk.Label(r["extra"], text=f"%{int(cfg['pct'])}", bg=CARD2, fg=ACC_H, font=FONT_B, width=5)
-
-            def on_pct(n=name, v=var, l=lbl):
-                self._set_fan(n, pct=int(v.get()))
-                l.configure(text=f"%{int(v.get())}")
-
-            purple_scale(r["extra"], var, 0, 100, 1, on_pct, length=260, bg=CARD2).pack(side="left")
-            lbl.pack(side="left", padx=8)
-        elif cfg["mode"] == "Sıcaklığa göre":
-            for p in sorted(FAN_PRESETS, key=tr_key):
-                b = flat_button(r["extra"], p, lambda n=name, p=p: (self._set_fan(n, preset=p), self._paint_fan_row(n)),
-                                bg=ACC if p == cfg["preset"] else LINE, hover=ACC_H, fg=TXT, padx=12, pady=4)
-                b.pack(side="left", padx=(0, 4))
-
-    def _set_fan_mode(self, name, mode):
-        self._set_fan(name, mode=mode)
-        self._paint_fan_row(name)
-
-    def _set_fan(self, name, **kw):
-        self.fan_rows[name]["cfg"].update(kw)
-        FAN.set_cfg(name, **kw)
-
-    def _update_fan_page(self):
-        fans, temps, err = FAN.snapshot()
-        self._fan_message(err)
-        names = tuple((f["name"], f["can_control"]) for f in fans)
-        if names != self.fan_names:
-            self.fan_names = names
-            self._build_fan_rows(fans)
-        for f in fans:
-            r = self.fan_rows.get(f["name"])
-            if r is None:
-                continue
-            rpm = "– RPM" if f["rpm"] is None else f"{int(f['rpm'])} RPM"
-            if f.get("target") is not None:
-                rpm += f"  ·  %{int(f['target'])}"
-            r["rpm"].configure(text=rpm)
-        if temps:
-            self.temp_lbl.configure(text="    ".join(f"{k}  {v:.0f}°C" for k, v in sorted(temps.items(), key=lambda kv: tr_key(kv[0]))),
-                                    fg=PINK if temps.get("CPU", 0) >= PANIC_TEMP else TXT)
-
-    def _on_wheel(self, e):
-        w = e.widget
-        while w is not None:
-            if w is self.dev_canvas:
-                self.dev_canvas.yview_scroll(int(-e.delta / 120), "units")
-                return
-            w = getattr(w, "master", None)
-
-    def _layout_strip(self):
-        w = self.strip.winfo_width()
-        k = len(self.strip_items)
-        for i, it in enumerate(self.strip_items):
-            self.strip.coords(it, w * i / k, 0, w * (i + 1) / k + 1, 4)
-
-    def _paint_color_buttons(self):
-        for btn, c in ((self.c1_btn, self.params.c1), (self.c2_btn, self.params.c2)):
-            fg = "#000000" if sum(c) > 380 else "#ffffff"
-            btn.base_bg = btn.hover_bg = to_hex(c)
-            btn.configure(bg=to_hex(c), fg=fg, activebackground=to_hex(c), activeforeground=fg)
-
-    def _set_status(self, text, state):
-        color = {"ok": GREEN, "wait": MUTED, "bad": PINK}[state]
-        self.status.configure(text="●  " + text, fg=color)
-
-    # ---------------- Cihaz listesi ----------------
-    def _render_devices(self):
-        for w in self.dev_frame.winfo_children():
-            w.destroy()
-        if not self.zone_info:
-            tk.Label(self.dev_frame, text="Cihaz yok. OpenRGB açık olmalı ve SDK Server başlatılmış olmalı.",
-                     bg=CARD, fg=MUTED, font=FONT).pack(anchor="w", pady=8)
-            return
-        for z in sorted(self.zone_info, key=lambda z: (tr_key(z["title"]), tr_key(z["zone"]))):
-            zid = z["zid"]
-            row = tk.Frame(self.dev_frame, bg=CARD2, padx=12, pady=8)
-            row.pack(fill="x", pady=4)
-            var = tk.BooleanVar(value=zid in self.sel)
-            purple_check(row, var, lambda zid=zid, v=var: self._toggle_zone(zid, v.get()), bg=CARD2).pack(side="left")
-            title = ("🌀  " if zid in self.fans else "") + z["title"]
-            tk.Label(row, text=title, bg=CARD2, fg=TXT, font=FONT_B, width=14, anchor="w").pack(side="left", padx=(6, 0))
-            tk.Label(row, text=f"{z['dev']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT).pack(side="left", padx=(12, 0))
-            flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, hover=ACC, fg=TXT,
-                        padx=14, pady=4).pack(side="right")
-            parts = [f"{z['n']} LED" if z["n"] else "LED yok"]
-            parts.append(f"Renk sırası: {self.color_order.get(zid, 'RGB')}")
-            tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED,
-                     font=FONT).pack(side="right", padx=14)
-
-    def _toggle_zone(self, zid, on):
-        with self.lock:
-            if on:
-                self.sel.add(zid)
-            else:
-                self.sel.discard(zid)
-
-    def _on_devices(self, info):
-        known = set(self.s.get("known") or [])
-        with self.lock:
-            for z in info:
-                zid = z["zid"]
-                if zid not in known:                 # yeni cihaz (RAM vb.) -> otomatik aktif
-                    self.sel.add(zid)
-                    if z["fan_ok"] and z["fan_hint"]:
-                        self.fans.add(zid)
-                    known.add(zid)
-            ok_ids = {z["zid"] for z in info if z["fan_ok"]}
-            all_ids = {z["zid"] for z in info}
-            self.fans = {f for f in self.fans if f in ok_ids or f not in all_ids}   # klavye vb. asla fan olmaz
-            self.zone_info = info
-        self.s["known"] = sorted(known)
-        self._render_devices()
-
-    # ---------------- Bölge ayarı: renk sırası + LED sayısı ----------------
-    def _zone_dialog(self, z):
-        zid = z["zid"]
-        orig_n = z["n"]
-        resizable = z["hi"] > z["lo"]
-        start_leds = orig_n or AUTO_FAN_LEDS
-        if resizable and orig_n < TEST_LEDS:
-            self.cmds.put(("resize", zid, min(TEST_LEDS, z["hi"])))   # test için yer aç
-        with self.lock:
-            self.test = {"zid": zid, "leds": start_leds}
-
-        win = tk.Toplevel(self.root, bg=CARD, padx=28, pady=22)
-        win.title("Bölge ayarı")
-        win.transient(self.root)
-        win.resizable(False, False)
-        tk.Label(win, text=f"{z['title']}  ›  {z['zone']}", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 14)).pack(anchor="w")
-        tk.Label(win, text=z["dev"], bg=CARD, fg=MUTED, font=FONT).pack(anchor="w", pady=(0, 14))
-
-        fan_var = tk.BooleanVar(value=zid in self.fans)
-        if z["fan_ok"]:
-            purple_check(win, fan_var, lambda: None, "Bu girişe fan bağlı").pack(anchor="w", pady=(0, 14))
-
-        # 1) renk sırası
-        tk.Label(win, text="1.  RENK SIRASI", bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w")
-        tk.Label(win, text="Şu an bu bölge KIRMIZI yanıyor olmalı.\nMavi ya da yeşil görüyorsan, kırmızı yanana kadar aşağıdan seç.",
-                 bg=CARD, fg=TXT, font=FONT, justify="left").pack(anchor="w", pady=(4, 8))
-        order_row = tk.Frame(win, bg=CARD)
-        order_row.pack(anchor="w", pady=(0, 18))
-        order = tk.StringVar(value=self.color_order.get(zid, "RGB"))
-        buttons = {}
-
-        def set_order(o):
-            order.set(o)
-            with self.lock:
-                if o == "RGB":
-                    self.color_order.pop(zid, None)
-                else:
-                    self.color_order[zid] = o
-            for k, b in buttons.items():
-                b.base_bg = ACC if k == o else CARD2
-                b.configure(bg=b.base_bg)
-
-        for o in ORDERS:
-            b = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2, hover=LINE, padx=12, pady=6)
-            b.pack(side="left", padx=(0, 6))
-            buttons[o] = b
-        set_order(order.get())
-
-        # 2) LED sayısı
-        leds = tk.IntVar(value=start_leds)
-        if resizable:
-            tk.Label(win, text="2.  LED SAYISI", bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w")
-            tk.Label(win, text="Kaydırıcıyı, son fanın son LED'i de kırmızı yanana kadar sağa çek.\nFazlası zarar vermez, sadece efektler biraz uzar.",
-                     bg=CARD, fg=TXT, font=FONT, justify="left").pack(anchor="w", pady=(4, 8))
-            lrow = tk.Frame(win, bg=CARD)
-            lrow.pack(anchor="w", fill="x")
-            val = tk.Label(lrow, text=str(start_leds), bg=CARD, fg=ACC_H, font=("Segoe UI Semibold", 14), width=4)
-
-            def on_leds():
-                val.configure(text=str(leds.get()))
-                with self.lock:
-                    if self.test:
-                        self.test["leds"] = int(leds.get())
-
-            purple_scale(lrow, leds, 1, min(TEST_LEDS, z["hi"]), 1, on_leds, length=420).pack(side="left")
-            val.pack(side="left", padx=10)
-
-        def close(save):
-            with self.lock:
-                self.test = None
-                if save and z["fan_ok"]:
-                    if fan_var.get():
-                        self.fans.add(zid)
-                    else:
-                        self.fans.discard(zid)
-            if resizable:
-                target = int(leds.get()) if save else orig_n
-                self.cmds.put(("resize", zid, max(target, z["lo"])))
-            win.destroy()
-            self._render_devices()
-
-        btns = tk.Frame(win, bg=CARD)
-        btns.pack(fill="x", pady=(22, 0))
-        flat_button(btns, "Kaydet", lambda: close(True)).pack(side="right")
-        orig_order = self.color_order.get(zid, "RGB")
-
-        def cancel():
-            set_order(orig_order)
-            close(False)
-
-        flat_button(btns, "Vazgeç", cancel, bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
-        win.protocol("WM_DELETE_WINDOW", cancel)
-        win.grab_set()
-
-    # ---------------- Olaylar ----------------
     def _mark_active(self):
-        """Seçili modu listede ▶ ile, üstte de rozet olarak göster."""
         for i, e in enumerate(self.list_map):
             if e is None:
                 continue
@@ -2589,7 +3028,7 @@ class App:
 
     def _on_effect(self):
         sel = self.listbox.curselection()
-        if not sel or self.list_map[sel[0]] is None:      # başlık satırı seçilemez
+        if not sel or self.list_map[sel[0]] is None:
             self.listbox.selection_clear(0, "end")
             self.listbox.selection_set(self._sel_index)
             return
@@ -2600,30 +3039,744 @@ class App:
         with self.lock:
             self.effect_cls = self.list_map[sel[0]]
             self.instances = {}
+        self.wake.set()
 
-    def _on_sliders(self):
+    def _next_mode(self):
+        cur = self.list_map[self._sel_index]
+        group = getattr(cur, "needs_audio", False)
+        idx = [i for i, e in enumerate(self.list_map) if e is not None and getattr(e, "needs_audio", False) == group]
+        nxt = idx[(idx.index(self._sel_index) + 1) % len(idx)] if self._sel_index in idx else idx[0]
+        self.listbox.selection_clear(0, "end")
+        self.listbox.selection_set(nxt)
+        self.listbox.see(nxt)
+        self._on_effect()
+
+    # ================= Ayarlar sayfası =================
+    def _build_settings_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        sf = ScrollFrame(pg)
+        sf.grid(row=0, column=0, sticky="nsew")
+        inner = sf.inner
+        inner.columnconfigure(0, weight=1)
+
+        c, ci = make_card(inner, "Renk paleti")
+        c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        lbl = tk.Label(ci, text="Tikli renkler efektlerde kullanılır. Renge tıklayarak değiştir, ✕ ile sil, "
+                                "istediğin kadar renk ekle.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x", pady=(0, 10))
+        auto_wrap(lbl, ci)
+        self.palette_flow = FlowFrame(ci)
+        self.palette_flow.pack(fill="x")
+        self._render_palette()
+
+        c, ci = make_card(inner, "Hız ve parlaklık")
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        ci.columnconfigure(1, weight=1)
+        self.speed_var = tk.IntVar(value=pct_from_speed(self.params.speed))
+        self.bright_var = tk.IntVar(value=int(round(self.brightness * 100)))
+        self.speed_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
+        self.bright_lbl = tk.Label(ci, text="", bg=CARD, fg=ACC_H, font=FONT_B, width=6, anchor="e")
+        for r, (name, var, lo, lbl2) in enumerate((("Hız", self.speed_var, 1, self.speed_lbl),
+                                                   ("Parlaklık", self.bright_var, 0, self.bright_lbl))):
+            tk.Label(ci, text=name, bg=CARD, fg=MUTED, font=FONT, width=10, anchor="w").grid(row=r, column=0, sticky="w", pady=8)
+            purple_scale(ci, var, lo, 100, 1, self._on_sliders, length=200).grid(row=r, column=1, sticky="ew", padx=10)
+            lbl2.grid(row=r, column=2, sticky="e")
+        self._on_sliders(apply=False)
+
+        c, ci = make_card(inner, "Efekt akışı")
+        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
+        tk.Label(ci, text="Akış", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+        self.flow_btns = {}
+        ff = FlowFrame(ci)
+        ff.pack(fill="x", pady=(6, 12))
+        for f in FLOWS:
+            self.flow_btns[f] = flat_button(ff, f, lambda f=f: self._set_flow(f), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        tk.Label(ci, text="Başlangıç ve yön (birleşik akışta ve klavyede)", bg=CARD, fg=MUTED, font=FONT,
+                 anchor="w").pack(fill="x")
+        self.dir_btns = {}
+        df = FlowFrame(ci)
+        df.pack(fill="x", pady=(6, 10))
+        for d in DIRECTIONS:
+            self.dir_btns[d] = flat_button(df, d, lambda d=d: self._set_direction(d), bg=CARD2, hover=LINE, fg=TXT,
+                                           padx=12, pady=5)
+        info = tk.Label(ci, text="Ayrı ayrı: her bölge efekti kendi LED sırasıyla oynatır (yönünü Cihazlar > Ayarla "
+                                 "veya Yerleşim > Ters çevir ile değiştirebilirsin).\nBirleşik: bütün cihazlar tek bir "
+                                 "şerit gibi davranır; ışık seçtiğin yerden başlayıp Yerleşim sayfasındaki dizilişe "
+                                 "göre cihazdan cihaza akar.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        info.pack(fill="x")
+        auto_wrap(info, ci)
+        self._paint_flow()
+
+        c, ci = make_card(inner, "Klavye ve fare tepkileri")
+        c.grid(row=3, column=0, sticky="ew", pady=(0, 16))
+        self.react_btns = {}
+        for key, label, options in (("kb", "Klavyede tuşa basınca", KB_REACTIONS), ("ms", "Fareyle tıklayınca", MOUSE_REACTIONS)):
+            tk.Label(ci, text=label, bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
+            fr = FlowFrame(ci)
+            fr.pack(fill="x", pady=(6, 12))
+            self.react_btns[key] = {}
+            for o in options:
+                self.react_btns[key][o] = flat_button(fr, o, lambda k=key, o=o: self._set_reaction(k, o), bg=CARD2,
+                                                      hover=LINE, fg=TXT, padx=12, pady=5)
+        info = tk.Label(ci, text="Tuş ışığı / Flaş: basılan noktadan bir ışık dalgası çıkar ve Yerleşim sayfasındaki "
+                                 "gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.",
+                        bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        info.pack(fill="x")
+        auto_wrap(info, ci)
+        self.react_hint = tk.Label(ci, text="", bg=CARD, fg=PINK, font=FONT, anchor="w")
+        self.react_hint.pack(fill="x", pady=(6, 0))
+        self._paint_reactions()
+
+    # ---- palet ----
+    def _render_palette(self):
+        for w in self.palette_flow.winfo_children():
+            w.destroy()
+        for i, p in enumerate(self.palette):
+            tile = tk.Frame(self.palette_flow, bg=CARD2, padx=8, pady=6)
+            var = tk.BooleanVar(value=p["on"])
+            tk.Checkbutton(tile, variable=var, command=lambda i=i, v=var: self._palette_toggle(i, v.get()),
+                           bg=CARD2, selectcolor=CARD, activebackground=CARD2, bd=0, highlightthickness=0,
+                           cursor="hand2").pack(side="left")
+            hx = to_hex(p["rgb"])
+            tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
+                      command=lambda i=i: self._palette_pick(i)).pack(side="left", padx=4, ipady=6)
+            if len(self.palette) > 1:
+                tk.Button(tile, text="✕", bg=CARD2, fg=MUTED, activebackground=CARD2, activeforeground=PINK,
+                          relief="flat", bd=0, cursor="hand2", font=FONT_S,
+                          command=lambda i=i: self._palette_remove(i)).pack(side="left", padx=(2, 0))
+        if len(self.palette) < 16:
+            flat_button(self.palette_flow, "＋  Renk ekle", self._palette_add, bg=CARD2, hover=LINE, fg=TXT,
+                        padx=12, pady=9)
+        self.palette_flow.relayout()
+
+    def _sync_palette(self, save=True):
+        if not any(p["on"] for p in self.palette):
+            self.palette[0]["on"] = True
+        on = [tuple(p["rgb"]) for p in self.palette if p["on"]]
         with self.lock:
-            self.params.speed = float(self.speed_var.get())
-            self.brightness = float(self.bright_var.get()) / 100
+            self.params.colors = list(on)
+            self.params.c1 = on[0]
+            self.params.c2 = on[1] if len(on) > 1 else on[0]
+        if save:
+            self.s["palette"] = [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette]
+        self.wake.set()
 
-    def _pick(self, which):
-        cur = self.params.c1 if which == 1 else self.params.c2
-        res = colorchooser.askcolor(color=to_hex(cur), title=f"Renk {which}")
+    def _palette_toggle(self, i, on):
+        self.palette[i]["on"] = on
+        forced = not any(p["on"] for p in self.palette)
+        self._sync_palette()
+        if forced:
+            self._render_palette()
+
+    def _palette_pick(self, i):
+        res = colorchooser.askcolor(color=to_hex(self.palette[i]["rgb"]), title="Renk seç")
         if res and res[0]:
-            c = tuple(int(x) for x in res[0])
+            self.palette[i]["rgb"] = tuple(int(x) for x in res[0])
+            self._sync_palette()
+            self._render_palette()
+
+    def _palette_add(self):
+        res = colorchooser.askcolor(color="#8b5cf6", title="Yeni renk")
+        if res and res[0]:
+            self.palette.append({"rgb": tuple(int(x) for x in res[0]), "on": True})
+            self._sync_palette()
+            self._render_palette()
+
+    def _palette_remove(self, i):
+        if len(self.palette) > 1:
+            del self.palette[i]
+            self._sync_palette()
+            self._render_palette()
+
+    # ---- hız / parlaklık / akış / tepkiler ----
+    def _on_sliders(self, apply=True):
+        sp, br = int(self.speed_var.get()), int(self.bright_var.get())
+        self.speed_lbl.configure(text=f"%{sp}")
+        self.bright_lbl.configure(text=f"%{br}")
+        if apply:
             with self.lock:
-                if which == 1:
-                    self.params.c1 = c
-                else:
-                    self.params.c2 = c
-            self._paint_color_buttons()
+                self.params.speed = speed_from_pct(sp)
+                self.brightness = br / 100
+            self.wake.set()
+
+    def _set_flow(self, f):
+        with self.lock:
+            self.flow = f
+            self.instances = {}
+        self.s["flow"] = f
+        self._paint_flow()
+        self.wake.set()
+
+    def _set_direction(self, d):
+        with self.lock:
+            self.direction = d
+            self.instances = {}
+        self.s["direction"] = d
+        self._paint_flow()
+        self.wake.set()
+
+    def _paint_flow(self):
+        for f, b in self.flow_btns.items():
+            b.base_bg = ACC if f == self.flow else CARD2
+            b.configure(bg=b.base_bg)
+        for d, b in self.dir_btns.items():
+            b.base_bg = ACC if d == self.direction else CARD2
+            b.configure(bg=b.base_bg)
+
+    def _set_reaction(self, key, option):
+        with self.lock:
+            if key == "kb":
+                self.react_kb = option
+            else:
+                self.react_ms = option
+        self.s["react_kb" if key == "kb" else "react_ms"] = option
+        self._paint_reactions()
+
+    def _paint_reactions(self):
+        current = {"kb": self.react_kb, "ms": self.react_ms}
+        for key, btns in self.react_btns.items():
+            for o, b in btns.items():
+                b.base_bg = ACC if o == current[key] else CARD2
+                b.configure(bg=b.base_bg)
 
     def _toggle_power(self):
         with self.lock:
             self.power = not self.power
             on = self.power
         self.power_btn.base_bg = ACC if on else CARD2
-        self.power_btn.configure(text="⏻  Açık" if on else "⏻  Kapalı", bg=self.power_btn.base_bg)
+        self.power_btn.configure(text="⏻  Işıklar açık" if on else "⏻  Işıklar kapalı", bg=self.power_btn.base_bg)
+        self.wake.set()
+
+    # ================= Cihazlar sayfası =================
+    def _build_devices_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        sf = ScrollFrame(pg)
+        sf.grid(row=0, column=0, sticky="nsew")
+        self.dev_inner = sf.inner
+        self.dev_inner.columnconfigure(0, weight=1)
+        self._render_devices()
+
+    def _render_devices(self):
+        for w in self.dev_inner.winfo_children():
+            w.destroy()
+        if not self.zone_info:
+            tk.Label(self.dev_inner, text="Cihaz yok. OpenRGB açılıyor olabilir; birkaç saniye bekle.",
+                     bg=BG, fg=MUTED, font=FONT).grid(row=0, column=0, sticky="w", pady=8)
+            return
+        r = 0
+        for group in sorted({z["group"] for z in self.zone_info}, key=tr_key):
+            zones = sorted([z for z in self.zone_info if z["group"] == group],
+                           key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
+            head = tk.Frame(self.dev_inner, bg=BG)
+            head.grid(row=r, column=0, sticky="ew", pady=(10 if r else 0, 6))
+            head.columnconfigure(0, weight=1)
+            tk.Label(head, text=group.upper(), bg=BG, fg=MUTED, font=FONT_S, anchor="w").grid(row=0, column=0, sticky="w")
+            ids = [z["zid"] for z in zones]
+            flat_button(head, "Tümünü seç", lambda ids=ids: self._select_many(ids, True), bg=CARD2, hover=LINE,
+                        fg=TXT, padx=10, pady=3).grid(row=0, column=1, padx=4)
+            flat_button(head, "Hiçbiri", lambda ids=ids: self._select_many(ids, False), bg=CARD2, hover=LINE,
+                        fg=TXT, padx=10, pady=3).grid(row=0, column=2)
+            r += 1
+            for z in zones:
+                self._device_row(r, z)
+                r += 1
+
+    def _device_row(self, r, z):
+        zid = z["zid"]
+        row = tk.Frame(self.dev_inner, bg=CARD2, padx=14, pady=9)
+        row.grid(row=r, column=0, sticky="ew", pady=3)
+        row.columnconfigure(2, weight=1)
+        var = tk.BooleanVar(value=zid in self.sel)
+        purple_check(row, var, lambda: self._toggle_zone(zid, var.get()), bg=CARD2).grid(row=0, column=0, rowspan=2)
+        title = ("🌀  " if zid in self.fans else "") + z["title"]
+        tk.Label(row, text=title, bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=1, sticky="w", padx=(6, 12))
+        sub = tk.Label(row, text=f"{z['dev']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT, anchor="w", justify="left")
+        sub.grid(row=1, column=1, columnspan=2, sticky="w", padx=(6, 12))
+        row.bind("<Configure>", lambda e, l=sub: l.configure(wraplength=max(150, e.width - 330)), add="+")
+        parts = [f"{z['n']} LED" if z["n"] else "LED yok", f"Renk: {self.color_order.get(zid, 'RGB')}"]
+        b = self.zone_cfg.get(zid, {}).get("bright", 100)
+        if b != 100:
+            parts.append(f"Parlaklık %{b}")
+        tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED, font=FONT,
+                 anchor="e").grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
+        flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, hover=ACC, fg=TXT, padx=14,
+                    pady=4).grid(row=0, column=4, rowspan=2)
+
+    def _toggle_zone(self, zid, on):
+        with self.lock:
+            (self.sel.add if on else self.sel.discard)(zid)
+        self.wake.set()
+
+    def _select_many(self, ids, on):
+        with self.lock:
+            for zid in ids:
+                (self.sel.add if on else self.sel.discard)(zid)
+        self._render_devices()
+        self.wake.set()
+
+    def _on_devices(self, info):
+        known = set(self.s.get("known") or [])
+        with self.lock:
+            for z in info:
+                zid = z["zid"]
+                if zid not in known:                 # yeni cihaz (RAM, ekran kartı vb.) -> otomatik aktif
+                    self.sel.add(zid)
+                    if z["fan_ok"] and z["fan_hint"]:
+                        self.fans.add(zid)
+                    known.add(zid)
+            ok_ids = {z["zid"] for z in info if z["fan_ok"]}
+            all_ids = {z["zid"] for z in info}
+            self.fans = {f for f in self.fans if f in ok_ids or f not in all_ids}
+            self.zone_info = info
+        self.s["known"] = sorted(known)
+        self._render_devices()
+
+    def _zone_dialog(self, z):
+        zid = z["zid"]
+        orig_n = z["n"]
+        resizable = z["hi"] > z["lo"]
+        start_leds = orig_n or AUTO_FAN_LEDS
+        if resizable and orig_n < TEST_LEDS:
+            self.cmds.put(("resize", zid, min(TEST_LEDS, z["hi"])))
+        with self.lock:
+            self.test = {"zid": zid, "leds": start_leds}
+        self.wake.set()
+
+        win = tk.Toplevel(self.root, bg=CARD, padx=28, pady=22)
+        win.title("Bölge ayarı")
+        win.transient(self.root)
+        win.resizable(False, False)
+        tk.Label(win, text=f"{z['title']}  ›  {z['zone']}", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 14)).pack(anchor="w")
+        tk.Label(win, text=z["dev"], bg=CARD, fg=MUTED, font=FONT).pack(anchor="w", pady=(0, 12))
+
+        fan_var = tk.BooleanVar(value=zid in self.fans)
+        if z["fan_ok"]:
+            purple_check(win, fan_var, lambda: None, "Bu girişe fan bağlı").pack(anchor="w", pady=(0, 6))
+        rev_var = tk.BooleanVar(value=self.layout.get(zid, {}).get("rev", False))
+        purple_check(win, rev_var, lambda: None, "Işık yönünü ters çevir").pack(anchor="w", pady=(0, 12))
+
+        tk.Label(win, text="RENK SIRASI", bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w")
+        tk.Label(win, text="Şu an bu bölge KIRMIZI yanıyor olmalı. Mavi/yeşil görüyorsan kırmızı yanana kadar seç.",
+                 bg=CARD, fg=TXT, font=FONT, justify="left", wraplength=520).pack(anchor="w", pady=(4, 8))
+        order_row = FlowFrame(win)
+        order_row.pack(fill="x", pady=(0, 14))
+        orig_order = self.color_order.get(zid, "RGB")
+        buttons = {}
+
+        def set_order(o):
+            with self.lock:
+                if o == "RGB":
+                    self.color_order.pop(zid, None)
+                else:
+                    self.color_order[zid] = o
+            for k, b in buttons.items():
+                b.base_bg = ACC if k == o else CARD2
+                b.configure(bg=b.base_bg)
+            self.wake.set()
+
+        for o in ORDERS:
+            buttons[o] = flat_button(order_row, o, lambda o=o: set_order(o), bg=CARD2, hover=LINE, padx=12, pady=6)
+        set_order(orig_order)
+
+        tk.Label(win, text="BU BÖLGENİN PARLAKLIĞI", bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w")
+        brow = tk.Frame(win, bg=CARD)
+        brow.pack(fill="x", pady=(4, 14))
+        bvar = tk.IntVar(value=self.zone_cfg.get(zid, {}).get("bright", 100))
+        blbl = tk.Label(brow, text=f"%{bvar.get()}", bg=CARD, fg=ACC_H, font=FONT_B, width=5)
+        purple_scale(brow, bvar, 0, 100, 1, lambda: blbl.configure(text=f"%{bvar.get()}"), length=380).pack(side="left")
+        blbl.pack(side="left", padx=8)
+
+        leds = tk.IntVar(value=start_leds)
+        if resizable:
+            tk.Label(win, text="LED SAYISI", bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w")
+            tk.Label(win, text="Kaydırıcıyı son fanın son LED'i de kırmızı yanana kadar çek. Fazlası zarar vermez.",
+                     bg=CARD, fg=TXT, font=FONT, justify="left", wraplength=520).pack(anchor="w", pady=(4, 8))
+            lrow = tk.Frame(win, bg=CARD)
+            lrow.pack(fill="x")
+            val = tk.Label(lrow, text=str(start_leds), bg=CARD, fg=ACC_H, font=("Segoe UI Semibold", 14), width=4)
+
+            def on_leds():
+                val.configure(text=str(leds.get()))
+                with self.lock:
+                    if self.test:
+                        self.test["leds"] = int(leds.get())
+                self.wake.set()
+
+            purple_scale(lrow, leds, 1, min(TEST_LEDS, z["hi"]), 1, on_leds, length=380).pack(side="left")
+            val.pack(side="left", padx=10)
+
+        def close(save):
+            with self.lock:
+                self.test = None
+                if save:
+                    if z["fan_ok"]:
+                        (self.fans.add if fan_var.get() else self.fans.discard)(zid)
+                    self.zone_cfg.setdefault(zid, {})["bright"] = int(bvar.get())
+                    if zid in self.layout:
+                        self.layout[zid]["rev"] = bool(rev_var.get())
+                    self.layout_ver += 1
+            if not save:
+                set_order(orig_order)
+            if resizable:
+                target = int(leds.get()) if save else orig_n
+                self.cmds.put(("resize", zid, max(target, z["lo"])))
+            win.destroy()
+            self._render_devices()
+            self.wake.set()
+
+        btns = tk.Frame(win, bg=CARD)
+        btns.pack(fill="x", pady=(20, 0))
+        flat_button(btns, "Kaydet", lambda: close(True)).pack(side="right")
+        flat_button(btns, "Vazgeç", lambda: close(False), bg=CARD2, hover=LINE, fg=TXT).pack(side="right", padx=8)
+        win.protocol("WM_DELETE_WINDOW", lambda: close(False))
+        win.grab_set()
+
+    # ================= Yerleşim sayfası =================
+    def _build_layout_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        c, ci = make_card(pg, "Cihazları gerçek yerlerine göre sürükle")
+        c.grid(row=0, column=0, sticky="nsew")
+        self.layout_view = SceneView(self, ci, editable=True)
+        tools = tk.Frame(pg, bg=BG)
+        tools.grid(row=1, column=0, sticky="ew", pady=(12, 0))
+        tools.columnconfigure(0, weight=1)
+        self.layout_sel_lbl = tk.Label(tools, text="Düzenlemek için bir cihaza tıkla.", bg=BG, fg=MUTED, font=FONT,
+                                       anchor="w")
+        self.layout_sel_lbl.grid(row=0, column=0, sticky="ew")
+        tf = FlowFrame(tools, bg=BG)
+        tf.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+        for text, act in (("↕  Döndür", "rotate"), ("⇄  Ters çevir", "reverse"), ("＋  Büyüt", "grow"),
+                          ("－  Küçült", "shrink"), ("⟲  Varsayılan yerleşim", "reset")):
+            flat_button(tf, text, lambda a=act: self._layout_tool(a), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=6)
+        info = tk.Label(tools, text="Örnek: klavyeyi farenin soluna koyup Ayarlar > Efekt akışı'nda Birleşik + Soldan "
+                                    "sağa seçersen ışık önce klavyede, sonra farede akar. Tuşa basınca çıkan dalga da "
+                                    "buradaki mesafelere göre kasaya ulaşır.", bg=BG, fg=MUTED, font=FONT,
+                        anchor="w", justify="left")
+        info.grid(row=2, column=0, sticky="ew", pady=(10, 0))
+        auto_wrap(info, tools)
+
+    def _layout_selected(self, zid):
+        self.layout_sel = zid
+        z = next((z for z in self.zone_info if z["zid"] == zid), None)
+        self.layout_sel_lbl.configure(text=f"Seçili: {z['title']}  ›  {z['zone']}" if z else
+                                      "Düzenlemek için bir cihaza tıkla.", fg=ACC_H if z else MUTED)
+
+    def _move_box(self, zid, dx, dy):
+        with self.lock:
+            b = self.layout.get(zid)
+            if b:
+                b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"] + dx))
+                b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"] + dy))
+                self.layout_ver += 1
+        self.s["layout"] = self.layout
+        self.wake.set()
+
+    def _layout_tool(self, action):
+        with self.lock:
+            if action == "reset":
+                self.layout = {}
+            else:
+                b = self.layout.get(self.layout_sel)
+                if not b:
+                    return
+                if action == "rotate":
+                    b["vertical"] = not b.get("vertical", False)
+                    b["w"], b["h"] = b["h"], b["w"]
+                elif action == "reverse":
+                    b["rev"] = not b.get("rev", False)
+                elif action in ("grow", "shrink"):
+                    k = 1.2 if action == "grow" else 1 / 1.2
+                    b["w"] = max(30.0, min(SCENE_W, b["w"] * k))
+                    b["h"] = max(30.0, min(SCENE_H, b["h"] * k))
+                b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"]))
+                b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"]))
+            self.layout_ver += 1
+        self.s["layout"] = self.layout
+        self.layout_view.invalidate()
+        self.wake.set()
+
+    # ================= Fan sayfası =================
+    def _build_fan_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        sf = ScrollFrame(pg)
+        sf.grid(row=0, column=0, sticky="nsew")
+        inner = sf.inner
+        inner.columnconfigure(0, weight=1)
+        c, ci = make_card(inner, "Sıcaklıklar")
+        c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        self.temp_lbl = tk.Label(ci, text="Okunuyor…", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 17), anchor="w",
+                                 justify="left")
+        self.temp_lbl.pack(fill="x")
+        auto_wrap(self.temp_lbl, ci)
+        c, ci = make_card(inner, "Bilgi")
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        info = tk.Label(ci, text=(
+            "BIOS: fanı anakart yönetir.  Sabit: seçtiğin yüzdede döner.  Sıcaklığa göre: işlemci fanları CPU'ya, "
+            f"ekran kartı fanları ekran kartı sıcaklığına göre hızlanır.\nGüvenlik: {int(PANIC_TEMP)}°C'de ilgili fanlar "
+            "%100 olur; kasa fanı %20, CPU ve ekran kartı fanı %30, pompa %50 altına inmez. Program kapanınca fanlar "
+            "BIOS'a geri döner.\n\nHub'a bağlı fanlar (Asiahorse vb.): hub fanları SATA'dan besler; anakart sadece "
+            "hub'ın 4 pinli PWM kablosunun takılı olduğu SYS_FAN girişini görür. O kablo takılıysa o girişte hub'daki "
+            "fanlardan birinin RPM'i görünür ve verdiğin hız bütün hub fanlarına uygulanır. Kablo takılı değilse "
+            "RPM 0 görünür; donanım bu bilgiyi anakarta göndermediği için hiçbir program okuyamaz."),
+            bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        info.pack(fill="x")
+        auto_wrap(info, ci)
+        c, ci = make_card(inner, "Fanlar")
+        c.grid(row=2, column=0, sticky="ew")
+        self.hide_idle_var = tk.BooleanVar(value=self.s.get("hide_idle_fans", False))
+        purple_check(ci, self.hide_idle_var, self._toggle_hide_idle,
+                     "Bağlı olmayan fanları gizle (0 RPM ve kontrol edilemeyen)").pack(anchor="w", pady=(0, 10))
+        self.fan_msg = tk.Frame(ci, bg=CARD)
+        self.fan_msg.pack(fill="x")
+        self.fan_list = tk.Frame(ci, bg=CARD)
+        self.fan_list.pack(fill="x")
+        self.fan_list.columnconfigure(0, weight=1)
+        self._fan_err_shown = None
+
+    def _toggle_hide_idle(self):
+        self.s["hide_idle_fans"] = bool(self.hide_idle_var.get())
+        self.fan_names = ()
+
+    def _fan_message(self, err):
+        if err == self._fan_err_shown:
+            return
+        self._fan_err_shown = err
+        for w in self.fan_msg.winfo_children():
+            w.destroy()
+        if not err:
+            return
+        if err == "admin":
+            tk.Label(self.fan_msg, text="Fan hızını değiştirmek için program yönetici olarak çalışmalı.", bg=CARD,
+                     fg=PINK, font=FONT).pack(anchor="w", pady=(0, 8))
+            flat_button(self.fan_msg, "Yönetici olarak yeniden başlat", self._restart_admin).pack(anchor="w", pady=(0, 12))
+        else:
+            lbl = tk.Label(self.fan_msg, text=err, bg=CARD, fg=PINK, font=FONT, anchor="w", justify="left")
+            lbl.pack(fill="x", pady=(0, 12))
+            auto_wrap(lbl, self.fan_msg)
+
+    def _fan_title(self, name):
+        return self.s.setdefault("fan_names", {}).get(name, name)
+
+    def _build_fan_rows(self, fans):
+        for w in self.fan_list.winfo_children():
+            w.destroy()
+        self.fan_rows = {}
+        saved = self.s.setdefault("fan_cfg", {})
+        hide = self.s.get("hide_idle_fans", False)
+        shown = [f for f in fans if not (hide and not f["rpm"] and not f["can_control"])]
+        for r, f in enumerate(sorted(shown, key=lambda f: tr_key(self._fan_title(f["name"])))):
+            name = f["name"]
+            cfg = saved.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"})
+            FAN.set_cfg(name, **cfg)
+            row = tk.Frame(self.fan_list, bg=CARD2, padx=14, pady=10)
+            row.grid(row=r, column=0, sticky="ew", pady=4)
+            row.columnconfigure(0, weight=1)
+            top = tk.Frame(row, bg=CARD2)
+            top.grid(row=0, column=0, sticky="ew")
+            top.columnconfigure(0, weight=1)
+            title = self._fan_title(name) + ("" if self._fan_title(name) == name else f"   ({name})")
+            tk.Label(top, text=title, bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
+            rpm = tk.Label(top, text="", bg=CARD2, fg=ACC_H, font=FONT, anchor="e")
+            rpm.grid(row=0, column=1, sticky="e", padx=10)
+            flat_button(top, "✎  Adlandır", lambda n=name: self._rename_fan(n), bg=LINE, hover=ACC, fg=TXT,
+                        padx=10, pady=3).grid(row=0, column=2)
+            modes = FlowFrame(row, bg=CARD2)
+            modes.grid(row=1, column=0, sticky="ew", pady=(8, 0))
+            extra = tk.Frame(row, bg=CARD2)
+            extra.grid(row=2, column=0, sticky="ew", pady=(6, 0))
+            rr = {"rpm": rpm, "mode_btns": {}, "extra": extra, "cfg": cfg}
+            self.fan_rows[name] = rr
+            if not f["can_control"]:
+                tk.Label(modes, text="Bu fan sadece okunabiliyor", bg=CARD2, fg=MUTED, font=FONT)
+                modes.relayout()
+                continue
+            for m in FAN_MODES:
+                rr["mode_btns"][m] = flat_button(modes, m, lambda n=name, m=m: self._set_fan_mode(n, m), bg=LINE,
+                                                 hover=ACC, fg=TXT, padx=12, pady=4)
+            self._paint_fan_row(name)
+
+    def _paint_fan_row(self, name):
+        r = self.fan_rows[name]
+        cfg = r["cfg"]
+        for m, b in r["mode_btns"].items():
+            b.base_bg = ACC if m == cfg["mode"] else LINE
+            b.configure(bg=b.base_bg)
+        for w in r["extra"].winfo_children():
+            w.destroy()
+        if cfg["mode"] == "Sabit":
+            r["extra"].columnconfigure(0, weight=1)
+            var = tk.IntVar(value=int(cfg["pct"]))
+            lbl = tk.Label(r["extra"], text=f"%{int(cfg['pct'])}", bg=CARD2, fg=ACC_H, font=FONT_B, width=5)
+
+            def on_pct(n=name, v=var, l=lbl):
+                self._set_fan(n, pct=int(v.get()))
+                l.configure(text=f"%{int(v.get())}")
+
+            purple_scale(r["extra"], var, 0, 100, 1, on_pct, length=200, bg=CARD2).grid(row=0, column=0, sticky="ew")
+            lbl.grid(row=0, column=1, padx=8)
+        elif cfg["mode"] == "Sıcaklığa göre":
+            pf = FlowFrame(r["extra"], bg=CARD2)
+            pf.pack(fill="x")
+            for p in sorted(FAN_PRESETS, key=tr_key):
+                flat_button(pf, p, lambda n=name, p=p: (self._set_fan(n, preset=p), self._paint_fan_row(n)),
+                            bg=ACC if p == cfg["preset"] else LINE, hover=ACC_H, fg=TXT, padx=12, pady=4)
+            pf.relayout()
+
+    def _set_fan_mode(self, name, mode):
+        self._set_fan(name, mode=mode)
+        self._paint_fan_row(name)
+
+    def _set_fan(self, name, **kw):
+        self.fan_rows[name]["cfg"].update(kw)
+        FAN.set_cfg(name, **kw)
+
+    def _rename_fan(self, name):
+        win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
+        win.title("Fanı adlandır")
+        win.transient(self.root)
+        tk.Label(win, text=f"{name} için yeni ad (ör. Asiahorse hub, Ön fanlar):", bg=CARD, fg=TXT, font=FONT).pack(anchor="w")
+        var = tk.StringVar(value=self._fan_title(name))
+        ent = tk.Entry(win, textvariable=var, bg=CARD2, fg=TXT, insertbackground=TXT, relief="flat", font=FONT, width=34)
+        ent.pack(fill="x", pady=10, ipady=6)
+
+        def save():
+            new = str(var.get() or "").strip()
+            names = self.s.setdefault("fan_names", {})
+            if new and new != name:
+                names[name] = new
+            else:
+                names.pop(name, None)
+            self.fan_names = ()
+            win.destroy()
+
+        flat_button(win, "Kaydet", save).pack(anchor="e")
+        win.grab_set()
+
+    def _update_fan_page(self):
+        fans, temps, err = FAN.snapshot()
+        self._fan_message(err)
+        key = tuple((f["name"], f["can_control"], bool(f["rpm"])) for f in fans) + \
+            (self.s.get("hide_idle_fans"), tuple(sorted(self.s.get("fan_names", {}).items())))
+        if key != self.fan_names:
+            self.fan_names = key
+            self._build_fan_rows(fans)
+        for f in fans:
+            r = self.fan_rows.get(f["name"])
+            if r is None:
+                continue
+            txt = "– RPM" if f["rpm"] is None else f"{int(f['rpm'])} RPM"
+            if f.get("target") is not None:
+                txt += f"  ·  %{int(f['target'])}"
+            r["rpm"].configure(text=txt)
+        if temps:
+            hot = any(v >= PANIC_TEMP for v in temps.values())
+            self.temp_lbl.configure(text="      ".join(f"{k}  {v:.0f}°C" for k, v in
+                                                     sorted(temps.items(), key=lambda kv: tr_key(kv[0]))),
+                                    fg=PINK if hot else TXT)
+
+    def _restart_admin(self):
+        try:
+            ok = restart_as_admin()
+        except Exception:
+            ok = False
+        if not ok:
+            messagebox.showerror("RGB Studio", "Yönetici olarak başlatılamadı (onay verilmedi).")
+            return
+        self._quit()
+
+    # ================= Sistem sayfası =================
+    def _build_system_page(self, pg):
+        pg.rowconfigure(0, weight=1)
+        pg.columnconfigure(0, weight=1)
+        sf = ScrollFrame(pg)
+        sf.grid(row=0, column=0, sticky="nsew")
+        self.sys_inner = sf.inner
+        self.sys_inner.columnconfigure(0, weight=1)
+
+    def _render_system(self):
+        inner = self.sys_inner
+        for w in inner.winfo_children():
+            w.destroy()
+
+        c, ci = make_card(inner, "Başlangıç")
+        c.grid(row=0, column=0, sticky="ew", pady=(0, 16))
+        auto_var = tk.BooleanVar(value=autostart_enabled())
+
+        def toggle_auto():
+            ok, msg = set_autostart(auto_var.get())
+            if not ok:
+                messagebox.showerror("RGB Studio", f"Ayarlanamadı:\n{msg}")
+            auto_var.set(autostart_enabled())
+
+        purple_check(ci, auto_var, toggle_auto, "Windows açılınca otomatik başlat (yönetici olarak, onay sormadan)").pack(anchor="w")
+        tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
+        purple_check(ci, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
+                     "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
+        if self.tray is None:
+            tk.Label(ci, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
+                     font=FONT).pack(anchor="w", pady=(4, 0))
+
+        c, ci = make_card(inner, "OpenRGB")
+        c.grid(row=1, column=0, sticky="ew", pady=(0, 16))
+        lbl = tk.Label(ci, text=self.s.get("openrgb_path") or "henüz bulunamadı", bg=CARD, fg=TXT, font=FONT,
+                       anchor="w", justify="left")
+        lbl.pack(fill="x")
+        auto_wrap(lbl, ci)
+        fr = FlowFrame(ci)
+        fr.pack(fill="x", pady=(8, 0))
+        flat_button(fr, "Konumu değiştir", self._locate_openrgb, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "Sunucuyla yeniden başlat", self._restart_openrgb, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+
+        c, ci = make_card(inner, "İkon ve kısayol")
+        c.grid(row=2, column=0, sticky="ew", pady=(0, 16))
+        lbl = tk.Label(ci, text=("Özel ikon: " + self.s["icon"]) if self.s.get("icon") else "Yerleşik RGB Studio ikonu",
+                       bg=CARD, fg=TXT, font=FONT, anchor="w", justify="left")
+        lbl.pack(fill="x")
+        auto_wrap(lbl, ci)
+        fr = FlowFrame(ci)
+        fr.pack(fill="x", pady=(8, 0))
+        flat_button(fr, "İkonu değiştir", self._change_icon, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "Varsayılan ikon", lambda: self._set_icon(""), bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+        flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2, hover=LINE, fg=TXT, padx=12, pady=5)
+
+        c, ci = make_card(inner, "Paketler")
+        c.grid(row=3, column=0, sticky="ew")
+        missing = missing_packages()
+        if missing:
+            lbl = tk.Label(ci, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, anchor="w",
+                           justify="left")
+            lbl.pack(fill="x")
+            auto_wrap(lbl, ci)
+            flat_button(ci, "Eksik paketleri kur", lambda: self._install_deps(missing), padx=12, pady=5).pack(anchor="w", pady=(8, 0))
+        else:
+            tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
+
+    def _change_icon(self):
+        path = filedialog.askopenfilename(title="İkon seç", filetypes=[("Resim / ikon", "*.png *.ico"), ("Hepsi", "*.*")])
+        if path:
+            self._set_icon(os.path.normpath(path))
+
+    def _set_icon(self, path):
+        self.s["icon"] = path
+        save_settings(self.s)
+        apply_window_icon(self.root, path)
+        if self.tray is not None:
+            try:
+                self.tray.icon = load_icon_image(path)
+            except Exception:
+                pass
+        self._render_system()
+
+    def _make_shortcut(self):
+        ok, msg = create_shortcut(icon_for_shortcut(self.s.get("icon", "")))
+        if ok:
+            messagebox.showinfo("RGB Studio", "Masaüstüne 'RGB Studio' kısayolu oluşturuldu.")
+        else:
+            messagebox.showerror("RGB Studio", f"Kısayol oluşturulamadı:\n{msg}")
 
     # ================= Motor =================
     def _instance(self, key, cls, m):
@@ -2634,41 +3787,100 @@ class App:
             self.instances[key] = inst
         return inst
 
-    def _render(self, target, cls, t, dt, p):
-        n = target["n"]
-        if n <= 0:
-            return []
-        if target["kind"] == "matrix":
-            w, h, col, row = target["mat"]
-            cols = self._instance(target["id"], cls, w).frame(t, dt, p)
-            return [cols[col[i]] for i in range(n)]
-        if n == 1:   # 12V girişler (LED_C1/C2) tek renk: efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
-            return [self._instance(target["id"], cls, 12).frame(t, dt, p)[0]]
-        return self._instance(target["id"], cls, n).frame(t, dt, p)
+    def _build_targets(self, client, zones, info, sel, fans, orders, test, flow, direction, layout, zone_cfg):
+        """Aktif bölgelerin listesi + her LED'in yerleşimdeki konumu ve akış sırası. Sadece ayar değişince çalışır."""
+        targets = []
+        if client is not None:
+            missing = [z for z in info if z["zid"] not in layout]
+            if missing:
+                new = default_layout(info, layout, fans)
+                layout.update(new)
+                with self.lock:
+                    for k, v in new.items():
+                        self.layout.setdefault(k, dict(v))
+            for inf in info:
+                zid = inf["zid"]
+                testing = test is not None and test["zid"] == zid
+                if zid not in zones or ((zid not in sel) and not testing):
+                    continue
+                d, z = zones[zid]
+                n = len(z.leds)
+                if n == 0:
+                    continue
+                box = layout.get(zid) or {"x": 100.0, "y": 100.0, "w": 200.0, "h": 50.0}
+                is_fan = inf["fan_ok"] and zid in fans
+                targets.append({
+                    "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
+                    "n": n, "mat": inf["mat"], "kind": "fan" if is_fan else ("matrix" if inf["mat"] else "linear"),
+                    "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
+                    "keys": inf.get("keys", {}), "label": f"{inf['title']}  ›  {inf['zone']}",
+                    "pos": led_positions(n, inf["mat"], box), "box4": box4(box), "rev": box.get("rev", False),
+                    "mul": zone_cfg.get(zid, {}).get("bright", 100) / 100})
+        if not targets:
+            box = {"x": 100.0, "y": 270.0, "w": 800.0, "h": 80.0}
+            targets = [{"id": "_onizleme", "zone": None, "dev": None, "dev_index": None, "z_start": 0,
+                        "n": PREVIEW_LEDS, "mat": None, "kind": "fan", "slow": False, "order": "RGB", "test": False,
+                        "dtype": "", "keys": {}, "label": "Önizleme (OpenRGB bağlı değil)",
+                        "pos": led_positions(PREVIEW_LEDS, None, box), "box4": box4(box), "rev": False, "mul": 1.0}]
+        if flow == "Birleşik":
+            u = projector([pt for tg in targets for pt in tg["pos"]], direction)
+            for tg in targets:
+                tg["uidx"] = [min(VIRTUAL - 1, int(u(px, py) * VIRTUAL)) for px, py in tg["pos"]]
+        else:
+            for tg in targets:
+                if tg["mat"]:
+                    W, H = tg["mat"][0], tg["mat"][1]
+                    m = W if direction in ("Soldan sağa", "Sağdan sola") else \
+                        H if direction in ("Yukarıdan aşağı", "Aşağıdan yukarı") else max(W, H)
+                    u = projector(tg["pos"], direction)
+                    tg["m"] = max(2, m)
+                    tg["uidx"] = [min(tg["m"] - 1, int(u(px, py) * tg["m"])) for px, py in tg["pos"]]
+        return targets
+
+    def _render(self, tg, cls, t, dt, p, flow, vframe):
+        n = tg["n"]
+        if flow == "Birleşik":
+            return [vframe[k] for k in tg["uidx"]]
+        if tg["mat"]:
+            cols = self._instance(tg["id"], cls, tg["m"]).frame(t, dt, p)
+            return [cols[k] for k in tg["uidx"]]
+        if n == 1:   # 12V girişler (LED_C1/C2): efekti 12 LED'lik bir fanmış gibi hesapla, ilk LED'i al
+            return [self._instance(tg["id"], cls, 12).frame(t, dt, p)[0]]
+        cols = self._instance(tg["id"], cls, n).frame(t, dt, p)
+        return cols[::-1] if tg["rev"] else cols
 
     def _engine(self):
-        period = 1 / FPS
         start = last = time.perf_counter()
-        client, zones, info_by_id, sig = None, {}, {}, ()
+        client, zones, info, sig = None, {}, [], ()
         next_try, next_scan = 0.0, 0.0
-        moded, last_sent, last_time, auto_sized = set(), {}, {}, set()
+        moded, auto_sized = set(), set()
+        lanes, dev_bufs, pushed, push_time = {}, {}, {}, {}
         key_fx, click_fx, last_switch = [], [], 0.0
+        targets, tkey = [], None
+        host, port = self.s["host"], int(self.s["port"])
 
         if OpenRGBClient is None:
-            self.uiq.put(("status", ("openrgb-python yüklü değil: pip install openrgb-python", "bad")))
+            self.uiq.put(("status", ("openrgb-python yüklü değil: Sistem > Eksik paketleri kur", "bad")))
+
+        def stop_lanes():
+            for ln in lanes.values():
+                ln.stop()
+            lanes.clear()
+            dev_bufs.clear()
+            pushed.clear()
 
         def drop(msg):
-            nonlocal client, next_try
+            nonlocal client, next_try, tkey
+            stop_lanes()
             try:
                 client.disconnect()
             except Exception:
                 pass
-            client, next_try = None, time.perf_counter() + 2.0
+            client, next_try, tkey = None, time.perf_counter() + 2.0, None
             self.uiq.put(("status", (msg, "bad")))
 
         def rescan(force=False):
-            """Cihaz listesini yeniden oku; değiştiyse arayüze bildir. LED'i olmayan fan girişlerini otomatik boyutlandır."""
-            nonlocal zones, info_by_id, sig
+            nonlocal zones, info, sig, tkey
             zones, info = scan_devices(client)
             for z in info:
                 if (z["fan_ok"] and z["fan_hint"] and z["n"] == 0 and z["hi"] > z["lo"]
@@ -2678,12 +3890,11 @@ class App:
                     time.sleep(0.3)
                     client.update()
                     zones, info = scan_devices(client)
-            info_by_id = {z["zid"]: z for z in info}
             new_sig = signature(info)
             if force or new_sig != sig:
-                sig = new_sig
+                sig, tkey = new_sig, None
                 moded.clear()
-                last_sent.clear()
+                stop_lanes()
                 self.uiq.put(("devices", info))
                 self.uiq.put(("status", (f"Bağlı  ·  {len(client.devices)} cihaz", "ok")))
 
@@ -2691,17 +3902,17 @@ class App:
             now = time.perf_counter()
             dt, last, t = min(0.1, now - last), now, now - start
 
-            # --- bağlantı (koparsa kendiliğinden yeniden bağlanır) ---
+            # --- bağlantı ---
             if client is None and OpenRGBClient is not None and now >= next_try:
                 try:
-                    client = OpenRGBClient(self.s["host"], int(self.s["port"]), "RGB Studio")
+                    client = OpenRGBClient(host, port, "RGB Studio")
                     rescan(force=True)
                     next_scan = now + RESCAN_EVERY
                 except Exception:
                     client, next_try = None, now + 3.0
                     self.uiq.put(("status", ("OpenRGB bekleniyor…", "wait")))
 
-            # --- arayüzden gelen komutlar ---
+            # --- komutlar ---
             while True:
                 try:
                     cmd = self.cmds.get_nowait()
@@ -2718,7 +3929,6 @@ class App:
                     except Exception as e:
                         self.uiq.put(("error", f"LED sayısı değiştirilemedi:\n{e}"))
 
-            # --- otomatik tarama: OpenRGB'de yeni cihaz bulunduysa yakala ---
             if client is not None and now >= next_scan:
                 next_scan = now + RESCAN_EVERY
                 try:
@@ -2726,6 +3936,8 @@ class App:
                     rescan()
                 except Exception:
                     drop("Bağlantı koptu, yeniden bağlanıyor…")
+            if any(ln.error for ln in lanes.values()):
+                drop("Bağlantı koptu, yeniden bağlanıyor…")
 
             # --- ayarların kopyası ---
             with self.lock:
@@ -2736,6 +3948,25 @@ class App:
                 orders = dict(self.color_order)
                 test = dict(self.test) if self.test else None
                 react_kb, react_ms = self.react_kb, self.react_ms
+                flow, direction, lver = self.flow, self.direction, self.layout_ver
+                zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
+                layout = {k: dict(v) for k, v in self.layout.items()}
+
+            if getattr(cls, "needs_audio", False):
+                AUDIO.start()
+            else:
+                AUDIO.stop()
+
+            key = (sig, client is not None, frozenset(sel), frozenset(fans), lver, flow, direction,
+                   tuple(sorted(orders.items())), tuple(sorted((k, v.get("bright", 100)) for k, v in zone_cfg.items())),
+                   test["zid"] if test else None, len(layout))
+            if key != tkey:
+                targets = self._build_targets(client, zones, info, sel, fans, orders, test, flow, direction,
+                                              layout, zone_cfg)
+                tkey = key
+                with self.lock:
+                    self.scene_ui = [{"id": tg["id"], "label": tg["label"], "box4": tg["box4"], "pos": tg["pos"]}
+                                     for tg in targets]
 
             # --- klavye / fare tepkileri ---
             if react_kb != "Kapalı" or react_ms != "Kapalı":
@@ -2748,41 +3979,44 @@ class App:
                 elif mode == "Renk değiştir" and now - last_switch > 0.08:
                     last_switch = now
                     with self.lock:
-                        self.params.c1 = rotate_hue(self.params.c1, 30)
-                        self.params.c2 = rotate_hue(self.params.c2, 30)
+                        for item in self.palette:
+                            item["rgb"] = rotate_hue(item["rgb"], 30)
+                        on = [tuple(i["rgb"]) for i in self.palette if i["on"]] or [tuple(self.palette[0]["rgb"])]
+                        self.params.colors, self.params.c1 = on, on[0]
+                        self.params.c2 = on[1] if len(on) > 1 else on[0]
                         p = SimpleNamespace(**vars(self.params))
                     self.uiq.put(("colors", None))
                 elif mode == "Tuş ışığı" and kind == "key":
-                    key_fx.append((now, data))
+                    origin = None
+                    for tg in targets:
+                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
+                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
+                            if idx is not None:
+                                origin = tg["pos"][idx]
+                                break
+                            x, y, w, h = tg["box4"]
+                            origin = origin or (x + w / 2, y + h / 2)
+                    if origin:
+                        key_fx.append((now, origin))
                 elif mode == "Flaş" and kind == "click":
-                    click_fx.append(now)
-            key_fx[:] = [f for f in key_fx if now - f[0] < 1.0][-24:]
-            click_fx[:] = [c for c in click_fx if now - c < 0.5][-8:]
-
-            targets = []
-            if client is not None:
-                for zid, (d, z) in zones.items():
-                    inf = info_by_id.get(zid)
-                    testing = test is not None and test["zid"] == zid
-                    if (zid not in sel and not testing) or inf is None or len(z.leds) == 0:
-                        continue
-                    is_fan = inf["fan_ok"] and zid in fans
-                    targets.append({"id": zid, "zone": z, "dev": d, "n": len(z.leds), "mat": inf["mat"],
-                                    "kind": "fan" if is_fan else ("matrix" if inf["mat"] else "linear"),
-                                    "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing,
-                                    "dtype": inf.get("dtype", ""), "keys": inf.get("keys", {}),
-                                    "label": f"{inf['title']}  ›  {inf['zone']}"})
-            if not targets:
-                targets = [{"id": "_onizleme", "zone": None, "n": PREVIEW_LEDS, "mat": None, "kind": "fan",
-                            "slow": False, "order": "RGB", "test": False, "label": "Önizleme (OpenRGB bağlı değil)"}]
-
-            if getattr(cls, "needs_audio", False):
-                AUDIO.start()
-            else:
-                AUDIO.stop()
+                    for tg in targets:
+                        if tg["dtype"] == "MOUSE":
+                            x, y, w, h = tg["box4"]
+                            click_fx.append((now, (x + w / 2, y + h / 2)))
+                            break
+            key_fx[:] = [f for f in key_fx if now - f[0] < 1.2][-24:]
+            click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
+            fx = key_fx + click_fx
 
             # --- kareyi hesapla ---
-            preview, sends = {}, []
+            vframe = None
+            if flow == "Birleşik":
+                try:
+                    vframe = self._instance("_sahne", cls, VIRTUAL).frame(t, dt, p)
+                except Exception:
+                    vframe = [BLACK] * VIRTUAL
+            ripple_col = mix(p.c2, WHITE, 0.3)
+            preview = {}
             for tg in targets:
                 n = tg["n"]
                 if tg["test"]:
@@ -2790,51 +4024,62 @@ class App:
                     cols = [(255, 0, 0)] * k + [BLACK] * (n - k)
                 else:
                     try:
-                        raw = self._render(tg, cls, t, dt, p)
+                        raw = self._render(tg, cls, t, dt, p, flow, vframe)
                     except Exception:
                         raw = [BLACK] * n
-                    cols = [(clamp(r * bright), clamp(g * bright), clamp(b * bright)) for r, g, b in raw]
-                    if bright > 0 and key_fx and tg.get("dtype") in ("KEYBOARD", "KEYPAD"):
-                        cols = key_overlay(cols, tg, key_fx, now, mix(p.c2, WHITE, 0.3))
-                    if bright > 0 and click_fx and tg.get("dtype") == "MOUSE":
-                        k = max(math.exp(-(now - c) * 8) for c in click_fx)
-                        cols = [mix(c, mix(p.c2, WHITE, 0.3), k) for c in cols]
-                    cols = [(clamp(r), clamp(g), clamp(b)) for r, g, b in cols]
+                    b = bright * tg["mul"]
+                    cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
+                    if bright > 0 and fx:
+                        cols = ripple_overlay(cols, tg["pos"], fx, now, ripple_col)
+                    cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]
                 preview[tg["id"]] = cols
-                if tg["zone"] is not None:
-                    sends.append((tg, [reorder(c, tg["order"]) for c in cols]))
-            layout = tuple((tg["id"], tg["kind"], tg["n"], tg["label"]) for tg in targets)
-            mats = {tg["id"]: tg["mat"] for tg in targets}
+                if tg["zone"] is not None and client is not None:
+                    di = tg["dev_index"]
+                    if di not in dev_bufs:
+                        dev_bufs[di] = [rgb_of(c) for c in (getattr(tg["dev"], "colors", None) or [])] or \
+                            [BLACK] * len(getattr(tg["dev"], "leds", []) or [0] * (tg["z_start"] + n))
+                    buf = dev_bufs[di]
+                    if len(buf) < tg["z_start"] + n:
+                        buf.extend([BLACK] * (tg["z_start"] + n - len(buf)))
+                    order = tg["order"]
+                    buf[tg["z_start"]:tg["z_start"] + n] = [reorder(c, order) for c in cols]
             with self.lock:
-                self.preview, self.preview_layout, self.preview_mats = preview, layout, mats
+                self.preview = preview
 
-            # --- cihazlara gönder: değişmeyeni gönderme, RAM'i yavaşlat ---
+            # --- cihazlara gönder: her cihaz kendi kanalından, en son kare ---
             if client is not None:
-                try:
-                    for tg, cols in sends:
-                        if id(tg["dev"]) not in moded:
+                slow_devs = {tg["dev_index"] for tg in targets if tg["slow"]}
+                for tg in targets:
+                    di = tg["dev_index"]
+                    if tg["dev"] is not None and di not in moded:
+                        try:
+                            tg["dev"].set_custom_mode()
+                        except Exception:
                             try:
-                                tg["dev"].set_custom_mode()
+                                tg["dev"].set_mode("direct")
                             except Exception:
-                                try:
-                                    tg["dev"].set_mode("direct")
-                                except Exception:
-                                    pass
-                            moded.add(id(tg["dev"]))
-                        zid = tg["id"]
-                        since = now - last_time.get(zid, 0.0)
-                        if cols == last_sent.get(zid) and since < 2.0:
-                            continue
-                        if tg["slow"] and since < 0.1:
-                            continue
-                        tg["zone"].set_colors([RGBColor(*c) for c in cols], fast=True)
-                        last_sent[zid], last_time[zid] = cols, now
-                except Exception:
-                    drop("Bağlantı koptu, yeniden bağlanıyor…")
+                                pass
+                        moded.add(di)
+                for di, buf in dev_bufs.items():
+                    tb = tuple(buf)
+                    if tb == pushed.get(di) and now - push_time.get(di, 0.0) < 2.0:
+                        continue
+                    ln = lanes.get(di)
+                    if ln is None:
+                        ln = Lane(host, port, di, 0.05 if di in slow_devs else 0.0)
+                        ln.start()
+                        lanes[di] = ln
+                    ln.push(list(buf))
+                    pushed[di], push_time[di] = tb, now
 
-            time.sleep(max(0.0, period - (time.perf_counter() - now)))
+            # --- bekle: kare süresi dolana kadar ya da bir değişiklik/vuruş olana kadar ---
+            remaining = 1.0 / FPS - (time.perf_counter() - now)
+            if remaining > 0:
+                self.wake.wait(remaining)
+            self.wake.clear()
 
         AUDIO.stop()
+        stop_lanes()
         if client is not None:
             try:
                 client.disconnect()
@@ -2857,7 +4102,7 @@ class App:
             elif kind == "next_mode":
                 self._next_mode()
             elif kind == "colors":
-                self._paint_color_buttons()
+                self._render_palette()
             elif kind == "tray":
                 self._tray_action(data)
             elif kind == "openrgb_restart?":
@@ -2867,107 +4112,42 @@ class App:
             elif kind == "deps_done":
                 self._deps_done(*data)
 
-        with self.lock:
-            preview, layout, mats = dict(self.preview), self.preview_layout, dict(self.preview_mats)
-            cls = self.effect_cls
-        if layout != self._layout_key:
-            self._build_layout(layout, mats)
-            self._layout_key = layout
-        for zid, items in self.dots.items():
-            for (dot, glow), c in zip(items, preview.get(zid, [])):
-                self.canvas.itemconfigure(dot, fill=to_hex(c))
-                if glow is not None:
-                    self.canvas.itemconfigure(glow, fill=to_hex(mix(BG_RGB, c, 0.3)))
-
-        first = next(iter(preview.values()), [])
-        k = len(self.strip_items)
-        for i, it in enumerate(self.strip_items):
-            c = first[int(i * len(first) / k)] if first else mix(hex_to_rgb(ACC), hex_to_rgb(PINK), i / k)
-            self.strip.itemconfigure(it, fill=to_hex(c))
-
-        self.react_hint.configure(text=INPUT.error or "")
-        if getattr(cls, "needs_audio", False):
-            self.hint.configure(text=AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç.",
-                                fg=PINK if AUDIO.error else ACC_H)
-        else:
-            self.hint.configure(text="")
-
-        self._fan_tick = getattr(self, "_fan_tick", 0) + 1
-        if getattr(self, "page", "light") == "fan" and self._fan_tick % 10 == 0:
-            self._update_fan_page()
-
+        self._tickn += 1
+        try:
+            visible = str(self.root.state()) not in ("withdrawn", "iconic")
+        except Exception:
+            visible = True
+        if visible:
+            if self.page in ("preview", "layout"):
+                with self.lock:
+                    scene, preview = list(self.scene_ui), dict(self.preview)
+                (self.preview_view if self.page == "preview" else self.layout_view).draw(scene, preview)
+            if self._tickn % 3 == 0:
+                with self.lock:
+                    first = next(iter(self.preview.values()), [])
+                k = len(self.strip_items)
+                for i, it in enumerate(self.strip_items):
+                    c = first[int(i * len(first) / k)] if first else mix(hex_to_rgb(ACC), hex_to_rgb(PINK), i / k)
+                    hx = to_hex(c)
+                    if self._strip_last.get(i) != hx:
+                        self.strip.itemconfigure(it, fill=hx)
+                        self._strip_last[i] = hx
+            if self.page == "fan" and self._tickn % 25 == 1:
+                self._update_fan_page()
+            if self._tickn % 10 == 0:
+                cls = self.effect_cls
+                self.react_hint.configure(text=INPUT.error or "")
+                if getattr(cls, "needs_audio", False):
+                    self.hint.configure(text=AUDIO.error or f"♪  Bilgisayarda çalan sesi dinliyor"
+                                        f"{' (' + AUDIO.backend + ')' if AUDIO.backend else ''}. Bir şarkı aç.",
+                                        fg=PINK if AUDIO.error else ACC_H)
+                else:
+                    self.hint.configure(text="")
         if self.running:
-            self.root.after(33, self._tick)
+            self.root.after(40, self._tick)
 
-    def _build_layout(self, layout, mats):
-        cv = self.canvas
-        cv.delete("all")
-        self.dots = {}
-        W, H = max(cv.winfo_width(), 300), max(cv.winfo_height(), 160)
-        weight = {"fan": 1.0, "matrix": 1.6, "linear": 0.6}
-        total = sum(weight[kind] for _, kind, _, _ in layout) or 1
-        y = 0.0
-        for zid, kind, n, label in layout:
-            row_h = H * weight[kind] / total
-            cv.create_text(14, y + 12, text=label, anchor="w", fill=MUTED, font=FONT_S)
-            top, bottom = y + 24, y + row_h - 8
-            items = []
-            if kind == "fan":
-                # fanlar: parlayan yuvarlak LED'ler, satıra sığdırılır
-                per_row = max(1, min(n, int((W - 28) // 14)))
-                lines = math.ceil(n / per_row)
-                step_x = (W - 28) / per_row
-                step_y = (bottom - top) / lines
-                r = max(2.5, min(step_x, step_y) * 0.32)
-                pos = [(14 + step_x * (i % per_row + 0.5), top + step_y * (i // per_row + 0.5)) for i in range(n)]
-                g = r * 2.2
-                glows = [cv.create_oval(x - g, yy - g, x + g, yy + g, fill=CANVAS_BG, outline="") for x, yy in pos]
-                for (x, yy), glow in zip(pos, glows):
-                    items.append((cv.create_oval(x - r, yy - r, x + r, yy + r, fill="#000", outline=""), glow))
-            elif kind == "matrix" and mats.get(zid):
-                w, h, col, row = mats[zid]
-                cw, ch = (W - 28) / w, (bottom - top) / h
-                for i in range(n):
-                    x0, y0 = 14 + col[i] * cw, top + row[i] * ch
-                    items.append((cv.create_rectangle(x0 + 2, y0 + 2, x0 + cw - 2, y0 + ch - 2, fill="#000", outline=""), None))
-            else:
-                cw = (W - 28) / max(1, n)
-                for i in range(n):
-                    x0 = 14 + i * cw
-                    items.append((cv.create_rectangle(x0 + 1, top, x0 + max(2, cw - 1), bottom, fill="#000", outline=""), None))
-            self.dots[zid] = items
-            y += row_h
 
-    # ================= Klavye / fare tepkileri =================
-    def _set_reaction(self, key, option):
-        with self.lock:
-            if key == "kb":
-                self.react_kb = option
-            else:
-                self.react_ms = option
-        self.s["react_kb" if key == "kb" else "react_ms"] = option
-        self._paint_reactions()
-
-    def _paint_reactions(self):
-        current = {"kb": self.react_kb, "ms": self.react_ms}
-        for key, btns in self.react_btns.items():
-            for o, b in btns.items():
-                b.base_bg = ACC if o == current[key] else CARD2
-                b.configure(bg=b.base_bg)
-
-    def _next_mode(self):
-        cur = self.list_map[self._sel_index]
-        group = getattr(cur, "needs_audio", False)
-        idx = [i for i, e in enumerate(self.list_map) if e is not None and getattr(e, "needs_audio", False) == group]
-        if not idx:
-            return
-        nxt = idx[(idx.index(self._sel_index) + 1) % len(idx)] if self._sel_index in idx else idx[0]
-        self.listbox.selection_clear(0, "end")
-        self.listbox.selection_set(nxt)
-        self.listbox.see(nxt)
-        self._on_effect()
-
-    # ================= Sistem tepsisi =================
+    # ================= Tepsi, OpenRGB başlatıcı, paketler =================
     def _start_tray(self):
         try:
             import pystray
@@ -2975,10 +4155,7 @@ class App:
         except Exception:
             return
         try:
-            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.ellipse((4, 4, 60, 60), fill=(139, 92, 246, 255))
-            d.ellipse((18, 18, 46, 46), fill=(217, 70, 239, 255))
+            img = load_icon_image(self.s.get("icon", ""))
 
             def post(action):
                 return lambda icon, item: self.uiq.put(("tray", action))
@@ -3014,7 +4191,6 @@ class App:
         else:
             self._quit()
 
-    # ================= OpenRGB'yi otomatik başlat =================
     def _launcher(self):
         if sys.platform != "win32":
             return
@@ -3089,7 +4265,6 @@ class App:
             else:
                 self._start_openrgb(self.s["openrgb_path"])
 
-    # ================= Eksik paketler =================
     def _check_deps(self):
         missing = missing_packages()
         if not missing or self.s.get("deps_declined") == missing:
@@ -3112,76 +4287,53 @@ class App:
         else:
             messagebox.showerror("RGB Studio", "Kurulum başarısız oldu:\n\n" + output)
 
-    # ================= Ayarlar penceresi =================
-    def _settings_dialog(self):
-        win = tk.Toplevel(self.root, bg=CARD, padx=28, pady=22)
-        win.title("Ayarlar")
-        win.transient(self.root)
-        win.resizable(False, False)
-        tk.Label(win, text="Ayarlar", bg=CARD, fg=TXT, font=("Segoe UI Semibold", 15)).pack(anchor="w", pady=(0, 14))
-
-        def section(text):
-            tk.Label(win, text=text, bg=CARD, fg=MUTED, font=FONT_S).pack(anchor="w", pady=(14, 6))
-
-        section("BAŞLANGIÇ")
-        auto_var = tk.BooleanVar(value=autostart_enabled())
-
-        def toggle_auto():
-            ok, msg = set_autostart(auto_var.get())
-            if not ok:
-                messagebox.showerror("RGB Studio", f"Ayarlanamadı:\n{msg}", parent=win)
-            auto_var.set(autostart_enabled())
-
-        purple_check(win, auto_var, toggle_auto, "Windows açılınca otomatik başlat (yönetici olarak, onay sormadan)").pack(anchor="w")
-        tray_var = tk.BooleanVar(value=self.s.get("keep_in_tray", True))
-        purple_check(win, tray_var, lambda: self.s.__setitem__("keep_in_tray", tray_var.get()),
-                     "Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın").pack(anchor="w", pady=(6, 0))
-        if self.tray is None:
-            tk.Label(win, text="Sistem tepsisi için pystray ve pillow paketleri gerekli.", bg=CARD, fg=PINK,
-                     font=FONT).pack(anchor="w", pady=(4, 0))
-
-        section("OPENRGB")
-        path = self.s.get("openrgb_path") or "henüz bulunamadı"
-        tk.Label(win, text=path, bg=CARD, fg=TXT, font=FONT, wraplength=560, justify="left").pack(anchor="w")
-        row = tk.Frame(win, bg=CARD)
-        row.pack(anchor="w", pady=(8, 0))
-        flat_button(row, "Konumu değiştir", lambda: (win.destroy(), self._locate_openrgb()), bg=CARD2, hover=LINE,
-                    fg=TXT, padx=12, pady=5).pack(side="left")
-        flat_button(row, "Sunucuyla yeniden başlat", lambda: (win.destroy(), self._restart_openrgb()), bg=CARD2,
-                    hover=LINE, fg=TXT, padx=12, pady=5).pack(side="left", padx=8)
-
-        section("PAKETLER")
-        missing = missing_packages()
-        if missing:
-            tk.Label(win, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, wraplength=560,
-                     justify="left").pack(anchor="w")
-            flat_button(win, "Eksik paketleri kur", lambda: (win.destroy(), self._install_deps(missing)),
-                        padx=12, pady=5).pack(anchor="w", pady=(8, 0))
-        else:
-            tk.Label(win, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
-
-        flat_button(win, "Kapat", win.destroy, bg=CARD2, hover=LINE, fg=TXT).pack(anchor="e", pady=(22, 0))
-
     def _quit(self):
         if self._quitting:
             return
         self._quitting = True
         self.running = False
+        self.wake.set()
         with self.lock:
             self.s.update({
-                "c1": list(self.params.c1), "c2": list(self.params.c2),
-                "speed": round(self.params.speed, 2), "brightness": round(self.brightness * 100),
+                "speed": round(self.params.speed, 3), "brightness": round(self.brightness * 100),
                 "effect": self.effect_cls.name, "selected": sorted(self.sel), "fans": sorted(self.fans),
                 "color_order": self.color_order, "react_kb": self.react_kb, "react_ms": self.react_ms,
+                "palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
+                "flow": self.flow, "direction": self.direction, "layout": self.layout, "zone_cfg": self.zone_cfg,
+                "c1": list(self.params.c1), "c2": list(self.params.c2),
             })
         save_settings(self.s)
-        FAN.stop(wait=2.0)
+        FAN.stop(wait=3.0)
         if self.tray is not None:
             try:
                 self.tray.stop()
             except Exception:
                 pass
         self.root.after(150, self.root.destroy)
+
+
+def replace_old_version():
+    """Devri bilmeyen eski bir sürüm (ör. v8) tepside açıksa sorup kapatır."""
+    r = tk.Tk()
+    r.withdraw()
+    ok = messagebox.askyesno("RGB Studio", "RGB Studio'nun eski bir sürümü arka planda açık (saatin yanındaki mor "
+                                           "simge).\n\nOnu kapatıp yeni sürümü açayım mı?")
+    r.destroy()
+    if not ok:
+        return False
+    try:
+        import psutil
+        me = os.getpid()
+        procs = []
+        for pr in psutil.process_iter(["pid", "cmdline"]):
+            cmd = " ".join(pr.info.get("cmdline") or []).lower()
+            if pr.info["pid"] != me and "rgb_studio" in cmd and "python" in cmd:
+                pr.terminate()
+                procs.append(pr)
+        psutil.wait_procs(procs, timeout=5)
+    except Exception:
+        return False
+    return True
 
 
 def main():
@@ -3192,15 +4344,41 @@ def main():
                 return
         except Exception:
             pass          # onay verilmezse normal yetkiyle devam (fan kontrolü ve RAM çalışmayabilir)
-    # 2) tek kopya: zaten açıksa onu öne getir
+    # 2) tek kopya: aynı sürüm açıksa onu öne getir; farklı sürüm açıksa o kapanır, bu açılır
     holder = {}
+    post = lambda msg: holder["app"].uiq.put(("tray", msg)) if "app" in holder else None
     wait = 8.0 if ("--elevated" in sys.argv or "--restarted" in sys.argv) else 0.0
-    if not claim_single_instance(lambda: holder["app"].uiq.put(("tray", "show")) if "app" in holder else None, wait):
+    got = claim_single_instance(lambda: post("show"), wait, on_replace=lambda: post("quit"))
+    if got == "old" and replace_old_version():
+        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"))
+    if got is not True:
         return
+    set_app_id()
     root = tk.Tk()
     holder["app"] = App(root)
     root.mainloop()
 
 
+def report_crash(exc_text):
+    path = os.path.join(APP_DIR, "rgb_studio_hata.log")
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION} =====\n{exc_text}\n")
+    except OSError:
+        pass
+    try:
+        r = tk.Tk()
+        r.withdraw()
+        messagebox.showerror("RGB Studio", "Program bir hatayla karşılaştı.\n\nAyrıntılar şu dosyaya yazıldı:\n"
+                             f"{path}\n\nBu dosyayı Claude'a gönderirsen düzeltebiliriz.\n\n{exc_text[-600:]}")
+        r.destroy()
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
-    main()
+    import traceback
+    try:
+        main()
+    except Exception:
+        report_crash(traceback.format_exc())
