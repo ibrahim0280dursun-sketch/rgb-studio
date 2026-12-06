@@ -2,6 +2,7 @@
 
 ## 12.6
 - Kilit tuşları: Caps / Num / Scroll Lock açıkken seçtiğin renk artık sürekli yanıyor (program arka plandayken Windows tuş durumunu eski veriyordu; renk yalnızca basış anında görünüyordu). Durum artık tuş basışlarından izleniyor, program öndeyken Windows'tan düzeltiliyor
+- Kaldırma sonrası dosyalar kalıyordu: program klasörü kaldırma penceresi kapanana kadar kullanımda olduğu için silinemiyordu; artık pencere kapanınca 60 sn boyunca tekrar deneniyor. Program GitHub'dan indirilen klasörden (rgb-studio-main gibi) çalışıyorsa o klasörün tamamı siliniyor
 - Yeni: kilit tuşu açılıp kapanınca o tuş kısa bir an yanıp sönüyor. Ayarlar > Kilit tuşları'nda açılıp kapatılabilir, rengi seçilebilir
 
 ## 12.5
