@@ -236,6 +236,24 @@ assert "güncel" in app._update_checked(None) and "Denetlenemedi" in app._update
 shown=[]; app._show_release_notes=lambda *a: shown.append(a)
 assert "12.99" in app._update_checked(("12.99","http://x","- not")) and shown
 ok.append("12.5: ortak grup / şemalar, kilit LED haritası, elle güncelleme denetimi")
+# --- 12.6) kilit tuşu durumu kancadan izlenir (arka planda GetKeyState eski kalıyordu) + yanıp sönme
+import types as _ty
+app._show_page("preview"); run_after(1)
+I=r.INPUT; I.lock_track.clear(); I.lock_down.clear(); I.lock_flash.clear(); I.lock_base={"caps": False}
+r.read_lock_keys=lambda: {"caps": False, "num": False, "scroll": False}       # okuma hep "kapalı" (eski değer)
+with app.lock: app.lock_keys={"caps": True, "num": False, "scroll": False}; app.lock_color=(1,250,3); app.lock_flash=False
+caps=_ty.SimpleNamespace(name="caps_lock", vk=None)
+assert I.lock_key_press(caps) is True and I.lock_key_press(caps) is None      # basılı tutmak (tekrar) çevirmez
+assert wait_for(lambda: dot_hex(kbz, 7)=="#01fa03"), dot_hex(kbz, 7)         # kilit açık: renk kalıcı
+time.sleep(0.5); assert dot_hex(kbz, 7)=="#01fa03"
+I.lock_key_release(caps); assert I.lock_key_press(caps) is False; I.lock_key_release(caps)
+assert wait_for(lambda: dot_hex(kbz, 7)!="#01fa03")
+assert [f[:2] for f in I.lock_flash]==[("caps", True), ("caps", False)]
+I.lock_seen({"caps": True}, reliable=False); assert I.locks({})["caps"] is False   # arka planda okuma düzeltmez
+I.lock_track["caps"]=(False, 0.0); I.lock_seen({"caps": True}, reliable=True); assert I.locks({})["caps"] is True
+I.lock_track.clear(); I.lock_flash.clear()
+with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.lock_flash=True
+ok.append("12.6: kilit tuşu kancadan izleniyor, açma / kapama yanıp sönmesi")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

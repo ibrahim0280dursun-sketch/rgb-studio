@@ -23,7 +23,7 @@ except ImportError:
 
 from .temel import BLACK, clamp, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME
+from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -331,6 +331,8 @@ class Motor:
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
+                lock_flash_on = bool(getattr(self, "lock_flash", True))
+                lock_flash_col = tuple(getattr(self, "lock_flash_color", (255, 255, 255)))
                 zone_ov = dict(getattr(self, "zone_ov", {}))   # cihaza özel mod: {zid: (anahtar, sınıf, odak, duy., eşik)}
 
             # cihaza özel modların parametreleri (renk / hız ortak, şarkı modu ayarı moda özel)
@@ -368,8 +370,8 @@ class Motor:
                 trails = {k: v for k, v in trails.items() if any(tg["id"] == k for tg in targets)}
 
             # --- klavye / fare tepkileri ---
-            if react_kb != "Kapalı" or react_ms != "Kapalı":
-                INPUT.start()
+            if react_kb != "Kapalı" or react_ms != "Kapalı" or any(lock_cfg.values()):
+                INPUT.start()                  # kilit tuşları da kancadan izlenir
             for kind, data in (INPUT.drain() if INPUT.started else []):
                 mode = react_kb if kind == "key" else react_ms
                 if mode == "Mod değiştir" and now - last_switch > 0.4:
@@ -455,6 +457,7 @@ class Motor:
                     ui_lock = getattr(self, "lock_state", None)
                 # arayüz iş parçacığının okuduğu değer (Tk mesaj işlediği için güncel) varsa o, yoksa burada oku
                 locks = ui_lock[1] if ui_lock and time.time() - ui_lock[0] < 1.0 else read_lock_keys()
+                locks = INPUT.locks(locks)     # kancada görülen basışlar (arka plandayken de doğru)
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
             def alphas(it):
                 tau = intensity_tau(it * 100)
@@ -518,6 +521,18 @@ class Motor:
                             for idx in idxs:
                                 if idx < n:
                                     cols[idx] = lock_col
+                    if bright > 0 and lock_flash_on and tg["keys"] and INPUT.lock_flash:
+                        # açılınca / kapanınca kısa yanıp sönme (LOCK_FLASH_TIME sn içinde söner)
+                        lmap = tg.get("lock_leds") or {}
+                        for name, on, t0 in list(INPUT.lock_flash):
+                            k = 1 - (time.time() - t0) / LOCK_FLASH_TIME
+                            if k <= 0 or not lock_cfg.get(name):
+                                continue
+                            idxs = lmap.get(name) or [i for i in [lock_led_index(tg["keys"], name)] if i is not None]
+                            cols = list(cols)
+                            for idx in idxs:
+                                if idx < n:
+                                    cols[idx] = mix(cols[idx], lock_flash_col, k ** 0.7)
                     if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
                         cols = [(18, 18, 18)] * n
                         if 0 <= probe[1] < n:
@@ -629,6 +644,11 @@ class Motor:
             if st:
                 with self.lock:
                     self.lock_state = (time.time(), st)
+                try:                                 # program öndeyse okuma güvenilir: izlenen durumu düzelt
+                    focused = self.root.focus_displayof() is not None
+                except Exception:
+                    focused = False
+                INPUT.lock_seen(st, focused)
         try:
             visible = str(self.root.state()) not in ("withdrawn", "iconic")
         except Exception:

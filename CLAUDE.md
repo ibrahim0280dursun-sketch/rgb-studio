@@ -115,6 +115,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - `ScrollFrame(fill=True)`: içerik kısaysa ağırlıklı satırdaki kart alta kadar uzar; çubuk yalnızca taşınca görünür.
 - Grup / şemalar varsayılan olarak iki sayfada ortak (`split_groups` False): `_mirror_groups`, `_mirror_presets`,
   `_merge_shared` (sayfa_yerlesim). Grup ya da şema değiştiren yeni kod `_save_groups` / `_pv_store` / `_save_presets` üzerinden geçmeli.
+- Kilit tuşu durumu: `INPUT.lock_key_press/_release` (pynput kancası) izler, `INPUT.locks(okunan)` motorun kullandığı değer;
+  `read_lock_keys` yalnızca program öndeyken (`lock_seen(..., reliable=True)`) düzeltir. Yanıp sönme `INPUT.lock_flash`.
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.

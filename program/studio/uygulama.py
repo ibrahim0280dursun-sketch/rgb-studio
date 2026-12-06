@@ -121,6 +121,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.react_idx = 0
         self.lock_keys = dict(self.s.get("lock_keys") or {})
         self.lock_color = tuple(self.s.get("lock_color") or (0, 255, 140))
+        self.lock_flash = bool(self.s.get("lock_flash", True))
+        self.lock_flash_color = tuple(self.s.get("lock_flash_color") or (255, 255, 255))
         self.dev_count = 0
         self.connected = False
         self.connected_at = 0.0
@@ -742,6 +744,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
                 "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors],
                 "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
+                "lock_flash": self.lock_flash, "lock_flash_color": list(self.lock_flash_color),
                 "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
                 "preview_groups": self.preview_groups, "preview_presets": self.preview_presets,
                 "split_groups": self.split_groups,

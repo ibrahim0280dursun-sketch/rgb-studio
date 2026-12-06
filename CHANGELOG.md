@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.6
+- Kilit tuşları: Caps / Num / Scroll Lock açıkken seçtiğin renk artık sürekli yanıyor (program arka plandayken Windows tuş durumunu eski veriyordu; renk yalnızca basış anında görünüyordu). Durum artık tuş basışlarından izleniyor, program öndeyken Windows'tan düzeltiliyor
+- Yeni: kilit tuşu açılıp kapanınca o tuş kısa bir an yanıp sönüyor. Ayarlar > Kilit tuşları'nda açılıp kapatılabilir, rengi seçilebilir
+
 ## 12.5
 - Önizleme ve Yerleşim aynı grupları ve şemaları kullanıyor: birinde kurduğun grup öbüründe de görünür, şema yerleşimi ve modları birlikte kaydeder / yükler. İstersen Ayarlar > "Önizleme ve Yerleşim grup / şemalarını ayır" ile ayrı tutabilirsin
 - Kilit tuşları: aynı adlı bütün LED'ler yanıyor (tuşun LED'i ve ayrı gösterge LED'i), Ayarlar'da hangi LED'in kullanıldığı yazıyor, "Klavyede göster" bu LED'leri klavyede sırayla beyaz yakıyor, seçilen renk koyuysa uyarıyor
