@@ -41,7 +41,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | Dosya | Satır | İçerik | Önemli adlar |
 |---|---|---|---|
 | `temel.py` | 35 | Renk yardımcıları | `clamp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
-| `efektler.py` | 928 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b)), `palette`, `pal`, `EFFECTS` |
+| `efektler.py` | 955 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b); `colors` = kaç renk: 0 / 1 / 2 / `PALET`), `palette`, `pal`, `EFFECTS`, `color_badge` (Modlar listesindeki işaret) |
 | `ses.py` | 340 | Ses yakalama ve analiz | `open_capture`, `AudioAnalyzer` (FFT, bas/tiz vuruşu), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |
 | `sarki_modlari.py` | 366 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay`, kısayollar: `HOTKEY_ACTIONS`, `hotkey_name`, `hotkey_label`, `INPUT.key_down/key_up` (`set_hotkeys`, `start_capture`) |
@@ -72,7 +72,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 (ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/studio/*.py`.
 
 ## Sık yapılan işler: nereye bakılır
-- **Yeni ışık efekti:** `efektler.py`: `Effect`'ten türet, `name` ver, `frame(t, dt, p)` yaz, `EFFECTS`'e ekle.
+- **Yeni ışık efekti:** `efektler.py`: `Effect`'ten türet, `name` ver, `frame(t, dt, p)` yaz, `EFFECTS`'e ekle; p.c1 / p.c2 / palette(p) kullanıyorsa dosyanın sonundaki `_COLOR_COUNT`'a (şarkı modunda `sarki_modlari.py` sonundaki `colors` atamasına) ekle.
 - **Yeni şarkı modu:** `sarki_modlari.py`: `MusicEffect`'ten türet, `a = self.audio(p)`
   (`level`, `bass`, `mid`, `treble`, `bands`, `beat`, `beats`), `MUSIC_EFFECTS`'e ekle.
 - **Yeni ayar:** `ayarlar.py` `DEFAULTS` → `uygulama.py` `__init__`'te oku → `_quit`'te ve değiştiği sayfada
@@ -118,7 +118,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Kilit tuşu durumu: `INPUT.lock_key_press/_release` (pynput kancası) izler, `INPUT.locks(okunan)` motorun kullandığı değer;
   `read_lock_keys` yalnızca program öndeyken (`lock_seen(..., reliable=True)`) düzeltir. Yanıp sönme `INPUT.lock_flash`.
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
-- Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz.
+- Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`).
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 

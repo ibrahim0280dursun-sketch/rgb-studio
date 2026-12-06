@@ -28,6 +28,7 @@ def palette(p):
 
 class Effect:
     name = "?"
+    colors = 0          # kaç renk kullanır: 0 kendi renkleri, 1, 2, PALET (-1); dosyanın sonunda atanır
 
     def __init__(self):
         self.n = 0
@@ -926,3 +927,29 @@ class StarDust(Effect):
 
 
 EFFECTS += [RainbowComet, BreathWave, StarDust]
+
+
+# Modun kaç renk kullandığı (12.10, Modlar listesindeki işaret): 1 / 2 = p.c1 / p.c2, PALET = paletteki bütün
+# işaretli renkler. Listede olmayan modlar kendi renklerini kullanır ('Renk değiştir' onları değiştirmez).
+PALET = -1
+_COLOR_COUNT = {
+    1: (Static, Breathing, Comet, Larson, Strobe, Heartbeat, Sparkle, Meteor, CPULoad, Neon, Radar, SineWave),
+    2: (DualComet, Lightning, Fill, PulseTrain, Glitch, DualScanner, ShootingStar),
+    PALET: (TwoColorBreathing, Gradient, HalfSpin, TheaterChase, ColorWipe, Twinkle, Ripple, Bounce, Snake,
+            PaletteCycle, PaletteWave, BreathWave, StarDust),
+}
+for _n, _classes in _COLOR_COUNT.items():
+    for _c in _classes:
+        _c.colors = _n
+
+
+def color_badge(cls):
+    """Modlar listesinde adın yanına yazılan renk işareti: '● 1 renk', '●● 2 renk', '●●● palet' ya da ''."""
+    n = getattr(cls, "colors", 0)
+    if n == 1:
+        return "●  1 renk"
+    if n == 2:
+        return "●●  2 renk"
+    if n == PALET:
+        return "●●●  palet"
+    return ""

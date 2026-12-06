@@ -115,7 +115,7 @@ _HK_LABEL = {"ctrl": "Ctrl", "shift": "Shift", "alt": "Alt", "win": "Win", "spac
              "up": "↑", "down": "↓", "left": "←", "right": "→", "pause": "Pause", "menu": "Menü",
              "print_screen": "Print Screen", "num_lock": "Num Lock", "scroll_lock": "Scroll Lock",
              "mouse:right": "Fare sağ", "mouse:middle": "Fare orta", "mouse:x1": "Fare geri (yan)",
-             "mouse:x2": "Fare ileri (yan)"}
+             "mouse:x2": "Fare ileri (yan)", "mouse:unknown": "Fare ek düğmesi"}
 _HK_ORDER = {"ctrl": 0, "shift": 1, "alt": 2, "win": 3}
 
 
@@ -133,6 +133,8 @@ def hotkey_name(key):
             return chr(vk).lower()
         if 0x60 <= vk <= 0x69:
             return f"num {vk - 0x60}"
+        if 0x70 <= vk <= 0x87:              # F1–F24 (fare yazılımında ek tuşa atanan F13–F24 için)
+            return f"f{vk - 0x6F}"
         if vk in OEM_KEYS:
             return OEM_KEYS[vk][-1]
         return f"vk{vk}"
@@ -143,7 +145,13 @@ def hotkey_name(key):
 def hotkey_label(keys):
     """['ctrl', 'm'] -> 'Ctrl + M' (değiştirici tuşlar önde)."""
     ks = sorted(keys, key=lambda k: (_HK_ORDER.get(k, 9), str(k)))
-    return " + ".join(_HK_LABEL.get(k, k.upper() if len(k) <= 3 else k.replace("_", " ").title()) for k in ks)
+    def one(k):
+        if k in _HK_LABEL:
+            return _HK_LABEL[k]
+        if k.startswith("vk") and k[2:].isdigit():
+            return f"Tuş kodu {k[2:]}"
+        return k.upper() if len(k) <= 3 else k.replace("_", " ").title()
+    return " + ".join(one(k) for k in ks)
 
 
 class InputHooks:

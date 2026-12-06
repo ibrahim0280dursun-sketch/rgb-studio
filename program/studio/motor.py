@@ -7,6 +7,7 @@ Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, tema, temel, tepkiler, ye
 from types import SimpleNamespace
 import json
 import math
+import random
 import queue
 import time
 
@@ -21,7 +22,7 @@ try:
 except ImportError:
     OpenRGBClient = None
 
-from .temel import BLACK, clamp, mix, WHITE
+from .temel import BLACK, clamp, hsv, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
@@ -330,6 +331,7 @@ class Motor:
                     zone_key, cfg_ver = json.dumps(zone_cfg, sort_keys=True), lver
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
+                rand_cols = getattr(self, "color_switch", "list") == "random"
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
                 lock_flash_on = bool(getattr(self, "lock_flash", True))
                 lock_flash_col = tuple(getattr(self, "lock_flash_color", (255, 255, 255)))
@@ -380,13 +382,17 @@ class Motor:
                 if mode == "Mod değiştir" and now - last_switch > 0.4:
                     last_switch = now
                     self.uiq.put(("next_mode", None))
-                elif mode == "Renk değiştir" and now - last_switch > 0.08 and react_cols:
+                elif mode == "Renk değiştir" and now - last_switch > 0.08 and (react_cols or rand_cols):
                     # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
                     last_switch = now
                     with self.lock:
                         self.react_idx += 1
                         k = max(1, len(self.params.colors))
-                        on = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(k)]
+                        if rand_cols:          # rastgele: birbirinden uzak, canlı tonlar (12.10)
+                            h0 = random.random()
+                            on = [tuple(int(v) for v in hsv(h0 + j / k + random.uniform(-0.08, 0.08))) for j in range(k)]
+                        else:
+                            on = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(k)]
                         self.params.colors, self.params.c1 = on, on[0]
                         self.params.c2 = on[1] if len(on) > 1 else on[0]
                         p = SimpleNamespace(**vars(self.params))

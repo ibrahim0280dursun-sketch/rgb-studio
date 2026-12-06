@@ -282,8 +282,23 @@ assert I.key_down("mouse:left") is None                         # sol tık hiçb
 with app.lock: app.react_colors=[(7,7,7),(9,9,9)]
 before=app.react_idx; I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
 assert wait_for(lambda: app.react_idx>before), "kısayol rengi değiştirmedi"
+# --- 12.10) rastgele renk, F13–F24, mod renk işareti
+app._set_color_switch("random"); assert app.s["color_switch"]=="random"; time.sleep(0.5)   # renk değiştirme arası en az 0.08 sn
+before=app.react_idx; I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
+assert wait_for(lambda: app.react_idx>before), "rastgele renk değişmedi"
+with app.lock: cols=list(app.params.colors)
+assert cols and all(tuple(c) not in ((7,7,7),(9,9,9)) for c in cols), cols
+app._set_color_switch("list"); assert app.s["color_switch"]=="list"
 app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[] and I.hotkeys==[]
 ok.append("12.9: kısayol tuşları (birleşim, fare düğmesi, mod / renk değiştir)")
+assert r.hotkey_name(K(vk=0x7C))=="f13" and r.hotkey_label(["f13"])=="F13" and "Tuş kodu" in r.hotkey_label(["vk250"])
+by={e.name: e for e in r.ALL_EFFECTS}
+assert r.color_badge(by["Nefes"]).endswith("1 renk") and r.color_badge(by["Dolum"]).endswith("2 renk")
+assert r.color_badge(by["Palet dalgası"]).endswith("palet") and r.color_badge(by["Ateş"])==""
+assert r.color_badge(by["Bas flaşı"]).endswith("2 renk") and r.color_badge(by["Ritim nabzı"]).endswith("palet")
+app._show_page("preview"); app._fill_mode_list()
+rows=[app.listbox.get(i) for i in range(app.listbox.size())]; assert any("Nefes" in x and "1 renk" in x for x in rows), rows[:12]
+ok.append("12.10: rastgele renk değiştirme, F13–F24, modların renk sayısı")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

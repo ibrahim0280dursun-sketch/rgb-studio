@@ -12,7 +12,7 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from .efektler import EFFECTS
+from .efektler import EFFECTS, color_badge
 from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
@@ -66,6 +66,11 @@ class OnizlemeSayfasi:
         self.fav_btn = tools.add(flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2, size="small"))
         self.edit_btn = tools.add(flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2, size="small"))
         self.del_btn = tools.add(flat_button(tools, "🗑  Sil", self._delete_mode, bg=CARD2, size="small"))
+        legend = tk.Label(mi, text="● 1 renk / ●● 2 renk / ●●● palet: mod renklerini Ayarlar'daki paletten alır ve "
+                                   "'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır.",
+                          bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left")
+        legend.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+        auto_wrap(legend, mi)
         self.list_map = []
         self._sel_index = None
         self._fill_mode_list()
@@ -198,7 +203,9 @@ class OnizlemeSayfasi:
             target = self._target_key()
             for k in keys:
                 active = k == target
-                text = ("  ▶  " if active else "      ") + self._mode_name(k) + ("   ★" if k in favs else "")
+                badge = color_badge(self._mode_cls(k))       # 12.10: kaç renk kullanır
+                text = (("  ▶  " if active else "      ") + self._mode_name(k) + ("   ★" if k in favs else "")
+                        + ("     " + badge if badge else ""))
                 lb.insert("end", text)
                 if active:
                     lb.itemconfigure("end", fg=ACC_H)
