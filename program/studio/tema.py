@@ -1,4 +1,4 @@
-"""Temalar: 6 temel renkten bütün arayüz renkleri (BG, CARD, ACC ...) türetilir.
+"""Temalar: 8 temel renkten bütün arayüz renkleri (BG, CARD, ACC ...) türetilir.
 DİKKAT: apply_theme bu renkleri, onları içe aktarmış bütün studio modüllerine de yazar (_temayi_yay).
 Böylece her modül renkleri 'from .tema import CARD' ile kullanabilir.
 
@@ -10,16 +10,16 @@ Bağlı olduğu modüller: yok
 # Temalar: 6 temel renkten bütün arayüz renkleri türetilir
 # ----------------------------------------------------------------------------
 THEME_KEYS = (("bg", "Arka plan"), ("card", "Kart"), ("surface", "Yüzey"), ("line", "Çizgi"),
-              ("accent", "Vurgu"), ("text", "Yazı"))
+              ("accent", "Vurgu"), ("text", "Yazı"), ("danger", "Sil / vazgeç"), ("success", "Kaydet / onay"))
 BUILTIN_THEMES = {   # alfabetik
     "Aydınlık": {"bg": "#eceef4", "card": "#ffffff", "surface": "#e4e7ef", "line": "#c9cfdc",
-                 "accent": "#6d4aff", "text": "#1b1f2e"},
+                 "accent": "#6d4aff", "text": "#1b1f2e", "danger": "#d63a3a", "success": "#1f9d55"},
     "Karanlık": {"bg": "#0e1014", "card": "#16191f", "surface": "#1f232b", "line": "#2d333d",
-                 "accent": "#3b82f6", "text": "#e6e9ef"},
+                 "accent": "#3b82f6", "text": "#e6e9ef", "danger": "#d9443f", "success": "#22a35a"},
     "Mor": {"bg": "#0d0817", "card": "#170f26", "surface": "#21163a", "line": "#33245a",
-            "accent": "#8b5cf6", "text": "#f1ebff"},
+            "accent": "#8b5cf6", "text": "#f1ebff", "danger": "#d7434f", "success": "#2fa36b"},
 }
-BG = CARD = CARD2 = LINE = ACC = ACC_H = PINK = GREEN = TXT = MUTED = CANVAS_BG = GRID1 = GRID2 = GRID3 = ""
+BG = CARD = CARD2 = LINE = ACC = ACC_H = DANGER = SUCCESS = PINK = GREEN = TXT = MUTED = CANVAS_BG = GRID1 = GRID2 = GRID3 = ""
 IS_LIGHT = False
 
 
@@ -37,12 +37,18 @@ def luminance(h):
     return (0.299 * r + 0.587 * g + 0.114 * b) / 255
 
 
+def theme_full(colors):
+    """Eksik renkleri (ör. eski kullanıcı temalarında 'danger' / 'success') Mor temadan tamamlar."""
+    return {k: (colors or {}).get(k) or BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+
+
 def apply_theme(colors):
-    """Temanın 6 rengini bütün arayüz renklerine çevirir (çağrıldıktan sonra arayüz yeniden kurulur)."""
-    global BG, CARD, CARD2, LINE, ACC, ACC_H, PINK, GREEN, TXT, MUTED, CANVAS_BG, BG_RGB, IS_LIGHT, GRID1, GRID2, GRID3
-    c = {k: colors.get(k) or BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+    """Temanın 8 rengini bütün arayüz renklerine çevirir (çağrıldıktan sonra arayüz yeniden kurulur)."""
+    global BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, BG_RGB, IS_LIGHT, GRID1, GRID2, GRID3
+    c = theme_full(colors)
     IS_LIGHT = luminance(c["bg"]) > 0.55
     BG, CARD, CARD2, LINE, ACC, TXT = c["bg"], c["card"], c["surface"], c["line"], c["accent"], c["text"]
+    DANGER, SUCCESS = c["danger"], c["success"]      # sil / vazgeç / gizle ve kaydet / onayla düğmeleri
     ACC_H = _mixhex(ACC, "#000000" if IS_LIGHT else "#ffffff", 0.25)
     MUTED = _mixhex(TXT, CARD, 0.42)
     PINK = "#b4239f" if IS_LIGHT else "#e879f9"
@@ -56,7 +62,7 @@ def apply_theme(colors):
     _temayi_yay()
 
 
-_TEMA_ADLARI = ("BG", "CARD", "CARD2", "LINE", "ACC", "ACC_H", "PINK", "GREEN", "TXT", "MUTED", "CANVAS_BG",
+_TEMA_ADLARI = ("BG", "CARD", "CARD2", "LINE", "ACC", "ACC_H", "DANGER", "SUCCESS", "PINK", "GREEN", "TXT", "MUTED", "CANVAS_BG",
                 "GRID1", "GRID2", "GRID3", "BG_RGB", "IS_LIGHT")
 
 

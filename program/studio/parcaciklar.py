@@ -13,7 +13,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import to_hex
-from .tema import _mixhex, ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, LINE, MUTED, PINK, TXT
+from .tema import _mixhex, ACC, ACC_H, BG, CARD, CARD2, DANGER, SUCCESS, FONT, FONT_B, FONT_S, LINE, MUTED, TXT
 
 
 # Düğme boyutları (yatay, dikey iç boşluk). Bütün sayfalar bunları kullanır; tek tek padx/pady verilmez.
@@ -22,8 +22,8 @@ SLIDER_LENGTH = 240          # bütün kaydırıcıların uzunluğu
 
 
 def _button_fg(bg, muted=False):
-    """Yazı rengi zeminden çıkar: vurgu renginde beyaz, diğerlerinde tema yazı rengi."""
-    if bg == ACC:
+    """Yazı rengi zeminden çıkar: vurgu / kızıl / yeşil zeminde beyaz, diğerlerinde tema yazı rengi."""
+    if bg in (ACC, DANGER, SUCCESS):
         return "#ffffff"
     return MUTED if muted else TXT
 
@@ -32,13 +32,16 @@ def _button_hover(bg):
     """Üzerine gelince bir ton açık: vurgu → vurgu açığı, kart → kart2 → çizgi → vurguya doğru."""
     if bg == ACC:
         return ACC_H
+    if bg in (DANGER, SUCCESS):
+        return _mixhex(bg, "#ffffff", 0.18)
     if bg == LINE:
         return _mixhex(LINE, ACC, 0.35)
     return CARD2 if bg == CARD else LINE
 
 
 def flat_button(parent, text, cmd, bg=None, size="normal", muted=False, hover=None, fg=None, **kw):
-    """Uygulamanın tek düğmesi. bg verilmezse vurgu renginde ana düğme; bg=CARD2 ikincil düğme.
+    """Uygulamanın tek düğmesi. bg verilmezse vurgu renginde ana düğme; bg=CARD2 ikincil düğme;
+    bg=DANGER sil / vazgeç / gizle / kapat, bg=SUCCESS kaydet / onayla / uygula.
     Yazı ve üzerine gelince rengi zeminden çıkar (fg / hover yalnızca tema önizlemesi gibi özel yerler için)."""
     bg = bg or ACC
     padx, pady = BUTTON_SIZES[size]
@@ -98,6 +101,7 @@ class ModernScale(tk.Canvas if tk else object):
             return 0.0
 
     def redraw(self):
+        """Köşeli kaydırıcı: çerçeveli dikdörtgen ray, dolu kısım vurgu renginde, kare tutamak."""
         try:
             w = max(int(self.winfo_width()), 60)
         except Exception:
@@ -106,10 +110,11 @@ class ModernScale(tk.Canvas if tk else object):
         y, p = self.H / 2, self.PAD
         x = p + (w - 2 * p) * self._frac()
         on_col = ACC if self.enabled else LINE
-        self.create_line(p, y, w - p, y, fill=LINE, width=6, capstyle="round")
-        self.create_line(p, y, x, y, fill=on_col, width=6, capstyle="round")
-        self.create_oval(x - 9, y - 9, x + 9, y + 9, fill="#ffffff" if self.enabled else MUTED,
-                         outline=on_col, width=2)
+        th, hh, hw = 6, 10, 6                       # ray yarı yüksekliği, tutamak yarı yüksekliği / yarı genişliği
+        self.create_rectangle(p, y - th, w - p, y + th, fill=CARD2, outline=LINE)
+        self.create_rectangle(p, y - th, x, y + th, fill=on_col, outline=on_col)
+        self.create_rectangle(x - hw, y - hh, x + hw, y + hh, fill="#ffffff" if self.enabled else MUTED,
+                              outline=_mixhex(on_col, "#000000", 0.3), width=2)
 
     def _drag(self, e):
         if not self.enabled:
@@ -130,23 +135,43 @@ def purple_scale(parent, var, frm, to, res, cmd, length=None, bg=None):
     return ModernScale(parent, var, frm, to, cmd, length, bg, res)
 
 
-class TickCheck(tk.Frame if tk else object):
-    """Koyu temada net görünen onay kutusu: işaretliyken mor kutu içinde beyaz ✓."""
+def _line_height(font, default=20):
+    try:
+        import tkinter.font as tkfont
+        return int(tkfont.Font(font=font).metrics("linespace"))
+    except Exception:
+        return default
 
-    def __init__(self, parent, var, cmd, text="", bg=None):
+
+class TickCheck(tk.Frame if tk else object):
+    """Onay kutusu: kare, yanındaki yazının yüksekliğinde (üstü ve altı yazıyla hizalı).
+    İşaretliyken vurgu renginde kare içinde beyaz ✓. İki satırlık yazının yanında set_size(yükseklik) ile büyütülür."""
+
+    def __init__(self, parent, var, cmd, text="", bg=None, size=None):
         bg = bg or CARD
         super().__init__(parent, bg=bg, cursor="hand2")
         self.var, self.cmd = var, cmd
-        self.box = tk.Label(self, text="", width=2, font=("Segoe UI Semibold", 10), bd=0, cursor="hand2")
-        self.box.pack(side="left", ipady=1)
-        widgets = [self, self.box]
+        self.holder = tk.Frame(self, bg=bg, width=20, height=20)
+        self.holder.pack_propagate(False)
+        self.holder.pack(side="left")
+        self.box = tk.Label(self.holder, text="", font=("Segoe UI Semibold", 10), bd=0, cursor="hand2")
+        self.box.pack(fill="both", expand=True)
+        widgets = [self, self.holder, self.box]
         if text:
-            lbl = tk.Label(self, text=text, bg=bg, fg=TXT, font=FONT, cursor="hand2", anchor="w", justify="left")
+            lbl = tk.Label(self, text=text, bg=bg, fg=TXT, font=FONT, cursor="hand2", anchor="w", justify="left",
+                           pady=0)
             lbl.pack(side="left", padx=(8, 0))
             widgets.append(lbl)
         for w in widgets:
             w.bind("<Button-1>", self._click)
+        self.set_size(size or _line_height(FONT))
         self.paint()
+
+    def set_size(self, px):
+        """Kareyi px × px yapar; ✓ işareti karenin boyuna göre büyür."""
+        px = max(14, int(px))
+        self.holder.configure(width=px, height=px)
+        self.box.configure(font=("Segoe UI Semibold", -max(9, int(px * 0.62))))
 
     def paint(self):
         on = bool(self.var.get())
@@ -159,8 +184,8 @@ class TickCheck(tk.Frame if tk else object):
             self.cmd()
 
 
-def purple_check(parent, var, cmd, text="", bg=None):
-    return TickCheck(parent, var, cmd, text, bg)
+def purple_check(parent, var, cmd, text="", bg=None, size=None):
+    return TickCheck(parent, var, cmd, text, bg, size)
 
 
 class ScrollFrame(tk.Frame if tk else object):
@@ -335,7 +360,8 @@ def panel_header(parent, title):
 def make_card(parent, title, bg=None):
     bg = bg or CARD
     outer = tk.Frame(parent, bg=bg, highlightthickness=1, highlightbackground=LINE)
-    panel_header(outer, title).pack(fill="x")
+    outer.head = panel_header(outer, title)          # başlık şeridine düğme eklemek için (bg=LINE)
+    outer.head.pack(fill="x")
     inner = tk.Frame(outer, bg=bg, padx=20, pady=14)
     inner.pack(fill="both", expand=True)
     return outer, inner
@@ -399,8 +425,8 @@ class ColorPicker:
                       command=lambda hx=hx: self._set_rgb(hex_to_tuple(hx))).grid(row=i // 12, column=i % 12, padx=2, pady=2, ipady=4)
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
-        flat_button(btns, "Tamam", self._ok).pack(side="right")
-        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
+        flat_button(btns, "Tamam", self._ok, bg=SUCCESS).pack(side="right")
+        flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
         self._make_images()
         for ev in ("<Button-1>", "<B1-Motion>"):
             self.sv.bind(ev, self._on_sv)
@@ -547,8 +573,8 @@ def ask_text(root, title, prompt, initial=""):
     ent.bind("<Return>", ok)
     btns = tk.Frame(win, bg=CARD)
     btns.pack(fill="x")
-    flat_button(btns, "Kaydet", ok).pack(side="right")
-    flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
+    flat_button(btns, "Kaydet", ok, bg=SUCCESS).pack(side="right")
+    flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
     win.grab_set()
     root.wait_window(win)
     return res["v"]
@@ -601,9 +627,8 @@ class PaletteEditor(tk.Frame if tk else object):
             tk.Button(tile, text="", bg=hx, activebackground=hx, width=4, relief="flat", bd=0, cursor="hand2",
                       command=lambda i=i: self._pick(i)).pack(side="left", padx=6, ipady=6)
             if len(self.items) > 1:
-                tk.Button(tile, text="✕", bg=CARD2, fg=MUTED, activebackground=CARD2, activeforeground=PINK,
-                          relief="flat", bd=0, cursor="hand2", font=FONT_S,
-                          command=lambda i=i: self.remove(i)).pack(side="left", padx=(2, 0))
+                flat_button(tile, "✕", lambda i=i: self.remove(i), bg=DANGER, size="small").pack(side="left",
+                                                                                              padx=(2, 0))
             self.tiles.append(tile)
         if len(self.items) < self.max_items:
             flat_button(self.flow, self.add_text, self._add, bg=CARD2,

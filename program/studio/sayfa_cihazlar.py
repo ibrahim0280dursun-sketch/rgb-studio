@@ -12,8 +12,8 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, tr_key
-from .tema import ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, LINE, MUTED, TXT
-from .parcaciklar import auto_wrap, flat_button, FlowFrame, purple_check, purple_scale, panel_header, ScrollFrame, set_button_bg
+from .tema import DANGER, SUCCESS, ACC, ACC_H, BG, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, LINE, MUTED, TXT
+from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_check, purple_scale, ScrollFrame, set_button_bg
 from .yerlesim import FAN_RINGS
 
 
@@ -43,17 +43,17 @@ class CihazlarSayfasi:
         for group in sorted({z["group"] for z in shown}, key=tr_key):
             zones = sorted([z for z in shown if z["group"] == group],
                            key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
-            head = panel_header(self.dev_inner, group)
-            head.grid(row=r, column=0, sticky="ew", pady=(10 if r else 0, 6))
+            card, ci = make_card(self.dev_inner, group)     # her grup bir panel: başlık şeridi + cihaz satırları
+            card.grid(row=r, column=0, sticky="ew", pady=(14 if r else 0, 0))
+            ci.columnconfigure(0, weight=1)
             ids = [z["zid"] for z in zones]
-            flat_button(head, "Hiçbiri", lambda ids=ids: self._select_many(ids, False), bg=LINE,
+            flat_button(card.head, "Hiçbiri", lambda ids=ids: self._select_many(ids, False), bg=LINE,
                         size="small").pack(side="right")
-            flat_button(head, "Tümünü seç", lambda ids=ids: self._select_many(ids, True), bg=LINE,
+            flat_button(card.head, "Tümünü seç", lambda ids=ids: self._select_many(ids, True), bg=LINE,
                         size="small").pack(side="right", padx=4)
             r += 1
-            for z in zones:
-                self._device_row(r, z)
-                r += 1
+            for i, z in enumerate(zones):
+                self._device_row(i, z, parent=ci)
         # gizlenen cihazlar: Fan sayfasındaki gibi açılır / kapanır panel
         open_ = getattr(self, "dev_hidden_open", False)
         flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  Gizli cihazlar ({len(hid)})",
@@ -80,9 +80,9 @@ class CihazlarSayfasi:
         self.s["hidden_zones"] = lst
         self._render_devices()
 
-    def _device_row(self, r, z, hidden=False):
+    def _device_row(self, r, z, hidden=False, parent=None):
         zid = z["zid"]
-        row = tk.Frame(self.dev_inner, bg=CARD2, padx=14, pady=8 if hidden else 9)
+        row = tk.Frame(parent or self.dev_inner, bg=CARD2, padx=14, pady=8 if hidden else 9)
         row.grid(row=r, column=0, sticky="ew", pady=3)
         if hidden:                         # gizliler: sade satır + Göster (Fan sayfasıyla aynı)
             row.columnconfigure(0, weight=1)
@@ -95,11 +95,16 @@ class CihazlarSayfasi:
             return
         row.columnconfigure(2, weight=1)
         var = tk.BooleanVar(value=zid in self.sel)
-        purple_check(row, var, lambda: self._toggle_zone(zid, var.get()), bg=CARD2).grid(row=0, column=0, rowspan=2)
+        chk = purple_check(row, var, lambda: self._toggle_zone(zid, var.get()), bg=CARD2)
+        chk.grid(row=0, column=0, rowspan=2, sticky="n")
         title = ("🌀  " if zid in self.fans else "") + z["title"]
-        tk.Label(row, text=title, bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=1, sticky="w", padx=(6, 12))
-        sub = tk.Label(row, text=f"{z['dev']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT, anchor="w", justify="left")
-        sub.grid(row=1, column=1, columnspan=2, sticky="w", padx=(6, 12))
+        tl = tk.Label(row, text=title, bg=CARD2, fg=TXT, font=FONT_B, anchor="w", pady=0)
+        tl.grid(row=0, column=1, sticky="w", padx=(10, 12))
+        sub = tk.Label(row, text=f"{z['dev']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT, anchor="w",
+                       justify="left", pady=0)
+        sub.grid(row=1, column=1, columnspan=2, sticky="w", padx=(10, 12))
+        # kare, iki satırın toplam yüksekliğinde: üstü başlığın üstüyle, altı alt yazının altıyla hizalı
+        chk.set_size(tl.winfo_reqheight() + sub.winfo_reqheight())
         row.bind("<Configure>", lambda e, l=sub: l.configure(wraplength=max(150, e.width - 330)), add="+")
         zc = self.zone_cfg.get(zid, {})
         nled = f"{z['n']} LED" if z["n"] else "LED yok"
@@ -114,7 +119,7 @@ class CihazlarSayfasi:
         tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED, font=FONT,
                  anchor="e").grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
         flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, size="small").grid(row=0, column=4, rowspan=2)
-        flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=CARD2, size="small", muted=True).grid(row=0, column=5, rowspan=2, padx=(6, 0))
+        flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=DANGER, size="small").grid(row=0, column=5, rowspan=2, padx=(6, 0))
 
     def _toggle_zone(self, zid, on):
         with self.lock:
@@ -427,9 +432,9 @@ class CihazlarSayfasi:
 
         btns = tk.Frame(win, bg=CARD)
         btns.grid(row=1, column=0, sticky="ew", padx=24, pady=16)
-        flat_button(btns, "Kaydet", lambda: close(True)).pack(side="right")
-        flat_button(btns, "Uygula", apply_now, bg=CARD2).pack(side="right", padx=8)
-        flat_button(btns, "Vazgeç", lambda: close(False), bg=CARD2).pack(side="right")
+        flat_button(btns, "Kaydet", lambda: close(True), bg=SUCCESS).pack(side="right")
+        flat_button(btns, "Uygula", apply_now, bg=SUCCESS).pack(side="right", padx=8)
+        flat_button(btns, "Vazgeç", lambda: close(False), bg=DANGER).pack(side="right")
         applied = tk.Label(btns, text="", bg=CARD, fg=GREEN, font=FONT_B)
         applied.pack(side="left")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))

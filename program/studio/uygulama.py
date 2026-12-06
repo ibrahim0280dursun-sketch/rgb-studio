@@ -23,7 +23,7 @@ from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
 from .tepkiler import KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .ayarlar import APP_VERSION, load_settings, save_settings
-from .tema import (ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
+from .tema import (theme_full, DANGER, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
     MUTED, PINK, TXT)
 from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
@@ -275,7 +275,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         if name in BUILTIN_THEMES:
             return BUILTIN_THEMES[name]
         t = next((t for t in self.user_themes if t["name"] == name), None)
-        return t["colors"] if t else BUILTIN_THEMES["Mor"]
+        return theme_full(t["colors"]) if t else BUILTIN_THEMES["Mor"]
 
     def _apply_theme_name(self, name):
         apply_theme(self._theme_colors(name))
@@ -481,10 +481,10 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             tk.Label(row, text=c["app"], bg=CARD2, fg=TXT, font=FONT_B, anchor="w").grid(row=0, column=0, sticky="w")
             procs = ", ".join(sorted({n for _, n in c["procs"]}, key=str.lower))
             tk.Label(row, text=procs, bg=CARD2, fg=MUTED, font=FONT, anchor="w").grid(row=1, column=0, sticky="w")
-            flat_button(row, "Kapat", lambda a=c["app"]: self._close_conflict(a), size="small").grid(
+            flat_button(row, "Kapat", lambda a=c["app"]: self._close_conflict(a), bg=DANGER, size="small").grid(
                 row=0, column=1, rowspan=2)
         if len(self.conflicts) > 1:
-            flat_button(box, "Hepsini kapat", lambda: self._close_conflict(None)).pack(
+            flat_button(box, "Hepsini kapat", lambda: self._close_conflict(None), bg=DANGER).pack(
                 anchor="w", pady=(8, 0))
 
     def _start_openrgb(self, exe):

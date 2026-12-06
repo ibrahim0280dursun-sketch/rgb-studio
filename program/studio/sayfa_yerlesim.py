@@ -15,7 +15,8 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, tr_key
-from .tema import _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID3, LINE, MUTED, TXT
+from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, BG, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID3,
+                   LINE, MUTED, TXT)
 from .parcaciklar import ask_text, auto_wrap, flat_button, FlowFrame, make_card, ScrollFrame, set_button_bg
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE_H,
     SCENE_W)
@@ -107,7 +108,7 @@ class YerlesimSayfasi:
 
         pc, pi = make_card(self.lay_tabs["sema"].inner, "Kayıtlı şemalar")
         pc.grid(row=0, column=0, sticky="ew")
-        flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset).pack(anchor="w", pady=(0, 10))
+        flat_button(pi, "＋  Şu anki yerleşimi kaydet", self._save_preset, bg=SUCCESS).pack(anchor="w", pady=(0, 10))
         self.preset_box = tk.Frame(pi, bg=CARD)
         self.preset_box.pack(fill="x")
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
@@ -399,9 +400,9 @@ class YerlesimSayfasi:
 
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(14, 0))
-        flat_button(bf, "Kaydet", lambda: close(True)).pack(side="right")
-        flat_button(bf, "Uygula", lambda: close(None), bg=CARD2).pack(side="right", padx=8)
-        flat_button(bf, "Vazgeç", lambda: close(False), bg=CARD2).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: close(True), bg=SUCCESS).pack(side="right")
+        flat_button(bf, "Uygula", lambda: close(None), bg=SUCCESS).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", lambda: close(False), bg=DANGER).pack(side="right")
         win.protocol("WM_DELETE_WINDOW", lambda: close(False))
         draw()
         win.grab_set()
@@ -431,7 +432,7 @@ class YerlesimSayfasi:
             bf.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
             flat_button(bf, "Yükle", lambda n=name: self._load_preset(n), bg=ACC, size="small")
             flat_button(bf, "Ad değiştir", lambda n=name: self._rename_preset(n), bg=LINE, size="small")
-            flat_button(bf, "Sil", lambda n=name: self._delete_preset(n), bg=LINE, size="small")
+            flat_button(bf, "Sil", lambda n=name: self._delete_preset(n), bg=DANGER, size="small")
 
     def _save_presets(self):
         self.s["layout_presets"] = self.layout_presets

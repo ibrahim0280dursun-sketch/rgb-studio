@@ -10,7 +10,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import tr_key
-from .tema import ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, LINE, MUTED, PINK, TXT
+from .tema import DANGER, SUCCESS, ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, LINE, MUTED, PINK, TXT
 from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_scale, ScrollFrame, set_button_bg
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .sistem import restart_as_admin
@@ -145,7 +145,7 @@ class FanSayfasi:
             rpm.grid(row=0, column=1, sticky="e", padx=10)
             flat_button(top, "✎  Adlandır", lambda n=name: self._rename_fan(n), bg=LINE,
                         size="small").grid(row=0, column=2)
-            flat_button(top, "Gizle", lambda n=name: self._hide_fan(n, True), bg=LINE,
+            flat_button(top, "Gizle", lambda n=name: self._hide_fan(n, True), bg=DANGER,
                         size="small").grid(row=0, column=3, padx=(6, 0))
             modes = FlowFrame(row, bg=CARD2)
             modes.grid(row=1, column=0, sticky="ew", pady=(8, 0))
@@ -244,7 +244,7 @@ class FanSayfasi:
                 e.bind("<FocusOut>", lambda ev, i=i, tv=tv, rv=rv: commit(i, tv, rv))
             tk.Label(pts_box, text="°C → RPM", bg=CARD2, fg=MUTED, font=FONT_S).grid(row=i + 1, column=2)
             if len(pts) > 2:
-                flat_button(pts_box, "✕", lambda i=i: (pts.pop(i), store(), self._paint_fan_row(name)), bg=CARD2, size="small", muted=True).grid(row=i + 1, column=3, padx=(6, 0))
+                flat_button(pts_box, "✕", lambda i=i: (pts.pop(i), store(), self._paint_fan_row(name)), bg=DANGER, size="small").grid(row=i + 1, column=3, padx=(6, 0))
 
         def add_point():
             t = min(110, (pts[-1][0] + 5) if pts else 40)
@@ -307,7 +307,7 @@ class FanSayfasi:
             self.fan_names = ()
             win.destroy()
 
-        flat_button(win, "Kaydet", save).pack(anchor="e")
+        flat_button(win, "Kaydet", save, bg=SUCCESS).pack(anchor="e")
         win.grab_set()
 
     def _update_fan_page(self):

@@ -16,7 +16,7 @@ from .efektler import EFFECTS
 from .ses import FOCUS, THR_STEPS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from .ayarlar import tr_key
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
+from .tema import DANGER, SUCCESS, ACC, ACC_H, CARD, CARD2, FONT, FONT_B, FONT_S, MUTED, PINK, TXT
 from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, ModernScale, PaletteEditor, set_button_bg
 from .sahne import pct_from_speed, SceneView, SLIDER_INFO, speed_from_pct
 
@@ -40,7 +40,7 @@ class OnizlemeSayfasi:
         tools = FlowFrame(mi)
         tools.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.fav_btn = flat_button(tools, "☆  Favori", self._toggle_favorite, bg=CARD2)
-        flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=CARD2)
+        flat_button(tools, "＋  Yeni mod olarak kaydet", self._save_as_new_mode, bg=SUCCESS)
         self.edit_btn = flat_button(tools, "✎  Düzenle", self._edit_mode, bg=CARD2)
         self.del_btn = flat_button(tools, "🗑  Sil", self._delete_mode, bg=CARD2)
         self.list_map = []
@@ -159,8 +159,9 @@ class OnizlemeSayfasi:
         fav = self.mode_key in self.favorites
         self.fav_btn.configure(text="★  Favoriden çıkar" if fav else "☆  Favori")
         for b in (self.edit_btn, self.del_btn):
-            set_button_bg(b, CARD2 if mine else CARD)
-            b.configure(fg=TXT if mine else MUTED)
+            set_button_bg(b, (DANGER if b is self.del_btn else CARD2) if mine else CARD)
+            if not mine:
+                b.configure(fg=MUTED)
         self.fav_btn.master.schedule()
 
     def _on_effect(self):
@@ -348,8 +349,8 @@ class OnizlemeSayfasi:
 
         btns = tk.Frame(win, bg=CARD)
         btns.pack(fill="x", pady=(16, 0))
-        flat_button(btns, "Kaydet", save).pack(side="right")
-        flat_button(btns, "Vazgeç", win.destroy, bg=CARD2).pack(side="right", padx=8)
+        flat_button(btns, "Kaydet", save, bg=SUCCESS).pack(side="right")
+        flat_button(btns, "Vazgeç", win.destroy, bg=DANGER).pack(side="right", padx=8)
         win.grab_set()
         return win
 

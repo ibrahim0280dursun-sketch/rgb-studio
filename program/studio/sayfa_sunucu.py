@@ -10,7 +10,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import tr_key
-from .tema import ACC, ACC_H, CARD, CARD2, FONT, GREEN, MUTED, PINK, TXT
+from .tema import DANGER, ACC, ACC_H, CARD, CARD2, FONT, GREEN, MUTED, PINK, TXT
 from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
 from .sistem import ORGB_MODES, server_up
 
@@ -36,7 +36,7 @@ class SunucuSayfasi:
         bf = FlowFrame(ci)
         bf.pack(fill="x")
         flat_button(bf, "▶  Başlat", self._start_openrgb_user)
-        flat_button(bf, "■  Durdur", self._stop_openrgb_user, bg=CARD2)
+        flat_button(bf, "■  Durdur", self._stop_openrgb_user, bg=DANGER)
         flat_button(bf, "⟲  Yeniden başlat", self._restart_openrgb, bg=CARD2)
 
         c, ci = make_card(inner, "Işık önceliği ve çakışan programlar")

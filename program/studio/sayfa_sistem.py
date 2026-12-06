@@ -12,7 +12,8 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import save_settings, to_hex, tr_key
-from .tema import (_mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN, hex_to_rgb, MUTED,
+from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
+                   hex_to_rgb, MUTED,
     PINK, THEME_KEYS, TXT)
 from .parcaciklar import auto_wrap, flat_button, FlowFrame, make_card, pick_color, purple_check, ScrollFrame
 from .sistem import autostart_enabled, missing_packages, set_autostart
@@ -45,7 +46,7 @@ class SistemSayfasi:
         grid = FlowFrame(ci, gap=10)
         grid.pack(fill="x")
         items = [(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] if tab == "builtin" else \
-            [(t["name"], t["colors"], True) for t in sorted(self.user_themes, key=lambda t: tr_key(t["name"]))]
+            [(t["name"], theme_full(t["colors"]), True) for t in sorted(self.user_themes, key=lambda t: tr_key(t["name"]))]
         if not items:
             tk.Label(grid, text="Henüz kendi temanı oluşturmadın. '＋ Yeni tema oluştur' ile başla.", bg=CARD, fg=MUTED,
                      font=FONT)
@@ -125,9 +126,9 @@ class SistemSayfasi:
         return tile
 
     def _theme_editor(self, name):
-        """6 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
+        """8 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
         old = next((t for t in self.user_themes if t["name"] == name), None)
-        cols = dict(old["colors"] if old else self._theme_colors(self.s.get("theme", "Mor")))
+        cols = dict(theme_full(old["colors"]) if old else self._theme_colors(self.s.get("theme", "Mor")))
         win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
         win.title("Tema oluştur" if not old else "Temayı düzenle")
         win.transient(self.root)
@@ -159,7 +160,8 @@ class SistemSayfasi:
             row_ = tk.Frame(card_, bg=cols["surface"], padx=8, pady=6)
             row_.pack(fill="x")
             tk.Label(row_, text="Cihaz satırı", bg=cols["surface"], fg=cols["text"], font=FONT).pack(side="left")
-            tk.Label(row_, text=" Düğme ", bg=cols["accent"], fg="#ffffff", font=FONT_S).pack(side="right")
+            for k in ("danger", "success", "accent"):
+                tk.Label(row_, text=" Düğme ", bg=cols[k], fg="#ffffff", font=FONT_S).pack(side="right", padx=(4, 0))
 
         def pick(k):
             res = pick_color(self.root, hex_to_rgb(cols[k]), dict(THEME_KEYS)[k])
@@ -169,7 +171,7 @@ class SistemSayfasi:
                 draw_preview()
 
         for i, (k, label) in enumerate(THEME_KEYS):
-            tk.Label(rows, text=label, bg=CARD, fg=TXT, font=FONT, width=10, anchor="w").grid(row=i, column=0, pady=4)
+            tk.Label(rows, text=label, bg=CARD, fg=TXT, font=FONT, width=14, anchor="w").grid(row=i, column=0, pady=4)
             btns[k] = tk.Button(rows, text="", bg=cols[k], activebackground=cols[k], width=8, relief="flat", bd=0,
                                 cursor="hand2", command=lambda k=k: pick(k))
             btns[k].grid(row=i, column=1, pady=4, ipady=4)
@@ -191,9 +193,9 @@ class SistemSayfasi:
 
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(16, 0))
-        flat_button(bf, "Kaydet ve uygula", lambda: save(True)).pack(side="right")
-        flat_button(bf, "Kaydet", lambda: save(False), bg=CARD2).pack(side="right", padx=8)
-        flat_button(bf, "Vazgeç", win.destroy, bg=CARD2).pack(side="right")
+        flat_button(bf, "Kaydet ve uygula", lambda: save(True), bg=SUCCESS).pack(side="right")
+        flat_button(bf, "Kaydet", lambda: save(False), bg=SUCCESS).pack(side="right", padx=8)
+        flat_button(bf, "Vazgeç", win.destroy, bg=DANGER).pack(side="right")
         win.grab_set()
 
     def _save_user_theme(self, old_name, name, cols):
