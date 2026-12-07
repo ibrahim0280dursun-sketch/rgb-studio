@@ -61,7 +61,7 @@ Işıklara OpenRGB üzerinden ulaşır.
         py --version
 
     Paketleri kur (hepsi tek satır):
-        py -m pip install openrgb-python psutil numpy soundcard PyAudioWPatch HardwareMonitor pynput pystray pillow
+        py -m pip install openrgb-python psutil numpy soundcard PyAudioWPatch HardwareMonitor pynput pystray pillow pywebview
 
     Programın klasörüne geç (kendi yolunu yaz):
         cd /d "%USERPROFILE%\Desktop\RGB Studio"
@@ -79,6 +79,7 @@ Işıklara OpenRGB üzerinden ulaşır.
     HardwareMonitor  fan hızları ve sıcaklıklar
     pynput           klavye / fare tepkileri
     pystray, pillow  saatin yanındaki tepsi simgesi
+    pywebview        yeni arayüz penceresi (deneme; yoksa program eski arayüzle açılır)
 
 
 4) İLK AYARLAR

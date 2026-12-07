@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.20
+- Yeni arayüz (deneme): Sistem > Başlangıç > "Yeni arayüzü dene" ile program HTML / CSS ile yazılmış yeni, cam görünümlü arayüzle açılır. Şimdilik yalnızca Ses sayfası hazır; diğer sayfalarda "Eski arayüze dön" düğmesi çıkar. Yeni arayüz açılamazsa program kendiliğinden eski arayüze döner. Görünümü `arayuz/stil.css` dosyasının başındaki değerlerden (köşe yuvarlaklığı, bulanıklık, boşluk…) kendin değiştirebilirsin. Yeni arayüzdeyken güncelleme kurulmaz, tepsideki mod / parlaklık seçenekleri ve "Mod değiştir" kısayolu çalışmaz; bunlar sonraki sürümlerde gelecek
+- Yeni arayüz için `pywebview` paketi gerekir: yoksa Sistem > Paketler'den "Eksik paketleri kur"
+
 ## 12.19
 - Işıklar artık çok daha akıcı: kare hızı Sistem > Kare hızı'ndan seçilir (30, 60, 144, 165, 244 FPS; varsayılan 144). Eskiden 50 FPS hedeflenirken Windows'un bekleme hassasiyeti yüzünden gerçekte yaklaşık 33 FPS'te kalıyordu; bu da düzeltildi
 - Cihazlar sayfasında her cihazın yanında gerçekte ulaşılan kare hızı yazar (cihaz ya da OpenRGB yetişemezse seçilen değerin altında kalır)

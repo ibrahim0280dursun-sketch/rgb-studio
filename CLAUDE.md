@@ -24,6 +24,13 @@
 - Python + Tkinter, Windows hedefli. Işıklar OpenRGB SDK (TCP 6742) ile, fanlar LibreHardwareMonitor
   (`HardwareMonitor` paketi) ile **ayrı bir süreçte** yönetiliyor.
 - `program/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
+- **İki arayüz var (geçiş dönemi, tasarım: `docs/superpowers/specs/2026-12-07-html-arayuz-design.md`):** eski Tkinter arayüzü
+  (`sayfa_*.py`) ve yeni HTML arayüzü (`program/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği
+  değişkenler), `kopru.js`, `sayfalar/<ad>.html` + `.js`). Aynı anda yalnızca biri açılır: `baslat.use_new_ui` (ayar `new_ui`
+  açık ve pywebview kurulu). Yeni arayüzde `App.headless()` (Tk'siz; `_init_state` + `_start_background`) kullanılır, `Motor._tick`
+  çalışmaz; olayları `pencere.run` iletir. Açılamazsa `baslat._run_new_ui` ayarı kapatıp eski arayüzle yeniden açar.
+  Sayfa taşırken: mantığı Tk'siz işleve çıkar (örnek `ses_cikis.audio_rows`), eski sayfa ve `Kopru` aynı işlevi çağırsın;
+  sayfaya yazı `el()` / `textContent` ile yazılır (cihaz adı HTML sayılmaz). HTML tarafı testte görünmez, gerçek pencerede dene.
   Ayrıca eski tek dosya düzeniyle uyumu sağlar: `import rgb_studio as r` ile bütün adlara ulaşılır ve
   `r.AD = değer` o adı kullanan bütün `studio` modüllerine yazılır (testler buna güvenir).
 - İş parçacıkları: **ana (Tk arayüz)**, **motor** (`Motor._engine`, ayar `fps`: 30 / 60 / 144 / 165 / 244, varsayılan 144; `self.engine_fps` ve `self.dev_fps` gerçek hız), her cihaz için bir **`Lane`**,
@@ -54,7 +61,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header` / `tr_upper`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
-| `ses_cikis.py` | 205 | Ses çıkışı önceliği: varsayılan Windows ses çıkışını sıradaki ilk kullanılabilir cihaza alır | tekil `OUTPUTS` (`start(get_s, on_change)`, `refresh`, `step`, `view` = arayüz için son durum, `head_on`), `pick_speaker`, `list_speakers` (kayıt defteri), `default_speaker_id`, `set_default_speaker` (IPolicyConfig), `headset_path`, `HEADSET_ON` / `HEADSET_OFF` (Arctis Nova 4 alıcısı dinlenir; açılışta `_ask` tek bir `HEADSET_ASK` durum sorgusu yazar); ayarlar `audio_auto`, `audio_order`, `audio_hidden`, `audio_names`; iş parçacıkları ayarları yalnızca okur, geçişten sonra `AUDIO.rebind` |
+| `ses_cikis.py` | 280 | Ses çıkışı önceliği: varsayılan Windows ses çıkışını sıradaki ilk kullanılabilir cihaza alır | tekil `OUTPUTS` (`start(get_s, on_change)`, `refresh`, `step`, `view` = arayüz için son durum, `head_on`), arayüz için Tk'siz `audio_rows(s, view)` / `audio_move` / `audio_hide` (iki arayüz de kullanır), `pick_speaker`, `list_speakers` (kayıt defteri), `default_speaker_id`, `set_default_speaker` (IPolicyConfig), `headset_path`, `HEADSET_ON` / `HEADSET_OFF` (Arctis Nova 4 alıcısı dinlenir; açılışta `_ask` tek bir `HEADSET_ASK` durum sorgusu yazar); ayarlar `audio_auto`, `audio_order`, `audio_hidden`, `audio_names`; iş parçacıkları ayarları yalnızca okur, geçişten sonra `AUDIO.rebind` |
 | `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
 | `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile program klasörüne `RGB Studio.exe`), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
 | `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
@@ -72,7 +79,9 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_check_updates_now` / `_update_checked`, `_uninstall`, `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
 | `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
-| `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → Tk), `kill_other_instances`, `replace_old_version` |
+| `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → `use_new_ui` ise `_run_new_ui`, değilse Tk), `kill_other_instances`, `replace_old_version` |
+| `kopru.py` | 70 | Yeni (HTML) arayüzün Python tarafı, Tk'siz | `Kopru(app)`: sayfadaki JS'in çağırdığı yöntemler (`durum`, `guc`, `eski_arayuz`, `ses`, `ses_tasi`, `ses_gizle`, `ses_otomatik`); yalnızca JSON değer alır / döndürür, alt çizgisiz her yöntem sayfaya açıktır; `CSS_VARS` (tema → `stil.css` değişkeni), `PAGES`, `READY` (taşınmış sayfalar) |
+| `pencere.py` | 110 | Yeni arayüzün penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı; `uiq`'yu boşaltır, tepsi olayları, `LOAD_TIMEOUT`), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
 (ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/studio/*.py`.
@@ -131,7 +140,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
-## Test durumu (2026-12-07: Windows'ta 25 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
+## Test durumu (2026-12-07: Windows'ta 27 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
 - Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
 - Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
