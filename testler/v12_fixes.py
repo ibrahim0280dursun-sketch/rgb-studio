@@ -125,8 +125,9 @@ r.pick_color=lambda root, init, title="": (1,2,3); app._pick_lock_color(); asser
 ok.append("Renk ekle düğmesi palet karolarıyla aynı boyda, kilit rengi palet karosu")
 # 5) renk seçici: HEX alanı sabit, pencere büyüyünce renk alanı oranlı büyür
 cp=r.ColorPicker(root,(255,255,0)); assert cp.right.kw["width"]==150 and cp.rgb_lbl.kw["width"]==16
-cp._base=(400,450); cp.resize_to(600,675); assert cp.SV==270 and cp.sv.kw["width"]==270 and cp.right.kw["height"]==270
-cp._on_sv(types.SimpleNamespace(x=269,y=0)); assert cp.rgb()==(255,255,0)
+cp._base=(400,450); cp.resize_to(600,675); assert cp.SV==380 and cp.sv.kw["width"]==380+2*cp.PAD and cp.right.kw["height"]==380
+cp._on_sv(types.SimpleNamespace(x=379+2*cp.PAD,y=0)); assert cp.rgb()==(255,255,0)      # paydaki köşe tıklaması = tam köşe
+cp.resize_to(400,450); assert cp.SV==180                                   # doğal boyutta kare büyümez (açılışta büyüme hatası)
 cp.resize_to(200,200); assert cp.SV==120
 ok.append("renk seçici: sabit HEX alanı, oranlı büyüme")
 # 6) cihazlar: gizli panel her zaman (Fan sayfası gibi)
@@ -165,7 +166,7 @@ def writes(sec):
 app.conflicts=[]; w0=len(writes(1.0))
 app.s["priority_mode"]=True; app.conflicts=[{"app":"x","procs":[]}]; time.sleep(0.2); w1=len(writes(1.0))
 print("  değişmeyen kare yazımı (klavye, 1 sn): çakışma yok =", w0, " çakışma var =", w1)
-assert w0<=1 and w1>=7
+assert w0<=2 and w1>=7, (w0, w1)      # 1 sn'lik pencere canlı tutma yazımının sınırına denk gelirse 2 olur (Windows)
 ok.append("çakışan programlar: bulma, listeleme, kapatma")
 app.conflicts=[]
 for th in ("Aydınlık","Mor"):

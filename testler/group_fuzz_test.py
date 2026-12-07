@@ -110,6 +110,8 @@ def fire_configure(rounds=3):
 import random, signal
 random.seed(7)
 def alarm(*a): raise TimeoutError("işlem 5 sn'den uzun sürdü (sonsuz döngü?)")
+if not hasattr(signal, 'SIGALRM'):        # Windows'ta SIGALRM yok: süre bekçisi olmadan çalışır (çalıştırıcının 3 dk sınırı var)
+    signal.SIGALRM = None; signal.signal = lambda *a: None; signal.alarm = lambda s: None
 signal.signal(signal.SIGALRM, alarm)
 ids=[z["zid"] for z in app.zone_info]
 r.ask_text=lambda *a, **k: "G"+str(random.randint(1,99))

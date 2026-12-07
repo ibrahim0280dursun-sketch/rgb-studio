@@ -9,6 +9,7 @@ from tkinter import messagebox
 sys.modules['openrgb']=None
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+import tempfile as _tfl; r.LOG_DIR=_tfl.mkdtemp(prefix='rgb_test_log_')      # gerçek program/loglar klasörüne yazma / silme
 r.SETTINGS_FILE=_os.path.join(_TMP, 'rgb_strict_extra.json')
 if os.path.exists(r.SETTINGS_FILE): os.remove(r.SETTINGS_FILE)
 r.App._launcher=lambda self: None
@@ -53,7 +54,7 @@ import re, shutil
 logs=[l for l in os.listdir(r.LOG_DIR) if l.startswith("hata_") and l.endswith(time.strftime("%H-%M")+l[-7:])] or [l for l in os.listdir(r.LOG_DIR) if l.startswith("hata_")][-1:]; print("hata kaydı:", logs)
 assert len(logs)==1 and re.fullmatch(r"hata_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.log", logs[0])
 txt=open(os.path.join(r.LOG_DIR,logs[0]),encoding="utf-8").read(); assert "deneme" in txt and txt.count("=====")==4
-assert not os.path.exists(os.path.join(r.APP_DIR,"rgb_studio_hata.log")); shutil.rmtree(r.LOG_DIR)
+assert not os.path.exists(os.path.join(r.APP_DIR,"rgb_studio_hata.log")); shutil.rmtree(r.LOG_DIR, ignore_errors=True)      # Windows: açık çökme kaydı silinemez
 # 6) tepsi/çıkış
 app._tray_action("show"); app._on_window_close(); run_after(2)
 print("SIKI EK TEST OK")
