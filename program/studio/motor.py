@@ -1,4 +1,4 @@
-"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası), _engine (50 FPS döngü:
+"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası), _engine (144 FPS döngü:
 bağlan, hesapla, cihazlara gönder) ve _tick (arayüzü yenileme, uiq kuyruğunu boşaltma).
 
 Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, tema, temel, tepkiler, yerlesim
@@ -9,6 +9,7 @@ import json
 import math
 import random
 import queue
+import sys
 import time
 
 try:
@@ -246,6 +247,18 @@ class Motor:
         trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
         locks, next_lock = {}, 0.0        # Caps/Num/Scroll Lock durumu
         host, port = self.s["host"], int(self.s["port"])
+        # Windows'ta bekleme ~15,6 ms'lik adımlarla uyanır (50 FPS isteyen döngü 33'te kalıyordu): 1 ms'ye indir
+        winmm = None
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                winmm = ctypes.windll.winmm
+                winmm.timeBeginPeriod(1)
+            except Exception:
+                winmm = None
+        next_frame = start                # kare son tarihi: gecikme bir sonraki karede telafi edilir (ortalama FPS tutar)
+        fps_t, fps_n, sent_prev = start, 0, {}
+        self.engine_fps, self.dev_fps = 0, {}      # gerçekte ulaşılan kare/sn: motor, {cihaz sırası: gönderilen}
 
         if OpenRGBClient is None:
             self.uiq.put(("status", ("openrgb-python yüklü değil: Sistem > Eksik paketleri kur", "bad")))
@@ -646,11 +659,19 @@ class Motor:
                     pushed[di], push_time[di] = tb, now
 
             # --- bekle: kare süresi dolana kadar ya da bir değişiklik/vuruş olana kadar ---
-            remaining = 1.0 / FPS - (time.perf_counter() - now)
-            if remaining > 0:
-                self.wake.wait(remaining)
+            fps_n += 1
+            if now - fps_t >= 1.0:
+                sent = {di: ln.sent for di, ln in lanes.items()}
+                self.dev_fps = {di: round(max(0, n - sent_prev.get(di, 0)) / (now - fps_t)) for di, n in sent.items()}
+                self.engine_fps, fps_t, fps_n, sent_prev = round(fps_n / (now - fps_t)), now, 0, sent
+            next_frame = max(next_frame + 1.0 / getattr(self, "fps", FPS), now)
+            remaining = next_frame - time.perf_counter()
+            if remaining > 0 and self.wake.wait(remaining):
+                next_frame = time.perf_counter()        # erken uyandı (mod / renk / vuruş): sayaç buradan
             self.wake.clear()
 
+        if winmm is not None:
+            winmm.timeEndPeriod(1)
         AUDIO.stop()
         stop_lanes()
         if client is not None:
@@ -731,6 +752,8 @@ class Motor:
                     if self._strip_last.get(i) != hx:
                         self.strip.itemconfigure(it, fill=hx)
                         self._strip_last[i] = hx
+            if self.page == "devices" and self._tickn % 25 == 1:      # kare/sn yazıları saniyede bir yenilenir
+                self._render_devices()
             if self.page == "fan" and self._tickn % 25 == 1:
                 self._update_fan_page()
             if self.page == "server" and self._tickn % 12 == 1:

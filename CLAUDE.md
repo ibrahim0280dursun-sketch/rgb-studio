@@ -26,7 +26,7 @@
 - `program/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
   Ayrıca eski tek dosya düzeniyle uyumu sağlar: `import rgb_studio as r` ile bütün adlara ulaşılır ve
   `r.AD = değer` o adı kullanan bütün `studio` modüllerine yazılır (testler buna güvenir).
-- İş parçacıkları: **ana (Tk arayüz)**, **motor** (`Motor._engine`, 50 FPS), her cihaz için bir **`Lane`**,
+- İş parçacıkları: **ana (Tk arayüz)**, **motor** (`Motor._engine`, ayar `fps`: 30 / 60 / 144 / 165 / 244, varsayılan 144; `self.engine_fps` ve `self.dev_fps` gerçek hız), her cihaz için bir **`Lane`**,
   **ses analizi** (`AudioAnalyzer._run`), **OpenRGB bekçisi** (`App._launcher`), **çakışma izleyici**
   (`App._conflict_watch`), **ses çıkışı + kulaklık dinleyici** (`OUTPUTS._watch` / `_listen`), **donma bekçisi** (`enable_crash_diagnostics`), tek kopya sunucusu.
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz
@@ -107,6 +107,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   Ayarlar / Seçim / Şemalar. Düğme dizileri `ButtonGrid` (her satırda iki eşit düğme; `auto_wrap` payı 44 px).
 
 ## Bilinmesi gerekenler (tuzaklar)
+- Windows'ta `Event.wait` / `sleep` ~15,6 ms adımlarla uyanır: motor `timeBeginPeriod(1)` çağırır ve kare son tarihini (`next_frame`) biriktirerek bekler. Yeni bir zamanlı döngü yazarsan aynısını yap, yoksa hedef hızın çok altında kalır (12.19: 50 isteyen döngü 33'teydi).
 - **Tema renkleri:** modüller renkleri `from .tema import CARD` ile alır. `apply_theme` yeni renkleri bu kopyaların
   hepsine de yazar (`tema._temayi_yay`). Yeni bir modül renk kullanıyorsa yine `from .tema import ...` yeterli.
   Tema değişince arayüz `_rebuild_ui` ile baştan kurulur. Parçacıklar renkleri çağrı anında okur (`bg or CARD`).
@@ -130,7 +131,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
-## Test durumu (2026-12-07: Windows'ta 24 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
+## Test durumu (2026-12-07: Windows'ta 25 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
 - Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
 - Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.

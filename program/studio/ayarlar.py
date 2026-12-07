@@ -40,6 +40,7 @@ DEFAULTS = {
     "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
+    "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
     "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0},   # kaydırıcıların %100 değeri
     "color_switch": "list",   # Renk değiştir: "list" atadığım renkler sırayla, "random" rastgele
