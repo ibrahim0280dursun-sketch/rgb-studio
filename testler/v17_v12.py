@@ -298,6 +298,7 @@ assert sc(tgs, frozenset(["hid:1038:183C:FFC1:00ad0201"]))=={tgs[0]["id"], tgs[1
 assert sc(tgs, frozenset(["mouse:x1"]))=={tgs[0]["id"], tgs[1]["id"]}
 assert sc(tgs, frozenset(["ctrl","m"])) is None                                               # klavye grupta değil: hepsi
 assert sc(tgs, frozenset(["hid:dead:beef:1:2"])) is None                                      # cihaz bulunamadı: hepsi
+assert sc(tgs, frozenset(["mouse:"]))=={tgs[0]["id"], tgs[1]["id"]} and sc(tgs, frozenset()) is None   # tepki: tıklama = fare, tuş = klavye
 time.sleep(0.2); app.hue_shift={}; I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
 assert wait_for(lambda: len(app.hue_shift)==len(app.zone_info)), "ton kaymadı"
 assert all(own>0 and pal==0 for own,pal in app.hue_shift.values()), app.hue_shift              # kapsam yok: palet modları listeden renk alır
@@ -311,6 +312,17 @@ def _last():
 assert wait_for(_last), ("çıkan renk dönmedi", srv.log[-1][2][:2])
 app.hue_shift={}
 ok.append("12.14: renk değiştir kapsamı (cihaz + grubu) ve ton kaydırma")
+# --- 12.15) durum bildiren cihaz tuşu (Rival 5 DPI tuşu: her basışta tek rapor, bir baytı 01 / 00 arasında değişir)
+H="hid:1038:183C:FFC1:00ad02%s1f2c0000"; old=list(app.hotkeys)
+I.set_hotkeys([{"keys": [H % "01"], "action": "color"}]); I.drain()
+for st in ("01","00","01","00"):
+    assert I.key_down(H % st)=="color", st; I.key_up(H % st)                  # her basış çalışır, tuş basılı kalmaz
+assert I.key_down("hid:1038:183C:FFC1:00ad03001f2d0000") is None                 # iki baytı farklı: başka tuş
+assert I.key_down("hid:1038:161C:FFC1:00ad02001f2c0000") is None                 # başka cihaz
+I.set_hotkeys([{"keys": [H % "01"], "action": "color"}, {"keys": [H % "00"], "action": "mode"}])
+assert I.key_down(H % "00")=="mode"; I.key_up(H % "00")                         # ayrıca atanmış rapor kendi kısayolunu çalıştırır
+I.down.clear(); I.set_hotkeys(old); I.drain()
+ok.append("12.15: durum bildiren cihaz tuşu her basışta çalışır")
 app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[] and I.hotkeys==[]
 ok.append("12.9: kısayol tuşları (birleşim, fare düğmesi, mod / renk değiştir)")
 assert r.hotkey_name(K(vk=0x7C))=="f13" and r.hotkey_label(["f13"])=="F13" and "Tuş kodu" in r.hotkey_label(["vk250"])

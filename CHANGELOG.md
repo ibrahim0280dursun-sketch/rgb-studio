@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.15
+- Cihaz tuşu kısayolu (ör. SteelSeries Rival 5 DPI tuşu) artık her basışta çalışıyor: tuş her basışta iki farklı rapordan birini gönderiyordu, kısayol yalnızca birine bağlı kaldığı için basışların yarısı boşa gidiyordu
+- Klavye / fare tepkisi olarak seçilen "Renk değiştir" de kısayolla aynı kurala uyuyor: tıklama fareyi, tuş klavyeyi kaynak sayar; cihaz bir gruptaysa yalnızca o grup, değilse bütün cihazlar değişir ve kendi renkli modlarda ton kayar
+
 ## 12.14
 - Renk değiştir kısayolu: tuş hangi cihaza aitse (ör. farenin tuşu) ve o cihaz bir gruptaysa renk yalnızca o cihazda ve grubunda değişir; cihaz bir grupta değilse bütün cihazlarda değişir
 - Renk değiştir artık kendi renklerini kullanan modlarda da (Şelale, Galaksi gibi, listede ● işareti olmayanlar) çalışır: modun renklerinin tonu kayar. Paleti elle değiştirince kayma sıfırlanır
