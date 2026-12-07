@@ -49,13 +49,28 @@ body {
 
 /* ---- Sol menü ---- */
 #menu { padding: var(--bosluk); display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-.logo { font-weight: 700; font-size: 1.25em; padding: 6px 10px 16px; }
+.logo { font-weight: 700; font-size: 1.25em; padding: 6px 4px 16px 10px; display: flex; align-items: center; gap: 10px; }
+.logo img { width: 26px; height: 26px; flex: none; }
+#menu-dar { all: unset; cursor: pointer; margin-left: auto; padding: 4px 8px; font-size: .85em; opacity: .6; border-radius: var(--kose-kucuk); }
+#menu-dar:hover { opacity: 1; background: var(--cam); }
+.menu-oge .ikon { width: 1.4em; text-align: center; flex: none; }
+/* daraltılmış menü: yalnızca simgeler */
+body { transition: grid-template-columns 200ms ease; }
+body.dar { grid-template-columns: 64px 1fr; }
+body.dar #menu .ad, body.dar #menu-reklam, body.dar .surum { display: none; }
+body.dar .logo { flex-direction: column; padding: 6px 0 12px; gap: 8px; }
+body.dar #menu-dar { margin: 0; }
+body.dar .menu-oge, body.dar .durum { justify-content: center; text-align: center; padding-left: 0; padding-right: 0; }
+body.dar #guc { padding-left: 0; padding-right: 0; }
 #menu-liste { display: flex; flex-direction: column; gap: 4px; }
 .menu-oge {
   all: unset; cursor: pointer; padding: 10px 12px; border-radius: var(--kose-kucuk); opacity: .72;
-  transition: background var(--gecis), opacity var(--gecis);
+  display: flex; align-items: center; gap: 10px;
+  /* üzerine gelince soldan sağa akan dolgu */
+  background: linear-gradient(90deg, color-mix(in srgb, var(--vurgu) 42%, transparent), color-mix(in srgb, var(--vurgu) 8%, transparent)) no-repeat 0 0 / 0% 100%;
+  transition: background-size 280ms ease-out, opacity var(--gecis);
 }
-.menu-oge:hover { background: var(--cam); opacity: 1; }
+.menu-oge:hover { background-size: 100% 100%; opacity: 1; }
 .menu-oge.secili {
   background: color-mix(in srgb, var(--vurgu) 28%, transparent); opacity: 1;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vurgu) 55%, transparent);
@@ -228,3 +243,35 @@ dialog.pencere input[type=text] { width: 100%; }
 .acilir .bolum { padding: 8px 12px 2px; font-size: .75em; letter-spacing: .08em; opacity: .55; }
 /* panelin kendi çubuğu soluk: içindeki mod listesinin çubuğuyla karışmasın */
 .panel-govde::-webkit-scrollbar-thumb, #sayfa::-webkit-scrollbar-thumb { background: var(--cam-cizgi); }
+
+/* ---- Başlıklar: büyük, kalın, zeminli ---- */
+.kart > h2, .baslik-alt {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 14px;
+  font-size: 1em; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: 1;
+  padding: 8px 12px; border-radius: var(--kose-kucuk); border-left: 3px solid var(--vurgu);
+  background: color-mix(in srgb, var(--vurgu) 20%, transparent);
+}
+.baslik-alt { font-size: .9em; margin: 18px 0 10px; padding: 7px 10px; }
+.kart > h2 .sag { float: none; margin: -4px 0; }
+/* panellerdeki açıklama yazıları zeminli */
+.panel-govde .aciklama { background: rgba(0, 0, 0, .22); padding: 8px 10px; border-radius: var(--kose-kucuk); }
+.aciklama + .dizi, .aciklama + .renkler, .baslik-alt + .aciklama + .dizi { margin-top: 10px; }
+/* eşit sütunlu düğme dizileri: hepsi aynı yerde biter */
+.dizi.iki { display: grid; grid-template-columns: 1fr 1fr; }
+.dizi.iki > :last-child:nth-child(odd) { grid-column: span 2; }
+.dizi.uc { display: grid; grid-template-columns: repeat(3, 1fr); }
+/* ---- Kaydırıcı: köşeli ray, kare tutamak ---- */
+input[type=range] {
+  -webkit-appearance: none; appearance: none; height: 8px; border-radius: 0; outline: 1px solid var(--cam-cizgi);
+  background: linear-gradient(to right, var(--vurgu) var(--dolu, 0%), color-mix(in srgb, var(--yuzey) 80%, #000) var(--dolu, 0%));
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 14px; height: 20px; border-radius: 0; cursor: pointer;
+  background: var(--yazi); border: 2px solid var(--vurgu);
+}
+/* ---- Fan: sıcaklıklar üç sütun ---- */
+#fn-sicaklik.izgara { display: grid; grid-template-columns: 1.6em max-content max-content; gap: 6px 22px; white-space: normal; align-items: center; }
+/* menünün alt kısmı (durum, sürüm, güç) hep dipte; logo tek satır */
+#menu-liste { margin-bottom: auto; }
+#menu-reklam { margin-top: 0; }
+.logo .ad { white-space: nowrap; font-size: .92em; }

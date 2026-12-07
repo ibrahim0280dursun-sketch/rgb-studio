@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 13.2
+- Sahnede her cihazın zeminli bir başlık şeridi var: soldaki kutu cihazı seçer / bırakır, sağdaki ⚙ LED yerleşimini açar
+- Sahne yakınlaşıp uzaklaşır: fare tekerleği imlecin olduğu yere yakınlaştırır, orta tuşla sürükleyince görünüm kayar, "Sığdır" eski hâline döndürür (cihazların taşınabildiği alan çizgiyle gösterilir)
+- Sol menü daraltılıp genişletilebilir (☰), üstünde uygulama ikonu var; menü düğmelerinin üstüne gelince soldan sağa akan dolgu
+- Sistem > Tema > Şekil: Köşeli / Hafif köşeli / Yassı seçilir (düğmeler, kartlar, satırlar)
+- Başlıklar bütün sayfalarda daha büyük, kalın ve zeminli; panellerdeki açıklama yazıları zeminli
+- Kaydırıcılar köşeli: dolu kısmı tema renginde, tutamak kare
+- Tepkiler: seçenek düğmeleri eşit genişlikte ve tam boy; Gruplar'daki düğmeler alanı eşit doldurur; yazıyla düğmeler arasına boşluk
+- Cihazlar: onay kutuları büyüdü, ilk satırın sağı öteki satırlarla hizalı, gizlenen cihazlar Ses sayfasındaki gibi ayrı kartta
+- Fan: sıcaklık değerleri aynı hizadan başlar
+- Düğme çerçeveleri inceldi
+
 ## 13.1
 - Işıklar sahnesi: uzun cihaz başlıkları artık komşu cihazın üstüne binmiyor (kutunun genişliğinde "…" ile kısalır, üstüne gelince tamamı görünür); LED noktaları kutuya göre boyutlanır (klavye noktaları büyüdü, fare noktaları taşmıyor)
 - Sahnede sağ tuş menüsü geri geldi: Seç açıkken mod ata / genel moda dön / grupla; Taşı açıkken yön, akış, döndür, ters çevir, büyüt, küçült, LED yerleşimi

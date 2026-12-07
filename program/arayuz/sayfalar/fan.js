@@ -98,7 +98,14 @@ sayfalar.fan = (() => {
     if (!liste) return;
     son = v;
     const t = document.getElementById("fn-sicaklik");
-    if (v.sicaklik.length) { t.textContent = v.sicaklik.join("\n"); t.classList.toggle("kotu", v.sicak); }
+    if (v.sicaklik.length) {            // simge | ad | derece: üç sütun, dereceler aynı çizgide
+      t.replaceChildren(...v.sicaklik.flatMap(s => {
+        const m = s.match(/^(\S+)\s+(.*?)\s+(-?\d+°C)$/) || [0, "", s, ""];
+        return [el("span", null, m[1]), el("span", null, m[2]), el("b", null, m[3])];
+      }));
+      t.classList.add("izgara");
+      t.classList.toggle("kotu", v.sicak);
+    }
     document.getElementById("fn-guvenlik").textContent = `Güvenlik: ${v.panik}°C'de ilgili fanlar %100 olur; kasa fanı %20, CPU ve ekran kartı fanı %30, pompa %50 altına inmez. Program kapanınca fanlar BIOS'a geri döner.`;
     // yapı (fanlar, adlar, modlar) değişmediyse yalnızca RPM yazıları ve grafikler yenilenir: kaydırıcı / giriş kopmaz
     const yeni = JSON.stringify([v.hata, v.fanlar.map(f => [f.ad, f.baslik, f.kontrol, { ...f.cfg, pct: 0 }]), v.gizli.map(f => [f.ad, f.baslik]), v.kaynaklar.map(k => k.ad), gizliAcik]);

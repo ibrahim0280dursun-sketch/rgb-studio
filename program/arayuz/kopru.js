@@ -5,6 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
+const IKONLAR = { isiklar: "💡", cihazlar: "🖥", ses: "🔊", fan: "🌀", sunucu: "🔌", sistem: "⚙" };
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
@@ -46,13 +47,17 @@ function onayKutusu(yazi, acik, degis) {
 function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
   const s = el("div", "kaydirici"), i = el("input"), d = el("span", "deger", yaz(deger));
   i.type = "range"; i.min = enAz; i.max = enCok; i.value = deger;
-  i.addEventListener("input", () => { d.textContent = yaz(+i.value); degis && degis(+i.value); });
+  dolu(i);
+  i.addEventListener("input", () => { dolu(i); d.textContent = yaz(+i.value); degis && degis(+i.value); });
   i.addEventListener("change", () => bitti && bitti(+i.value));
   if (etiket) s.append(el("label", null, etiket));
   s.append(i, d);
   s.giris = i; s.yazi = d;
   return s;
 }
+
+// Kaydırıcının dolu kısmı (stil.css: --dolu)
+function dolu(i) { i.style.setProperty("--dolu", (i.value - i.min) / ((i.max - i.min) || 1) * 100 + "%"); }
 
 function renkGirisi(deger, degis) {
   const c = el("input");
@@ -170,6 +175,15 @@ function hataVarsa(v) {
   return false;
 }
 
+// Düğme / kart şekli (Sistem > Tema): köşe yuvarlaklıkları
+const SEKILLER = { koseli: ["0px", "0px"], hafif: ["6px", "3px"], yassi: ["18px", "12px"] };
+function sekilYaz(sekil) {
+  const [buyuk, kucuk] = SEKILLER[sekil] || SEKILLER.hafif;
+  document.documentElement.style.setProperty("--kose", buyuk);
+  document.documentElement.style.setProperty("--kose-kucuk", kucuk);
+  durumu.sekil = sekil;
+}
+
 function temaYaz(tema) {
   for (const [ad, deger] of Object.entries(tema)) document.documentElement.style.setProperty(ad, deger);
 }
@@ -206,14 +220,16 @@ window.olay = async (ad, veri) => {
 
 function durumYaz(metin, tur) {
   const d = document.getElementById("durum");
-  d.textContent = "●  " + metin;
+  d.replaceChildren(el("span", null, "●"), el("span", "ad", "  " + metin));
+  d.title = metin;
   d.className = "durum " + (tur || "");
 }
 
 function gucYaz(acik) {
   durumu.guc = acik;
   const b = document.getElementById("guc");
-  b.textContent = acik ? "⏻  Işıklar açık" : "⏻  Işıklar kapalı";
+  b.replaceChildren(el("span", null, "⏻"), el("span", "ad", acik ? "  Işıklar açık" : "  Işıklar kapalı"));
+  b.title = acik ? "Işıklar açık" : "Işıklar kapalı";
   b.classList.toggle("kapali", !acik);
 }
 
@@ -249,10 +265,16 @@ async function sayfaAc(id) {
 window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
   temaYaz(durumu.tema);
+  sekilYaz(durumu.sekil);
+  document.getElementById("logo-ikon").src = durumu.ikon;
+  document.body.classList.toggle("dar", durumu.menu_dar);
+  document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));
   document.getElementById("surum").textContent = "Sürüm " + durumu.surum;
   const liste = document.getElementById("menu-liste");
   for (const p of durumu.sayfalar) {
-    const b = el("button", "menu-oge", p.ad);
+    const b = el("button", "menu-oge");
+    b.title = p.ad;
+    b.append(el("span", "ikon", IKONLAR[p.id] || "•"), el("span", "ad", p.ad));
     b.dataset.id = p.id;
     b.addEventListener("click", () => sayfaAc(p.id));
     liste.append(b);

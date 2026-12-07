@@ -19,6 +19,7 @@ from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
 from .reklam import ads_enabled, TEST_ADS
+from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
@@ -37,7 +38,8 @@ PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("ses", "Ses"), ("f
 READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
-SIMPLE_SETTINGS = ("keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
+SHAPES = ("koseli", "hafif", "yassi")      # Sistem > Tema > Şekil
+SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
 
 
 def _rgb(h):
@@ -68,7 +70,7 @@ class Kopru:
         css["--gecis"] = f"{colors['anim_ms']}ms"                 # tema düzenleyicideki düğme ayarları
         css["--ustune"] = str(1 + colors["hover"] / 100)
         css["--basinca"] = str(1 - colors["press"] / 100)
-        css["--dugme-cerceve"] = f"{colors['outline']}px"
+        css["--dugme-cerceve"] = f"{max(min(1, colors['outline']), colors['outline'] - 2)}px"     # HTML'de çerçeve daha ince durur
         return css
 
     def durum(self):
@@ -77,6 +79,8 @@ class Kopru:
         return {"surum": APP_VERSION, "tema": self._tema(),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
+                "sekil": a.s.get("ui_shape") if a.s.get("ui_shape") in SHAPES else "hafif",
+                "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -102,7 +106,10 @@ class Kopru:
 
     def ayar(self, ad, deger):
         """Aç / kapa türündeki basit ayarlar."""
-        if ad in SIMPLE_SETTINGS:
+        if ad == "ui_shape" and deger in SHAPES:
+            self._app.s[ad] = deger
+            self._kaydet()
+        elif ad in SIMPLE_SETTINGS:
             self._app.s[ad] = bool(deger)
             self._app.wake.set()
             self._kaydet()

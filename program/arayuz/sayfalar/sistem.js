@@ -120,8 +120,13 @@ sayfalar.sistem = (() => {
       k.append(el("b", null, t.ad), ornek, d);
       kutular.append(k);
     }
+    const sekil = el("div");
+    const sekilCiz = () => sekil.replaceChildren(secenekler([{ k: "koseli", ad: "Köşeli" }, { k: "hafif", ad: "Hafif köşeli" }, { k: "yassi", ad: "Yassı" }],
+      durumu.sekil, k => { sekilYaz(k); py("ayar", "ui_shape", k); sekilCiz(); }));
+    sekilCiz();
     return kart("Tema", kutular, sira(dugme("＋  Yeni tema oluştur", "", () => temaDuzenle(null)), dugme("⇩  İçe aktar", "", temaIceAktar)),
-      aciklama("Köşe yuvarlaklığı, bulanıklık, boşluk gibi görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
+      el("div", "baslik-alt", "Şekil (düğmeler, kartlar, satırlar)"), sekil,
+      aciklama("Bulanıklık, boşluk gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
   }
 
   function ciz(v) {
