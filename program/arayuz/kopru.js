@@ -138,6 +138,32 @@ async function sor(baslik, deger) {
   return (await p.bitti) || null;
 }
 
+// Sağ tuş menüsü. ogeler: [yazı, işlev] | [yazı, null] (soluk) | [yazı, [alt öğeler]] | null (çizgi) | "BÖLÜM BAŞLIĞI"
+function menuAc(x, y, ogeler) {
+  const eski = document.querySelector(".acilir");
+  if (eski) eski.remove();
+  const m = el("div", "acilir");
+  const kapat = () => { m.remove(); removeEventListener("mousedown", dis, true); removeEventListener("keydown", tus, true); };
+  const dis = e => { if (!m.contains(e.target)) kapat(); };
+  const tus = e => { if (e.key === "Escape") { e.stopPropagation(); kapat(); } };
+  const yerlestir = () => {         // pencereden taşmasın
+    m.style.left = Math.max(4, Math.min(x, innerWidth - m.offsetWidth - 4)) + "px";
+    m.style.top = Math.max(4, Math.min(y, innerHeight - m.offsetHeight - 4)) + "px";
+  };
+  const doldur = liste => m.replaceChildren(...liste.map(o => {
+    if (o === null) return el("hr");
+    if (typeof o === "string") return el("div", "bolum", o);
+    const [yazi, is] = o, alt = Array.isArray(is), b = el("button", is ? null : "pasif", yazi + (alt ? "    ›" : ""));
+    b.addEventListener("click", () => { if (alt) { doldur(is); yerlestir(); } else { kapat(); is(); } });
+    return b;
+  }));
+  doldur(ogeler);
+  document.body.append(m);
+  yerlestir();
+  addEventListener("mousedown", dis, true);
+  addEventListener("keydown", tus, true);
+}
+
 // Python {hata: "..."} döndürdüyse gösterir ve true döner.
 function hataVarsa(v) {
   if (v && v.hata) { bilgi(v.hata); return true; }
