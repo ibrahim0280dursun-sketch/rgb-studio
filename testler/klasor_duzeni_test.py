@@ -98,6 +98,9 @@ try:
     # --- 5) dağıtım: zip dosyalar/ klasörünü ve eski sürümler için yönlendirmeleri taşır
     yml = oku(os.path.dirname(_TEST), ".github", "workflows", "surum.yml")
     assert "program/dosyalar" in yml and "eski_duzen.py" in yml and "Kurulum.bat" in yml
+    import re
+    for yol in set(re.findall(r"program/[\w./]+", yml)):          # iş akışının andığı her dosya yerinde (13.3: sürüm dosyası eski yolda kalmıştı)
+        assert var(os.path.dirname(_TEST), yol), yol
     assert "eski_duzen" in oku(_PROG, "eski_duzen.py") and r.STUBS["rgb_studio.py"] == "eski_duzen"
 finally:
     shutil.rmtree(td, ignore_errors=True)
