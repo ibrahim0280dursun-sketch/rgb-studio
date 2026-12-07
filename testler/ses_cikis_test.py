@@ -34,4 +34,19 @@ s["audio_hidden"] = ["hop"]; o.step(forced=True)        # arayüzden gizlendi
 assert calls == ["kulak", "hop", "mon"]
 s["audio_auto"] = False; o.head_on = True; o.step()
 assert calls == ["kulak", "hop", "mon"] and len(changes) >= 4
+
+# --- arayüz satırları (Tk'siz; eski ve yeni arayüz aynı işlevleri kullanır)
+r.OUTPUTS.refresh = lambda: calls.append("refresh")
+s2 = {"audio_order": ["kulak", "hop", "eski"], "audio_hidden": ["mon"], "audio_names": {"eski": "Eski <b>&\"kart"}}
+v = {"active": dict(act), "cur": "hop", "head": "kulak", "head_on": False}
+assert r.audio_rows(s2, None) is None
+rows = r.audio_rows(s2, v)
+assert [(x["id"], x["state"], x["active"]) for x in rows["shown"]] == [("kulak", "off", True), ("hop", "current", True), ("eski", "missing", False)]
+assert rows["shown"][2]["name"] == "Eski <b>&\"kart" and rows["hidden"] == [{"id": "mon", "name": "Monitör"}]
+assert s2["audio_order"] == ["kulak", "hop", "eski", "mon"] and s2["audio_names"]["hop"] == "Hoparlör"   # yeni cihaz sona
+v["head_on"] = True; assert r.audio_rows(s2, v)["shown"][0]["state"] == "ready"
+assert r.audio_move(s2, "kulak", -1) is False and s2["audio_order"][0] == "kulak"       # en üstteki yukarı çıkmaz
+assert r.audio_move(s2, "kulak", 1) is True and s2["audio_order"][:2] == ["hop", "kulak"] and calls[-1] == "refresh"
+r.audio_hide(s2, "hop", True); assert s2["audio_hidden"] == ["mon", "hop"]
+r.audio_hide(s2, "mon", False); assert s2["audio_hidden"] == ["hop"]
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")
