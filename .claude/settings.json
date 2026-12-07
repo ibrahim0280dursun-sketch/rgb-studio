@@ -23,12 +23,19 @@
         "source": "github",
         "repo": "Graphify-Labs/graphify"
       }
+    },
+    "impeccable": {
+      "source": {
+        "source": "github",
+        "repo": "pbakaus/impeccable"
+      }
     }
   },
   "enabledPlugins": {
     "ponytail@ponytail": true,
     "caveman@caveman": true,
     "ui-ux-pro-max@ui-ux-pro-max-skill": true,
-    "graphify@graphify": true
+    "graphify@graphify": true,
+    "impeccable@impeccable": true
   }
 }
