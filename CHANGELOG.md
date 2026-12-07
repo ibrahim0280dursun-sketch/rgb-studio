@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 13.1
+- Işıklar sahnesi: uzun cihaz başlıkları artık komşu cihazın üstüne binmiyor (kutunun genişliğinde "…" ile kısalır, üstüne gelince tamamı görünür); LED noktaları kutuya göre boyutlanır (klavye noktaları büyüdü, fare noktaları taşmıyor)
+- Sahnede sağ tuş menüsü geri geldi: Seç açıkken mod ata / genel moda dön / grupla; Taşı açıkken yön, akış, döndür, ters çevir, büyüt, küçült, LED yerleşimi
+- Görünüm yeniden köşeli: kartlar, düğmeler ve satırlar keskin köşeli, düğmeler biraz daha yüksek (yuvarlaklık `arayuz/stil.css` başındaki `--kose` ve `--kose-kucuk` değerlerinden değişir)
+- "Yeni mod olarak kaydet" gibi tam genişlik düğmeler artık paneli boydan boya kaplıyor; kaydırma çubukları ince ve tema renginde
+
 ## 13.0
 - Yeni arayüz artık bütün sayfalarıyla hazır ve yeni kurulumlarda varsayılan: Işıklar, Cihazlar, Ses, Fan, Sunucu ve Sistem HTML / CSS ile yazılmış cam görünümlü arayüzde. Eski arayüzü kullanıyorsan Sistem > Başlangıç > "Yeni arayüze geç" ile geçersin; yeni arayüzden Sistem > Başlangıç > "Eski arayüze dön" ile geri dönersin
 - Önizleme, Yerleşim ve Ayarlar tek bir Işıklar sayfasında birleşti: solda Modlar / Yerleşim / Gruplar / Tepkiler sekmeleri, sağda canlı sahne. Sahnenin üstündeki Seç / Taşı ile cihaz seçer ya da gerçek yerine sürüklersin
