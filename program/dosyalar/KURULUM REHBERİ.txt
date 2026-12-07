@@ -22,20 +22,22 @@ Işıklara OpenRGB üzerinden ulaşır.
 -------------------------
   1. Bu zip dosyasını bir klasöre çıkar (ör. Masaüstü\RGB Studio).
      Zip'in içinden çalıştırma, önce mutlaka çıkar.
-  2. "Kurulum.bat" dosyasına çift tıkla.
+  2. Klasördeki "Kurulum.bat" dosyasına çift tıkla.
      Windows "bilinmeyen yayımcı" uyarısı verirse: "Ek bilgi" > "Yine de çalıştır".
   3. Kurulum şunları kendisi yapar:
        - Python yoksa kurar
        - Gerekli Python paketlerini indirir
        - OpenRGB ve PawnIO yoksa kurar (Windows izin sorarsa "Evet" de)
-       - "runtime" klasörüne RGB Studio.exe hazırlar
-         (Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
-       - Klasöre ve istersen masaüstüne "RGB Studio" kısayolu koyar
+       - Klasöre "RGB Studio.exe" koyar (çift tıklayınca program açılır;
+         Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
+       - İstersen masaüstüne "RGB Studio" kısayolu koyar
        - En sonunda programı açar
   4. Program ilk açılışta yönetici izni ister: "Evet" de.
      (Fan kontrolü, RAM ışıkları ve OpenRGB için gerekli.)
 
-  Bundan sonra programı her zaman "RGB Studio" kısayolu ile aç.
+  Bundan sonra programı "RGB Studio.exe" ya da masaüstündeki kısayol ile aç.
+  Program açılınca klasörde yalnızca "RGB Studio.exe" ve "dosyalar" kalır;
+  geri kalan her şey (ayarların, loglar, kurulum ve kaldırma) "dosyalar" içindedir.
   Windows açılınca kendiliğinden başlasın istersen:
   Sistem sayfası > "Windows açılınca otomatik başlat".
 
@@ -64,7 +66,7 @@ Işıklara OpenRGB üzerinden ulaşır.
         py -m pip install openrgb-python psutil numpy soundcard PyAudioWPatch HardwareMonitor pynput pystray pillow pywebview
 
     Programın klasörüne geç (kendi yolunu yaz):
-        cd /d "%USERPROFILE%\Desktop\RGB Studio"
+        cd /d "%USERPROFILE%\Desktop\RGB Studio\dosyalar"
 
     Programı aç:
         py rgb_studio.py
@@ -125,16 +127,18 @@ Işıklara OpenRGB üzerinden ulaşır.
       Program yönetici olarak açılmış olmalı. Gigabyte Control Center gibi
       fan programları açıksa kapat.
   • Program hata verirse:
-      Hatalar "loglar" klasörüne tarih ve saat adıyla kaydedilir
-      (ör. loglar\hata_2026-12-05_22-16-35.log). Program aniden kapanırsa
+      Hatalar "dosyalar\loglar" klasörüne tarih ve saat adıyla kaydedilir
+      (ör. dosyalar\loglar\hata_2026-12-05_22-16-35.log). Program aniden kapanırsa
       "cokme_..." adlı bir dosya da oluşur. Bu dosyaları programı sana
       verene gönder.
 
 
 7) KLASÖRDEKİ DOSYALAR
 ----------------------
-  RGB Studio (kısayol)     Programı açar (kurulumdan sonra oluşur)
+  RGB Studio.exe           Programı açar (kurulumdan sonra oluşur)
+  dosyalar\                Aşağıdakilerin hepsi bu klasörün içinde:
   Kurulum.bat              Tek seferlik kurulum
+  Kaldir.bat               Programı kaldırır
   kurulum.py               Kurulumun kendisi (Kurulum.bat çalıştırır)
   rgb_studio.py            Programın kendisi
   rgb_studio.ico           Program simgesi
@@ -142,6 +146,8 @@ Işıklara OpenRGB üzerinden ulaşır.
   loglar\                  Hata kayıtları (hata olursa oluşur)
   rgb_studio_ayarlar.json  Senin ayarların (ilk açılışta oluşur)
 
-  Programı başka bir bilgisayara verirken "runtime", "loglar" klasörlerini ve
-  rgb_studio_ayarlar.json dosyasını koyma; karşı taraf Kurulum.bat ile
+  yedek\                   Güncellemeden önceki sürüm (yeni sürüm açılınca silinir)
+
+  Programı başka birine verirken bu klasörü değil, GitHub'daki Releases
+  sayfasından indirdiğin zip dosyasını ver; karşı taraf Kurulum.bat ile
   kendisi kurar.

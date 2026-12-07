@@ -1,6 +1,6 @@
 import os as _os, tempfile as _tf
 _TEST = _os.path.dirname(_os.path.abspath(__file__))
-_PROG = _os.path.join(_os.path.dirname(_TEST), "program")
+_PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
 _TMP = _tf.gettempdir()
 import sys, os, time, threading, shutil
 sys.modules['openrgb']=None; sys.path.insert(0,_PROG)

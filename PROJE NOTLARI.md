@@ -20,28 +20,29 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   (v11.11'deki "Ardışık" seçeneği bunun için).
 
 ## Klasör yapısı
-- `program/` – dağıtılan dosyalar: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 25 küçük
+- `program/` – kullanıcının gördüğü klasör: yalnızca `RGB Studio.exe` (program kendisi derler, git'te yok) ve `dosyalar/` (13.3)
+- `program/dosyalar/` – dağıtılan dosyalar, ayarlar, loglar, runtime: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 25 küçük
   dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
-- `program/arayuz/` – yeni HTML / CSS arayüzü (13.0: bütün sayfalar, yeni kurulumda varsayılan). Görünüm `stil.css`'in başındaki
+- `program/dosyalar/arayuz/` – yeni HTML / CSS arayüzü (13.0: bütün sayfalar, yeni kurulumda varsayılan). Görünüm `stil.css`'in başındaki
   değişkenlerden değişir; pencere `pywebview` ile açılır
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
   testler ve `testleri_calistir.py`
-- `surumler/` – eski sürümlerin anlık kopyaları (en fazla son 3 sürüm; program açılışta fazlasını siler, eskiler git geçmişinde)
+- Eski sürümler klasörde tutulmaz (git geçmişinde). Güncellemede yalnızca o anki sürüm `dosyalar/yedek/`e alınır, yeni sürüm açılınca silinir
 - Dağıtım zip'i GitHub Releases'ta (`.github/workflows/surum.yml` her birleştirmede hazırlar; `dagitim/` klasörü 12.8'de kaldırıldı)
 - `CHANGELOG.md` – sürüm geçmişi
 
 ## Çalışma kuralları (bu projede anlaştıklarımız)
 - Arayüz ve bütün mesajlar **Türkçe**. Seçilebilir listeler Türkçe alfabeye göre sıralı (`tr_key`).
 - Her sürümde `APP_VERSION` artar (tek kopya kilidi eski sürümü bununla değiştirir).
-- Her sürümde: testler → `program/` güncelle → CHANGELOG'a satır. Zip'i main'e birleştirince iş akışı hazırlar
+- Her sürümde: testler → `program/dosyalar/` güncelle → CHANGELOG'a satır. Zip'i main'e birleştirince iş akışı hazırlar
   (`studio/` klasörü de girer, `__pycache__` girmez).
 - Zip'e kişisel dosyalar girmez: `rgb_studio_ayarlar.json`, `loglar/`, `runtime/`.
 - Hatalar `loglar/hata_TARİH_SAAT.log`, ani kapanma `loglar/cokme_TARİH_SAAT.log`.
 - Kod değişince **önce test**: `python testler/testleri_calistir.py`.
 
-## Mimari özeti (`program/studio/` içinde; dosya haritası `CLAUDE.md`'de)
+## Mimari özeti (`program/dosyalar/studio/` içinde; dosya haritası `CLAUDE.md`'de)
 - Efektler: `Effect` sınıfları (`frame(t, dt, p)`), şarkı modları `MusicEffect` (`self.audio(p)`
   ile odak Tümü/Bas/Tiz, duyarlılık, hassasiyet).
 - Motor (`_engine`): ayarlanabilir kare hızı (varsayılan 144 FPS), `threading.Event` ile uyanır. Her cihaz için ayrı `Lane`
@@ -63,7 +64,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 - Sahte Tk her şeyi yakalamaz (gerçek geometri yok). Gerçek pencerede deneme şart.
 
 ## Açık işler / fikirler
-- ~~`rgb_studio.py`'yi modüllere bölmek~~ (2026-12-06 yapıldı: `program/studio/`). Sırada: parça parça
+- ~~`rgb_studio.py`'yi modüllere bölmek~~ (2026-12-06 yapıldı: `program/dosyalar/studio/`). Sırada: parça parça
   performans ve kod iyileştirmeleri.
 - Kuzenin ekran kartı için OpenRGB'ye "New Device" talebi (kart kimliği lazım).
 - v11.10 grup çökmesi: v11.10'dan sonra tekrar çökerse `loglar/cokme_*.log` incelenecek.

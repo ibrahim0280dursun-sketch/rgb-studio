@@ -1,7 +1,7 @@
 """RGB Studio.exe program klasörünün izinlerini alır (12.18: geçici klasörden taşınan exe yalnızca yöneticiye açıktı)."""
 import os, shutil, subprocess, sys, tempfile
 _TEST = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(_TEST), "program"))
+sys.path.insert(0, os.path.join(os.path.dirname(_TEST), "program", "dosyalar"))
 import rgb_studio as r
 
 if sys.platform != "win32" or not r._csc():

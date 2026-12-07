@@ -14,6 +14,8 @@ from .tepkiler import lock_led_map, norm_led_name
 
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # program/ klasörü
+# Kullanıcının açtığı klasör: içinde yalnızca RGB Studio.exe ve dosyalar/ (APP_DIR) durur (13.3)
+ROOT_DIR = os.path.dirname(APP_DIR) if os.path.basename(APP_DIR).lower() == "dosyalar" else APP_DIR
 SETTINGS_FILE = os.path.join(APP_DIR, "rgb_studio_ayarlar.json")
 
 # ----------------------------------------------------------------------------

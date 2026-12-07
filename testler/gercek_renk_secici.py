@@ -7,7 +7,7 @@ Uygulamayı baştan kurmaz: doğrudan renk seçiciyi açar. Ekran yoksa (bulut) 
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import tkinter as tk
 
 try:

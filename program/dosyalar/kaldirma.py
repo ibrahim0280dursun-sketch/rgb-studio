@@ -19,6 +19,8 @@ import sys
 import tempfile
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
+# 13.3: program dosyaları "dosyalar" klasöründe, RGB Studio.exe bir üstte
+ROOT_DIR = os.path.dirname(APP_DIR) if os.path.basename(APP_DIR).lower() == "dosyalar" else APP_DIR
 RECORD = os.path.join(APP_DIR, "kurulum_kaydi.json")
 NAME = "RGB Studio"
 NAMES = {"OpenRGB.OpenRGB": "OpenRGB", "namazso.PawnIO": "PawnIO sürücüsü"}
@@ -88,7 +90,7 @@ def remove(path):
 def close_app():
     head("1/6  Açık RGB Studio kapatılıyor")
     me = os.getpid()
-    q = APP_DIR.replace("'", "''")
+    q = ROOT_DIR.replace("'", "''")
     r = powershell(
         "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne " + str(me) + " -and ("
         "($_.CommandLine -like '*rgb_studio.py*') -or ($_.ExecutablePath -like '" + q + "*RGB Studio.exe')) } | "
@@ -123,7 +125,7 @@ def remove_shortcuts_and_autostart():
 def remove_exes():
     head("3/6  RGB Studio.exe")
     found = False
-    for p in (os.path.join(APP_DIR, NAME + ".exe"), os.path.join(APP_DIR, "runtime"),
+    for p in (os.path.join(ROOT_DIR, NAME + ".exe"), os.path.join(APP_DIR, "runtime"),
               os.path.join(APP_DIR, "rgb_studio_custom.ico")):
         found |= remove(p)
     if not found:
@@ -162,13 +164,13 @@ def remove_packages(rec):
 def install_root():
     """Silinecek en üst klasör. Program GitHub'dan indirilen zip'ten açıldıysa (rgb-studio-main gibi) program
     klasörünün yanında testler / .github / README.md vb. de durur: o zaman bütün klasör silinir (12.6)."""
-    parent = os.path.dirname(APP_DIR)
-    if os.path.basename(APP_DIR).lower() != "program":
-        return APP_DIR
-    markers = ("testler", ".github", "surumler", "dagitim", "README.md", "CHANGELOG.md", "CLAUDE.md")
+    parent = os.path.dirname(ROOT_DIR)
+    if os.path.basename(ROOT_DIR).lower() != "program":
+        return ROOT_DIR
+    markers = ("testler", ".github", "docs", "dagitim", "README.md", "CHANGELOG.md", "CLAUDE.md")
     if sum(os.path.exists(os.path.join(parent, m)) for m in markers) >= 2:
         return parent
-    return APP_DIR
+    return ROOT_DIR
 
 
 def cleanup_script(steps, folder):
@@ -195,7 +197,7 @@ def final_cleanup(rec):
     head("6/6  Ayarlar, program klasörü ve Python")
     steps, folder = [], None
     root = install_root()
-    what = "program klasörü" if root == APP_DIR else f"indirdiğin klasörün tamamı ({os.path.basename(root)})"
+    what = "program klasörü" if root == ROOT_DIR else f"indirdiğin klasörün tamamı ({os.path.basename(root)})"
     if ask(f"Ayarların, loglar ve {what} de silinsin mi? (geri alınamaz)"):
         folder = root
         line(f"  Silinecek: {root}")

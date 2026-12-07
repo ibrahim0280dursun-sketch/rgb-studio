@@ -178,7 +178,7 @@ def create_shortcut(icon=""):
     """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
     q = lambda p: str(p).replace("'", "''")
     script = MAIN_SCRIPT
-    exe = ensure_launcher_exe()           # program klasöründeki RGB Studio.exe (varsa kısayol ona gider)
+    exe = ensure_launcher_exe()           # ana klasördeki RGB Studio.exe (varsa kısayol ona gider)
     ps = ("$d=[Environment]::GetFolderPath('Desktop');"
           "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));" +
           (f"$s.TargetPath='{q(exe)}';$s.Arguments='';" if exe else

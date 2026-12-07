@@ -14,6 +14,7 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
+from . import guncelleme
 from .ayarlar import load_settings
 from .fan import is_admin
 from .kayit import APP_HOLDER, enable_crash_diagnostics, write_log
@@ -83,6 +84,7 @@ def replace_old_version():
 
 
 def main():
+    guncelleme.migrate_old_layout()          # 13.3 öncesi düzenden kalan ayarlar / loglar / runtime
     # 1) yönetici değilsek bir kez onay isteyip yönetici olarak yeniden aç
     if sys.platform == "win32" and not is_admin() and "--elevated" not in sys.argv:
         try:
