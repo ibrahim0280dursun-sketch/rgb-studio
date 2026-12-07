@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.19
+- Işıklar artık çok daha akıcı: kare hızı Sistem > Kare hızı'ndan seçilir (30, 60, 144, 165, 244 FPS; varsayılan 144). Eskiden 50 FPS hedeflenirken Windows'un bekleme hassasiyeti yüzünden gerçekte yaklaşık 33 FPS'te kalıyordu; bu da düzeltildi
+- Cihazlar sayfasında her cihazın yanında gerçekte ulaşılan kare hızı yazar (cihaz ya da OpenRGB yetişemezse seçilen değerin altında kalır)
+
 ## 12.18
 - RGB Studio.exe ve masaüstü kısayolu artık çift tıklayınca açılıyor: exe yalnızca yöneticinin erişebileceği izinlerle oluşuyordu, tıklayınca "Windows belirtilen aygıta, yola veya dosyaya erişemedi" hatası çıkıyordu. Güncellemeden sonraki ilk açılışta exe kendiliğinden yeniden hazırlanır
 

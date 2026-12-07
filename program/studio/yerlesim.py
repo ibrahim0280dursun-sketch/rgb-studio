@@ -11,7 +11,8 @@ import math
 # Yerleşim (sahne): cihazların masadaki/kasadaki yeri, efekt akış yönü
 # ----------------------------------------------------------------------------
 
-FPS = 50
+FPS = 144                              # varsayılan kare hızı (ayar: fps)
+FPS_CHOICES = (30, 60, 144, 165, 244)  # Sistem > Kare hızı
 FLOWS = ("Ayrı ayrı", "Birleşik")                                  # alfabetik
 DIRECTIONS = ("Aşağıdan yukarı", "Yukarıdan aşağı", "Sağdan sola", "Soldan sağa", "Merkezden dışa",
               "Dıştan merkeze")                                    # İbrahim'in istediği sabit sıra (alfabetik değil)

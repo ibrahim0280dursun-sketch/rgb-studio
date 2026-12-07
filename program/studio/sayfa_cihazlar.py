@@ -149,6 +149,9 @@ class CihazlarSayfasi:
         b = zc.get("bright", 100)
         if b != 100:
             parts.append(f"Parlaklık %{b}")
+        fps = getattr(self, "dev_fps", {}).get(z.get("dev_index"))
+        if fps is not None:           # gerçekte gönderilen kare (hedef 144; cihaz / OpenRGB yetişemezse düşük kalır)
+            parts.append(f"{fps} kare/sn")
         return "  ·  ".join(parts)
 
     def _toggle_zone(self, zid, on):

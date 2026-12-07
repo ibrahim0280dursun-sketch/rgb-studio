@@ -15,8 +15,9 @@ from .ayarlar import APP_VERSION, save_settings, to_hex, tr_key
 from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
                    hex_to_rgb, MUTED,
     PINK, THEME_KEYS, THEME_OPTS, theme_from_text, theme_to_code, TXT)
-from .parcaciklar import (text_width_chars, auto_wrap, ButtonGrid, flat_button, FlowFrame, make_card, modal, pick_color, popup_menu,
+from .parcaciklar import (set_button_bg, text_width_chars, auto_wrap, ButtonGrid, flat_button, FlowFrame, make_card, modal, pick_color, popup_menu,
                           purple_check, purple_scale, ScrollFrame)
+from .yerlesim import FPS_CHOICES
 from .sistem import autostart_enabled, missing_packages, relaunch, set_autostart
 from .ikon import apply_window_icon, create_shortcut, icon_for_shortcut, load_icon_image
 
@@ -103,8 +104,21 @@ class SistemSayfasi:
         flat_button(fr, "Varsayılan ikon", lambda: self._set_icon(""), bg=CARD2)
         flat_button(fr, "Masaüstüne kısayol oluştur", self._make_shortcut, bg=CARD2)
 
+        c, ci = make_card(inner, "Kare hızı")
+        c.grid(row=4, column=0, sticky="ew", pady=(0, 16))
+        lbl = tk.Label(ci, text="Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha "
+                                "çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar "
+                                "sayfasında her cihazın yanında yazar).", bg=CARD, fg=MUTED, font=FONT, anchor="w",
+                       justify="left")
+        lbl.pack(fill="x")
+        auto_wrap(lbl, ci)
+        fr = FlowFrame(ci)
+        fr.pack(fill="x", pady=(8, 0))
+        self.fps_btns = {n: flat_button(fr, f"{n} FPS", lambda n=n: self._set_fps(n),
+                                        bg=ACC if n == self.fps else CARD2) for n in FPS_CHOICES}
+
         c, ci = make_card(inner, "Paketler")
-        c.grid(row=4, column=0, sticky="ew")
+        c.grid(row=5, column=0, sticky="ew")
         missing = missing_packages()
         if missing:
             lbl = tk.Label(ci, text="Eksik: " + ", ".join(missing), bg=CARD, fg=PINK, font=FONT, anchor="w",
@@ -116,7 +130,7 @@ class SistemSayfasi:
             tk.Label(ci, text="Hepsi kurulu ✓", bg=CARD, fg=GREEN, font=FONT).pack(anchor="w")
 
         c, ci = make_card(inner, "Sistem simgesi menüsü")
-        c.grid(row=5, column=0, sticky="ew", pady=(16, 0))
+        c.grid(row=6, column=0, sticky="ew", pady=(16, 0))
         tk.Label(ci, text="Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):",
                  bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left").pack(fill="x", pady=(0, 6))
         on = list(self.s.get("tray_items", self.TRAY_DEFAULT))
@@ -129,7 +143,7 @@ class SistemSayfasi:
         tf.schedule()
 
         c, ci = make_card(inner, "Sıfırlama")
-        c.grid(row=6, column=0, sticky="ew", pady=(16, 0))
+        c.grid(row=7, column=0, sticky="ew", pady=(16, 0))
         tk.Label(ci, text="Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline "
                           "döner ve program yeniden başlar.", bg=CARD, fg=MUTED, font=FONT, anchor="w",
                  justify="left").pack(fill="x")
@@ -141,6 +155,12 @@ class SistemSayfasi:
         lbl.pack(fill="x", pady=(14, 0))
         auto_wrap(lbl, ci)
         flat_button(ci, "🗑  Programı kaldır", self._uninstall, bg=DANGER).pack(anchor="w", pady=(8, 0))
+
+    def _set_fps(self, n):
+        self.fps = self.s["fps"] = n          # motor bir sonraki karede okur
+        for k, b in self.fps_btns.items():
+            set_button_bg(b, ACC if k == n else CARD2)
+        self._schedule_save()
 
     def _set_tray_item(self, key, on):
         items = [k for k, _ in self.TRAY_ITEMS if k in self.s.get("tray_items", self.TRAY_DEFAULT)]

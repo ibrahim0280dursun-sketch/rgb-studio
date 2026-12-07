@@ -35,7 +35,7 @@ from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
 from .ikon import apply_window_icon, ICON_B64, load_icon_image
-from .yerlesim import DIRECTIONS, FLOWS, SCENE_H, SCENE_W
+from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W
 from .reklam import ad_card, ads_enabled, TEST_ADS
 from .sayfa_onizleme import OnizlemeSayfasi
 from .sayfa_ayarlar import AyarlarSayfasi
@@ -119,6 +119,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         au = self._mode_audio(self.mode_key)
         self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
+        self.fps = self.s.get("fps") if self.s.get("fps") in FPS_CHOICES else FPS
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]
         self.react_idx = 0
         self.color_seq = None      # Renk değiştir son renkleri (motor, 12.11)

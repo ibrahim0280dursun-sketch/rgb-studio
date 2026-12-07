@@ -42,7 +42,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 ## Mimari özeti (`program/studio/` içinde; dosya haritası `CLAUDE.md`'de)
 - Efektler: `Effect` sınıfları (`frame(t, dt, p)`), şarkı modları `MusicEffect` (`self.audio(p)`
   ile odak Tümü/Bas/Tiz, duyarlılık, hassasiyet).
-- Motor (`_engine`): 50 FPS, `threading.Event` ile uyanır. Her cihaz için ayrı `Lane`
+- Motor (`_engine`): ayarlanabilir kare hızı (varsayılan 144 FPS), `threading.Event` ile uyanır. Her cihaz için ayrı `Lane`
   iş parçacığı (en yeni kare kazanır, OpenRGB kuyruğu birikmez).
 - Yerleşim: sahne 1000×620. `led_positions`, `fan_layout`, `projector` (yön),
   `_build_targets` (cihaz başına yön, gruplar, elle yerleştirilen LED'ler).
