@@ -41,4 +41,11 @@ assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False
 assert not [n for n in dir(k) if not n.startswith("_") and not callable(getattr(k, n))]  # sayfaya yalnızca yöntemler açılır
 
+# --- 5) arka plan olayları sayfaya JS çağrısı olarak gider
+assert r.olay_js("audio", None) == 'olay("ses", null)'
+assert r.olay_js("bilinmeyen", 1) is None
+js = r.olay_js("status", ('a"b</script>', "ok"))
+assert js.startswith('olay("durum", ') and json.loads(js[len('olay("durum", '):-1]) == {"metin": 'a"b</script>', "durum": "ok"}
+assert "eski arayüze dön" in r.olay_js("update_found", ("12.99", "url", "notlar"))
+
 print("YENİ ARAYÜZ TESTİ OK")
