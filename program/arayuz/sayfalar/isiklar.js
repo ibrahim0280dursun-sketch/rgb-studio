@@ -11,6 +11,9 @@ sayfalar.isiklar = (() => {
   let surukle = null;           // {tur: "kutu" | "bant" | "merkez", ...}
   let bekleyen = null;          // bırakılan taşıma: motor yeni konumları verene kadar kutular kaydırılmış çizilir
   let raf = 0, zaman = null, tuval = null;
+  let gor = { z: 1, x: 0, y: 0 };       // sahne görünümü: yakınlaştırma ve kaydırma (ekran pikseli)
+  const BAS = 20;                       // cihaz başlık şeridinin yüksekliği (ekran pikseli)
+  const ikili = d => (d.classList.add("iki"), d);
   let fare = null;              // imlecin sahnedeki yeri (kısalmış başlığın tamamını göstermek için)
   const kisaltma = new Map();
   function kisalt(c, yazi, px) {        // başlık kutunun genişliğine sığmazsa sonu "…" olur (komşunun üstüne taşmaz)
@@ -40,11 +43,13 @@ sayfalar.isiklar = (() => {
       const say = { grup: v.gruplar.length, tepki: v.kisayollar.length }[k];
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { sekme = k; arac = k === "yer" ? "tasi" : "sec"; ciz(); });
     }));
-    document.getElementById("is-arac").replaceChildren(secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk"));
+    const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
+    araclar.append(dugme("⤢  Sığdır", "kucuk", () => { gor = { z: 1, x: 0, y: 0 }; }));
+    document.getElementById("is-arac").replaceChildren(araclar);
     const n = v.secili.length;
     document.getElementById("is-secim").textContent = arac === "sec"
-      ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da fareyle alan çiz  ·  Ctrl+A: hepsi")
-      : "Cihazları gerçek yerlerine sürükle" + (v.akis === "Birleşik" ? "  ·  MERKEZ noktası da sürüklenir" : "");
+      ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da alan çiz  ·  Ctrl+A: hepsi  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır")
+      : "Cihazları gerçek yerlerine sürükle  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ noktası da sürüklenir" : "");
     ipucuYaz();
     govde.replaceChildren(...{ mod: modlar, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
     govde.scrollTop = ust;
@@ -263,7 +268,7 @@ sayfalar.isiklar = (() => {
       dugmeler, baslik("Gruplar")];
     if (!v.gruplar.length) cikti.push(not("Henüz grup yok. Sahnede birden fazla cihaz seçip 'Grupla'ya bas. Gruptaki cihazlar birlikte seçilir, aynı modu alır ve efekt onlarda tek şerit gibi, grubun başlangıç ve yönüyle akar."));
     for (const g of v.gruplar) {
-      const s = el("div", "satir dik"), d = el("div", "dizi");
+      const s = el("div", "satir dik"), d = el("div", "dizi uc");
       d.append(dugme("Seç", "kucuk onay", () => sec(g.uyeler)),
         dugme("Ad değiştir", "kucuk", async () => { const ad = await sor("Grubun adı", g.ad); if (ad) uygula("grup_ad", g.id, ad); }),
         dugme("Dağıt", "kucuk tehlike", () => uygula("grup_dagit", g.id)));
@@ -287,10 +292,10 @@ sayfalar.isiklar = (() => {
   // ---- Tepkiler, kısayollar, kilit tuşları ----
   function tepkiler() {
     const t = v.tepki, k = v.kilit;
-    const cikti = [baslik("Klavyede tuşa basınca"), secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o), "kucuk"),
-      baslik("Fareyle tıklayınca"), secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o), "kucuk"),
+    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))),
+      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))),
       baslik("'Renk değiştir' şu renklere geçsin"),
-      secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o), "kucuk"),
+      ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
       baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
       not("'Atadığım renkler' seçiliyse sırayla bunlara geçer; tuş dalgası da bu renkte olur.\nTuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner.")];
     if (t.hata) cikti.push(el("p", "kotu", t.hata));
@@ -354,12 +359,35 @@ sayfalar.isiklar = (() => {
   const sec = idler => uygula("sec", idler);
 
   function olcu() {                     // dünya (1000×620) -> tuval pikseli
-    const W = tuval.clientWidth, H = tuval.clientHeight, s = Math.min(W / geo.en, H / geo.boy);
-    return { s, ox: (W - geo.en * s) / 2, oy: (H - geo.boy * s) / 2, W, H };
+    const W = tuval.clientWidth, H = tuval.clientHeight, s = Math.min(W / geo.en, H / geo.boy) * gor.z;
+    return { s, ox: (W - geo.en * s) / 2 + gor.x, oy: (H - geo.boy * s) / 2 + gor.y, W, H };
   }
   function dunya(e) {
     const k = tuval.getBoundingClientRect(), o = olcu();
     return [(e.clientX - k.left - o.ox) / o.s, (e.clientY - k.top - o.oy) / o.s];
+  }
+  function basliktaki(x, y) {           // başlık şeridi: {k, yer: "kutu" (seçim) | "disli" (LED yerleşimi) | "ad"}
+    const l = gorunenler(), s = olcu().s;
+    for (let i = l.length - 1; i >= 0; i--) {
+      const [bx, by, bw] = l[i].kutu;
+      if (x >= bx && x <= bx + bw && y >= by - BAS / s && y < by)
+        return { k: l[i], yer: x < bx + 20 / s ? "kutu" : (bw * s >= 70 && x > bx + bw - 20 / s ? "disli" : "ad") };
+    }
+    return null;
+  }
+  function degistir(k) {                // seçimi (grubuyla birlikte) açar / kapatır
+    const g = grubu(k.id), kume = new Set(v.secili);
+    if (kume.has(k.id)) g.forEach(z => kume.delete(z)); else g.forEach(z => kume.add(z));
+    return sec([...kume]);
+  }
+  function tekerlek(e) {                // imlecin altındaki nokta yerinde kalarak yakınlaşır / uzaklaşır
+    if (!geo) return;
+    e.preventDefault();
+    const k = tuval.getBoundingClientRect(), [wx, wy] = dunya(e);
+    gor.z = Math.max(.4, Math.min(6, gor.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    const o = olcu();
+    gor.x += e.clientX - k.left - (o.ox + wx * o.s);
+    gor.y += e.clientY - k.top - (o.oy + wy * o.s);
   }
   function altindaki(x, y) {
     const l = gorunenler();
@@ -368,15 +396,17 @@ sayfalar.isiklar = (() => {
   }
 
   function fareBas(e) {
-    if (!geo || !v || e.button !== 0) return;
-    const [x, y] = dunya(e), k = altindaki(x, y);
+    if (!geo || !v) return;
+    if (e.button === 1) { e.preventDefault(); surukle = { tur: "kay", sx: e.clientX, sy: e.clientY, gx: gor.x, gy: gor.y }; return; }
+    if (e.button !== 0) return;
+    const [x, y] = dunya(e), bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
+    if (bas && bas.yer === "disli") { ledPenceresi(k.id); return; }
+    if (bas && bas.yer === "kutu") { degistir(k); return; }
     if (arac === "tasi" && v.akis === "Birleşik" && Math.hypot(x - geo.merkez[0], y - geo.merkez[1]) < 16) { surukle = { tur: "merkez" }; return; }
     if (!k) { surukle = { tur: "bant", x0: x, y0: y, x1: x, y1: y, ekle: e.ctrlKey }; return; }
     const g = grubu(k.id);
     if (arac === "sec") {
-      const kume = new Set(v.secili);
-      if (kume.has(k.id)) g.forEach(z => kume.delete(z)); else g.forEach(z => kume.add(z));
-      sec([...kume]);
+      degistir(k);
       return;
     }
     let idler = v.secili;
@@ -386,6 +416,7 @@ sayfalar.isiklar = (() => {
   function fareOyna(e) {
     fare = geo && e.target === tuval ? dunya(e) : null;
     if (!surukle || !geo) return;
+    if (surukle.tur === "kay") { gor.x = surukle.gx + e.clientX - surukle.sx; gor.y = surukle.gy + e.clientY - surukle.sy; return; }
     const [x, y] = dunya(e);
     if (surukle.tur === "merkez") geo.merkez = [Math.max(0, Math.min(geo.en, x)), Math.max(0, Math.min(geo.boy, y))];
     else if (surukle.tur === "bant") { surukle.x1 = x; surukle.y1 = y; }
@@ -414,7 +445,7 @@ sayfalar.isiklar = (() => {
   async function sagTik(e) {
     e.preventDefault();
     if (!geo || !v) return;
-    const k = altindaki(...dunya(e));
+    const [wx, wy] = dunya(e), bas = basliktaki(wx, wy), k = bas ? bas.k : altindaki(wx, wy);
     if (k && !v.secili.includes(k.id)) await sec(grubu(k.id));
     const n = v.secili.length, varsa = f => n ? f : null, tik = (a, yazi) => (a ? "✓  " : "      ") + yazi;
     const gruplu = v.secili.some(z => v.gruplar.some(g => g.uyeler.includes(z)));
@@ -460,9 +491,11 @@ sayfalar.isiklar = (() => {
     c.clearRect(-o.ox / o.s, -o.oy / o.s, o.W / o.s, o.H / o.s);
     c.lineWidth = 1 / o.s; c.strokeStyle = "rgba(255,255,255,.05)";
     c.beginPath();
-    for (let x = 0; x <= geo.en; x += 50) { c.moveTo(x, 0); c.lineTo(x, geo.boy); }
-    for (let y = 0; y <= geo.boy; y += 50) { c.moveTo(0, y); c.lineTo(geo.en, y); }
+    const gx0 = Math.floor(-o.ox / o.s / 50) * 50, gx1 = (o.W - o.ox) / o.s, gy0 = Math.floor(-o.oy / o.s / 50) * 50, gy1 = (o.H - o.oy) / o.s;
+    for (let x = gx0; x <= gx1; x += 50) { c.moveTo(x, gy0); c.lineTo(x, gy1); }
+    for (let y = gy0; y <= gy1; y += 50) { c.moveTo(gx0, y); c.lineTo(gx1, y); }
     c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.16)"; c.strokeRect(0, 0, geo.en, geo.boy);       // cihazların taşınabildiği alan
     const t = Math.max(0, Math.min(1, (performance.now() - tSon) / aralik));
     const kayan = surukle && surukle.tur === "kutu" ? surukle : bekleyen;
     const kutular = gorunenler(), yer = {};
@@ -476,10 +509,18 @@ sayfalar.isiklar = (() => {
       c.strokeStyle = secili ? renk.vurgu : "rgba(255,255,255,.16)";
       c.lineWidth = (secili ? 2 : 1) / o.s;
       c.beginPath(); c.roundRect(bx + dx, by + dy, bw, bh, 3); c.fill(); c.stroke();
-      c.fillStyle = secili ? renk.yazi : "rgba(255,255,255,.55)";
-      const kisa = kisalt(c, k.ad, bw - 2);
-      c.fillText(kisa, bx + dx + 2, by + dy - 3);
-      if (kisa !== k.ad && fare && !surukle && fare[0] >= bx && fare[0] <= bx + bw && fare[1] >= by - 18 / o.s && fare[1] <= by + bh) tamAd = k;
+      // başlık şeridi: seçim kutusu, ad (sığmazsa …), ⚙ LED yerleşimi
+      const sh = BAS / o.s, hy = by + dy - sh, kt = 11 / o.s, bo = 4.5 / o.s, disli = bw * o.s >= 70;
+      c.fillStyle = "rgba(255,255,255,.10)"; c.fillRect(bx + dx, hy, bw, sh);
+      if (secili) { c.globalAlpha = .45; c.fillStyle = renk.vurgu; c.fillRect(bx + dx, hy, bw, sh); c.globalAlpha = 1; }
+      c.strokeStyle = secili ? renk.yazi : "rgba(255,255,255,.55)"; c.lineWidth = 1.5 / o.s;
+      c.strokeRect(bx + dx + bo, hy + bo, kt, kt);
+      c.fillStyle = secili ? renk.yazi : "rgba(255,255,255,.8)";
+      if (secili) c.fillRect(bx + dx + bo + 2.5 / o.s, hy + bo + 2.5 / o.s, kt - 5 / o.s, kt - 5 / o.s);
+      const kisa = kisalt(c, k.ad, bw - kt - 3 * bo - (disli ? 18 / o.s : 0));
+      c.fillText(kisa, bx + dx + kt + 2 * bo, hy + sh - 5 / o.s);
+      if (disli) c.fillText("⚙", bx + dx + bw - 16 / o.s, hy + sh - 5 / o.s);
+      if (kisa !== k.ad && fare && !surukle && fare[0] >= bx && fare[0] <= bx + bw && fare[1] >= by - sh && fare[1] <= by + bh) tamAd = k;
       c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 1 / o.s;
       for (const [cx, cy, r] of k.daire) { c.beginPath(); c.arc(cx + dx, cy + dy, r * 1.12, 0, 7); c.stroke(); }
       const a = onceki && onceki[k.id], b = sonraki && sonraki[k.id];
@@ -497,7 +538,7 @@ sayfalar.isiklar = (() => {
     for (const g of v.gruplar) {          // grup çerçevesi
       const l = g.uyeler.map(z => yer[z]).filter(Boolean);
       if (l.length < 2) continue;
-      const x0 = Math.min(...l.map(b => b[0])) - 8, y0 = Math.min(...l.map(b => b[1])) - 18, x1 = Math.max(...l.map(b => b[0] + b[2])) + 8, y1 = Math.max(...l.map(b => b[1] + b[3])) + 8;
+      const x0 = Math.min(...l.map(b => b[0])) - 8, y0 = Math.min(...l.map(b => b[1])) - (BAS + 6) / o.s, x1 = Math.max(...l.map(b => b[0] + b[2])) + 8, y1 = Math.max(...l.map(b => b[1] + b[3])) + 8;
       c.strokeRect(x0, y0, x1 - x0, y1 - y0);
       c.fillText("▣ " + g.ad, x0 + 4, y0 - 2);
     }
@@ -510,7 +551,7 @@ sayfalar.isiklar = (() => {
     }
     if (tamAd) {                          // üstüne gelinen kısalmış başlığın tamamı
       const b = yer[tamAd.id], w = c.measureText(tamAd.ad).width + 12 / o.s, h = 20 / o.s;
-      const x = Math.max(0, Math.min(b[0], geo.en - w)), y = Math.max(0, b[1] - h - 1 / o.s);
+      const x = b[0], y = b[1] - (BAS + 2) / o.s - h;
       c.fillStyle = "rgba(12, 9, 24, .96)"; c.strokeStyle = renk.vurgu; c.lineWidth = 1 / o.s;
       c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h);
       c.fillStyle = renk.yazi; c.fillText(tamAd.ad, x + 6 / o.s, y + h - 5 / o.s);
@@ -542,6 +583,7 @@ sayfalar.isiklar = (() => {
       tuval = document.getElementById("is-sahne");
       tuval.addEventListener("mousedown", fareBas);
       tuval.addEventListener("contextmenu", sagTik);
+      tuval.addEventListener("wheel", tekerlek, { passive: false });
       window.addEventListener("mousemove", fareOyna);
       window.addEventListener("mouseup", fareBirak);
       window.addEventListener("keydown", tus);

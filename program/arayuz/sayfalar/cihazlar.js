@@ -2,14 +2,14 @@
 "use strict";
 
 sayfalar.cihazlar = (() => {
-  let zaman = null, imza = "", son = null, gizliAcik = false, bilgiler = {};
+  let zaman = null, imza = "", son = null, bilgiler = {};
 
   function ciz(v) {
     const liste = document.getElementById("ch-liste");
     if (!liste) return;
     son = v;
     // liste değişmediyse yalnızca sağdaki bilgi yazıları (LED sayısı, kare/sn) yenilenir
-    const yeni = JSON.stringify([v.gruplar.map(g => [g.ad, g.bolgeler.map(b => [b.id, b.baslik, b.alt, b.secili])]), v.gizli.map(b => b.id), gizliAcik]);
+    const yeni = JSON.stringify([v.gruplar.map(g => [g.ad, g.bolgeler.map(b => [b.id, b.baslik, b.alt, b.secili])]), v.gizli.map(b => b.id)]);
     if (yeni === imza) {
       for (const g of v.gruplar) for (const b of g.bolgeler) if (bilgiler[b.id]) bilgiler[b.id].textContent = b.bilgi;
       return;
@@ -27,7 +27,7 @@ sayfalar.cihazlar = (() => {
       for (const b of g.bolgeler) {
         const s = el("div", "satir"), ad = el("span", "ad"), t = el("input"), bl = el("span", "bilgi", b.bilgi);
         t.type = "checkbox"; t.checked = b.secili;
-        t.style.cssText = "width:20px;height:20px;accent-color:var(--vurgu)";
+        t.style.cssText = "width:26px;height:26px;flex:none;cursor:pointer;accent-color:var(--vurgu)";
         t.addEventListener("change", async () => ciz(await py("cihaz_sec", [b.id], t.checked)));
         ad.append(el("div", null, b.baslik), el("div", "alt-yazi", b.alt));
         bilgiler[b.id] = bl;
@@ -38,15 +38,13 @@ sayfalar.cihazlar = (() => {
       liste.append(k);
     }
     const g = document.getElementById("ch-gizli");
-    g.hidden = !gizliAcik;
     g.replaceChildren(...v.gizli.map(b => {
       const s = el("div", "satir");
       s.append(el("span", "ad soluk", b.baslik), el("span", "bilgi", b.bilgi),
         dugme("👁  Göster", "kucuk", async () => ciz(await py("cihaz_gizle", b.id, false))));
       return s;
     }));
-    if (gizliAcik && !v.gizli.length) g.append(el("div", "bos", "Gizli cihaz yok."));
-    document.getElementById("ch-gizli-dugme").textContent = `${gizliAcik ? "▾" : "▸"}  GİZLİ CİHAZLAR (${v.gizli.length})`;
+    if (!v.gizli.length) g.append(el("div", "bos", "Gizlenen cihaz yok."));
   }
 
   // Bölge ayarı: renk sırası testi, parlaklık, LED sayısı, ARGB fan halkası
@@ -136,7 +134,6 @@ sayfalar.cihazlar = (() => {
   return {
     async ac() {
       imza = "";
-      document.getElementById("ch-gizli-dugme").addEventListener("click", () => { gizliAcik = !gizliAcik; if (son) ciz(son); });
       await yenile();
       zaman = setInterval(yenile, 1000);       // kare/sn yazıları
     },
