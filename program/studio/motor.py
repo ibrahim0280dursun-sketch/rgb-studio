@@ -412,13 +412,16 @@ class Motor:
                     scope = self._color_scope(targets, INPUT.hotkey_src if kind == "hotkey" else
                                               frozenset(["mouse:"] if kind == "click" else ()))
                     step = random.uniform(0.15, 0.85) if rand_cols else 1 / 6
+                    # 12.16: palet modları listeden renk alır; ama listede tek renk varsa "sıradaki" olmaz (hep o renge,
+                    # ör. beyaza geçip kalıyordu): o zaman onların da tonu kayar, paletin rengi korunur
+                    use_list = scope is None and (rand_cols or len(react_cols) > 1)
                     sh = dict(self.hue_shift)
                     for tg in targets:
                         if scope is None or tg["id"] in scope:
                             own, pal = sh.get(tg["id"], (0.0, 0.0))
-                            sh[tg["id"]] = ((own + step) % 1.0, pal if scope is None else (pal + step) % 1.0)
+                            sh[tg["id"]] = ((own + step) % 1.0, pal if use_list else (pal + step) % 1.0)
                     self.hue_shift = sh
-                    if scope is not None or not (react_cols or rand_cols):
+                    if not use_list:
                         continue
                     # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
                     with self.lock:

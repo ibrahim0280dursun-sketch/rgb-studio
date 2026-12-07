@@ -303,6 +303,14 @@ time.sleep(0.2); app.hue_shift={}; I.drain(); I.key_down("ctrl"); I.key_down("m"
 assert wait_for(lambda: len(app.hue_shift)==len(app.zone_info)), "ton kaymadı"
 assert all(own>0 and pal==0 for own,pal in app.hue_shift.values()), app.hue_shift              # kapsam yok: palet modları listeden renk alır
 app._sync_palette(); assert app.hue_shift=={}                                                 # palet elle değişince sıfırlanır
+# 12.16: tepki renk listesinde tek renk varsa "sıradaki renk" olmaz: palet modlarının da tonu kayar, palet rengi bozulmaz
+with app.lock: app.react_colors=[(255,255,255)]; cols0=list(app.params.colors)
+for n in (1,2):
+    time.sleep(0.2); I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
+    assert wait_for(lambda: app.hue_shift and all(abs(pal-n/6)<1e-6 for own,pal in app.hue_shift.values())), (n, app.hue_shift)
+with app.lock: assert list(app.params.colors)==cols0, app.params.colors
+with app.lock: app.react_colors=[(7,7,7),(9,9,9)]
+app._sync_palette()
 with app.lock: app.effect_cls=r.Static; app.instances={}
 app.palette=[{"rgb":(255,0,0),"on":True}]; app._sync_palette(); app.zone_modes={}; app._sync_zone_ov()
 app.hue_shift={z["zid"]: (0.0, 1/3) for z in app.zone_info}                                   # palet modunda 1/3 tur: kırmızı -> yeşil
