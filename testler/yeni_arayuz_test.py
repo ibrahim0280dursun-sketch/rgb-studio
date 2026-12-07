@@ -48,4 +48,23 @@ js = r.olay_js("status", ('a"b</script>', "ok"))
 assert js.startswith('olay("durum", ') and json.loads(js[len('olay("durum", '):-1]) == {"metin": 'a"b</script>', "durum": "ok"}
 assert "eski arayüze dön" in r.olay_js("update_found", ("12.99", "url", "notlar"))
 
+# --- 6) açılışta hangi arayüz: ayar açık VE pywebview kuruluysa yenisi; açılamazsa eski arayüze dönülür
+r.missing_packages = lambda: []
+assert r.use_new_ui({"new_ui": False}) is False and r.use_new_ui({}) is False and r.use_new_ui({"new_ui": True}) is True
+r.missing_packages = lambda: ["pywebview"]            # ör. güncelleme zip'i paketi kurmaz
+assert r.use_new_ui({"new_ui": True}) is False
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")
+s = r.load_settings(); s["new_ui"] = True; r.save_settings(s)
+acilan = []
+r.relaunch = lambda extra=(): acilan.append(list(extra))
+r.App._start_background = lambda self: None
+def _bozuk(app): raise RuntimeError("WebView2 açılamadı")
+r.run = _bozuk
+holder = {}
+r._run_new_ui(holder)
+assert acilan == [["--restarted"]], acilan
+assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["new_ui"] is False
+assert holder["app"].running is False
+assert any("WebView2 açılamadı" in open(_os.path.join(r.LOG_DIR, f), encoding="utf-8").read() for f in _os.listdir(r.LOG_DIR))
+
 print("YENİ ARAYÜZ TESTİ OK")

@@ -82,6 +82,9 @@ class SistemSayfasi:
         purple_check(ci, upd_var, lambda: self.s.__setitem__("auto_update", upd_var.get()),
                      f"Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm {APP_VERSION})"
                      ).pack(anchor="w", pady=(6, 0))
+        new_var = tk.BooleanVar(value=False)
+        purple_check(ci, new_var, self._try_new_ui, "Yeni arayüzü dene (deneme aşamasında; yalnızca Ses sayfası hazır, "
+                                                   "program yeniden açılır)").pack(anchor="w", pady=(6, 0))
         uf = tk.Frame(ci, bg=CARD)
         uf.pack(fill="x", pady=(10, 0))
         self.upd_btn = flat_button(uf, "⟳  Güncellemeleri şimdi denetle", self._check_updates_now, bg=CARD2)
@@ -155,6 +158,13 @@ class SistemSayfasi:
         lbl.pack(fill="x", pady=(14, 0))
         auto_wrap(lbl, ci)
         flat_button(ci, "🗑  Programı kaldır", self._uninstall, bg=DANGER).pack(anchor="w", pady=(8, 0))
+
+    def _try_new_ui(self):
+        """Programı yeni (HTML) arayüzle yeniden açar; oradan 'Eski arayüze dön' ile geri gelinir."""
+        self.s["new_ui"] = True
+        self._save_now()
+        relaunch(["--restarted"])
+        self._quit()
 
     def _set_fps(self, n):
         self.fps = self.s["fps"] = n          # motor bir sonraki karede okur

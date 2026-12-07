@@ -15,6 +15,7 @@ from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
 
 UI_DIR = os.path.join(APP_DIR, "arayuz")
+LOAD_TIMEOUT = 60         # sayfa bu kadar saniyede Python'a ulaşmazsa açılamadı sayılır
 
 
 def olay_js(kind, data):
@@ -76,9 +77,17 @@ def run(app):
             win.restore()
         # shortcut: "sonraki mod", favori mod ve parlaklık tepsi seçenekleri mod mantığı Tk'den ayrılınca gelir (3. aşama)
 
+    failed = []
+    t0 = time.time()
+
     def loop():
         while app.running:
             app.ui_beat = time.time()         # tek kopya kilidi arayüzün yaşadığını buradan anlar
+            if not api._loaded and time.time() - t0 > LOAD_TIMEOUT:      # sayfa hiç açılmadı (ör. WebView2 bozuk)
+                failed.append(1)
+                closing.append(1)
+                win.destroy()
+                return
             try:
                 kind, data = app.uiq.get(timeout=0.025)
             except queue.Empty:
@@ -97,5 +106,7 @@ def run(app):
                     write_log(traceback.format_exc(), "yeni arayüz")
 
     webview.start(loop, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False)
+    if failed:                    # baslat._run_new_ui eski arayüze döner
+        raise RuntimeError(f"Yeni arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
     if not closing:               # pencere başka yoldan kapandıysa da düzgün çık
         app._quit()

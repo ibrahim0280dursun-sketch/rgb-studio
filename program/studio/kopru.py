@@ -20,9 +20,11 @@ READY = ("ses",)        # yeni arayüze taşınmış sayfalar; diğerleri "henü
 class Kopru:
     def __init__(self, app):
         self._app = app
+        self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
 
     def durum(self):
         a = self._app
+        self._loaded = True
         colors = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
         return {"surum": APP_VERSION, "tema": {css: colors[k] for k, css in CSS_VARS.items()},
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
