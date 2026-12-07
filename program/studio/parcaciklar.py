@@ -688,6 +688,7 @@ def hex_to_tuple(h):
 class ColorPicker:
     """Koyu temalı renk seçici: doygunluk/parlaklık karesi, ton çubuğu, hazır renkler, HEX ve RGB."""
     SV = 180
+    PAD = 7                                        # kare çevresindeki pay: halka köşede de tam görünür, köşeye tıklanır
 
     def __init__(self, root, initial=(139, 92, 246), title="Renk seç"):
         self.result = None
@@ -701,11 +702,11 @@ class ColorPicker:
         tk.Label(win, text=title, bg=CARD, fg=TXT, font=("Segoe UI Semibold", 14), anchor="w").pack(fill="x", pady=(0, 12))
         top = tk.Frame(win, bg=CARD)
         top.pack()
-        S = self.SV
-        self.sv = tk.Canvas(top, width=S, height=S, highlightthickness=0, bg=CARD, cursor="crosshair")
+        S, P = self.SV, self.PAD
+        self.sv = tk.Canvas(top, width=S + 2 * P, height=S + 2 * P, highlightthickness=0, bg=CARD, cursor="crosshair")
         self.sv.grid(row=0, column=0)
         self.hue = tk.Canvas(top, width=22, height=S, highlightthickness=0, bg=CARD, cursor="hand2")
-        self.hue.grid(row=0, column=1, padx=(12, 0))
+        self.hue.grid(row=0, column=1, padx=(12 - P, 0))
         right = tk.Frame(top, bg=CARD, width=150, height=S)      # sabit alan: HEX/RGB yazısı boyutu değiştirmez
         right.grid(row=0, column=2, sticky="n", padx=(18, 0))
         right.pack_propagate(False)
@@ -736,7 +737,8 @@ class ColorPicker:
             self.sv.bind(ev, self._on_sv)
             self.hue.bind(ev, self._on_hue)
         self._refresh()
-        self._base = None
+        win.update_idletasks()
+        self._base = (win.winfo_reqwidth(), win.winfo_reqheight())     # %100 = içeriğin istediği boyut
         self._resize_job = None
         win.bind("<Configure>", self._on_win_configure)
         modal(win)
@@ -754,16 +756,13 @@ class ColorPicker:
         self._hue_img.put(" ".join(rows))
         self.hue.create_image(0, 0, image=self._hue_img, anchor="nw")
         self._sv_img = tk.PhotoImage(width=S, height=S)
-        self.sv.create_image(0, 0, image=self._sv_img, anchor="nw")
+        self.sv.create_image(self.PAD, self.PAD, image=self._sv_img, anchor="nw")
         self._sv_mark = self.sv.create_oval(0, 0, 0, 0, outline="#ffffff", width=2)
         self._hue_mark = self.hue.create_rectangle(0, 0, 22, 0, outline="#ffffff", width=2)
         self._drawn_h = None
 
     def _on_win_configure(self, e):
         if e.widget is not self.win:
-            return
-        if self._base is None:                     # ilk açılış boyutu = %100
-            self._base = (max(1, e.width), max(1, e.height))
             return
         if self._resize_job is not None:
             try:
@@ -780,13 +779,13 @@ class ColorPicker:
                 return
         except Exception:
             return
-        bw, bh = self._base or (w, h)
-        k = min(w / bw, h / bh)
-        S = int(max(120, min(520, ColorPicker.SV * k)))
+        # Oran değil piksel farkı: kare büyüyünce pencere de aynı kadar büyür, yani kendi kendini büyütmez.
+        bw, bh = self._base
+        S = int(max(120, min(520, ColorPicker.SV + min(w - bw, h - bh))))
         if S == self.SV:
             return
         self.SV = S
-        self.sv.configure(width=S, height=S)
+        self.sv.configure(width=S + 2 * self.PAD, height=S + 2 * self.PAD)
         self.hue.configure(height=S)
         self.right.configure(height=S)
         self._make_images()
@@ -811,8 +810,7 @@ class ColorPicker:
         S = self.SV
         if self._drawn_h != self.h:
             self._render_sv()
-        x, y = self.s * (S - 1), (1 - self.v) * (S - 1)
-        x, y = min(max(x, 7), S - 8), min(max(y, 7), S - 8)        # halka hep karenin içinde görünsün
+        x, y = self.s * (S - 1) + self.PAD, (1 - self.v) * (S - 1) + self.PAD
         self.sv.coords(self._sv_mark, x - 6, y - 6, x + 6, y + 6)
         hy = self.h * (S - 1)
         self.hue.coords(self._hue_mark, 1, hy - 2, 21, hy + 2)
@@ -835,8 +833,8 @@ class ColorPicker:
     def _on_sv(self, e):
         """Fare karenin dışına çıksa da seçim kenarda kalır (değerler 0..1 arasına sıkıştırılır)."""
         S = self.SV
-        self.s = max(0.0, min(1.0, e.x / (S - 1)))
-        self.v = max(0.0, min(1.0, 1 - e.y / (S - 1)))
+        self.s = max(0.0, min(1.0, (e.x - self.PAD) / (S - 1)))
+        self.v = max(0.0, min(1.0, 1 - (e.y - self.PAD) / (S - 1)))
         self._refresh()
         return "break"
 

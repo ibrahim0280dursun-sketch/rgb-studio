@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.13
+- Renk seçici açılırken kendi kendine birkaç kez büyümüyor (kare pencereyi, pencere kareyi büyütüyordu)
+- Renk seçicide köşeler seçilebiliyor: karenin çevresinde küçük bir pay var, halka tam köşeye oturuyor; paya tıklamak en yakın kenarı / köşeyi seçiyor
+
 ## 12.12
 - Cihazlar sayfasında gidip gelme düzeltildi: Ayarla penceresi LED sayısını test için değiştirince cihazlar yeniden taranıyor ve bütün liste silinip baştan kuruluyordu. Artık yalnızca değişen yazı (LED sayısı, renk sırası) yerinde güncelleniyor; liste gerçekten değişirse (gizle / göster) yeni liste görünmeden hazırlanıp bir anda değiştiriliyor
 

@@ -11,6 +11,9 @@
 3. `surumler/` klasöründeki eski tek dosya sürümlerini okuma (yalnızca arşiv).
 4. Testleri dosya dosya çalıştır: `python testler/testleri_calistir.py v15_fan` (bütün takım ~2 dk).
    Hangi testin neye baktığı `testler/testleri_calistir.py` içindeki `TESTS` listesinde yazılı.
+   Boyut / yerleşim / tıklama hatası sahte Tk'de (`stricttk`) GÖRÜNMEZ: `testler/gercek_*.py` gibi gerçek pencereli,
+   doğrudan o parçayı açan bir test yaz (örnek `gercek_renk_secici.py`), önce eski kodla kaldığını gör.
+   Elle denemeden önce program tepsiden **tamamen kapatılmalı** (tek kopya: açık kalan eski kod bellekte çalışır).
 5. Yeni dosya, taşınan fonksiyon ya da yeni bağımlılık olursa bu dosyayı ve dosyanın başındaki notu güncelle.
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
@@ -123,6 +126,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
-## Test durumu (2026-12-06, Linux bulut ortamında)
+## Test durumu (2026-12-07: Windows'ta 22 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
+- Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
 - `v14_layout` ve `v15_fan` eskiden ara sıra kalıyordu (motor sahneyi kurmadan kontrol ediliyordu); testler artık bekliyor.

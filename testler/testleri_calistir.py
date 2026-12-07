@@ -32,6 +32,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("watchdog_test", "OpenRGB bekçisi"),
     ("fan_test2", "fan kontrolü"),
     ("instance_old_test", "tek kopya devri"),
+    ("gercek_renk_secici", "GERÇEK pencere: renk seçici açılışta büyümez, köşeler seçilir (ekran yoksa atlanır)"),
 ]
 
 
@@ -44,9 +45,9 @@ def main():
         t0 = time.time()
         try:
             r = subprocess.run([sys.executable, "-I", os.path.join(HERE, name + ".py")], cwd=HERE,
-                               capture_output=True, text=True, timeout=600)
+                               capture_output=True, text=True, timeout=180)
         except subprocess.TimeoutExpired:
-            r = subprocess.CompletedProcess([], 1, "", "10 dakikada bitmedi (takıldı)")
+            r = subprocess.CompletedProcess([], 1, "", "3 dakikada bitmedi (takıldı)")
         last = (r.stdout.strip().splitlines() or ["(çıktı yok)"])[-1]
         good = r.returncode == 0
         ok += good

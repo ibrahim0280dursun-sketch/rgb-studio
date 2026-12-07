@@ -1,5 +1,18 @@
 """Gerçek tkinter'in çökme yaratan kurallarını taklit eden sıkı sahte Tk (ekransız test için)."""
 import json, os, itertools
+import multiprocessing as _mp
+if _mp.current_process().name != "MainProcess":
+    # Windows'ta fan süreci "spawn" ile açılır ve test dosyasını baştan çalıştırır (ikinci bir uygulama kurar,
+    # test takılır). Alt süreç burada hemen çıkar: testler gerçek fan donanımına da dokunmamış olur.
+    os._exit(0)
+import sys as _sys, traceback as _tb
+def _fail(*exc):
+    # Test hata verince uygulamanın iş parçacıkları süreci açık tutuyordu (çalıştırıcı 10 dk bekliyordu).
+    _tb.print_exception(*exc); _sys.stderr.flush(); _sys.stdout.flush(); os._exit(1)
+_sys.excepthook = _fail
+# Windows'ta pystray kurulu: testler gerçek tepsi simgesi açıyor, onun iş parçacığı test bitince süreci kapatmıyordu.
+# Kurulu değilmiş gibi davranılır (Linux'taki durum); tepsiyi deneyen test kendi sahtesini önceden koyar.
+_sys.modules.setdefault("pystray", None)
 _HERE = os.path.dirname(os.path.dirname(__file__))
 OPTS = json.load(open(os.path.join(_HERE, "tk_options.json")))
 REAL_METHODS = set(open(os.path.join(_HERE, "tk_methods.txt")).read().split())

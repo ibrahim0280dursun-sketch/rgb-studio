@@ -29,6 +29,7 @@ hm=types.ModuleType('HardwareMonitor'); hmh=types.ModuleType('HardwareMonitor.Ha
 sys.modules['HardwareMonitor']=hm; sys.modules['HardwareMonitor.Hardware']=hmh
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+r.is_admin=lambda: True                 # Windows'ta yönetici değilken de sahte donanımla dene (alt süreçte de geçerli)
 if __name__=="__main__":
     F=r.FAN
     F.cfg={"CPU Fan":{"mode":"Sıcaklığa göre","preset":"Sessiz"},"GPU Fan":{"mode":"Sıcaklığa göre","preset":"Dengeli"},
