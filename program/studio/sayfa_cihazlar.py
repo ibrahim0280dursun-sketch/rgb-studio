@@ -29,13 +29,36 @@ class CihazlarSayfasi:
         self._render_devices()
 
     def _render_devices(self):
-        for w in self.dev_inner.winfo_children():
+        """Cihaz listesini kurar. 12.12: yalnızca LED sayısı / renk sırası gibi yazılar değiştiyse (ör. Ayarla
+        penceresinde test için LED sayısı değişince cihazlar yeniden taranır) satırlar yerinde güncellenir; liste
+        gerçekten değiştiyse yeni liste görünmeden kurulup eskisiyle bir anda değiştirilir (ekranda gidip gelme olmaz)."""
+        hidden = set(self.s.get("hidden_zones") or [])
+        key = (tuple((z["zid"], z["title"], z["dev"], z["zone"], z["group"]) for z in self.zone_info or []),
+               tuple(sorted(hidden)), bool(getattr(self, "dev_hidden_open", False)), tuple(sorted(self.fans)))
+        rows = getattr(self, "_dev_info", {})
+        if key == getattr(self, "_dev_key", None) and rows and all(l.winfo_exists() for l in rows.values()):
+            for z in self.zone_info:
+                lbl = rows.get(z["zid"])
+                if lbl is not None:
+                    text = self._dev_info_text(z)
+                    if lbl.cget("text") != text:
+                        lbl.configure(text=text)
+            return
+        self._dev_key = key
+        self._dev_info = {}
+        old = list(self.dev_inner.winfo_children())
+        holder = tk.Frame(self.dev_inner, bg=BG)
+        holder.columnconfigure(0, weight=1)
+        self._fill_devices(holder, hidden)
+        holder.grid(row=0, column=0, sticky="nsew")
+        for w in old:
             w.destroy()
+
+    def _fill_devices(self, root, hidden):
         if not self.zone_info:
-            tk.Label(self.dev_inner, text="Cihaz yok. OpenRGB açılıyor olabilir; birkaç saniye bekle.",
+            tk.Label(root, text="Cihaz yok. OpenRGB açılıyor olabilir; birkaç saniye bekle.",
                      bg=BG, fg=MUTED, font=FONT).grid(row=0, column=0, sticky="w", pady=8)
             return
-        hidden = set(self.s.get("hidden_zones") or [])
         shown = [z for z in self.zone_info if z["zid"] not in hidden]
         hid = sorted([z for z in self.zone_info if z["zid"] in hidden],
                      key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
@@ -43,7 +66,7 @@ class CihazlarSayfasi:
         for group in sorted({z["group"] for z in shown}, key=tr_key):
             zones = sorted([z for z in shown if z["group"] == group],
                            key=lambda z: (tr_key(z["title"]), tr_key(z["zone"])))
-            card, ci = make_card(self.dev_inner, group)     # her grup bir panel: başlık şeridi + cihaz satırları
+            card, ci = make_card(root, group)     # her grup bir panel: başlık şeridi + cihaz satırları
             card.grid(row=r, column=0, sticky="ew", pady=(14 if r else 0, 0))
             ci.columnconfigure(0, weight=1)
             ids = [z["zid"] for z in zones]
@@ -56,16 +79,16 @@ class CihazlarSayfasi:
                 self._device_row(i, z, parent=ci)
         # gizlenen cihazlar: Fan sayfasındaki gibi açılır / kapanır panel
         open_ = getattr(self, "dev_hidden_open", False)
-        flat_button(self.dev_inner, f"{'▾' if open_ else '▸'}  GİZLİ CİHAZLAR ({len(hid)})",
+        flat_button(root, f"{'▾' if open_ else '▸'}  GİZLİ CİHAZLAR ({len(hid)})",
                     self._toggle_dev_hidden, bg=CARD2,
                     anchor="w").grid(row=r, column=0, sticky="ew", pady=(12, 0))
         r += 1
         if open_:
             if not hid:
-                tk.Label(self.dev_inner, text="Gizli cihaz yok.", bg=BG, fg=MUTED, font=FONT,
+                tk.Label(root, text="Gizli cihaz yok.", bg=BG, fg=MUTED, font=FONT,
                          anchor="w").grid(row=r, column=0, sticky="w", pady=(6, 0))
             for z in hid:
-                self._device_row(r, z, hidden=True)
+                self._device_row(r, z, hidden=True, parent=root)
                 r += 1
 
     def _toggle_dev_hidden(self):
@@ -106,6 +129,15 @@ class CihazlarSayfasi:
         # kare, iki satırın toplam yüksekliğinde: üstü başlığın üstüyle, altı alt yazının altıyla hizalı
         chk.set_size(tl.winfo_reqheight() + sub.winfo_reqheight())
         row.bind("<Configure>", lambda e, l=sub: l.configure(wraplength=max(150, e.width - 330)), add="+")
+        info = tk.Label(row, text=self._dev_info_text(z), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED,
+                        font=FONT, anchor="e")
+        info.grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
+        self._dev_info[zid] = info
+        flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, size="small").grid(row=0, column=4, rowspan=2)
+        flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=DANGER, size="small").grid(row=0, column=5, rowspan=2, padx=(6, 0))
+
+    def _dev_info_text(self, z):
+        zid = z["zid"]
         zc = self.zone_cfg.get(zid, {})
         nled = f"{z['n']} LED" if z["n"] else "LED yok"
         if zc.get("vleds") and zc["vleds"] != z["n"] and not (z["hi"] > z["lo"]):
@@ -116,10 +148,7 @@ class CihazlarSayfasi:
         b = zc.get("bright", 100)
         if b != 100:
             parts.append(f"Parlaklık %{b}")
-        tk.Label(row, text="  ·  ".join(parts), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED, font=FONT,
-                 anchor="e").grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
-        flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, size="small").grid(row=0, column=4, rowspan=2)
-        flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=DANGER, size="small").grid(row=0, column=5, rowspan=2, padx=(6, 0))
+        return "  ·  ".join(parts)
 
     def _toggle_zone(self, zid, on):
         with self.lock:
@@ -130,6 +159,7 @@ class CihazlarSayfasi:
         with self.lock:
             for zid in ids:
                 (self.sel.add if on else self.sel.discard)(zid)
+        self._dev_key = None                 # onay kutuları yeniden kurulsun
         self._render_devices()
         self.wake.set()
 

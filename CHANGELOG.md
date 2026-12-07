@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.12
+- Cihazlar sayfasında gidip gelme düzeltildi: Ayarla penceresi LED sayısını test için değiştirince cihazlar yeniden taranıyor ve bütün liste silinip baştan kuruluyordu. Artık yalnızca değişen yazı (LED sayısı, renk sırası) yerinde güncelleniyor; liste gerçekten değişirse (gizle / göster) yeni liste görünmeden hazırlanıp bir anda değiştiriliyor
+
 ## 12.11
 - Fare tuşları: yan / ek düğmeler artık Windows Raw Input ile de okunuyor (bazı farelerde, ör. SteelSeries, genel kancaya gelmiyordu). Farenin kendi (üreticiye özel) raporları da dinleniyor: DPI gibi tuşlar Windows'a böyle ulaşıyorsa "Cihaz tuşu" olarak atanabiliyor
 - Kısayol penceresinde "Gelen olaylar" kutusu: bastığın tuş Windows'a geliyor mu, nereden geliyor görünüyor. "Tanı kaydı" düğmesi bunları loglar klasörüne yazar

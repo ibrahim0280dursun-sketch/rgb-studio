@@ -59,7 +59,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sahne.py` | 380 | Önizleme/Yerleşim tuvali | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların %100 değeri), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `fit_dots` (çizimde noktaları kutuya sığdırır), `SceneView` (Ctrl+A, alan seçimi `_band_*`) |
 | `sayfa_onizleme.py` | 660 | Önizleme sayfası, modlar | `OnizlemeSayfasi`: sağ panel sekmeleri `_pv_tab`, `_mode_cls`, `_fill_mode_list`, `_apply_mode`, `_next_mode`, `_mode_editor`, kendi modların, `_mode_own` |
 | `sayfa_ayarlar.py` | 335 | Ayarlar sayfası | `AyarlarSayfasi`: palet, kaydırıcılar, tepkiler, kilit tuşları, kısayol tuşları (`_render_hotkeys`, `_hotkey_dialog(index)` ekle / düzenle, `_add_hotkey(keys, action, index)`, `_save_key_diag` → loglar/tus_tani_*.txt), akış/yön, `_toggle_power` |
-| `sayfa_cihazlar.py` | 479 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices`, `_on_devices`, `_zone_dialog`, `_zone_live` |
+| `sayfa_cihazlar.py` | 479 | Cihazlar sayfası | `CihazlarSayfasi`: `_render_devices` (anahtar aynıysa yalnızca `_dev_info` yazıları güncellenir, yoksa `_fill_devices` yeni çerçeveye kurar), `_dev_info_text`, `_on_devices`, `_zone_dialog`, `_zone_live` |
 | `sayfa_yerlesim.py` | 602 | Yerleşim sayfası | `YerlesimSayfasi`: gruplar, `_led_editor`, şemalar, `_layout_select`, `_move_boxes`, `_layout_tool`, `_move_center` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
