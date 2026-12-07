@@ -154,7 +154,7 @@ win=app._show_release_notes("12.1","## 12.1\n- bir\n- iki","https://example.inva
 b=[x for x in find(win, lambda c: c._cls=="Button") if x.kw.get("text")=="Sonra"][0]; b.kw["command"]()
 app._set_tray_item("bright", True); assert "bright" in app.s["tray_items"]
 app._set_tray_item("power", False); assert "power" not in app.s["tray_items"]
-assert [k for k,_ in app.PAGES]==["preview","layout","settings","devices","fan","server","system"]
+assert [k for k,_ in app.PAGES]==["preview","layout","settings","devices","audio","fan","server","system"]
 ok.append("sürüm notları, tepsi menüsü, menü sırası")
 # --- 12.2) sağ tuş menüsü, tema paylaşma, düğme çerçevesi
 def item(items, label):

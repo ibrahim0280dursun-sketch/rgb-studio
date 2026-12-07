@@ -174,6 +174,7 @@ class AudioAnalyzer:
         self.beats = 0
         self.bad = set()
         self.backend = ""
+        self.rebind = False
         self.wake = None          # motorun uyandırma olayı (threading.Event)
         # bas ve tiz vuruşları, her hassasiyet eşiği için ayrı sayılır (modlar kendi eşiğini seçer)
         self.ev = {b: {"count": [0] * len(THR_STEPS), "time": [-10.0] * len(THR_STEPS)} for b in ("bass", "treble")}
@@ -253,6 +254,7 @@ class AudioAnalyzer:
             cap = None
             try:
                 cap = open_capture(self.bad)
+                self.rebind = False                     # ses_cikis.py: varsayılan cihaz değişti, yeniden aç
                 self.backend = cap.name
                 band_idx, masks, smask, tmask = analyser(cap.rate)
                 self.error = None
@@ -262,7 +264,7 @@ class AudioAnalyzer:
                 ehist = deque(maxlen=90)                # ~1 sn bas enerjisi geçmişi
                 onset = {b: {"hist": deque(maxlen=90), "prev": 0.0, "last": 0.0} for b in ("bass", "treble")}
                 prev_e, last_beat = 0.0, 0.0
-                while self.active:
+                while self.active and not self.rebind:
                     data = cap.read(BLOCK)
                     if data.ndim > 1:
                         data = data.mean(axis=1)

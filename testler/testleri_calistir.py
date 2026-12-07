@@ -32,6 +32,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("watchdog_test", "OpenRGB bekçisi"),
     ("fan_test2", "fan kontrolü"),
     ("instance_old_test", "tek kopya devri"),
+    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı"),
     ("gercek_renk_secici", "GERÇEK pencere: renk seçici açılışta büyümez, köşeler seçilir (ekran yoksa atlanır)"),
 ]
 
