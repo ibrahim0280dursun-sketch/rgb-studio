@@ -27,7 +27,7 @@ DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETA
 PACKAGES = {   # import adı -> pip paketi
     "openrgb": "openrgb-python", "psutil": "psutil", "numpy": "numpy", "soundcard": "soundcard",
     "pyaudiowpatch": "PyAudioWPatch", "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
-    "pystray": "pystray", "PIL": "pillow",
+    "pystray": "pystray", "PIL": "pillow", "webview": "pywebview",
 }
 
 

@@ -45,6 +45,7 @@ PACKAGES = [  # (pip paketi, ne işe yarar)
     ("pynput", "klavye / fare tepkileri"),
     ("pystray", "saatin yanındaki tepsi simgesi"),
     ("pillow", "tepsi simgesi ve ikonlar"),
+    ("pywebview", "yeni arayüz penceresi"),
 ]
 BASE = sys.base_prefix
 RECORD = os.path.join(APP_DIR, "kurulum_kaydi.json")   # kaldirma.py neyi kurduğumuzu buradan bilir
