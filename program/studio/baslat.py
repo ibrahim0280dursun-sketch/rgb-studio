@@ -1,6 +1,7 @@
-"""Programın başlatılması: main (yönetici yetkisi, tek kopya, Tk), eski kopyaları kapatma.
+"""Programın başlatılması: main (yönetici yetkisi, tek kopya, sonra Tk ya da yeni arayüz: use_new_ui),
+eski kopyaları kapatma.
 
-Bağlı olduğu modüller: fan, ikon, kayit, sistem, uygulama
+Bağlı olduğu modüller: ayarlar, fan, ikon, kayit, pencere, sistem, uygulama
 """
 
 import os
@@ -13,11 +14,32 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
+from .ayarlar import load_settings
 from .fan import is_admin
-from .kayit import APP_HOLDER, enable_crash_diagnostics
-from .sistem import claim_single_instance, restart_as_admin
+from .kayit import APP_HOLDER, enable_crash_diagnostics, write_log
+from .sistem import claim_single_instance, missing_packages, relaunch, restart_as_admin
 from .ikon import set_app_id
 from .uygulama import App
+from . import pencere
+
+
+def use_new_ui(s):
+    """Yeni (HTML) arayüz: ayar açık ve pywebview kuruluysa (güncelleme zip'i paket kurmaz; yoksa eski arayüz)."""
+    return bool(s.get("new_ui")) and "pywebview" not in missing_packages()
+
+
+def _run_new_ui(holder):
+    """Yeni arayüzü açar. Açılamazsa program açılmaz kalmasın: kaydeder, ayarı kapatır, eski arayüzle yeniden açar."""
+    app = holder["app"] = App.headless()
+    try:
+        app._start_background()
+        pencere.run(app)
+    except Exception:
+        import traceback
+        write_log(traceback.format_exc(), "yeni arayüz")
+        app.s["new_ui"] = False
+        app._quit()                    # ayarı yazar, motoru / fanı / tepsiyi durdurur
+        relaunch(["--restarted"])
 
 
 def kill_other_instances():
@@ -86,6 +108,8 @@ def main():
         return
     set_app_id()
     enable_crash_diagnostics(lambda: getattr(holder.get("app"), "ui_beat", None))
+    if use_new_ui(load_settings()):
+        return _run_new_ui(holder)
     root = tk.Tk()
     holder["app"] = App(root)
     root.mainloop()

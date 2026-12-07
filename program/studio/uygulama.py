@@ -54,7 +54,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
 
     def __init__(self, root):
         self.root = root
-        self.s = load_settings()
+        self._init_state()
         root.title("RGB Studio")
         root.configure(bg=BG)
         root.geometry("1400x900")
@@ -64,9 +64,34 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         except Exception:
             pass
         apply_window_icon(root, self.s.get("icon", ""))
-        self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
         apply_theme(self._theme_colors(self.s.get("theme", "Mor")))
         root.configure(bg=BG)
+
+        root.report_callback_exception = self._on_ui_error
+        self._build_ui()
+        root.after(60, self._tick)
+        root.protocol("WM_DELETE_WINDOW", self._on_window_close)
+        # Windows kapanırken / yeniden başlarken (WM_QUERYENDSESSION) ayarları hemen yaz
+        root.protocol("WM_SAVE_YOURSELF", lambda: self._save_now())
+        self._start_background()
+        if "--tray" in sys.argv and self.tray is not None:
+            root.withdraw()
+        root.after(1500, self._check_deps)
+
+    @classmethod
+    def headless(cls):
+        """Tk penceresi olmadan App: yeni (HTML) arayüz bunu kullanır (pencere.py). Arka plan iş parçacıklarını
+        başlatmaz; çağıran _start_background() der."""
+        self = cls.__new__(cls)
+        self.root = None
+        self._init_state()
+        return self
+
+    def _init_state(self):
+        """Ayarları okur, motorla paylaşılan alanları kurar. Tk'ye dokunmaz."""
+        self.s = load_settings()
+        self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
+        self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
 
         self.lock = threading.Lock()
         self.cmds = queue.Queue()
@@ -158,16 +183,10 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.fan_rows = {}
         self._sync_palette(save=False)
 
-        root.report_callback_exception = self._on_ui_error
-        self._build_ui()
+    def _start_background(self):
+        """Motor, tepsi, OpenRGB bekçisi, çakışma izleyici, ses çıkışı, güncelleme denetimi (iki arayüzde ortak)."""
         threading.Thread(target=self._engine, daemon=True).start()
-        root.after(60, self._tick)
-        root.protocol("WM_DELETE_WINDOW", self._on_window_close)
-        # Windows kapanırken / yeniden başlarken (WM_QUERYENDSESSION) ayarları hemen yaz
-        root.protocol("WM_SAVE_YOURSELF", lambda: self._save_now())
         self._start_tray()
-        if "--tray" in sys.argv and self.tray is not None:
-            root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
@@ -182,7 +201,6 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
             self.s["seen_version"] = APP_VERSION
             threading.Thread(target=guncelleme.whats_new, args=(lambda *n: self.uiq.put(("whats_new", n)),),
                              daemon=True).start()
-        root.after(1500, self._check_deps)
 
     def _on_ui_error(self, exc, val, tb):
         """Arayüzdeki bir hata programı asla kapatmaz: kaydedilir, durum satırında gösterilir.
@@ -745,7 +763,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
                 self.tray.stop()
             except Exception:
                 pass
-        self.root.after(150, self.root.destroy)
+        if self.root is not None:
+            self.root.after(150, self.root.destroy)
 
     def _collect_settings(self):
         """Bellekteki bütün ayarları self.s'e yazar."""
@@ -774,6 +793,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
     def _schedule_save(self, delay=2000):
         """Bir değişiklikten sonra kaydı erteler: art arda tıklamalarda (kaydırıcı sürükleme gibi) yalnızca
         sonuncusundan 2 sn sonra bir kez yazılır."""
+        if self.root is None:                 # yeni arayüz: Tk zamanlayıcısı yok, hemen yaz (içerik aynıysa yazılmaz)
+            return self._autosave()
         if getattr(self, "_save_job", None):
             try:
                 self.root.after_cancel(self._save_job)

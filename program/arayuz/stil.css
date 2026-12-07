@@ -1,0 +1,110 @@
+/* RGB Studio arayüzünün görünümü.
+   Bir şeyi değiştirmek için: aşağıdaki değeri değiştir, kaydet, programı tepsiden kapatıp yeniden aç. */
+
+:root {
+  /* ---- Tema renkleri: bunları program doldurur (Sistem > Tema). Burada yazanlar yalnızca yedek değerdir. ---- */
+  --zemin: #0d0817;      /* pencerenin arka planı */
+  --kart: #170f26;       /* kartlar */
+  --yuzey: #21163a;      /* kart içindeki satırlar, ikincil düğmeler */
+  --cizgi: #33245a;      /* ince çizgiler */
+  --vurgu: #8b5cf6;      /* ana düğme, seçili öğe */
+  --yazi: #f1ebff;       /* yazı */
+  --tehlike: #d7434f;    /* sil / gizle / kapat */
+  --onay: #2fa36b;       /* kaydet / onayla, "şu an kullanılan" */
+
+  /* ---- Bunlar senin: istediğin gibi değiştir ---- */
+  --kose: 18px;                          /* kartların köşe yuvarlaklığı (0 = keskin) */
+  --kose-kucuk: 12px;                    /* düğme ve satırların köşesi */
+  --bulaniklik: 14px;                    /* cam bulanıklığı (0px = kapalı; zayıf ekran kartında kapat) */
+  --bosluk: 14px;                        /* kartlar ve kenarlar arasındaki boşluk */
+  --cam: rgba(255, 255, 255, .06);       /* cam panellerin rengi (son sayı saydamlık) */
+  --cam-cizgi: rgba(255, 255, 255, .12); /* cam panellerin kenar çizgisi */
+  --parilti: .45;                        /* vurgu renginin parıltısı (0 = kapalı) */
+  --gecis: 140ms;                        /* üzerine gelme / tıklama animasyonu (0ms = kapalı) */
+  --yazi-tipi: "Segoe UI", sans-serif;
+  --yazi-boyu: 14px;
+  --menu-genislik: 210px;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: var(--yazi-boyu)/1.4 var(--yazi-tipi);
+  color: var(--yazi);
+  background:
+    radial-gradient(900px 500px at 15% -10%, color-mix(in srgb, var(--vurgu) 38%, transparent) 0, transparent 60%),
+    radial-gradient(800px 500px at 100% 110%, color-mix(in srgb, var(--vurgu) 16%, #0f3a66) 0, transparent 55%),
+    var(--zemin);
+  background-attachment: fixed;
+  display: grid;
+  grid-template-columns: var(--menu-genislik) 1fr;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* ---- Sol menü ---- */
+#menu { padding: var(--bosluk); display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.logo { font-weight: 700; font-size: 1.25em; padding: 6px 10px 16px; }
+#menu-liste { display: flex; flex-direction: column; gap: 4px; }
+.menu-oge {
+  all: unset; cursor: pointer; padding: 10px 12px; border-radius: var(--kose-kucuk); opacity: .72;
+  transition: background var(--gecis), opacity var(--gecis);
+}
+.menu-oge:hover { background: var(--cam); opacity: 1; }
+.menu-oge.secili {
+  background: color-mix(in srgb, var(--vurgu) 28%, transparent); opacity: 1;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vurgu) 55%, transparent);
+}
+.menu-oge:focus-visible, .dugme:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.durum { margin-top: auto; padding: 8px 10px; font-size: .85em; opacity: .75; overflow-wrap: anywhere; }
+.durum.ok { color: var(--onay); opacity: 1; }
+.durum.bad { color: var(--tehlike); opacity: 1; }
+.durum.warn { color: #e0b252; opacity: 1; }
+.surum { padding: 0 10px 8px; font-size: .8em; opacity: .45; }
+
+/* ---- Sayfa alanı ---- */
+#sayfa { padding: var(--bosluk) var(--bosluk) var(--bosluk) 0; overflow-y: auto; min-height: 0; height: 100vh; }
+#sayfa::-webkit-scrollbar { width: 10px; }
+#sayfa::-webkit-scrollbar-thumb { background: var(--cam-cizgi); border-radius: 5px; }
+
+.kart {
+  background: var(--cam); border: 1px solid var(--cam-cizgi); border-radius: var(--kose);
+  backdrop-filter: blur(var(--bulaniklik)); padding: 18px 20px; margin-bottom: var(--bosluk);
+}
+.kart > h2 {
+  margin: 0 0 12px; font-size: .8em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; opacity: .65;
+}
+.aciklama { opacity: .65; margin: 8px 0 0; max-width: 90ch; }
+.bos { opacity: .6; }
+
+/* ---- Düğmeler ---- */
+.dugme {
+  all: unset; cursor: pointer; padding: 8px 14px; border-radius: var(--kose-kucuk); font-weight: 600;
+  background: var(--cam); border: 1px solid var(--cam-cizgi); text-align: center;
+  transition: filter var(--gecis), transform var(--gecis);
+}
+.dugme:hover { filter: brightness(1.25); }
+.dugme:active { transform: scale(.97); filter: brightness(.9); }
+.dugme.kucuk { padding: 5px 10px; font-size: .9em; }
+.dugme.ana {
+  background: linear-gradient(135deg, var(--vurgu), color-mix(in srgb, var(--vurgu) 70%, #38bdf8));
+  border-color: transparent;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--vurgu) calc(var(--parilti) * 100%), transparent);
+}
+.dugme.ana.kapali { background: var(--cam); border-color: var(--cam-cizgi); box-shadow: none; opacity: .8; }
+.dugme.tehlike { background: color-mix(in srgb, var(--tehlike) 55%, transparent); border-color: transparent; }
+
+/* ---- Onay kutusu ---- */
+.onay { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.onay input { width: 18px; height: 18px; accent-color: var(--vurgu); cursor: pointer; }
+
+/* ---- Liste satırları (Ses sayfası) ---- */
+.satir {
+  display: flex; align-items: center; gap: 8px; padding: 9px 14px; margin: 6px 0;
+  border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 55%, transparent);
+}
+.satir .sira { width: 2.2em; opacity: .55; font-weight: 600; }
+.satir .ad { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.satir .ad.soluk, .satir .hal.soluk { opacity: .5; }
+.satir .hal { margin-right: 8px; }
+.satir .hal.kullanilan { color: var(--onay); }

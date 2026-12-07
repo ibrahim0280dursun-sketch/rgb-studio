@@ -42,7 +42,7 @@ jobs:
         run: |
           D="out/RGB Studio"
           mkdir -p "$D"
-          cp -r program/studio program/rgb_studio.py program/kurulum.py program/Kurulum.bat \
+          cp -r program/studio program/arayuz program/rgb_studio.py program/kurulum.py program/Kurulum.bat \
                 "program/KURULUM REHBERİ.txt" program/rgb_studio.ico program/rgb_studio_exe.ico \
                 program/Kaldir.bat program/kaldirma.py "$D/"
           find out -name __pycache__ -prune -exec rm -rf {} +

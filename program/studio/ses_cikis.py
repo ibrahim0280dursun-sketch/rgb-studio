@@ -230,3 +230,51 @@ class OutputSwitch:
 
 
 OUTPUTS = OutputSwitch()
+
+
+# ---- arayüz için (Tk'siz): eski (sayfa_ses) ve yeni (kopru) arayüz aynı işlevleri kullanır ----
+def audio_rows(s, view):
+    """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıranın sonuna,
+    adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.
+    Dönüş: {"shown": [{"id", "name", "state", "active"}], "hidden": [{"id", "name"}]};
+    state: "current" (şu an kullanılan) / "missing" (bağlı değil) / "off" (kulaklık kapalı) / "ready"."""
+    if view is None:
+        return None
+    active = view["active"]
+    names = dict(s.get("audio_names") or {})
+    names.update(active)
+    order = list(s.get("audio_order") or [])
+    order += [i for i in active if i not in order]
+    hidden = list(s.get("audio_hidden") or [])
+    s["audio_names"], s["audio_order"] = names, order
+
+    def state(dev):
+        if dev == view["cur"]:
+            return "current"
+        if dev not in active:
+            return "missing"
+        return "off" if dev == view["head"] and not view["head_on"] else "ready"
+    return {"shown": [{"id": d, "name": names.get(d, d), "state": state(d), "active": d in active}
+                      for d in order if d not in hidden],
+            "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names]}
+
+
+def audio_move(s, dev, step):
+    """Cihazı görünen listede bir yukarı (-1) / aşağı (+1) taşır. Taşındıysa True."""
+    order = list(s.get("audio_order") or [])
+    hidden = s.get("audio_hidden") or []
+    shown = [i for i in order if i not in hidden]
+    k = shown.index(dev) + step
+    if not 0 <= k < len(shown):
+        return False
+    a, b = order.index(dev), order.index(shown[k])
+    order[a], order[b] = order[b], order[a]
+    s["audio_order"] = order
+    OUTPUTS.refresh()
+    return True
+
+
+def audio_hide(s, dev, hide):
+    hidden = [i for i in (s.get("audio_hidden") or []) if i != dev]
+    s["audio_hidden"] = hidden + [dev] if hide else hidden
+    OUTPUTS.refresh()
