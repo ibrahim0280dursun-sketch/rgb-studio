@@ -18,18 +18,29 @@ UI_DIR = os.path.join(APP_DIR, "arayuz")
 LOAD_TIMEOUT = 60         # sayfa bu kadar saniyede Python'a ulaşmazsa açılamadı sayılır
 
 
+def _js(ad, veri=None):
+    return "olay(%s, %s)" % (json.dumps(ad), json.dumps(veri, ensure_ascii=False))
+
+
 def olay_js(kind, data):
-    """uiq olayını sayfadaki olay(ad, veri) çağrısına çevirir; sayfayı ilgilendirmeyen olay için None."""
-    def durum(metin, tur):
-        return 'olay("durum", %s)' % json.dumps({"metin": str(metin), "durum": tur}, ensure_ascii=False)
+    """uiq olayını sayfadaki olay(ad, veri) çağrısına çevirir; sayfayı ilgilendirmeyen olay için None.
+    Uygulamada iş de gerektiren olaylar (cihazlar, güncelleme...) run() içindeki olay() ile işlenir."""
     if kind == "audio":
-        return 'olay("ses", null)'
+        return _js("ses")
     if kind == "status":
-        return durum(*data)
+        return _js("durum", {"metin": str(data[0]), "durum": data[1]})
     if kind == "error":
-        return durum(data, "bad")
-    if kind == "update_found":        # güncelleme penceresi Sistem sayfasıyla gelecek (2. aşama)
-        return durum("Yeni sürüm var; kurmak için eski arayüze dön", "warn")
+        return _js("hata", str(data))
+    if kind == "update_failed":
+        return _js("durum", {"metin": "Güncelleme yapılamadı: " + str(data), "durum": "warn"})
+    if kind == "colors":
+        return _js("yenile")
+    if kind == "deps_done":
+        return _js("paketler", {"tamam": bool(data[0]), "cikti": str(data[1])})
+    if kind == "whats_new":
+        return _js("surum_notu", {"surum": data[0], "notlar": data[1], "yeni": False})
+    if kind == "openrgb_locate?":
+        return _js("konum_sor")
     return None
 
 
@@ -37,16 +48,18 @@ def run(app):
     """Pencereyi açar; kapanana kadar döner. Ana iş parçacığından çağrılır."""
     import webview            # burada: paket yokken modül yine yüklenebilsin (baslat eski arayüze döner)
     api = Kopru(app)
-    win = webview.create_window("RGB Studio", url=os.path.join(UI_DIR, "index.html"), js_api=api, width=1400,
+    api._win = win = webview.create_window("RGB Studio", url=os.path.join(UI_DIR, "index.html"), js_api=api, width=1400,
                                 height=900, min_size=(980, 660), background_color="#0b0714",
                                 hidden="--tray" in sys.argv and app.tray is not None)
     closing = []
+    gorunur = [not ("--tray" in sys.argv and app.tray is not None)]     # gizliyken canlı kare gönderilmez
 
     def on_closing():
         if closing:
             return True
         if app.tray is not None and app.s.get("keep_in_tray", True):
             win.hide()
+            gorunur[0] = False
             if not app.s.get("tray_told"):
                 app.s["tray_told"] = True
                 try:
@@ -69,16 +82,40 @@ def run(app):
             app._quit()
             win.destroy()
             return
-        if action == "power":
-            api.guc(not app.power)
-            win.evaluate_js("window.olay&&olay('guc', %s)" % json.dumps(app.power))
         if action == "show" or action.startswith("page:"):
             win.show()
             win.restore()
-        # shortcut: "sonraki mod", favori mod ve parlaklık tepsi seçenekleri mod mantığı Tk'den ayrılınca gelir (3. aşama)
+            gorunur[0] = True
+            return
+        app._tray_action(action)          # ışık, sonraki mod, favori mod, parlaklık, OpenRGB'yi yeniden başlat
+        win.evaluate_js("window.olay&&" + _js("guc", bool(app.power)) + ";window.olay&&" + _js("yenile"))
+
+    def olay(kind, data):
+        """Uygulamada da iş gerektiren olaylar; sayfaya gidecek JS'i döndürür (yoksa None)."""
+        if kind == "devices":
+            app._on_devices(data)
+            return _js("cihazlar")
+        if kind == "next_mode":
+            app._next_mode()
+            return _js("yenile")
+        if kind == "updated":             # yeni sürüm kuruldu: onu başlat, bu kopyayı kapat
+            app._set_status(f"Yeni sürüm {data} kuruldu, yeniden başlatılıyor…", "ok")
+            relaunch(["--restarted"])
+            app.uiq.put(("tray", "quit"))
+            return None
+        if kind == "update_found" or (kind == "update_check" and isinstance(data, tuple)):
+            ver, url, notes = data
+            api._guncelleme = (ver, url)
+            return _js("surum_notu", {"surum": ver, "notlar": notes, "yeni": True})
+        if kind == "update_check":
+            from .ayarlar import APP_VERSION
+            return _js("guncelleme", data if isinstance(data, str)
+                       else f"En güncel sürümü kullanıyorsun ({APP_VERSION}) ✓")
+        return olay_js(kind, data)
 
     failed = []
     t0 = time.time()
+    son_kare = [0.0]
 
     def loop():
         while app.running:
@@ -88,15 +125,25 @@ def run(app):
                 closing.append(1)
                 win.destroy()
                 return
+            if api._sahne_acik and gorunur[0]:               # Işıklar açık: canlı kare en çok saniyede 60 kez; ara kareleri sayfa üretir
+                now = time.perf_counter()
+                if now - son_kare[0] >= 1 / 60:
+                    son_kare[0] = now
+                    try:
+                        kare = api._kare()
+                        if kare:
+                            win.evaluate_js("window.kare&&kare(%s)" % json.dumps(kare))
+                    except Exception:
+                        pass
             try:
-                kind, data = app.uiq.get(timeout=0.025)
+                kind, data = app.uiq.get(timeout=0.004 if api._sahne_acik and gorunur[0] else 0.025)
             except queue.Empty:
                 continue
             try:
                 if kind == "tray":
                     tray(data)
                 else:
-                    js = olay_js(kind, data)
+                    js = olay(kind, data)
                     if js:
                         win.evaluate_js("window.olay&&" + js)
             except Exception:

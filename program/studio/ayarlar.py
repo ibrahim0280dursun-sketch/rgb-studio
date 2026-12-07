@@ -40,7 +40,7 @@ DEFAULTS = {
     "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
-    "new_ui": False,       # yeni (HTML) arayüz: Sistem > Yeni arayüzü dene
+    "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
     "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0},   # kaydırıcıların %100 değeri
@@ -71,8 +71,8 @@ DEFAULTS = {
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
     "sidebar_collapsed": False,
-    "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (v13 hazırlığı)
-    "license_key": "",         # v13: destekçi anahtarı (varsa reklam yok)
+    "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (Project Ads hazırlığı)
+    "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
@@ -247,4 +247,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "12.20"
+APP_VERSION = "13.0"

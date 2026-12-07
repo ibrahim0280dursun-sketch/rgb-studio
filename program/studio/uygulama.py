@@ -78,13 +78,16 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
             root.withdraw()
         root.after(1500, self._check_deps)
 
+    tksiz = False             # True: yeni (HTML) arayüz, Tk penceresi yok (TksizApp)
+
     @classmethod
     def headless(cls):
         """Tk penceresi olmadan App: yeni (HTML) arayüz bunu kullanır (pencere.py). Arka plan iş parçacıklarını
         başlatmaz; çağıran _start_background() der."""
-        self = cls.__new__(cls)
-        self.root = None
+        self = TksizApp.__new__(TksizApp)
+        self.root = _Kok()
         self._init_state()
+        self._tksiz_kur()
         return self
 
     def _init_state(self):
@@ -763,8 +766,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
                 self.tray.stop()
             except Exception:
                 pass
-        if self.root is not None:
-            self.root.after(150, self.root.destroy)
+        self.root.after(150, self.root.destroy)
 
     def _collect_settings(self):
         """Bellekteki bütün ayarları self.s'e yazar."""
@@ -793,7 +795,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
     def _schedule_save(self, delay=2000):
         """Bir değişiklikten sonra kaydı erteler: art arda tıklamalarda (kaydırıcı sürükleme gibi) yalnızca
         sonuncusundan 2 sn sonra bir kez yazılır."""
-        if self.root is None:                 # yeni arayüz: Tk zamanlayıcısı yok, hemen yaz (içerik aynıysa yazılmaz)
+        if self.tksiz:                        # yeni arayüz: Tk zamanlayıcısı yok, hemen yaz (içerik aynıysa yazılmaz)
             return self._autosave()
         if getattr(self, "_save_job", None):
             try:
@@ -817,3 +819,104 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
                 self._saved_json = cur
         except Exception as e:
             write_log(f"otomatik kayıt yapılamadı: {e}", "ayarlar")
+
+
+# ----------------------------------------------------------------------------
+# Yeni (HTML) arayüz için Tk'siz App. Sayfa sınıflarındaki mantık (mod uygulama, gruplar, şemalar, yerleşim...)
+# aynen kullanılır; yalnızca Tk parçalarını çizen yöntemler boştur ve parçaların yerinde her çağrıyı yutan
+# _Yok durur. Çizimi sayfa (arayuz/sayfalar/*.js) kendi yapar: durumu Kopru üzerinden okur.
+# ----------------------------------------------------------------------------
+class _Yok:
+    """Olmayan Tk parçası: her özelliği, çağrıyı ve dizini yutar; boş ve yanlış (False) sayılır."""
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return self
+
+    def __call__(self, *a, **k):
+        return self
+
+    __getitem__ = __getattr__
+
+    def __bool__(self):
+        return False
+
+    def __iter__(self):
+        return iter(())
+
+
+class _Etiket(_Yok):
+    """Yazısı sayfaya gösterilecek etiket: son yazıyı saklar (ör. kilit tuşu bilgisi)."""
+    text = ""
+
+    def configure(self, **kw):
+        self.text = kw.get("text", self.text)
+
+    config = configure
+
+    def winfo_exists(self):
+        return True
+
+
+class _Deger:
+    """tk.IntVar / BooleanVar yerine."""
+    def __init__(self, value=0):
+        self._v = value
+
+    def get(self):
+        return self._v
+
+    def set(self, v):
+        self._v = v
+
+
+class _Kok(_Yok):
+    """Tk kök penceresi yerine: after() bir zamanlayıcı iş parçacığıyla çalışır."""
+    def after(self, ms, fn=None, *args):
+        t = threading.Timer(max(0, ms) / 1000, fn, args)
+        t.daemon = True
+        t.start()
+        return t
+
+    def after_cancel(self, job):
+        job.cancel()
+
+
+def _bos(self, *a, **k):
+    return None
+
+
+class TksizApp(App):
+    tksiz = True
+    # yalnızca Tk parçalarını çizen / boyayan yöntemler
+    for _ad in ("_fill_mode_list", "_update_mode_ui", "_pv_refresh", "_pv_tab", "_lay_tab", "_paint_flow",
+                "_paint_reactions", "_render_groups", "_render_presets", "_render_palette", "_render_react_colors",
+                "_render_hotkeys", "_render_devices", "_render_system", "_rebuild_ui", "_show_page", "_render_audio",
+                "_update_fan_page", "_update_server_page", "_render_conflicts", "_slider_info", "_tick",
+                "_check_deps", "_show_release_notes"):
+        locals()[_ad] = _bos
+    del _ad
+
+    def _tksiz_kur(self):
+        from .sahne import pct_from_speed
+        self.speed_var = _Deger(pct_from_speed(self.params.speed))
+        self.bright_var = _Deger(int(self.bright_pct))
+        self.intensity_var = _Deger(int(round(self.intensity * 100)))
+        for ad in ("speed_lbl", "bright_lbl", "intensity_lbl", "preview_view", "layout_view", "listbox", "status"):
+            setattr(self, ad, _Yok())
+        self.lock_info = _Etiket()
+        self.sel_index = self._sel_index = None
+        self.list_map = []
+        self.lay_tab = self.pv_tab = None
+        self._status_now = ("Bağlanıyor…", "wait")
+        if self.split_groups:             # tek sayfa: gruplar ve şemalar her zaman ortak
+            self._set_split_groups(False)
+
+    def _set_status(self, text, state):
+        self._status_now = (text, state)
+        self.uiq.put(("status", (text, state)))
+
+    def _toggle_power(self):
+        with self.lock:
+            self.power = not self.power
+        self.wake.set()

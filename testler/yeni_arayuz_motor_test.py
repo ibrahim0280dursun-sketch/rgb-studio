@@ -78,7 +78,30 @@ with app.lock: app.sel=set(z["zid"] for z in devs[-1])
 app.wake.set(); time.sleep(2.5)
 print("motor:", app.engine_fps, "cihazlar:", app.dev_fps)
 assert app.engine_fps >= 120 and max(app.dev_fps.values()) >= 100, (app.engine_fps, app.dev_fps)
-k=r.Kopru(app); assert k.guc(False) is False; time.sleep(0.5)
+# Kopru: bütün sayfaların durumu JSON'a çevrilir; Işıklar sayfasının işleri (seçim, grup, mod, taşıma, şema) çalışır
+import json
+k=r.Kopru(app)
+for ad in ("durum","isiklar","cihazlar","sunucu","sistem","sahne"): json.dumps(getattr(k,ad)())
+g=k.sahne(); ids=[b["id"] for b in g["kutular"]]
+assert len(ids)>=5 and all(len(b["pos"])>=1 and len(b["kutu"])==4 for b in g["kutular"]), g
+for b in g["kutular"]:               # noktalar kutunun dışına / başlığa taşmaz (13.0: fan halkasının üstü taşıyordu)
+    x,y,w,h=b["kutu"]; assert all(x-.2<=px-b["r"] and px+b["r"]<=x+w+.2 and y-.2<=py-b["r"] and py+b["r"]<=y+h+.2 for px,py in b["pos"]), b
+v=k.sec(ids[:2]); assert set(v["secili"])==set(ids[:2]), v["secili"]
+k.gruptan_cikar()                # grupsuz seçimde hata vermez (12.20'de lay_tab yüzünden çöküyordu)
+v=k.grupla(); assert len(v["gruplar"])==1 and set(v["gruplar"][0]["uyeler"])==set(ids[:2]), v["gruplar"]
+gid=v["gruplar"][0]["id"]; assert k.grup_ad(gid,"Masa")["gruplar"][0]["ad"]=="Masa"
+mod=v["bolumler"][-1]["modlar"][0]["k"]; v=k.mod_uygula(mod); assert v["hedef"]==mod, (mod, v["hedef"])
+x0,y0=g["kutular"][0]["kutu"][:2]; k.tasi(ids[:1], 10, 5)
+b=[b for b in k.sahne()["kutular"] if b["id"]==ids[0]][0]["kutu"]; assert (round(b[0]-x0), round(b[1]-y0))==(10,5), (b, x0, y0)
+v=k.sema_kaydet("Deneme"); assert [s["ad"] for s in v["semalar"]]==["Deneme"]
+assert k.grup_dagit(gid)["gruplar"]==[]
+assert len(k.sema_yukle("Deneme")["gruplar"])==1 and k.sema_sil("Deneme")["semalar"]==[]
+k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
+assert k.akis("Birleşik")["akis"]=="Birleşik" and k.yon(r.DIRECTIONS[0])["yon"]==r.DIRECTIONS[0]
+k.sahne_ac(True); time.sleep(0.3); kare=k._kare(); json.dumps(kare)
+assert set(kare["k"])>=set(ids[:1]) and all(len(h)%6==0 for h in kare["k"].values()), kare
+lb=k.led_bilgi(ids[0]); json.dumps(lb); assert len(lb["frac"])==len(lb["adlar"]); k.led_bitir(lb["id"], False)
+assert k.guc(False) is False; time.sleep(0.5)
 app._quit(); time.sleep(0.3)
 assert not hatalar, hatalar
 print("YENİ ARAYÜZ MOTOR TESTİ OK"); sys.stdout.flush()

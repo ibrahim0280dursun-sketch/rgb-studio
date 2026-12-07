@@ -24,7 +24,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
-- `program/arayuz/` – yeni HTML / CSS arayüzü (deneme; Sistem > Yeni arayüzü dene). Görünüm `stil.css`'in başındaki
+- `program/arayuz/` – yeni HTML / CSS arayüzü (13.0: bütün sayfalar, yeni kurulumda varsayılan). Görünüm `stil.css`'in başındaki
   değişkenlerden değişir; pencere `pywebview` ile açılır
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
   testler ve `testleri_calistir.py`

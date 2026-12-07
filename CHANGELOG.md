@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 13.0
+- Yeni arayüz artık bütün sayfalarıyla hazır ve yeni kurulumlarda varsayılan: Işıklar, Cihazlar, Ses, Fan, Sunucu ve Sistem HTML / CSS ile yazılmış cam görünümlü arayüzde. Eski arayüzü kullanıyorsan Sistem > Başlangıç > "Yeni arayüze geç" ile geçersin; yeni arayüzden Sistem > Başlangıç > "Eski arayüze dön" ile geri dönersin
+- Önizleme, Yerleşim ve Ayarlar tek bir Işıklar sayfasında birleşti: solda Modlar / Yerleşim / Gruplar / Tepkiler sekmeleri, sağda canlı sahne. Sahnenin üstündeki Seç / Taşı ile cihaz seçer ya da gerçek yerine sürüklersin
+- Canlı sahne ekranın yenileme hızında çizilir (motor kareleri arası yumuşatılır)
+- Yeni arayüzde gruplar ve şemalar her zaman ortaktır (eski arayüzdeki "Önizleme ve Yerleşim'de ayrı" seçeneği yok)
+- Yeni arayüzde güncelleme, tepsideki mod / parlaklık seçenekleri ve "Mod değiştir" kısayolu artık çalışıyor
+- Yeni arayüzde henüz yok: sahnede sağ tuş menüleri (aynı işler soldaki panelde)
+- Hesap / destek taslağının adı "Project Ads" oldu (eskiden "v13 taslağı")
+
 ## 12.20
 - Yeni arayüz (deneme): Sistem > Başlangıç > "Yeni arayüzü dene" ile program HTML / CSS ile yazılmış yeni, cam görünümlü arayüzle açılır. Şimdilik yalnızca Ses sayfası hazır; diğer sayfalarda "Eski arayüze dön" düğmesi çıkar. Yeni arayüz açılamazsa program kendiliğinden eski arayüze döner. Görünümü `arayuz/stil.css` dosyasının başındaki değerlerden (köşe yuvarlaklığı, bulanıklık, boşluk…) kendin değiştirebilirsin. Yeni arayüzdeyken güncelleme kurulmaz, tepsideki mod / parlaklık seçenekleri ve "Mod değiştir" kısayolu çalışmaz; bunlar sonraki sürümlerde gelecek
 - Yeni arayüz için `pywebview` paketi gerekir: yoksa Sistem > Paketler'den "Eksik paketleri kur"

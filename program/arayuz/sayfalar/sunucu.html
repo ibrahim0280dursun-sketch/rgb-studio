@@ -1,0 +1,38 @@
+<!-- Sunucu (OpenRGB) sayfası. İçini sunucu.js doldurur. -->
+<section class="kart">
+  <h2>Durum</h2>
+  <div id="sn-durum" class="buyuk">Kontrol ediliyor…</div>
+  <p id="sn-ayrinti" class="aciklama"></p>
+  <div class="dizi ust-bosluk" id="sn-dugmeler"></div>
+</section>
+
+<section class="kart">
+  <h2>Işık önceliği ve çakışan programlar</h2>
+  <div id="sn-onay"></div>
+  <p class="aciklama">RGB Fusion, SteelSeries GG gibi programlar da aynı cihazlara renk yazar; ikisi birden yazınca ışıklar 'sapıtır'. Öncelik açıkken RGB Studio yüksek öncelikle çalışır, cihazları düzenli olarak yeniden kendi moduna alır ve renkleri saniyede 10 kez tekrar yazar. Hiç titreme olmaması için en kesin çözüm diğer programı kapatmaktır.</p>
+  <div id="sn-cakisan" class="ust-bosluk"></div>
+</section>
+
+<section class="kart">
+  <h2>Başlatma</h2>
+  <div class="aciklama" style="margin:0 0 6px">OpenRGB nasıl çalışsın</div>
+  <div id="sn-mod"></div>
+  <div id="sn-izleme" class="ust-bosluk"></div>
+  <p class="aciklama">Görünmez modda OpenRGB'nin penceresi ve tepsi simgesi olmaz; her şeyi buradan yönetirsin. Mod değişikliği OpenRGB yeniden başlatılınca geçerli olur.</p>
+</section>
+
+<section class="kart">
+  <h2>OpenRGB konumu</h2>
+  <p id="sn-konum" class="metin"></p>
+  <div class="dizi ust-bosluk" id="sn-konum-dugme"></div>
+</section>
+
+<section class="kart">
+  <h2>OpenRGB'nin bulduğu cihazlar</h2>
+  <p id="sn-cihazlar" class="metin"></p>
+</section>
+
+<section class="kart">
+  <h2>OpenRGB neden ayrı bir program</h2>
+  <p class="aciklama" style="margin:0">OpenRGB açık kaynak ama C++ ile yazılmış büyük bir program; donanıma (USB, SMBus) yönetici sürücüleriyle erişiyor. Onu bu Python uygulamasının içine derleyip gömmek pratik değil ve her OpenRGB güncellemesinde bozulur. Bunun yerine RGB Studio onu arka planda kendisi yönetiyor: bulur, başlatır, izler, gerekirse yeniden başlatır ve istersen tamamen görünmez çalıştırır. Kullanıcı olarak OpenRGB ile hiç uğraşmazsın.</p>
+</section>
