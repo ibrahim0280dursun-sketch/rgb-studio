@@ -1,6 +1,6 @@
 # RGB Studio: HTML/CSS arayüz tasarımı
 
-Tarih: 2026-12-07 · Durum: onay bekliyor
+Tarih: 2026-12-07 · Durum: bütün sayfalar taşındı (13.0); kalan: Tk arayüzünün kaldırılması
 
 ## Amaç ve neden
 İbrahim arayüzün modern görünmesini ve görünüme **kendisinin** müdahale edebilmesini istiyor. Bugünkü

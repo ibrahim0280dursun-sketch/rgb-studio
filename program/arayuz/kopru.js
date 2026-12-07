@@ -1,7 +1,8 @@
-// Kabuk: Python ile konuşma, menü, sayfa açma. Python tarafı: studio/kopru.py (yöntemler), studio/pencere.py (olaylar).
+// Kabuk: Python ile konuşma, menü, sayfa açma, ortak parçalar (pencere, kaydırıcı, renk listesi).
+// Python tarafı: studio/kopru.py (yöntemler), studio/pencere.py (olaylar).
 "use strict";
 
-const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri) }
+const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
 
@@ -22,45 +23,191 @@ function dugme(yazi, sinif, tikla) {
   return b;
 }
 
+// Yan yana seçenek düğmeleri. liste: ["a", "b"] ya da [{k, ad}]; seçili olan vurgulu.
+function secenekler(liste, secili, tikla, sinif) {
+  const d = el("div", "dizi");
+  for (const o of liste) {
+    const k = o.k ?? o;
+    d.append(dugme(o.ad ?? o, (sinif || "") + (k === secili ? " secili" : ""), () => tikla(k)));
+  }
+  return d;
+}
+
+function onayKutusu(yazi, acik, degis) {
+  const l = el("label", "onay"), i = el("input");
+  i.type = "checkbox";
+  i.checked = !!acik;
+  i.addEventListener("change", () => degis(i.checked));
+  l.append(i, el("span", null, yazi));
+  return l;
+}
+
+// Kaydırıcı satırı. yaz(değer) sağdaki yazıyı verir; degis sürüklerken, bitti bırakınca çağrılır.
+function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
+  const s = el("div", "kaydirici"), i = el("input"), d = el("span", "deger", yaz(deger));
+  i.type = "range"; i.min = enAz; i.max = enCok; i.value = deger;
+  i.addEventListener("input", () => { d.textContent = yaz(+i.value); degis && degis(+i.value); });
+  i.addEventListener("change", () => bitti && bitti(+i.value));
+  if (etiket) s.append(el("label", null, etiket));
+  s.append(i, d);
+  s.giris = i; s.yazi = d;
+  return s;
+}
+
+function renkGirisi(deger, degis) {
+  const c = el("input");
+  c.type = "color"; c.value = deger;
+  c.addEventListener("change", () => degis(c.value));
+  return c;
+}
+
+// Renk listesi: tik (kullanılsın mı), renk, sil, ekle; sürükleyip bırakarak sıralanır. Her değişiklikte degis(liste).
+function renkListesi(renkler, degis, sec = {}) {
+  const kok = el("div", "renkler");
+  let suruklenen = null;
+  function ciz() {
+    kok.replaceChildren();
+    renkler.forEach((r, i) => {
+      const k = el("div", "renk");
+      k.draggable = true;
+      k.title = "Sırayı değiştirmek için sürükle";
+      k.addEventListener("dragstart", () => { suruklenen = i; });
+      k.addEventListener("dragover", e => e.preventDefault());
+      k.addEventListener("drop", e => {
+        e.preventDefault();
+        if (suruklenen === null || suruklenen === i) return;
+        renkler.splice(i, 0, renkler.splice(suruklenen, 1)[0]);
+        suruklenen = null; ciz(); degis(renkler);
+      });
+      if (sec.tik !== false) {
+        const t = el("input");
+        t.type = "checkbox"; t.checked = r.on;
+        t.addEventListener("change", () => {
+          r.on = t.checked;
+          if (!renkler.some(x => x.on)) { renkler[0].on = true; ciz(); }      // en az bir renk açık kalır
+          degis(renkler);
+        });
+        k.append(t);
+      }
+      k.append(renkGirisi(r.rgb, v => { r.rgb = v; degis(renkler); }));
+      if (renkler.length > 1) k.append(dugme("✕", "kucuk", () => { renkler.splice(i, 1); ciz(); degis(renkler); }));
+      kok.append(k);
+    });
+    kok.append(dugme(sec.ekle || "＋  Renk ekle", "kucuk", () => { renkler.push({ rgb: "#8b5cf6", on: true }); ciz(); degis(renkler); }));
+  }
+  ciz();
+  return kok;
+}
+
+// ---- Pencereler ----
+// p = pencereAc("Başlık"); p.govde ve p.alt doldurulur; p.kapat(sonuç); await p.bitti (Esc: null).
+function pencereAc(baslik, genis) {
+  const d = el("dialog", "pencere" + (genis ? " genis" : ""));
+  const govde = el("div", "govde"), alt = el("div", "alt");
+  d.append(el("h3", null, baslik), govde, alt);
+  document.body.append(d);
+  let coz;
+  const bitti = new Promise(r => { coz = r; });
+  const kapat = s => { if (!d.isConnected) return; d.close(); d.remove(); coz(s); };
+  d.addEventListener("cancel", e => { e.preventDefault(); kapat(null); });
+  d.showModal();
+  return { d, govde, alt, kapat, bitti };
+}
+
+function bilgi(metin, baslik) {
+  const p = pencereAc(baslik || "RGB Studio");
+  p.govde.append(el("p", "metin", metin));
+  p.alt.append(dugme("Tamam", "onay", () => p.kapat(true)));
+  return p.bitti;
+}
+
+async function onayla(metin, evet, tehlikeli) {
+  const p = pencereAc("RGB Studio");
+  p.govde.append(el("p", "metin", metin));
+  p.alt.append(dugme("Vazgeç", "", () => p.kapat(false)), dugme(evet || "Evet", tehlikeli ? "tehlike" : "onay", () => p.kapat(true)));
+  return !!(await p.bitti);
+}
+
+async function sor(baslik, deger) {
+  const p = pencereAc(baslik), g = el("input");
+  g.type = "text"; g.value = deger || "";
+  g.addEventListener("keydown", e => { if (e.key === "Enter") p.kapat(g.value.trim()); });
+  p.govde.append(g);
+  p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", () => p.kapat(g.value.trim())));
+  g.select();
+  return (await p.bitti) || null;
+}
+
+// Python {hata: "..."} döndürdüyse gösterir ve true döner.
+function hataVarsa(v) {
+  if (v && v.hata) { bilgi(v.hata); return true; }
+  return false;
+}
+
+function temaYaz(tema) {
+  for (const [ad, deger] of Object.entries(tema)) document.documentElement.style.setProperty(ad, deger);
+}
+
+// Sürüm notları: güncellemeden sonra "yenilikler", yeni sürüm bulununca "Güncelle" düğmesiyle.
+async function surumNotu(v) {
+  const p = pencereAc(v.yeni ? `Yeni sürüm bulundu: ${v.surum}  (şu an ${durumu.surum})` : `RGB Studio ${v.surum} sürümüne güncellendi. Yenilikler:`, true);
+  const satirlar = String(v.notlar || "Not yazılmamış.").split("\n").map(s => {
+    s = s.trim();
+    return /^[-*] /.test(s) ? "•  " + s.slice(2) : s.replace(/#/g, "").trim();
+  });
+  p.govde.append(el("p", "metin", satirlar.join("\n").trim()));
+  if (v.yeni) p.alt.append(dugme("Sonra", "tehlike", () => p.kapat(false)), dugme("Güncelle ve yeniden başlat", "onay", () => p.kapat(true)));
+  else p.alt.append(dugme("Tamam", "onay", () => p.kapat(false)));
+  if (await p.bitti) py("guncelle");
+}
+
 // Python'dan gelen olaylar (pencere.py çağırır)
-window.olay = (ad, veri) => {
+window.olay = async (ad, veri) => {
   if (ad === "durum") durumYaz(veri.metin, veri.durum);
   else if (ad === "guc") gucYaz(veri);
+  else if (ad === "hata") bilgi(veri);
+  else if (ad === "surum_notu") surumNotu(veri);
+  else if (ad === "konum_sor") {
+    await bilgi("OpenRGB.exe bulunamadı. Sunucu sayfasındaki 'Konumu değiştir' ile OpenRGB.exe dosyasını seç; konumu kaydedilir ve bir daha sorulmaz.");
+    sayfaAc("sunucu");
+  } else if (ad === "paketler") {
+    if (!veri.tamam) bilgi("Kurulum başarısız oldu:\n\n" + veri.cikti);
+    else if (await onayla("Paketler kuruldu. Program yeniden başlatılsın mı?")) py("yeniden_baslat");
+  }
   const s = sayfalar[acikSayfa];
   if (s && s.olay) s.olay(ad, veri);
 };
 
 function durumYaz(metin, tur) {
   const d = document.getElementById("durum");
-  d.textContent = metin;
+  d.textContent = "●  " + metin;
   d.className = "durum " + (tur || "");
 }
 
 function gucYaz(acik) {
   durumu.guc = acik;
   const b = document.getElementById("guc");
-  b.textContent = acik ? "Işıklar açık" : "Işıklar kapalı";
+  b.textContent = acik ? "⏻  Işıklar açık" : "⏻  Işıklar kapalı";
   b.classList.toggle("kapali", !acik);
 }
 
+function reklamKarti(i) {
+  const r = durumu.reklam[i], k = el("div", "reklam");
+  k.append(el("div", "etiket", "REKLAM · TEST"), el("b", null, r.baslik), el("div", "aciklama", r.yazi));
+  const b = dugme("Aç", "kucuk", () => py("reklam_ac", i));
+  b.style.display = "inline-block"; b.style.marginTop = "6px";
+  k.append(b);
+  return k;
+}
+
 async function sayfaAc(id) {
+  const eski = sayfalar[acikSayfa];
+  if (eski && eski.kapat) eski.kapat();
   acikSayfa = id;
   for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === id);
   const kok = document.getElementById("sayfa");
-  kok.replaceChildren();
-  const bilgi = durumu.sayfalar.find(p => p.id === id);
-  if (!bilgi.hazir) {
-    const k = el("section", "kart");
-    k.append(el("h2", null, bilgi.ad), el("p", null, "Bu sayfa henüz eski arayüzde."),
-             el("p", "aciklama", "Yeni arayüz deneme aşamasında; sayfalar sırayla taşınıyor."));
-    const b = dugme("Eski arayüze dön", "ana", () => py("eski_arayuz"));
-    b.style.marginTop = "14px";
-    b.style.display = "inline-block";
-    k.append(b);
-    kok.append(k);
-    return;
-  }
   kok.innerHTML = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
+  if (durumu.reklam.length && id !== "isiklar") kok.append(reklamKarti(0));
   if (!sayfalar[id]) {
     await new Promise((tamam, hata) => {
       const s = document.createElement("script");
@@ -75,8 +222,8 @@ async function sayfaAc(id) {
 
 window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
-  for (const [ad, deger] of Object.entries(durumu.tema)) document.documentElement.style.setProperty(ad, deger);
-  document.getElementById("surum").textContent = "Sürüm " + durumu.surum + " · yeni arayüz (deneme)";
+  temaYaz(durumu.tema);
+  document.getElementById("surum").textContent = "Sürüm " + durumu.surum;
   const liste = document.getElementById("menu-liste");
   for (const p of durumu.sayfalar) {
     const b = el("button", "menu-oge", p.ad);
@@ -84,7 +231,9 @@ window.addEventListener("pywebviewready", async () => {
     b.addEventListener("click", () => sayfaAc(p.id));
     liste.append(b);
   }
+  if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
+  durumYaz(durumu.durum[0], durumu.durum[1]);
   sayfaAc(durumu.sayfa);
 });

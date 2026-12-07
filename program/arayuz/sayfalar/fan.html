@@ -1,0 +1,20 @@
+<!-- Fan sayfası. İçini fan.js doldurur. -->
+<section class="kart">
+  <h2>Sıcaklıklar</h2>
+  <p id="fn-sicaklik" class="metin buyuk">Okunuyor…</p>
+</section>
+
+<section class="kart">
+  <h2>Bilgi</h2>
+  <p class="aciklama" style="margin:0">BIOS: fanı anakart yönetir.  Sabit: seçtiğin yüzdede döner.  Sıcaklığa göre: işlemci fanları CPU'ya, ekran kartı fanları ekran kartı sıcaklığına göre hızlanır.  Özel eğri: her sıcaklık için istediğin RPM'i sen girersin, hangi parçanın sıcaklığına bakılacağını da fan başına seçersin; program fanın ölçülen devrini hedefe doğru adım adım ayarlar.</p>
+  <p class="aciklama" id="fn-guvenlik"></p>
+  <p class="aciklama">Hub'a bağlı fanlar (Asiahorse vb.): hub fanları SATA'dan besler; anakart sadece hub'ın 4 pinli PWM kablosunun takılı olduğu SYS_FAN girişini görür. O kablo takılıysa o girişte hub'daki fanlardan birinin RPM'i görünür ve verdiğin hız bütün hub fanlarına uygulanır. Kablo takılı değilse RPM 0 görünür; donanım bu bilgiyi anakarta göndermediği için hiçbir program okuyamaz.</p>
+</section>
+
+<section class="kart">
+  <h2>Fanlar</h2>
+  <div id="fn-hata"></div>
+  <div id="fn-liste"></div>
+  <button class="ac-kapa" id="fn-gizli-dugme"></button>
+  <div id="fn-gizli" hidden></div>
+</section>

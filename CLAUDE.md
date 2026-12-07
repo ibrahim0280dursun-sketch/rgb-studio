@@ -24,13 +24,16 @@
 - Python + Tkinter, Windows hedefli. Işıklar OpenRGB SDK (TCP 6742) ile, fanlar LibreHardwareMonitor
   (`HardwareMonitor` paketi) ile **ayrı bir süreçte** yönetiliyor.
 - `program/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
-- **İki arayüz var (geçiş dönemi, tasarım: `docs/superpowers/specs/2026-12-07-html-arayuz-design.md`):** eski Tkinter arayüzü
-  (`sayfa_*.py`) ve yeni HTML arayüzü (`program/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği
-  değişkenler), `kopru.js`, `sayfalar/<ad>.html` + `.js`). Aynı anda yalnızca biri açılır: `baslat.use_new_ui` (ayar `new_ui`
-  açık ve pywebview kurulu). Yeni arayüzde `App.headless()` (Tk'siz; `_init_state` + `_start_background`) kullanılır, `Motor._tick`
-  çalışmaz; olayları `pencere.run` iletir. Açılamazsa `baslat._run_new_ui` ayarı kapatıp eski arayüzle yeniden açar.
-  Sayfa taşırken: mantığı Tk'siz işleve çıkar (örnek `ses_cikis.audio_rows`), eski sayfa ve `Kopru` aynı işlevi çağırsın;
-  sayfaya yazı `el()` / `textContent` ile yazılır (cihaz adı HTML sayılmaz). HTML tarafı testte görünmez, gerçek pencerede dene.
+- **İki arayüz var (tasarım: `docs/superpowers/specs/2026-12-07-html-arayuz-design.md`):** yeni HTML arayüzü (13.0'dan beri
+  varsayılan; `program/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği değişkenler), `kopru.js` (kabuk ve
+  ortak parçalar: `el`, `dugme`, `pencereAc`, `kaydirici`, `renkListesi`...), `sayfalar/<ad>.html` + `.js`) ve eski Tkinter arayüzü
+  (`sayfa_*.py`, ayar `new_ui` kapalıysa). Aynı anda yalnızca biri açılır: `baslat.use_new_ui`. Yeni arayüzde `App.headless()`
+  bir `TksizApp` kurar (`uygulama.py` sonu): sayfa mixin'lerinin MANTIĞI aynen kullanılır, çizim yöntemleri (`_render_*`, `_pv_refresh`...)
+  boştur, widget'lar `_Yok` (her çağrıyı yutan boş nesne), `root.after` bir zamanlayıcıdır. Yeni bir `_render_x` / widget özniteliği
+  eklersen `TksizApp`'e de ekle (yoksa yeni arayüzde AttributeError; `yeni_arayuz_motor_test` Kopru'yu sahte cihazlarla dener).
+  `Motor._tick` çalışmaz; olayları `pencere.run` iletir. Açılamazsa `baslat._run_new_ui` ayarı kapatıp eski arayüzle yeniden açar.
+  Yeni arayüzde gruplar / şemalar hep ortaktır (`split_groups` kapatılır), Önizleme + Yerleşim + Ayarlar tek "Işıklar" sayfasıdır.
+  Sayfaya yazı `el()` / `textContent` ile yazılır (cihaz adı HTML sayılmaz). HTML tarafı testte görünmez, gerçek pencerede dene.
   Ayrıca eski tek dosya düzeniyle uyumu sağlar: `import rgb_studio as r` ile bütün adlara ulaşılır ve
   `r.AD = değer` o adı kullanan bütün `studio` modüllerine yazılır (testler buna güvenir).
 - İş parçacıkları: **ana (Tk arayüz)**, **motor** (`Motor._engine`, ayar `fps`: 30 / 60 / 144 / 165 / 244, varsayılan 144; `self.engine_fps` ve `self.dev_fps` gerçek hız), her cihaz için bir **`Lane`**,
@@ -75,13 +78,13 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sayfa_ses.py` | 135 | Ses sayfası | `SesSayfasi`: `_render_audio` (yeni cihazı sıraya ekler, `("audio", None)` olayında ve sayfa açılınca çağrılır), `_audio_move`, `_audio_hide`, `_set_audio_auto` |
 | `sayfa_fan.py` | 348 | Fan sayfası | `FanSayfasi`: `_build_fan_rows`, `_paint_fan_row`, `_paint_custom_curve`, `_update_fan_page` |
 | `sayfa_sunucu.py` | 144 | Sunucu (OpenRGB) sayfası | `SunucuSayfasi`: `_update_server_page`, öncelik, başlatma modu |
-| `reklam.py` | 70 | Reklam alanları (v13, şimdilik test) | `TEST_ADS` (kart: title/text/image/link), `ads_enabled` (`dev_ads` açık ve `license_key` yok), `ad_card` |
-| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_check_updates_now` / `_update_checked`, `_uninstall`, `_account_card` (v13 taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
+| `reklam.py` | 70 | Reklam alanları (Project Ads, şimdilik test) | `TEST_ADS` (kart: title/text/image/link), `ads_enabled` (`dev_ads` açık ve `license_key` yok), `ad_card` |
+| `sayfa_sistem.py` | 420 | Sistem sayfası | `SistemSayfasi`: `_check_updates_now` / `_update_checked`, `_uninstall`, `_account_card` (Project Ads taslağı), `_developer_card` / `_toggle_dev_ads`, `_set_license_key`, `_render_system`, `_theme_editor`, `_set_icon`, `_make_shortcut`, `_set_tray_item`, `_reset_all_settings` |
 | `motor.py` | 624 | Motor | `Motor`: `_instance`, `_build_targets`, `_render`, `_engine` (bağlan → hesapla → gönder), `_tick` |
-| `uygulama.py` | 625 | `App` sınıfı | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
+| `uygulama.py` | 922 | `App` sınıfı, sonda `TksizApp` (yeni arayüz) | `App(OnizlemeSayfasi, …, Motor)`: `__init__`, `_build_ui`, `_rebuild_ui`, `_show_page`, tepsi, `_launcher`, `_conflict_watch`, OpenRGB yeniden başlatma, paketler, `_tray_menu` (`TRAY_ITEMS`), `_show_release_notes`, `_collect_settings` / `_save_now` / `_schedule_save` (tıklama / tuştan 2 sn sonra) / `_autosave`, `_quit` |
 | `baslat.py` | 91 | Başlatma | `main` (yönetici → tek kopya → `use_new_ui` ise `_run_new_ui`, değilse Tk), `kill_other_instances`, `replace_old_version` |
-| `kopru.py` | 70 | Yeni (HTML) arayüzün Python tarafı, Tk'siz | `Kopru(app)`: sayfadaki JS'in çağırdığı yöntemler (`durum`, `guc`, `eski_arayuz`, `ses`, `ses_tasi`, `ses_gizle`, `ses_otomatik`); yalnızca JSON değer alır / döndürür, alt çizgisiz her yöntem sayfaya açıktır; `CSS_VARS` (tema → `stil.css` değişkeni), `PAGES`, `READY` (taşınmış sayfalar) |
-| `pencere.py` | 110 | Yeni arayüzün penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı; `uiq`'yu boşaltır, tepsi olayları, `LOAD_TIMEOUT`), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
+| `kopru.py` | 1068 | Yeni (HTML) arayüzün Python tarafı | `Kopru(app)`: sayfadaki JS'in çağırdığı yöntemler, sayfa sayfa bölümlü (kabuk `durum` / `guc` / `ayar`; `ses*`, `sunucu*`, `fan*`, `cihaz*` / `bolge_*`, `sistem` / `tema_*`, Işıklar: `isiklar` (bütün durum), `sahne` + `_kare` (canlı renkler), `mod_*`, `grup*`, `sema_*`, `kisayol_*`, `kilit*`, `led_*`); yalnızca JSON değer alır / döndürür, çoğu Işıklar işi yeni `isiklar()` durumunu döndürür, hata `{"hata": metin}`; alt çizgisiz her yöntem sayfaya açıktır. `messagebox` / `filedialog` / `ask_text` açan App yöntemini ÇAĞIRMAZ (onay sayfadaki pencerede sorulur). `CSS_VARS`, `PAGES`, `READY` |
+| `pencere.py` | 159 | Yeni arayüzün penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı; `uiq`'yu boşaltır: cihazlar, güncelleme, tepsi; Işıklar açıkken saniyede en çok 60 kez `kare(...)` yollar; `LOAD_TIMEOUT`), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
 (ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/studio/*.py`.
@@ -140,7 +143,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Büyük harf için `str.upper()` değil `tr_upper` (parcaciklar): "i" → "İ".
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
-## Test durumu (2026-12-07: Windows'ta 27 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
+## Test durumu (2026-12-08: Windows'ta 27 testten 26'sı geçiyor, ~1,5 dk; `v12_fixes`'in 1 sn'lik yazım sayımı (satır 169) bu makinede main'de de kalıyor)
 - Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
 - Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.

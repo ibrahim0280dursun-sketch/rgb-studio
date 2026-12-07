@@ -37,7 +37,7 @@ class SistemSayfasi:
         for w in inner.winfo_children():
             w.destroy()
 
-        self._account_card(inner).grid(row=0, column=0, sticky="ew", pady=(0, 16))   # v13 taslağı
+        self._account_card(inner).grid(row=0, column=0, sticky="ew", pady=(0, 16))   # Project Ads taslağı
         self._developer_card(inner).grid(row=99, column=0, sticky="ew", pady=(16, 0))
 
         c, ci = make_card(inner, "Tema")
@@ -83,7 +83,7 @@ class SistemSayfasi:
                      f"Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm {APP_VERSION})"
                      ).pack(anchor="w", pady=(6, 0))
         new_var = tk.BooleanVar(value=False)
-        purple_check(ci, new_var, self._try_new_ui, "Yeni arayüzü dene (deneme aşamasında; yalnızca Ses sayfası hazır, "
+        purple_check(ci, new_var, self._try_new_ui, "Yeni arayüze geç (bütün sayfalar hazır; "
                                                    "program yeniden açılır)").pack(anchor="w", pady=(6, 0))
         uf = tk.Frame(ci, bg=CARD)
         uf.pack(fill="x", pady=(10, 0))
@@ -244,10 +244,10 @@ class SistemSayfasi:
         self._quit()
         return True
 
-    # ---- v13 TASLAĞI: hesap / destek ekranı (henüz çalışmıyor, yalnızca görünüm) ----
+    # ---- PROJECT ADS TASLAĞI: hesap / destek ekranı (henüz çalışmıyor, yalnızca görünüm) ----
     def _account_card(self, parent):
         c, ci = make_card(parent, "Hesap ve destek")
-        tk.Label(c.head, text="v13 TASLAĞI · YAKINDA", bg=ACC, fg="#ffffff", font=FONT_S, padx=8,
+        tk.Label(c.head, text="PROJECT ADS TASLAĞI · YAKINDA", bg=ACC, fg="#ffffff", font=FONT_S, padx=8,
                  pady=2).pack(side="right")
         row = tk.Frame(ci, bg=CARD)
         row.pack(fill="x")
@@ -273,7 +273,7 @@ class SistemSayfasi:
             stats.add(f)
         bg_ = ButtonGrid(ci, cols=2)
         bg_.pack(fill="x", pady=(14, 0))
-        soon = lambda what: messagebox.showinfo("RGB Studio", f"{what} v13 ile gelecek. Bu ekran şimdilik taslak.")
+        soon = lambda what: messagebox.showinfo("RGB Studio", f"{what} Project Ads ile gelecek. Bu ekran şimdilik taslak.")
         bg_.add(flat_button(bg_, "Giriş yap", lambda: soon("Giriş")))
         bg_.add(flat_button(bg_, "Hesap oluştur", lambda: soon("Hesap oluşturma"), bg=CARD2))
         bg_.add(flat_button(bg_, "♥  Destek ol", self._open_support, bg=SUCCESS))
@@ -293,7 +293,7 @@ class SistemSayfasi:
                     size="small").grid(row=0, column=2)
         note = tk.Label(ci, text=("✓ Destekçi anahtarı girildi: reklamlar gizli." if has else
                                   "Destek olanlara gönderilen anahtarı buraya yapıştır; reklamlar kalkar. "
-                                  "(Taslak: şimdilik her anahtar kabul edilir, doğrulama v13'te.)"),
+                                  "(Taslak: şimdilik her anahtar kabul edilir, doğrulama Project Ads ile gelecek.)"),
                         bg=CARD, fg=GREEN if has else MUTED, font=FONT_S, anchor="w", justify="left")
         note.pack(fill="x", pady=(6, 0))
         auto_wrap(note, ci)

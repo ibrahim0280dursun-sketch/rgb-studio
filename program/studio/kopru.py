@@ -1,34 +1,83 @@
 """Yeni (HTML) arayüzün Python tarafı: sayfadaki JavaScript'in çağırdığı yöntemler (pywebview js_api). Tk'siz.
 Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizgiyle başlamayan her yöntem sayfaya açıktır.
+Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar boş); burada yalnızca durum sözlüğe
+çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, ses_cikis, sistem, tema
+Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+tema, tepkiler, yerlesim
 """
 
-from .ayarlar import APP_VERSION
+import json
+import os
+import threading
+import time
+import webbrowser
+
+from . import ayarlar, guncelleme
+from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
+from .efektler import color_badge
+from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
+from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
+from .reklam import ads_enabled, TEST_ADS
+from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
+from .ses import AUDIO, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
-from .sistem import relaunch
-from .tema import theme_full
+from .sistem import (autostart_enabled, close_processes, find_conflicts, find_openrgb, missing_packages,
+                     openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
+from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
+from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
+from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
+                       ring_template, SCENE_H, SCENE_W)
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
             "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
          ("sistem", "Sistem"))
-READY = ("ses",)        # yeni arayüze taşınmış sayfalar; diğerleri "henüz eski arayüzde" notu gösterir
+READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
+TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
+SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
+SIMPLE_SETTINGS = ("keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
+
+
+def _rgb(h):
+    return tuple(int(v) for v in hex_to_rgb(str(h)))
+
+
+def _renkler(liste):
+    """Sayfadan gelen [{rgb: "#rrggbb", on}] -> App'in palet biçimi."""
+    return [{"rgb": _rgb(c["rgb"]), "on": bool(c.get("on", True))} for c in liste or []]
 
 
 class Kopru:
     def __init__(self, app):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
+        self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
+        self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir
+        self._son_sahne = None
+        self._guncelleme = None       # (sürüm, zip adresi): bulunan yeni sürüm
+        self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
+        self._fan_hazir = set()       # kayıtlı ayarı fan sürecine bildirilmiş fanlar
+
+    # ================= Kabuk =================
+    def _tema(self):
+        a = self._app
+        colors = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
+        css = {v: colors[k] for k, v in CSS_VARS.items()}
+        css["--gecis"] = f"{colors['anim_ms']}ms"                 # tema düzenleyicideki düğme ayarları
+        css["--ustune"] = str(1 + colors["hover"] / 100)
+        css["--basinca"] = str(1 - colors["press"] / 100)
+        css["--dugme-cerceve"] = f"{colors['outline']}px"
+        return css
 
     def durum(self):
         a = self._app
         self._loaded = True
-        colors = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
-        return {"surum": APP_VERSION, "tema": {css: colors[k] for k, css in CSS_VARS.items()},
+        return {"surum": APP_VERSION, "tema": self._tema(),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
-                "guc": bool(a.power), "sayfa": READY[0]}
+                "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
+                "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
         a = self._app
@@ -43,9 +92,41 @@ class Kopru:
         a.s["new_ui"] = False
         a._save_now()
         relaunch(["--restarted"])
-        a.uiq.put(("tray", "quit"))
+        self._cik()
 
-    # ---- Ses sayfası ----
+    def _cik(self):
+        self._app.uiq.put(("tray", "quit"))
+
+    def _kaydet(self):
+        self._app._schedule_save()
+
+    def ayar(self, ad, deger):
+        """Aç / kapa türündeki basit ayarlar."""
+        if ad in SIMPLE_SETTINGS:
+            self._app.s[ad] = bool(deger)
+            self._app.wake.set()
+            self._kaydet()
+
+    def reklam_ac(self, i):
+        try:
+            webbrowser.open(TEST_ADS[int(i)]["link"])
+        except Exception:
+            pass
+
+    def _dosya(self, kaydet=False, ad="", turler=()):
+        """Dosya seçme penceresi; yol ya da None."""
+        import webview
+        fd = getattr(webview, "FileDialog", None)
+        kind = (fd.SAVE if kaydet else fd.OPEN) if fd else (webview.SAVE_DIALOG if kaydet else webview.OPEN_DIALOG)
+        try:
+            res = self._win.create_file_dialog(kind, save_filename=ad, file_types=tuple(turler))
+        except Exception:
+            return None
+        if not res:
+            return None
+        return os.path.normpath(res if isinstance(res, str) else res[0])
+
+    # ================= Ses sayfası =================
     def ses(self):
         a = self._app
         rows = audio_rows(a.s, OUTPUTS.view)
@@ -67,5 +148,921 @@ class Kopru:
         return self._kaydet_ses()
 
     def _kaydet_ses(self):
-        self._app._schedule_save()
+        self._kaydet()
         return self.ses()
+
+    # ================= Sunucu sayfası =================
+    def sunucu(self):
+        a = self._app
+        st = a.orgb_state
+        if a.orgb_user_stopped and not st.get("up"):
+            text, tur = "■  Durduruldu", ""
+        elif st.get("up") and a.connected:
+            text, tur = f"●  Çalışıyor  ·  {a.dev_count} cihaz", "ok"
+        elif st.get("up"):
+            text, tur = "●  Sunucu açık, bağlanılıyor…", "warn"
+        elif st.get("procs"):
+            text, tur = "●  OpenRGB açık ama sunucusu cevap vermiyor", "bad"
+        else:
+            text, tur = "●  Kapalı", "bad"
+        mode = a.s.get("orgb_mode", ORGB_MODES[1])
+        devs = {}
+        for z in a.zone_info:
+            devs.setdefault(z["dev"], []).append(z["zone"])
+        return {"durum": text, "tur": tur,
+                "ayrinti": f"Adres {a.s['host']}:{a.s['port']}   ·   İşlem: {st.get('pid') or '–'}   ·   Otomatik izleme: "
+                           f"{'açık' if a.s.get('orgb_watch', True) else 'kapalı'}   ·   Başlatma: {mode}",
+                "konum": a.s.get("openrgb_path") or "",
+                "cihazlar": [f"{d}   ({len(zs)} bölge)" for d, zs in sorted(devs.items(), key=lambda kv: tr_key(kv[0]))],
+                "cakisan": [{"ad": c["app"], "surecler": ", ".join(sorted({n for _, n in c["procs"]}, key=str.lower))}
+                            for c in a.conflicts],
+                "oncelik": bool(a.s.get("priority_mode", True)), "otokapat": bool(a.s.get("auto_close_conflicts")),
+                "izleme": bool(a.s.get("orgb_watch", True)), "mod": mode, "modlar": list(ORGB_MODES)}
+
+    def sunucu_baslat(self):
+        """True: başlatıldı / zaten açık; False: OpenRGB.exe bulunamadı (sayfa konumu sorar)."""
+        a = self._app
+        a.orgb_user_stopped = False
+        if server_up(a.s["host"], a.s["port"]):
+            return True
+        exe = a.s.get("openrgb_path") if os.path.isfile(a.s.get("openrgb_path") or "") else find_openrgb("")
+        if not exe:
+            return False
+        a.s["openrgb_path"] = exe
+        threading.Thread(target=a._start_openrgb, args=(exe,), daemon=True).start()
+        return True
+
+    def sunucu_durdur(self):
+        self._app._stop_openrgb_user()
+
+    def sunucu_yeniden(self):
+        self._app._restart_openrgb()
+
+    def sunucu_mod(self, mod):
+        """Başlatma şeklini seçer; True dönerse sunucu açıktır, sayfa yeniden başlatmayı sorar."""
+        a = self._app
+        if mod in ORGB_MODES:
+            a.s["orgb_mode"] = mod
+            self._kaydet()
+        return bool(server_up(a.s["host"], a.s["port"]))
+
+    def sunucu_konum(self):
+        a = self._app
+        path = self._dosya(turler=("OpenRGB (OpenRGB.exe)", "Programlar (*.exe)"))
+        if not path:
+            return False
+        a.s["openrgb_path"] = path
+        save_settings(a.s)
+        if not server_up(a.s["host"], a.s["port"]):
+            if openrgb_processes():
+                a._restart_openrgb()
+            else:
+                a._start_openrgb(path)
+        return True
+
+    def cakisan_kapat(self, ad=None):
+        a = self._app
+        targets = [c for c in a.conflicts if ad is None or c["app"] == ad]
+        pids = [pid for c in targets for pid, _ in c["procs"]]
+        names = ", ".join(c["app"] for c in targets)
+
+        def work():
+            close_processes(pids)
+            a.conflicts = find_conflicts()
+            a.uiq.put(("status", (f"Kapatıldı: {names}", "ok")))
+        if pids:
+            threading.Thread(target=work, daemon=True).start()
+
+    # ================= Fan sayfası =================
+    def _fan_baslik(self, name):
+        return self._app.s.setdefault("fan_names", {}).get(name, name)
+
+    def fan(self):
+        a = self._app
+        FAN.start()
+        fans, temps, err = FAN.snapshot()
+        a._last_fans = list(fans)
+        if temps:
+            a._last_temps = dict(temps)
+        saved = a.s.setdefault("fan_cfg", {})
+        hidden = set(a.s.get("hidden_fans", []))
+        shown, hid = [], []
+        for f in sorted(fans, key=lambda f: tr_key(self._fan_baslik(f["name"]))):
+            name = f["name"]
+            cfg = saved.setdefault(name, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"})
+            if cfg.get("mode") == "Özel eğri":
+                cfg.setdefault("source", "Ekran kartı" if f.get("kind") == "gpu" else "CPU")
+                cfg.setdefault("points", [list(p) for p in CUSTOM_CURVE])
+            if name not in self._fan_hazir:           # kayıtlı ayar fan sürecine bir kez bildirilir
+                self._fan_hazir.add(name)
+                FAN.set_cfg(name, **cfg)
+            txt = "– RPM" if f["rpm"] is None else f"{int(f['rpm'])} RPM"
+            if f.get("rpm_target") is not None and f.get("target") is not None:
+                txt += f"  →  hedef {int(f['rpm_target'])} RPM  ·  %{int(f['target'])}"
+            elif f.get("target") is not None:
+                txt += f"  ·  %{int(f['target'])}"
+            title = self._fan_baslik(name)
+            row = {"ad": name, "baslik": title, "rpm": txt}
+            if name in hidden:
+                hid.append(row)
+            else:
+                shown.append(dict(row, kontrol=bool(f["can_control"]), cfg=cfg))
+        main = sorted(((k, v) for k, v in temps.items() if not k.startswith("💾")), key=lambda kv: tr_key(kv[0]))
+        disks = sorted(((k, v) for k, v in temps.items() if k.startswith("💾")), key=lambda kv: tr_key(kv[0]))
+        srcs = sorted(set(temps) | {"CPU", "Ekran kartı", "Anakart"}, key=tr_key)
+        return {"hata": err, "fanlar": shown, "gizli": hid, "bos": not fans,
+                "sicaklik": [f"{temp_icon(k)}  {k}   {v:.0f}°C".strip() for k, v in main + disks],
+                "sicak": any(v >= PANIC_TEMP for _, v in main), "modlar": list(FAN_MODES),
+                "hazirlar": sorted(FAN_PRESETS, key=tr_key), "panik": int(PANIC_TEMP),
+                "kaynaklar": [{"ad": s, "yazi": (temp_icon(s) + "  " if temp_icon(s) else "") + s +
+                               (f"  {temps[s]:.0f}°C" if s in temps else ""), "derece": temps.get(s)} for s in srcs]}
+
+    def fan_ayar(self, ad, veri):
+        """veri: mode / pct / preset / source / points alanlarından verilenler."""
+        cfg = self._app.s.setdefault("fan_cfg", {}).setdefault(ad, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"})
+        kw = {}
+        if veri.get("mode") in FAN_MODES:
+            kw["mode"] = veri["mode"]
+        if "pct" in veri:
+            kw["pct"] = max(0, min(100, int(veri["pct"])))
+        if veri.get("preset") in FAN_PRESETS:
+            kw["preset"] = veri["preset"]
+        if veri.get("source"):
+            kw["source"] = str(veri["source"])
+        if "points" in veri:
+            pts = {max(0, min(110, int(float(t)))): max(0, min(6000, int(float(v)))) for t, v in veri["points"]}
+            if len(pts) >= 2:
+                kw["points"] = [list(p) for p in sorted(pts.items())][:10]
+        cfg.update(kw)
+        FAN.set_cfg(ad, **kw)
+        if veri.get("kaydet", True):
+            self._kaydet()
+        return self.fan()
+
+    def fan_gizle(self, ad, gizle):
+        hidden = self._app.s.setdefault("hidden_fans", [])
+        if gizle and ad not in hidden:
+            hidden.append(ad)
+        elif not gizle and ad in hidden:
+            hidden.remove(ad)
+        self._kaydet()
+        return self.fan()
+
+    def fan_ad(self, ad, yeni):
+        names = self._app.s.setdefault("fan_names", {})
+        yeni = str(yeni or "").strip()
+        if yeni and yeni != ad:
+            names[ad] = yeni
+        else:
+            names.pop(ad, None)
+        self._kaydet()
+        return self.fan()
+
+    def yonetici(self):
+        """Programı yönetici olarak yeniden başlatır; onay verilmezse False."""
+        try:
+            ok = restart_as_admin()
+        except Exception:
+            ok = False
+        if ok:
+            self._cik()
+        return bool(ok)
+
+    # ================= Cihazlar sayfası =================
+    def cihazlar(self):
+        a = self._app
+        hidden = set(a.s.get("hidden_zones") or [])
+        info = list(a.zone_info or [])
+        key = lambda z: (tr_key(z["title"]), tr_key(z["zone"]))
+        groups = []
+        for g in sorted({z["group"] for z in info if z["zid"] not in hidden}, key=tr_key):
+            groups.append({"ad": g, "bolgeler": [
+                {"id": z["zid"], "baslik": ("🌀  " if z["zid"] in a.fans else "") + z["title"],
+                 "alt": f"{z['dev']}  ›  {z['zone']}", "bilgi": a._dev_info_text(z), "secili": z["zid"] in a.sel}
+                for z in sorted((z for z in info if z["group"] == g and z["zid"] not in hidden), key=key)]})
+        return {"gruplar": groups, "bos": not info,
+                "gizli": [{"id": z["zid"], "baslik": f"{z['title']}  ›  {z['zone']}", "bilgi": f"{z['n']} LED"}
+                          for z in sorted((z for z in info if z["zid"] in hidden), key=key)]}
+
+    def cihaz_sec(self, idler, acik):
+        self._app._select_many(list(idler), bool(acik))
+        self._kaydet()
+        return self.cihazlar()
+
+    def cihaz_gizle(self, zid, gizle):
+        self._app._hide_zone(zid, bool(gizle))
+        self._kaydet()
+        return self.cihazlar()
+
+    def _bolge_bul(self, zid):
+        return next((z for z in self._app.zone_info if z["zid"] == zid), None)
+
+    def bolge_ac(self, zid):
+        """Bölge ayarı penceresi açılır: test rengi yanar, pencerenin göstereceği değerler döner."""
+        a, z = self._app, self._bolge_bul(zid)
+        if z is None:
+            return None
+        resizable = z["hi"] > z["lo"]
+        start = z["n"] or AUTO_FAN_LEDS
+        if resizable and z["n"] < TEST_LEDS:
+            a.cmds.put(("resize", zid, min(TEST_LEDS, z["hi"])))
+        with a.lock:
+            a.test = {"zid": zid, "leds": start, "rgb": TEST_COLORS["Kırmızı"]}
+            cfg = json.loads(json.dumps(a.zone_cfg.get(zid, {})))
+        a.wake.set()
+        self._bolge = {"zid": zid, "cfg": cfg, "sira": a.color_order.get(zid, "RGB"), "n": z["n"]}
+        fan = dict({"on": False, "count": 3, "ring": FAN_RINGS[0], "inner": 0.4, "start": -90, "cw": True,
+                    "order": "Sıralı", "first": "İç"}, **(cfg.get("fan") or {}))
+        return {"id": zid, "baslik": f"{z['title']}  ›  {z['zone']}", "cihaz": z["dev"], "fan_ok": bool(z["fan_ok"]),
+                "fan": zid in a.fans, "ters": bool(a.layout.get(zid, {}).get("rev", False)),
+                "sira": self._bolge["sira"], "siralar": list(ORDERS), "parlaklik": int(cfg.get("bright", 100)),
+                "boyutlanir": resizable, "led": start, "led_ust": min(TEST_LEDS, z["hi"]), "matris": bool(z["mat"]),
+                "sabit": z["n"], "gorunen": int(cfg.get("vleds") or z["n"] or 1), "halka": fan,
+                "halkalar": sorted(FAN_RINGS, key=tr_key), "test_renkleri": list(TEST_COLORS)}
+
+    def bolge_test(self, zid, renk=None, led=None):
+        """Test rengini / test edilen LED sayısını değiştirir."""
+        a = self._app
+        with a.lock:
+            if a.test is None:
+                a.test = {"zid": zid, "leds": int(led or 1), "rgb": TEST_COLORS["Kırmızı"]}
+            if renk in TEST_COLORS:
+                a.test["rgb"] = TEST_COLORS[renk]
+            if led is not None:
+                a.test["leds"] = int(led)
+        a.wake.set()
+
+    def bolge_sira(self, zid, sira):
+        a = self._app
+        with a.lock:
+            if sira == "RGB" or sira not in ORDERS:
+                a.color_order.pop(zid, None)
+            else:
+                a.color_order[zid] = sira
+        a.wake.set()
+
+    def bolge_canli(self, zid, veri):
+        """Pencere açıkken canlı uygulanır (sahnede hemen görünür): vleds ya da halka (fan) ayarı."""
+        kw = {}
+        if "vleds" in veri:
+            kw["vleds"] = max(1, min(120, int(veri["vleds"])))
+        if "halka" in veri:
+            kw["fan"] = self._halka(veri["halka"], int(veri.get("toplam") or 1))
+        self._app._zone_live(zid, **kw)
+
+    @staticmethod
+    def _halka(h, total):
+        count = max(1, min(8, int(h.get("count", 3))))
+        per = max(2, total // count)
+        k = max(1, min(per - 1, int(h.get("inner_leds") or round(per * float(h.get("inner", 0.4))))))
+        return {"on": bool(h.get("on")), "count": count, "ring": h.get("ring") if h.get("ring") in FAN_RINGS else FAN_RINGS[0],
+                "inner_leds": k, "inner": round(k / per, 3), "start": int(h.get("start", -90)), "cw": bool(h.get("cw", True)),
+                "order": "Ardışık" if h.get("order") == "Ardışık" else "Sıralı", "first": "Dış" if h.get("first") == "Dış" else "İç"}
+
+    def bolge_kaydet(self, zid, veri, uygula=True):
+        """Kaydeder. veri: fan, ters, parlaklik, led, gorunen. uygula: LED sayısını donanıma yazar, testi kapatır."""
+        a, z = self._app, self._bolge_bul(zid)
+        if z is None:
+            return
+        resizable = z["hi"] > z["lo"]
+        with a.lock:
+            if z["fan_ok"]:
+                (a.fans.add if veri.get("fan") else a.fans.discard)(zid)
+            cfg = a.zone_cfg.setdefault(zid, {})
+            cfg["bright"] = max(0, min(100, int(veri.get("parlaklik", 100))))
+            if not resizable and not z["mat"]:
+                cfg["vleds"] = max(1, min(120, int(veri.get("gorunen", 1))))
+            if zid in a.layout:
+                a.layout[zid]["rev"] = bool(veri.get("ters"))
+            a.layout_ver += 1
+            if uygula:
+                a.test = None
+            if self._bolge and self._bolge["zid"] == zid:
+                self._bolge.update(cfg=json.loads(json.dumps(cfg)), sira=a.color_order.get(zid, "RGB"))
+                if resizable:
+                    self._bolge["n"] = int(veri.get("led", z["n"]))
+        a.s["zone_cfg"] = a.zone_cfg
+        if uygula and resizable:
+            a.cmds.put(("resize", zid, max(int(veri.get("led", z["n"])), z["lo"])))
+        a._save_now()
+        a.wake.set()
+
+    def bolge_vazgec(self, zid):
+        """Pencere kaydetmeden kapandı: son kayıtlı hâle döner."""
+        a, z, b = self._app, self._bolge_bul(zid), self._bolge
+        if not b or b["zid"] != zid:
+            with a.lock:
+                a.test = None
+            return
+        with a.lock:
+            a.test = None
+            if b["cfg"]:
+                a.zone_cfg[zid] = b["cfg"]
+            else:
+                a.zone_cfg.pop(zid, None)
+            a.layout_ver += 1
+        self.bolge_sira(zid, b["sira"])
+        a.s["zone_cfg"] = a.zone_cfg
+        if z is not None and z["hi"] > z["lo"]:
+            a.cmds.put(("resize", zid, max(b["n"], z["lo"])))
+        self._bolge = None
+        a.wake.set()
+
+    # ================= Sistem sayfası =================
+    def sistem(self):
+        a = self._app
+        on = a.s.get("tray_items", a.TRAY_DEFAULT)
+        tile = lambda n, c, mine: {"ad": n, "renkler": {k: c[k] for k, _ in THEME_KEYS}, "benim": mine}
+        return {"tema": a.s.get("theme", "Mor"),
+                "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
+                           [tile(t["name"], theme_full(t["colors"]), True)
+                            for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
+                "otomatik": bool(autostart_enabled()), "tepside": bool(a.s.get("keep_in_tray", True)),
+                "guncelle": bool(a.s.get("auto_update", True)), "surum": APP_VERSION, "tepsi_var": a.tray is not None,
+                "ikon": a.s.get("icon") or "", "fps": a.fps, "fpsler": list(FPS_CHOICES), "eksik": missing_packages(),
+                "tepsi": [{"k": k, "ad": ad, "acik": k in on} for k, ad in a.TRAY_ITEMS],
+                "hesap": {"modlar": len(a.custom_modes), "temalar": len(a.user_themes),
+                          "anahtar": a.s.get("license_key", "")},
+                "reklam_test": bool(a.s.get("dev_ads"))}
+
+    def tema_uygula(self, ad):
+        self._app._apply_theme_name(ad)
+        return self._tema()
+
+    def tema_bilgi(self, ad=None):
+        """Tema düzenleyicinin açılış değerleri (ad None: şu anki temadan yeni tema)."""
+        a = self._app
+        old = next((t for t in a.user_themes if t["name"] == ad), None)
+        cols = theme_full(old["colors"] if old else a._theme_colors(a.s.get("theme", "Mor")))
+        return {"ad": ad or f"Temam {len(a.user_themes) + 1}", "renkler": cols,
+                "anahtarlar": [list(k) for k in THEME_KEYS], "secenekler": [list(o) for o in THEME_OPTS]}
+
+    def tema_kaydet(self, eski, ad, renkler, uygula):
+        """Hata yazısı ya da None döner."""
+        a = self._app
+        ad = str(ad or "").strip()
+        if not ad:
+            return "Temaya bir ad ver."
+        if ad in BUILTIN_THEMES or any(t["name"] == ad and t["name"] != eski for t in a.user_themes):
+            return "Bu adla bir tema zaten var, başka bir ad seç."
+        a._save_user_theme(eski, ad, theme_full(renkler))
+        if uygula or a.s.get("theme") == ad:
+            a._apply_theme_name(ad)
+        self._kaydet()
+        return None
+
+    def tema_sil(self, ad):
+        self._app._remove_user_theme(ad)
+        self._kaydet()
+        return self._tema()
+
+    def tema_kod(self, ad):
+        return theme_to_code(ad, self._app._theme_colors(ad))
+
+    def tema_ice(self, metin):
+        """Paylaşım kodundan / dosya içeriğinden tema ekler: {"ad"} ya da {"hata"}."""
+        a = self._app
+        try:
+            name, cols = theme_from_text(metin)
+        except ValueError as e:
+            return {"hata": f"Tema eklenemedi: {e}"}
+        used = set(BUILTIN_THEMES) | {t["name"] for t in a.user_themes}
+        base, k = name, 2
+        while name in used:
+            name, k = f"{base} {k}", k + 1
+        a.user_themes.append({"name": name, "colors": dict(cols)})
+        a.s["user_themes"] = a.user_themes
+        self._kaydet()
+        return {"ad": name}
+
+    def tema_dosyadan(self):
+        path = self._dosya(turler=("RGB Studio teması (*.json)", "Hepsi (*.*)"))
+        if not path:
+            return None
+        try:
+            with open(path, encoding="utf-8") as f:
+                return self.tema_ice(f.read(200000))
+        except OSError as e:
+            return {"hata": f"Dosya okunamadı: {e}"}
+
+    def tema_dosyaya(self, ad):
+        safe = "".join(ch for ch in ad if ch.isalnum() or ch in " -_").strip() or "tema"
+        path = self._dosya(kaydet=True, ad=f"{safe}.rgbtema.json", turler=("RGB Studio teması (*.json)",))
+        if not path:
+            return None
+        import base64
+        data = base64.urlsafe_b64decode(self.tema_kod(ad).split(":", 1)[1]).decode("utf-8")
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(data)
+        except OSError as e:
+            return {"hata": f"Tema kaydedilemedi: {e}"}
+        return {"yol": path}
+
+    def otomatik_baslat(self, acik):
+        ok, msg = set_autostart(bool(acik))
+        return {"hata": None if ok else f"Ayarlanamadı: {msg}", "acik": bool(autostart_enabled())}
+
+    def guncelleme_denetle(self):
+        self._app._check_updates_now()          # sonuç "update_check" olayıyla gelir (pencere.py)
+
+    def guncelle(self):
+        """Bulunan yeni sürümü indirip kurar; bitince program yeniden başlar ("updated" olayı)."""
+        a = self._app
+        if not self._guncelleme:
+            return
+        ver, url = self._guncelleme
+        a._set_status(f"{ver} indiriliyor…", "ok")
+        threading.Thread(target=guncelleme.install_async,
+                         args=(ver, url, lambda v: a.uiq.put(("updated", v)),
+                               lambda e: a.uiq.put(("update_failed", e))), daemon=True).start()
+
+    def ikon(self, degistir):
+        """degistir True: dosya seçtirir; False: yerleşik ikona döner."""
+        a = self._app
+        path = ""
+        if degistir:
+            path = self._dosya(turler=("Resim / ikon (*.png;*.ico)", "Hepsi (*.*)"))
+            if not path:
+                return self.sistem()
+        a.s["icon"] = path
+        save_settings(a.s)
+        if a.tray is not None:
+            try:
+                a.tray.icon = load_icon_image(path)
+            except Exception:
+                pass
+        return self.sistem()
+
+    def kisayol_olustur(self):
+        ok, msg = create_shortcut(icon_for_shortcut(self._app.s.get("icon", "")))
+        return "Masaüstüne 'RGB Studio' kısayolu oluşturuldu." if ok else f"Kısayol oluşturulamadı: {msg}"
+
+    def fps(self, n):
+        a = self._app
+        if int(n) in FPS_CHOICES:
+            a.fps = a.s["fps"] = int(n)
+            self._kaydet()
+        return self.sistem()
+
+    def paket_kur(self):
+        self._app._install_deps(missing_packages())       # sonuç "deps_done" olayıyla gelir
+
+    def yeniden_baslat(self):
+        self._app._save_now()
+        relaunch(["--restarted"])
+        self._cik()
+
+    def tepsi_ogesi(self, k, acik):
+        self._app._set_tray_item(k, bool(acik))
+        self._kaydet()
+
+    def sifirla(self):
+        """Bütün ayarları siler, programı yeniden başlatır (onayı sayfa alır)."""
+        a = self._app
+        a._settings_reset = True          # kapanışta eski ayarlar yeniden yazılmasın
+        for p in (ayarlar.SETTINGS_FILE, ayarlar.SETTINGS_FILE + ".yedek", ayarlar.SETTINGS_FILE + ".tmp"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        relaunch(["--restarted"])
+        self._cik()
+
+    def kaldir(self):
+        """Kaldir.bat'ı açıp programı kapatır; olmazsa hata yazısı döner."""
+        bat = os.path.join(APP_DIR, "Kaldir.bat")
+        if not os.path.isfile(bat):
+            return "Kaldir.bat bulunamadı. Programı güncelleyip tekrar dene."
+        try:
+            os.startfile(bat)
+        except Exception as e:
+            return f"Kaldırma başlatılamadı: {e}"
+        self._cik()
+        return None
+
+    # ---- Project Ads taslağı: destekçi anahtarı ve reklam alanı testi ----
+    def anahtar(self, k):
+        a = self._app
+        a.s["license_key"] = str(k or "").strip()
+        save_settings(a.s)
+        return self.sistem()
+
+    def destek(self):
+        webbrowser.open(SUPPORT_URL)
+
+    def reklam_test(self):
+        a = self._app
+        a.s["dev_ads"] = not a.s.get("dev_ads")
+        save_settings(a.s)
+        return self.sistem()
+
+    # ================= Işıklar sayfası =================
+    def sahne(self):
+        """Sahnedeki kutular ve LED konumları (1000×620'lik alanda). Canlı renkler ayrı gelir (_kare)."""
+        a = self._app
+        with a.lock:
+            scene = a.scene_ui
+            center = list(a.layout_center)
+        self._son_sahne = scene
+        return {"en": SCENE_W, "boy": SCENE_H, "merkez": center, "gizli": list(a.s.get("hidden_zones") or []),
+                "kutular": [{"id": t["id"], "ad": t["label"], "kutu": [round(v, 1) for v in t["box4"]],
+                             "pos": [[round(x, 1), round(y, 1)] for x, y in pos], "r": round(r, 2),
+                             "daire": [[round(v, 1) for v in c] for c in t.get("circles") or []]}
+                            for t in scene for pos, r in [fit_dots(t["pos"], t["box4"])]]}   # noktalar kutudan / başlıktan taşmaz
+
+    def sahne_ac(self, acik):
+        self._sahne_acik = bool(acik)
+
+    def _kare(self):
+        """Canlı kare: {bölge: "rrggbb…"} ve sahne değiştiyse y=true (sayfa sahne() ile yeniden alır)."""
+        a = self._app
+        with a.lock:
+            pv, scene = a.preview, a.scene_ui
+        try:
+            k = {z: bytes(max(0, min(255, int(v))) for c in cols for v in c).hex() for z, cols in pv.items()}
+        except (TypeError, ValueError):
+            return None
+        return {"k": k, "y": scene is not self._son_sahne}
+
+    def isiklar(self):
+        a = self._app
+        favs, target = set(a.favorites), a._target_key()
+        sel = [z for z in a.layout_multi if z in a.layout]
+        dirs = {a._effective_dir(z) for z in sel} if sel else {a.direction}
+        groups = []
+        for g in sorted(a.layout_groups, key=lambda g: tr_key(g["name"])):
+            mk = {a.zone_modes.get(m) for m in g["members"]}
+            groups.append({"id": g["id"], "ad": g["name"], "uyeler": list(g["members"]),
+                           "adlar": sorted((a._zone_title(m) for m in g["members"]), key=tr_key),
+                           "yon": g.get("dir") if g.get("dir") in DIRECTIONS else f"genel ({a.direction.lower()})",
+                           "mod": a._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"})
+        cls = a.effect_cls
+        hint = ""
+        if getattr(cls, "needs_audio", False):
+            hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
+                                   (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
+        return {
+            "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
+            "hedef_benim": a._custom(target) is not None,
+            "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
+                                               "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
+            "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), "ipucu": hint, "ses_hata": bool(AUDIO.error),
+            "palet": [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette],
+            "hiz": int(a.speed_var.get()), "parlaklik": int(a.bright_var.get()), "yogunluk": int(a.intensity_var.get()),
+            "kaydirici_bilgi": SLIDER_INFO, "yuzde100": dict(SLIDER_MAX), "yuzde100_varsayilan": dict(SLIDER_MAX_DEFAULT),
+            "yuzde100_sinir": {k: list(v) for k, v in SLIDER_MAX_LIMITS.items()},
+            "akis": a.flow, "akislar": list(FLOWS), "yon": next(iter(dirs)) if len(dirs) == 1 else None,
+            "yonler": list(DIRECTIONS), "yon_secili": len(sel),
+            "yon_ozel": any((a.layout.get(z) or {}).get("dir") or (a._group_of(z) or {}).get("dir") for z in sel),
+            "gruplar": groups,
+            "semalar": [{"ad": p["name"], "fav": bool(p.get("fav"))} for p in a.layout_presets],
+            "tepki": {"kb": a.react_kb, "ms": a.react_ms, "kb_sec": list(KB_REACTIONS), "ms_sec": list(MOUSE_REACTIONS),
+                      "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
+                      "hata": INPUT.error or ""},
+            "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
+                            "k": h.get("action")} for h in a.hotkeys],
+            "eylemler": [list(x) for x in HOTKEY_ACTIONS],
+            "kilit": {"caps": bool(a.lock_keys.get("caps")), "num": bool(a.lock_keys.get("num")),
+                      "scroll": bool(a.lock_keys.get("scroll")), "renk": to_hex(a.lock_color), "yanip": bool(a.lock_flash),
+                      "yanip_renk": to_hex(a.lock_flash_color), "bilgi": a.lock_info.text},
+        }
+
+    def _isik(self):
+        self._kaydet()
+        return self.isiklar()
+
+    # ---- seçim ve modlar ----
+    def sec(self, idler):
+        a = self._app
+        ids = {z for z in idler if z in a.layout}
+        a.preview_multi = set(ids)
+        a._layout_select(ids)
+        return self.isiklar()
+
+    def mod_uygula(self, k):
+        self._app._apply_mode(k)
+        return self._isik()
+
+    def mod_favori(self):
+        self._app._toggle_favorite()
+        return self._isik()
+
+    def mod_sil(self):
+        a = self._app
+        m = a._custom(a._target_key())
+        if m:
+            a._remove_custom_mode(m["id"])
+        return self._isik()
+
+    def mod_bilgi(self, duzenle):
+        """Mod düzenleyicinin açılış değerleri. duzenle False: seçili moddan yeni mod. {"hata"} dönebilir."""
+        a = self._app
+        key = a._target_key()
+        cls, m = a._mode_cls(key), a._custom(key)
+        if cls is None:
+            return {"hata": "Seçili cihazların modları farklı. Önce listeden bir mod seç."}
+        if duzenle and not m:
+            return {"hata": "Hazır modlar değiştirilemez. Bu modu düzenlemek için önce 'Yeni mod olarak kaydet' ile "
+                            "kendi modunu oluştur."}
+        data = {k: m[k] for k in ("palette", "speed", "intensity", "brightness") if k in m} if m else a._current_settings()
+        data.update(a._mode_audio(key))
+        thr = float(data.get("thr", 1.5))
+        step = min(range(len(THR_STEPS)), key=lambda i: abs(THR_STEPS[i] - thr))
+        return {"id": m["id"] if duzenle else None, "temel": cls.name, "sarki": bool(getattr(cls, "needs_audio", False)),
+                "ad": m["name"] if duzenle else f"{a._mode_name(key)} (benim)",
+                "palet": [{"rgb": to_hex(c["rgb"]), "on": bool(c.get("on", True))} for c in data.get("palette") or []]
+                         or [{"rgb": "#8b5cf6", "on": True}],
+                "hiz": pct_from_speed(data.get("speed", 1.0)), "parlaklik": int(data.get("brightness", a.bright_pct)),
+                "yogunluk": int(data.get("intensity", 100)), "duyarlilik": int(round(float(data.get("sens", 1.0)) * 100)),
+                "hassasiyet": len(THR_STEPS) - step, "hassasiyet_ust": len(THR_STEPS),
+                "odak": data.get("focus", "Tümü") if data.get("focus") in FOCUS else "Tümü", "odaklar": list(FOCUS),
+                "bilgi": SLIDER_INFO}
+
+    def mod_kaydet(self, veri):
+        a = self._app
+        name = str(veri.get("ad") or "").strip()
+        if not name:
+            return self.isiklar()
+        out = {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in _renkler(veri.get("palet"))],
+               "speed": round(speed_from_pct(int(veri["hiz"])), 3), "brightness": int(veri["parlaklik"]),
+               "intensity": int(veri["yogunluk"])}
+        if veri.get("sarki"):
+            n = len(THR_STEPS)
+            out.update({"focus": veri.get("odak") if veri.get("odak") in FOCUS else "Tümü",
+                        "sens": round(int(veri["duyarlilik"]) / 100, 2),
+                        "thr": THR_STEPS[max(0, min(n - 1, n - int(veri["hassasiyet"])))]})
+        if veri.get("id"):
+            a._update_custom_mode(veri["id"], name, out)
+        else:
+            a._add_custom_mode(name, veri["temel"], out)
+        return self._isik()
+
+    def genel_moda(self):
+        self._app._pv_reset_selected()
+        return self._isik()
+
+    # ---- palet ve kaydırıcılar ----
+    def palet(self, liste):
+        a = self._app
+        a.palette = _renkler(liste)
+        a._sync_palette()
+        self._kaydet()
+        return [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette]
+
+    def kaydirici(self, ad, deger, bitti=False):
+        """ad: hiz / parlaklik / yogunluk. Sürüklerken kaydetmez; bırakınca (bitti) kaydeder."""
+        a = self._app
+        var = {"hiz": a.speed_var, "parlaklik": a.bright_var, "yogunluk": a.intensity_var}.get(ad)
+        if var is None:
+            return
+        var.set(max(0 if ad == "parlaklik" else 1, min(100, int(deger))))
+        a._on_sliders()
+        if bitti:
+            self._kaydet()
+
+    def yuzde100(self, degerler=None):
+        self._app._set_slider_max(degerler or dict(SLIDER_MAX_DEFAULT))
+        return self._isik()
+
+    # ---- yerleşim ----
+    def akis(self, f):
+        if f in FLOWS:
+            self._app._set_flow(f)
+        return self._isik()
+
+    def yon(self, d):
+        if d in DIRECTIONS:
+            self._app._set_direction(d)
+        return self._isik()
+
+    def yon_sifirla(self):
+        self._app._clear_dir_override()
+        return self._isik()
+
+    def arac(self, eylem):
+        if eylem in ("rotate", "reverse", "grow", "shrink", "reset"):
+            self._app._layout_tool(eylem)
+        return self._isik()
+
+    def tasi(self, idler, dx, dy):
+        self._app._move_boxes(list(idler), float(dx), float(dy))
+        self._kaydet()
+
+    def merkez(self, x, y):
+        self._app._move_center(float(x), float(y))
+        self._kaydet()
+
+    # ---- gruplar ve şemalar ----
+    def grupla(self):
+        a = self._app
+        ids = sorted(z for z in a.layout_multi if z in a.layout)
+        if len(ids) < 2:
+            return {"hata": "Gruplamak için sahnede en az iki cihaz seç."}
+        used, k = {g["name"] for g in a.layout_groups}, 1
+        while f"Grup {k}" in used:
+            k += 1
+        a._make_group(f"Grup {k}", ids)
+        return self._isik()
+
+    def gruptan_cikar(self):
+        self._app._ungroup_selected()
+        return self._isik()
+
+    def grup_dagit(self, gid):
+        self._app._delete_group(gid)
+        return self._isik()
+
+    def grup_ad(self, gid, ad):
+        a = self._app
+        g = next((g for g in a.layout_groups if g["id"] == gid), None)
+        if g and str(ad or "").strip():
+            g["name"] = str(ad).strip()
+            a._save_groups()
+        return self._isik()
+
+    def sema_kaydet(self, ad):
+        if str(ad or "").strip():
+            self._app._store_preset(str(ad).strip())
+        return self._isik()
+
+    def sema_yukle(self, ad):
+        a = self._app
+        a._load_preset(ad)
+        self.sec([])
+        return self._isik()
+
+    def sema_sil(self, ad):
+        a = self._app
+        a.layout_presets = [p for p in a.layout_presets if p["name"] != ad]
+        a.preview_presets = [p for p in a.preview_presets if p["name"] != ad]
+        a._save_presets()
+        return self._isik()
+
+    def sema_ad(self, eski, yeni):
+        a = self._app
+        yeni = str(yeni or "").strip()
+        if not yeni or yeni == eski:
+            return self.isiklar()
+        if any(p["name"] == yeni for p in a.layout_presets):
+            return {"hata": "Bu adla bir şema zaten var."}
+        for p in a.layout_presets:
+            if p["name"] == eski:
+                p["name"] = yeni
+        a.preview_presets = [p for p in a.preview_presets if p["name"] != eski]
+        a._save_presets()
+        return self._isik()
+
+    def sema_fav(self, ad):
+        self._app._fav_preset(ad)
+        return self._isik()
+
+    # ---- tepkiler, kısayollar, kilit tuşları ----
+    def tepki(self, tur, secenek):
+        if secenek in (KB_REACTIONS if tur == "kb" else MOUSE_REACTIONS):
+            self._app._set_reaction("kb" if tur == "kb" else "ms", secenek)
+        return self._isik()
+
+    def renk_gecis(self, k):
+        self._app._set_color_switch("random" if k == "random" else "list")
+        return self._isik()
+
+    def tepki_renkleri(self, liste):
+        a = self._app
+        cols = [c["rgb"] for c in _renkler(liste)] or [(255, 0, 0)]
+        with a.lock:
+            a.react_colors = cols
+        a.s["react_colors"] = [list(c) for c in cols]
+        self._kaydet()
+        return [{"rgb": to_hex(c), "on": True} for c in cols]
+
+    def kisayol_basla(self):
+        """Kısayol penceresi açıldı: tuşlar dinlenmeye başlar (kisayol_durum ile okunur)."""
+        INPUT.start()
+        INPUT.diag.clear()
+        INPUT.diag_on = True
+        INPUT.start_capture()
+
+    def kisayol_durum(self):
+        cap = INPUT.capture
+        keys = sorted(cap) if cap else []
+        return {"tuslar": keys, "etiket": hotkey_label(keys) if keys else "", "bitti": bool(INPUT.capture_done),
+                "olaylar": [f"{src:5} {text}" for _, src, text in list(INPUT.diag)[-6:]], "hata": INPUT.error or ""}
+
+    def kisayol_bitir(self):
+        INPUT.stop_capture()
+        INPUT.diag_on = False
+
+    def kisayol_kaydet(self, tuslar, eylem, index=None):
+        a = self._app
+        if not tuslar and index is not None and 0 <= index < len(a.hotkeys):
+            tuslar = list(a.hotkeys[index]["keys"])           # yalnızca eylem değişti
+        if not tuslar or not a._add_hotkey(list(tuslar), eylem, index):
+            return {"hata": "Önce tuşlara bas."}
+        self.kisayol_bitir()
+        return self._isik()
+
+    def kisayol_sil(self, i):
+        self._app._remove_hotkey(int(i))
+        return self._isik()
+
+    def kisayol_tani(self):
+        return self._app._save_key_diag()
+
+    def kilit(self, anahtar, acik):
+        a = self._app
+        if anahtar in ("caps", "num", "scroll"):
+            with a.lock:
+                a.lock_keys[anahtar] = bool(acik)
+            a.s["lock_keys"] = dict(a.lock_keys)
+        elif anahtar == "yanip":
+            with a.lock:
+                a.lock_flash = bool(acik)
+            a.s["lock_flash"] = a.lock_flash
+        a._update_lock_info()
+        a.wake.set()
+        return self._isik()
+
+    def kilit_renk(self, renk, yanip=False):
+        a = self._app
+        rgb = _rgb(renk)
+        with a.lock:
+            if yanip:
+                a.lock_flash_color = rgb
+            else:
+                a.lock_color = rgb
+        a.s["lock_flash_color" if yanip else "lock_color"] = list(rgb)
+        a._update_lock_info()
+        return self._isik()
+
+    def kilit_goster(self):
+        return len(self._app._show_lock_leds())
+
+    # ---- LED yerleşimi penceresi ----
+    def _hedef(self, zid):
+        a = self._app
+        with a.lock:
+            return next((t for t in a.scene_ui if t["id"] == zid), None)
+
+    def led_bilgi(self, zid):
+        a = self._app
+        tg = self._hedef(zid)
+        if not zid or zid not in a.layout or tg is None:
+            return {"hata": "Önce sahnede tek bir cihaz seç."}
+        z = self._bolge_bul(zid) or {}
+        names = {i: k for k, i in (z.get("keys") or {}).items()}
+        box = a.layout[zid]
+        bx, by, bw, bh = box4(box)
+        f = lambda v, lo, size: max(0.0, min(1.0, (v - lo) / size if size else 0.5))
+        self._led_eski = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
+        return {"id": zid, "baslik": a._zone_title(zid), "en": bw, "boy": bh,
+                "adlar": [names.get(i, f"LED {i + 1}") for i in range(len(tg["pos"]))],
+                "frac": [[f(px, bx, bw), f(py, by, bh)] for px, py in tg["pos"]],
+                "daire": [[(cx - bx) / bw, (cy - by) / bh, r / bw, r / bh] for cx, cy, r in tg.get("circles") or []],
+                "yapistir": bool(a.s.get("led_snap", True))}
+
+    def led_sec(self, zid, i):
+        """Seçilen LED cihazda beyaz yanar (i None: söner)."""
+        a = self._app
+        with a.lock:
+            a.led_probe = (zid, int(i)) if i is not None else None
+        a.wake.set()
+
+    def led_konum(self, zid, frac):
+        self._app._set_custom_pos(zid, [(float(x), float(y)) for x, y in frac] if frac else None)
+
+    def led_sablon(self, zid, tur):
+        """Şablonu uygular, yeni konumları döndürür. tur: line (varsayılan) / mouse / ring."""
+        a = self._app
+        tg, box = self._hedef(zid), a.layout.get(zid)
+        if tg is None or box is None:
+            return []
+        n = len(tg["pos"])
+        if tur == "mouse":
+            new = mouse_template(n)
+        elif tur == "ring":
+            new = ring_template(n)
+        else:
+            a._set_custom_pos(zid, None)
+            z = self._bolge_bul(zid) or {}
+            plain = dict(box, custom_pos=None)
+            bx, by, bw, bh = box4(box)
+            fcfg = (a.zone_cfg.get(zid) or {}).get("fan") or {}
+            pos = fan_layout(n, plain, fcfg)[0] if tg.get("circles") and fcfg.get("on") else \
+                led_positions(n, z.get("mat"), plain)
+            return [[(px - bx) / bw, (py - by) / bh] for px, py in pos]
+        a._set_custom_pos(zid, new)
+        return [list(p) for p in new]
+
+    def led_bitir(self, zid, kaydet):
+        """Pencere kapandı: kaydet False ise açılıştaki konumlara döner."""
+        a = self._app
+        with a.lock:
+            a.led_probe = None
+        if kaydet:
+            box = a.layout.get(zid) or {}
+            self._led_eski = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
+            save_settings(a.s)
+        else:
+            a._set_custom_pos(zid, getattr(self, "_led_eski", None))
+        a.wake.set()

@@ -25,6 +25,7 @@ orig_App=r.App; holder={}
 class Spy(orig_App):
     def __init__(s, root): holder["app"]=s; super().__init__(root)
 r.App=Spy
+r.use_new_ui=lambda s: False        # bu test eski (Tk) arayüzün açılış yolunu dener
 r.main(); app=holder["app"]; run_after(3)
 print("main() ile açıldı; sayfa:", app.page, "| sürüm etiketi:", any("sürüm" in str(w.kw.get("text","")) for w in app.root.winfo_children()[0].winfo_children()))
 # 2) fan sayfası: sahte fan verisiyle satırlar, mod düğmeleri, kaydırıcı, eğri, ad verme

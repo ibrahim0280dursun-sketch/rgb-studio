@@ -6,7 +6,7 @@ sys.path.insert(0, _os.path.join(_KOK, "program"))
 import rgb_studio as r
 
 # --- 1) paket ve dağıtım
-assert r.DEFAULTS["new_ui"] is False
+assert r.DEFAULTS["new_ui"] is True
 assert r.PACKAGES.get("webview") == "pywebview"
 assert "program/arayuz" in open(_os.path.join(_KOK, ".github", "workflows", "surum.yml"), encoding="utf-8").read()
 
@@ -17,7 +17,7 @@ for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
 def _tk_yok(*a, **k): raise AssertionError("Tk açıldı")
 if r.tk is not None: r.tk.Tk = _tk_yok
 app = r.App.headless()
-assert app.root is None and app.mode_key and app.fps == 144 and app.running
+assert app.tksiz and app.mode_key and app.fps == 144 and app.running
 app.s["audio_auto"] = True; app._save_now()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is True
 app.s["audio_auto"] = False; app._schedule_save()          # Tk'siz: ertelemeden yazar
@@ -27,9 +27,9 @@ assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is False
 r.OUTPUTS.refresh = lambda: None
 k = r.Kopru(app)
 d = k.durum(); json.dumps(d)
-assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6" and len(d["tema"]) == 8
+assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6" and len(d["tema"]) == 12
 assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "ses", "fan", "sunucu", "sistem"]
-assert [p["id"] for p in d["sayfalar"] if p["hazir"]] == ["ses"] and d["sayfa"] == "ses"
+assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}
 v = k.ses(); json.dumps(v)
@@ -46,11 +46,12 @@ assert r.olay_js("audio", None) == 'olay("ses", null)'
 assert r.olay_js("bilinmeyen", 1) is None
 js = r.olay_js("status", ('a"b</script>', "ok"))
 assert js.startswith('olay("durum", ') and json.loads(js[len('olay("durum", '):-1]) == {"metin": 'a"b</script>', "durum": "ok"}
-assert "eski arayüze dön" in r.olay_js("update_found", ("12.99", "url", "notlar"))
+assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run() içinde işlenir (sürüm notu penceresi)
+assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
 
 # --- 6) açılışta hangi arayüz: ayar açık VE pywebview kuruluysa yenisi; açılamazsa eski arayüze dönülür
 r.missing_packages = lambda: []
-assert r.use_new_ui({"new_ui": False}) is False and r.use_new_ui({}) is False and r.use_new_ui({"new_ui": True}) is True
+assert r.use_new_ui({"new_ui": False}) is False and r.use_new_ui({"new_ui": True}) is True
 r.missing_packages = lambda: ["pywebview"]            # ör. güncelleme zip'i paketi kurmaz
 assert r.use_new_ui({"new_ui": True}) is False
 r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")

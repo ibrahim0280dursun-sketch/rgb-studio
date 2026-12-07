@@ -1,4 +1,4 @@
-"""Reklam alanları (v13 hazırlığı, şimdilik yalnızca TEST): Sistem > Geliştirici > "Reklam alanlarını göster"
+"""Reklam alanları (Project Ads hazırlığı, şimdilik yalnızca TEST): Sistem > Geliştirici > "Reklam alanlarını göster"
 açıkken kenar menüde ve sayfa başlığının altında örnek reklam kartları görünür. Gerçek reklamlar ileride
 GitHub'daki bir JSON'dan gelecek; destekçi anahtarı (license_key) varsa gizlenecek. Kart biçimi aynı kalır:
 {"title", "text", "image" (isteğe bağlı), "link"}. Açılır pencere ve izleme YOK.
