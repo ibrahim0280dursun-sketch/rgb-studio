@@ -2,13 +2,13 @@
 import json, os as _os, sys, tempfile
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
-sys.path.insert(0, _os.path.join(_KOK, "program"))
+sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
 
 # --- 1) paket ve dağıtım
 assert r.DEFAULTS["new_ui"] is True
 assert r.PACKAGES.get("webview") == "pywebview"
-assert "program/arayuz" in open(_os.path.join(_KOK, ".github", "workflows", "surum.yml"), encoding="utf-8").read()
+assert "program/dosyalar" in open(_os.path.join(_KOK, ".github", "workflows", "surum.yml"), encoding="utf-8").read()
 
 # --- 3) App Tk'siz kurulur (pencere açmadan), ayarları kaydeder
 r.SETTINGS_FILE = _os.path.join(tempfile.gettempdir(), "rgb_yeni_arayuz.json")

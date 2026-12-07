@@ -1,6 +1,6 @@
 import os as _os, sys
 sys.modules['openrgb'] = None
-sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "program"))
+sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
 
 p = r.pick_speaker

@@ -1,0 +1,104 @@
+"""13.3 klasör düzeni: eski düzenden taşıma, eski dosyaların temizliği, güncelleme yedeği ve yedeğe geri dönüş."""
+import os, pathlib, shutil, subprocess, sys, tempfile, time, zipfile
+_TEST = os.path.dirname(os.path.abspath(__file__))
+_PROG = os.path.join(os.path.dirname(_TEST), "program", "dosyalar")
+sys.path.insert(0, _PROG)
+import rgb_studio as r
+
+td = tempfile.mkdtemp(prefix="rgb_klasor_test_")
+r.LOG_DIR = os.path.join(td, "log")
+
+
+def yaz(*yol, metin=""):
+    p = os.path.join(*yol)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(metin)
+    return p
+
+
+oku = lambda *yol: open(os.path.join(*yol), encoding="utf-8").read()
+var = lambda *yol: os.path.exists(os.path.join(*yol))
+try:
+    # --- 1) eski düzen: her şey exe'nin yanında; güncelleme dosyalar/ klasörünü ve yönlendirmeleri getirdi
+    kok = os.path.join(td, "RGB Studio"); yeni = os.path.join(kok, "dosyalar")
+    yaz(yeni, "rgb_studio.py"); yaz(yeni, "studio", "ayarlar.py")
+    yaz(kok, "rgb_studio_ayarlar.json", metin="eski ayar"); yaz(kok, "loglar", "a.txt", metin="log")
+    yaz(kok, "runtime", "base_python.txt"); yaz(kok, "runtime", "x._pth", metin=os.path.join(kok, "runtime") + "\nimport site\n")
+    yaz(kok, "studio", "ayarlar.py"); yaz(kok, "arayuz", "index.html"); yaz(kok, "kurulum.py"); yaz(kok, "rgb_studio.ico")
+    yaz(kok, "rgb_studio.py", metin="# eski_duzen yönlendirmesi"); yaz(kok, "Kurulum.bat", metin='@"%~dp0dosyalar\\Kurulum.bat"')
+    yaz(kok, "notlarım.txt", metin="benim"); yaz(kok, "RGB Studio.exe")
+    r.migrate_old_layout(kok, yeni)
+    assert oku(yeni, "rgb_studio_ayarlar.json") == "eski ayar" and not var(kok, "rgb_studio_ayarlar.json")
+    assert oku(yeni, "loglar", "a.txt") == "log" and not var(kok, "loglar") and var(kok, "runtime")
+    assert oku(yeni, "runtime", "x._pth").startswith(os.path.join(yeni, "runtime") + "\n"), oku(yeni, "runtime", "x._pth")
+    yaz(yeni, "runtime", "x._pth", metin=os.path.join(kok, "runtime"))     # kopya yarım kaldıysa yol sonra düzelir
+    r.migrate_old_layout(kok, yeni)
+    assert oku(yeni, "runtime", "x._pth") == os.path.join(yeni, "runtime")
+    # eski kopya kapanırken ayarı eski yere yazdıysa (daha yeni) o alınır; daha eskiyse yenisi kalır
+    p = yaz(kok, "rgb_studio_ayarlar.json", metin="daha yeni"); os.utime(p, (time.time() + 5, time.time() + 5))
+    r.migrate_old_layout(kok, yeni)
+    assert oku(yeni, "rgb_studio_ayarlar.json") == "daha yeni"
+    p = yaz(kok, "rgb_studio_ayarlar.json", metin="bayat"); os.utime(p, (1, 1))
+    r.migrate_old_layout(kok, yeni)
+    assert oku(yeni, "rgb_studio_ayarlar.json") == "daha yeni" and not var(kok, "rgb_studio_ayarlar.json")
+    # temizlik: exe / görev henüz eski yeri açıyorsa yönlendirmeler kalır
+    assert r.clean_old_layout(False, kok, yeni) is True
+    assert not var(kok, "studio") and not var(kok, "arayuz") and not var(kok, "kurulum.py") and not var(kok, "rgb_studio.ico")
+    assert var(kok, "rgb_studio.py") and var(kok, "Kurulum.bat") and var(kok, "runtime")
+    assert r.clean_old_layout(True, kok, yeni) is False
+    assert sorted(os.listdir(kok)) == ["RGB Studio.exe", "dosyalar", "notlarım.txt"], os.listdir(kok)
+
+
+    # --- 2) dosyalar/ başka bir klasöre (ör. Belgeler) konduysa oradaki aynı adlı şeylere dokunulmaz
+    kok3 = os.path.join(td, "Belgeler"); yeni3 = os.path.join(kok3, "dosyalar")
+    yaz(yeni3, "rgb_studio.py"); yaz(kok3, "studio", "sarki.mp3"); yaz(kok3, "loglar", "b.txt"); yaz(kok3, "runtime", "c.txt")
+    yaz(kok3, "Kurulum.bat", metin="başka program"); yaz(kok3, "arayuz", "x")
+    once = sorted(os.listdir(kok3))
+    r.migrate_old_layout(kok3, yeni3)
+    assert r.clean_old_layout(True, kok3, yeni3) is False
+    assert sorted(os.listdir(kok3)) == once and var(kok3, "studio", "sarki.mp3") and var(kok3, "loglar", "b.txt")
+
+    # --- 3) güncelleme: o anki sürüm yedek/ klasörüne alınır, ayarlar yedeğe girmez, açılınca yedek silinir
+    app = os.path.join(td, "kurulu", "dosyalar")
+    yaz(app, "rgb_studio.py", metin="eski"); yaz(app, "studio", "a.py", metin="eski a"); yaz(app, "rgb_studio_ayarlar.json", metin="ayar")
+    yaz(app, "yedek", "cop.py")
+    z = os.path.join(td, "g.zip")
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("RGB Studio/dosyalar/rgb_studio.py", "yeni"); f.writestr("RGB Studio/dosyalar/studio/a.py", "yeni a")
+        f.writestr("RGB Studio/dosyalar/rgb_studio_ayarlar.json", "zipteki ayar"); f.writestr("RGB Studio/rgb_studio.py", "# eski_duzen")
+    r.install(pathlib.Path(z).as_uri(), app)
+    assert oku(app, "rgb_studio.py") == "yeni" and oku(app, "studio", "a.py") == "yeni a"
+    assert oku(app, "yedek", "rgb_studio.py") == "eski" and oku(app, "yedek", "studio", "a.py") == "eski a"
+    assert not var(app, "yedek", "cop.py") and not var(app, "yedek", "rgb_studio_ayarlar.json") and not var(app, "dosyalar")
+    assert oku(app, "rgb_studio_ayarlar.json") == "ayar"
+    eski_app = r.APP_DIR; r.APP_DIR = app
+    try: r.drop_backup()
+    finally: r.APP_DIR = eski_app
+    assert not var(app, "yedek")
+    # bozuk zip: hiçbir şeye dokunulmaz
+    with zipfile.ZipFile(z, "w") as f: f.writestr("RGB Studio/baska.txt", "x")
+    try: r.install(pathlib.Path(z).as_uri(), app); raise SystemExit("bozuk zip kuruldu")
+    except RuntimeError: pass
+    assert oku(app, "rgb_studio.py") == "yeni" and not var(app, "yedek")
+
+    # --- 4) yeni sürüm yüklenemiyorsa rgb_studio.py yedeği geri koyar ve onu açar
+    bozuk = os.path.join(td, "bozuk")
+    shutil.copy2(os.path.join(_PROG, "rgb_studio.py"), yaz(bozuk, "rgb_studio.py"))
+    yaz(bozuk, "studio", "__init__.py", metin="raise RuntimeError('bozuk güncelleme')")
+    iz = os.path.join(td, "geri.txt")
+    yaz(bozuk, "yedek", "rgb_studio.py", metin=f"open({iz!r}, 'w').write('geri')")
+    subprocess.run([sys.executable, os.path.join(bozuk, "rgb_studio.py")], timeout=30, capture_output=True)
+    for _ in range(50):
+        if os.path.exists(iz): break
+        time.sleep(0.2)
+    assert os.path.exists(iz), "yedekteki sürüm açılmadı"
+    assert not var(bozuk, "yedek") and "geri" in oku(bozuk, "rgb_studio.py")
+
+    # --- 5) dağıtım: zip dosyalar/ klasörünü ve eski sürümler için yönlendirmeleri taşır
+    yml = oku(os.path.dirname(_TEST), ".github", "workflows", "surum.yml")
+    assert "program/dosyalar" in yml and "eski_duzen.py" in yml and "Kurulum.bat" in yml
+    assert "eski_duzen" in oku(_PROG, "eski_duzen.py") and r.STUBS["rgb_studio.py"] == "eski_duzen"
+finally:
+    shutil.rmtree(td, ignore_errors=True)
+print("KLASÖR DÜZENİ TESTİ OK")

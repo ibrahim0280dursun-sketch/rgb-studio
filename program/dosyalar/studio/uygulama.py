@@ -34,7 +34,7 @@ from .ses_cikis import OUTPUTS
 from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
-from .ikon import apply_window_icon, ICON_B64, load_icon_image
+from .ikon import apply_window_icon, create_shortcut, ICON_B64, icon_for_shortcut, load_icon_image
 from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W
 from .reklam import ad_card, ads_enabled, TEST_ADS
 from .sayfa_onizleme import OnizlemeSayfasi
@@ -196,14 +196,18 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
                              daemon=True).start()
-        threading.Thread(target=guncelleme.trim_old_versions, daemon=True).start()   # en fazla 3 eski sürüm
+        threading.Thread(target=guncelleme.drop_backup, daemon=True).start()   # açıldık: güncelleme yedeği gerekmez
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
-            threading.Thread(target=startup_setup, daemon=True).start()
+            threading.Thread(target=self._startup_setup, daemon=True).start()
         if self.s.get("seen_version") != APP_VERSION and not guncelleme.is_dev_copy():
             # güncellemeden sonraki ilk açılış: bu sürümün yenilikleri bir kez gösterilir
             self.s["seen_version"] = APP_VERSION
             threading.Thread(target=guncelleme.whats_new, args=(lambda *n: self.uiq.put(("whats_new", n)),),
                              daemon=True).start()
+
+    def _startup_setup(self):
+        if startup_setup():          # 13.3 öncesi klasör düzeni temizlendi: masaüstü kısayolunun ikonu da taşındı
+            create_shortcut(icon_for_shortcut(self.s.get("icon", "")))
 
     def _on_ui_error(self, exc, val, tb):
         """Arayüzdeki bir hata programı asla kapatmaz: kaydedilir, durum satırında gösterilir.

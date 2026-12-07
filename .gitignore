@@ -6,3 +6,9 @@ rgb_studio_ayarlar.json
 program/loglar/
 program/runtime/
 .superpowers/
+yedek/
+kurulum_kaydi.json
+rgb_studio_ayarlar.json.yedek
+rgb_studio_custom.ico
+*.exe
+*.lnk

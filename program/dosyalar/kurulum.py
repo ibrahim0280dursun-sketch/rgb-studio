@@ -453,8 +453,8 @@ def launcher_exe():
     except Exception as e:
         line(f"  RGB Studio.exe (program klasörü) hazırlanamadı: {e}")
         return None
-    line("  Program klasörüne 'RGB Studio.exe' kondu (çift tıklayınca program açılır)." if exe else
-         "  Program klasörüne 'RGB Studio.exe' konamadı (ayrıntı loglar klasöründe); kısayol kullanılacak.")
+    line("  Ana klasöre 'RGB Studio.exe' kondu (çift tıklayınca program açılır)." if exe else
+         "  Ana klasöre 'RGB Studio.exe' konamadı (ayrıntı loglar klasöründe); kısayol kullanılacak.")
     return exe
 
 
@@ -509,7 +509,7 @@ def main():
         line("  Elle kurman gerekenler: " + ", ".join(missing) + " (indirme sayfaları açıldı).")
         line("  Kurduktan sonra programı açman yeterli; Kurulum.bat'ı tekrar çalıştırmana gerek yok.")
     line("  Bundan sonra programı 'RGB Studio' kısayolu ile aç.")
-    line("  Kaldırmak istersen: program klasöründeki Kaldir.bat (ya da Sistem > Programı kaldır).")
+    line("  Kaldırmak istersen: dosyalar klasöründeki Kaldir.bat (ya da Sistem > Programı kaldır).")
     line("  İlk açılışta Windows yönetici izni sorar: 'Evet' de (fanlar ve RAM ışıkları için gerekli).")
     try:
         input("\n  Programı şimdi açmak için Enter'a bas...")

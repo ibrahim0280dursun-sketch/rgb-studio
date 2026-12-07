@@ -12,7 +12,8 @@ import sys
 import threading
 import time
 
-from .ayarlar import APP_DIR, APP_VERSION, tr_key
+from .ayarlar import APP_DIR, APP_VERSION, ROOT_DIR, tr_key
+from . import guncelleme
 from .kayit import _force_exit_later
 
 
@@ -268,7 +269,7 @@ def stop_openrgb():
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APPROVED_KEY = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"
 RUN_NAME = "RGB Studio"
-LAUNCHER_EXE = os.path.join(APP_DIR, "RGB Studio.exe")
+LAUNCHER_EXE = os.path.join(ROOT_DIR, "RGB Studio.exe")
 
 TASK_XML = """<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -311,13 +312,21 @@ def autostart_enabled():
     return bool(_run_value()) or _old_autostart()
 
 
+def _task_xml():
+    r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME, "/XML"], capture_output=True, text=True,
+                       errors="replace", creationflags=NO_WINDOW)      # hata iletisi konsol kod sayfasında gelir
+    return (r.stdout or "") if r.returncode == 0 else ""
+
+
 def _old_autostart():
     """12.0'dan önceki biçim: oturum açılınca tetiklenen görev (Başlangıç listesinde görünmüyordu)."""
-    if not _task_exists():
-        return False
-    r = subprocess.run(["schtasks", "/Query", "/TN", TASK_NAME, "/XML"], capture_output=True, text=True,
-                       creationflags=NO_WINDOW)
-    return "LogonTrigger" in (r.stdout or "")
+    return "LogonTrigger" in _task_xml()
+
+
+def _task_moved():
+    """Yönetici görevi başka bir yerdeki (ör. 13.3 öncesi klasör düzeni) rgb_studio.py'yi mi açıyor?"""
+    x = _task_xml()
+    return bool(x) and _xml(MAIN_SCRIPT).lower() not in x.lower()
 
 
 def set_autostart(on):
@@ -379,16 +388,29 @@ def migrate_autostart():
         if sys.platform != "win32":
             return
         v = _run_value()
-        if (not v and _old_autostart()) or (v and os.path.isfile(LAUNCHER_EXE) and LAUNCHER_EXE not in v):
+        if (not v and _old_autostart()) or (v and os.path.isfile(LAUNCHER_EXE) and LAUNCHER_EXE not in v) \
+                or (v and _task_moved()):
             set_autostart(True)
     except Exception:
         pass
 
 
+def _launcher_stamp():
+    ver = ".".join((APP_VERSION.split(".") + ["0", "0", "0"])[:4])
+    return ver, f"{ver}|{windowless_python()}|dosyalar"
+
+
 def startup_setup():
-    """Açılışta arka planda: RGB Studio.exe'yi hazırla, otomatik başlatmayı yeni biçime çevir."""
+    """Açılışta arka planda: RGB Studio.exe'yi hazırla, otomatik başlatmayı yeni biçime çevir, 13.3 öncesi
+    klasör düzeninden kalanları sil. Dönüş: eski düzen temizlendiyse True (masaüstü kısayolu yenilenmeli)."""
     ensure_launcher_exe()
     migrate_autostart()
+    try:        # eski exe / görev hâlâ üst klasördeki rgb_studio.py'yi açıyorsa o dosya kalır
+        with open(os.path.join(APP_DIR, "runtime", "launcher.txt"), encoding="utf-8") as f:
+            ready = f.read() == _launcher_stamp()[1] and not _task_moved()
+    except OSError:
+        ready = False
+    return guncelleme.clean_old_layout(stubs=ready)
 
 
 # ---- RGB Studio.exe: program klasöründe çift tıklanınca programı açan küçük başlatıcı ----
@@ -428,8 +450,10 @@ static class RgbStudioLauncher
             }
             catch (Exception) { }
         }
-        string script = Path.Combine(dir, "rgb_studio.py");
-        string rt = Path.Combine(Path.Combine(dir, "runtime"), "RGB Studio.exe");
+        string app = Path.Combine(dir, "dosyalar");          // 13.3: program dosyaları alt klasörde
+        if (!File.Exists(Path.Combine(app, "rgb_studio.py"))) app = dir;
+        string script = Path.Combine(app, "rgb_studio.py");
+        string rt = Path.Combine(Path.Combine(app, "runtime"), "RGB Studio.exe");
         StringBuilder sb = new StringBuilder("\"" + script + "\"");
         foreach (string a in args) sb.Append(" \"" + (a == "--autostart" ? "--tray" : a) + "\"");
         string[] cands = { rt, PY, "pythonw.exe", "pyw.exe" };
@@ -440,7 +464,7 @@ static class RgbStudioLauncher
             {
                 ProcessStartInfo s = new ProcessStartInfo(py, sb.ToString());
                 s.UseShellExecute = false;
-                s.WorkingDirectory = dir;
+                s.WorkingDirectory = app;
                 Process.Start(s);
                 return 0;
             }
@@ -462,13 +486,12 @@ def _csc():
 
 
 def ensure_launcher_exe(force=False):
-    """Program klasörüne 'RGB Studio.exe' koyar (yoksa ya da sürüm / Python değiştiyse yeniden derler).
+    """Ana klasöre (dosyalar/ klasörünün yanına) 'RGB Studio.exe' koyar (yoksa ya da sürüm / Python değiştiyse yeniden derler).
     Dönüş: exe yolu ya da None."""
     if sys.platform != "win32":
         return None
     py = windowless_python()
-    ver = ".".join((APP_VERSION.split(".") + ["0", "0", "0"])[:4])
-    stamp = f"{ver}|{py}"
+    ver, stamp = _launcher_stamp()
     stamp_file = os.path.join(APP_DIR, "runtime", "launcher.txt")
     try:
         if not force and os.path.isfile(LAUNCHER_EXE) and open(stamp_file, encoding="utf-8").read() == stamp:
@@ -486,7 +509,7 @@ def ensure_launcher_exe(force=False):
             f.write(LAUNCHER_CS.replace("@VER@", ver).replace("@PY@", py.replace('"', '""')))
         # Program klasöründe derlenir: geçici klasör yalnızca sahibine açıktır, oradan taşınan exe o izni
         # taşır ve yönetici olmayan çift tıklama "Windows belirtilen aygıta erişemedi" der (12.18).
-        out = os.path.join(APP_DIR, "RGB Studio yeni.exe")
+        out = os.path.join(os.path.dirname(LAUNCHER_EXE), "RGB Studio yeni.exe")
         cmd = [csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{out}"]
         # csc.exe (.NET 4) PNG sıkıştırmalı ikonu okuyamaz: BMP biçimli rgb_studio_exe.ico kullanılır (12.5).
         # O da olmazsa ikonsuz derlenir; exe yine çalışır.

@@ -23,9 +23,21 @@ import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import studio
+try:
+    import studio
 
-_MODULES = [importlib.import_module("studio." + _ad) for _ad in studio.MODULES]
+    _MODULES = [importlib.import_module("studio." + _ad) for _ad in studio.MODULES]
+except Exception:
+    # Güncellemeden sonra program yüklenemiyorsa güncellemeden önceki sürüm (yedek/) geri konur ve o açılır.
+    _yedek = os.path.join(os.path.dirname(os.path.abspath(__file__)), "yedek")
+    if __name__ != "__main__" or not os.path.isdir(_yedek):
+        raise
+    import shutil
+    import subprocess
+    shutil.copytree(_yedek, os.path.dirname(_yedek), dirs_exist_ok=True)
+    shutil.rmtree(_yedek, ignore_errors=True)
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), *sys.argv[1:]])
+    sys.exit(1)
 
 
 class _TekDosyaGibi(types.ModuleType):

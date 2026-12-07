@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 13.3
+- Program klasörü sadeleşti: klasörü açınca yalnızca `RGB Studio.exe` ve `dosyalar` klasörü görünür; kod, arayüz, ayarlar,
+  loglar, kurulum ve kaldırma dosyaları `dosyalar` içinde
+- Kurulu program ilk güncellemede kendini yeni düzene taşır: ayarların, logların ve kısayolların korunur, otomatik başlatma yeniden yazılır
+- Eski sürümler artık klasörde tutulmuyor (`surumler` kalktı). Güncelleme kurulurken yalnızca o anki sürüm yedeklenir;
+  yeni sürüm sorunsuz açılınca yedek silinir, açılamazsa program yedekteki sürüme kendisi döner
+
 ## 13.2
 - Sahnede her cihazın zeminli bir başlık şeridi var: soldaki kutu cihazı seçer / bırakır, sağdaki ⚙ LED yerleşimini açar
 - Sahne yakınlaşıp uzaklaşır: fare tekerleği imlecin olduğu yere yakınlaştırır, orta tuşla sürükleyince görünüm kayar, "Sığdır" eski hâline döndürür (cihazların taşınabildiği alan çizgiyle gösterilir)

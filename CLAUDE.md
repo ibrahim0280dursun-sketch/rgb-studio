@@ -4,11 +4,12 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/studio/` içinde 30 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/dosyalar/studio/` içinde 30 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
-3. `surumler/` klasöründeki eski tek dosya sürümlerini okuma (yalnızca arşiv).
+3. Klasör düzeni (13.3): `program/` içinde yalnızca `RGB Studio.exe` (derlenir, git'te yok) ve `dosyalar/` durur; kod, ayarlar,
+   loglar, runtime hep `program/dosyalar/` içinde (`APP_DIR`; exe'nin klasörü `ROOT_DIR`). Eski sürümler yalnızca git geçmişinde.
 4. Testleri dosya dosya çalıştır: `python testler/testleri_calistir.py v15_fan` (bütün takım ~2 dk).
    Hangi testin neye baktığı `testler/testleri_calistir.py` içindeki `TESTS` listesinde yazılı.
    Boyut / yerleşim / tıklama hatası sahte Tk'de (`stricttk`) GÖRÜNMEZ: `testler/gercek_*.py` gibi gerçek pencereli,
@@ -18,14 +19,14 @@
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
    (`studio/ayarlar.py`) gerekirse bir artırır, zip'i hazırlayıp GitHub Releases'a koyar; program açılışta oradan
-   kendini günceller (`guncelleme.py`). `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `studio/` de girer.
+   kendini günceller (`guncelleme.py`). `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `program/dosyalar/`ın tamamı girer.
 
 ## Genel yapı
 - Python + Tkinter, Windows hedefli. Işıklar OpenRGB SDK (TCP 6742) ile, fanlar LibreHardwareMonitor
   (`HardwareMonitor` paketi) ile **ayrı bir süreçte** yönetiliyor.
-- `program/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
+- `program/dosyalar/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
 - **İki arayüz var (tasarım: `docs/superpowers/specs/2026-12-07-html-arayuz-design.md`):** yeni HTML arayüzü (13.0'dan beri
-  varsayılan; `program/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği değişkenler), `kopru.js` (kabuk ve
+  varsayılan; `program/dosyalar/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği değişkenler), `kopru.js` (kabuk ve
   ortak parçalar: `el`, `dugme`, `pencereAc`, `kaydirici`, `renkListesi`...), `sayfalar/<ad>.html` + `.js`) ve eski Tkinter arayüzü
   (`sayfa_*.py`, ayar `new_ui` kapalıysa). Aynı anda yalnızca biri açılır: `baslat.use_new_ui`. Yeni arayüzde `App.headless()`
   bir `TksizApp` kurar (`uygulama.py` sonu): sayfa mixin'lerinin MANTIĞI aynen kullanılır, çizim yöntemleri (`_render_*`, `_pv_refresh`...)
@@ -42,13 +43,15 @@
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz
   `self.uiq` kuyruğu (`_tick` 40 ms'de bir boşaltır). `self.wake` (Event) motoru hemen uyandırır.
 - **Kural:** Tk'ye yalnızca ana iş parçacığından dokunulur. Diğerleri `uiq`'ya yazar.
-- Kurulum / kaldırma: `program/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar
-  (`record`: python, winget, packages); `program/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır) tersi sırayla kaldırır.
+- Kurulum / kaldırma: `program/dosyalar/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar
+  (`record`: python, winget, packages); `program/dosyalar/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır) tersi sırayla kaldırır.
   `rgb_studio_exe.ico` BMP biçimli ikondur: csc.exe PNG'li `rgb_studio.ico`'yu okuyamaz (`ensure_launcher_exe`).
-  Yeni dağıtım dosyası eklersen `.github/workflows/surum.yml` zip listesine de ekle.
-- Ayarlar: `program/rgb_studio_ayarlar.json` (`load_settings` / `save_settings`, `DEFAULTS`, `SETTINGS_VERSION = 5`).
+  Zip: `RGB Studio/dosyalar/` (= `program/dosyalar/`) + ana klasörde `Kurulum.bat` (dosyalar'dakini çağırır) ve `rgb_studio.py`
+  (= `eski_duzen.py`: 13.3 öncesi kurulumun güncelleyicisi / exe'si / görevi onu açar; ayarları taşır, asıl programı açar).
+  İkisini de program açılınca siler (`sistem.startup_setup` → `guncelleme.clean_old_layout`; exe ve görev yenilendiyse).
+- Ayarlar: `program/dosyalar/rgb_studio_ayarlar.json` (`load_settings` / `save_settings`, `DEFAULTS`, `SETTINGS_VERSION = 5`).
 
-## Dosya haritası (`program/studio/`)
+## Dosya haritası (`program/dosyalar/studio/`)
 Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendinden önce gelenleri içe aktarır.
 
 | Dosya | Satır | İçerik | Önemli adlar |
@@ -59,14 +62,14 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `sarki_modlari.py` | 366 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
 | `ham_girdi.py` | 251 | Windows Raw Input (ayrı iş parçacığı, ileti penceresi) | `RAW` (`start(on_down, on_up, on_diag)`, `devices`), `HidFilter` (HID raporu → basış, gürültülü cihazı atlar), `hid_name` / `hid_label` ("hid:VID:PID:SAYFA:rapor") |
 | `tepkiler.py` | 170 | Klavye/fare tepkileri | `KB_REACTIONS`, `MOUSE_REACTIONS`, `key_candidates`, `mouse_led_for`, `InputHooks`, tekil `INPUT`, `read_lock_keys`, `ripple_overlay`, kısayollar: `HOTKEY_ACTIONS`, `hotkey_name`, `hotkey_label`, `INPUT.key_down/key_up` (`set_hotkeys`, `start_capture`, `start_raw` / `need_raw`, tanı `note` / `diag`) |
-| `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR`, `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
+| `ayarlar.py` | 235 | Ayarlar, sürüm, cihaz tarama | `APP_DIR` (dosyalar/), `ROOT_DIR` (exe'nin klasörü), `SETTINGS_FILE`, `DEFAULTS`, `load_settings` (bozuksa `.yedek`), `save_settings` (geçici dosya + `os.replace`), `APP_VERSION`, `tr_key`, `to_hex`, `reorder`, `scan_devices`, `signature` |
 | `tema.py` | 94 | Temalar | `BUILTIN_THEMES`, `THEME_KEYS` (8 renk), `theme_full`, `apply_theme`, renk adları `BG, CARD, CARD2, LINE, ACC, ACC_H, DANGER, SUCCESS, PINK, GREEN, TXT, MUTED, CANVAS_BG, GRID1-3`, fontlar |
 | `parcaciklar.py` | 933 | Arayüz parçacıkları | `flat_button` / `set_button_bg` / `fade_bg`, `modal`, `popup_menu`, `draw_tick`, `ButtonGrid` (eşit sütunlu düğmeler), `tab_panel` (sekmeli yan panel), `BUTTON_SIZES`, `SLIDER_LENGTH`, `make_card` / `panel_header` / `tr_upper`, `ModernScale`, `ModernScrollbar` (temalı dikey çubuk, ttk yerine), `TickCheck`, `ScrollFrame`, `FlowFrame`, `auto_wrap`, `ColorPicker`/`pick_color`, `ask_text`, `PaletteEditor` |
 | `fan.py` | 322 | Fan kontrolü | `FAN_MODES`, `FAN_PRESETS`, `PANIC_TEMP`, `fan_target` (hedef %), `read_hardware`, `fan_worker` (**ayrı süreç**), `FanManager`, tekil `FAN`, `is_admin` |
 | `kayit.py` | 147 | Loglar, çökme kaydı, kapanış | `LOG_DIR`, `write_log`, `report_crash`, `enable_crash_diagnostics`, `shutdown_process`, `APP_HOLDER` |
 | `ses_cikis.py` | 280 | Ses çıkışı önceliği: varsayılan Windows ses çıkışını sıradaki ilk kullanılabilir cihaza alır | tekil `OUTPUTS` (`start(get_s, on_change)`, `refresh`, `step`, `view` = arayüz için son durum, `head_on`), arayüz için Tk'siz `audio_rows(s, view)` / `audio_move` / `audio_hide` (iki arayüz de kullanır), `pick_speaker`, `list_speakers` (kayıt defteri), `default_speaker_id`, `set_default_speaker` (IPolicyConfig), `headset_path`, `HEADSET_ON` / `HEADSET_OFF` (Arctis Nova 4 alıcısı dinlenir; açılışta `_ask` tek bir `HEADSET_ASK` durum sorgusu yazar); ayarlar `audio_auto`, `audio_order`, `audio_hidden`, `audio_names`; iş parçacıkları ayarları yalnızca okur, geçişten sonra `AUDIO.rebind` |
-| `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez), `trim_old_versions` (surumler/ en fazla 3) |
-| `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile program klasörüne `RGB Studio.exe`), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
+| `guncelleme.py` | 170 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez); `install` o anki sürümü `yedek/`e alır, `drop_backup` açılışta siler (yüklenemezse `rgb_studio.py` yedeği geri koyar); `migrate_old_layout` / `clean_old_layout` (13.3 öncesi düzenden taşıma, `OLD_STATE` / `OLD_CODE` / `STUBS`) |
+| `sistem.py` | 364 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile `ROOT_DIR`'e `RGB Studio.exe`; `dosyalar/rgb_studio.py`'yi açar), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
 | `ikon.py` | 187 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `apply_window_icon`, `create_shortcut` |
 | `yerlesim.py` | 237 | Yerleşim hesapları (sahne 1000×620) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
@@ -87,7 +90,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `pencere.py` | 159 | Yeni arayüzün penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı; `uiq`'yu boşaltır: cihazlar, güncelleme, tepsi; Işıklar açıkken saniyede en çok 60 kez `kare(...)` yollar; `LOAD_TIMEOUT`), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
 
 `App` sayfa sınıflarından (mixin) oluşur. Bir sayfa yöntemi `self` üzerinden başka sayfanın yöntemini çağırabilir
-(ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/studio/*.py`.
+(ör. `self._render_groups()`); bu çağrılar içe aktarmada görünmez, gerekirse `grep -n "def _yöntem" program/dosyalar/studio/*.py`.
 
 ## Sık yapılan işler: nereye bakılır
 - **Yeni ışık efekti:** `efektler.py`: `Effect`'ten türet, `name` ver, `frame(t, dt, p)` yaz, `EFFECTS`'e ekle; p.c1 / p.c2 / palette(p) kullanıyorsa dosyanın sonundaki `_COLOR_COUNT`'a (şarkı modunda `sarki_modlari.py` sonundaki `colors` atamasına) ekle.
@@ -144,7 +147,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Sistem sayfasındaki tema kutusunda `flat_button(cmd=None)` ve `cursor="arrow"` Tk'yi döndürdü (donma); komutu hep bir lambda ver, cursor verme.
 
 ## Test durumu (2026-12-08: Windows'ta 27 testten 26'sı geçiyor, ~1,5 dk; `v12_fixes`'in 1 sn'lik yazım sayımı (satır 169) bu makinede main'de de kalıyor)
-- Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
+- Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/dosyalar/loglar`'a yazmaz.
+- `klasor_duzeni_test`: eski düzenden taşıma, temizlik (başkasının aynı adlı dosyasına dokunmaz), güncelleme yedeği, yedeğe geri dönüş. Gerçek exe / görev / kısayol yenilemesi testte yok.
 - Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
 - `v14_layout` ve `v15_fan` eskiden ara sıra kalıyordu (motor sahneyi kurmadan kontrol ediliyordu); testler artık bekliyor.

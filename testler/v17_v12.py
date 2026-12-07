@@ -1,6 +1,6 @@
 import os as _os, tempfile as _tf
 _TEST = _os.path.dirname(_os.path.abspath(__file__))
-_PROG = _os.path.join(_os.path.dirname(_TEST), "program")
+_PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
 _TMP = _tf.gettempdir()
 import sys, types, enum, time, threading, os
 sys.path.insert(0, _os.path.join(_TEST,'stricttk')); sys.path.insert(0, _TEST)
@@ -141,14 +141,7 @@ assert r.load_settings()["react_kb"]=="Mod değiştir"            # bozuk dosya:
 app.react_kb="Renk değiştir"; app._schedule_save(); app._schedule_save(); run_after(1)
 assert r.load_settings()["react_kb"]=="Renk değiştir"           # değişiklikten sonra ertelenmiş kayıt
 ok.append("otomatik + güvenli kayıt")
-# --- 6) eski sürümler: en fazla 3
-import tempfile; td=tempfile.mkdtemp(); os.makedirs(os.path.join(td,"surumler"))
-for v in ("7","8","9.2","11.6","11.10","11.11"): open(os.path.join(td,"surumler",f"rgb_studio_v{v}.py"),"w").close()
-old_dir, old_log=r.APP_DIR, r.LOG_DIR; r.APP_DIR=td; r.LOG_DIR=os.path.join(td,"loglar")   # kayıt da geçici klasöre
-try: removed=r.trim_old_versions()
-finally: r.APP_DIR, r.LOG_DIR=old_dir, old_log
-assert sorted(os.listdir(os.path.join(td,"surumler")))==["rgb_studio_v11.10.py","rgb_studio_v11.11.py","rgb_studio_v11.6.py"], os.listdir(os.path.join(td,"surumler"))
-ok.append("eski sürümler 3'e indi")
+import tempfile; td=tempfile.mkdtemp()
 # --- 7) sürüm notları penceresi, tepsi seçenekleri, sol menü sırası
 win=app._show_release_notes("12.1","## 12.1\n- bir\n- iki","https://example.invalid/x.zip")
 b=[x for x in find(win, lambda c: c._cls=="Button") if x.kw.get("text")=="Sonra"][0]; b.kw["command"]()
@@ -255,8 +248,8 @@ I.lock_track.clear(); I.lock_flash.clear()
 with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.lock_flash=True
 ok.append("12.6: kilit tuşu kancadan izleniyor, açma / kapama yanıp sönmesi")
 import importlib, tempfile as _tf
-_kd=_tf.mkdtemp(); os.makedirs(os.path.join(_kd,"program")); os.makedirs(os.path.join(_kd,"testler")); open(os.path.join(_kd,"README.md"),"w").close()
-_k=importlib.import_module("kaldirma"); _k.APP_DIR=os.path.join(_kd,"program")
+_kd=_tf.mkdtemp(); os.makedirs(os.path.join(_kd,"program", "dosyalar")); os.makedirs(os.path.join(_kd,"testler")); open(os.path.join(_kd,"README.md"),"w").close()
+_k=importlib.import_module("kaldirma"); _k.APP_DIR=os.path.join(_kd,"program", "dosyalar"); _k.ROOT_DIR=os.path.join(_kd,"program")
 assert _k.install_root()==_kd                                   # zip'ten açılmış: bütün klasör silinir
 _c=open(_k.cleanup_script([], _kd), encoding="utf-8").read()
 assert 'cd /d "%TEMP%"' in _c and "goto tekrar" in _c

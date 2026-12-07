@@ -42,9 +42,11 @@ jobs:
         run: |
           D="out/RGB Studio"
           mkdir -p "$D"
-          cp -r program/studio program/arayuz program/rgb_studio.py program/kurulum.py program/Kurulum.bat \
-                "program/KURULUM REHBERİ.txt" program/rgb_studio.ico program/rgb_studio_exe.ico \
-                program/Kaldir.bat program/kaldirma.py "$D/"
+          # Ana klasörde yalnızca Kurulum.bat, dosyalar/ ve eski sürümler için yönlendirme (rgb_studio.py) durur;
+          # program ilk açılışta RGB Studio.exe'yi koyar, yönlendirmeleri siler (guncelleme.clean_old_layout).
+          cp -r program/dosyalar "$D/"
+          cp program/dosyalar/eski_duzen.py "$D/rgb_studio.py"
+          printf '@"%%~dp0dosyalar\\Kurulum.bat"\r\n' > "$D/Kurulum.bat"
           find out -name __pycache__ -prune -exec rm -rf {} +
           (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
 

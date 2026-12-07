@@ -5,11 +5,11 @@ fan hızlarını da ayarlayan Windows programı (Python + Tkinter, ışıklar Op
 
 ## Kullanmak isteyenler
 GitHub'daki **Releases** sayfasından en yeni `RGB-Studio-v*.zip` dosyasını indirip aç, içindeki **Kurulum.bat**'a çift tıkla.
-Kaldırmak için program klasöründeki **Kaldir.bat** (ya da programda Sistem > Programı kaldır).
-Ayrıntılar: `program/KURULUM REHBERİ.txt`.
+Kaldırmak için `dosyalar` klasöründeki **Kaldir.bat** (ya da programda Sistem > Programı kaldır).
+Ayrıntılar: `program/dosyalar/KURULUM REHBERİ.txt`.
 
 ## Geliştirenler
-- Kod: `program/rgb_studio.py` (giriş noktası) ve `program/studio/` (konu konu modüller, harita: `CLAUDE.md`)
+- Kod: `program/dosyalar/rgb_studio.py` (giriş noktası) ve `program/dosyalar/studio/` (konu konu modüller, harita: `CLAUDE.md`)
 - Testler: `python testler/testleri_calistir.py` (gerçek ekran / OpenRGB gerekmez)
 - Proje notları, donanım, kurallar, öğrenilen dersler: `PROJE NOTLARI.md`
-- Sürüm geçmişi: `CHANGELOG.md`, eski sürümler: `surumler/`
+- Sürüm geçmişi: `CHANGELOG.md` (eski sürümler git geçmişinde)
