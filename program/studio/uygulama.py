@@ -30,6 +30,7 @@ from .tema import (theme_full, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUI
 from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
 from .kayit import write_log
+from .ses_cikis import OUTPUTS
 from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
@@ -40,15 +41,16 @@ from .sayfa_onizleme import OnizlemeSayfasi
 from .sayfa_ayarlar import AyarlarSayfasi
 from .sayfa_cihazlar import CihazlarSayfasi
 from .sayfa_yerlesim import YerlesimSayfasi
+from .sayfa_ses import SesSayfasi
 from .sayfa_fan import FanSayfasi
 from .sayfa_sunucu import SunucuSayfasi
 from .sayfa_sistem import SistemSayfasi
 from .motor import Motor
 
 
-class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, FanSayfasi, SunucuSayfasi, SistemSayfasi, Motor):
+class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, SesSayfasi, FanSayfasi, SunucuSayfasi, SistemSayfasi, Motor):
     PAGES = (("preview", "💡  Önizleme"), ("layout", "🧭  Yerleşim"), ("settings", "🎨  Ayarlar"),
-             ("devices", "🖥  Cihazlar"), ("fan", "🌀  Fan"), ("server", "🛰  Sunucu"), ("system", "⚙  Sistem"))
+             ("devices", "🖥  Cihazlar"), ("audio", "🔊  Ses"), ("fan", "🌀  Fan"), ("server", "🛰  Sunucu"), ("system", "⚙  Sistem"))
 
     def __init__(self, root):
         self.root = root
@@ -167,7 +169,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
             root.withdraw()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
-        if self.s.get("auto_update", True):        # yeni sürüm varsa notlarını gösterip onaylanınca kurar
+        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
+        if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
                              daemon=True).start()
         threading.Thread(target=guncelleme.trim_old_versions, daemon=True).start()   # en fazla 3 eski sürüm
@@ -289,6 +292,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self._build_settings_page(self.pages["settings"])
         self._build_devices_page(self.pages["devices"])
         self._build_layout_page(self.pages["layout"])
+        self._build_audio_page(self.pages["audio"])
         self._build_fan_page(self.pages["fan"])
         self._build_server_page(self.pages["server"])
         self._build_system_page(self.pages["system"])
@@ -337,6 +341,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Fan
         self.page_title.configure(text=dict(self.PAGES)[key].split("  ", 1)[-1])
         if key == "fan":
             FAN.start()
+        elif key == "audio":
+            self._render_audio()
         elif key == "system":
             self._render_system()
         elif key == "server":

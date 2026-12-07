@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.17
+- Yeni Ses sayfası (Fan'dan önce): ses çıkışlarını öncelik sırasına dizersin, ses listede kullanılabilir olan ilk cihazdan çıkar. Kulaklığı (Arctis Nova 4) en üste koyunca açtığında ses ona geçer, kapattığında sıradaki cihaza döner; SteelSeries GG'nin açık olması gerekmez. İstemediğin cihazları gizleyebilirsin, gizlenene geçilmez. Şarkı modları da yeni cihazı dinlemeye geçer
+
 ## 12.16
 - Renk değiştir: tepki renkleri listesinde tek renk varsa palet kullanan modlar artık o renge (ör. beyaza) geçip kalmıyor; paletteki rengin tonu her basışta kayıyor. Listede iki ya da daha çok renk varsa eskisi gibi sıradaki renge geçilir
 

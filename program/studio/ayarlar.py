@@ -62,6 +62,10 @@ DEFAULTS = {
     "orgb_watch": True,
     "priority_mode": True,         # ışıkta öncelik bizde: çakışan program varken renkleri sürekli yeniden yaz
     "auto_close_conflicts": False, # çakışan ışık programlarını otomatik kapat
+    "audio_auto": False,           # ses çıkışını öncelik sırasına göre otomatik seç (ses_cikis.py)
+    "audio_order": [],             # ses çıkışı kimlikleri, öncelik sırasıyla
+    "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
+    "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
     "sidebar_collapsed": False,

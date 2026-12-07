@@ -695,6 +695,8 @@ class Motor:
                 self._update_checked(data)
             elif kind == "whats_new":
                 self._show_release_notes(*data)
+            elif kind == "audio":
+                self._render_audio()
 
         self._tickn += 1
         if self._tickn % 5 == 0 and any(self.lock_keys.values()):   # kilit tuşları: 0,2 sn'de bir, ana iş parçacığında
