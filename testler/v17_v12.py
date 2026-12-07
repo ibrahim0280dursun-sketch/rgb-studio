@@ -326,11 +326,14 @@ app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[]
 ok.append("12.11: kısayol düzenle, HID raporu, tanı kaydı, renk değiştir")
 # --- 12.12) Cihazlar: LED sayısı değişince liste yeniden kurulmaz (ekranda gidip gelme), yazı yerinde güncellenir
 app._show_page("devices"); app._dev_key=None; app._render_devices()
-info=[dict(z) for z in app.zone_info]; zid=info[0]["zid"]; lbl=app._dev_info[zid]; holder=app.dev_inner.winfo_children()[0]
+info=[dict(z) for z in app.zone_info]; zid=info[0]["zid"]; lbl=app._dev_info[zid][0]; holder=app.dev_inner.winfo_children()[0]
 info[0]["n"]=info[0]["n"]+7; app._on_devices(info)
-assert app._dev_info[zid] is lbl and app.dev_inner.winfo_children()[0] is holder, "liste yeniden kuruldu"
+assert app._dev_info[zid][0] is lbl and app.dev_inner.winfo_children()[0] is holder, "liste yeniden kuruldu"
 assert f"{info[0]['n']} LED" in str(lbl.cget("text")), lbl.cget("text")
 app._hide_zone(zid, True); assert app.dev_inner.winfo_children()[0] is not holder and len(app.dev_inner.winfo_children())==1
+app.dev_hidden_open=True; app._dev_key=None; app._render_devices(); hl=app._dev_info[zid][0]
+info[0]["n"]+=3; app._on_devices(info); assert app._dev_info[zid][0] is hl and f"{info[0]['n']} LED"==hl.cget("text")
+app.dev_hidden_open=False
 app._hide_zone(zid, False)
 ok.append("12.12: Cihazlar listesi yerinde güncelleniyor")
 # --- 8) bütün ayarları sıfırla

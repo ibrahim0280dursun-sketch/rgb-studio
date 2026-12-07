@@ -36,11 +36,11 @@ class CihazlarSayfasi:
         key = (tuple((z["zid"], z["title"], z["dev"], z["zone"], z["group"]) for z in self.zone_info or []),
                tuple(sorted(hidden)), bool(getattr(self, "dev_hidden_open", False)), tuple(sorted(self.fans)))
         rows = getattr(self, "_dev_info", {})
-        if key == getattr(self, "_dev_key", None) and rows and all(l.winfo_exists() for l in rows.values()):
+        if key == getattr(self, "_dev_key", None) and rows and all(l.winfo_exists() for l, _ in rows.values()):
             for z in self.zone_info:
-                lbl = rows.get(z["zid"])
+                lbl, is_hidden = rows.get(z["zid"], (None, False))
                 if lbl is not None:
-                    text = self._dev_info_text(z)
+                    text = f"{z['n']} LED" if is_hidden else self._dev_info_text(z)
                     if lbl.cget("text") != text:
                         lbl.configure(text=text)
             return
@@ -111,8 +111,9 @@ class CihazlarSayfasi:
             row.columnconfigure(0, weight=1)
             tk.Label(row, text=f"{z['title']}  ›  {z['zone']}", bg=CARD2, fg=MUTED, font=FONT_B,
                      anchor="w").grid(row=0, column=0, sticky="w")
-            tk.Label(row, text=f"{z['n']} LED", bg=CARD2, fg=MUTED, font=FONT, anchor="e").grid(
-                row=0, column=1, sticky="e", padx=10)
+            lbl = tk.Label(row, text=f"{z['n']} LED", bg=CARD2, fg=MUTED, font=FONT, anchor="e")
+            lbl.grid(row=0, column=1, sticky="e", padx=10)
+            self._dev_info[zid] = (lbl, True)
             flat_button(row, "👁  Göster", lambda: self._hide_zone(zid, False), bg=LINE,
                         size="small").grid(row=0, column=2)
             return
@@ -132,7 +133,7 @@ class CihazlarSayfasi:
         info = tk.Label(row, text=self._dev_info_text(z), bg=CARD2, fg=ACC_H if zid in self.fans else MUTED,
                         font=FONT, anchor="e")
         info.grid(row=0, column=3, rowspan=2, sticky="e", padx=12)
-        self._dev_info[zid] = info
+        self._dev_info[zid] = (info, False)
         flat_button(row, "Ayarla", lambda z=z: self._zone_dialog(z), bg=LINE, size="small").grid(row=0, column=4, rowspan=2)
         flat_button(row, "Gizle", lambda: self._hide_zone(zid, True), bg=DANGER, size="small").grid(row=0, column=5, rowspan=2, padx=(6, 0))
 
