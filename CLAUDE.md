@@ -92,6 +92,8 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   animasyon süresi temadan gelir (`tema.THEME_OPTS`, `_tema.OUTLINE_PX` vb.; menü düğmelerinde çerçeve yok). Renk geçişi `fade_bg`
   (`set_button_bg` de geçişlidir; testlerde `run_after` ile bitir). Renk karesi yanındaki düğme `PaletteEditor._button_tile`.
   Kalıcı pencere `modal(win)` (iç içe pencerede yakalamayı geri verir). Sağ tuş menüsü `popup_menu(root, items, x, y)`.
+- **Renk değiştir (12.14):** `motor.py` `_color_scope(targets, INPUT.hotkey_src)` (tuşun cihazı + grubu, yoksa None = hepsi) ve
+  `self.hue_shift` {bölge: (kendi renkli modda, palet modunda)}; çıkan kare `temel.hue_rotate` ile döndürülür. Kapsam yokken palet modları eskisi gibi tepki renk listesinden renk alır.
 - **Cihaza özel mod:** `zone_ov[z] = (anahtar, sınıf, odak, duy., eşik, kendi ayarları)`; kendi modunun renk/hız/parlaklık/yoğunluğu motorda `ov_own`.
 - **Fan davranışı:** `fan.py` `fan_target` ve `fan_worker`; arayüzü `sayfa_fan.py`.
 - **Önizlemede cihaza özel mod:** `sayfa_onizleme.py` `_pv_*` (seçim `preview_multi`, `preview_groups`, `preview_presets`),
@@ -128,5 +130,6 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 
 ## Test durumu (2026-12-07: Windows'ta 22 testin hepsi geçiyor, ~1,5 dk; öncesi Linux bulut ortamında)
 - Windows için `stricttk` başında üç koruma var: fan alt süreci test dosyasını yeniden çalıştırmaz, gerçek tepsi simgesi (pystray) açılmaz, hata olunca süreç hemen kapanır. Testler `program/loglar`'a yazmaz.
+- Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir.
 - 21 testin hepsi geçiyor (`v17_v12`: 12.0, 12.1 ve 12.2 özellikleri) (bölmeden önce ve sonra aynı). `stuck_test` için `psutil` kurulu olmalı.
 - `v14_layout` ve `v15_fan` eskiden ara sıra kalıyordu (motor sahneyi kurmadan kontrol ediliyordu); testler artık bekliyor.

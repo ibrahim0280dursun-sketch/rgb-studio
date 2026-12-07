@@ -230,6 +230,7 @@ class AyarlarSayfasi:
         on = [tuple(p["rgb"]) for p in self.palette if p["on"]]
         with self.lock:
             self.color_seq = None           # palet elle değişti: Renk değiştir'in renkleri bırakılır
+            self.hue_shift = {}
             self.params.colors = list(on)
             self.params.c1 = on[0]
             self.params.c2 = on[1] if len(on) > 1 else on[0]

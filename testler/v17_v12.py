@@ -289,6 +289,28 @@ assert wait_for(lambda: app.react_idx>before), "rastgele renk değişmedi"
 with app.lock: cols=list(app.params.colors)
 assert cols and all(tuple(c) not in ((7,7,7),(9,9,9)) for c in cols), cols
 app._set_color_switch("list"); assert app.s["color_switch"]=="list"
+# --- 12.14) Renk değiştir: kendi renkli modlarda ton kayar; kısayolun cihazı bir gruptaysa yalnızca cihaz + grubu
+hr=r.hue_rotate((255,0,0), 1/3); assert [round(x) for x in hr]==[0,255,0] and [round(x) for x in r.hue_rotate((255,255,255),0.4)]==[255,255,255]
+T=lambda i,d,g=None: {"id": i, "dtype": d, "gid": g}
+tgs=[T("Rival @HID: VID_1038&PID_183C&MI_00|Whole Mouse","MOUSE","g1"), T("RAM|DRAM","DRAM","g1"), T("Apex @HID: VID_1038&PID_161C|Keyboard","KEYBOARD"), T("GPU|GPU","GPU","g2")]
+sc=r.Motor._color_scope
+assert sc(tgs, frozenset(["hid:1038:183C:FFC1:00ad0201"]))=={tgs[0]["id"], tgs[1]["id"]}      # fare + grubu
+assert sc(tgs, frozenset(["mouse:x1"]))=={tgs[0]["id"], tgs[1]["id"]}
+assert sc(tgs, frozenset(["ctrl","m"])) is None                                               # klavye grupta değil: hepsi
+assert sc(tgs, frozenset(["hid:dead:beef:1:2"])) is None                                      # cihaz bulunamadı: hepsi
+time.sleep(0.2); app.hue_shift={}; I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
+assert wait_for(lambda: len(app.hue_shift)==len(app.zone_info)), "ton kaymadı"
+assert all(own>0 and pal==0 for own,pal in app.hue_shift.values()), app.hue_shift              # kapsam yok: palet modları listeden renk alır
+app._sync_palette(); assert app.hue_shift=={}                                                 # palet elle değişince sıfırlanır
+with app.lock: app.effect_cls=r.Static; app.instances={}
+app.palette=[{"rgb":(255,0,0),"on":True}]; app._sync_palette(); app.zone_modes={}; app._sync_zone_ov()
+app.hue_shift={z["zid"]: (0.0, 1/3) for z in app.zone_info}                                   # palet modunda 1/3 tur: kırmızı -> yeşil
+def _last():
+    with srv.lock: c=srv.log[-1][2][0]
+    return c[1]>c[0] and c[1]>c[2]
+assert wait_for(_last), ("çıkan renk dönmedi", srv.log[-1][2][:2])
+app.hue_shift={}
+ok.append("12.14: renk değiştir kapsamı (cihaz + grubu) ve ton kaydırma")
 app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[] and I.hotkeys==[]
 ok.append("12.9: kısayol tuşları (birleşim, fare düğmesi, mod / renk değiştir)")
 assert r.hotkey_name(K(vk=0x7C))=="f13" and r.hotkey_label(["f13"])=="F13" and "Tuş kodu" in r.hotkey_label(["vk250"])

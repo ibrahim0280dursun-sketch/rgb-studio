@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.14
+- Renk değiştir kısayolu: tuş hangi cihaza aitse (ör. farenin tuşu) ve o cihaz bir gruptaysa renk yalnızca o cihazda ve grubunda değişir; cihaz bir grupta değilse bütün cihazlarda değişir
+- Renk değiştir artık kendi renklerini kullanan modlarda da (Şelale, Galaksi gibi, listede ● işareti olmayanlar) çalışır: modun renklerinin tonu kayar. Paleti elle değiştirince kayma sıfırlanır
+
 ## 12.13
 - Renk seçici açılırken kendi kendine birkaç kez büyümüyor (kare pencereyi, pencere kareyi büyütüyordu)
 - Renk seçicide köşeler seçilebiliyor: karenin çevresinde küçük bir pay var, halka tam köşeye oturuyor; paya tıklamak en yakın kenarı / köşeyi seçiyor

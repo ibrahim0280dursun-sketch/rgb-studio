@@ -22,7 +22,7 @@ try:
 except ImportError:
     OpenRGBClient = None
 
-from .temel import BLACK, clamp, hsv, mix, WHITE
+from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
@@ -201,6 +201,25 @@ class Motor:
             tg["m"] = max(2, m)
             tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
         return targets
+
+    @staticmethod
+    def _color_scope(targets, keys):
+        """Renk değiştir kısayolunun kapsamı: tuşun ait olduğu cihaz + o cihazın grubu (bölge kimlikleri).
+        Cihaz bulunamazsa ya da hiçbir grupta değilse None = bütün cihazlar."""
+        hid = [k.upper().split(":")[1:3] for k in keys if k.startswith("hid:")]
+        mouse = any(k.startswith("mouse:") for k in keys)
+
+        def mine(tg):
+            if hid or mouse:
+                return (mouse and tg["dtype"] == "MOUSE") or any(
+                    f"VID_{v}&PID_{p}" in tg["id"].upper() for v, p in (h for h in hid if len(h) == 2))
+            return tg["dtype"] in ("KEYBOARD", "KEYPAD")
+
+        src = [tg for tg in targets if mine(tg)]
+        gids = {tg["gid"] for tg in src if tg.get("gid")}
+        if not gids:
+            return None
+        return {tg["id"] for tg in targets if tg in src or tg.get("gid") in gids}
 
     def _render(self, tg, cls, t, dt, p, flow, vframe, gframes=None, key=None):
         key = key or tg["id"]
@@ -385,9 +404,21 @@ class Motor:
                 if mode == "Mod değiştir" and now - last_switch > 0.4:
                     last_switch = now
                     self.uiq.put(("next_mode", None))
-                elif mode == "Renk değiştir" and now - last_switch > 0.08 and (react_cols or rand_cols):
-                    # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
+                elif mode == "Renk değiştir" and now - last_switch > 0.08:
                     last_switch = now
+                    # 12.14: kısayolun cihazı bir gruptaysa yalnızca cihaz + grubu değişir (ton kayar); değilse hepsi.
+                    # Kendi renklerini kullanan modlarda (Şelale, Galaksi…) liste rengi olmaz, tonları kayar.
+                    scope = self._color_scope(targets, INPUT.hotkey_src) if kind == "hotkey" else None
+                    step = random.uniform(0.15, 0.85) if rand_cols else 1 / 6
+                    sh = dict(self.hue_shift)
+                    for tg in targets:
+                        if scope is None or tg["id"] in scope:
+                            own, pal = sh.get(tg["id"], (0.0, 0.0))
+                            sh[tg["id"]] = ((own + step) % 1.0, pal if scope is None else (pal + step) % 1.0)
+                    self.hue_shift = sh
+                    if scope is not None or not (react_cols or rand_cols):
+                        continue
+                    # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
                     with self.lock:
                         k = max(1, len(self.params.colors))
                         # 12.11: bütün renkler birden değişsin diye k adım ilerler; cihaza özel (kendi renkli)
@@ -483,6 +514,7 @@ class Motor:
             a_dn0, a_up0 = alphas(intensity)
             own_a = {k: alphas(o.get("intensity", intensity)) for k, o in ov_own.items()}
             preview = {}
+            hue_sh = self.hue_shift            # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             for tg in targets:
                 n = tg["n"]
                 if tg["test"]:
@@ -496,6 +528,10 @@ class Motor:
                                            key=tg["id"] + ((":" + mk) if mk else ""))
                     except Exception:
                         raw = [BLACK] * n
+                    hs = hue_sh.get(tg["id"])
+                    hs = hs and hs[1 if getattr(mcls, "colors", 0) else 0]   # palet modu / kendi renkli mod
+                    if hs:
+                        raw = [hue_rotate(c, hs) for c in raw]
                     own = ov_own.get(mk) if mk else None
                     if own:                               # kendi modunun parlaklığı ve yoğunluğu
                         b = (bright_from_pct(own.get("brightness", 1.0) * 100) if power else 0.0) * tg["mul"]
