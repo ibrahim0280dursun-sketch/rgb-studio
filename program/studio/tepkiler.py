@@ -201,9 +201,28 @@ class InputHooks:
         keys, self.capture, self.capture_done = sorted(self.capture or ()), None, False
         return keys
 
+    def _hid_button(self, name):
+        """Bazı cihaz tuşları basış değil durum bildirir: her basışta tek rapor gelir ve bir baytı değişir (Rival 5
+        DPI tuşu: 01 / 00). Atanmış bir kısayolla aynı cihazdan gelen ve yalnızca bir baytı farklı olan rapor o
+        kısayolun tuşu sayılır (12.15). Rapor ayrıca bir kısayola atanmışsa kendi adıyla kalır.
+        shortcut: raporları tek baytla ayrılan iki AYRI tuş (ör. DPI + / DPI −) aynı kısayolu çalıştırır; ikisine
+        ayrı kısayol atanırsa ayrılır. Gerekirse kısayol kaydında basışları toplayıp seçenek olarak sakla."""
+        if not name or not name.startswith("hid:") or self.capture is not None:
+            return name
+        known = {k for keys, _ in self.hotkeys for k in keys if k.startswith("hid:")}
+        if name in known:
+            return name
+        dev, _, rep = name.rpartition(":")
+        for k in known:
+            kd, _, kr = k.rpartition(":")
+            if kd == dev and len(kr) == len(rep) and sum(kr[i:i + 2] != rep[i:i + 2] for i in range(0, len(rep), 2)) == 1:
+                return k
+        return name
+
     def key_down(self, name):
         """Tuş / düğme basıldı. Kısayolun bütün tuşları basılıysa ve bu tuş onlardan biriyse kısayol çalışır
         (basılı tutmanın otomatik tekrarı ikinci kez çalıştırmaz)."""
+        name = self._hid_button(name)
         if not name or name == "mouse:left" or name in self.down:
             return None
         if self.capture is not None and name.startswith("hid:"):
@@ -226,7 +245,7 @@ class InputHooks:
         return fired
 
     def key_up(self, name):
-        self.down.discard(name)
+        self.down.discard(self._hid_button(name))
         if self.capture and not self.down:
             self.capture_done = True          # bütün tuşlar bırakıldı: kayıt tamam
 

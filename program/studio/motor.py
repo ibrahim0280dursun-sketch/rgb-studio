@@ -408,7 +408,9 @@ class Motor:
                     last_switch = now
                     # 12.14: kısayolun cihazı bir gruptaysa yalnızca cihaz + grubu değişir (ton kayar); değilse hepsi.
                     # Kendi renklerini kullanan modlarda (Şelale, Galaksi…) liste rengi olmaz, tonları kayar.
-                    scope = self._color_scope(targets, INPUT.hotkey_src) if kind == "hotkey" else None
+                    # tepki olarak seçilen Renk değiştir de aynı kurala uyar: fare tıklaması fareyi, tuş klavyeyi kaynak sayar
+                    scope = self._color_scope(targets, INPUT.hotkey_src if kind == "hotkey" else
+                                              frozenset(["mouse:"] if kind == "click" else ()))
                     step = random.uniform(0.15, 0.85) if rand_cols else 1 / 6
                     sh = dict(self.hue_shift)
                     for tg in targets:
