@@ -484,7 +484,9 @@ def ensure_launcher_exe(force=False):
         src = os.path.join(tmp, "RgbStudio.cs")
         with open(src, "w", encoding="utf-8") as f:
             f.write(LAUNCHER_CS.replace("@VER@", ver).replace("@PY@", py.replace('"', '""')))
-        out = os.path.join(tmp, "RGB Studio.exe")
+        # Program klasöründe derlenir: geçici klasör yalnızca sahibine açıktır, oradan taşınan exe o izni
+        # taşır ve yönetici olmayan çift tıklama "Windows belirtilen aygıta erişemedi" der (12.18).
+        out = os.path.join(APP_DIR, "RGB Studio yeni.exe")
         cmd = [csc, "/nologo", "/target:winexe", "/optimize+", f"/out:{out}"]
         # csc.exe (.NET 4) PNG sıkıştırmalı ikonu okuyamaz: BMP biçimli rgb_studio_exe.ico kullanılır (12.5).
         # O da olmazsa ikonsuz derlenir; exe yine çalışır.
@@ -517,6 +519,10 @@ def ensure_launcher_exe(force=False):
     finally:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
+        try:
+            os.remove(out)          # derleme yarıda kaldıysa
+        except (OSError, NameError):
+            pass
 
 
 def claim_single_instance(on_show, wait=0.0, on_replace=None, alive=None):

@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.18
+- RGB Studio.exe ve masaüstü kısayolu artık çift tıklayınca açılıyor: exe yalnızca yöneticinin erişebileceği izinlerle oluşuyordu, tıklayınca "Windows belirtilen aygıta, yola veya dosyaya erişemedi" hatası çıkıyordu. Güncellemeden sonraki ilk açılışta exe kendiliğinden yeniden hazırlanır
+
 ## 12.17
 - Yeni Ses sayfası (Fan'dan önce): ses çıkışlarını öncelik sırasına dizersin, ses listede kullanılabilir olan ilk cihazdan çıkar. Kulaklığı (Arctis Nova 4) en üste koyunca açtığında ses ona geçer, kapattığında sıradaki cihaza döner; SteelSeries GG'nin açık olması gerekmez. İstemediğin cihazları gizleyebilirsin, gizlenene geçilmez. Şarkı modları da yeni cihazı dinlemeye geçer
 
