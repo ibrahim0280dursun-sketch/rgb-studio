@@ -25,7 +25,7 @@ jobs:
       - name: Sürümü belirle (yayınlandıysa bir artır)
         id: ver
         run: |
-          F=program/studio/ayarlar.py
+          F=program/dosyalar/studio/ayarlar.py
           V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
           if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
             NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
