@@ -170,6 +170,7 @@ class InputHooks:
         self.lock_flash = deque(maxlen=16)   # (ad, açıldı mı, zaman): açma / kapama yanıp sönmesi
         self.down = set()           # şu an basılı tuşlar / fare düğmeleri (kısayollar için)
         self.hotkeys = []           # [(frozenset(tuşlar), eylem)]
+        self.hotkey_src = frozenset()   # son çalışan kısayolun tuşları
         self.capture = None         # kısayol kaydederken basılan tuşlar (set); None: kayıt yok
         self.capture_done = False
         self.diag = deque(maxlen=200)   # tanı (12.11): (zaman, kaynak, metin) kanca / Raw Input / HID olayları
@@ -219,6 +220,7 @@ class InputHooks:
         fired = None
         for keys, action in self.hotkeys:
             if name in keys and keys <= self.down:
+                self.hotkey_src = keys         # motor: renk hangi cihazın tuşuyla değişti (12.14)
                 self.events.append(("hotkey", action))
                 fired = action
         return fired

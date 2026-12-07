@@ -6,6 +6,7 @@ import sys, types, time, os, tempfile, threading, numpy as np
 sys.modules['openrgb']=None
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+r.INSTANCE_PORT=46770                   # test portu: açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin
 from types import SimpleNamespace as NS
 
 # 1) NumPy 2 yaması: binary fromstring artık çalışmalı

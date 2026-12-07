@@ -6,6 +6,7 @@ import sys, subprocess, time, types
 sys.modules['openrgb']=None
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+r.INSTANCE_PORT=46770                   # test portu: açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin
 z=subprocess.Popen([sys.executable,_os.path.join(_TEST, "rgb_studio_zombi.py")],stdout=subprocess.PIPE,text=True); z.stdout.readline()
 t0=time.time(); res=r.claim_single_instance(lambda: None, 0.0, on_replace=lambda: None)
 print("çökmüş v11.1 gibi takılı kopya:", res, f"({time.time()-t0:.1f} sn)"); assert res=="stuck"

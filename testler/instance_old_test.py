@@ -6,6 +6,7 @@ import sys, subprocess, time, textwrap
 sys.modules['openrgb']=None
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+r.INSTANCE_PORT=46770                   # test portu: açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin
 old=subprocess.Popen([sys.executable,"-I","-c",textwrap.dedent(f"""
 import socket
 s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1",{r.INSTANCE_PORT})); s.listen(2)
