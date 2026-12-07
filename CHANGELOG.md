@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 12.16
+- Renk değiştir: tepki renkleri listesinde tek renk varsa palet kullanan modlar artık o renge (ör. beyaza) geçip kalmıyor; paletteki rengin tonu her basışta kayıyor. Listede iki ya da daha çok renk varsa eskisi gibi sıradaki renge geçilir
+
 ## 12.15
 - Cihaz tuşu kısayolu (ör. SteelSeries Rival 5 DPI tuşu) artık her basışta çalışıyor: tuş her basışta iki farklı rapordan birini gönderiyordu, kısayol yalnızca birine bağlı kaldığı için basışların yarısı boşa gidiyordu
 - Klavye / fare tepkisi olarak seçilen "Renk değiştir" de kısayolla aynı kurala uyuyor: tıklama fareyi, tuş klavyeyi kaynak sayar; cihaz bir gruptaysa yalnızca o grup, değilse bütün cihazlar değişir ve kendi renkli modlarda ton kayar
