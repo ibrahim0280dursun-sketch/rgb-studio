@@ -5,3 +5,6 @@ runtime/
 rgb_studio_ayarlar.json
 program/loglar/
 program/runtime/
+
+# graphify bilgi grafiği çıktısı
+graphify-out/
