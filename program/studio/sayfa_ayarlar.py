@@ -11,6 +11,7 @@ except ImportError:  # sadece efekt testleri için
 
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, lock_led_index, MOUSE_REACTIONS
 from .ayarlar import to_hex
+from .kayit import LOG_DIR
 from .tema import ACC, ACC_H, CARD, CARD2, DANGER, FONT, FONT_B, LINE, MUTED, PINK, SUCCESS, TXT
 from .parcaciklar import (auto_wrap, flat_button, FlowFrame, make_card, modal, PaletteEditor, pick_color, purple_check,
     purple_scale, ScrollFrame, set_button_bg, text_width_chars)
@@ -228,6 +229,7 @@ class AyarlarSayfasi:
             self.palette[0]["on"] = True
         on = [tuple(p["rgb"]) for p in self.palette if p["on"]]
         with self.lock:
+            self.color_seq = None           # palet elle değişti: Renk değiştir'in renkleri bırakılır
             self.params.colors = list(on)
             self.params.c1 = on[0]
             self.params.c2 = on[1] if len(on) > 1 else on[0]
@@ -504,6 +506,8 @@ class AyarlarSayfasi:
             tk.Label(row, text="  →  " + names.get(h.get("action"), "?"), bg=CARD2, fg=MUTED, font=FONT,
                      anchor="w").pack(side="left")
             flat_button(row, "Sil", lambda i=i: self._remove_hotkey(i), bg=DANGER, size="small").pack(side="right")
+            flat_button(row, "✎  Düzenle", lambda i=i: self._hotkey_dialog(i), bg=LINE,
+                        size="small").pack(side="right", padx=(0, 8))
 
     def _store_hotkeys(self):
         self.s["hotkeys"] = [dict(h) for h in self.hotkeys]
@@ -511,12 +515,18 @@ class AyarlarSayfasi:
         self.wake.set()
         self._render_hotkeys()
 
-    def _add_hotkey(self, keys, action):
+    def _add_hotkey(self, keys, action, index=None):
+        """Kısayol ekler; index verilirse o satırı değiştirir (Düzenle, 12.11)."""
         keys = sorted(set(keys))
         if not keys or action not in dict(HOTKEY_ACTIONS):
             return False
-        self.hotkeys = [h for h in self.hotkeys if sorted(h["keys"]) != keys]   # aynı tuşlar: yenisi geçerli
-        self.hotkeys.append({"keys": keys, "action": action})
+        new = {"keys": keys, "action": action}
+        old = self.hotkeys[index] if index is not None and 0 <= index < len(self.hotkeys) else None
+        self.hotkeys = [h for h in self.hotkeys if h is old or sorted(h["keys"]) != keys]   # aynı tuşlar: yenisi geçerli
+        if old is not None:
+            self.hotkeys[self.hotkeys.index(old)] = new
+        else:
+            self.hotkeys.append(new)
         self._store_hotkeys()
         return True
 
@@ -525,14 +535,17 @@ class AyarlarSayfasi:
             del self.hotkeys[i]
             self._store_hotkeys()
 
-    def _hotkey_dialog(self):
+    def _hotkey_dialog(self, index=None):
         """Kısayol ekle: eylemi seç, tuşlara (aynı anda) basıp bırak, kaydet. Tuşlar genel kancadan okunur:
         klavye tuşları ve fare düğmeleri (sağ, orta, yan düğmeler; sol tık pencere için kullanıldığından olmaz)."""
         INPUT.start()
         win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
-        win.title("Kısayol ekle")
+        edit = self.hotkeys[index] if index is not None and 0 <= index < len(self.hotkeys) else None
+        win.title("Kısayolu düzenle" if edit else "Kısayol ekle")
         win.transient(self.root)
-        st = {"action": "mode", "keys": []}
+        st = {"action": edit["action"] if edit else "mode", "keys": []}
+        INPUT.diag.clear()
+        INPUT.diag_on = True
         tk.Label(win, text="Ne yapsın?", bg=CARD, fg=MUTED, font=FONT, anchor="w").pack(fill="x")
         af = tk.Frame(win, bg=CARD)
         af.pack(fill="x", pady=(6, 14))
@@ -562,6 +575,12 @@ class AyarlarSayfasi:
                                  "F13 ya da Ctrl + Alt + F12), sonra burada o tuşa bas.", bg=CARD, fg=MUTED, font=FONT, anchor="w", justify="left",
                        wraplength=420)
         tip.pack(fill="x", pady=(8, 0))
+        # tanı (12.11): Windows'tan hangi olayın geldiğini gösterir (kanca, Raw Input, cihazın HID raporu)
+        tk.Label(win, text="Gelen olaylar (tuşa basınca hiçbir şey çıkmıyorsa o tuş Windows'a ulaşmıyor):", bg=CARD,
+                 fg=MUTED, font=FONT, anchor="w").pack(fill="x", pady=(10, 0))
+        diag_lbl = tk.Label(win, text="", bg=CARD2, fg=MUTED, font=("Consolas", 9), anchor="nw", justify="left",
+                            padx=8, pady=6, height=6, width=60)
+        diag_lbl.pack(fill="x", pady=(4, 0))
         bf = tk.Frame(win, bg=CARD)
         bf.pack(fill="x", pady=(16, 0))
 
@@ -572,10 +591,17 @@ class AyarlarSayfasi:
 
         def close():
             INPUT.stop_capture()
+            INPUT.diag_on = False
             win.destroy()
 
+        def save_diag():
+            path = self._save_key_diag()
+            diag_lbl.configure(text=f"Kaydedildi: {path}")
+
         def save():
-            if st["keys"] and self._add_hotkey(st["keys"], st["action"]):
+            if not st["keys"] and edit:
+                st["keys"] = list(edit["keys"])           # yalnızca eylem değişti
+            if st["keys"] and self._add_hotkey(st["keys"], st["action"], index if edit else None):
                 close()
             else:
                 keys_lbl.configure(text="Önce tuşlara bas.")
@@ -587,18 +613,40 @@ class AyarlarSayfasi:
             if cap is not None and cap:
                 st["keys"] = sorted(cap)
                 keys_lbl.configure(text=hotkey_label(st["keys"]) + ("" if INPUT.capture_done else "  …"))
+            lines = [f"{src:5} {text}" for _, src, text in list(INPUT.diag)[-6:]]
+            if lines and not diag_lbl.cget("text").startswith("Kaydedildi"):
+                diag_lbl.configure(text="\n".join(lines))
             win.after(80, poll)
 
         flat_button(bf, "Kaydet", save, bg=SUCCESS).pack(side="right")
         flat_button(bf, "Vazgeç", close, bg=DANGER).pack(side="right", padx=8)
         flat_button(bf, "⟲  Yeniden kaydet", again, bg=CARD2).pack(side="left")
+        flat_button(bf, "Tanı kaydı", save_diag, bg=CARD2).pack(side="left", padx=8)
         win.protocol("WM_DELETE_WINDOW", close)
         paint()
         again()
+        if edit:
+            keys_lbl.configure(text=hotkey_label(edit["keys"]) + "   (değiştirmek için yeni tuşlara bas)")
         poll()
         modal(win)
         self._hotkey_win = {"win": win, "save": save, "pick": pick, "close": close, "state": st}
         return win
+
+    def _save_key_diag(self):
+        """Kısayol penceresinde görülen olayları ve giriş cihazlarını loglar/tus_tani_*.txt'ye yazar (12.11)."""
+        import os
+        import time as _t
+        from .ham_girdi import RAW
+        os.makedirs(LOG_DIR, exist_ok=True)
+        path = os.path.join(LOG_DIR, _t.strftime("tus_tani_%Y-%m-%d_%H-%M-%S.txt"))
+        lines = [f"pynput: {'açık' if INPUT.started else 'kapalı'} {INPUT.error or ''}",
+                 f"Raw Input: {'açık' if RAW.started else 'kapalı'} {RAW.error or ''}", "Cihazlar:"]
+        lines += [f"  {t} {v:04X}:{p:04X} sayfa {pg:04X} kullanım {us:04X}" for t, v, p, pg, us in RAW.devices]
+        lines += ["Olaylar:"] + [f"  {_t.strftime('%H:%M:%S', _t.localtime(ts))} {src} {text}"
+                                 for ts, src, text in INPUT.diag]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        return path
 
     def _set_reaction(self, key, option):
         with self.lock:

@@ -335,6 +335,7 @@ class Motor:
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
                 lock_flash_on = bool(getattr(self, "lock_flash", True))
                 lock_flash_col = tuple(getattr(self, "lock_flash_color", (255, 255, 255)))
+                color_seq = getattr(self, "color_seq", None)   # Renk değiştir'in son renkleri (12.11)
                 zone_ov = dict(getattr(self, "zone_ov", {}))   # cihaza özel mod: {zid: (anahtar, sınıf, odak, duy., eşik)}
 
             # cihaza özel modların parametreleri (renk / hız ortak, şarkı modu ayarı moda özel)
@@ -349,6 +350,8 @@ class Motor:
                     if own:
                         if own.get("colors"):
                             op.colors = list(own["colors"])
+                            if color_seq:      # Renk değiştir kendi renkli modları da değiştirir
+                                op.colors = [color_seq[j % len(color_seq)] for j in range(len(op.colors))]
                             op.c1 = op.colors[0]
                             op.c2 = op.colors[1] if len(op.colors) > 1 else op.colors[0]
                         op.speed = own.get("speed", op.speed)
@@ -374,7 +377,7 @@ class Motor:
             # --- klavye / fare tepkileri ---
             if react_kb != "Kapalı" or react_ms != "Kapalı" or any(lock_cfg.values()) or INPUT.hotkeys:
                 INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
-            for kind, data in (INPUT.drain() if INPUT.started else []):
+            for kind, data in INPUT.drain():    # Raw Input pynput olmadan da olay yazar (12.11)
                 if kind == "hotkey":           # kısayol tuşu: mod ya da renk değiştir (12.9)
                     mode = "Mod değiştir" if data == "mode" else "Renk değiştir"   # renkler: tepki renkleri
                 else:
@@ -386,13 +389,18 @@ class Motor:
                     # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
                     last_switch = now
                     with self.lock:
-                        self.react_idx += 1
                         k = max(1, len(self.params.colors))
+                        # 12.11: bütün renkler birden değişsin diye k adım ilerler; cihaza özel (kendi renkli)
+                        # modlar da color_seq'ten renk alır (eskiden yalnızca genel mod değişiyordu)
+                        self.react_idx += k if len(react_cols) > k else 1
                         if rand_cols:          # rastgele: birbirinden uzak, canlı tonlar (12.10)
                             h0 = random.random()
-                            on = [tuple(int(v) for v in hsv(h0 + j / k + random.uniform(-0.08, 0.08))) for j in range(k)]
+                            seq = [tuple(int(v) for v in hsv(h0 + j * 0.382 + random.uniform(-0.05, 0.05)))
+                                   for j in range(8)]
                         else:
-                            on = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(k)]
+                            seq = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(8)]
+                        self.color_seq = seq
+                        on = [seq[j % len(seq)] for j in range(k)]
                         self.params.colors, self.params.c1 = on, on[0]
                         self.params.c2 = on[1] if len(on) > 1 else on[0]
                         p = SimpleNamespace(**vars(self.params))

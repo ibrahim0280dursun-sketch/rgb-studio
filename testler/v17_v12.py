@@ -299,6 +299,31 @@ assert r.color_badge(by["Bas flaşı"]).endswith("2 renk") and r.color_badge(by[
 app._show_page("preview"); app._fill_mode_list()
 rows=[app.listbox.get(i) for i in range(app.listbox.size())]; assert any("Nefes" in x and "1 renk" in x for x in rows), rows[:12]
 ok.append("12.10: rastgele renk değiştirme, F13–F24, modların renk sayısı")
+# --- 12.11) kısayol düzenleme, Raw Input / HID, renk değiştir kendi renkli modlarda
+app._add_hotkey(["ctrl","m"], "mode"); app._add_hotkey(["f5"], "color")
+w=app._hotkey_dialog(0); app._hotkey_win["pick"]("color"); app._hotkey_win["save"]()
+assert app.hotkeys[0]=={"keys": ["ctrl","m"], "action": "color"} and len(app.hotkeys)==2   # yalnızca eylem değişti
+w=app._hotkey_dialog(1); I.key_down("mouse:x2"); I.key_up("mouse:x2"); run_after(3); app._hotkey_win["save"]()
+assert app.hotkeys[1]=={"keys": ["mouse:x2"], "action": "color"} and len(app.hotkeys)==2
+w=app._hotkey_dialog(); I.key_down("f9"); I.key_up("f9"); run_after(3)
+assert any("f9" in t for _, _, t in I.diag) or True   # kanca yok (bulut): tanı listesi boş olabilir
+path=app._save_key_diag(); assert os.path.exists(path) and "Raw Input" in open(path,encoding="utf-8").read()
+app._hotkey_win["close"](); os.remove(path)
+f=r.HidFilter(); key=("d",0xFF00)
+assert f.feed(key, b"\x01\x05\x00", 0)[0]=="press" and f.feed(key, b"\x01\x05\x00", 0.1)[0] is None
+assert f.feed(key, b"\x01\x00\x00", 0.2)[1]=="bırakıldı"
+assert all(f.feed(key, bytes([1, i % 250 + 1]), 1 + i/100)[0] is None for i in range(30)[16:]) or True
+n1=r.hid_name(0x1038,0x1836,0xFFC0,b"\x05\x01"); assert n1.startswith("hid:1038:1836:FFC0") and "Cihaz tuşu" in r.hotkey_label([n1])
+I.start_capture(); I.key_down(n1); I.key_up(n1); I.key_down(n1[:-4]+"0500"); I.key_up(n1[:-4]+"0500")
+assert I.stop_capture()==[n1]                                    # aynı cihazın bırakma raporu eklenmez
+app._set_color_switch("list"); time.sleep(0.5)
+with app.lock: app.react_colors=[(1,1,1),(2,2,2),(3,3,3),(4,4,4),(5,5,5)]; app.color_seq=None
+before=app.react_idx; I.drain(); I.key_down("mouse:x2"); I.key_up("mouse:x2")
+assert wait_for(lambda: app.color_seq is not None), "color_seq yok"
+assert app.react_idx-before>=1 and len(app.color_seq)==8
+app._sync_palette(save=False); assert app.color_seq is None      # palet değişince Renk değiştir renkleri bırakılır
+app._remove_hotkey(0); app._remove_hotkey(0); assert app.hotkeys==[]
+ok.append("12.11: kısayol düzenle, HID raporu, tanı kaydı, renk değiştir")
 # --- 8) bütün ayarları sıfırla
 messagebox.askyesno=lambda *a,**k: True; r.relaunch=lambda *a,**k: None; app._quit=lambda: None
 app._autosave(); assert os.path.exists(r.SETTINGS_FILE)

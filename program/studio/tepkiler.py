@@ -11,6 +11,7 @@ import math
 import sys
 
 from .temel import mix
+from .ham_girdi import RAW, hid_label
 
 
 # ----------------------------------------------------------------------------
@@ -148,6 +149,8 @@ def hotkey_label(keys):
     def one(k):
         if k in _HK_LABEL:
             return _HK_LABEL[k]
+        if k.startswith("hid:"):
+            return hid_label(k)
         if k.startswith("vk") and k[2:].isdigit():
             return f"Tuş kodu {k[2:]}"
         return k.upper() if len(k) <= 3 else k.replace("_", " ").title()
@@ -169,12 +172,29 @@ class InputHooks:
         self.hotkeys = []           # [(frozenset(tuşlar), eylem)]
         self.capture = None         # kısayol kaydederken basılan tuşlar (set); None: kayıt yok
         self.capture_done = False
+        self.diag = deque(maxlen=200)   # tanı (12.11): (zaman, kaynak, metin) kanca / Raw Input / HID olayları
+        self.diag_on = False            # yalnızca kısayol penceresi açıkken doldurulur
+
+    def note(self, src, text):
+        if self.diag_on:
+            self.diag.append((time.time(), src, text))
+
+    def need_raw(self):
+        """Raw Input yalnızca gerekince açılır (fare hareketi başına ileti gelir): kısayol penceresinde ya da bir
+        kısayol fare düğmesi / cihaz tuşu kullanıyorsa."""
+        return any(k.startswith(("mouse:", "hid:")) for keys, _ in self.hotkeys for k in keys)
+
+    def start_raw(self):
+        RAW.start(self.key_down, self.key_up, self.note)
 
     def set_hotkeys(self, items):
         self.hotkeys = [(frozenset(h.get("keys") or ()), h.get("action")) for h in (items or []) if h.get("keys")]
+        if self.need_raw():
+            self.start_raw()
 
     def start_capture(self):
         self.capture, self.capture_done = set(), False
+        self.start_raw()
 
     def stop_capture(self):
         keys, self.capture, self.capture_done = sorted(self.capture or ()), None, False
@@ -185,6 +205,10 @@ class InputHooks:
         (basılı tutmanın otomatik tekrarı ikinci kez çalıştırmaz)."""
         if not name or name == "mouse:left" or name in self.down:
             return None
+        if self.capture is not None and name.startswith("hid:"):
+            dev = name.rsplit(":", 1)[0]          # aynı cihazın bırakma raporu yeni tuş sayılmasın
+            if any(c.rsplit(":", 1)[0] == dev for c in self.capture if c.startswith("hid:")):
+                return None
         self.down.add(name)
         if self.capture is not None:
             if self.capture_done:              # bıraktıktan sonra yeniden basıldı: yeni birleşim
@@ -248,7 +272,9 @@ class InputHooks:
         try:
             def on_press(k):
                 self.lock_key_press(k)
-                self.key_down(hotkey_name(k))
+                nm = hotkey_name(k)
+                self.note("kanca", f"tuş {nm}")
+                self.key_down(nm)
                 self.events.append(("key", key_candidates(k)))
 
             def on_release(k):
@@ -259,6 +285,8 @@ class InputHooks:
 
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
                 name = "mouse:" + str(getattr(button, "name", ""))
+                if pressed and name != "mouse:left":
+                    self.note("kanca", f"fare {name}")
                 if pressed:
                     self.key_down(name)
                     self.events.append(("click", getattr(button, "name", None)))
