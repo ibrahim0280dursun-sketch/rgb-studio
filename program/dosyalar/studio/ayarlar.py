@@ -54,6 +54,7 @@ DEFAULTS = {
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],
+    "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)
     "hotkeys": [],                   # kısayol tuşları [{"keys": ["ctrl", "m"], "action": "mode" | "color"}]
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],

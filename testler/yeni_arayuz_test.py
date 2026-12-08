@@ -31,7 +31,7 @@ assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"]
 assert d["sekil"] == "hafif" and d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("ui_shape", "yassi"); k.ayar("ui_shape", "<x>"); k.ayar("menu_dar", 1)      # bilinmeyen şekil yazılmaz
 assert k.durum()["sekil"] == "yassi" and k.durum()["menu_dar"] is True; k.ayar("ui_shape", "hafif"); k.ayar("menu_dar", False)
-assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "ses", "fan", "sunucu", "sistem"]
+assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}

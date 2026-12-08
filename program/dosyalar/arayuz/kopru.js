@@ -5,7 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-const IKONLAR = { isiklar: "💡", cihazlar: "🖥", ses: "🔊", fan: "🌀", sunucu: "🔌", sistem: "⚙" };
+const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", sistem: "⚙" };
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }

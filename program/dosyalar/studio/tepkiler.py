@@ -1,7 +1,7 @@
 """Klavye / fare tepkileri (pynput): tuş adlarını OpenRGB LED adlarına çevirme, InputHooks (tekil: INPUT),
 kilit tuşları ve tuş dalgası (ripple_overlay).
 
-Bağlı olduğu modüller: temel
+Bağlı olduğu modüller: ham_girdi, temel, tuslar
 """
 
 from collections import deque
@@ -12,6 +12,7 @@ import sys
 
 from .temel import mix
 from .ham_girdi import RAW, hid_label
+from .tuslar import KEYS
 
 
 # ----------------------------------------------------------------------------
@@ -302,7 +303,16 @@ class InputHooks:
                 self.lock_key_release(k)
                 self.key_up(hotkey_name(k))
 
-            self.kl = keyboard.Listener(on_press=on_press, on_release=on_release)
+            # tuş atamaları (13.5): KEYS True dönerse basış Windows'a iletilmez (on_press de çağrılmaz)
+            def key_filter(msg, data):
+                if KEYS.keyboard(msg, data):
+                    self.kl.suppress_event()
+
+            def mouse_filter(msg, data):
+                if KEYS.mouse(msg, data):
+                    self.ml.suppress_event()
+
+            self.kl = keyboard.Listener(on_press=on_press, on_release=on_release, win32_event_filter=key_filter)
 
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
                 name = "mouse:" + str(getattr(button, "name", ""))
@@ -314,7 +324,7 @@ class InputHooks:
                 else:
                     self.key_up(name)
 
-            self.ml = mouse.Listener(on_click=on_click)
+            self.ml = mouse.Listener(on_click=on_click, win32_event_filter=mouse_filter)
             self.kl.daemon = self.ml.daemon = True
             self.kl.start()
             self.ml.start()

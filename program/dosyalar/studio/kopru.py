@@ -4,7 +4,7 @@ Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
 Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
-tema, tepkiler, yerlesim
+tema, tepkiler, tuslar, yerlesim
 """
 
 import json
@@ -27,13 +27,14 @@ from .sistem import (autostart_enabled, close_processes, find_conflicts, find_op
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
+from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
             "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
-PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
+PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
          ("sistem", "Sistem"))
 READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
@@ -124,6 +125,38 @@ class Kopru:
         if not res:
             return None
         return os.path.normpath(res if isinstance(res, str) else res[0])
+
+    # ================= Tuşlar sayfası (tuslar.py) =================
+    def tuslar(self, harfler=()):
+        """Atamalar, makrolar, profiller. harfler: sayfadaki harf / işaret tuşlarının kimlikleri (yazıları klavye
+        düzeninden okunur)."""
+        cfg = self._app.s["keys"]
+        return {"acik": cfg["on"], "profiller": cfg["profiles"], "makrolar": cfg["macros"], "etkin": KEYS.active_name,
+                "etiketler": key_labels(harfler or ()), "medya": [{"k": k, "ad": ad} for k, ad in KEY_MEDIA],
+                "modlar": [{"k": k, "ad": ad} for k, ad in MACRO_MODES], "hata": INPUT.error or ""}
+
+    def tuslar_kaydet(self, veri):
+        """Sayfa bütün yapıyı gönderir ({acik, profiller, makrolar}); doğrulanır, uygulanır, kaydedilir."""
+        veri = veri or {}
+        a = self._app
+        a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar")})
+        if KEYS.needed():
+            INPUT.start()
+        self._kaydet()
+        return self.tuslar(veri.get("harfler"))
+
+    def makro_kayit(self, basla):
+        """Makro kaydı: basla=True dinlemeye başlar (tuşlar Windows'a gitmez); False bitirir ve adımları verir."""
+        if not basla:
+            return KEYS.record_stop()
+        INPUT.start()
+        if INPUT.error:
+            return {"hata": INPUT.error}
+        KEYS.record_start()
+        return {}
+
+    def program_sec(self):
+        return self._dosya(turler=("Program (*.exe;*.lnk;*.bat;*.cmd)", "Hepsi (*.*)"))
 
     # ================= Ses sayfası =================
     def ses(self):
