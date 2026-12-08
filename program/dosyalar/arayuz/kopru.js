@@ -272,6 +272,11 @@ function sekilYaz(sekil) {
   durumu.sekil = sekil;
 }
 
+// Hareketli arka plan (Sistem > Tema): görünümü stil.css sonunda, body[data-arkaplan=...]
+function arkaplanYaz(ad) {
+  document.body.dataset.arkaplan = durumu.arkaplan = ad;
+}
+
 function temaYaz(tema) {
   for (const [ad, deger] of Object.entries(tema)) document.documentElement.style.setProperty(ad, deger);
 }
@@ -354,6 +359,7 @@ window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
   temaYaz(durumu.tema);
   sekilYaz(durumu.sekil);
+  arkaplanYaz(durumu.arkaplan);
   document.getElementById("logo-ikon").src = durumu.ikon;
   document.body.classList.toggle("dar", durumu.menu_dar);
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));

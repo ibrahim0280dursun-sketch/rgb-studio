@@ -124,8 +124,13 @@ sayfalar.sistem = (() => {
     const sekilCiz = () => sekil.replaceChildren(secenekler([{ k: "koseli", ad: "Köşeli" }, { k: "hafif", ad: "Hafif köşeli" }, { k: "yassi", ad: "Yassı" }],
       durumu.sekil, k => { sekilYaz(k); py("ayar", "ui_shape", k); sekilCiz(); }));
     sekilCiz();
+    const arka = el("div");
+    const arkaCiz = () => arka.replaceChildren(secenekler([{ k: "duz", ad: "Düz" }, { k: "aurora", ad: "Aurora" }, { k: "spektrum", ad: "Spektrum" }],
+      durumu.arkaplan, k => { arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }));
+    arkaCiz();
     return kart("Tema", kutular, sira(dugme("＋  Yeni tema oluştur", "", () => temaDuzenle(null)), dugme("⇩  İçe aktar", "", temaIceAktar)),
       el("div", "baslik-alt", "Şekil (düğmeler, kartlar, satırlar)"), sekil,
+      el("div", "baslik-alt", "Arka plan (bütün sayfalarda)"), arka,
       aciklama("Bulanıklık, boşluk gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
   }
 
