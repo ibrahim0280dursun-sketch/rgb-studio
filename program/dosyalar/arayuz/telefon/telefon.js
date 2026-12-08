@@ -10,6 +10,7 @@ const FAN_MOD = "Sıcaklığa göre";
 
 let anahtar = localStorage.getItem("anahtar");
 let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: bunlardan eski yoklama yanıtı çizilmez
+let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
 let isik = {}, fan = null, fanGorunur = false, gucAcik = false;
 const imza = {};                     // bölüm -> son çizilen verinin JSON'u: aynıysa yeniden çizilmez
@@ -23,15 +24,15 @@ async function py(ad, ...args) {
     $("serit").hidden = false;
     throw new Error("Bilgisayara ulaşılamıyor");
   }
-  $("serit").hidden = true;
+  if (Date.now() >= hataBitis) $("serit").hidden = true;
   if (yanit.status === 401) {
     localStorage.removeItem("anahtar");
     anahtar = null;
     kodEkrani();
     throw new Error("Eşleşme geçersiz");
   }
-  const veri = await yanit.json();
-  if (!yanit.ok) throw new Error(veri.hata || yanit.status);
+  const veri = await yanit.json().catch(() => ({}));
+  if (!yanit.ok) throw new Error(veri.hata || "İşlem başarısız");
   return veri;
 }
 
@@ -43,7 +44,7 @@ async function eylem(ad, ...args) {
   try { return await py(ad, ...args); }
   catch (e) {
     hata = true;
-    if (anahtar) { $("serit").textContent = e.message; $("serit").hidden = false; }
+    if (anahtar) { hataBitis = Date.now() + 4000; $("serit").textContent = e.message; $("serit").hidden = false; }
     return null;
   } finally {
     bekleyen--;
