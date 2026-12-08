@@ -24,7 +24,7 @@ from .tuslar import canon_key, KEYS
 KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay dalga)"
 MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
 KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_WAVE, KB_ROW)
-MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_ALL, MS_KEY)
+MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_KEY, MS_ALL)
 OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
 MOUSE_BUTTON_LEDS = {     # pynput düğmesi -> OpenRGB LED adında aranacak sözcükler

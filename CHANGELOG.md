@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.13
+- Fare tepkilerinin sırası: önce "sadece tuş", altında "tüm fare" (klavyedeki sırayla aynı)
+
 ## 13.12
 - Tuş ışığı tepkileri (sadece tuş, dalga, yatay dalga), kısayol tuşları ve kısayol kaydı program penceresi açıkken de çalışır: fare düğmesi / cihaz tuşu ataması olan kurulumlarda Windows, pencere açıkken klavye basışlarını programa iletmiyordu (pencere tepsideyken iletiyordu); basışlar artık ikinci bir yoldan da alınır
 
