@@ -28,11 +28,11 @@ assert t.baslat() is None and t.port > 0
 URL = f"http://127.0.0.1:{t.port}"
 
 
-def ist(yol, govde=None, anahtar=None):
+def ist(yol, govde=None, anahtar=None, yontem=None):
     veri = govde if isinstance(govde, bytes) else (None if govde is None else json.dumps(govde).encode())
     if veri is None and yol != "/" and not yol.startswith(("/stil", "/..", "/yok", "/telefon")):
         veri = b""
-    q = urllib.request.Request(URL + yol, data=veri, method="GET" if veri is None else "POST")
+    q = urllib.request.Request(URL + yol, data=veri, method=yontem or ("GET" if veri is None else "POST"))
     if anahtar:
         q.add_header("X-Anahtar", anahtar)
     try:
@@ -50,6 +50,16 @@ def ist(yol, govde=None, anahtar=None):
 for yol, kod in (("/", 200), ("/stil.css", 200), ("/../kopru.js", 404),
                  ("/..%2f..%2fstudio/telefon.py", 404), ("/yok.js", 404)):
     assert ist(yol)[0] == kod, yol
+
+# --- dosya sistemine dokunmadan 404 (UNC / sürücü / üst klasör / sondaki eğik çizgi)
+import time as _zaman
+for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e/kopru.js", "/telefon.js/"):
+    _b = _zaman.time()
+    try:
+        _k = ist(yol, yontem="GET")[0]
+    except Exception as e:
+        _k = repr(e)
+    assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
 # --- sayfa dosyaları
 for yol in ("/telefon.js", "/telefon.css"):
@@ -84,6 +94,13 @@ assert ist("/esles", {"kod": kod})[0] == 403          # tek kullanımlık
 kod = t.kod_uret()
 t._kod_bitis = 0
 assert ist("/esles", {"kod": kod})[0] == 403          # süre doldu
+kod = t.kod_uret()
+assert ist("/esles", {"kod": "é"})[0] == 403 and t._kod_deneme == 1      # ASCII dışı kod: sayılan yanlış deneme
+t.durdur()
+assert t._kod is None                                  # kapatıp açınca eski kod geçmez
+assert t.baslat() is None
+URL = f"http://127.0.0.1:{t.port}"
+assert ist("/esles", {"kod": kod})[0] == 403
 
 # --- api
 assert ist("/api/guc", [False], A) == (200, False) and olaylar["degisti"] == 1

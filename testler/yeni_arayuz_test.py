@@ -59,7 +59,12 @@ r.PORT = tutan.getsockname()[1]
 k2 = r.Kopru(app)
 d = k2.telefon_ac(True)
 assert d["hata"] == f"{r.PORT} numaralı port kullanımda" and d["acik"] is False and app.s["phone_remote"] is False and cagri[-1] is False
+app.s["phone_remote"] = True                                         # açılışta port doluyken: hata kartta görünür
+k2 = r.Kopru(app)
+assert "numaralı port kullanımda" in (k2._telefon_kur() or "") and "numaralı port kullanımda" in k2.telefon()["hata"]
+assert r._rgb("#ff8000") == (255, 128, 0) and r._rgb("#-1-1-1") == (0, 0, 0)     # taşan renk 0..255'e çekilir
 tutan.close(); cagri.clear(); r._LOG_FILE.clear()
+app.s["phone_remote"] = False
 r.PORT = 0
 assert k.telefon()["acik"] is False and k.telefon()["hata"] == ""
 d = k.telefon_ac(True); json.dumps(d)

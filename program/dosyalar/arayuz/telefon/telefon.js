@@ -95,7 +95,7 @@ function ciz() {
     $("parlaklik").value = isik.parlaklik;
     $("hiz").value = isik.hiz;
   }
-  degistiyse("modlar", [isik.mod, isik.bolumler], () => {
+  degistiyse("modlar", [isik.hedef ?? isik.mod, isik.bolumler], () => {
     const kap = $("modlar");
     kap.replaceChildren();
     const favler = isik.bolumler.flatMap((b) => b.modlar.filter((m) => m.fav));
@@ -103,7 +103,7 @@ function ciz() {
     for (const b of gruplar) {
       if (!b.modlar.length) continue;
       kap.append(el("h3", { textContent: b.ad }), el("div", { className: "satir" },
-        ...b.modlar.map((m) => tus(m.ad, m.k === isik.mod, async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
+        ...b.modlar.map((m) => tus(m.ad, m.k === (isik.hedef ?? isik.mod), async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
     }
   });
   degistiyse("palet", isik.palet, () => {
@@ -152,7 +152,9 @@ function kaydirici(id, ad) {
     if (kalan <= 0) yolla(false);
     else if (!bekle) bekle = setTimeout(() => { bekle = null; yolla(false); }, kalan);
   };
-  g.onchange = () => { clearTimeout(bekle); bekle = null; surukleme = false; yolla(true); };
+  // change değer değişmeden bırakınca / dokunuş iptalinde gelmez: bayrak takılmasın, son değer bir kez gitsin
+  const bitir = () => { if (!surukleme) return; clearTimeout(bekle); bekle = null; surukleme = false; yolla(true); };
+  for (const o of ["change", "pointerup", "pointercancel", "touchend"]) g.addEventListener(o, bitir);
 }
 kaydirici("parlaklik", "parlaklik");
 kaydirici("hiz", "hiz");

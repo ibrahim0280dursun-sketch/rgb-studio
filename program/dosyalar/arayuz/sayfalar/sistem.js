@@ -149,6 +149,7 @@ sayfalar.sistem = (() => {
         if (r.hata) bilgi(r.hata);
         ciz(r);
       })];
+      if (v.hata) parca.push(aciklama(v.hata));
       if (v.acik) {
         parca.push(el("p", "metin", "Telefonun tarayıcısına yaz: " + v.adres));
         parca.push(sira(dugme("＋  Telefon ekle", "ana", async () => {

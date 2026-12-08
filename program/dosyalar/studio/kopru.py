@@ -49,7 +49,7 @@ SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_confli
 
 
 def _rgb(h):
-    return tuple(int(v) for v in hex_to_rgb(str(h)))
+    return tuple(max(0, min(255, int(v))) for v in hex_to_rgb(str(h)))     # "#-1-1-1" gibi taşan değer paleti bozmasın
 
 
 def _renkler(liste):
@@ -586,7 +586,8 @@ class Kopru:
         if self._telefon is None:
             self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
                                     port=tel_mod.PORT)
-        return None if self._telefon.acik else self._telefon.baslat()
+        self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
+        return self._telefon_hata or None
 
     def telefon(self):
         t = self._telefon

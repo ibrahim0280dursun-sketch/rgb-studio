@@ -120,6 +120,9 @@ def remove_shortcuts_and_autostart():
         line("  Yönetici görevi silinemedi: Kaldir.bat'ı yönetici olarak çalıştır.")
     else:
         line("  Yönetici görevi yok.")
+    # Telefon kumandasının güvenlik duvarı kuralı (kural yoksa hata sayılmaz)
+    if run(["netsh", "advfirewall", "firewall", "delete", "rule", "name=RGB Studio Telefon"]).returncode == 0:
+        line("  Telefon kumandasının güvenlik duvarı kuralı silindi.")
 
 
 def remove_exes():

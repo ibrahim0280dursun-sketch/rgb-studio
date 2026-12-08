@@ -107,13 +107,12 @@ class _Istek(BaseHTTPRequestHandler):
         if not self._ag_tamam():
             return
         yol = unquote(urlsplit(self.path).path)
+        ad = yol.lstrip("/") or "index.html"
+        dosya = ""
         if yol == "/stil.css":
             dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
-        else:
-            dosya = os.path.realpath(os.path.join(SAYFA_DIR, "index.html" if yol == "/" else yol.lstrip("/")))
-            kok = os.path.realpath(SAYFA_DIR)
-            if os.path.commonpath([dosya, kok]) != kok:
-                dosya = ""
+        elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
+            dosya = os.path.join(SAYFA_DIR, ad)
         if not dosya or not os.path.isfile(dosya):
             return self._yanit(404, {"hata": "Bulunamadı"})
         tur = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}.get(
@@ -218,6 +217,8 @@ class Telefon:
     def durdur(self):
         sunucu, self._sunucu, self.acik = self._sunucu, None, False
         udp, self._udp = self._udp, None
+        with self._kilit:
+            self._kod = None                           # kapatıp açınca eski kod geçerli kalmasın
         if udp:
             udp.close()
         if sunucu:
@@ -251,7 +252,7 @@ class Telefon:
             return istek._yanit(400, {"hata": "Gövde JSON olmalı"})
         with self._kilit:
             gecerli = self._kod is not None and time.time() < self._kod_bitis
-            if gecerli and hmac.compare_digest(kod, self._kod):
+            if gecerli and hmac.compare_digest(kod.encode(), self._kod.encode()):
                 self._kod = None                       # tek kullanımlık
             else:
                 if gecerli:
