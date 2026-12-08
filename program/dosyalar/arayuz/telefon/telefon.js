@@ -19,8 +19,9 @@ async function py(ad, ...args) {
   try {
     yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args) });
   } catch (e) {
+    $("serit").textContent = "Bilgisayara ulaşılamıyor";
     $("serit").hidden = false;
-    throw e;
+    throw new Error("Bilgisayara ulaşılamıyor");
   }
   $("serit").hidden = true;
   if (yanit.status === 401) {
@@ -35,10 +36,20 @@ async function py(ad, ...args) {
 }
 
 // kullanıcının dokunuşu: sürerken gelen yoklama eski durumu geri yazmasın
+// hata olursa şeritte gösterilir, null döner ve ekran sunucudaki duruma göre baştan çizilir
 async function eylem(ad, ...args) {
   bekleyen++;
+  let hata = false;
   try { return await py(ad, ...args); }
-  finally { bekleyen--; sonEylem = performance.now(); }
+  catch (e) {
+    hata = true;
+    if (anahtar) { $("serit").textContent = e.message; $("serit").hidden = false; }
+    return null;
+  } finally {
+    bekleyen--;
+    sonEylem = performance.now();
+    if (hata) { for (const k in imza) delete imza[k]; yokla(); }
+  }
 }
 
 function kodEkrani() {
@@ -77,8 +88,8 @@ function tus(yazi, secili, tikla) {
 function ciz() {
   if (!isik.bolumler) return;
   const guc = gucAcik;
-  $("guc").className = "tus" + (guc ? " secili" : "");
-  $("guc").textContent = guc ? "Açık" : "Kapalı";
+  $("guc-dugme").className = "tus" + (guc ? " secili" : "");
+  $("guc-dugme").textContent = guc ? "Açık" : "Kapalı";
   if (!surukleme) {
     $("parlaklik").value = isik.parlaklik;
     $("hiz").value = isik.hiz;
@@ -91,7 +102,7 @@ function ciz() {
     for (const b of gruplar) {
       if (!b.modlar.length) continue;
       kap.append(el("h3", { textContent: b.ad }), el("div", { className: "satir" },
-        ...b.modlar.map((m) => tus(m.ad, m.k === isik.mod, async () => { isik = await eylem("mod_uygula", m.k); ciz(); }))));
+        ...b.modlar.map((m) => tus(m.ad, m.k === isik.mod, async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
     }
   });
   degistiyse("palet", isik.palet, () => {
@@ -99,7 +110,7 @@ function ciz() {
       const g = el("input", { type: "color", value: r.rgb, className: r.on ? "" : "kapali" });
       g.onchange = async () => {      // seçici kapanınca bir kez gider
         isik.palet = isik.palet.map((x, j) => (j === i ? { ...x, rgb: g.value } : x));
-        isik.palet = await eylem("palet", isik.palet);
+        isik.palet = (await eylem("palet", isik.palet)) || isik.palet;
         ciz();
       };
       return g;
@@ -145,7 +156,7 @@ function kaydirici(id, ad) {
 kaydirici("parlaklik", "parlaklik");
 kaydirici("hiz", "hiz");
 
-$("guc").onclick = async () => { gucAcik = await eylem("guc", !gucAcik); ciz(); };
+$("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
 // ---- yoklama ----
 async function yokla() {
@@ -176,7 +187,7 @@ function baslat() {
 setInterval(() => {
   if (!anahtar) return;
   yokla();
-  if (fanGorunur && ++tur % 5 === 0) fanYokla();
+  if (++tur % 5 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, 2000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
 
