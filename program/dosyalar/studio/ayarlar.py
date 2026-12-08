@@ -29,6 +29,8 @@ DEFAULTS = {
     "speed": 1.0, "brightness": 100,
     "effect": RainbowWave.name,
     "selected": [],        # aktif bölgeler
+    "phone_remote": False,   # telefondan kontrol (kapalıyken ağa açılmaz)
+    "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
     "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
     "fans": [],            # fan bağlı bölgeler
     "color_order": {},     # {bölge: "BGR"} renk kanalı sırası düzeltmesi

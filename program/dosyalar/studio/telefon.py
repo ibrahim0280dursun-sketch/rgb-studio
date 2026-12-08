@@ -1,0 +1,273 @@
+"""Telefon kumandası: yerel ağdaki telefonun tarayıcısından ışıkları yöneten küçük HTTP sunucusu.
+
+Statik telefon sayfasını (arayuz/telefon) sunar ve beyaz listedeki `POST /api/<ad>` çağrılarını Kopru benzeri
+bir nesneye iletir. Telefon, 6 haneli kodla bir kez eşleşir; ayarlarda yalnızca anahtarın SHA-256 özeti durur.
+Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
+
+Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log)
+"""
+
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import secrets
+import socket
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlsplit
+
+from .ayarlar import APP_DIR
+from .kayit import write_log
+
+# shortcut: şifresiz HTTP, ağ dışı erişim istenirse TLS
+PORT = 46771
+IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
+                    "sema_yukle", "fan", "fan_ayar"})
+OKUMA = frozenset({"durum", "isiklar", "fan"})
+KOD_SURE = 120
+KOD_DENEME = 5
+GOVDE_SINIR = 65536
+SAYFA_DIR = os.path.join(APP_DIR, "arayuz", "telefon")
+_AGLAR = [ipaddress.ip_network(a) for a in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")]
+
+
+def ozel_ag(ip):
+    """Adres özel ağdan (ya da bu bilgisayardan) mı?"""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return any(a in n for n in _AGLAR)
+
+
+def yerel_ip():
+    """Bu bilgisayarın yerel ağdaki adresi (bulunamazsa 127.0.0.1)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
+            u.connect(("10.255.255.255", 1))               # paket gönderilmez, yalnızca yol seçilir
+            return u.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+def guvenlik_duvari(ac):
+    """Windows güvenlik duvarında yalnızca özel ağa TCP + UDP kuralı ekler (ac) ya da siler.
+    Kural eklenemediyse False döner (silme hatası sayılmaz: kural yoksa zaten başarısız olur)."""
+    if sys.platform != "win32":
+        return True
+    tamam = True
+    ad = "name=RGB Studio Telefon"
+    komutlar = [["netsh", "advfirewall", "firewall", "delete", "rule", ad]]      # önce sil: çift kural olmasın
+    if ac:
+        komutlar += [["netsh", "advfirewall", "firewall", "add", "rule", ad, "dir=in", "action=allow",
+                      "profile=private", f"protocol={p}", f"localport={PORT}"] for p in ("TCP", "UDP")]
+    for k in komutlar:
+        try:
+            c = subprocess.run(k, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+            if c.returncode and "add" in k:
+                tamam = False
+                write_log(f"Güvenlik duvarı kuralı eklenemedi ({c.returncode}): {c.stdout!r} {c.stderr!r}")
+        except Exception as e:
+            tamam = False
+            write_log(f"Güvenlik duvarı: {e!r}")
+    return tamam
+
+
+def _ozet(anahtar):
+    return hashlib.sha256(anahtar.encode()).hexdigest()
+
+
+class _Istek(BaseHTTPRequestHandler):
+    timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
+
+    def log_message(self, *a):
+        pass
+
+    def _yanit(self, kod, veri=None, ham=None, tur="application/json; charset=utf-8"):
+        if ham is None:
+            ham = json.dumps(veri, ensure_ascii=False).encode("utf-8")
+        self.send_response(kod)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Length", str(len(ham)))
+        self.end_headers()
+        self.wfile.write(ham)
+
+    def _ag_tamam(self):
+        if ozel_ag(self.client_address[0]):
+            return True
+        self._yanit(403, {"hata": "Bu ağdan erişilemez"})
+        return False
+
+    def do_GET(self):
+        if not self._ag_tamam():
+            return
+        yol = unquote(urlsplit(self.path).path)
+        ad = yol.lstrip("/") or "index.html"
+        dosya = ""
+        if yol == "/stil.css":
+            dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
+        elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
+            dosya = os.path.join(SAYFA_DIR, ad)
+        if not dosya or not os.path.isfile(dosya):
+            return self._yanit(404, {"hata": "Bulunamadı"})
+        tur = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}.get(
+            os.path.splitext(dosya)[1], "application/octet-stream")
+        with open(dosya, "rb") as f:
+            self._yanit(200, ham=f.read(), tur=tur + "; charset=utf-8")
+
+    def _govde(self):
+        """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n < 0:
+                raise ValueError
+            if n > GOVDE_SINIR:
+                self.rfile.read(min(n, 1 << 20))
+                return b"", True
+            return self.rfile.read(n), False
+        except OSError:                                # zaman aşımı: eksik gövde
+            raise ValueError("gövde okunamadı")
+
+    def do_POST(self):
+        if not self._ag_tamam():
+            return
+        tel = self.server.telefon
+        yol = urlsplit(self.path).path
+        if yol == "/esles":
+            return tel._esles(self)
+        if not yol.startswith("/api/"):
+            return self._yanit(404, {"hata": "Bulunamadı"})
+        ad = yol[5:]
+        if not tel._anahtar_gecerli(self.headers.get("X-Anahtar", "")):
+            return self._yanit(401, {"hata": "Anahtar gerekli"})
+        if ad not in IZINLI:
+            return self._yanit(403, {"hata": "İzin yok"})
+        try:
+            ham, buyuk = self._govde()
+            if buyuk:
+                return self._yanit(413, {"hata": "Gövde çok büyük"})
+            args = json.loads(ham or b"[]")
+            if not isinstance(args, list):
+                raise ValueError
+        except (ValueError, RecursionError):
+            return self._yanit(400, {"hata": "Gövde JSON liste olmalı"})
+        try:
+            sonuc = getattr(tel.kopru, ad)(*args)
+            ham = json.dumps(sonuc, ensure_ascii=False).encode("utf-8")
+        except Exception as e:
+            write_log(f"Telefon /api/{ad}: {e!r}")
+            return self._yanit(500, {"hata": str(e)})
+        self._yanit(200, ham=ham)
+        if ad not in OKUMA:
+            tel.degisti()
+
+
+class _Sunucu(ThreadingHTTPServer):
+    allow_reuse_address = False   # Windows'ta SO_REUSEADDR ikinci bağlanmaya izin verir; port doluysa hata istiyoruz
+
+
+class Telefon:
+    def __init__(self, kopru, s, kaydet, degisti=lambda: None, host="0.0.0.0", port=PORT):
+        self.kopru, self.s, self.kaydet, self.degisti = kopru, s, kaydet, degisti
+        self.host, self.port = host, port
+        self.acik = False
+        self._sunucu = None
+        self._kilit = threading.Lock()
+        self._kod, self._kod_bitis, self._kod_deneme = None, 0, 0
+        self._udp = None
+
+    def baslat(self):
+        """Sunucuyu açar; hata metni ya da None döner."""
+        istenen = self.port
+        try:
+            self._sunucu = _Sunucu((self.host, self.port), _Istek)
+            self.port = self._sunucu.server_address[1]
+            self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._udp.bind((self.host, self.port))
+        except OSError as e:
+            sunucu, self._sunucu = self._sunucu, None
+            if sunucu:
+                sunucu.server_close()
+            write_log(f"Telefon sunucusu açılamadı: {e!r}")
+            return f"{istenen} numaralı port kullanımda"
+        self._sunucu.telefon = self
+        threading.Thread(target=self._sunucu.serve_forever, daemon=True).start()
+        threading.Thread(target=self._bul, args=(self._udp,), daemon=True).start()
+        self.acik = True
+        return None
+
+    def _bul(self, udp):
+        """Telefon "rgbstudio?" diye seslenirse bilgisayarın adını yanıtlar (adres yazmadan bulma)."""
+        while True:
+            try:
+                veri, kaynak = udp.recvfrom(64)
+            except OSError:
+                return                                  # durdur soketi kapattı
+            if veri == b"rgbstudio?" and ozel_ag(kaynak[0]):
+                try:
+                    udp.sendto(b"rgbstudio!" + socket.gethostname().encode(), kaynak)
+                except OSError:
+                    pass
+
+    def durdur(self):
+        sunucu, self._sunucu, self.acik = self._sunucu, None, False
+        udp, self._udp = self._udp, None
+        with self._kilit:
+            self._kod = None                           # kapatıp açınca eski kod geçerli kalmasın
+        if udp:
+            udp.close()
+        if sunucu:
+            sunucu.shutdown()
+            sunucu.server_close()
+
+    def kod_uret(self):
+        with self._kilit:
+            self._kod = f"{secrets.randbelow(10**6):06d}"
+            self._kod_bitis, self._kod_deneme = time.time() + KOD_SURE, 0
+            return self._kod
+
+    def telefonlar(self):
+        return [t["ad"] for t in self.s.get("phone_tokens", [])]
+
+    def unut(self, ad):
+        with self._kilit:
+            self.s["phone_tokens"] = [t for t in self.s.get("phone_tokens", []) if t["ad"] != ad]
+            self.kaydet()
+
+    def _anahtar_gecerli(self, anahtar):
+        ozet = _ozet(anahtar)
+        return any(hmac.compare_digest(ozet, t["ozet"]) for t in self.s.get("phone_tokens", []))
+
+    def _esles(self, istek):
+        try:
+            ham, buyuk = istek._govde()
+            veri = {} if buyuk else json.loads(ham or b"{}")
+            kod, ad = str(veri.get("kod", "")), str(veri.get("ad", ""))
+        except (ValueError, RecursionError, AttributeError):
+            return istek._yanit(400, {"hata": "Gövde JSON olmalı"})
+        with self._kilit:
+            gecerli = self._kod is not None and time.time() < self._kod_bitis
+            if gecerli and hmac.compare_digest(kod.encode(), self._kod.encode()):
+                self._kod = None                       # tek kullanımlık
+            else:
+                if gecerli:
+                    self._kod_deneme += 1
+                    if self._kod_deneme >= KOD_DENEME:
+                        self._kod = None
+                return istek._yanit(403, {"hata": "Kod yanlış ya da süresi dolmuş"})
+        ad = ad.strip()[:40] or "Telefon"
+        anahtar = secrets.token_urlsafe(32)
+        with self._kilit:                              # ad seçimi, ekleme ve kayıt unut ile bölünmesin
+            var = set(self.telefonlar())
+            yeni, n = ad, 1
+            while yeni in var:
+                n += 1
+                yeni = f"{ad} {n}"
+            self.s["phone_tokens"] = [*self.s.get("phone_tokens", []), {"ad": yeni, "ozet": _ozet(anahtar)}]   # DEFAULTS listesi değişmesin
+            self.kaydet()
+        istek._yanit(200, {"anahtar": anahtar})

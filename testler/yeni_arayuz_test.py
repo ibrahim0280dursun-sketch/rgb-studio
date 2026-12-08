@@ -4,6 +4,7 @@ _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")      # hiçbir log gerçek klasöre yazılmasın
 
 # --- 1) paket ve dağıtım
 assert r.DEFAULTS["new_ui"] is True
@@ -45,6 +46,44 @@ assert k.ses_otomatik(True)["otomatik"] is True
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a"]      # değişiklik diske yazıldı
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False
 assert not [n for n in dir(k) if not n.startswith("_") and not callable(getattr(k, n))]  # sayfaya yalnızca yöntemler açılır
+
+# --- 4b) telefon kumandası: bulma, güvenlik duvarı, köprü yöntemleri (netsh hep sahte)
+import socket
+assert r.DEFAULTS["phone_remote"] is False and r.DEFAULTS["phone_tokens"] == []
+cagri = []
+r.guvenlik_duvari = lambda ac: cagri.append(ac)
+assert "telefon" not in r.IZINLI and "telefon_ac" not in r.IZINLI
+k.guc(True); app.s["phone_remote"] = False
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_telefon_log_")            # port hatası log yazar: gerçek loglara gitmesin
+tutan = socket.socket(); tutan.bind(("0.0.0.0", 0))                 # port dolu
+r.PORT = tutan.getsockname()[1]
+k2 = r.Kopru(app)
+d = k2.telefon_ac(True)
+assert d["hata"] == f"{r.PORT} numaralı port kullanımda" and d["acik"] is False and app.s["phone_remote"] is False and cagri[-1] is False
+app.s["phone_remote"] = True                                         # açılışta port doluyken: hata kartta görünür
+k2 = r.Kopru(app)
+assert "numaralı port kullanımda" in (k2._telefon_kur() or "") and "numaralı port kullanımda" in k2.telefon()["hata"]
+assert r._rgb("#ff8000") == (255, 128, 0) and r._rgb("#-1-1-1") == (0, 0, 0)     # taşan renk 0..255'e çekilir
+tutan.close(); cagri.clear(); r._LOG_FILE.clear()
+app.s["phone_remote"] = False
+r.PORT = 0
+assert k.telefon()["acik"] is False and k.telefon()["hata"] == ""
+d = k.telefon_ac(True); json.dumps(d)
+assert d["acik"] is True and d["hata"] == "" and cagri == [True] and app.s["phone_remote"] is True
+assert d["adres"].startswith("http://") and d["adres"].endswith(f":{k._telefon.port}")
+kod = k.telefon_kod(); assert len(kod["kod"]) == 6 and kod["sure"] == 120
+app.s["phone_tokens"] = [{"ad": "Pixel", "ozet": "x"}]
+assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
+k._telefon.degisti()
+assert ("telefon", True) in list(app.uiq.queue)
+js = r.olay_js("telefon", False)
+assert "guc" in js and "yenile" in js
+d = k.telefon_ac(False)
+assert d["acik"] is False and cagri[-1] is False and k._telefon.acik is False and app.s["phone_remote"] is False
+r.guvenlik_duvari = lambda ac: False                                # kural eklenemedi: sunucu açık, hata yazılı
+d = k.telefon_ac(True)
+assert d["acik"] is True and "Güvenlik duvarı" in d["hata"] and app.s["phone_remote"] is True
+k.telefon_ac(False)
 
 # --- 5) arka plan olayları sayfaya JS çağrısı olarak gider
 assert r.olay_js("audio", None) == 'olay("ses", null)'

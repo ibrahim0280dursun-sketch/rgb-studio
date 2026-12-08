@@ -1,7 +1,7 @@
 """Yeni (HTML) arayüzün penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
 parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir (Tk arayüzündeki Motor._tick'in karşılığı).
 
-Bağlı olduğu modüller: ayarlar, kopru, sistem
+Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem
 """
 
 import json
@@ -39,6 +39,8 @@ def olay_js(kind, data):
         return _js("paketler", {"tamam": bool(data[0]), "cikti": str(data[1])})
     if kind == "whats_new":
         return _js("surum_notu", {"surum": data[0], "notlar": data[1], "yeni": False})
+    if kind == "telefon":             # telefondan gelen değişiklik: güç düğmesi ve sayfa yenilenir (tepsi eylemiyle aynı)
+        return _js("guc", bool(data)) + ";window.olay&&" + _js("yenile")
     if kind == "openrgb_locate?":
         return _js("konum_sor")
     return None
@@ -117,9 +119,17 @@ def run(app):
     t0 = time.time()
     son_kare = [0.0]
 
+    telefon_kuruldu = []
+
     def loop():
         while app.running:
             app.ui_beat = time.time()         # tek kopya kilidi arayüzün yaşadığını buradan anlar
+            if api._loaded and not telefon_kuruldu:     # sayfa açıldı: ayar açıksa telefon sunucusunu bir kez başlat
+                telefon_kuruldu.append(1)
+                hata = api._telefon_kur()
+                if hata:
+                    from .kayit import write_log
+                    write_log(hata, "telefon")
             if not api._loaded and time.time() - t0 > LOAD_TIMEOUT:      # sayfa hiç açılmadı (ör. WebView2 bozuk)
                 failed.append(1)
                 closing.append(1)

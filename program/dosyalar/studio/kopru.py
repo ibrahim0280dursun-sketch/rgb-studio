@@ -4,7 +4,7 @@ Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
 Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
-tema, tepkiler, tuslar, yerlesim
+tema, telefon, tepkiler, tuslar, yerlesim
 """
 
 import json
@@ -29,6 +29,8 @@ from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
 from .ham_girdi import input_devices
 from . import dpi as _dpi
+from . import telefon as tel_mod
+from .telefon import guvenlik_duvari, Telefon, yerel_ip
 from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
@@ -47,7 +49,7 @@ SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_confli
 
 
 def _rgb(h):
-    return tuple(int(v) for v in hex_to_rgb(str(h)))
+    return tuple(max(0, min(255, int(v))) for v in hex_to_rgb(str(h)))     # "#-1-1-1" gibi taşan değer paleti bozmasın
 
 
 def _renkler(liste):
@@ -64,6 +66,8 @@ class Kopru:
         self._son_sahne = None
         self._guncelleme = None       # (sürüm, zip adresi): bulunan yeni sürüm
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
+        self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
+        self._telefon_hata = ""
         self._fan_hazir = set()       # kayıtlı ayarı fan sürecine bildirilmiş fanlar
 
     # ================= Kabuk =================
@@ -572,6 +576,52 @@ class Kopru:
             a.cmds.put(("resize", zid, max(b["n"], z["lo"])))
         self._bolge = None
         a.wake.set()
+
+    # ================= Telefon kumandası =================
+    def _telefon_kur(self):
+        """Ayar açıksa ve sunucu çalışmıyorsa başlatır; hata metni ya da None."""
+        a = self._app
+        if not a.s.get("phone_remote"):
+            return None
+        if self._telefon is None:
+            self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
+                                    port=tel_mod.PORT)
+        self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
+        return self._telefon_hata or None
+
+    def telefon(self):
+        t = self._telefon
+        return {"acik": bool(t and t.acik), "adres": f"http://{yerel_ip()}:{t.port if t else tel_mod.PORT}",
+                "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata}
+
+    def telefon_ac(self, acik):
+        a = self._app
+        if acik:
+            a.s["phone_remote"] = True
+            duvar = guvenlik_duvari(True)
+            self._telefon_hata = self._telefon_kur() or ""
+            if self._telefon_hata:               # açılamadı: ayar da kural da kapalı kalsın
+                a.s["phone_remote"] = False
+                guvenlik_duvari(False)
+            elif duvar is False:                 # sunucu açık ama telefon ağdan ulaşamayabilir
+                self._telefon_hata = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
+        else:
+            a.s["phone_remote"], self._telefon_hata = False, ""
+            if self._telefon:
+                self._telefon.durdur()
+            guvenlik_duvari(False)
+        self._kaydet()
+        return self.telefon()
+
+    def telefon_kod(self):
+        if not (self._telefon and self._telefon.acik):
+            return {"hata": "Telefon kumandası kapalı"}
+        return {"kod": self._telefon.kod_uret(), "sure": tel_mod.KOD_SURE}
+
+    def telefon_unut(self, ad):
+        if self._telefon:
+            self._telefon.unut(ad)
+        return self.telefon()
 
     # ================= Sistem sayfası =================
     def sistem(self):
