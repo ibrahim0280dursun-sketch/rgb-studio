@@ -317,6 +317,7 @@ class InputHooks:
             self.start()
 
     raw_key = hook_seen = restarted = 0.0
+    react_held = {}          # tuş adı -> son "basıldı" anı (otomatik tekrarı ayırmak için)
 
     def start(self):
         if self.started:
@@ -334,9 +335,14 @@ class InputHooks:
                 nm = hotkey_name(k)
                 self.note("kanca", f"tuş {nm}")
                 self.key_down(nm)
-                self.events.append(("key", key_candidates(k)))
+                # basılı tutulan tuş saniyede 30 kez "basıldı" der: her biri yeni dalga olmasın (13.11)
+                now, last = time.monotonic(), self.react_held.get(nm)
+                self.react_held[nm] = now
+                if last is None or now - last > REPEAT_GAP:
+                    self.events.append(("key", key_candidates(k)))
 
             def on_release(k):
+                self.react_held.pop(hotkey_name(k), None)
                 self.lock_key_release(k)
                 self.key_up(hotkey_name(k))
 
@@ -450,28 +456,38 @@ def rotate_hue(c, deg):
     return (int(r * 255), int(g * 255), int(b * 255))
 
 
-RIPPLE_SPEED = 900.0     # yerleşim birimi / sn (yerleşim alanı 1000 birim genişliğinde)
-RIPPLE_WIDTH = 45.0
+RIPPLE_SPEED = 450.0     # yerleşim birimi / sn (yerleşim alanı 1000 birim genişliğinde)
+RIPPLE_WIDTH = 45.0      # cephenin ön kenarı
+RIPPLE_TAIL = 160.0      # cephenin ardındaki izin sönme uzunluğu
 
 
-ROW_TIME = 0.9           # yatay dalganın sönme süresi (sn)
+ROW_TIME = 1.3           # yatay dalganın sönme süresi (sn)
+RIPPLE_TIME = 1.8        # dalganın (halka) sönme süresi (sn)
+REPEAT_GAP = 1.1         # basılı tutulan tuşun otomatik tekrarı bu aralıkla gelirse yeni tepki sayılmaz (sn)
 
 
-def row_overlay(cols, positions, box4, fx, now, color):
-    """Basılan tuşun satırında, tuştan iki yana yayılan dalga (13.8). fx: [(an, (x, y))]; ölçü klavyenin kutusundan.
-    shortcut: satır yerleşim alanında yatay sayılır, döndürülmüş klavyede satır yerine o yöndeki tuşlar yanar."""
+def _wave(gap, width2, tail):
+    """Dalganın bir LED'deki gücü. gap: LED'in dalga cephesine uzaklığı (> 0: cephe henüz gelmedi). Cephenin önü keskin,
+    ardı yavaş sönen bir izdir: ince halka gerçek klavyede (saniyede 20-30 kare) göze çarpmadan geçiyordu (13.11)."""
+    return math.exp(-gap * gap / width2) if gap >= 0 else math.exp(gap / tail)
+
+
+def row_overlay(cols, positions, box4, fx, now, color, rows=6):
+    """Basılan tuşun satırında, tuştan iki yana yayılan dalga (13.8). fx: [(an, (x, y))]; ölçü klavyenin kutusundan,
+    rows: klavyenin satır sayısı (matristen). shortcut: satır yerleşim alanında yatay sayılır, döndürülmüş klavyede
+    satır yerine o yöndeki tuşlar yanar."""
     out = list(cols)
     w, h = max(1.0, box4[2]), max(1.0, box4[3])
-    tol, wide = h / 13, 2 * (w / 18) ** 2
+    tol, wide = h / max(1, rows) * 0.4, 2 * (w / 18) ** 2
     for t0, (ox, oy) in fx:
         age = now - t0
         fade = max(0.0, 1 - age / ROW_TIME)
         if fade <= 0:
             continue
-        radius = age * w * 1.5
+        radius = age * w * 0.9
         for i, (px, py) in enumerate(positions):
             if abs(py - oy) <= tol:
-                k = math.exp(-((abs(px - ox) - radius) ** 2) / wide) * fade
+                k = _wave(abs(px - ox) - radius, wide, w / 3) * fade
                 if k > 0.02:
                     out[i] = mix(out[i], color, min(1.0, k))
     return out
@@ -494,13 +510,12 @@ def ripple_overlay(cols, positions, fx, now, color):
     w2 = 2 * RIPPLE_WIDTH ** 2
     for t0, (ox, oy) in fx:
         age = now - t0
-        fade = max(0.0, 1 - age / 1.2)
+        fade = max(0.0, 1 - age / RIPPLE_TIME)
         if fade <= 0:
             continue
         radius = age * RIPPLE_SPEED
         for i, (px, py) in enumerate(positions):
-            d = math.hypot(px - ox, py - oy)
-            k = math.exp(-((d - radius) ** 2) / w2) * fade * 0.9
+            k = _wave(math.hypot(px - ox, py - oy) - radius, w2, RIPPLE_TAIL) * fade
             if k > 0.02:
                 out[i] = mix(out[i], color, min(1.0, k))
     return out

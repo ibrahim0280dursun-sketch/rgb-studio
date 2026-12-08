@@ -25,7 +25,7 @@ except ImportError:
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, row_overlay, ROW_TIME, SPOT_TIME, LOCK_FLASH_TIME
+from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, row_overlay, ROW_TIME, SPOT_TIME, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -364,6 +364,7 @@ class Motor:
                     zone_key, cfg_ver = json.dumps(zone_cfg, sort_keys=True), lver
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
+                light = dict(getattr(self, "react_light", None) or {})
                 rand_cols = getattr(self, "color_switch", "list") == "random"
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
                 lock_flash_on = bool(getattr(self, "lock_flash", True))
@@ -489,7 +490,7 @@ class Motor:
                     if origin:
                         key_fx.append((now, origin))
             spot_fx[:] = [f for f in spot_fx if now - f[0] < SPOT_TIME][-48:]
-            key_fx[:] = [f for f in key_fx if now - f[0] < 1.2][-24:]
+            key_fx[:] = [f for f in key_fx if now - f[0] < RIPPLE_TIME][-24:]
             row_fx[:] = [f for f in row_fx if now - f[0] < ROW_TIME][-24:]
             click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
             fx = key_fx + click_fx
@@ -540,7 +541,7 @@ class Motor:
             hue_sh = self.hue_shift            # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             for tg in targets:
                 n = tg["n"]
-                rc = ripple_col
+                rc = kc = ripple_col
                 if tg["test"]:
                     k = max(0, min(n, int(test["leds"])))
                     cols = [tuple(test.get("rgb") or (255, 0, 0))] * k + [BLACK] * (n - k)
@@ -549,6 +550,8 @@ class Motor:
                     mcls, mp = modes[mk]
                     if react_cols and (fx or row_fx or spot_fx) and getattr(mcls, "colors", 0):
                         rc = react_color(react_cols, ri, getattr(mp, "colors", None))      # modun renginden ayrışsın
+                    kc = light.get("kb") or rc                # klavye tepkisinin rengi: seçildiyse o
+                    rc = (light.get("ms") or rc) if tg["dtype"] == "MOUSE" else kc      # tek tuş / tüm fare ışığı
                     try:
                         raw = self._render(tg, mcls, t, dt, mp, flow, vframes.get(mk), gframes_by.get(mk),
                                            key=tg["id"] + ((":" + mk) if mk else ""))
@@ -576,11 +579,11 @@ class Motor:
                         trails[tg["id"]] = prev
                         cols = prev
                     if bright > 0 and fx:
-                        cols = ripple_overlay(cols, tg["pos"], fx, now, rc)
+                        cols = ripple_overlay(cols, tg["pos"], fx, now, kc)
                     if bright > 0 and row_fx:
                         mine = [(t0, o) for t0, tid, o in row_fx if tid == tg["id"]]
                         if mine:
-                            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, rc)
+                            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, kc, tg["mat"][1] if tg.get("mat") else 6)
                     if bright > 0 and spot_fx:
                         for t0, tid, idx in spot_fx:
                             if tid != tg["id"]:
