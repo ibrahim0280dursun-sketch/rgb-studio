@@ -45,7 +45,7 @@ sayfalar.isiklar = (() => {
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
     araclar.classList.remove("esit");
-    araclar.append(dugme("⤢  Sığdır", "kucuk", () => { gor = { z: 1, x: 0, y: 0 }; }),
+    araclar.append(dugme("⤢  Sığdır", "kucuk", sigdir),
       Object.assign(dugme("－", "kucuk", () => yakin(1 / 1.25)), { title: "Uzaklaş" }),
       Object.assign(dugme("＋", "kucuk", () => yakin(1.25)), { title: "Yakınlaş" }));
     document.getElementById("is-arac").replaceChildren(araclar);
@@ -116,7 +116,7 @@ sayfalar.isiklar = (() => {
     const b = await py("mod_bilgi", duzenle);
     if (hataVarsa(b)) return;
     const p = pencereAc(duzenle ? "Modu düzenle" : "Yeni mod", true), g = p.govde;
-    const ad = el("input"), aciklama = not("Bu ayarlar sadece bu moda aittir; yukarıdaki genel değerleri değiştirmez.");
+    const ad = el("input"), aciklama = el("p", "aciklama sabit", "Bu ayarlar sadece bu moda aittir; yukarıdaki genel değerleri değiştirmez.");      // sabit yükseklik: yazı değişince pencere oynamaz
     ad.type = "text"; ad.value = b.ad;
     const kay = (alan, etiket, enAz, enCok, yaz, yazi) => {
       const s = kaydirici(etiket, enAz, enCok, b[alan], yaz, x => { b[alan] = x; aciklama.textContent = yazi; });
@@ -202,9 +202,10 @@ sayfalar.isiklar = (() => {
     if (hataVarsa(b)) return;
     id = b.id;
     const p = pencereAc("LED yerleşimi  ·  " + b.baslik, true);
-    p.d.style.width = "auto"; p.d.style.maxWidth = "94vw";
-    const HUCRE = 16, olcek = 420 / Math.max(b.en, b.boy);
-    const gx = 2 * Math.max(5, Math.round(Math.max(160, b.en * olcek) / (2 * HUCRE))), gy = 2 * Math.max(5, Math.round(Math.max(160, b.boy * olcek) / (2 * HUCRE)));
+    p.d.style.width = "720px";          // sabit: tuval solda ortalı, LED listesi sağda (eskiden pencere içeriğe göre yayılıyordu)
+    // ızgara: uzun kenar 32 hücre, kısa kenar 8'in katı: 4×4'lük kalın kareler alanı artıksız doldurur
+    const HUCRE = 13, kisa = o => Math.max(8, Math.min(32, 8 * Math.round(4 * o)));
+    const gx = b.en >= b.boy ? 32 : kisa(b.en / b.boy), gy = b.boy >= b.en ? 32 : kisa(b.boy / b.en);
     const cw = gx * HUCRE, ch = gy * HUCRE, X0 = 20, Y0 = 20;
     const t = el("canvas"), c = t.getContext("2d"), liste = el("div", "led-liste");
     t.width = cw + 40; t.height = ch + 40;
@@ -400,6 +401,16 @@ sayfalar.isiklar = (() => {
     const o = olcu();
     gor.x += e.clientX - k.left - (o.ox + wx * o.s);
     gor.y += e.clientY - k.top - (o.oy + wy * o.s);
+  }
+  function sigdir() {                   // görünen cihazlar tuvali doldursun (eskiden bütün alan sığardı: üstte / altta boşluk kalırdı)
+    const l = gorunenler().map(k => k.kutu), W = tuval.clientWidth, H = tuval.clientHeight, pay = 26;
+    gor = { z: 1, x: 0, y: 0 };
+    if (!l.length || !W || !H) return;
+    const x0 = Math.min(...l.map(b => b[0])) - pay, y0 = Math.min(...l.map(b => b[1])) - pay * 2,      // üstte başlık şeridi var
+      x1 = Math.max(...l.map(b => b[0] + b[2])) + pay, y1 = Math.max(...l.map(b => b[1] + b[3])) + pay;
+    const s = Math.min(W / (x1 - x0), H / (y1 - y0)), z = Math.max(.4, Math.min(6, s / Math.min(W / geo.en, H / geo.boy)));
+    const s1 = Math.min(W / geo.en, H / geo.boy) * z;
+    gor = { z, x: (geo.en / 2 - (x0 + x1) / 2) * s1, y: (geo.boy / 2 - (y0 + y1) / 2) * s1 };
   }
   function yakin(k) {                   // ＋ / － düğmeleri: sahnenin ortası yerinde kalır
     const z = Math.max(.4, Math.min(6, gor.z * k)), r = z / gor.z;

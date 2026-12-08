@@ -162,7 +162,7 @@ assert abs(sb["level"]-0.8)<1e-9 and st["beats"]==3 and st["beat"]>0.9 and sa["b
 assert sb["bands"][0]==sb["bands"][1]==0.0 and st["bands"][0]==0.5
 ok.append("şarkı modları: bas/tiz sürümleri, duyarlılık, hassasiyet")
 # 8) tepkiler: aynı sıra + sadece tuş / tüm fare
-assert r.KB_REACTIONS[:3]==r.MOUSE_REACTIONS[:3]==("Kapalı","Mod değiştir","Renk değiştir") and len(r.KB_REACTIONS)==5
+assert r.KB_REACTIONS[:3]==r.MOUSE_REACTIONS[:3]==("Kapalı","Mod değiştir","Renk değiştir") and len(r.KB_REACTIONS)==6
 with app.lock: app.effect_cls=r.Static; app.instances={}; app.power=True
 app.palette=[{"rgb":(0,0,0),"on":True}]; app._sync_palette(); app.react_colors=[(0,255,0)]; app._save_react_colors()
 app.intensity_var.set(100); app.bright_var.set(100); app._on_sliders()
@@ -177,6 +177,19 @@ with app.lock: pv=dict(app.preview)
 msid=[t["id"] for t in app.scene_ui if "Logo" in t["id"]][0]; assert pv[msid][0][1]>150
 assert r.mouse_led_for({"left button":0,"right button":1,"scroll wheel":2},"middle")==2
 assert r.mouse_led_for({"logo":0},"left") is None
+# 13.8: yatay dalga yalnızca basılan tuşun satırını yakar; dalga (halka) komşu satıra da ulaşır
+pos=[(x*10.0,y*10.0) for y in range(3) for x in range(10)]; c0=[(0,0,0)]*30
+rw=r.row_overlay(c0,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.02,(0,255,0))
+assert rw[14][1]>100 and all(rw[i]==(0,0,0) for i in list(range(10))+list(range(20,30))), rw
+far=r.row_overlay(c0,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.25,(0,255,0)); assert far[14][1]<20 and (far[10][1]>20 or far[19][1]>20), far
+for md in (r.KB_ROW, r.KB_WAVE):
+    app._set_reaction("kb", md); time.sleep(0.3)
+    kl.kw['on_press'](types.SimpleNamespace(name=None, vk=0x51, char="q")); lit=False
+    for _ in range(12):
+        time.sleep(0.03)
+        with app.lock: kbv=dict(app.preview)[kbid]
+        lit=lit or any(c[1]>60 for c in kbv)
+    assert lit, md
 app.s["react_kb"]="Tuş ışığı"; assert r.OLD_REACTIONS["Tuş ışığı"]==r.KB_WAVE and r.OLD_REACTIONS["Flaş"]==r.MS_ALL
 app._set_reaction("kb","Kapalı"); app._set_reaction("ms","Kapalı")
 ok.append("klavye/fare tepkileri: aynı sıra, sadece tuş, tüm fare")

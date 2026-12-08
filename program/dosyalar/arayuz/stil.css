@@ -235,7 +235,8 @@ dialog.pencere input[type=text] { width: 100%; }
 .sahne-ust .aciklama { margin: 0; flex: 1; text-align: right; }
 #is-sahne { flex: 1; min-height: 0; width: 100%; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .28); }
 .ipucu { min-height: 1.4em; margin-top: 8px; color: var(--vurgu); }
-.led-duzen { display: flex; gap: 16px; }
+.led-duzen { display: flex; gap: 16px; align-items: center; }
+.led-duzen canvas { margin: 0 auto; flex: none; }
 .led-liste { width: 200px; max-height: 380px; overflow-y: auto; background: rgba(0, 0, 0, .2); border-radius: var(--kose-kucuk); padding: 4px; }
 .tus-kutu { padding: 12px 14px; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 60%, transparent); font-weight: 600; font-size: 1.1em; margin-top: 6px; }
 .tani { font: 12px Consolas, monospace; white-space: pre; min-height: 6.5em; opacity: .7; padding: 6px 8px; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .2); margin-top: 4px; overflow: hidden; }
@@ -399,3 +400,6 @@ dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde 
 .fare-resim [data-k]:hover { stroke: var(--vurgu); fill: color-mix(in srgb, var(--vurgu) 30%, transparent); }
 .fare-resim .atanmis { fill: color-mix(in srgb, var(--vurgu) 55%, transparent); stroke: var(--vurgu); }
 .fare-resim .kapali { fill: color-mix(in srgb, var(--tehlike) 35%, transparent); stroke: var(--tehlike); }
+
+/* kullanılamayan düğme (ör. yerleşik tuşun ✕'i): gri, tıklanmaz */
+.dugme:disabled { opacity: .35; filter: grayscale(1); pointer-events: none; }

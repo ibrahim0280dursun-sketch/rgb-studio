@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 13.8
+- Yeni klavye tepkisi "Tuş ışığı (yatay dalga)": basılan tuşun satırında, tuştan iki yana yayılan dalga
+- Tuş tepkileri ve tuş atamaları kendiliğinden durmaz: Windows'un sessizce kaldırdığı tuş kancası fark edilip yeniden kurulur
+- Medya ve ses tuşu atamaları hangi program öndeyse olsun çalışır (Windows'un o anki medya oturumuna gider)
+- DPI sekmesi (Tuşlar sayfası, şimdilik SteelSeries Rival 5): en çok 5 kademe, fareye yazılır; yeni tuş işlevi "DPI değiştir" sıradaki kademeye geçer
+- Tuşlar sayfası: Tuş tanıla / Olay kaydı / Sıfırla yan yana ve eşit; Fare sekmesinde bilgi yazısı düğme listesinin hemen altında; her satırda ✕ var (yerleşik tuşlarda gri ve tıklanmaz); tanılamayla eklenen tuş işlevsiz eklenir, sonra "Değiştir" ile atanır
+- Işıklar: "Sığdır" görünen cihazları tuvale sığdırır (üstte / altta boşluk kalmaz); "Yeni mod" penceresi kaydırıcıların açıklamasıyla büyüyüp küçülmez; LED yerleşimi penceresi sabit genişlikte, ızgarası 4×4'lük karelerle artıksız dolar
+
 ## 13.7
 - Fare düğmesi atamaları: Windows'un tuş kancasına hiç gelmeyen düğmeler (bazı farelerin yan düğmeleri) artık cihazın ham girdisinden çalışır; bas / bırak için iki rapor gönderen cihaz düğmesi atamasını iki kez çalıştırmaz
 - Klavye listesinde yalnızca klavyeler, fare listesinde yalnızca fareler (cihazın USB'de kendini ne olarak tanıttığına bakılır); türünde tek cihaz varsa ona özel atamalar genel atamalara katılır
