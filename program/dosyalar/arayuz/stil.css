@@ -378,6 +378,19 @@ dialog.pencere.sabit .govde > :last-child { flex: 1; }
 dialog.pencere.sabit .govde > .dizi.esit:last-child { grid-auto-rows: 1fr; align-items: stretch; }
 dialog.pencere.sabit .govde > .dizi:not(.esit):last-child { align-items: flex-start; align-content: flex-start; }
 dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde > .bos:last-child { display: grid; place-items: center; text-align: center; }
+/* eklenmiş tuşların çizimdeki kareleri (tuslar.js: ekKareleri): yer --x / --y yerine left / top yüzdesi, ortadan tutulur */
+.ek-zemin { position: relative; }
+.ek-kare {
+  all: unset; box-sizing: border-box; position: absolute; transform: translate(-50%, -50%); width: 34px; height: 34px;
+  display: grid; place-items: center; overflow: hidden; cursor: grab; touch-action: none; text-align: center;
+  font-size: 9px; font-weight: 600; line-height: 1.05; overflow-wrap: anywhere; border-radius: var(--kose-kucuk);
+  border: 1px dashed var(--vurgu); background: color-mix(in srgb, var(--yuzey) 92%, #fff 8%);
+}
+.ek-kare:hover { border-style: solid; box-shadow: 0 4px 12px color-mix(in srgb, var(--vurgu) 30%, transparent); }
+.ek-kare:active { cursor: grabbing; }
+.ek-kare.atanmis { border-style: solid; background: color-mix(in srgb, var(--vurgu) 55%, var(--kart)); }
+.ek-kare.kapali { border-color: var(--tehlike); background: color-mix(in srgb, var(--tehlike) 35%, var(--kart)); }
+.klavye .ek-kare { width: var(--u); height: var(--u); font-size: calc(var(--u) * .24); }
 /* fare: solda çizim, sağda düğme listesi */
 .fare-duzen { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; margin-top: 12px; }
 .fare-resim svg { width: 100%; display: block; }

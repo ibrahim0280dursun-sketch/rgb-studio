@@ -13,7 +13,9 @@ Ayar ("keys"): {"on", "profiles": [{"name", "apps": ["oyun.exe"], "map": {kimlik
 "w": önceki adımdan sonra beklenen ms}]}], "extra": [{"k": kimlik, "name", "kind": "klavye"|"fare"}]}
 "dev": yalnızca o cihazda (ham_girdi.path_id) geçerli atamalar; "map"in önüne geçer. Kanca basışın hangi cihazdan
 geldiğini bilmez: böyle bir tuş yutulur, cihaz Raw Input'tan (`raw`) öğrenilir, atama o cihazda yoksa tuş olduğu gibi
-yeniden gönderilir ({"t": "wait"} eylemi, `_do`). "extra": tuş tanılamayla eklenen, çizimde olmayan tuşlar.
+yeniden gönderilir ({"t": "wait"} eylemi, `_do`). "extra": tuş tanılamayla eklenen, çizimde olmayan tuşlar ("dev": hangi cihazın tuşu, "x" / "y": çizimdeki yeri 0–1).
+Kancaya hiç gelmeyen düğme (bazı farelerin yan düğmeleri) Raw Input'tan çalıştırılır ({"t": "raw"}; yutulamaz).
+`trace`: son olaylar (basış, kaynak, gönderilen tuş); Tuşlar sayfasındaki "Olay kaydı" dosyaya yazar.
 Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": yol} | {"t": "off"}.
 İlk profil varsayılandır; öndeki pencerenin exe adı başka bir profilin "apps" listesindeyse o profil geçerli olur.
 
@@ -34,6 +36,7 @@ MAX_WAIT_MS, MAX_STEPS = 60000, 500
 _CODE = re.compile(r"^(sc:(E0)?[0-9A-F]{2}|vk:[0-9A-F]{2}|mouse:(left|right|middle|x1|x2)|wheel:(up|down))$")
 _SOURCE = re.compile(_CODE.pattern[:-2] + r"|hid:[0-9A-F]{4}:[0-9A-F]{4}:[0-9A-F]{4}:[0-9a-f]{2,16})$")     # atanabilen
 _DEVICE = re.compile(r"^[0-9A-F]{4}:[0-9A-F]{4}$")
+HID_GAP = 0.3                 # cihaz düğmesi (HID) bu süre içinde yeniden tetiklenmez: bas / bırak iki ayrı rapor gönderebilir
 DEVICE_WAIT = 0.04            # basışın cihazı Raw Input'tan en çok bu kadar beklenir (sn); gelmezse genel atama
 _MOUSE_MSG = {0x204: ("mouse:right", True), 0x205: ("mouse:right", False),
               0x207: ("mouse:middle", True), 0x208: ("mouse:middle", False)}
@@ -91,8 +94,11 @@ def clean_keys(cfg):
     extra = []
     for x in cfg.get("extra") or []:
         if isinstance(x, dict) and _SOURCE.match(str(x.get("k"))) and x["k"] != "mouse:left" and all(e["k"] != x["k"] for e in extra):
+            dev = ":".join(x["k"].split(":")[1:3]) if x["k"].startswith("hid:") else x.get("dev")
+            pos = [max(0.0, min(1.0, float(v))) if isinstance(v, (int, float)) else None for v in (x.get("x"), x.get("y"))]
             extra.append({"k": x["k"], "name": str(x.get("name") or "").strip()[:40] or x["k"],
-                          "kind": "fare" if x.get("kind") == "fare" else "klavye"})
+                          "kind": "fare" if x.get("kind") == "fare" else "klavye",
+                          "dev": dev if _DEVICE.match(str(dev)) else "", "x": pos[0], "y": pos[1]})
     return {"on": bool(cfg.get("on")), "profiles": profiles, "macros": macros, "extra": extra}
 
 
@@ -200,6 +206,10 @@ class KeyMap:
         self.hid_keys = frozenset()  # tanılamayla eklenmiş cihaz düğmeleri (tepkiler._hid_button raporları bunlara eşler)
         self.recent = deque(maxlen=32)   # Raw Input'tan gelen son basışlar: (kimlik, cihaz, zaman)
         self.raw_seen = threading.Event()
+        self.hook_at = {}            # kimlik -> kancada son görüldüğü an (Raw Input'tan çalıştırma çift olmasın)
+        self.raw_held = {}           # yalnızca Raw Input'tan görülen basışlar: kimlik -> eylem
+        self.hid_at = {}             # cihaz düğmesi -> son tetiklendiği an
+        self.trace = deque(maxlen=80)    # son olaylar: (zaman, metin)
         self.detect = False          # tuş tanılama açık mı
         self.seen = None             # tanılamada görülen son tuş: (kimlik, cihaz ya da None)
         self.active_name = ""
@@ -231,8 +241,9 @@ class KeyMap:
         return self.rec is not None or (self.on and any(p["map"] or p["dev"] for p in self.profiles))
 
     def need_raw(self):
-        """Raw Input gerekli mi (tepkiler.INPUT.start_raw): cihaza özel atama ya da cihaz düğmesi (hid:) varsa."""
-        return self.on and any(p["dev"] or any(k.startswith("hid:") for k in p["map"]) for p in self.profiles)
+        """Raw Input gerekli mi (tepkiler.INPUT.start_raw): cihaza özel atama, cihaz düğmesi (hid:) ya da fare düğmesi
+        (kancaya gelmeyen yan düğmeler Raw Input'tan çalışır) varsa."""
+        return self.on and any(p["dev"] or any(k.startswith(("hid:", "mouse:")) for k in p["map"]) for p in self.profiles)
 
     def start(self):
         if self.thread is None:
@@ -251,22 +262,36 @@ class KeyMap:
         return self.active_dev.get(dev, {}).get(kid) or self.active.get(kid)
 
     # ---- Raw Input (ham_girdi iş parçacığı): basış hangi cihazdan geldi ----
+    def note(self, text):
+        self.trace.append((time.time(), text))
+
     def raw(self, dev, kid, down):
-        if not down:
-            return
-        self.recent.append((kid, dev, time.monotonic()))
-        self.raw_seen.set()
-        if self.detect and not kid.startswith("wheel"):
-            self.seen = (kid, dev)
+        now = time.monotonic()
+        if down:
+            self.recent.append((kid, dev, now))
+            self.raw_seen.set()
+            if self.detect and not kid.startswith("wheel"):
+                self.seen = (kid, dev)
+        # kancaya hiç gelmeyen basış buradan çalıştırılır (iş parçacığı kancanın görmediğinden emin olunca)
+        if self.on and self.rec is None and (kid in self.raw_held or self.lookup(kid, dev)):      # bırakış basış işlenmeden de gelebilir
+            self.start()
+            self.q.put(({"t": "raw", "k": kid, "dev": dev, "at": now}, down, False))
+            if kid.startswith("wheel"):
+                self.q.put(({"t": "raw", "k": kid, "dev": dev, "at": now}, False, False))
 
     def hid(self, name):
         """Windows'a tuş olarak gelmeyen cihaz düğmesi (HID raporu) basıldı. Yutulamaz; ataması varsa çalışır."""
+        dev = ":".join(name.split(":")[1:3])
         if self.detect:
             if self.seen is None or self.seen[0].startswith("hid:"):      # gerçek tuşun yanında gelen rapor onu ezmesin
-                self.seen = (name, ":".join(name.split(":")[1:3]))
+                self.seen = (name, dev)
             return
-        act = self.lookup(name, ":".join(name.split(":")[1:3])) if self.on else None
-        if act:
+        act = self.lookup(name, dev) if self.on else None
+        now = time.monotonic()
+        fresh = now - self.hid_at.get(name, 0) > HID_GAP
+        self.note(f"cihaz düğmesi {name}: {'atama yok' if not act else 'çalıştı' if fresh else 'yinelenen rapor, atlandı'}")
+        if act and fresh:
+            self.hid_at[name] = now
             self.start()
             self.q.put((act, True, False))
             self.q.put((act, False, False))
@@ -309,6 +334,8 @@ class KeyMap:
 
     def event(self, kid, down):
         """Fiziksel basış / bırakış. True: Windows'a iletilmesin."""
+        if down:
+            self.hook_at[kid] = time.monotonic()
         if not down and kid in self.held:                 # yutulmuş basışın bırakışı (kayıt başlasa, ayar değişse de)
             self.q.put((self.held.pop(kid), False, False))
             return True
@@ -337,6 +364,7 @@ class KeyMap:
             act = {"t": "wait", "k": kid, "at": time.monotonic()}
         if not act:
             return False
+        self.note(f"kanca {kid}: yutuldu")
         if kid.startswith("wheel"):                       # tekerleğin bırakışı yok
             self.q.put((act, True, False))
             self.q.put((act, False, False))
@@ -367,10 +395,27 @@ class KeyMap:
         t = act.get("t")
         if t == "wait":                                   # ilk basışta cihaz öğrenilir; o cihazda atama yoksa tuşun kendisi
             if "act" not in act:
-                act["act"] = self.lookup(act["k"], self._device(act["k"], act["at"])) or {"t": "key", "k": act["k"]}
+                dev = self._device(act["k"], act["at"])
+                act["act"] = self.lookup(act["k"], dev) or {"t": "key", "k": act["k"]}
+                self.note(f"  cihaz {dev or 'öğrenilemedi'}")
             return self._do(act["act"], down, repeat)
+        if t == "raw":                                    # kanca görmediyse (DEVICE_WAIT içinde) atama buradan çalışır
+            k = act["k"]
+            if not down:
+                held = self.raw_held.pop(k, None)
+                return self._do(held, False, False) if held else None
+            time.sleep(max(0.0, act["at"] + DEVICE_WAIT - time.monotonic()))
+            found = self.lookup(k, act["dev"])
+            if not found or self.hook_at.get(k, 0) > act["at"] - DEVICE_WAIT:
+                return
+            self.note(f"ham girdi {k} ({act['dev']}): kancaya gelmedi, buradan çalıştı")
+            repeat = k in self.raw_held
+            self.raw_held[k] = found
+            return self._do(found, True, repeat)
         if t == "key":
             if not repeat or act["k"].startswith(("sc:", "vk:")):       # fare düğmesi tekrar basılmaz
+                if not repeat:
+                    self.note(f"  gönderildi {act['k']} {'bas' if down else 'bırak'}")
                 self.send(act["k"], down)
         elif t == "run":
             if down and not repeat and self.launch:
