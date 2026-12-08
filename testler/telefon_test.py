@@ -4,6 +4,8 @@ _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
+import tempfile
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_telefon_log_")        # sunucu hataları log yazar: gerçek loglara gitmesin
 
 for ip in ("192.168.1.5", "10.0.0.1", "172.16.3.3", "127.0.0.1"):
     assert r.ozel_ag(ip), ip
@@ -159,8 +161,6 @@ assert y is not None and y.startswith(b"rgbstudio!")
 assert udp(b"baska", 0.3) is None
 
 # --- port dolu, çift durdurma
-import tempfile
-r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_telefon_log_")     # başarısız açılış log yazar
 assert isinstance(r.Telefon(K(), {}, kaydet, host="127.0.0.1", port=t.port).baslat(), str)
 t.durdur(); t.durdur()
 assert udp(b"rgbstudio?", 0.3) is None

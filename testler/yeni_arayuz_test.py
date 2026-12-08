@@ -4,6 +4,7 @@ _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")      # hiçbir log gerçek klasöre yazılmasın
 
 # --- 1) paket ve dağıtım
 assert r.DEFAULTS["new_ui"] is True
