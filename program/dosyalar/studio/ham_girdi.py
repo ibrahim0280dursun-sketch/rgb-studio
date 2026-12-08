@@ -6,10 +6,13 @@ okunur (DPI gibi tuşlar Windows'a yalnızca böyle, ham rapor olarak gelebilir)
 
 Ayrı bir iş parçacığında görünmez bir ileti penceresi (HWND_MESSAGE) açar, RIDEV_INPUTSINK ile program arka plandayken
 de dinler. Olaylar `on_down(ad)` / `on_up(ad)` ve tanı için `on_diag(kaynak, metin)` ile bildirilir.
+Klavye / fare olayının hangi cihazdan geldiği `on_dev(cihaz, kimlik, basıldı)` ile bildirilir (13.6: cihaza özel tuş
+atamaları, tuş tanılama); `input_devices()` takılı klavyeleri / fareleri ürün adıyla verir.
 Adlar pynput ile aynıdır ("mouse:right", "mouse:middle", "mouse:x1", "mouse:x2"); HID raporu "hid:VVVV:PPPP:<rapor>".
 Windows dışında ya da hata olursa sessizce çalışmaz (`error` alanına yazar).
 Bağımlılık: yalnızca ctypes (studio modülü içe aktarmaz).
 """
+import re
 import sys
 import threading
 import time
@@ -33,6 +36,85 @@ def hid_label(name):
     if len(parts) >= 5:
         return f"Cihaz tuşu {parts[1]}:{parts[2]} ({parts[4][:8]})"
     return name
+
+
+_VIDPID = re.compile(r"VID[_&]([0-9A-F]+)[_&]PID[_&]([0-9A-F]+)", re.I)
+RIDI_DEVICENAME = 0x20000007
+_names = {}                   # cihaz kimliği -> ürün adı
+
+
+def path_id(path):
+    """Cihaz yolundan kimlik "VVVV:PPPP" (USB ve Bluetooth yolları); okunamazsa (dahili / sanal) "0000:0000".
+    shortcut: aynı model iki cihaz tek cihaz sayılır; ayırmak gerekirse yolun seri / bağlantı kısmını kimliğe kat."""
+    m = _VIDPID.search(path or "")
+    return f"{m[1][-4:]:0>4}:{m[2][-4:]:0>4}".upper() if m else "0000:0000"
+
+
+def _device_path(u32, handle):
+    import ctypes
+    n = ctypes.c_uint(0)
+    u32.GetRawInputDeviceInfoW(handle, RIDI_DEVICENAME, None, ctypes.byref(n))
+    buf = ctypes.create_unicode_buffer(n.value + 1)
+    u32.GetRawInputDeviceInfoW(handle, RIDI_DEVICENAME, buf, ctypes.byref(n))
+    return buf.value
+
+
+def _product_name(path):
+    """HID ürün adı ("SteelSeries Apex 3"); okunamazsa ""."""
+    import ctypes
+    from ctypes import wintypes as W
+    k32, hid = ctypes.WinDLL("kernel32"), ctypes.WinDLL("hid")
+    k32.CreateFileW.restype = W.HANDLE
+    k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, W.LPVOID, W.DWORD, W.DWORD, W.HANDLE]
+    k32.CloseHandle.argtypes = [W.HANDLE]
+    hid.HidD_GetProductString.argtypes = [W.HANDLE, W.LPVOID, W.ULONG]
+    h = k32.CreateFileW(path, 0, 3, None, 3, 0, None)           # erişim istemeden: klavye / fare de açılır
+    if not h or h == W.HANDLE(-1).value:
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(128)
+        return buf.value.strip() if hid.HidD_GetProductString(h, buf, 256) else ""
+    finally:
+        k32.CloseHandle(h)
+
+
+def input_devices():
+    """Takılı klavyeler ve fareler: {"klavye": [(kimlik, ad)], "fare": [...]}. Bir cihazın birden çok HID
+    koleksiyonu tek cihaz sayılır; fareler çoğu kez klavye koleksiyonu da sunar (iki listede de görünür)."""
+    out = {"klavye": {}, "fare": {}}
+    if not sys.platform.startswith("win"):
+        return {k: [] for k in out}
+    try:
+        import ctypes
+        from ctypes import wintypes as W
+
+        class RAWINPUTDEVICELIST(ctypes.Structure):
+            _fields_ = [("hDevice", W.HANDLE), ("dwType", W.DWORD)]
+        u32 = ctypes.WinDLL("user32")
+        u32.GetRawInputDeviceList.argtypes = [W.LPVOID, ctypes.POINTER(W.UINT), W.UINT]
+        u32.GetRawInputDeviceInfoW.argtypes = [W.HANDLE, W.UINT, W.LPVOID, ctypes.POINTER(W.UINT)]
+        n, size = W.UINT(0), ctypes.sizeof(RAWINPUTDEVICELIST)
+        u32.GetRawInputDeviceList(None, ctypes.byref(n), size)
+        lst = (RAWINPUTDEVICELIST * max(1, n.value))()
+        cnt = u32.GetRawInputDeviceList(lst, ctypes.byref(n), size)
+        for d in lst[:0 if cnt == 0xFFFFFFFF else cnt]:
+            path = _device_path(u32, d.hDevice)
+            if " RID\\" in path:                      # Windows'un sanal (uzak masaüstü) klavyesi / faresi
+                continue
+            did = path_id(path)
+            if not _names.get(did):                   # ad her koleksiyondan okunamaz: cihazın okunabilen ilk koleksiyonu
+                try:
+                    _names[did] = _product_name(path)
+                except Exception:
+                    pass
+            if d.dwType < 2:
+                out["fare" if d.dwType == 0 else "klavye"][did] = ""
+        for lst in out.values():
+            for did in lst:
+                lst[did] = "Dahili / diğer" if did == "0000:0000" else _names.get(did) or did
+    except Exception:
+        pass
+    return {k: sorted(v.items(), key=lambda x: x[1].lower()) for k, v in out.items()}
 
 
 class HidFilter:
@@ -65,6 +147,7 @@ class RawInput:
         self.error = None
         self.devices = []            # tanı: [(tür, vid, pid, sayfa, kullanım)]
         self.on_down = self.on_up = self.on_diag = None
+        self.on_dev = None           # (cihaz kimliği, tuş kimliği, basıldı): klavye / fare olayı hangi cihazdan geldi
         self.filter = HidFilter()
 
     def start(self, on_down, on_up, on_diag=None):
@@ -115,6 +198,10 @@ class RawInput:
             _fields_ = [("usFlags", W.USHORT), ("_pad", W.USHORT), ("usButtonFlags", W.USHORT),
                         ("usButtonData", W.USHORT), ("ulRawButtons", W.ULONG), ("lLastX", W.LONG),
                         ("lLastY", W.LONG), ("ulExtraInformation", W.ULONG)]
+
+        class RAWKEYBOARD(ctypes.Structure):
+            _fields_ = [("MakeCode", W.USHORT), ("Flags", W.USHORT), ("Reserved", W.USHORT), ("VKey", W.USHORT),
+                        ("Message", W.UINT), ("ExtraInformation", W.ULONG)]
 
         class RAWHID(ctypes.Structure):
             _fields_ = [("dwSizeHid", W.DWORD), ("dwCount", W.DWORD)]
@@ -183,6 +270,13 @@ class RawInput:
             else:
                 self.devices.append(("mouse" if inf.dwType == 0 else "keyboard", 0, 0, 0, 0))
 
+        dev_ids = {}
+
+        def dev_of(handle):                           # sonradan takılan cihaz da ilk olayında öğrenilir
+            if handle not in dev_ids:
+                dev_ids[handle] = path_id(_device_path(u32, handle))
+            return dev_ids[handle]
+
         def wndproc(hwnd, msg, wp, lp):
             if msg == WM_INPUT:
                 try:
@@ -200,14 +294,28 @@ class RawInput:
             if u32.GetRawInputData(W.HANDLE(lp), RID_INPUT, buf, ctypes.byref(size), hdr_size) != size.value:
                 return
             hdr = RAWINPUTHEADER.from_buffer_copy(buf, 0)
+            # hDevice 0: SendInput ile gönderilmiş (bizim ya da başka programın) olay; cihazı yok
+            dev = self.on_dev and hdr.hDevice and hdr.dwType < 2 and dev_of(hdr.hDevice)
             if hdr.dwType == 0:                       # fare
                 m = RAWMOUSE.from_buffer_copy(buf, hdr_size)
                 for down, up, name in RI_MOUSE_BUTTONS:
                     if m.usButtonFlags & down:
                         self._diag("raw", name + " basıldı")
                         self.on_down(name)
+                        if dev:
+                            self.on_dev(dev, name, True)
                     if m.usButtonFlags & up:
                         self.on_up(name)
+                        if dev:
+                            self.on_dev(dev, name, False)
+                if dev and m.usButtonFlags & 0x0400:  # tekerlek
+                    self.on_dev(dev, "wheel:down" if m.usButtonData & 0x8000 else "wheel:up", True)
+            elif hdr.dwType == 1:                     # klavye: kimlik tuslar.key_id ile aynı (kancadaki gibi)
+                k = RAWKEYBOARD.from_buffer_copy(buf, hdr_size)
+                if dev and k.VKey != 0xFF:            # 0xFF: Print Screen / Pause'un sahte ön tuşu
+                    kid = ("sc:45" if k.VKey == 0x13 else "sc:E045" if k.VKey == 0x90 else "sc:36" if k.VKey == 0xA1
+                           else f"sc:{'E0' if k.Flags & 2 else ''}{k.MakeCode & 0xFF:02X}" if k.MakeCode else f"vk:{k.VKey & 0xFF:02X}")
+                    self.on_dev(dev, kid, not k.Flags & 1)
             elif hdr.dwType == 2:                     # HID raporu
                 h = RAWHID.from_buffer_copy(buf, hdr_size)
                 off = hdr_size + ctypes.sizeof(RAWHID)
@@ -240,6 +348,7 @@ class RawInput:
 
         if not register(0x01, 0x02):
             raise OSError(f"fare kaydı reddedildi ({ctypes.get_last_error()})")
+        register(0x01, 0x06)                          # klavye: tuşun hangi klavyeden geldiği (tuş atamaları)
         ok = sum(register(pg, us) for pg, us in sorted(pages))   # her koleksiyon ayrı: biri reddedilirse ötekiler çalışır
         self._diag("raw", f"fare ve {ok}/{len(pages)} HID koleksiyonu dinleniyor")
         msg = W.MSG()

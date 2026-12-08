@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 13.6
+- Tuş tanıla (Tuşlar sayfası): bir tuşa ya da fare düğmesine bas, hangi tuş olduğu ve hangi cihazdan geldiği görünsün, oradan ata. Çizimde olmayan tuşlar ve Windows'a tuş olarak gelmeyen cihaz düğmeleri (DPI, ek yan düğmeler) ad verilerek listeye eklenir ve onlara da iş atanır
+- Birden çok klavye / fare takılıysa Klavye / Fare düğmesinden cihaz seçilir: atama yalnızca o cihazda geçerli olur ("Bütün klavyeler" atamalarının önüne geçer)
+- Atama penceresi hangi tür seçilirse seçilsin aynı boyda; seçenekler pencereyi doldurur
+- Renk seçici artık kendi penceremiz: "Tamam" ile onaylanır, "Vazgeç" ile eski renk kalır; renk kutuları kare
+- Menüyü daralt / genişlet düğmesi menü genişliğinde
+
 ## 13.5
 - Yeni sayfa: Tuşlar (Cihazlar ile Ses arasında). Klavye tuşuna ya da fare düğmesine başka bir tuş, medya tuşu (oynat / duraklat, sonraki, ses…), makro ya da program atarsın; tuşu tümden kapatabilirsin. RGB Studio açıkken (tepside de) çalışır
 - Klavye çizimi kendi klavye düzenini gösterir (Türkçe Q / F); atanmış tuşlar vurgulu, kapatılanlar soluk kırmızı

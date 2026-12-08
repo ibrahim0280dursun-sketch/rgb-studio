@@ -162,6 +162,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.s["keys"] = KEYS.configure(self.s.get("keys"))      # tuş atamaları (13.5)
         if KEYS.needed():
             INPUT.start()
+        if KEYS.need_raw():
+            INPUT.start_raw()
         self.lock_flash = bool(self.s.get("lock_flash", True))
         self.lock_flash_color = tuple(self.s.get("lock_flash_color") or (255, 255, 255))
         self.dev_count = 0

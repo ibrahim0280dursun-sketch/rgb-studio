@@ -27,6 +27,7 @@ from .sistem import (autostart_enabled, close_processes, find_conflicts, find_op
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
+from .ham_girdi import input_devices
 from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
@@ -132,6 +133,7 @@ class Kopru:
         düzeninden okunur)."""
         cfg = self._app.s["keys"]
         return {"acik": cfg["on"], "profiller": cfg["profiles"], "makrolar": cfg["macros"], "etkin": KEYS.active_name,
+                "ekler": cfg["extra"], "cihazlar": {t: [{"k": k, "ad": ad} for k, ad in l] for t, l in input_devices().items()},
                 "etiketler": key_labels(harfler or ()), "medya": [{"k": k, "ad": ad} for k, ad in KEY_MEDIA],
                 "modlar": [{"k": k, "ad": ad} for k, ad in MACRO_MODES], "hata": INPUT.error or ""}
 
@@ -139,11 +141,30 @@ class Kopru:
         """Sayfa bütün yapıyı gönderir ({acik, profiller, makrolar}); doğrulanır, uygulanır, kaydedilir."""
         veri = veri or {}
         a = self._app
-        a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar")})
+        a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar"),
+                                     "extra": veri.get("ekler")})
         if KEYS.needed():
             INPUT.start()
+        if KEYS.need_raw():
+            INPUT.start_raw()
         self._kaydet()
         return self.tuslar(veri.get("harfler"))
+
+    def tus_tani(self, basla):
+        """Tuş tanılama: basla=True dinler (tuşlar Windows'a gitmez), tus_tani_durum ile okunur; False bitirir."""
+        if not basla:
+            KEYS.detect_stop()
+            return {}
+        INPUT.start()
+        INPUT.start_raw()
+        if INPUT.error:
+            return {"hata": INPUT.error}
+        KEYS.detect_start()
+        return {}
+
+    def tus_tani_durum(self):
+        """Tanılamada görülen son tuş: {"k": kimlik, "cihaz": cihaz kimliği ya da ""}; henüz yoksa {}."""
+        return {"k": KEYS.seen[0], "cihaz": KEYS.seen[1] or ""} if KEYS.seen else {}
 
     def makro_kayit(self, basla):
         """Makro kaydı: basla=True dinlemeye başlar (tuşlar Windows'a gitmez); False bitirir ve adımları verir."""

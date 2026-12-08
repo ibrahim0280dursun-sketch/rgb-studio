@@ -184,9 +184,10 @@ class InputHooks:
     def need_raw(self):
         """Raw Input yalnızca gerekince açılır (fare hareketi başına ileti gelir): kısayol penceresinde ya da bir
         kısayol fare düğmesi / cihaz tuşu kullanıyorsa."""
-        return any(k.startswith(("mouse:", "hid:")) for keys, _ in self.hotkeys for k in keys)
+        return KEYS.need_raw() or any(k.startswith(("mouse:", "hid:")) for keys, _ in self.hotkeys for k in keys)
 
     def start_raw(self):
+        RAW.on_dev = KEYS.raw
         RAW.start(self.key_down, self.key_up, self.note)
 
     def set_hotkeys(self, items):
@@ -210,7 +211,7 @@ class InputHooks:
         ayrı kısayol atanırsa ayrılır. Gerekirse kısayol kaydında basışları toplayıp seçenek olarak sakla."""
         if not name or not name.startswith("hid:") or self.capture is not None:
             return name
-        known = {k for keys, _ in self.hotkeys for k in keys if k.startswith("hid:")}
+        known = {k for keys, _ in self.hotkeys for k in keys if k.startswith("hid:")} | KEYS.hid_keys
         if name in known:
             return name
         dev, _, rep = name.rpartition(":")
@@ -226,6 +227,8 @@ class InputHooks:
         name = self._hid_button(name)
         if not name or name == "mouse:left" or name in self.down:
             return None
+        if self.capture is None and name.startswith("hid:"):
+            KEYS.hid(name)                     # tuş atamaları: cihaz düğmesi (13.6)
         if self.capture is not None and name.startswith("hid:"):
             dev = name.rsplit(":", 1)[0]          # aynı cihazın bırakma raporu yeni tuş sayılmasın
             if any(c.rsplit(":", 1)[0] == dev for c in self.capture if c.startswith("hid:")):

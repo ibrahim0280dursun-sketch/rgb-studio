@@ -61,11 +61,60 @@ function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
 // Kaydırıcının dolu kısmı (stil.css: --dolu)
 function dolu(i) { i.style.setProperty("--dolu", (i.value - i.min) / ((i.max - i.min) || 1) * 100 + "%"); }
 
+// Renk karesi: tıklanınca renk seçici açılır; "Tamam" denince degis(#rrggbb).
 function renkGirisi(deger, degis) {
-  const c = el("input");
-  c.type = "color"; c.value = deger;
-  c.addEventListener("change", () => degis(c.value));
+  const c = el("button", "renk-kare");
+  c.value = deger; c.style.background = deger; c.title = "Rengi değiştir";
+  c.addEventListener("click", async () => {
+    const yeni = await renkSec(c.value);
+    if (yeni) { c.value = yeni; c.style.background = yeni; degis(yeni); }
+  });
   return c;
+}
+
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) || 0);
+const rgbHex = c => "#" + c.map(x => Math.round(x).toString(16).padStart(2, "0")).join("");
+function rgbHsv([r, g, b]) {
+  const mx = Math.max(r, g, b), d = mx - Math.min(r, g, b);
+  const h = !d ? 0 : mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, mx ? d / mx : 0, mx / 255];
+}
+function hsvRgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); };
+  return [f(5), f(3), f(1)];
+}
+
+// Renk seçici penceresi: doygunluk / parlaklık alanı, ton çubuğu, R G B; seçilen "#rrggbb", vazgeçilirse null.
+function renkSec(ilk) {
+  const p = pencereAc("Renk seç"), kare = el("div", "rs-kare"), nokta = el("i"), ton = el("input", "rs-ton"), alt = el("div", "dizi rs-alt"), onizle = el("span", "rs-onizle");
+  const kutular = ["R", "G", "B"].map(a => { const i = el("input"); i.type = "number"; i.min = 0; i.max = 255; i.title = a; return i; });
+  let [h, s, v] = rgbHsv(hexRgb(ilk));
+  const yaz = () => {
+    const c = hsvRgb(h, s, v);
+    kare.style.setProperty("--ton", `hsl(${h} 100% 50%)`);
+    nokta.style.left = s * 100 + "%"; nokta.style.top = (1 - v) * 100 + "%";
+    onizle.style.background = rgbHex(c);
+    ton.value = h;
+    kutular.forEach((k, i) => { if (document.activeElement !== k) k.value = Math.round(c[i]); });
+  };
+  const al = c => { const t = h; [h, s, v] = rgbHsv(c); if (!s) h = t; yaz(); };      // gri renkte ton yerinde kalır
+  const sur = e => {
+    const r = kare.getBoundingClientRect(), oran = (x, n) => Math.max(0, Math.min(1, x / n));
+    s = oran(e.clientX - r.left, r.width); v = 1 - oran(e.clientY - r.top, r.height);
+    yaz();
+  };
+  kare.addEventListener("pointerdown", e => { kare.setPointerCapture(e.pointerId); sur(e); });
+  kare.addEventListener("pointermove", e => { if (e.buttons & 1) sur(e); });
+  ton.type = "range"; ton.min = 0; ton.max = 360;
+  ton.addEventListener("input", () => { h = +ton.value; yaz(); });
+  for (const k of kutular) k.addEventListener("input", () => al(kutular.map(x => Math.max(0, Math.min(255, +x.value || 0)))));
+  kare.append(nokta);
+  alt.append(onizle, ...kutular.flatMap((k, i) => [el("span", "bilgi", "RGB"[i]), k]));
+  if (window.EyeDropper) alt.append(Object.assign(dugme("💧", "kucuk", () => new EyeDropper().open().then(r => al(hexRgb(r.sRGBHex)), () => {})), { title: "Ekrandan renk al" }));
+  p.govde.append(kare, ton, alt);
+  p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Tamam", "onay", () => p.kapat(rgbHex(hsvRgb(h, s, v)))));
+  yaz();
+  return p.bitti;
 }
 
 // Renk listesi: tik (kullanılsın mı), renk, sil, ekle; sürükleyip bırakarak sıralanır. Her değişiklikte degis(liste).

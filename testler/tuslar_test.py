@@ -32,9 +32,9 @@ t = r.clean_keys({"on": 1, "macros": [{"name": " m ", "mode": "x", "steps": [{"k
                                {"name": "Oyun", "apps": ["C:\\Oyun\\OYUN.exe", ""], "map": {B: {"t": "macro", "m": "m"}}}, "çöp"]})
 assert t["on"] is True and [m["name"] for m in t["macros"]] == ["m"] and t["macros"][0]["mode"] == "once"
 assert t["macros"][0]["steps"] == [{"k": A, "d": True, "w": r.MAX_WAIT_MS}]
-assert t["profiles"][0] == {"name": "Profil 1", "apps": [], "map": {A: {"t": "key", "k": B}}}
+assert t["profiles"][0] == {"name": "Profil 1", "apps": [], "map": {A: {"t": "key", "k": B}}, "dev": {}}
 assert t["profiles"][1]["apps"] == ["oyun.exe"] and t["profiles"][1]["map"] == {B: {"t": "macro", "m": "m"}}
-assert r.clean_keys(None) == {"on": False, "profiles": [{"name": "Varsayılan", "apps": [], "map": {}}], "macros": []}
+assert r.clean_keys(None) == {"on": False, "profiles": [{"name": "Varsayılan", "apps": [], "map": {}, "dev": {}}], "macros": [], "extra": []}
 assert r.clean_keys(r.DEFAULTS["keys"]) == r.clean_keys(None)
 
 # --- 3) kapalıyken ve atanmamış tuşta hiçbir şey yutulmaz
@@ -99,6 +99,33 @@ assert K.mouse(0x20A, D(mouseData=120 << 16, flags=0)) is True and K.mouse(0x20A
 assert K.mouse(0x201, D(mouseData=0, flags=0)) is False and K.keyboard(0x100, None) is False        # sol tık; bozuk veri tuşu yutmaz
 bekle(); assert giden == [(B, True), (B, False), ("mouse:left", True), ("mouse:left", False), ("vk:AF", True), ("vk:AF", False)], giden
 
+# --- 8b) cihaza özel atama (13.6): tuş yutulur, cihaz Raw Input'tan öğrenilir; öteki cihazda tuş olduğu gibi yeniden gönderilir
+H = "hid:1038:183C:FFC0:0100"
+t = r.clean_keys({"profiles": [{"map": {H: {"t": "key", "k": B}}, "dev": {"1038:161C": {A: {"t": "key", "k": C}, "mouse:left": {"t": "off"}}, "çöp": {A: {"t": "off"}}, "1111:2222": {}}}],
+                  "extra": [{"k": H, "name": " DPI ", "kind": "fare"}, {"k": H, "name": "iki"}, {"k": "sc:64"}, {"k": "x"}, {"k": "mouse:left"}]})
+assert t["profiles"][0]["dev"] == {"1038:161C": {A: {"t": "key", "k": C}}} and t["profiles"][0]["map"] == {H: {"t": "key", "k": B}}
+assert t["extra"] == [{"k": H, "name": "DPI", "kind": "fare"}, {"k": "sc:64", "name": "sc:64", "kind": "klavye"}]
+K.configure({"on": True, "extra": t["extra"], "profiles": [{"map": {"sc:10": {"t": "key", "k": B}, H: {"t": "key", "k": "vk:B3"}},
+                                                            "dev": {"1038:161C": {A: {"t": "key", "k": C}, "sc:10": {"t": "off"}, "wheel:up": {"t": "key", "k": B}}}}]})
+assert K.need_raw() and K.hid_keys == {H} and K.dev_keys == {A, "sc:10", "wheel:up"}
+giden.clear(); K.raw("1038:161C", A, True); assert K.event(A, True) and K.event(A, True) and K.event(A, False); bekle()      # Raw Input önce geldi
+assert giden == [(C, True), (C, True), (C, False)], giden
+giden.clear(); assert K.event(A, True); K.raw("1038:183C", A, True); K.event(A, False); bekle()                                # sonra geldi, başka cihaz
+assert giden == [(A, True), (A, False)], giden
+giden.clear(); time.sleep(0.06); z = time.monotonic(); assert K.event(A, True) and K.event(A, False); bekle()                 # hiç gelmedi: tuş kaybolmaz
+assert giden == [(A, True), (A, False)] and time.monotonic() - z < 0.5, giden
+giden.clear(); K.raw("1038:183C", "sc:10", True); K.event("sc:10", True); K.event("sc:10", False); bekle()                    # öteki cihazda genel atama
+K.raw("1038:161C", "wheel:up", True); assert K.event("wheel:up", True); bekle()
+assert giden == [(B, True), (B, False), (B, True), (B, False)] and not K.held, giden
+# cihaz düğmesi (HID raporu): yutulamaz, ataması çalışır; tanılama: tuşlar yutulur, tuş ve cihazı görülür
+giden.clear(); K.hid(H); K.hid("hid:1038:183C:FFC0:0200"); bekle(); assert giden == [("vk:B3", True), ("vk:B3", False)], giden
+K.detect_start(); assert K.event("sc:22", True) is True and K.seen == ("sc:22", None)
+K.raw("1038:161C", "sc:22", True); assert K.seen == ("sc:22", "1038:161C")
+K.hid(H); assert K.seen[0] == "sc:22"; K.seen = None; K.hid(H); assert K.seen == (H, "1038:183C")
+K.event("sc:22", False); K.detect_stop(); giden.clear(); bekle(); assert K.rec is None and not K.detect and giden == []
+assert r.path_id(r"\?\HID#VID_1038&PID_183C&MI_00#8&1") == "1038:183C" and r.path_id("HID#{1124}_VID&0002046d_PID&b342") == "046D:B342" and r.path_id("ACPI#PNP0303") == "0000:0000"
+K.configure({"on": True, "profiles": [{"map": {A: {"t": "key", "k": B}}}]}); assert not K.need_raw()
+
 # --- 9) köprü: sayfa bütün yapıyı yollar, ayara yazılır, yeniden açılınca geri gelir
 r.SETTINGS_FILE = os.path.join(tempfile.gettempdir(), "rgb_tuslar_test.json")
 for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
@@ -109,7 +136,7 @@ app = r.App.headless()
 k = r.Kopru(app)
 assert [p["id"] for p in k.durum()["sayfalar"]][1:4] == ["cihazlar", "tuslar", "ses"]
 v = k.tuslar(["sc:1E"]); json.dumps(v)
-assert v["acik"] is False and v["profiller"] == [{"name": "Varsayılan", "apps": [], "map": {}}] and len(v["medya"]) == 7 and len(v["modlar"]) == 3
+assert v["acik"] is False and v["profiller"] == [{"name": "Varsayılan", "apps": [], "map": {}, "dev": {}}] and v["ekler"] == [] and set(v["cihazlar"]) == {"klavye", "fare"} and len(v["medya"]) == 7 and len(v["modlar"]) == 3
 v = k.tuslar_kaydet({"acik": True, "makrolar": [{"name": "m", "mode": "hold", "steps": [{"k": A, "d": True, "w": 5}]}],
                      "profiller": [{"name": "Varsayılan", "map": {A: {"t": "macro", "m": "m"}, "mouse:left": {"t": "off"}}}]})
 assert v["acik"] and v["profiller"][0]["map"] == {A: {"t": "macro", "m": "m"}} and r.KEYS.on and r.KEYS.active == v["profiller"][0]["map"]
@@ -119,6 +146,11 @@ k.tuslar_kaydet({"acik": True, "profiller": [{"name": "V", "map": {A: {"t": "key
 app._save_now()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["keys"]["profiles"][0]["map"] == {A: {"t": "key", "k": "vk:B3"}}
 assert k.makro_kayit(True) == {} and r.KEYS.rec == [] and k.makro_kayit(False) == [] and r.KEYS.rec is None
+r.INPUT.start_raw = lambda: None
+v = k.tuslar_kaydet({"acik": True, "ekler": [{"k": "sc:64", "name": "F13", "kind": "klavye"}], "profiller": [{"name": "V", "map": {}, "dev": {"1038:161C": {"sc:64": {"t": "off"}}}}]})
+assert v["ekler"] == [{"k": "sc:64", "name": "F13", "kind": "klavye"}] and v["profiller"][0]["dev"] == {"1038:161C": {"sc:64": {"t": "off"}}}
+assert k.tus_tani(True) == {} and k.tus_tani_durum() == {} and r.KEYS.detect
+r.KEYS.raw("1038:161C", A, True); assert k.tus_tani_durum() == {"k": A, "cihaz": "1038:161C"} and k.tus_tani(False) == {} and not r.KEYS.detect
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)
