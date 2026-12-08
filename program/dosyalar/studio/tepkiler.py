@@ -12,7 +12,7 @@ import sys
 
 from .temel import mix
 from .ham_girdi import RAW, hid_label
-from .tuslar import KEYS
+from .tuslar import canon_key, KEYS
 
 
 # ----------------------------------------------------------------------------
@@ -23,7 +23,7 @@ from .tuslar import KEYS
 # Klavye ve farede aynı sıra: Kapalı – Mod değiştir – Renk değiştir – Tuş ışığı (2 çeşit)
 KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay dalga)"
 MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
-KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_WAVE, KB_KEY, KB_ROW)
+KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_WAVE, KB_ROW)
 MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_ALL, MS_KEY)
 OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
@@ -191,7 +191,7 @@ class InputHooks:
         RAW.start(self.key_down, self.key_up, self.note)
 
     def set_hotkeys(self, items):
-        self.hotkeys = [(frozenset(h.get("keys") or ()), h.get("action")) for h in (items or []) if h.get("keys")]
+        self.hotkeys = [(frozenset(canon_key(k) for k in h.get("keys") or ()), h.get("action")) for h in (items or []) if h.get("keys")]
         if self.need_raw():
             self.start_raw()
 
@@ -209,7 +209,10 @@ class InputHooks:
         kısayolun tuşu sayılır (12.15). Rapor ayrıca bir kısayola atanmışsa kendi adıyla kalır.
         shortcut: raporları tek baytla ayrılan iki AYRI tuş (ör. DPI + / DPI −) aynı kısayolu çalıştırır; ikisine
         ayrı kısayol atanırsa ayrılır. Gerekirse kısayol kaydında basışları toplayıp seçenek olarak sakla."""
-        if not name or not name.startswith("hid:") or self.capture is not None:
+        if not name or not name.startswith("hid:"):
+            return name
+        name = canon_key(name)
+        if self.capture is not None:
             return name
         known = {k for keys, _ in self.hotkeys for k in keys if k.startswith("hid:")} | KEYS.hid_keys
         if name in known:
@@ -472,6 +475,16 @@ def row_overlay(cols, positions, box4, fx, now, color):
                 if k > 0.02:
                     out[i] = mix(out[i], color, min(1.0, k))
     return out
+
+
+def react_color(react_cols, start, mode_cols):
+    """Tepki ışığının rengi: sıradaki tepki rengi; o renk modun kendi renklerinden biriyle neredeyse aynıysa moddan en
+    uzak tepki rengi (beyaz renkli modda beyaz tepki ışığı görünmüyordu, 13.10)."""
+    order = [tuple(react_cols[(start + i) % len(react_cols)]) for i in range(len(react_cols))]
+    if not mode_cols:
+        return order[0]
+    far = lambda c: min(sum((a - b) ** 2 for a, b in zip(c, m)) for m in mode_cols)
+    return order[0] if far(order[0]) > 60 ** 2 else max(order, key=far)
 
 
 def ripple_overlay(cols, positions, fx, now, color):

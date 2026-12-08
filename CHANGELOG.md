@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 13.10
+- Tuş ışığı tepkileri görünür: tepki rengi modun kendi rengiyle neredeyse aynıysa (ör. beyaz renkli modda beyaz tepki) moddan en uzak tepki rengi kullanılır
+- Farenin DPI düğmesine atanan iş DPI kademeleri değişince de çalışır (düğmenin raporu kademelere göre değişiyordu, eski kayıtla eşleşmiyordu); eski kayıtlar kendiliğinden taşınır. Düğmeye "DPI değiştir" atanmışsa fare kademeyi kendi değiştirir, program ikinci kez değiştirmez
+- Klavye tepkilerinin sırası: önce "sadece tuş", altında "dalga" ve "yatay dalga"
+
 ## 13.9
 - Farenin Windows'a hiç gelmeyen ek düğmeleri (SteelSeries Rival 5): DPI sekmesindeki "Ek düğmeleri aç" bu düğmeleri F13 / F14 / F15 tuşu yapıp farenin belleğine yazar; sonra "Tuş tanıla" görür ve istenen iş atanır
 - Fareden gelen tuş (ör. F13) tanılanınca Fare sekmesine ve fare çizimine eklenir

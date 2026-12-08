@@ -123,7 +123,7 @@ kl.kw['on_press'](types.SimpleNamespace(name=None, vk=0x51, char='q')); tq=time.
 reached=None
 while time.perf_counter()-tq<1.3:
     with app.lock: pv=dict(app.preview)
-    if max(c[0] for c in pv[fanid])>60: reached=time.perf_counter()-tq; break
+    if max(max(c) for c in pv[fanid])>60: reached=time.perf_counter()-tq; break
     time.sleep(0.005)
 print(f"tuş dalgası kasa fanına ulaştı: {reached and round(reached*1000)} ms sonra"); assert reached and reached>0.05
 # --- 4) palet: ekle/kaldır/işaret

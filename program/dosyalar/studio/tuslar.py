@@ -54,6 +54,16 @@ def key_id(vk, sc, ext):
     return f"sc:{'E0' if ext else ''}{sc & 0xFF:02X}"
 
 
+# Durum raporu gönderen düğmeler: rapor düğmeden başka şey de taşır (Rival 5 DPI düğmesi: kademe sayısı, etkin sıra ve
+# kademelerin baytları; kademeler değişince rapor da değişir, eski kimlikle eşleşmez). Kimlik raporun sabit başıdır (13.10).
+_STATUS = ("hid:1038:183C:FFC1:00ad",)
+
+
+def canon_key(k):
+    k = str(k)
+    return next((p for p in _STATUS if k.startswith(p)), k)
+
+
 def _clean_action(a, macros):
     if not isinstance(a, dict):
         return None
@@ -80,7 +90,7 @@ def clean_keys(cfg):
                  for s in (m.get("steps") or [])[:MAX_STEPS] if isinstance(s, dict) and _CODE.match(str(s.get("k")))]
         macros.append({"name": name, "mode": m.get("mode") if m.get("mode") in dict(MACRO_MODES) else "once", "steps": steps})
     names = {m["name"] for m in macros}
-    clean_map = lambda mp: {k: a for k, a in ((k, _clean_action(a, names)) for k, a in (mp if isinstance(mp, dict) else {}).items())
+    clean_map = lambda mp: {k: a for k, a in ((canon_key(k), _clean_action(a, names)) for k, a in (mp if isinstance(mp, dict) else {}).items())
                             if a and _SOURCE.match(str(k)) and k != "mouse:left"}
     profiles = []
     for p in cfg.get("profiles") or []:
@@ -94,6 +104,7 @@ def clean_keys(cfg):
         profiles = [{"name": "Varsayılan", "apps": [], "map": {}, "dev": {}}]
     extra = []
     for x in cfg.get("extra") or []:
+        x = {**x, "k": canon_key(x.get("k"))} if isinstance(x, dict) else x
         if isinstance(x, dict) and _SOURCE.match(str(x.get("k"))) and x["k"] != "mouse:left" and all(e["k"] != x["k"] for e in extra):
             dev = ":".join(x["k"].split(":")[1:3]) if x["k"].startswith("hid:") else x.get("dev")
             pos = [max(0.0, min(1.0, float(v))) if isinstance(v, (int, float)) else None for v in (x.get("x"), x.get("y"))]
@@ -300,6 +311,8 @@ class KeyMap:
                 self.seen = (name, dev)
             return
         act = self.lookup(name, dev) if self.on else None
+        if act and act["t"] == "dpi" and name in _STATUS:        # farenin kendi DPI düğmesi kademeyi zaten değiştirdi
+            return self.note(f"cihaz düğmesi {name}: fare kademeyi kendi değiştirdi")
         now = time.monotonic()
         fresh = now - self.hid_at.get(name, 0) > HID_GAP
         self.note(f"cihaz düğmesi {name}: {'atama yok' if not act else 'çalıştı' if fresh else 'yinelenen rapor, atlandı'}")
