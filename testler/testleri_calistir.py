@@ -37,6 +37,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("yeni_arayuz_motor_test", "yeni arayüz: Tk'siz App'te motor ve arka plan iş parçacıkları çalışır"),
     ("fps_test", "motor 144 kare/sn, cihaz başına gerçek kare hızı"),
     ("exe_izin_test", "RGB Studio.exe yönetici olmadan da açılabilir (izinler program klasöründen)"),
+    ("tuslar_test", "13.5 tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, köprü"),
     ("klasor_duzeni_test", "13.3 klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş"),
     ("gercek_renk_secici", "GERÇEK pencere: renk seçici açılışta büyümez, köşeler seçilir (ekran yoksa atlanır)"),
 ]

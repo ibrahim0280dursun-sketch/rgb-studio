@@ -1,0 +1,125 @@
+"""13.5 tuş atamaları ve makrolar: kimlikler, doğrulama, atama / tekrar / bırakma, makro modları, kayıt, profiller, köprü."""
+import json, os, sys, tempfile, time, types
+_KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.modules['openrgb'] = None
+sys.path.insert(0, os.path.join(_KOK, "program", "dosyalar"))
+import rgb_studio as r
+
+A, B, C = "sc:1E", "sc:30", "sc:2E"
+giden, acilan = [], []
+K = r.KeyMap()
+K.send = lambda kod, bas: giden.append((kod, bas))
+K.launch = acilan.append
+K.app = lambda: "oyun.exe"
+
+
+def bekle():                       # kuyruk boşalsın, makrolar bitsin
+    K.q.join()
+    for _ in range(200):
+        if not K.playing: break
+        time.sleep(0.01)
+    K.q.join()
+
+
+# --- 1) kimlikler: fiziksel yer; sağ Shift düzeltilir, tarama kodu olmayan tuş sanal kodla
+assert r.key_id(0x41, 0x1E, 0) == A and r.key_id(0x0D, 0x1C, 1) == "sc:E01C" and r.key_id(0xA1, 0x36, 1) == "sc:36"
+assert r.key_id(0xB3, 0, 0) == "vk:B3"
+
+# --- 2) doğrulama: bilinmeyen kimlik, sol tık, olmayan makro atılır; ilk profilin programı olmaz; bekleme sınırlanır
+t = r.clean_keys({"on": 1, "macros": [{"name": " m ", "mode": "x", "steps": [{"k": A, "d": 1, "w": 10 ** 9}, {"k": "rm -rf", "d": 1}]}, {"name": "m"}, {"name": ""}],
+                  "profiles": [{"name": "", "apps": ["a.exe"], "map": {A: {"t": "key", "k": B}, "mouse:left": {"t": "off"}, "zzz": {"t": "off"},
+                                                                       C: {"t": "macro", "m": "yok"}, "sc:10": {"t": "run", "p": "  "}, "sc:11": {"t": "boş"}}},
+                               {"name": "Oyun", "apps": ["C:\\Oyun\\OYUN.exe", ""], "map": {B: {"t": "macro", "m": "m"}}}, "çöp"]})
+assert t["on"] is True and [m["name"] for m in t["macros"]] == ["m"] and t["macros"][0]["mode"] == "once"
+assert t["macros"][0]["steps"] == [{"k": A, "d": True, "w": r.MAX_WAIT_MS}]
+assert t["profiles"][0] == {"name": "Profil 1", "apps": [], "map": {A: {"t": "key", "k": B}}}
+assert t["profiles"][1]["apps"] == ["oyun.exe"] and t["profiles"][1]["map"] == {B: {"t": "macro", "m": "m"}}
+assert r.clean_keys(None) == {"on": False, "profiles": [{"name": "Varsayılan", "apps": [], "map": {}}], "macros": []}
+assert r.clean_keys(r.DEFAULTS["keys"]) == r.clean_keys(None)
+
+# --- 3) kapalıyken ve atanmamış tuşta hiçbir şey yutulmaz
+K.configure({"on": False, "profiles": [{"map": {A: {"t": "key", "k": B}}}]})
+assert not K.needed() and K.event(A, True) is False and K.event(A, False) is False
+K.app = lambda: ""
+K.configure({"on": True, "macros": [{"name": "bir", "mode": "once", "steps": [{"k": B, "d": True, "w": 0}, {"k": B, "d": False, "w": 5}]},
+                                    {"name": "tut", "mode": "hold", "steps": [{"k": C, "d": True, "w": 0}, {"k": C, "d": False, "w": 2}]},
+                                    {"name": "gecis", "mode": "toggle", "steps": [{"k": C, "d": True, "w": 1}]}],
+             "profiles": [{"name": "V", "map": {A: {"t": "key", "k": B}, "sc:10": {"t": "off"}, "sc:11": {"t": "macro", "m": "bir"},
+                                                "sc:12": {"t": "macro", "m": "tut"}, "sc:13": {"t": "macro", "m": "gecis"},
+                                                "sc:14": {"t": "run", "p": "C:\\x.exe"}, "wheel:up": {"t": "key", "k": "vk:AF"},
+                                                "mouse:x1": {"t": "key", "k": "mouse:left"}}},
+                          {"name": "Oyun", "apps": ["oyun.exe"], "map": {A: {"t": "key", "k": C}}}]})
+assert K.needed() and K.active_name == "V" and K.event("sc:22", True) is False
+
+# --- 4) başka tuş: bas, otomatik tekrar, bırak; kapalı tuş yutulur ama bir şey gönderilmez
+assert K.event(A, True) and K.event(A, True) and K.event(A, False); bekle()
+assert giden == [(B, True), (B, True), (B, False)], giden
+assert K.event(A, False) is False                                    # yutulmamış bırakış olduğu gibi geçer
+giden.clear(); assert K.event("sc:10", True) and K.event("sc:10", False); bekle(); assert giden == []
+# fare hedefi tekrar basılmaz; tekerlek bir bas-bırak sayılır
+assert K.event("mouse:x1", True) and K.event("mouse:x1", True) and K.event("mouse:x1", False); bekle()
+assert giden == [("mouse:left", True), ("mouse:left", False)], giden
+giden.clear(); assert K.event("wheel:up", True); bekle(); assert giden == [("vk:AF", True), ("vk:AF", False)] and not K.held
+
+# --- 5) profil basılıyken değişse de bırakış basıştaki eylemi kullanır; program bir kez açılır
+giden.clear(); K.event(A, True); K.pick_profile("OYUN.EXE"); assert K.active_name == "Oyun"
+K.event(A, False); bekle(); assert giden == [(B, True), (B, False)], giden
+giden.clear(); K.event(A, True); K.event(A, False); bekle(); assert giden == [(C, True), (C, False)]
+assert K.event("sc:10", True) is False                              # bu profilde o tuş atanmamış
+K.pick_profile("baska.exe"); assert K.active_name == "V"
+K.event("sc:14", True); K.event("sc:14", True); K.event("sc:14", False); bekle(); assert acilan == ["C:\\x.exe"]
+
+# --- 6) makrolar: bir kez / basılıyken tekrarla (bırakınca basılı tuş kalmaz) / geçiş
+giden.clear(); K.event("sc:11", True); K.event("sc:11", True); K.event("sc:11", False); bekle()
+assert giden == [(B, True), (B, False)], giden
+giden.clear(); K.event("sc:12", True); time.sleep(0.15); assert "tut" in K.playing; K.event("sc:12", False); bekle()
+assert len(giden) >= 4 and giden[0] == (C, True) and giden[-1] == (C, False) and "tut" not in K.playing
+assert sum(b for _, b in giden) == sum(not b for _, b in giden), "basılı tuş kaldı"
+giden.clear(); K.event("sc:13", True); K.event("sc:13", False); time.sleep(0.1); assert "gecis" in K.playing
+K.event("sc:13", True); K.event("sc:13", False); bekle(); assert "gecis" not in K.playing and giden[-1] == (C, False)
+
+# --- 7) makro kaydı: tuşlar yutulur, tekrar yazılmaz, bırakılmayan tuş sonda bırakılır; kayıttan önce basılan geçer
+K.event(A, True); K.record_start(); assert K.needed()
+assert K.event(A, False) is True                                     # basışı yutulmuştu: bırakışı kayda girmez, atanan tuş bırakılır
+assert K.event(B, True) and K.event(B, True); time.sleep(0.05); assert K.event(B, False) and K.event(C, True)
+assert K.event("wheel:up", True) is False and K.event("sc:22", False) is False
+s = K.record_stop()
+assert [(x["k"], x["d"]) for x in s] == [(B, True), (B, False), (C, True), (C, False)], s
+assert s[0]["w"] == 0 and 30 <= s[1]["w"] <= 400 and K.rec is None and not K.held
+K.record_start(); K.rec_until = 0; assert K.event("sc:22", True) is False; K.record_stop()      # süre doldu: klavye kilitli kalmaz
+
+# --- 8) kanca: kendi gönderdiğimiz (enjekte) olaylar ve fare hareketi yok sayılır
+D = types.SimpleNamespace
+giden.clear()
+assert K.keyboard(0x100, D(vkCode=0x41, scanCode=0x1E, flags=0x10)) is False
+assert K.keyboard(0x100, D(vkCode=0x41, scanCode=0x1E, flags=0)) is True and K.keyboard(0x101, D(vkCode=0x41, scanCode=0x1E, flags=0x80)) is True
+assert K.mouse(0x200, D(mouseData=0, flags=0)) is False and K.mouse(0x20B, D(mouseData=1 << 16, flags=1)) is False
+assert K.mouse(0x20B, D(mouseData=1 << 16, flags=0)) is True and K.mouse(0x20C, D(mouseData=1 << 16, flags=0)) is True
+assert K.mouse(0x20A, D(mouseData=120 << 16, flags=0)) is True and K.mouse(0x20A, D(mouseData=(-120 & 0xFFFF) << 16, flags=0)) is False
+assert K.mouse(0x201, D(mouseData=0, flags=0)) is False and K.keyboard(0x100, None) is False        # sol tık; bozuk veri tuşu yutmaz
+bekle(); assert giden == [(B, True), (B, False), ("mouse:left", True), ("mouse:left", False), ("vk:AF", True), ("vk:AF", False)], giden
+
+# --- 9) köprü: sayfa bütün yapıyı yollar, ayara yazılır, yeniden açılınca geri gelir
+r.SETTINGS_FILE = os.path.join(tempfile.gettempdir(), "rgb_tuslar_test.json")
+for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
+    if os.path.exists(f): os.remove(f)
+r.INPUT.start = lambda: None                                         # gerçek kanca kurulmaz
+r.KEYS.send = lambda *a: None
+app = r.App.headless()
+k = r.Kopru(app)
+assert [p["id"] for p in k.durum()["sayfalar"]][1:4] == ["cihazlar", "tuslar", "ses"]
+v = k.tuslar(["sc:1E"]); json.dumps(v)
+assert v["acik"] is False and v["profiller"] == [{"name": "Varsayılan", "apps": [], "map": {}}] and len(v["medya"]) == 7 and len(v["modlar"]) == 3
+v = k.tuslar_kaydet({"acik": True, "makrolar": [{"name": "m", "mode": "hold", "steps": [{"k": A, "d": True, "w": 5}]}],
+                     "profiller": [{"name": "Varsayılan", "map": {A: {"t": "macro", "m": "m"}, "mouse:left": {"t": "off"}}}]})
+assert v["acik"] and v["profiller"][0]["map"] == {A: {"t": "macro", "m": "m"}} and r.KEYS.on and r.KEYS.active == v["profiller"][0]["map"]
+v["makrolar"] = []; v = k.tuslar_kaydet(v)                           # makro silindi: ataması düşer
+assert v["profiller"][0]["map"] == {} and not r.KEYS.needed()
+k.tuslar_kaydet({"acik": True, "profiller": [{"name": "V", "map": {A: {"t": "key", "k": "vk:B3"}}}]})
+app._save_now()
+assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["keys"]["profiles"][0]["map"] == {A: {"t": "key", "k": "vk:B3"}}
+assert k.makro_kayit(True) == {} and r.KEYS.rec == [] and k.makro_kayit(False) == [] and r.KEYS.rec is None
+r.KEYS.configure(None)
+app._quit() if hasattr(app, "_quit") else None
+print("TUŞLAR TESTİ OK", flush=True)
+os._exit(0)

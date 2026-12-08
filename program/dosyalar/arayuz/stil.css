@@ -49,17 +49,16 @@ body {
 
 /* ---- Sol menü ---- */
 #menu { padding: var(--bosluk); display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-.logo { font-weight: 700; font-size: 1.25em; padding: 6px 4px 16px 10px; display: flex; align-items: center; gap: 10px; }
+/* üstte simge + ad, altında ☰: ikisi de sabit boyda, menü daralınca hiçbir şey kaymaz (simge ve ☰ 36px'lik sütunda) */
+.logo { font-weight: 700; font-size: 1.25em; height: 34px; padding: 0 0 0 5px; display: flex; align-items: center; gap: 10px; overflow: hidden; }
 .logo img { width: 26px; height: 26px; flex: none; }
-#menu-dar { all: unset; cursor: pointer; margin-left: auto; padding: 4px 8px; font-size: .85em; opacity: .6; border-radius: var(--kose-kucuk); }
+#menu-dar { all: unset; cursor: pointer; width: 36px; height: 34px; margin: 6px 0 8px; text-align: center; flex: none; opacity: .6; border-radius: var(--kose-kucuk); }
 #menu-dar:hover { opacity: 1; background: var(--cam); }
 .menu-oge .ikon { width: 1.4em; text-align: center; flex: none; }
 /* daraltılmış menü: yalnızca simgeler */
 body { transition: grid-template-columns 200ms ease; }
 body.dar { grid-template-columns: 64px 1fr; }
 body.dar #menu .ad, body.dar #menu-reklam, body.dar .surum { display: none; }
-body.dar .logo { flex-direction: column; padding: 6px 0 12px; gap: 8px; }
-body.dar #menu-dar { margin: 0; }
 body.dar .menu-oge, body.dar .durum { justify-content: center; text-align: center; padding-left: 0; padding-right: 0; }
 body.dar #guc { padding-left: 0; padding-right: 0; }
 #menu-liste { display: flex; flex-direction: column; gap: 4px; }
@@ -311,13 +310,12 @@ input[type=range]::-webkit-slider-thumb {
 }
 #guc:hover::after { left: 130%; }
 #guc:hover { transform: translateY(-2px); box-shadow: 0 8px 26px color-mix(in srgb, var(--vurgu) 60%, transparent); }
-#guc span:first-child { display: inline-block; transition: transform 450ms ease; }
-#guc:hover span:first-child { transform: rotate(180deg) scale(1.2); }
-/* ---- Menü düğmesi (☰) hep aynı yerde: daraltınca ikon altına iner ---- */
-.logo { padding: 2px 0 14px; }
-#menu-dar { margin: 0; width: 36px; height: 34px; padding: 0; text-align: center; flex: none; font-size: 1em; }
-body.dar .logo { align-items: flex-start; padding: 2px 0 12px; }
-body.dar .logo img { align-self: center; }
+/* simge: açıkken düz, kapalıyken baş aşağı; ikisi arasında döner. Üzerine gelince yalnızca büyür */
+#guc span:first-child { display: inline-block; transition: transform 450ms ease, scale 250ms ease; }
+#guc.kapali span:first-child { transform: rotate(180deg); }
+#guc:hover span:first-child { scale: 1.2; }
+/* kaydırıcı açıklaması: yazı değişince kutu büyüyüp küçülmez */
+.aciklama.sabit { height: calc(7em + 16px); overflow-y: auto; box-sizing: border-box; }
 /* ---- Kaydırıcı: tutamak rayın içinde kalır ---- */
 input[type=range] { height: 16px; }
 input[type=range]::-webkit-slider-thumb { width: 12px; height: 16px; }
@@ -343,3 +341,32 @@ input[type=range]::-webkit-slider-thumb { width: 12px; height: 16px; }
 .kilit-tuslar { margin-top: 10px; }
 .kilit-renkler .satir { padding: 6px 10px; }
 .kilit-renkler label.onay { flex: 1; }
+
+/* ================= 13.5: Tuşlar sayfası ================= */
+/* klavye çizimi: --u bir tuşun kenarı, alana sığacak kadar; tuş genişliği --w (1 = bir tuş) */
+.klavye-kap { container-type: inline-size; overflow-x: auto; }
+.klavye { --u: clamp(24px, calc((100cqw - 80px) / 22.8), 46px); display: flex; gap: calc(var(--u) * .4); width: max-content; margin: 10px auto 0; }
+.kl-satir { display: flex; gap: 4px; margin-bottom: 4px; height: var(--u); }
+.tus {
+  all: unset; box-sizing: border-box; flex: none; width: calc(var(--u) * var(--w, 1) + 4px * (var(--w, 1) - 1)); height: var(--u);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
+  font-size: calc(var(--u) * .3); font-weight: 600; border-radius: var(--kose-kucuk);
+  background: color-mix(in srgb, var(--yuzey) 75%, transparent); border: 1px solid var(--cam-cizgi);
+  transition: transform var(--gecis), border-color var(--gecis), background-color var(--gecis), box-shadow var(--gecis);
+}
+.tus.bos { visibility: hidden; }
+.tus:hover { transform: translateY(-1px); border-color: var(--vurgu); box-shadow: 0 4px 12px color-mix(in srgb, var(--vurgu) 30%, transparent); }
+.tus:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
+.tus small { font-size: .72em; font-weight: 400; max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+.tus.atanmis { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 38%, transparent); }
+.tus.kapali { border-color: var(--tehlike); background: color-mix(in srgb, var(--tehlike) 22%, transparent); opacity: .6; }
+.tus.secili { background: var(--vurgu); border-color: var(--yazi); }
+dialog.pencere.klavyeli { width: min(1040px, 94vw); max-width: none; }
+/* fare: solda çizim, sağda düğme listesi */
+.fare-duzen { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; margin-top: 12px; }
+.fare-resim svg { width: 100%; display: block; }
+.fare-resim .govde, .fare-resim .sol { fill: color-mix(in srgb, var(--yuzey) 75%, transparent); stroke: var(--cam-cizgi); stroke-width: 2; }
+.fare-resim [data-k] { fill: color-mix(in srgb, var(--yuzey) 90%, #fff 6%); stroke: var(--cam-cizgi); stroke-width: 2; cursor: pointer; transition: fill var(--gecis), stroke var(--gecis); }
+.fare-resim [data-k]:hover { stroke: var(--vurgu); fill: color-mix(in srgb, var(--vurgu) 30%, transparent); }
+.fare-resim .atanmis { fill: color-mix(in srgb, var(--vurgu) 55%, transparent); stroke: var(--vurgu); }
+.fare-resim .kapali { fill: color-mix(in srgb, var(--tehlike) 35%, transparent); stroke: var(--tehlike); }

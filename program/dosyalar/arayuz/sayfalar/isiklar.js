@@ -92,7 +92,7 @@ sayfalar.isiklar = (() => {
       }));
     if (n) araclar.append(dugme("⟲  Genel moda dönsün", "kucuk", () => uygula("genel_moda")));
     const yeni = dugme("＋  Yeni mod olarak kaydet", "onay tam ust-bosluk", () => modPenceresi(false));
-    const bilgiYazi = not(v.kaydirici_bilgi.speed);
+    const bilgiYazi = el("p", "aciklama sabit", v.kaydirici_bilgi.speed);
     const kay = (ad, anahtar, etiket, enAz) => {
       const s = kaydirici(etiket, enAz, 100, v[ad], x => "%" + x, x => { v[ad] = x; py("kaydirici", ad, x, false); }, x => py("kaydirici", ad, x, true));
       s.addEventListener("mouseenter", () => { bilgiYazi.textContent = v.kaydirici_bilgi[anahtar]; });
@@ -366,7 +366,7 @@ sayfalar.isiklar = (() => {
     bekleyen = null;
   }
 
-  const gorunenler = () => !geo ? [] : (arac === "sec" ? geo.kutular.filter(k => !geo.gizli.includes(k.id)) : geo.kutular);
+  const gorunenler = () => !geo ? [] : geo.kutular.filter(k => !geo.gizli.includes(k.id));     // Cihazlar'da gizlenen hiçbir sekmede çizilmez
   const grubu = id => { const g = v.gruplar.find(g => g.uyeler.includes(id)); return g ? g.uyeler : [id]; };
   const sec = idler => uygula("sec", idler);
 

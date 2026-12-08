@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 13.5
+- Yeni sayfa: Tuşlar (Cihazlar ile Ses arasında). Klavye tuşuna ya da fare düğmesine başka bir tuş, medya tuşu (oynat / duraklat, sonraki, ses…), makro ya da program atarsın; tuşu tümden kapatabilirsin. RGB Studio açıkken (tepside de) çalışır
+- Klavye çizimi kendi klavye düzenini gösterir (Türkçe Q / F); atanmış tuşlar vurgulu, kapatılanlar soluk kırmızı
+- Makrolar: "Kaydı başlat" ile tuşlara basarak kaydet, adımları ve beklemeleri elle düzenle; bir kez çalışsın / basılı tuttukça tekrarlasın / basınca başlayıp yine basınca dursun
+- Profiller: bir programa (ör. oyuna) özel atamalar; o program öndeyken kendiliğinden geçerli olur
+- Cihazlar sayfasında gizlenen cihaz Işıklar sahnesinin hiçbir sekmesinde görünmez (Yerleşim'de görünüyordu)
+- Menü: üstte simge ve ad, altında ☰; menüyü daraltınca düğmeler yerinden oynamaz
+- "Işıklar açık / kapalı" düğmesinin simgesi açıkken düz, kapalıyken baş aşağı durur ve ikisi arasında döner
+- Hız / parlaklık / yoğunluk açıklaması sabit boyda: yazı değişince panel oynamaz
+
 ## 13.4
 - Sahne alanı büyür: çerçevenin sağ / alt kenarındaki (ya da köşesindeki) tutamağı sürükle; cihazlar yeni alanın her yerine taşınır
 - Sahnenin üstünde ＋ / － düğmeleri: yakınlaş / uzaklaş (tekerlek ve orta tuş da çalışır)
