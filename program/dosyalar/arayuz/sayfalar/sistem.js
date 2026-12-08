@@ -139,7 +139,17 @@ sayfalar.sistem = (() => {
     const k = kart("Telefondan kontrol", aciklama("Aynı Wi-Fi'daki telefondan ışıkları ve fanları yönet. Kapalıyken program ağa açılmaz."));
     const govde = el("div");
     k.append(govde);
-    let kod = null, bitis = 0, yoklama = null;
+    let kod = null, kodQr = null, bitis = 0, yoklama = null;
+    function qrCiz(satirlar) {       // Python: telefon.qr; 4 modül beyaz kenar, modül başına 5 px
+      const n = satirlar.length + 8, c = el("canvas");
+      c.width = c.height = n;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, n, n);
+      g.fillStyle = "#000";
+      satirlar.forEach((s, y) => [...s].forEach((h, x) => { if (h === "1") g.fillRect(x + 4, y + 4, 1, 1); }));
+      c.style.cssText = `width:${n * 5}px;height:${n * 5}px;image-rendering:pixelated;display:block;margin:10px 0;border-radius:6px`;
+      return c;
+    }
     const durdur = () => { clearInterval(yoklama); yoklama = null; };
 
     function ciz(v) {
@@ -151,11 +161,11 @@ sayfalar.sistem = (() => {
       })];
       if (v.hata) parca.push(aciklama(v.hata));
       if (v.acik) {
-        parca.push(el("p", "metin", "Telefonun tarayıcısına yaz: " + v.adres));
+        parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres));
         parca.push(sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);
-          kod = r.kod;
+          kod = r.kod; kodQr = r.qr;
           bitis = Date.now() + r.sure * 1000;
           durdur();
           yoklama = setInterval(yokla, 2000);       // yeni eşleşen telefon listeye düşsün
@@ -164,7 +174,7 @@ sayfalar.sistem = (() => {
         if (kod) {
           const b = el("div", "metin", kod);
           b.style.cssText = "font-size:32px;letter-spacing:6px;font-weight:700;margin:10px 0 2px";
-          parca.push(b, aciklama("2 dakika geçerli. Telefonda bu kodu gir."));
+          parca.push(b, aciklama("2 dakika geçerli. QR kodu şimdi okutursan kod kendiliğinden girilir; ya da telefonda bu kodu elle gir."));
         }
         for (const ad of v.telefonlar) {
           const satir = el("div", "dizi ust-bosluk");

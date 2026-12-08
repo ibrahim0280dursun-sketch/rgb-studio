@@ -30,7 +30,7 @@ from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_R
 from .ham_girdi import input_devices
 from . import dpi as _dpi
 from . import telefon as tel_mod
-from .telefon import guvenlik_duvari, Telefon, yerel_ip
+from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
@@ -591,7 +591,8 @@ class Kopru:
 
     def telefon(self):
         t = self._telefon
-        return {"acik": bool(t and t.acik), "adres": f"http://{yerel_ip()}:{t.port if t else tel_mod.PORT}",
+        adres = f"http://{yerel_ip()}:{t.port if t else tel_mod.PORT}"
+        return {"acik": bool(t and t.acik), "adres": adres, "qr": qr(adres),
                 "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata}
 
     def telefon_ac(self, acik):
@@ -616,7 +617,8 @@ class Kopru:
     def telefon_kod(self):
         if not (self._telefon and self._telefon.acik):
             return {"hata": "Telefon kumandası kapalı"}
-        return {"kod": self._telefon.kod_uret(), "sure": tel_mod.KOD_SURE}
+        kod = self._telefon.kod_uret()
+        return {"kod": kod, "sure": tel_mod.KOD_SURE, "qr": qr(f"{self.telefon()['adres']}/#{kod}")}   # okutunca kod kendiliğinden girilir
 
     def telefon_unut(self, ad):
         if self._telefon:
@@ -854,6 +856,9 @@ class Kopru:
                            "mod": a._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"})
         cls = a.effect_cls
         hint = ""
+        with a.lock:
+            scene = a.scene_ui
+        hidden = set(a.s.get("hidden_zones") or [])
         if getattr(cls, "needs_audio", False):
             hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
                                    (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
@@ -862,6 +867,7 @@ class Kopru:
             "hedef_benim": a._custom(target) is not None,
             "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
                                                "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
+            "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
             "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), "ipucu": hint, "ses_hata": bool(AUDIO.error),
             "palet": [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette],
             "hiz": int(a.speed_var.get()), "parlaklik": int(a.bright_var.get()), "yogunluk": int(a.intensity_var.get()),
