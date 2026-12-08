@@ -161,7 +161,7 @@ class Kopru:
                 c = cfg.get(k) or {"levels": list(m["varsayilan"]), "sel": 0}
                 out.append({"k": k, "ad": ad or m["ad"], "en_cok": m["en_cok"], "en_az": _dpi.DPI_MIN,
                             "en_ust": len(m["tablo"]) * _dpi.DPI_STEP, "kademeler": c["levels"], "secili": c["sel"],
-                            "yazildi": k in cfg})
+                            "yazildi": k in cfg, "dugme_tuslar": m.get("dugme_tuslar", "")})
         return out
 
     def dpi_kaydet(self, dev, kademeler, secili):
@@ -176,6 +176,16 @@ class Kopru:
         self._app.s["dpi"] = {**(self._app.s.get("dpi") or {}), dev: c}
         self._kaydet()
         return {"dpi": self._dpi_durum()}
+
+    def fare_dugme_ac(self, dev):
+        """Farenin kapalı ek düğmelerini klavye tuşu (F13…) yapar: Tuş tanıla görsün, iş atansın."""
+        if not _dpi.MICE.get(dev, {}).get("dugmeler"):
+            return {"hata": "Bu farenin düğmeleri ayarlanamıyor."}
+        try:
+            _dpi.open_buttons(dev)
+        except OSError as e:
+            return {"hata": str(e)}
+        return {}
 
     def tus_tani(self, basla):
         """Tuş tanılama: basla=True dinler (tuşlar Windows'a gitmez), tus_tani_durum ile okunur; False bitirir."""

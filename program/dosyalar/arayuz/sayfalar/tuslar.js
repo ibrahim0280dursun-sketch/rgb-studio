@@ -71,7 +71,8 @@ sayfalar.tuslar = (() => {
     return p.dev[c] || (p.dev[c] = {});
   }
   const ek = k => v.ekler.find(x => x.k === k);
-  const turu = (k, yoksa) => /^(mouse|wheel)/.test(k) ? "fare" : k.startsWith("hid:") ? (ek(k) || {}).kind || yoksa : "klavye";
+  // farenin gönderdiği klavye tuşu (ör. ek düğmelere yazılan F13) eklenirken "fare" diye kaydedilir: türü oradan
+  const turu = (k, yoksa) => /^(mouse|wheel)/.test(k) ? "fare" : (ek(k) || {}).kind || (k.startsWith("hid:") ? yoksa : "klavye");
   // Sekmede görünen eklenmiş tuşlar: cihaz seçiliyse yalnızca onunkiler (cihazı bilinmeyen eski kayıtlar hepsinde).
   const ekleri = tur => v.ekler.filter(x => x.kind === tur && (!cihaz[tur] || !x.dev || x.dev === cihaz[tur]));
   // Türünde tek cihaz kalmışsa (ör. tek fare) ona özel atamalar genel atamalara katılır: cihaz menüsü yokken de görünsünler.
@@ -284,6 +285,15 @@ sayfalar.tuslar = (() => {
           v.dpi = r.dpi; ciz();
           bilgi(`DPI kademeleri "${f.ad}" faresine yazıldı.`);
         }));
+        if (f.dugme_tuslar) d.append(Object.assign(dugme("🔓  Ek düğmeleri aç", "", async () => {
+          if (!await onayla(`"${f.ad}" faresinin kapalı gelen ek düğmeleri ${f.dugme_tuslar} tuşları yapılsın mı?
+
+Sonra Fare sekmesinde "Tuş tanıla"ya basıp her düğmeye bas: listeye eklenir, istediğin işi atarsın.
+
+Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek düğmelere verdiğin işler (ör. oynat / duraklat yapan düğme) silinir, o düğmeleri yeniden tanılaman gerekir. Sol / sağ / orta tık, yan düğmeler, tekerlek ve DPI düğmesi olduğu gibi kalır. Eski hâline yalnızca SteelSeries GG ile dönülür.`, "Düğmeleri aç", true)) return;
+          if (!hataVarsa(await py("fare_dugme_ac", f.k))) bilgi(`Tamam. Şimdi Fare sekmesinde "Tuş tanıla"ya bas ve ek düğmelere tek tek bas.`);
+        }), { title: "Windows'a hiç gelmeyen düğmeleri tanılanabilir yapar" }));
+        d.style.setProperty("--n", d.children.length);
         doldur();
         kart.append(el("b", null, `${f.ad}  ·  en çok ${f.en_cok} kademe, ${f.en_az} – ${f.en_ust} DPI` + (f.yazildi ? "" : "  ·  henüz yazılmadı (farenin kendi ayarı geçerli)")), liste, d);
         ic.push(kart);
@@ -351,7 +361,7 @@ sayfalar.tuslar = (() => {
       const r = await py("tus_tani_durum");
       if (!r.k || (s && s.k === r.k && s.cihaz === r.cihaz)) return;
       s = r;
-      const ad = cihazAdi(r.cihaz), t = turu(r.k, tur), hid = r.k.startsWith("hid:");
+      const ad = cihazAdi(r.cihaz), t = !biliniyor(r.k) && v.cihazlar.fare.some(c => c.k === r.cihaz) ? "fare" : turu(r.k, tur), hid = r.k.startsWith("hid:");
       kutu.textContent = (biliniyor(r.k) ? tusAdi(r.k) : `Çizimde olmayan tuş  (${hid ? r.k.split(":").pop() : r.k})`) + (ad ? "   ·   " + ad : "");
       not.textContent = hid ? "Bu düğme cihazın kendi sinyalinden yakalandı: atadığın iş, düğmenin kendi işine ek olarak çalışır." : "";
       buCihaz.hidden = hid || cihazlar(t).length < 2 || !cihazlar(t).some(c => c.k === r.cihaz);
@@ -362,8 +372,8 @@ sayfalar.tuslar = (() => {
     clearInterval(zaman);
     await py("tus_tani", false);
     if (!sonuc || !s) return;
-    const t = turu(s.k, tur);
     const yeni = !biliniyor(s.k);
+    const t = yeni && v.cihazlar.fare.some(c => c.k === s.cihaz) ? "fare" : turu(s.k, tur);
     if (yeni) {
       const ad = await sor("Bu tuşa bir ad ver (ör. DPI düğmesi)");
       if (!ad) return;

@@ -16,7 +16,20 @@ _AIR = bytes.fromhex(
     "bfc0c2c3c4c5 c6c7c9ca cbcccdcfd0 d1d2d3d5d6".replace(" ", ""))
 assert len(_AIR) == 180 and _AIR[7] == 0x09 and _AIR[15] == 0x12 and _AIR[31] == 0x26 and _AIR[99] == 0x77 and _AIR[59] == 0x47 and _AIR[119] == 0x8F and _AIR[149] == 0xB3 and _AIR[160] == 0xBF and _AIR[179] == 0xD6
 
-MICE = {"1038:183C": {"ad": "SteelSeries Rival 5", "yol": "vid_1038&pid_183c&mi_00", "komut": 0x2D, "kaydet": (0x11, 0x00),
+# Rival 5 düğme haritası (rivalcfg devices/rival5.py "buttons_mapping"): 11 düğme × 5 bayt. Düğme 1–5 kendisi, tekerlek
+# yukarı / aşağı kendisi (0x31 / 0x32), 9. düğme DPI (0x30); fabrikada KAPALI gelen 6–8. düğmeler klavye tuşu (0x51 + HID
+# tuş kodu) F13 / F14 / F15 yapılır: Windows'a tuş olarak gelir, Tuş tanıla görür, istenen iş atanır.
+def _rival5_buttons():
+    p = bytearray(55)
+    for off, val in ((0x00, 1), (0x05, 2), (0x0A, 3), (0x0F, 4), (0x14, 5), (0x28, 0x30), (0x2D, 0x31), (0x32, 0x32)):
+        p[off] = val
+    for off, key in ((0x19, 0x68), (0x1E, 0x69), (0x23, 0x6A)):
+        p[off], p[off + 1] = 0x51, key
+    return bytes(p)
+
+
+MICE = {"1038:183C": {"dugme_komut": 0x2A, "dugmeler": _rival5_buttons(), "dugme_tuslar": "F13, F14, F15",
+"ad": "SteelSeries Rival 5", "yol": "vid_1038&pid_183c&mi_00", "komut": 0x2D, "kaydet": (0x11, 0x00),
                       "tablo": _AIR, "en_cok": 5, "rapor": 65, "varsayilan": [400, 800, 1200, 2400, 3200]}}
 DPI_MIN, DPI_STEP = 100, 100
 
@@ -67,6 +80,20 @@ def _path(tag):
 
 def write(dev, levels, sel, save=False):
     """Kademeleri fareye yazar. save: farenin kalıcı belleğine de (fişten çıkınca unutmasın). Hata: OSError."""
+    _send(dev, [packet(dev, levels, sel)], save)
+
+
+def buttons_packet(dev):
+    m = MICE[dev]
+    return (bytes((0, m["dugme_komut"])) + m["dugmeler"]).ljust(m["rapor"], b"\0")
+
+
+def open_buttons(dev):
+    """Farenin kapalı gelen ek düğmelerini klavye tuşu yapar ve kalıcı belleğine kaydeder. Hata: OSError."""
+    _send(dev, [buttons_packet(dev)], True)
+
+
+def _send(dev, packets, save):
     m = MICE[dev]
     if not sys.platform.startswith("win"):
         raise OSError("DPI yalnızca Windows'ta ayarlanır.")
@@ -84,7 +111,7 @@ def write(dev, levels, sel, save=False):
         raise OSError(f"{m['ad']} açılamadı (başka bir program kullanıyor olabilir).")
     try:
         got = ctypes.c_uint()
-        for data in [packet(dev, levels, sel)] + ([bytes((0,) + m["kaydet"]).ljust(m["rapor"], b"\0")] if save else []):
+        for data in packets + ([bytes((0,) + m["kaydet"]).ljust(m["rapor"], b"\0")] if save else []):
             if not k32.WriteFile(h, data, len(data), ctypes.byref(got), None):
                 raise OSError(f"{m['ad']} yazılamadı (hata {ctypes.get_last_error()}).")
             time.sleep(0.05)           # fare komutlar arasında 50 ms ister

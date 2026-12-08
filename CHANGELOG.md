@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 13.9
+- Farenin Windows'a hiç gelmeyen ek düğmeleri (SteelSeries Rival 5): DPI sekmesindeki "Ek düğmeleri aç" bu düğmeleri F13 / F14 / F15 tuşu yapıp farenin belleğine yazar; sonra "Tuş tanıla" görür ve istenen iş atanır
+- Fareden gelen tuş (ör. F13) tanılanınca Fare sekmesine ve fare çizimine eklenir
+
 ## 13.8
 - Yeni klavye tepkisi "Tuş ışığı (yatay dalga)": basılan tuşun satırında, tuştan iki yana yayılan dalga
 - Tuş tepkileri ve tuş atamaları kendiliğinden durmaz: Windows'un sessizce kaldırdığı tuş kancası fark edilip yeniden kurulur
