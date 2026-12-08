@@ -1,1 +1,36 @@
-<!doctype html><meta charset="utf-8"><title>RGB Studio</title>
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RGB Studio</title>
+<link rel="stylesheet" href="/stil.css">
+<link rel="stylesheet" href="/telefon.css">
+</head>
+<body>
+<div id="serit" hidden>Bilgisayara ulaşılamıyor</div>
+
+<main id="kod-ekran" hidden>
+  <h1>RGB Studio</h1>
+  <p>Bilgisayardaki 6 haneli kodu gir.</p>
+  <input id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+  <input id="ad" value="Telefon" maxlength="40" aria-label="Telefonun adı">
+  <button id="esles" class="tus secili">Eşleş</button>
+  <p id="kod-hata" class="hata"></p>
+  <p class="ipucu">Bilgisayarda: Sistem &gt; Telefondan kontrol &gt; Telefon ekle</p>
+</main>
+
+<main id="ana" hidden>
+  <button id="guc" class="tus">Güç</button>
+  <section>
+    <label>Parlaklık <input id="parlaklik" type="range" min="0" max="100"></label>
+    <label>Hız <input id="hiz" type="range" min="1" max="100"></label>
+  </section>
+  <section><h2>Modlar</h2><div id="modlar"></div></section>
+  <section><h2>Renkler</h2><div id="palet" class="satir"></div></section>
+  <section><h2>Şemalar</h2><div id="semalar" class="satir"></div></section>
+  <section id="fan-bolum" hidden><h2>Fan ön ayarları</h2><div id="fanlar" class="satir"></div></section>
+</main>
+<script src="/telefon.js"></script>
+</body>
+</html>

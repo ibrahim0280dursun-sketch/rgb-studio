@@ -30,7 +30,7 @@ URL = f"http://127.0.0.1:{t.port}"
 
 def ist(yol, govde=None, anahtar=None):
     veri = govde if isinstance(govde, bytes) else (None if govde is None else json.dumps(govde).encode())
-    if veri is None and yol != "/" and not yol.startswith(("/stil", "/..", "/yok")):
+    if veri is None and yol != "/" and not yol.startswith(("/stil", "/..", "/yok", "/telefon")):
         veri = b""
     q = urllib.request.Request(URL + yol, data=veri, method="GET" if veri is None else "POST")
     if anahtar:
@@ -50,6 +50,15 @@ def ist(yol, govde=None, anahtar=None):
 for yol, kod in (("/", 200), ("/stil.css", 200), ("/../kopru.js", 404),
                  ("/..%2f..%2fstudio/telefon.py", 404), ("/yok.js", 404)):
     assert ist(yol)[0] == kod, yol
+
+# --- sayfa dosyaları
+for yol in ("/telefon.js", "/telefon.css"):
+    assert ist(yol)[0] == 200, yol
+_sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
+_oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
+for parca in ("telefon.js", "stil.css", '<meta name="viewport"'):
+    assert parca in _oku("index.html"), parca
+assert "innerHTML" not in _oku("telefon.js")
 
 # --- anahtar
 assert ist("/api/guc", [True])[0] == 401

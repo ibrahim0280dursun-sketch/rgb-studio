@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.15
+- Telefondan kontrol: Sistem sayfasından açılır, aynı Wi-Fi'daki telefonun tarayıcısından ışıklar ve fanlar yönetilir (Android uygulaması sonraki sürümde)
+
 ## 13.14
 - Hareketli arka plan: Sistem > Tema > Arka plan'dan Aurora (süzülen ışık bulutları) ya da Spektrum (dönen renk çarkı, Işıklar sahnesinde RGB çerçeve) seçilebilir; bütün sayfalarda görünür, varsayılan Düz
 
