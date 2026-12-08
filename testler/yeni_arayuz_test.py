@@ -46,6 +46,34 @@ assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False
 assert not [n for n in dir(k) if not n.startswith("_") and not callable(getattr(k, n))]  # sayfaya yalnızca yöntemler açılır
 
+# --- 4b) telefon kumandası: bulma, güvenlik duvarı, köprü yöntemleri (netsh hep sahte)
+import socket
+assert r.DEFAULTS["phone_remote"] is False and r.DEFAULTS["phone_tokens"] == []
+cagri = []
+r.guvenlik_duvari = lambda ac: cagri.append(ac)
+assert "telefon" not in r.IZINLI and "telefon_ac" not in r.IZINLI
+k.guc(True); app.s["phone_remote"] = False
+tutan = socket.socket(); tutan.bind(("0.0.0.0", 0))                 # port dolu
+r.PORT = tutan.getsockname()[1]
+k2 = r.Kopru(app)
+d = k2.telefon_ac(True)
+assert "port" in d["hata"] and d["acik"] is False and app.s["phone_remote"] is False and cagri[-1] is False
+tutan.close(); cagri.clear()
+r.PORT = 0
+assert k.telefon()["acik"] is False and k.telefon()["hata"] == ""
+d = k.telefon_ac(True); json.dumps(d)
+assert d["acik"] is True and d["hata"] == "" and cagri == [True] and app.s["phone_remote"] is True
+assert d["adres"].startswith("http://") and d["adres"].endswith(f":{k._telefon.port}")
+kod = k.telefon_kod(); assert len(kod["kod"]) == 6 and kod["sure"] == 120
+app.s["phone_tokens"] = [{"ad": "Pixel", "ozet": "x"}]
+assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
+k._telefon.degisti()
+assert ("telefon", True) in list(app.uiq.queue)
+js = r.olay_js("telefon", False)
+assert "guc" in js and "yenile" in js
+d = k.telefon_ac(False)
+assert d["acik"] is False and cagri[-1] is False and k._telefon.acik is False and app.s["phone_remote"] is False
+
 # --- 5) arka plan olayları sayfaya JS çağrısı olarak gider
 assert r.olay_js("audio", None) == 'olay("ses", null)'
 assert r.olay_js("bilinmeyen", 1) is None

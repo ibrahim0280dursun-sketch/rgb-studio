@@ -115,7 +115,25 @@ assert ist("/api/durum", [], A)[0] == 200
 t.unut("Telefon")
 assert ist("/api/durum", [], A)[0] == 401 and t.telefonlar() == []
 
+# --- yerel adres, UDP ile bulma
+import ipaddress
+assert isinstance(ipaddress.ip_address(r.yerel_ip()), ipaddress.IPv4Address)
+def udp(veri, bekle):
+    u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    u.settimeout(bekle)
+    u.sendto(veri, ("127.0.0.1", t.port))
+    try:
+        return u.recvfrom(256)[0]
+    except OSError:                                   # zaman aşımı ya da (kapalı port) ICMP reddi
+        return None
+    finally:
+        u.close()
+y = udp(b"rgbstudio?", 2)
+assert y is not None and y.startswith(b"rgbstudio!")
+assert udp(b"baska", 0.3) is None
+
 # --- port dolu, çift durdurma
 assert isinstance(r.Telefon(K(), {}, kaydet, host="127.0.0.1", port=t.port).baslat(), str)
 t.durdur(); t.durdur()
+assert udp(b"rgbstudio?", 0.3) is None
 print("TELEFON TESTİ OK")

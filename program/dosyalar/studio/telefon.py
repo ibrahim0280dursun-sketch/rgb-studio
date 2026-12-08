@@ -13,6 +13,9 @@ import ipaddress
 import json
 import os
 import secrets
+import socket
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,6 +43,32 @@ def ozel_ag(ip):
     except ValueError:
         return False
     return any(a in n for n in _AGLAR)
+
+
+def yerel_ip():
+    """Bu bilgisayarın yerel ağdaki adresi (bulunamazsa 127.0.0.1)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as u:
+            u.connect(("10.255.255.255", 1))               # paket gönderilmez, yalnızca yol seçilir
+            return u.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+
+
+def guvenlik_duvari(ac):
+    """Windows güvenlik duvarında yalnızca özel ağa TCP + UDP kuralı ekler (ac) ya da siler."""
+    if sys.platform != "win32":
+        return
+    ad = "name=RGB Studio Telefon"
+    komutlar = [["netsh", "advfirewall", "firewall", "delete", "rule", ad]]      # önce sil: çift kural olmasın
+    if ac:
+        komutlar += [["netsh", "advfirewall", "firewall", "add", "rule", ad, "dir=in", "action=allow",
+                      "profile=private", f"protocol={p}", f"localport={PORT}"] for p in ("TCP", "UDP")]
+    for k in komutlar:
+        try:
+            subprocess.run(k, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+        except Exception as e:
+            write_log(f"Güvenlik duvarı: {e!r}")
 
 
 def _ozet(anahtar):
@@ -144,21 +173,44 @@ class Telefon:
         self._sunucu = None
         self._kilit = threading.Lock()
         self._kod, self._kod_bitis, self._kod_deneme = None, 0, 0
+        self._udp = None
 
     def baslat(self):
         """Sunucuyu açar; hata metni ya da None döner."""
         try:
             self._sunucu = _Sunucu((self.host, self.port), _Istek)
+            self.port = self._sunucu.server_address[1]
+            self._udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self._udp.bind((self.host, self.port))
         except OSError as e:
-            return f"Telefon sunucusu açılamadı: {e}"
+            sunucu, self._sunucu = self._sunucu, None
+            if sunucu:
+                sunucu.server_close()
+            return f"Telefon sunucusu açılamadı (port {self.port} dolu olabilir): {e}"
         self._sunucu.telefon = self
-        self.port = self._sunucu.server_address[1]
         threading.Thread(target=self._sunucu.serve_forever, daemon=True).start()
+        threading.Thread(target=self._bul, args=(self._udp,), daemon=True).start()
         self.acik = True
         return None
 
+    def _bul(self, udp):
+        """Telefon "rgbstudio?" diye seslenirse bilgisayarın adını yanıtlar (adres yazmadan bulma)."""
+        while True:
+            try:
+                veri, kaynak = udp.recvfrom(64)
+            except OSError:
+                return                                  # durdur soketi kapattı
+            if veri == b"rgbstudio?" and ozel_ag(kaynak[0]):
+                try:
+                    udp.sendto(b"rgbstudio!" + socket.gethostname().encode(), kaynak)
+                except OSError:
+                    pass
+
     def durdur(self):
         sunucu, self._sunucu, self.acik = self._sunucu, None, False
+        udp, self._udp = self._udp, None
+        if udp:
+            udp.close()
         if sunucu:
             sunucu.shutdown()
             sunucu.server_close()
@@ -173,8 +225,9 @@ class Telefon:
         return [t["ad"] for t in self.s.get("phone_tokens", [])]
 
     def unut(self, ad):
-        self.s["phone_tokens"] = [t for t in self.s.get("phone_tokens", []) if t["ad"] != ad]
-        self.kaydet()
+        with self._kilit:
+            self.s["phone_tokens"] = [t for t in self.s.get("phone_tokens", []) if t["ad"] != ad]
+            self.kaydet()
 
     def _anahtar_gecerli(self, anahtar):
         ozet = _ozet(anahtar)
@@ -198,12 +251,13 @@ class Telefon:
                         self._kod = None
                 return istek._yanit(403, {"hata": "Kod yanlış ya da süresi dolmuş"})
         ad = ad.strip()[:40] or "Telefon"
-        var = set(self.telefonlar())
-        yeni, n = ad, 1
-        while yeni in var:
-            n += 1
-            yeni = f"{ad} {n}"
         anahtar = secrets.token_urlsafe(32)
-        self.s.setdefault("phone_tokens", []).append({"ad": yeni, "ozet": _ozet(anahtar)})
-        self.kaydet()
+        with self._kilit:                              # ad seçimi, ekleme ve kayıt unut ile bölünmesin
+            var = set(self.telefonlar())
+            yeni, n = ad, 1
+            while yeni in var:
+                n += 1
+                yeni = f"{ad} {n}"
+            self.s["phone_tokens"] = [*self.s.get("phone_tokens", []), {"ad": yeni, "ozet": _ozet(anahtar)}]   # DEFAULTS listesi değişmesin
+            self.kaydet()
         istek._yanit(200, {"anahtar": anahtar})

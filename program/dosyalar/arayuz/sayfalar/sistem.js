@@ -134,6 +134,57 @@ sayfalar.sistem = (() => {
       aciklama("Bulanıklık, boşluk gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
   }
 
+  // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----
+  function telefonKarti() {
+    const k = kart("Telefondan kontrol", aciklama("Aynı Wi-Fi'daki telefondan ışıkları ve fanları yönet. Kapalıyken program ağa açılmaz."));
+    const govde = el("div");
+    k.append(govde);
+    let kod = null, bitis = 0, yoklama = null;
+    const durdur = () => { clearInterval(yoklama); yoklama = null; };
+
+    function ciz(v) {
+      const parca = [onayKutusu("Telefondan kontrole izin ver", v.acik, async a => {
+        kod = null;
+        const r = await py("telefon_ac", a);
+        if (r.hata) bilgi(r.hata);
+        ciz(r);
+      })];
+      if (v.acik) {
+        parca.push(el("p", "metin", "Telefonun tarayıcısına yaz: " + v.adres));
+        parca.push(sira(dugme("＋  Telefon ekle", "ana", async () => {
+          const r = await py("telefon_kod");
+          if (r.hata) return bilgi(r.hata);
+          kod = r.kod;
+          bitis = Date.now() + r.sure * 1000;
+          durdur();
+          yoklama = setInterval(yokla, 2000);       // yeni eşleşen telefon listeye düşsün
+          ciz(await py("telefon"));
+        })));
+        if (kod) {
+          const b = el("div", "metin", kod);
+          b.style.cssText = "font-size:32px;letter-spacing:6px;font-weight:700;margin:10px 0 2px";
+          parca.push(b, aciklama("2 dakika geçerli. Telefonda bu kodu gir."));
+        }
+        for (const ad of v.telefonlar) {
+          const satir = el("div", "dizi ust-bosluk");
+          satir.append(el("span", "metin", ad), dugme("Unut", "tehlike", async () => {
+            if (await onayla(`"${ad}" unutulsun mu? Bu telefon yeniden eşleşmeden kontrol edemez.`, "Unut", true)) ciz(await py("telefon_unut", ad));
+          }));
+          parca.push(satir);
+        }
+      }
+      govde.replaceChildren(...parca);
+    }
+
+    async function yokla() {
+      if (!k.isConnected || Date.now() > bitis) { durdur(); kod = null; }       // süre doldu: kod kaybolur
+      if (k.isConnected) ciz(await py("telefon"));
+    }
+
+    py("telefon").then(ciz);
+    return k;
+  }
+
   function ciz(v) {
     const kok = document.getElementById("ss-govde");
     if (!kok) return;
@@ -159,7 +210,7 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      hesapKarti(v), temaKarti(v), baslangic,
+      hesapKarti(v), temaKarti(v), baslangic, telefonKarti(),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
         sira(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
           dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),
