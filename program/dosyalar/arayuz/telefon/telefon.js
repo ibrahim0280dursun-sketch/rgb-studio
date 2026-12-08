@@ -95,6 +95,13 @@ function ciz() {
     $("parlaklik").value = isik.parlaklik;
     $("hiz").value = isik.hiz;
   }
+  degistiyse("cihazlar", [isik.bolgeler, isik.secili], () => {
+    const hepsi = isik.bolgeler.map((b) => b.id), secili = new Set(isik.secili);
+    const sec = async (idler) => { isik = (await eylem("sec", idler)) || isik; ciz(); };
+    const tumu = hepsi.length > 0 && hepsi.every((id) => secili.has(id));
+    $("cihazlar").replaceChildren(tus("Tümü", tumu, () => sec(tumu ? [] : hepsi)),
+      ...isik.bolgeler.map((b) => tus(b.ad, secili.has(b.id), () => sec(secili.has(b.id) ? isik.secili.filter((x) => x !== b.id) : [...isik.secili, b.id]))));
+  });
   degistiyse("modlar", [isik.hedef ?? isik.mod, isik.bolumler], () => {
     const kap = $("modlar");
     kap.replaceChildren();
@@ -194,4 +201,8 @@ setInterval(() => {
 }, 2000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
 
-if (anahtar) baslat(); else kodEkrani();
+// QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
+const qrKod = location.hash.slice(1);
+history.replaceState(null, "", location.pathname);
+if (/^\d{6}$/.test(qrKod)) $("kod").value = qrKod;
+if (anahtar) baslat(); else { kodEkrani(); if ($("kod").value) $("esles").click(); }

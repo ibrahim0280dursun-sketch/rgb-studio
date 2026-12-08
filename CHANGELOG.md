@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 13.16
+- Telefondan kontrol: Sistem kartında QR kod (telefonun kamerasıyla okutunca sayfa açılır; "Telefon ekle"den sonra okutulursa eşleşme kodu da kendiliğinden girilir)
+- Telefon sayfasında cihaz seçimi: mod seçili cihazlara uygulanır (kendi modu olan cihazlarda mod değişmiyordu)
+
 ## 13.15
 - Telefondan kontrol: Sistem sayfasından açılır, aynı Wi-Fi'daki telefonun tarayıcısından ışıklar ve fanlar yönetilir (Android uygulaması sonraki sürümde)
 

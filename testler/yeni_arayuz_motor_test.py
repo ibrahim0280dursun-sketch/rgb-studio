@@ -97,6 +97,13 @@ v=k.sema_kaydet("Deneme"); assert [s["ad"] for s in v["semalar"]]==["Deneme"]
 assert k.grup_dagit(gid)["gruplar"]==[]
 assert len(k.sema_yukle("Deneme")["gruplar"])==1 and k.sema_sil("Deneme")["semalar"]==[]
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
+# telefondaki cihaz seçimi (13.16): bolgeler listesi, seçiliye uygulanan mod yalnızca o cihazın modu olur
+v=k.sec([]); bl=[b["id"] for b in v["bolgeler"]]; assert set(bl)>=set(ids[:2]) and all(b["ad"] for b in v["bolgeler"]), v["bolgeler"]
+genel=v["mod"]; mod2=next(m["k"] for b in v["bolumler"] for m in b["modlar"] if m["k"]!=genel)
+v=k.sec(bl[:1]); assert v["secili"]==bl[:1]
+v=k.mod_uygula(mod2); assert v["hedef"]==mod2 and v["mod"]==genel and app.zone_modes.get(bl[0])==mod2, (v["hedef"], v["mod"])
+k.mod_uygula(genel); k.sec([]); assert bl[0] not in app.zone_modes
+assert "sec" in r.IZINLI and "sahne" not in r.IZINLI
 assert k.akis("Birleşik")["akis"]=="Birleşik" and k.yon(r.DIRECTIONS[0])["yon"]==r.DIRECTIONS[0]
 k.sahne_ac(True); time.sleep(0.3); kare=k._kare(); json.dumps(kare)
 assert set(kare["k"])>=set(ids[:1]) and all(len(h)%6==0 for h in kare["k"].values()), kare

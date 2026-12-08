@@ -12,6 +12,17 @@ for ip in ("192.168.1.5", "10.0.0.1", "172.16.3.3", "127.0.0.1"):
 for ip in ("172.32.0.1", "8.8.8.8", "169.254.1.1", "abc"):
     assert not r.ozel_ag(ip), ip
 
+# --- QR: 13.16'da qrcode kitaplığıyla (sürüm 3-L, maske 0) birebir karşılaştırılmış çıktının özeti
+_q = r.qr("http://192.168.1.23:46771/#123456")
+assert len(_q) == 29 and all(len(x) == 29 and set(x) <= {"0", "1"} for x in _q)
+assert _q[0] == "11111110001000100001101111111" and _q[28] == "11111110101100100110111001011"
+assert hashlib.sha256("".join(_q).encode()).hexdigest()[:16] == "370b422e7c26af1b", hashlib.sha256("".join(_q).encode()).hexdigest()[:16]
+try:
+    r.qr("a" * 54); assert False
+except ValueError:
+    pass
+
+
 
 class K:
     guc = lambda s, a: bool(a)
