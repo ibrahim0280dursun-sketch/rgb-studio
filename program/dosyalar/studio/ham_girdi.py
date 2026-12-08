@@ -179,6 +179,7 @@ class RawInput:
         self.error = None
         self.devices = []            # tanı: [(tür, vid, pid, sayfa, kullanım)]
         self.on_down = self.on_up = self.on_diag = None
+        self.on_key = None           # (sanal tuş kodu, basıldı): her klavye olayı; kanca sağırken tepkiler buradan (13.12)
         self.on_dev = None           # (cihaz kimliği, tuş kimliği, basıldı): klavye / fare olayı hangi cihazdan geldi
         self.filter = HidFilter()
 
@@ -344,6 +345,10 @@ class RawInput:
                     self.on_dev(dev, "wheel:down" if m.usButtonData & 0x8000 else "wheel:up", True)
             elif hdr.dwType == 1:                     # klavye: kimlik tuslar.key_id ile aynı (kancadaki gibi)
                 k = RAWKEYBOARD.from_buffer_copy(buf, hdr_size)
+                if self.on_key and k.VKey != 0xFF:    # Shift / Ctrl / Alt burada yansız gelir: kancadaki sol / sağ koda çevrilir
+                    e0 = bool(k.Flags & 2)
+                    self.on_key({0x10: 0xA1 if k.MakeCode == 0x36 else 0xA0, 0x11: 0xA3 if e0 else 0xA2,
+                                 0x12: 0xA5 if e0 else 0xA4}.get(k.VKey, k.VKey), not k.Flags & 1)
                 if dev and k.VKey != 0xFF:            # 0xFF: Print Screen / Pause'un sahte ön tuşu
                     kid = ("sc:45" if k.VKey == 0x13 else "sc:E045" if k.VKey == 0x90 else "sc:36" if k.VKey == 0xA1
                            else f"sc:{'E0' if k.Flags & 2 else ''}{k.MakeCode & 0xFF:02X}" if k.MakeCode else f"vk:{k.VKey & 0xFF:02X}")

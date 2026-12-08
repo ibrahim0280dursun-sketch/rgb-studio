@@ -189,6 +189,11 @@ assert len(bp) == 65 and bp[:3].hex() == "002a01" and bp[2 + 0x19:2 + 0x1B].hex(
 assert bp[2 + 0x28] == 0x30 and bp[2 + 0x2D] == 0x31 and bp[2 + 0x32] == 0x32 and bp[2 + 0x14] == 5 and not any(bp[57:])
 sent = []; D._send = lambda *a: sent.append(a)
 assert k.fare_dugme_ac("1038:183C") == {} and sent == [("1038:183C", [bp], True)] and "hata" in k.fare_dugme_ac("0000:0000")
+got = []                                  # 13.12: kancanın görmediği basış Raw Input'tan aynı yola girer; gördüğü girmez
+I = r.INPUT; I.on_press, I.on_release, I.vk_keys = (lambda k: got.append(("b", k))), (lambda k: got.append(("k", k))), {0xA0: "shift"}
+I.hook_seen = 0.0; I._raw_key(0xA0, True); I._raw_key(0x41, False)
+assert got[0] == ("b", "shift") and got[1][0] == "k" and got[1][1].vk == 0x41, got
+I.hook_seen = time.monotonic(); I._raw_key(0xA0, True); assert len(got) == 2
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)
