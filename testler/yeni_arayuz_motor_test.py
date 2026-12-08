@@ -102,6 +102,25 @@ k.sahne_ac(True); time.sleep(0.3); kare=k._kare(); json.dumps(kare)
 assert set(kare["k"])>=set(ids[:1]) and all(len(h)%6==0 for h in kare["k"].values()), kare
 lb=k.led_bilgi(ids[0]); json.dumps(lb); assert len(lb["frac"])==len(lb["adlar"]); k.led_bitir(lb["id"], False)
 assert k.guc(False) is False; time.sleep(0.5)
+# --- 13.4: sahne büyür (cihazların kapladığı yerden küçülemez), kaydırıcının en küçük / en büyük ucu
+g = k.alan(1500, 900); assert (g["en"], g["boy"]) == (1500, 900) and app.s["scene_size"] == [1500.0, 900.0], g["en"]
+enson = max(b["kutu"][0] + b["kutu"][2] for b in g["kutular"])
+assert k.alan(10, 10)["en"] >= max(1000, enson) and r.SCENE[1] >= 620                     # varsayılandan da küçülmez
+k.alan(1500, 900); kutu0 = k.sahne()["kutular"][0]
+k.tasi([kutu0["id"]], 5000, 0)
+assert abs(max(b["kutu"][0] + b["kutu"][2] for b in k.sahne()["kutular"] if b["id"] == kutu0["id"]) - 1500) < 1, "kutu yeni alanın kenarına kadar taşınır"
+k.alan(1000, 620)
+v = k.yuzde100({"speed_ms": 200, "speed_min_ms": 2000, "bright": 80, "bright_min": 20, "intensity_ms": 100, "intensity_min_ms": 1000})
+assert v["yuzde100"]["speed_min_ms"] == 2000 and app.s["slider_max"]["bright_min"] == 20
+assert abs(r.speed_from_pct(100) - 5.0) < 1e-6 and abs(r.speed_from_pct(1) - 0.5) < 1e-6
+assert abs(r.bright_from_pct(0) - 0.2) < 1e-6 and abs(r.bright_from_pct(100) - 0.8) < 1e-6 and abs(r.bright_from_pct(50) - 0.5) < 1e-6
+assert abs(r.intensity_tau(100) - 0.1) < 1e-6 and abs(r.intensity_tau(1) - 1.0) < 1e-6 and 0.1 < r.intensity_tau(50) < 1.0
+assert k.yuzde100({"speed_ms": 500, "speed_min_ms": 100})["yuzde100"]["speed_min_ms"] == 500     # en küçük uç en büyüğü geçemez
+k.yuzde100(None)
+assert abs(r.speed_from_pct(1) - 1000 / 9990) < 1e-6 and r.intensity_tau(100) == 0 and abs(r.intensity_tau(1) - 1.8) < 1e-6    # varsayılan: eski davranış
+assert r.set_slider_max({"speed_ms": 400})["speed_min_ms"] == 12000                           # eski kayıt: %1 = otuzda bir
+k.yuzde100(None)
+assert not hasattr(k, "eski_arayuz")
 app._quit(); time.sleep(0.3)
 assert not hatalar, hatalar
 print("YENİ ARAYÜZ MOTOR TESTİ OK"); sys.stdout.flush()

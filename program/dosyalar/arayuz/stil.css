@@ -275,3 +275,71 @@ input[type=range]::-webkit-slider-thumb {
 #menu-liste { margin-bottom: auto; }
 #menu-reklam { margin-top: 0; }
 .logo .ad { white-space: nowrap; font-size: .92em; }
+
+/* ================= 13.4 ================= */
+/* seçenek düğmeleri satırı eşit paylaşır (kopru.js: secenekler) */
+.dizi.esit:not(.iki):not(.uc) { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+.dizi.esit > .dugme { overflow-wrap: anywhere; }
+.sahne-ust .dizi { flex-wrap: nowrap; }
+/* ---- Düğmeler: üzerine gelince kalkar, çerçevesi ve gölgesi vurgu rengine döner ---- */
+.dugme {
+  transition: filter var(--gecis), transform var(--gecis), border-color var(--gecis), box-shadow var(--gecis), background-color var(--gecis), opacity var(--gecis);
+}
+.dugme:hover {
+  transform: translateY(-1px); border-color: color-mix(in srgb, var(--vurgu) 80%, transparent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--vurgu) 30%, transparent);
+}
+.dugme.tehlike:hover { border-color: var(--tehlike); box-shadow: 0 4px 14px color-mix(in srgb, var(--tehlike) 35%, transparent); }
+.dugme.onay:hover { border-color: var(--onay); box-shadow: 0 4px 14px color-mix(in srgb, var(--onay) 35%, transparent); }
+.dugme:active { transform: translateY(0) scale(.97); box-shadow: none; }
+.mod, .acilir button, .ac-kapa { transition: background-color var(--gecis), padding-left var(--gecis); }
+.mod:hover { padding-left: 14px; }
+/* ---- Işıklar açık / kapalı: renk geçişi yumuşak, üzerine gelince parıltı süpürür ve simge döner ---- */
+#guc {
+  position: relative; overflow: hidden; isolation: isolate; background: var(--cam); border-color: var(--cam-cizgi); box-shadow: none;
+  transition: box-shadow 350ms ease, transform var(--gecis), opacity 350ms ease, border-color 350ms ease;
+}
+#guc::before {
+  content: ""; position: absolute; inset: 0; z-index: -2; opacity: 1; transition: opacity 350ms ease;
+  background: linear-gradient(135deg, var(--vurgu), color-mix(in srgb, var(--vurgu) 70%, #38bdf8));
+}
+#guc.kapali::before { opacity: 0; }
+#guc:not(.kapali) { border-color: transparent; box-shadow: 0 6px 20px color-mix(in srgb, var(--vurgu) calc(var(--parilti) * 100%), transparent); }
+#guc::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -70%; width: 50%; z-index: -1; transform: skewX(-20deg);
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .3), transparent); transition: left 550ms ease;
+}
+#guc:hover::after { left: 130%; }
+#guc:hover { transform: translateY(-2px); box-shadow: 0 8px 26px color-mix(in srgb, var(--vurgu) 60%, transparent); }
+#guc span:first-child { display: inline-block; transition: transform 450ms ease; }
+#guc:hover span:first-child { transform: rotate(180deg) scale(1.2); }
+/* ---- Menü düğmesi (☰) hep aynı yerde: daraltınca ikon altına iner ---- */
+.logo { padding: 2px 0 14px; }
+#menu-dar { margin: 0; width: 36px; height: 34px; padding: 0; text-align: center; flex: none; font-size: 1em; }
+body.dar .logo { align-items: flex-start; padding: 2px 0 12px; }
+body.dar .logo img { align-self: center; }
+/* ---- Kaydırıcı: tutamak rayın içinde kalır ---- */
+input[type=range] { height: 16px; }
+input[type=range]::-webkit-slider-thumb { width: 12px; height: 16px; }
+/* ---- Renk listesi: tik, renk ve sil karesi aynı boyda ---- */
+.renk { padding: 4px; gap: 4px; }
+.renk input[type=checkbox], .renk input[type=color], .renk .dugme {
+  width: 30px; height: 30px; margin: 0; padding: 0; flex: none; box-sizing: border-box;
+}
+.renk .dugme { display: grid; place-items: center; }
+.renkler > .dugme { height: 38px; display: inline-flex; align-items: center; }
+/* ---- Onay kutuları, gizlenenler paneli, kaydırıcı sınırları, kilit tuşları ---- */
+.kutu-buyuk { width: 26px; height: 26px; flex: none; cursor: pointer; accent-color: var(--vurgu); margin: 0; }
+.gizli-panel .ac-kapa {
+  margin: 0; width: 100%; box-sizing: border-box; padding: 8px 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  border-left: 3px solid var(--vurgu); background: color-mix(in srgb, var(--vurgu) 20%, transparent);
+}
+.gizli-panel .ac-kapa:hover { background: color-mix(in srgb, var(--vurgu) 32%, transparent); }
+.gizli-panel.acik .ac-kapa { margin-bottom: 12px; }
+.gizli-panel label.satir { cursor: pointer; }
+.gizli-panel .bos { padding: 4px 2px; }
+.sinir { display: flex; align-items: center; gap: 6px; }
+.satir.dik .bas .ad { flex: 1; }
+.kilit-tuslar { margin-top: 10px; }
+.kilit-renkler .satir { padding: 6px 10px; }
+.kilit-renkler label.onay { flex: 1; }

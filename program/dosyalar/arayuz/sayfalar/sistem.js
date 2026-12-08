@@ -142,8 +142,7 @@ sayfalar.sistem = (() => {
     const baslangic = kart("Başlangıç", oto,
       onayKutusu("Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın", v.tepside, a => py("ayar", "keep_in_tray", a)),
       onayKutusu(`Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm ${v.surum})`, v.guncelle, a => py("ayar", "auto_update", a)),
-      sira(dugme("⟳  Güncellemeleri şimdi denetle", "", () => { guncelYazi.textContent = "Denetleniyor…"; py("guncelleme_denetle"); }), guncelYazi),
-      sira(dugme("Eski arayüze dön", "", async () => { if (await onayla("Program eski (Tkinter) arayüzle yeniden açılsın mı? Sistem > Başlangıç > 'Yeni arayüzü dene' ile geri gelebilirsin.")) py("eski_arayuz"); })));
+      sira(dugme("⟳  Güncellemeleri şimdi denetle", "", () => { guncelYazi.textContent = "Denetleniyor…"; py("guncelleme_denetle"); }), guncelYazi));
     if (!v.tepsi_var) baslangic.append(el("p", "kotu", "Sistem tepsisi için pystray ve pillow paketleri gerekli."));
     for (const o of baslangic.querySelectorAll(".onay")) o.style.marginBottom = "6px";
 

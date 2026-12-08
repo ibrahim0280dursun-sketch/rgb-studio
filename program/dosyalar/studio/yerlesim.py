@@ -16,7 +16,19 @@ FPS_CHOICES = (30, 60, 144, 165, 244)  # Sistem > Kare hızı
 FLOWS = ("Ayrı ayrı", "Birleşik")                                  # alfabetik
 DIRECTIONS = ("Aşağıdan yukarı", "Yukarıdan aşağı", "Sağdan sola", "Soldan sağa", "Merkezden dışa",
               "Dıştan merkeze")                                    # İbrahim'in istediği sabit sıra (alfabetik değil)
-SCENE_W, SCENE_H = 1000.0, 620.0
+SCENE_W, SCENE_H = 1000.0, 620.0          # varsayılan (ve en küçük) sahne
+SCENE = [SCENE_W, SCENE_H]                # şu anki sahne: kullanıcı çerçeveyi sürükleyip büyütebilir (ayar scene_size)
+SCENE_LIMIT = (8000.0, 5000.0)
+
+
+def set_scene_size(w, h):
+    """Sahne boyutunu sınırlar içinde SCENE'e yazar (yerinde: bütün modüller aynı listeyi görür)."""
+    try:
+        SCENE[0] = max(SCENE_W, min(SCENE_LIMIT[0], float(w)))
+        SCENE[1] = max(SCENE_H, min(SCENE_LIMIT[1], float(h)))
+    except (TypeError, ValueError):
+        SCENE[:] = [SCENE_W, SCENE_H]
+    return list(SCENE)
 VIRTUAL = 120               # birleşik akışta tüm cihazlar bu uzunlukta tek bir şerit gibi hesaplanır
 
 

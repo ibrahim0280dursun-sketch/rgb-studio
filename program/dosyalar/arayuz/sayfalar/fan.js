@@ -2,7 +2,7 @@
 "use strict";
 
 sayfalar.fan = (() => {
-  let zaman = null, imza = "", son = null, gizliAcik = false;
+  let zaman = null, imza = "", son = null;
   let rpm = {}, grafik = [];           // ad -> RPM yazısının öğesi; her kareyle yeniden çizilen eğriler
 
   const ayar = async (ad, veri) => ciz(await py("fan_ayar", ad, veri));
@@ -108,7 +108,7 @@ sayfalar.fan = (() => {
     }
     document.getElementById("fn-guvenlik").textContent = `Güvenlik: ${v.panik}°C'de ilgili fanlar %100 olur; kasa fanı %20, CPU ve ekran kartı fanı %30, pompa %50 altına inmez. Program kapanınca fanlar BIOS'a geri döner.`;
     // yapı (fanlar, adlar, modlar) değişmediyse yalnızca RPM yazıları ve grafikler yenilenir: kaydırıcı / giriş kopmaz
-    const yeni = JSON.stringify([v.hata, v.fanlar.map(f => [f.ad, f.baslik, f.kontrol, { ...f.cfg, pct: 0 }]), v.gizli.map(f => [f.ad, f.baslik]), v.kaynaklar.map(k => k.ad), gizliAcik]);
+    const yeni = JSON.stringify([v.hata, v.fanlar.map(f => [f.ad, f.baslik, f.kontrol, { ...f.cfg, pct: 0 }]), v.gizli.map(f => [f.ad, f.baslik]), v.kaynaklar.map(k => k.ad)]);
     if (yeni === imza) {
       for (const f of [...v.fanlar, ...v.gizli]) if (rpm[f.ad]) rpm[f.ad].textContent = f.rpm;
     } else {
@@ -123,15 +123,9 @@ sayfalar.fan = (() => {
       } else if (v.hata) h.append(el("p", "kotu metin", v.hata));
       liste.replaceChildren(...v.fanlar.map(f => satir(f, v)));
       if (!v.fanlar.length && !v.bos) liste.append(el("div", "bos", "Bütün fanlar gizli. Aşağıdaki panelden geri gösterebilirsin."));
-      const g = document.getElementById("fn-gizli");
-      g.hidden = !gizliAcik;
-      g.replaceChildren(...v.gizli.map(f => {
-        const s = el("div", "satir"), r = el("span", "bilgi", f.rpm);
-        rpm[f.ad] = r;
-        s.append(el("span", "ad soluk", f.baslik), r, dugme("👁  Göster", "kucuk", async () => ciz(await py("fan_gizle", f.ad, false))));
-        return s;
-      }));
-      document.getElementById("fn-gizli-dugme").textContent = `${gizliAcik ? "▾" : "▸"}  GİZLİ FANLAR (${v.gizli.length})`;
+      gizliPanel(document.getElementById("fn-gizli"), "fan", "Gizlenen fanlar",
+        v.gizli.map(f => ({ id: f.ad, ad: f.baslik, sag: (rpm[f.ad] = el("span", "bilgi", f.rpm)) })),
+        async idler => { let r; for (const id of idler) r = await py("fan_gizle", id, false); ciz(r); }, "Gizlenen fan yok.");
     }
     const derece = Object.fromEntries(v.kaynaklar.map(k => [k.ad, k.derece]));
     for (const g of grafik) egriCiz(g.tuval, g.cfg, derece[g.cfg.source]);
@@ -144,7 +138,6 @@ sayfalar.fan = (() => {
   return {
     async ac() {
       imza = "";
-      document.getElementById("fn-gizli-dugme").addEventListener("click", () => { gizliAcik = !gizliAcik; if (son) ciz(son); });
       await yenile();
       zaman = setInterval(yenile, 1000);
     },

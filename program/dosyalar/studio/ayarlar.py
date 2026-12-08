@@ -47,7 +47,9 @@ DEFAULTS = {
     "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
-    "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0},   # kaydırıcıların %100 değeri
+    # kaydırıcıların %100 (en büyük) ve en küçük değeri; kaydırıcı ikisinin arasını yüzdeler
+    "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0, "speed_min_ms": 9990, "bright_min": 0,
+                   "intensity_min_ms": 1800},
     "color_switch": "list",   # Renk değiştir: "list" atadığım renkler sırayla, "random" rastgele
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
@@ -79,6 +81,7 @@ DEFAULTS = {
     "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
+    "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; yeni arayüzde çerçeve sürüklenir
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }

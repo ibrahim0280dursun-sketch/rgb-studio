@@ -44,12 +44,15 @@ sayfalar.isiklar = (() => {
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { sekme = k; arac = k === "yer" ? "tasi" : "sec"; ciz(); });
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
-    araclar.append(dugme("⤢  Sığdır", "kucuk", () => { gor = { z: 1, x: 0, y: 0 }; }));
+    araclar.classList.remove("esit");
+    araclar.append(dugme("⤢  Sığdır", "kucuk", () => { gor = { z: 1, x: 0, y: 0 }; }),
+      Object.assign(dugme("－", "kucuk", () => yakin(1 / 1.25)), { title: "Uzaklaş" }),
+      Object.assign(dugme("＋", "kucuk", () => yakin(1.25)), { title: "Yakınlaş" }));
     document.getElementById("is-arac").replaceChildren(araclar);
     const n = v.secili.length;
     document.getElementById("is-secim").textContent = arac === "sec"
       ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da alan çiz  ·  Ctrl+A: hepsi  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır")
-      : "Cihazları gerçek yerlerine sürükle  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ noktası da sürüklenir" : "");
+      : "Cihazları sürükle  ·  çerçevenin sağ / alt kenarını sürükle: alanı büyüt  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
     ipucuYaz();
     govde.replaceChildren(...{ mod: modlar, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
     govde.scrollTop = ust;
@@ -105,7 +108,7 @@ sayfalar.isiklar = (() => {
       baslik("Hız, parlaklık ve yoğunluk"),
       kay("hiz", "speed", "Hız", 1), kay("parlaklik", "bright", "Parlaklık", 0), kay("yogunluk", "intensity", "Yoğunluk", 1),
       bilgiYazi,
-      dugme("⚙  %100 değerleri", "kucuk", yuzde100Penceresi),
+      dugme("⚙  Kaydırıcı sınırları", "kucuk ust-bosluk", yuzde100Penceresi),
     ];
   }
 
@@ -144,30 +147,37 @@ sayfalar.isiklar = (() => {
   }
 
   async function yuzde100Penceresi() {
-    const SATIR = [["speed_ms", "Hız", "ms", "%100 hızda efektin bir turu kaç milisaniye sürsün. Küçük sayı = daha hızlı. %1 hız bunun 30 katı yavaştır."],
-      ["bright", "Parlaklık", "%", "%100 parlaklık LED'lerin gerçek gücünün yüzde kaçı olsun. Işıklar çok parlaksa düşür."],
-      ["intensity_ms", "Yoğunluk", "ms", "%100 yoğunlukta LED'in sönme süresi (milisaniye). 0 = anında geçiş; büyüdükçe en yüksek yoğunlukta da kısa bir iz kalır."]];
-    const p = pencereAc("Kaydırıcıların %100 değeri", true), giris = {};
-    p.govde.append(not("Kaydırıcı %100'deyken arka planda kullanılan değer:"));
-    for (const [k, ad, birim, yazi] of SATIR) {
-      const s = el("div", "satir dik"), bas = el("div", "bas"), g = el("input"), [enAz, enCok] = v.yuzde100_sinir[k];
+    // [en küçük anahtar, en büyük anahtar, ad, birim, açıklama]
+    const SATIR = [["speed_min_ms", "speed_ms", "Hız", "ms", "Efektin bir turu kaç milisaniye sürsün. Küçük sayı = daha hızlı; bu yüzden %1'deki sayı %100'dekinden büyük olur."],
+      ["bright_min", "bright", "Parlaklık", "%", "LED'lerin gerçek gücünün yüzde kaçı. Işıklar çok parlaksa %100'deki değeri düşür; kaydırıcı en alttayken de hafif yansın istersen %0'daki değeri yükselt."],
+      ["intensity_min_ms", "intensity_ms", "Yoğunluk", "ms", "LED'in sönme süresi (iz). 0 = anında geçiş; %1'deki sayı en uzun iz, %100'deki en kısa izdir."]];
+    const p = pencereAc("Kaydırıcı sınırları", true), giris = {};
+    p.govde.append(not("Her kaydırıcının en küçük ve en büyük ucunda kullanılacak değeri gir; kaydırıcı ikisinin arasını yüzde olarak verir."));
+    const kutu = (k, etiket) => {
+      const d = el("label", "sinir"), g = el("input"), [enAz, enCok] = v.yuzde100_sinir[k];
       g.type = "number"; g.min = enAz; g.max = enCok; g.value = v.yuzde100[k];
+      g.title = `${enAz} - ${enCok}  (varsayılan ${v.yuzde100_varsayilan[k]})`;
       giris[k] = g;
-      bas.append(el("b", null, ad), g, el("span", "alt-yazi", `${birim}   (varsayılan ${v.yuzde100_varsayilan[k]}, ${enAz}-${enCok})`));
-      s.append(bas, el("div", "alt-yazi", yazi));
+      d.append(el("span", "alt-yazi", etiket), g);
+      return d;
+    };
+    for (const [kAz, kCok, ad, birim, yazi] of SATIR) {
+      const s = el("div", "satir dik"), bas = el("div", "bas");
+      bas.append(el("b", "ad", ad), kutu(kAz, kAz === "bright_min" ? "%0'da" : "%1'de"), kutu(kCok, "%100'de"), el("span", "alt-yazi", birim));
+      s.append(bas, el("div", "alt-yazi", `${yazi}  Varsayılan: ${v.yuzde100_varsayilan[kAz]} → ${v.yuzde100_varsayilan[kCok]} ${birim}.`));
       p.govde.append(s);
     }
     p.alt.append(dugme("⟲  Varsayılan", "sol", () => p.kapat("varsayilan")), dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", () => p.kapat("kaydet")));
     const r = await p.bitti;
     if (r === "varsayilan") uygula("yuzde100", null);
-    else if (r) uygula("yuzde100", Object.fromEntries(Object.entries(giris).map(([k, g]) => [k, parseFloat(g.value) || v.yuzde100[k]])));
+    else if (r) uygula("yuzde100", Object.fromEntries(Object.entries(giris).map(([k, g]) => [k, isNaN(parseFloat(g.value)) ? v.yuzde100[k] : parseFloat(g.value)])));
   }
 
   // ---- Yerleşim ----
   function yerlesim() {
     const n = v.yon_secili;
     const yonBaslik = n ? `Başlangıç ve yön  —  seçili ${n} cihaz` + (v.yon ? "" : "  (farklı yönler)") : "Başlangıç ve yön  —  bütün cihazlar";
-    const cikti = [baslik("Efekt akışı"), secenekler(v.akislar, v.akis, f => uygula("akis", f)), baslik(yonBaslik)];
+    const cikti = [baslik("Efekt akışı"), ikili(secenekler(v.akislar, v.akis, f => uygula("akis", f))), baslik(yonBaslik)];
     if (n && v.akis === "Birleşik") cikti.push(not("Birleşik akışta bütün cihazlar tek şerittir; cihaz yönleri 'Ayrı ayrı'da geçerli."));
     const yonler = secenekler(v.yonler, v.yon, d => uygula("yon", d), "kucuk");
     yonler.classList.add("iki");
@@ -308,13 +318,15 @@ sayfalar.isiklar = (() => {
       cikti.push(s);
     });
     cikti.push(dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)));
-    const tuslar = el("div", "dizi"), renkler = el("div", "dizi ust-bosluk");
+    const tuslar = el("div", "dizi uc kilit-tuslar"), renkler = el("div", "kilit-renkler");
     for (const [a, ad] of [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]]) tuslar.append(onayKutusu(ad, k[a], x => uygula("kilit", a, x)));
-    renkler.append(el("span", null, "Renk"), renkGirisi(k.renk, x => uygula("kilit_renk", x, false)),
-      onayKutusu("Açılıp kapanınca yanıp sönsün", k.yanip, x => uygula("kilit", "yanip", x)), renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true)));
+    const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };
+    renkler.append(satir(el("span", "ad", "Açıkken yanacağı renk"), renkGirisi(k.renk, x => uygula("kilit_renk", x, false))),
+      satir(Object.assign(onayKutusu("Açılıp kapanınca yanıp sönsün", k.yanip, x => uygula("kilit", "yanip", x)), { className: "onay ad" }),
+        renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true))));
     cikti.push(baslik("Kilit tuşları (klavye)"), not("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
       el("p", "aciklama metin", k.bilgi),
-      dugme("Klavyede göster", "kucuk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
+      dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
     return cikti;
   }
 
@@ -389,6 +401,15 @@ sayfalar.isiklar = (() => {
     gor.x += e.clientX - k.left - (o.ox + wx * o.s);
     gor.y += e.clientY - k.top - (o.oy + wy * o.s);
   }
+  function yakin(k) {                   // ＋ / － düğmeleri: sahnenin ortası yerinde kalır
+    const z = Math.max(.4, Math.min(6, gor.z * k)), r = z / gor.z;
+    gor = { z, x: gor.x * r, y: gor.y * r };
+  }
+  function kenar(x, y) {                // çerçevenin sürüklenebilen sağ / alt kenarı: {x, y} ya da null
+    const t = 7 / olcu().s;
+    const kx = Math.abs(x - geo.en) < t && y > -t && y < geo.boy + t, ky = Math.abs(y - geo.boy) < t && x > -t && x < geo.en + t;
+    return kx || ky ? { x: kx, y: ky } : null;
+  }
   function altindaki(x, y) {
     const l = gorunenler();
     for (let i = l.length - 1; i >= 0; i--) { const [bx, by, bw, bh] = l[i].kutu; if (x >= bx && x <= bx + bw && y >= by && y <= by + bh) return l[i]; }
@@ -400,6 +421,12 @@ sayfalar.isiklar = (() => {
     if (e.button === 1) { e.preventDefault(); surukle = { tur: "kay", sx: e.clientX, sy: e.clientY, gx: gor.x, gy: gor.y }; return; }
     if (e.button !== 0) return;
     const [x, y] = dunya(e), bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
+    const kn = !k && kenar(x, y);
+    if (kn) {                           // alan, cihazların ve MERKEZ'in kapladığı yerden küçülemez
+      const l = geo.kutular.map(b => b.kutu);
+      surukle = { tur: "alan", kn, enAz: Math.max(1000, geo.merkez[0], ...l.map(b => b[0] + b[2])), boyAz: Math.max(620, geo.merkez[1], ...l.map(b => b[1] + b[3])) };
+      return;
+    }
     if (bas && bas.yer === "disli") { ledPenceresi(k.id); return; }
     if (bas && bas.yer === "kutu") { degistir(k); return; }
     if (arac === "tasi" && v.akis === "Birleşik" && Math.hypot(x - geo.merkez[0], y - geo.merkez[1]) < 16) { surukle = { tur: "merkez" }; return; }
@@ -415,12 +442,19 @@ sayfalar.isiklar = (() => {
   }
   function fareOyna(e) {
     fare = geo && e.target === tuval ? dunya(e) : null;
+    if (fare && !surukle) {
+      const kn = kenar(fare[0], fare[1]);
+      tuval.style.cursor = !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
+    }
     if (!surukle || !geo) return;
     if (surukle.tur === "kay") { gor.x = surukle.gx + e.clientX - surukle.sx; gor.y = surukle.gy + e.clientY - surukle.sy; return; }
     const [x, y] = dunya(e);
-    if (surukle.tur === "merkez") geo.merkez = [Math.max(0, Math.min(geo.en, x)), Math.max(0, Math.min(geo.boy, y))];
+    if (surukle.tur === "alan") {
+      if (surukle.kn.x) geo.en = Math.max(surukle.enAz, Math.min(8000, Math.round(x / 10) * 10));
+      if (surukle.kn.y) geo.boy = Math.max(surukle.boyAz, Math.min(5000, Math.round(y / 10) * 10));
+    } else if (surukle.tur === "merkez") geo.merkez = [Math.max(0, Math.min(geo.en, x)), Math.max(0, Math.min(geo.boy, y))];
     else if (surukle.tur === "bant") { surukle.x1 = x; surukle.y1 = y; }
-    else {                              // hep birlikte taşınır; alan dışına taşan olmasın
+    else if (surukle.tur === "kutu") {                              // hep birlikte taşınır; alan dışına taşan olmasın
       const l = geo.kutular.filter(k => surukle.idler.includes(k.id)).map(k => k.kutu);
       surukle.dx = Math.max(Math.max(...l.map(b => -b[0])), Math.min(Math.min(...l.map(b => geo.en - b[2] - b[0])), x - surukle.x0));
       surukle.dy = Math.max(Math.max(...l.map(b => -b[1])), Math.min(Math.min(...l.map(b => geo.boy - b[3] - b[1])), y - surukle.y0));
@@ -430,7 +464,8 @@ sayfalar.isiklar = (() => {
     const s = surukle;
     surukle = null;
     if (!s || !geo) return;
-    if (s.tur === "merkez") py("merkez", geo.merkez[0], geo.merkez[1]);
+    if (s.tur === "alan") py("alan", geo.en, geo.boy).then(g => { geo = g; });
+    else if (s.tur === "merkez") py("merkez", geo.merkez[0], geo.merkez[1]);
     else if (s.tur === "bant") {
       const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
       if (x1 - x0 < 4 && y1 - y0 < 4) { if (!s.ekle && v.secili.length) sec([]); return; }      // boşluğa tıklama: seçimi kaldır
@@ -495,7 +530,14 @@ sayfalar.isiklar = (() => {
     for (let x = gx0; x <= gx1; x += 50) { c.moveTo(x, gy0); c.lineTo(x, gy1); }
     for (let y = gy0; y <= gy1; y += 50) { c.moveTo(gx0, y); c.lineTo(gx1, y); }
     c.stroke();
-    c.strokeStyle = "rgba(255,255,255,.16)"; c.strokeRect(0, 0, geo.en, geo.boy);       // cihazların taşınabildiği alan
+    // cihazların taşınabildiği alan: sağ / alt kenarından (tutamaklar) sürüklenip büyütülür
+    const alan = surukle && surukle.tur === "alan";
+    c.strokeStyle = alan ? renk.vurgu : "rgba(255,255,255,.22)"; c.lineWidth = (alan ? 2 : 1) / o.s; c.strokeRect(0, 0, geo.en, geo.boy);
+    c.fillStyle = renk.vurgu;
+    const tk = 5 / o.s, tu = 22 / o.s;
+    c.fillRect(geo.en - tk / 2, geo.boy / 2 - tu, tk, 2 * tu); c.fillRect(geo.en / 2 - tu, geo.boy - tk / 2, 2 * tu, tk);
+    c.fillRect(geo.en - 1.5 * tk, geo.boy - 1.5 * tk, 3 * tk, 3 * tk);
+    if (alan) { c.font = `600 ${12 / o.s}px Segoe UI`; c.textBaseline = "top"; c.fillStyle = renk.yazi; c.fillText(`${Math.round(geo.en)} × ${Math.round(geo.boy)}`, geo.en + 8 / o.s, geo.boy + 8 / o.s); }
     const t = Math.max(0, Math.min(1, (performance.now() - tSon) / aralik));
     const kayan = surukle && surukle.tur === "kutu" ? surukle : bekleyen;
     const kutular = gorunenler(), yer = {};

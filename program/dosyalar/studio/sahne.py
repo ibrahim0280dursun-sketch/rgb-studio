@@ -35,19 +35,30 @@ SLIDER_INFO = {
 #   speed_ms:     %100 hızda efektin bir turu (temel 1 sn'lik döngü) kaç ms sürer   (varsayılan 333 ms = 3 kat hız)
 #   bright:       %100 parlaklık LED'lerin gerçek gücünün yüzde kaçı                 (varsayılan %100)
 #   intensity_ms: %100 yoğunlukta LED'in sönme süresi (ms; 0 = anında)              (varsayılan 0)
-SLIDER_MAX_DEFAULT = {"speed_ms": 333, "bright": 100, "intensity_ms": 0}
+# Kaydırıcının en küçük ucu (13.4): speed_min_ms (%1 hızda bir tur), bright_min (%0 parlaklık), intensity_min_ms (%1 yoğunlukta sönme)
+SLIDER_MAX_DEFAULT = {"speed_ms": 333, "bright": 100, "intensity_ms": 0,
+                      "speed_min_ms": 9990, "bright_min": 0, "intensity_min_ms": 1800}
 SLIDER_MAX = dict(SLIDER_MAX_DEFAULT)
-SLIDER_MAX_LIMITS = {"speed_ms": (50, 5000), "bright": (5, 100), "intensity_ms": (0, 2000)}
+SLIDER_MAX_LIMITS = {"speed_ms": (50, 5000), "bright": (5, 100), "intensity_ms": (0, 2000),
+                     "speed_min_ms": (50, 60000), "bright_min": (0, 100), "intensity_min_ms": (0, 10000)}
 
 
 def set_slider_max(d):
     """Ayarlardaki değerleri sınırlar içinde SLIDER_MAX'a yazar (yerinde: bütün modüller aynı sözlüğü görür)."""
+    d = dict(d or {})
     for k, (lo, hi) in SLIDER_MAX_LIMITS.items():
+        dflt = SLIDER_MAX_DEFAULT[k]
+        if k == "speed_min_ms" and k not in d:          # eski ayar: %1 hız, %100'ün otuzda biriydi
+            dflt = SLIDER_MAX["speed_ms"] * 30
         try:
-            v = float((d or {}).get(k, SLIDER_MAX_DEFAULT[k]))
+            v = float(d.get(k, dflt))
         except (TypeError, ValueError):
-            v = SLIDER_MAX_DEFAULT[k]
+            v = dflt
         SLIDER_MAX[k] = int(round(max(lo, min(hi, v))))
+    # en küçük uç en büyüğü geçemez (hız ve yoğunlukta büyük sayı = daha yavaş / daha uzun iz)
+    SLIDER_MAX["speed_min_ms"] = max(SLIDER_MAX["speed_min_ms"], SLIDER_MAX["speed_ms"])
+    SLIDER_MAX["bright_min"] = min(SLIDER_MAX["bright_min"], SLIDER_MAX["bright"])
+    SLIDER_MAX["intensity_min_ms"] = max(SLIDER_MAX["intensity_min_ms"], SLIDER_MAX["intensity_ms"])
     return dict(SLIDER_MAX)
 
 
@@ -56,13 +67,17 @@ def intensity_tau(pct):
     (eski doğrusal hesapta %80'in üstü neredeyse aynı görünüyordu). %100 = SLIDER_MAX['intensity_ms']
     (varsayılan 0 = anında), %1 ≈ 1.8 sn iz."""
     pct = max(1.0, min(100.0, float(pct)))
-    base = 0.0 if pct >= 99.5 else 0.012 * 150 ** ((100 - pct) / 99)
-    return base + SLIDER_MAX["intensity_ms"] / 1000
+    hi, lo = SLIDER_MAX["intensity_ms"] / 1000, SLIDER_MAX["intensity_min_ms"] / 1000     # %100 ve %1'deki süre
+    if pct >= 99.5 or lo <= hi:
+        return hi
+    a = max(0.012, hi)
+    return max(hi, a * (max(lo, a) / a) ** ((100 - pct) / 99))
 
 
 def _speed_range():
     smax = 1000.0 / max(1, SLIDER_MAX["speed_ms"])
-    return smax / 30, smax                # %1 = %100'ün otuzda biri (varsayılanda 0.1 - 3.0 kat)
+    smin = 1000.0 / max(1, SLIDER_MAX["speed_min_ms"])       # varsayılanda %100'ün otuzda biri (0.1 - 3.0 kat)
+    return min(smin, smax * 0.999), smax
 
 
 def speed_from_pct(pct):
@@ -77,7 +92,8 @@ def pct_from_speed(speed):
 
 def bright_from_pct(pct):
     """Parlaklık kaydırıcısı (%) -> gerçek parlaklık (0-1): %100 = SLIDER_MAX['bright']."""
-    return max(0.0, min(100.0, float(pct))) / 100 * SLIDER_MAX["bright"] / 100
+    lo, hi = SLIDER_MAX["bright_min"], SLIDER_MAX["bright"]
+    return (lo + (hi - lo) * max(0.0, min(100.0, float(pct))) / 100) / 100
 
 
 def fit_dots(pos, box, gap=1.5):
