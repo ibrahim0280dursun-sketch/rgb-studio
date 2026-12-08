@@ -162,6 +162,19 @@ class Kopru:
         KEYS.detect_start()
         return {}
 
+    def tus_kayit(self):
+        """Son tuş olaylarını (KEYS.trace: basış, kaynak, gönderilen tuş) loglar/tus_atama_*.txt'ye yazar; dosya yolu."""
+        from .ham_girdi import RAW
+        from .kayit import LOG_DIR
+        os.makedirs(LOG_DIR, exist_ok=True)
+        path = os.path.join(LOG_DIR, time.strftime("tus_atama_%Y-%m-%d_%H-%M-%S.txt"))
+        lines = [f"açık: {KEYS.on}  profil: {KEYS.active_name}  kanca: {INPUT.started} {INPUT.error or ''}  Raw Input: {RAW.started} {RAW.error or ''}",
+                 f"genel: {json.dumps(KEYS.active, ensure_ascii=False)}", f"cihaza özel: {json.dumps(KEYS.active_dev, ensure_ascii=False)}", "Olaylar:"]
+        lines += [f"  {time.strftime('%H:%M:%S', time.localtime(t))}.{int(t % 1 * 1000):03d} {text}" for t, text in list(KEYS.trace)]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        return path
+
     def tus_tani_durum(self):
         """Tanılamada görülen son tuş: {"k": kimlik, "cihaz": cihaz kimliği ya da ""}; henüz yoksa {}."""
         return {"k": KEYS.seen[0], "cihaz": KEYS.seen[1] or ""} if KEYS.seen else {}

@@ -72,6 +72,39 @@ sayfalar.tuslar = (() => {
   }
   const ek = k => v.ekler.find(x => x.k === k);
   const turu = (k, yoksa) => /^(mouse|wheel)/.test(k) ? "fare" : k.startsWith("hid:") ? (ek(k) || {}).kind || yoksa : "klavye";
+  // Sekmede görünen eklenmiş tuşlar: cihaz seçiliyse yalnızca onunkiler (cihazı bilinmeyen eski kayıtlar hepsinde).
+  const ekleri = tur => v.ekler.filter(x => x.kind === tur && (!cihaz[tur] || !x.dev || x.dev === cihaz[tur]));
+  // Türünde tek cihaz kalmışsa (ör. tek fare) ona özel atamalar genel atamalara katılır: cihaz menüsü yokken de görünsünler.
+  function birlestir() {
+    let degisti = false;
+    for (const t of ["klavye", "fare"]) {
+      if (v.cihazlar[t].length !== 1) continue;
+      const id = v.cihazlar[t][0].k;
+      for (const p of v.profiller) if (p.dev && p.dev[id]) { Object.assign(p.map, p.dev[id]); delete p.dev[id]; degisti = true; }
+    }
+    return degisti;
+  }
+  // Eklenmiş tuşların çizimdeki kareleri: tıklayınca atama açılır, sürükleyince yeri değişir (yer tuşla birlikte kaydedilir).
+  function ekKareleri(kap, ekler, m, tikla, yer) {
+    kap.classList.add("ek-zemin");
+    ekler.forEach((x, i) => {
+      const b = el("button", "ek-kare", x.name), e = m[x.k];
+      let bas = null, tasindi = false;
+      if (e) b.classList.add(e.t === "off" ? "kapali" : "atanmis");
+      b.title = x.name + (e ? "   " + eylemYazi(e) : "") + "   (taşımak için sürükle)";
+      if (x.x == null || x.y == null) [x.x, x.y] = yer(i);
+      const koy = () => { b.style.left = x.x * 100 + "%"; b.style.top = x.y * 100 + "%"; };
+      koy();
+      b.addEventListener("pointerdown", ev => { b.setPointerCapture(ev.pointerId); bas = [ev.clientX, ev.clientY]; tasindi = false; });
+      b.addEventListener("pointermove", ev => {
+        if (!bas || (!tasindi && Math.abs(ev.clientX - bas[0]) + Math.abs(ev.clientY - bas[1]) < 5)) return;
+        const r = kap.getBoundingClientRect(), oran = (a, n) => Math.max(0, Math.min(1, a / n));
+        tasindi = true; x.x = oran(ev.clientX - r.left, r.width); x.y = oran(ev.clientY - r.top, r.height); koy();
+      });
+      b.addEventListener("pointerup", () => { if (!bas) return; bas = null; if (tasindi) kaydet(); else tikla(x.k); });
+      kap.append(b);
+    });
+  }
   const biliniyor = k => !!(TUS[k] || FARE.some(f => f[0] === k) || ek(k));
 
   const duzenYazi = k => (v.etiketler[k] || "").toLocaleUpperCase("tr");      // klavye düzenindeki yazı (ğ -> Ğ, i -> İ)
@@ -94,7 +127,7 @@ sayfalar.tuslar = (() => {
   }
 
   // Klavye çizimi. harita: {kimlik: eylem} (atanmış tuşlar vurgulu); secili: seçili tuş.
-  function klavye(tikla, harita, secili) {
+  function klavye(tikla, harita, secili, ekler) {
     const kap = el("div", "klavye-kap"), kok = el("div", "klavye");
     for (const blok of [ANA, NAV, NUM]) {
       const b = el("div");
@@ -117,6 +150,7 @@ sayfalar.tuslar = (() => {
       }
       kok.append(b);
     }
+    if (ekler) ekKareleri(kok, ekler, harita, tikla, i => [.835 + (i % 4) * .046, .075 + Math.floor(i / 4) % 6 * .167]);     // önce numara takımının boş üst sırası
     kap.append(kok);
     return kap;
   }
@@ -129,7 +163,7 @@ sayfalar.tuslar = (() => {
     return d;
   }
 
-  function fareResmi(harita, tikla) {
+  function fareResmi(harita, tikla, ekler) {
     const d = el("div", "fare-resim");
     d.innerHTML = `<svg viewBox="0 0 200 300"><rect class="govde" x="30" y="10" width="140" height="280" rx="70"/>
       <path class="sol" d="M92 10C55 12 30 40 30 80V130H92Z"/><path data-k="mouse:right" d="M108 10C145 12 170 40 170 80V130H108Z"/>
@@ -140,6 +174,7 @@ sayfalar.tuslar = (() => {
       if (e) p.classList.add(e.t === "off" ? "kapali" : "atanmis");
       p.addEventListener("click", () => tikla(p.dataset.k));
     }
+    ekKareleri(d, ekler, harita, tikla, i => [.56, Math.min(.95, .55 + i * .12)]);
     return d;
   }
 
@@ -197,22 +232,27 @@ sayfalar.tuslar = (() => {
       if (sil) s.append(Object.assign(dugme("✕", "kucuk tehlike", sil), { title: "Listeden çıkar" }));
       return s;
     };
-    const ekler = v.ekler.filter(x => x.kind === sekme).map(x => satir(x.k, x.name, async () => {
+    const ekTuslar = ekleri(sekme), ekler = ekTuslar.map(x => satir(x.k, x.name, async () => {
       if (!await onayla(`"${x.name}" listeden çıkarılsın mı? Ataması da silinir.`, "Çıkar", true)) return;
       v.ekler = v.ekler.filter(y => y !== x);
       for (const pr of v.profiller) for (const h of [pr.map, ...Object.values(pr.dev || {})]) delete h[x.k];
       kaydet();
     }));
-    const tani = () => { const d = el("div", "dizi ust-bosluk"); d.append(dugme("🔍  Tuş tanıla", "", taniPenceresi)); return d; };
+    const tani = () => {
+      const d = el("div", "dizi ust-bosluk");
+      d.append(dugme("🔍  Tuş tanıla", "", taniPenceresi), Object.assign(dugme("📋  Olay kaydı", "kucuk", async () => bilgi("Son basışlar ve programın onlarla ne yaptığı şuraya yazıldı:\n\n" + await py("tus_kayit"))),
+        { title: "Bir atama çalışmıyorsa: düğmeye birkaç kez bas, sonra buna tıkla" }));
+      return d;
+    };
     const ozel = cihaz[sekme] ? `  Yalnızca "${cihazAdi(cihaz[sekme]) || cihaz[sekme]}" için atamalar: "${HEPSI_AD[sekme]}" atamalarının önüne geçer.` : "";
     if (sekme === "klavye") {
-      ic.push(el("p", "aciklama", "Değiştirmek istediğin tuşa tıkla. Vurgulu tuşlar atanmış, soluk kırmızılar kapatılmış tuşlardır. Çizimde olmayan bir tuş için \"Tuş tanıla\"ya basıp o tuşa bas: listeye eklenir." + ozel),
-        klavye(ata, m), tani(), ...ekler);
+      ic.push(el("p", "aciklama", "Değiştirmek istediğin tuşa tıkla. Vurgulu tuşlar atanmış, soluk kırmızılar kapatılmış tuşlardır. Çizimde olmayan bir tuş için \"Tuş tanıla\"ya basıp o tuşa bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel),
+        klavye(ata, m, null, ekTuslar), tani(), ...ekler);
     } else if (sekme === "fare") {
       const duzen = el("div", "fare-duzen"), liste = el("div");
       liste.append(...FARE.map(([k, ad]) => satir(k, ad)), ...ekler, tani(),
-        el("p", "aciklama", "Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir." + ozel));
-      duzen.append(fareResmi(m, ata), liste);
+        el("p", "aciklama", "Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel));
+      duzen.append(fareResmi(m, ata, ekTuslar), liste);
       ic.push(duzen);
     } else {
       ic.push(el("p", "aciklama", "Makro: sırayla basılan tuşlar ve aralarındaki beklemeler. Oluşturduktan sonra Klavye ya da Fare sekmesinden bir tuşa ata."));
@@ -294,7 +334,7 @@ sayfalar.tuslar = (() => {
     if (!biliniyor(s.k)) {
       const ad = await sor("Bu tuşa bir ad ver (ör. DPI düğmesi)");
       if (!ad) return;
-      v.ekler.push({ k: s.k, name: ad, kind: t });
+      v.ekler.push({ k: s.k, name: ad, kind: t, dev: s.cihaz });
     }
     sekme = t;
     cihaz[t] = sonuc === "cihaz" ? s.cihaz : "";
@@ -373,7 +413,7 @@ sayfalar.tuslar = (() => {
   }
 
   return {
-    async ac() { v = await py("tuslar", HARFLER); ciz(); },
+    async ac() { v = await py("tuslar", HARFLER); if (birlestir()) await kaydet(); else ciz(); },
     kapat() { if (kayitta) { kayitta = false; py("makro_kayit", false); } py("tus_tani", false); },
   };
 })();

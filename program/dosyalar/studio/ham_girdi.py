@@ -50,6 +50,37 @@ def path_id(path):
     return f"{m[1][-4:]:0>4}:{m[2][-4:]:0>4}".upper() if m else "0000:0000"
 
 
+_kinds = {}                   # cihaz kimliği -> {"klavye", "fare"} (USB arayüzlerinin açılış protokolü)
+
+
+def boot_kinds(did):
+    """Cihazın gerçekte ne olduğu: USB arayüzlerinden biri klavye (Prot_01) / fare (Prot_02) açılış protokolünü
+    bildiriyorsa o. Fareler klavye, klavyeler fare koleksiyonu da sunduğu için koleksiyon türü bunu söylemez.
+    Boş küme: bilinmiyor (Bluetooth, dahili); o zaman cihaz koleksiyonu olan her listede görünür."""
+    if did not in _kinds:
+        kinds = set()
+        try:
+            import winreg
+            pre = "VID_{}&PID_{}".format(*did.split(":"))
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Enum\USB") as usb:
+                for i in range(winreg.QueryInfoKey(usb)[0]):
+                    name = winreg.EnumKey(usb, i)
+                    if not name.upper().startswith(pre):
+                        continue
+                    with winreg.OpenKey(usb, name) as dev:
+                        for j in range(winreg.QueryInfoKey(dev)[0]):
+                            try:
+                                with winreg.OpenKey(dev, winreg.EnumKey(dev, j)) as inst:
+                                    ids = " ".join(winreg.QueryValueEx(inst, "CompatibleIDs")[0])
+                            except OSError:
+                                continue
+                            kinds |= {k for k, p in (("klavye", "Prot_01"), ("fare", "Prot_02")) if "SubClass_01&" + p in ids}
+        except Exception:
+            pass
+        _kinds[did] = kinds
+    return _kinds[did]
+
+
 def _device_path(u32, handle):
     import ctypes
     n = ctypes.c_uint(0)
@@ -80,7 +111,7 @@ def _product_name(path):
 
 def input_devices():
     """Takılı klavyeler ve fareler: {"klavye": [(kimlik, ad)], "fare": [...]}. Bir cihazın birden çok HID
-    koleksiyonu tek cihaz sayılır; fareler çoğu kez klavye koleksiyonu da sunar (iki listede de görünür)."""
+    koleksiyonu tek cihaz sayılır; cihaz yalnızca gerçekte olduğu türün listesine girer (`boot_kinds`)."""
     out = {"klavye": {}, "fare": {}}
     if not sys.platform.startswith("win"):
         return {k: [] for k in out}
@@ -107,8 +138,9 @@ def input_devices():
                     _names[did] = _product_name(path)
                 except Exception:
                     pass
-            if d.dwType < 2:
-                out["fare" if d.dwType == 0 else "klavye"][did] = ""
+            kind = "fare" if d.dwType == 0 else "klavye"
+            if d.dwType < 2 and kind in (boot_kinds(did) or (kind,)):
+                out[kind][did] = ""
         for lst in out.values():
             for did in lst:
                 lst[did] = "Dahili / diğer" if did == "0000:0000" else _names.get(did) or did

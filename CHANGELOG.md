@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 13.7
+- Fare düğmesi atamaları: Windows'un tuş kancasına hiç gelmeyen düğmeler (bazı farelerin yan düğmeleri) artık cihazın ham girdisinden çalışır; bas / bırak için iki rapor gönderen cihaz düğmesi atamasını iki kez çalıştırmaz
+- Klavye listesinde yalnızca klavyeler, fare listesinde yalnızca fareler (cihazın USB'de kendini ne olarak tanıttığına bakılır); türünde tek cihaz varsa ona özel atamalar genel atamalara katılır
+- Tuş tanılamayla eklenen tuşlar eklendiği cihaza aittir: başka klavye / farede görünmez
+- Eklenen tuşların klavye ve fare çiziminde karesi var: tıklayınca atama açılır, sürükleyince istediğin yere taşınır
+- Olay kaydı (Tuşlar sayfası): son basışları ve programın onlarla ne yaptığını dosyaya yazar
+
 ## 13.6
 - Tuş tanıla (Tuşlar sayfası): bir tuşa ya da fare düğmesine bas, hangi tuş olduğu ve hangi cihazdan geldiği görünsün, oradan ata. Çizimde olmayan tuşlar ve Windows'a tuş olarak gelmeyen cihaz düğmeleri (DPI, ek yan düğmeler) ad verilerek listeye eklenir ve onlara da iş atanır
 - Birden çok klavye / fare takılıysa Klavye / Fare düğmesinden cihaz seçilir: atama yalnızca o cihazda geçerli olur ("Bütün klavyeler" atamalarının önüne geçer)
