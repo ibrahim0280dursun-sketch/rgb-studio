@@ -1,0 +1,98 @@
+"""Telefon kumandası sunucusu: ağ süzgeci, anahtar, beyaz liste, yol güvenliği, eşleşme kodu."""
+import hashlib, json, os as _os, sys, urllib.error, urllib.request
+_KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+sys.modules['openrgb'] = None
+sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
+import rgb_studio as r
+
+for ip in ("192.168.1.5", "10.0.0.1", "172.16.3.3", "127.0.0.1"):
+    assert r.ozel_ag(ip), ip
+for ip in ("172.32.0.1", "8.8.8.8", "169.254.1.1", "abc"):
+    assert not r.ozel_ag(ip), ip
+
+
+class K:
+    guc = lambda s, a: bool(a)
+    durum = lambda s: {"guc": True}
+    mod_uygula = lambda s, k: 1 / 0
+    sistem = lambda s: "gizli"
+    _cik = lambda s: "gizli"
+
+
+s, olaylar = {}, {"kaydet": 0, "degisti": 0}
+def kaydet(): olaylar["kaydet"] += 1
+def degisti(): olaylar["degisti"] += 1
+
+t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
+assert t.baslat() is None and t.port > 0
+URL = f"http://127.0.0.1:{t.port}"
+
+
+def ist(yol, govde=None, anahtar=None):
+    veri = govde if isinstance(govde, bytes) else (None if govde is None else json.dumps(govde).encode())
+    if veri is None and yol != "/" and not yol.startswith(("/stil", "/..", "/yok")):
+        veri = b""
+    q = urllib.request.Request(URL + yol, data=veri, method="GET" if veri is None else "POST")
+    if anahtar:
+        q.add_header("X-Anahtar", anahtar)
+    try:
+        a = urllib.request.urlopen(q)
+    except urllib.error.HTTPError as e:
+        a = e
+    ham = a.read()
+    try:
+        return a.code, json.loads(ham)
+    except ValueError:
+        return a.code, None
+
+
+# --- sayfa ve yol güvenliği
+for yol, kod in (("/", 200), ("/stil.css", 200), ("/../kopru.js", 404),
+                 ("/..%2f..%2fstudio/telefon.py", 404), ("/yok.js", 404)):
+    assert ist(yol)[0] == kod, yol
+
+# --- anahtar
+assert ist("/api/guc", [True])[0] == 401
+assert ist("/api/guc", [True], "uydurma")[0] == 401
+
+# --- eşleşme kodu
+assert ist("/esles", {"kod": "123456"})[0] == 403
+kod = t.kod_uret()
+assert len(kod) == 6 and kod.isdigit()
+yanlis = "000000" if kod != "000000" else "111111"
+for _ in range(5):
+    assert ist("/esles", {"kod": yanlis})[0] == 403
+assert ist("/esles", {"kod": kod})[0] == 403          # 5 yanlıştan sonra iptal
+
+kod = t.kod_uret()
+c, j = ist("/esles", {"kod": kod, "ad": "Telefon"})
+assert c == 200 and len(j["anahtar"]) >= 40
+A = j["anahtar"]
+assert s["phone_tokens"] == [{"ad": "Telefon", "ozet": hashlib.sha256(A.encode()).hexdigest()}]
+assert A not in json.dumps(s) and olaylar["kaydet"] == 1
+assert ist("/esles", {"kod": kod})[0] == 403          # tek kullanımlık
+
+kod = t.kod_uret()
+t._kod_bitis = 0
+assert ist("/esles", {"kod": kod})[0] == 403          # süre doldu
+
+# --- api
+assert ist("/api/guc", [False], A) == (200, False) and olaylar["degisti"] == 1
+assert ist("/api/durum", None, A)[0] == 200 and olaylar["degisti"] == 1
+assert ist("/api/sistem", [], A)[0] == 403
+assert ist("/api/_cik", [], A)[0] == 403
+c, j = ist("/api/mod_uygula", ["x"], A)
+assert c == 500 and "hata" in j
+assert ist("/api/durum", [], A)[0] == 200
+assert ist("/api/guc", {"a": 1}, A)[0] == 400
+assert ist("/api/guc", b"x" * 70000, A)[0] == 413
+assert ist("/api/guc", [1, 2, 3], A)[0] == 500
+
+# --- unut
+t.unut("Telefon")
+assert ist("/api/durum", [], A)[0] == 401 and t.telefonlar() == []
+
+# --- port dolu, çift durdurma
+assert isinstance(r.Telefon(K(), {}, kaydet, host="127.0.0.1", port=t.port).baslat(), str)
+t.durdur(); t.durdur()
+print("TELEFON TESTİ OK")

@@ -35,6 +35,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı"),
     ("yeni_arayuz_test", "yeni (HTML) arayüz: Tk'siz App, Kopru, açılış seçimi, eski arayüze geri dönüş"),
     ("yeni_arayuz_motor_test", "yeni arayüz: Tk'siz App'te motor ve arka plan iş parçacıkları çalışır"),
+    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu"),
     ("fps_test", "motor 144 kare/sn, cihaz başına gerçek kare hızı"),
     ("exe_izin_test", "RGB Studio.exe yönetici olmadan da açılabilir (izinler program klasöründen)"),
     ("tuslar_test", "13.5 tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, köprü"),
