@@ -49,10 +49,10 @@ body {
 
 /* ---- Sol menü ---- */
 #menu { padding: var(--bosluk); display: flex; flex-direction: column; gap: 4px; min-height: 0; }
-/* üstte simge + ad, altında ☰: ikisi de sabit boyda, menü daralınca hiçbir şey kaymaz (simge ve ☰ 36px'lik sütunda) */
+/* üstte simge + ad, altında ☰ (menü genişliğinde): ikisi de sabit yükseklikte */
 .logo { font-weight: 700; font-size: 1.25em; height: 34px; padding: 0 0 0 5px; display: flex; align-items: center; gap: 10px; overflow: hidden; }
 .logo img { width: 26px; height: 26px; flex: none; }
-#menu-dar { all: unset; cursor: pointer; width: 36px; height: 34px; margin: 6px 0 8px; text-align: center; flex: none; opacity: .6; border-radius: var(--kose-kucuk); }
+#menu-dar { all: unset; cursor: pointer; height: 34px; margin: 6px 0 8px; text-align: center; flex: none; opacity: .6; border-radius: var(--kose-kucuk); border: 1px solid var(--cam-cizgi); box-sizing: border-box; }
 #menu-dar:hover { opacity: 1; background: var(--cam); }
 .menu-oge .ikon { width: 1.4em; text-align: center; flex: none; }
 /* daraltılmış menü: yalnızca simgeler */
@@ -155,7 +155,15 @@ input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color:
 input[type=number] { width: 6em; text-align: center; }
 textarea { width: 100%; min-height: 90px; resize: vertical; }
 input[type=range] { accent-color: var(--vurgu); flex: 1; min-width: 80px; cursor: pointer; }
-input[type=color] { width: 38px; height: 30px; padding: 0; border: 1px solid var(--cam-cizgi); border-radius: var(--kose-kucuk); background: none; cursor: pointer; }
+.renk-kare { all: unset; box-sizing: border-box; width: 30px; height: 30px; flex: none; cursor: pointer; border: 1px solid var(--cam-cizgi); border-radius: var(--kose-kucuk); }
+.renk-kare:hover, .renk-kare:focus-visible { border-color: var(--yazi); }
+/* renk seçici penceresi (kopru.js: renkSec) */
+.rs-kare { position: relative; height: 210px; border-radius: var(--kose-kucuk); cursor: crosshair; touch-action: none;
+           background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--ton)); }
+.rs-kare i { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
+input[type=range].rs-ton { display: block; width: 100%; margin: 16px 0; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+.rs-alt { flex-wrap: nowrap; }
+.rs-onizle { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--cam-cizgi); flex: none; margin-right: auto; }
 .kaydirici { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .kaydirici > label { width: 6.5em; opacity: .7; flex: none; }
 .kaydirici > .deger { width: 5.5em; text-align: right; font-weight: 600; color: var(--vurgu); flex: none; }
@@ -321,7 +329,7 @@ input[type=range] { height: 16px; }
 input[type=range]::-webkit-slider-thumb { width: 12px; height: 16px; }
 /* ---- Renk listesi: tik, renk ve sil karesi aynı boyda ---- */
 .renk { padding: 4px; gap: 4px; }
-.renk input[type=checkbox], .renk input[type=color], .renk .dugme {
+.renk input[type=checkbox], .renk .dugme {
   width: 30px; height: 30px; margin: 0; padding: 0; flex: none; box-sizing: border-box;
 }
 .renk .dugme { display: grid; place-items: center; }
@@ -362,6 +370,14 @@ input[type=range]::-webkit-slider-thumb { width: 12px; height: 16px; }
 .tus.kapali { border-color: var(--tehlike); background: color-mix(in srgb, var(--tehlike) 22%, transparent); opacity: .6; }
 .tus.secili { background: var(--vurgu); border-color: var(--yazi); }
 dialog.pencere.klavyeli { width: min(1040px, 94vw); max-width: none; }
+/* atama penceresi: hangi tür seçilirse seçilsin aynı boyda; türün içeriği gövdeyi doldurur */
+dialog.pencere.sabit[open] { display: flex; flex-direction: column; height: min(680px, 90vh); }
+dialog.pencere.sabit .govde { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+dialog.pencere.sabit .govde > * { flex: none; }
+dialog.pencere.sabit .govde > :last-child { flex: 1; }
+dialog.pencere.sabit .govde > .dizi.esit:last-child { grid-auto-rows: 1fr; align-items: stretch; }
+dialog.pencere.sabit .govde > .dizi:not(.esit):last-child { align-items: flex-start; align-content: flex-start; }
+dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde > .bos:last-child { display: grid; place-items: center; text-align: center; }
 /* fare: solda çizim, sağda düğme listesi */
 .fare-duzen { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: start; margin-top: 12px; }
 .fare-resim svg { width: 100%; display: block; }
