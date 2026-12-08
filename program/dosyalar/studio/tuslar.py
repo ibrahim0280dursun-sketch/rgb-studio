@@ -16,7 +16,8 @@ geldiğini bilmez: böyle bir tuş yutulur, cihaz Raw Input'tan (`raw`) öğreni
 yeniden gönderilir ({"t": "wait"} eylemi, `_do`). "extra": tuş tanılamayla eklenen, çizimde olmayan tuşlar ("dev": hangi cihazın tuşu, "x" / "y": çizimdeki yeri 0–1).
 Kancaya hiç gelmeyen düğme (bazı farelerin yan düğmeleri) Raw Input'tan çalıştırılır ({"t": "raw"}; yutulamaz).
 `trace`: son olaylar (basış, kaynak, gönderilen tuş); Tuşlar sayfasındaki "Olay kaydı" dosyaya yazar.
-Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": yol} | {"t": "off"}.
+Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": yol} | {"t": "off"} | {"t": "dpi"}
+(farenin sıradaki DPI kademesi: `KEYS.dpi`, uygulama bağlar).
 İlk profil varsayılandır; öndeki pencerenin exe adı başka bir profilin "apps" listesindeyse o profil geçerli olur.
 
 Bağlı olduğu modüller: yok (yalnızca ctypes)
@@ -63,7 +64,7 @@ def _clean_action(a, macros):
         return {"t": "macro", "m": a["m"]}
     if t == "run" and str(a.get("p") or "").strip():
         return {"t": "run", "p": str(a["p"]).strip()}
-    return {"t": "off"} if t == "off" else None
+    return {"t": t} if t in ("off", "dpi") else None
 
 
 def clean_keys(cfg):
@@ -105,12 +106,23 @@ def clean_keys(cfg):
 _types = None
 
 
+# medya / ses tuşları: APPCOMMAND numarası. Tuş olarak gönderilince öndeki pencere yutabiliyor (yalnızca medya
+# uygulaması öndeyken çalışıyordu); kabuğa komut olarak gidince Windows'un o anki medya oturumuna ulaşır (13.8)
+_APPCMD = {"vk:AD": 8, "vk:AE": 9, "vk:AF": 10, "vk:B0": 11, "vk:B1": 12, "vk:B2": 13, "vk:B3": 14}
+
+
 def send_key(code, down):
     """Tuşu / fare düğmesini Windows'a gönderir (SendInput). Tarama koduyla gönderilir: oyunlar da görür."""
     global _types
     if not sys.platform.startswith("win"):
         return
     import ctypes
+    if code in _APPCMD:
+        shell = ctypes.windll.user32.FindWindowW("Shell_TrayWnd", None)
+        if shell:
+            if down:
+                ctypes.windll.user32.PostMessageW(shell, 0x319, shell, _APPCMD[code] << 16)      # WM_APPCOMMAND
+            return
     if _types is None:
         from ctypes import wintypes as W
 
@@ -222,6 +234,7 @@ class KeyMap:
         self.send = send_key             # testler değiştirir
         self.app = foreground_exe
         self.launch = getattr(os, "startfile", None)
+        self.dpi = None                  # "DPI değiştir" eylemi (uygulama bağlar: dpi.next_level)
         self.thread = None
 
     def configure(self, cfg):
@@ -420,6 +433,9 @@ class KeyMap:
         elif t == "run":
             if down and not repeat and self.launch:
                 self.launch(act["p"])
+        elif t == "dpi":
+            if down and not repeat and self.dpi:
+                self.note(f"  DPI: {self.dpi()}")
         elif t == "macro" and not repeat:
             self._macro(act["m"], down)
 

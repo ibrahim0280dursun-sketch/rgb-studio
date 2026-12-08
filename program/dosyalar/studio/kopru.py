@@ -28,6 +28,7 @@ from .sistem import (autostart_enabled, close_processes, find_conflicts, find_op
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
 from .ham_girdi import input_devices
+from . import dpi as _dpi
 from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
@@ -134,6 +135,7 @@ class Kopru:
         cfg = self._app.s["keys"]
         return {"acik": cfg["on"], "profiller": cfg["profiles"], "makrolar": cfg["macros"], "etkin": KEYS.active_name,
                 "ekler": cfg["extra"], "cihazlar": {t: [{"k": k, "ad": ad} for k, ad in l] for t, l in input_devices().items()},
+                "dpi": self._dpi_durum(),
                 "etiketler": key_labels(harfler or ()), "medya": [{"k": k, "ad": ad} for k, ad in KEY_MEDIA],
                 "modlar": [{"k": k, "ad": ad} for k, ad in MACRO_MODES], "hata": INPUT.error or ""}
 
@@ -149,6 +151,31 @@ class Kopru:
             INPUT.start_raw()
         self._kaydet()
         return self.tuslar(veri.get("harfler"))
+
+    def _dpi_durum(self):
+        """Takılı farelerden DPI'ı ayarlanabilenler: [{k, ad, en_cok, en_az, en_ust, kademeler, secili}]."""
+        cfg, out = _dpi.clean_dpi(self._app.s.get("dpi")), []
+        for k, ad in input_devices().get("fare", ()):
+            m = _dpi.MICE.get(k)
+            if m:
+                c = cfg.get(k) or {"levels": list(m["varsayilan"]), "sel": 0}
+                out.append({"k": k, "ad": ad or m["ad"], "en_cok": m["en_cok"], "en_az": _dpi.DPI_MIN,
+                            "en_ust": len(m["tablo"]) * _dpi.DPI_STEP, "kademeler": c["levels"], "secili": c["sel"],
+                            "yazildi": k in cfg})
+        return out
+
+    def dpi_kaydet(self, dev, kademeler, secili):
+        """Kademeleri fareye (kalıcı belleğine de) yazar ve ayarlara kaydeder."""
+        c = _dpi.clean_dpi({dev: {"levels": kademeler, "sel": secili}}).get(dev)
+        if not c:
+            return {"hata": "Geçerli bir DPI kademesi yok."}
+        try:
+            _dpi.write(dev, c["levels"], c["sel"], save=True)
+        except OSError as e:
+            return {"hata": str(e)}
+        self._app.s["dpi"] = {**(self._app.s.get("dpi") or {}), dev: c}
+        self._kaydet()
+        return {"dpi": self._dpi_durum()}
 
     def tus_tani(self, basla):
         """Tuş tanılama: basla=True dinler (tuşlar Windows'a gitmez), tus_tani_durum ile okunur; False bitirir."""

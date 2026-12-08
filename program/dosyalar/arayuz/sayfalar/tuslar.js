@@ -47,9 +47,9 @@ sayfalar.tuslar = (() => {
                  "sc:E01D": "Sağ Ctrl", "sc:38": "Sol Alt", "sc:E05B": "Sol Win", "sc:E05C": "Sağ Win", "sc:39": "Boşluk",
                  "sc:0E": "Geri sil", "sc:3A": "Caps Lock", "sc:E045": "Num Lock", "sc:E01C": "Num Enter", "sc:46": "Scroll Lock",
                  "sc:E037": "Print Screen", "sc:E052": "Insert", "sc:E053": "Delete", "sc:E049": "Page Up", "sc:E051": "Page Down" };
-  const SEKMELER = [{ k: "klavye", ad: "⌨  Klavye" }, { k: "fare", ad: "🖱  Fare" }, { k: "makro", ad: "▶  Makrolar" }];
+  const SEKMELER = [{ k: "klavye", ad: "⌨  Klavye" }, { k: "fare", ad: "🖱  Fare" }, { k: "dpi", ad: "🎯  DPI" }, { k: "makro", ad: "▶  Makrolar" }];
   const TURLER = [{ k: "", ad: "Varsayılan" }, { k: "key", ad: "Başka tuş" }, { k: "medya", ad: "Medya tuşu" }, { k: "macro", ad: "Makro" },
-                  { k: "run", ad: "Program aç" }, { k: "off", ad: "Devre dışı" }];
+                  { k: "run", ad: "Program aç" }, { k: "dpi", ad: "DPI değiştir" }, { k: "off", ad: "Devre dışı" }];
 
   let v = null, sekme = "klavye", pi = 0, kayitta = false;
   const cihaz = { klavye: "", fare: "" };      // sekmede seçili cihaz ("": bütün klavyeler / fareler)
@@ -117,7 +117,7 @@ sayfalar.tuslar = (() => {
     return t ? (NUMARA.has(k) ? "Num " : "") + ((t[3] && duzenYazi(k)) || t[1]) : k;
   }
   const dosyaAdi = yol => String(yol).split(/[\\/]/).pop();
-  const eylemYazi = e => !e ? "" : e.t === "key" ? "→ " + tusAdi(e.k) : e.t === "macro" ? "▶ " + e.m : e.t === "run" ? "🗔 " + dosyaAdi(e.p) : "✕ kapalı";
+  const eylemYazi = e => !e ? "" : e.t === "key" ? "→ " + tusAdi(e.k) : e.t === "macro" ? "▶ " + e.m : e.t === "run" ? "🗔 " + dosyaAdi(e.p) : e.t === "dpi" ? "🎯 DPI" : "✕ kapalı";
 
   async function kaydet() {
     const r = await py("tuslar_kaydet", { acik: v.acik, profiller: v.profiller, makrolar: v.makrolar, ekler: v.ekler, harfler: HARFLER });
@@ -218,7 +218,7 @@ sayfalar.tuslar = (() => {
 
     for (const t of ["klavye", "fare"]) if (cihaz[t] && !cihazlar(t).some(c => c.k === cihaz[t])) cihaz[t] = "";
     // Birden çok klavye / fare varsa sekme düğmesi hangisinin düzenlendiğini gösterir ve tıklanınca seçtirir.
-    const cok = t => t !== "makro" && cihazlar(t).length > 1;
+    const cok = t => t !== "makro" && t !== "dpi" && cihazlar(t).length > 1;
     const sekmeler = secenekler(SEKMELER.map(s => ({ k: s.k, ad: s.ad + (cok(s.k) ? `:  ${cihazAdi(cihaz[s.k]) || cihaz[s.k] || HEPSI_AD[s.k]}  ▾` : "") })), sekme, k => {
       sekme = k; ciz();
       if (!cok(k)) return;
@@ -229,7 +229,8 @@ sayfalar.tuslar = (() => {
     const satir = (k, ad, sil) => {             // tuş satırı: ad, ataması, Değiştir (eklenmiş tuşta bir de ✕)
       const s = el("div", "satir"), e = m[k];
       s.append(el("span", "ad", ad), el("span", "hal" + (e ? "" : " soluk"), e ? eylemYazi(e) : "Varsayılan"), dugme("Değiştir", "kucuk", () => ata(k)));
-      if (sil) s.append(Object.assign(dugme("✕", "kucuk tehlike", sil), { title: "Listeden çıkar" }));
+      // ✕ her satırda durur (hizalı görünsün); yerleşik tuş listeden çıkarılamaz: gri ve tıklanmaz
+      s.append(Object.assign(dugme("✕", "kucuk" + (sil ? " tehlike" : ""), sil || (() => {})), sil ? { title: "Listeden çıkar" } : { disabled: true, title: "Yerleşik tuş listeden çıkarılamaz" }));
       return s;
     };
     const ekTuslar = ekleri(sekme), ekler = ekTuslar.map(x => satir(x.k, x.name, async () => {
@@ -239,9 +240,13 @@ sayfalar.tuslar = (() => {
       kaydet();
     }));
     const tani = () => {
-      const d = el("div", "dizi ust-bosluk");
-      d.append(dugme("🔍  Tuş tanıla", "", taniPenceresi), Object.assign(dugme("📋  Olay kaydı", "kucuk", async () => bilgi("Son basışlar ve programın onlarla ne yaptığı şuraya yazıldı:\n\n" + await py("tus_kayit"))),
-        { title: "Bir atama çalışmıyorsa: düğmeye birkaç kez bas, sonra buna tıkla" }));
+      const d = el("div", "dizi esit ust-bosluk");
+      d.style.setProperty("--n", 3);
+      d.append(dugme("🔍  Tuş tanıla", "", taniPenceresi), Object.assign(dugme("📋  Olay kaydı", "", async () => bilgi("Son basışlar ve programın onlarla ne yaptığı şuraya yazıldı:\n\n" + await py("tus_kayit"))),
+        { title: "Bir atama çalışmıyorsa: düğmeye birkaç kez bas, sonra buna tıkla" }),
+        Object.assign(dugme(`⟲  Bu profildeki ${n} atamayı sıfırla`, "tehlike", async () => {
+          if (await onayla("Bu profildeki bütün tuşlar varsayılana dönsün mü?", "Sıfırla", true)) { if (cihaz[sekme]) delete p.dev[cihaz[sekme]]; else p.map = {}; kaydet(); }
+        }), { disabled: !n }));
       return d;
     };
     const ozel = cihaz[sekme] ? `  Yalnızca "${cihazAdi(cihaz[sekme]) || cihaz[sekme]}" için atamalar: "${HEPSI_AD[sekme]}" atamalarının önüne geçer.` : "";
@@ -250,10 +255,39 @@ sayfalar.tuslar = (() => {
         klavye(ata, m, null, ekTuslar), tani(), ...ekler);
     } else if (sekme === "fare") {
       const duzen = el("div", "fare-duzen"), liste = el("div");
-      liste.append(...FARE.map(([k, ad]) => satir(k, ad)), ...ekler, tani(),
-        el("p", "aciklama", "Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel));
+      liste.append(...FARE.map(([k, ad]) => satir(k, ad)), ...ekler,
+        el("p", "aciklama", "Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel), tani());
       duzen.append(fareResmi(m, ata, ekTuslar), liste);
       ic.push(duzen);
+    } else if (sekme === "dpi") {
+      ic.push(el("p", "aciklama", "Farenin DPI kademeleri (imleç hızı). \"Fareye yaz\" kademeleri farenin kendi belleğine kaydeder; farenin DPI düğmesi ve \"DPI değiştir\" atanmış tuşlar bu kademeler arasında gezer. ● etkin kademedir."));
+      if (!v.dpi.length) ic.push(el("div", "bos", "Takılı farelerden DPI'ı ayarlanabilen yok. Şimdilik desteklenen: SteelSeries Rival 5."));
+      for (const f of v.dpi) {
+        const kart = el("div", "satir dik"), liste = el("div");
+        const doldur = () => {
+          liste.replaceChildren(...f.kademeler.map((d, i) => {
+            const s = el("div", "satir"), g = el("input");
+            g.type = "number"; g.min = f.en_az; g.max = f.en_ust; g.step = 100; g.value = d;
+            g.addEventListener("change", () => { f.kademeler[i] = Math.max(f.en_az, Math.min(f.en_ust, Math.round((+g.value || f.en_az) / 100) * 100)); doldur(); });
+            s.append(Object.assign(dugme(i === f.secili ? "●" : "○", "kucuk" + (i === f.secili ? " secili" : ""), () => { f.secili = i; doldur(); }), { title: "Etkin kademe yap" }),
+              el("span", "ad", `Kademe ${i + 1}`), g, el("span", "hal soluk", "DPI"),
+              Object.assign(dugme("✕", "kucuk tehlike", () => { f.kademeler.splice(i, 1); f.secili = Math.min(f.secili, f.kademeler.length - 1); doldur(); }), { disabled: f.kademeler.length < 2, title: "Kademeyi sil" }));
+            return s;
+          }));
+          ekle.disabled = f.kademeler.length >= f.en_cok;
+        };
+        const ekle = dugme("＋  Kademe ekle", "", () => { f.kademeler.push(Math.min(f.en_ust, f.kademeler[f.kademeler.length - 1] * 2)); doldur(); });
+        const d = el("div", "dizi esit ust-bosluk");
+        d.append(ekle, dugme("✓  Fareye yaz", "onay", async () => {
+          const r = await py("dpi_kaydet", f.k, f.kademeler, f.secili);
+          if (hataVarsa(r)) return;
+          v.dpi = r.dpi; ciz();
+          bilgi(`DPI kademeleri "${f.ad}" faresine yazıldı.`);
+        }));
+        doldur();
+        kart.append(el("b", null, `${f.ad}  ·  en çok ${f.en_cok} kademe, ${f.en_az} – ${f.en_ust} DPI` + (f.yazildi ? "" : "  ·  henüz yazılmadı (farenin kendi ayarı geçerli)")), liste, d);
+        ic.push(kart);
+      }
     } else {
       ic.push(el("p", "aciklama", "Makro: sırayla basılan tuşlar ve aralarındaki beklemeler. Oluşturduktan sonra Klavye ya da Fare sekmesinden bir tuşa ata."));
       v.makrolar.forEach((m, i) => {
@@ -266,9 +300,6 @@ sayfalar.tuslar = (() => {
       if (!v.makrolar.length) ic.push(el("div", "bos", "Henüz makro yok."));
       ic.push(dugme("＋  Yeni makro", "onay ust-bosluk", () => makroPenceresi(null)));
     }
-    if (sekme !== "makro" && n) ic.push(dugme(`⟲  Bu profildeki ${n} atamayı sıfırla`, "kucuk tehlike ust-bosluk", async () => {
-      if (await onayla("Bu profildeki bütün tuşlar varsayılana dönsün mü?", "Sıfırla", true)) { if (cihaz[sekme]) delete p.dev[cihaz[sekme]]; else p.map = {}; kaydet(); }
-    }));
     govde.replaceChildren(...ic);
   }
 
@@ -280,9 +311,10 @@ sayfalar.tuslar = (() => {
     let tur = !e ? "" : e.t === "key" && v.medya.some(m => m.k === e.k) ? "medya" : e.t;
     const sec = k => { e = { t: "key", k }; icCiz(); };
     function icCiz() {
-      const ic = [secenekler(TURLER, tur, k => { tur = k; e = k === "off" ? { t: "off" } : null; icCiz(); })];
+      const ic = [secenekler(TURLER, tur, k => { tur = k; e = k === "off" || k === "dpi" ? { t: k } : null; icCiz(); })];
       if (tur === "") ic.push(el("p", "aciklama", "Tuş kendi işini yapar."));
       else if (tur === "off") ic.push(el("p", "aciklama", "Tuşa basınca hiçbir şey olmaz."));
+      else if (tur === "dpi") ic.push(el("p", "aciklama", "Basınca fare sıradaki DPI kademesine geçer (sonuncudan sonra ilkine döner). Kademeleri DPI sekmesinden ayarlarsın."));
       else if (tur === "key") ic.push(el("p", "aciklama", e ? `Basınca şu basılmış olur: ${tusAdi(e.k)}` : "Yerine basılacak tuşu seç:"), tusSecici(e && e.k, sec));
       else if (tur === "medya") ic.push(el("div", "ust-bosluk"), secenekler(v.medya, e && e.k, sec));
       else if (tur === "macro") ic.push(el("div", "ust-bosluk"), v.makrolar.length
@@ -331,7 +363,8 @@ sayfalar.tuslar = (() => {
     await py("tus_tani", false);
     if (!sonuc || !s) return;
     const t = turu(s.k, tur);
-    if (!biliniyor(s.k)) {
+    const yeni = !biliniyor(s.k);
+    if (yeni) {
       const ad = await sor("Bu tuşa bir ad ver (ör. DPI düğmesi)");
       if (!ad) return;
       v.ekler.push({ k: s.k, name: ad, kind: t, dev: s.cihaz });
@@ -339,7 +372,7 @@ sayfalar.tuslar = (() => {
     sekme = t;
     cihaz[t] = sonuc === "cihaz" ? s.cihaz : "";
     await kaydet();
-    ataPenceresi(s.k);
+    if (!yeni) ataPenceresi(s.k);          // yeni tuş işlevsiz eklenir; "Değiştir" ile sonra atanır
   }
 
   // ---- makro düzenleyici ----

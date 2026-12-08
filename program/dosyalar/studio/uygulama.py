@@ -24,6 +24,7 @@ from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
 from .tepkiler import INPUT, KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .tuslar import KEYS
+from .dpi import clean_dpi, next_level
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
 from .tema import (theme_full, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
@@ -160,6 +161,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.hotkeys = [dict(h) for h in (self.s.get("hotkeys") or []) if h.get("keys")]
         INPUT.set_hotkeys(self.hotkeys)
         self.s["keys"] = KEYS.configure(self.s.get("keys"))      # tuş atamaları (13.5)
+        self.s["dpi"] = clean_dpi(self.s.get("dpi"))
+        KEYS.dpi = lambda: next_level(self.s)                    # "DPI değiştir" tuş eylemi (13.8)
         if KEYS.needed():
             INPUT.start()
         if KEYS.need_raw():

@@ -162,6 +162,18 @@ assert v["ekler"] == [{"k": "sc:64", "name": "F13", "kind": "klavye", "dev": "",
 assert k.tus_tani(True) == {} and k.tus_tani_durum() == {} and r.KEYS.detect
 r.LOG_DIR = tempfile.mkdtemp(); assert "Olaylar:" in open(k.tus_kayit(), encoding="utf-8").read()
 r.KEYS.raw("1038:161C", A, True); assert k.tus_tani_durum() == {"k": A, "cihaz": "1038:161C"} and k.tus_tani(False) == {} and not r.KEYS.detect
+# 13.8: "DPI değiştir" eylemi, DPI paketi, köprü
+assert r.clean_keys({"on": True, "profiles": [{"name": "a", "map": {"mouse:x1": {"t": "dpi"}}}]})["profiles"][0]["map"] == {"mouse:x1": {"t": "dpi"}}
+hit = []; r.KEYS.dpi = lambda: hit.append(1) or 800
+r.KEYS._do({"t": "dpi"}, True, False); r.KEYS._do({"t": "dpi"}, False, False); r.KEYS._do({"t": "dpi"}, True, True); assert hit == [1]
+import studio.dpi as D
+assert D.packet("1038:183C", [400, 800, 1600, 3200], 1)[:8].hex() == "002d040104091226" and len(D.packet("1038:183C", [18000], 0)) == 65
+assert D.clean_dpi({"1038:183C": {"levels": [500, 99999, "7"], "sel": 9}, "0000:0000": {"levels": [800]}}) == {"1038:183C": {"levels": [500, 18000, 100], "sel": 0}}
+calls = []; D.write = lambda *a, **kw: calls.append((a, kw))
+assert "dpi" in k.dpi_kaydet("1038:183C", [500, 1600], 1) and calls == [(("1038:183C", [500, 1600], 1), {"save": True})]
+assert app.s["dpi"] == {"1038:183C": {"levels": [500, 1600], "sel": 1}} and "hata" in k.dpi_kaydet("1038:183C", [], 0)
+assert D.next_level(app.s) == 500 and calls[-1] == (("1038:183C", [500, 1600], 0), {}) and app.s["dpi"]["1038:183C"]["sel"] == 0
+assert isinstance(k.tuslar()["dpi"], list)
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)

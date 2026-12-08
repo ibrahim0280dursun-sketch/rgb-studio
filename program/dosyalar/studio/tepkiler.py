@@ -21,9 +21,9 @@ from .tuslar import KEYS
 # ----------------------------------------------------------------------------
 
 # Klavye ve farede aynı sıra: Kapalı – Mod değiştir – Renk değiştir – Tuş ışığı (2 çeşit)
-KB_WAVE, KB_KEY = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)"
+KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay dalga)"
 MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
-KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_WAVE, KB_KEY)
+KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_WAVE, KB_KEY, KB_ROW)
 MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_ALL, MS_KEY)
 OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
@@ -187,7 +187,7 @@ class InputHooks:
         return KEYS.need_raw() or any(k.startswith(("mouse:", "hid:")) for keys, _ in self.hotkeys for k in keys)
 
     def start_raw(self):
-        RAW.on_dev = KEYS.raw
+        RAW.on_dev = self._raw_dev
         RAW.start(self.key_down, self.key_up, self.note)
 
     def set_hotkeys(self, items):
@@ -284,6 +284,37 @@ class InputHooks:
             out[name] = on
         return out
 
+    def _raw_dev(self, dev, kid, down):
+        if down and kid.startswith("sc:") and not self.raw_key:
+            self.raw_key = time.monotonic()
+        KEYS.raw(dev, kid, down)
+
+    def _watch(self):
+        """Kanca sessizce ölebilir (Windows geç yanıt veren alt düzey kancayı haber vermeden kaldırır; geri çağrıdaki
+        hata da pynput dinleyicisini durdurur): tepkiler ve tuş atamaları yeniden başlatılana kadar çalışmaz olur.
+        Raw Input bir klavye basışı görüp kanca görmediyse ya da dinleyici durduysa kanca yeniden kurulur (13.8).
+        shortcut: sessiz ölüm yalnızca Raw Input açıkken (cihaza özel / fare / HID ataması, kısayol) fark edilir."""
+        kl, ml = getattr(self, "kl", None), getattr(self, "ml", None)
+        if not self.started or kl is None or ml is None:
+            return
+        now = time.monotonic()
+        dead = any(hasattr(l, "is_alive") and not l.is_alive() for l in (kl, ml))
+        if self.raw_key and now - self.raw_key > 0.5:
+            dead = dead or self.hook_seen < self.raw_key - 0.5
+            self.raw_key = 0.0
+        if dead and now - self.restarted > 5:
+            self.restarted = now
+            self.note("kanca", "yeniden kuruldu")
+            for l in (kl, ml):
+                try:
+                    l.stop()
+                except Exception:
+                    pass
+            self.started = False
+            self.start()
+
+    raw_key = hook_seen = restarted = 0.0
+
     def start(self):
         if self.started:
             return
@@ -308,6 +339,7 @@ class InputHooks:
 
             # tuş atamaları (13.5): KEYS True dönerse basış Windows'a iletilmez (on_press de çağrılmaz)
             def key_filter(msg, data):
+                self.hook_seen = time.monotonic()
                 if KEYS.keyboard(msg, data):
                     self.kl.suppress_event()
 
@@ -337,6 +369,7 @@ class InputHooks:
             self.started = False
 
     def drain(self):
+        self._watch()
         out = []
         while self.events:
             out.append(self.events.popleft())
@@ -416,6 +449,29 @@ def rotate_hue(c, deg):
 
 RIPPLE_SPEED = 900.0     # yerleşim birimi / sn (yerleşim alanı 1000 birim genişliğinde)
 RIPPLE_WIDTH = 45.0
+
+
+ROW_TIME = 0.9           # yatay dalganın sönme süresi (sn)
+
+
+def row_overlay(cols, positions, box4, fx, now, color):
+    """Basılan tuşun satırında, tuştan iki yana yayılan dalga (13.8). fx: [(an, (x, y))]; ölçü klavyenin kutusundan.
+    shortcut: satır yerleşim alanında yatay sayılır, döndürülmüş klavyede satır yerine o yöndeki tuşlar yanar."""
+    out = list(cols)
+    w, h = max(1.0, box4[2]), max(1.0, box4[3])
+    tol, wide = h / 13, 2 * (w / 18) ** 2
+    for t0, (ox, oy) in fx:
+        age = now - t0
+        fade = max(0.0, 1 - age / ROW_TIME)
+        if fade <= 0:
+            continue
+        radius = age * w * 1.5
+        for i, (px, py) in enumerate(positions):
+            if abs(py - oy) <= tol:
+                k = math.exp(-((abs(px - ox) - radius) ** 2) / wide) * fade
+                if k > 0.02:
+                    out[i] = mix(out[i], color, min(1.0, k))
+    return out
 
 
 def ripple_overlay(cols, positions, fx, now, color):

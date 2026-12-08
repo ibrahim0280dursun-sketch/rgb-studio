@@ -25,7 +25,7 @@ except ImportError:
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, SPOT_TIME, LOCK_FLASH_TIME
+from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, read_lock_keys, ripple_overlay, row_overlay, ROW_TIME, SPOT_TIME, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -242,6 +242,7 @@ class Motor:
         next_reassert = 0.0
         key_fx, click_fx, last_switch = [], [], 0.0
         spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
+        row_fx = []               # yatay dalga: [(zaman, hedef id, (x, y))]
         targets, tkey = [], None
         cfg_ver, zone_cfg, layout, zone_key = None, {}, {}, ""   # bölge ayarı / yerleşim kopyası (layout_ver değişince)
         trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
@@ -453,12 +454,15 @@ class Motor:
                         self.params.colors, self.params.c1 = on, on[0]
                         self.params.c2 = on[1] if len(on) > 1 else on[0]
                         p = SimpleNamespace(**vars(self.params))
-                elif mode == KB_KEY and kind == "key":
+                elif mode in (KB_KEY, KB_ROW) and kind == "key":
                     for tg in targets:
                         if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
                             idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
                             if idx is not None:
-                                spot_fx.append((now, tg["id"], idx))
+                                if mode == KB_ROW:
+                                    row_fx.append((now, tg["id"], tg["pos"][idx]))
+                                else:
+                                    spot_fx.append((now, tg["id"], idx))
                                 break
                 elif mode in (MS_ALL, MS_KEY) and kind == "click":
                     mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
@@ -486,6 +490,7 @@ class Motor:
                         key_fx.append((now, origin))
             spot_fx[:] = [f for f in spot_fx if now - f[0] < SPOT_TIME][-48:]
             key_fx[:] = [f for f in key_fx if now - f[0] < 1.2][-24:]
+            row_fx[:] = [f for f in row_fx if now - f[0] < ROW_TIME][-24:]
             click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
             fx = key_fx + click_fx
 
@@ -569,6 +574,10 @@ class Motor:
                         cols = prev
                     if bright > 0 and fx:
                         cols = ripple_overlay(cols, tg["pos"], fx, now, ripple_col)
+                    if bright > 0 and row_fx:
+                        mine = [(t0, o) for t0, tid, o in row_fx if tid == tg["id"]]
+                        if mine:
+                            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, ripple_col)
                     if bright > 0 and spot_fx:
                         for t0, tid, idx in spot_fx:
                             if tid != tg["id"]:
