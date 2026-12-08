@@ -174,6 +174,11 @@ assert "dpi" in k.dpi_kaydet("1038:183C", [500, 1600], 1) and calls == [(("1038:
 assert app.s["dpi"] == {"1038:183C": {"levels": [500, 1600], "sel": 1}} and "hata" in k.dpi_kaydet("1038:183C", [], 0)
 assert D.next_level(app.s) == 500 and calls[-1] == (("1038:183C", [500, 1600], 0), {}) and app.s["dpi"]["1038:183C"]["sel"] == 0
 assert isinstance(k.tuslar()["dpi"], list)
+bp = D.buttons_packet("1038:183C")       # 13.9: ek düğmeler F13-F15, ötekiler fabrika değeri
+assert len(bp) == 65 and bp[:3].hex() == "002a01" and bp[2 + 0x19:2 + 0x1B].hex() == "5168" and bp[2 + 0x23:2 + 0x25].hex() == "516a"
+assert bp[2 + 0x28] == 0x30 and bp[2 + 0x2D] == 0x31 and bp[2 + 0x32] == 0x32 and bp[2 + 0x14] == 5 and not any(bp[57:])
+sent = []; D._send = lambda *a: sent.append(a)
+assert k.fare_dugme_ac("1038:183C") == {} and sent == [("1038:183C", [bp], True)] and "hata" in k.fare_dugme_ac("0000:0000")
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)
