@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.14
+- Hareketli arka plan: Sistem > Tema > Arka plan'dan Aurora (süzülen ışık bulutları) ya da Spektrum (dönen renk çarkı, Işıklar sahnesinde RGB çerçeve) seçilebilir; bütün sayfalarda görünür, varsayılan Düz
+
 ## 13.13
 - Fare tepkilerinin sırası: önce "sadece tuş", altında "tüm fare" (klavyedeki sırayla aynı)
 

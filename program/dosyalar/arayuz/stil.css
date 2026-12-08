@@ -403,3 +403,45 @@ dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde 
 
 /* kullanılamayan düğme (ör. yerleşik tuşun ✕'i): gri, tıklanmaz */
 .dugme:disabled { opacity: .35; filter: grayscale(1); pointer-events: none; }
+
+/* ---- Hareketli arka planlar (Sistem > Tema > Arka plan): bütün sayfaların arkasında, body'nin iki sahte öğesi.
+   Yalnızca transform canlandırılır (ekran kartında döner, sayfa yeniden boyanmaz). ---- */
+body[data-arkaplan=aurora], body[data-arkaplan=spektrum] { background: var(--zemin); }
+body[data-arkaplan=aurora]::before, body[data-arkaplan=aurora]::after, body[data-arkaplan=spektrum]::before {
+  content: ""; position: fixed; z-index: -1; pointer-events: none; will-change: transform;
+}
+/* Aurora: yavaş süzülen dört ışık bulutu (biri temanın vurgu renginde) */
+body[data-arkaplan=aurora]::before, body[data-arkaplan=aurora]::after { inset: -35%; }
+body[data-arkaplan=aurora]::before {
+  background:
+    radial-gradient(closest-side at 30% 35%, color-mix(in srgb, var(--vurgu) 55%, transparent), transparent),
+    radial-gradient(closest-side at 70% 65%, rgba(0, 194, 255, .42), transparent);
+  animation: aurora-a 38s ease-in-out infinite alternate;
+}
+body[data-arkaplan=aurora]::after {
+  background:
+    radial-gradient(closest-side at 68% 30%, rgba(255, 46, 154, .36), transparent),
+    radial-gradient(closest-side at 32% 72%, rgba(29, 255, 154, .26), transparent);
+  animation: aurora-b 47s ease-in-out infinite alternate;
+}
+@keyframes aurora-a { from { transform: translate(-8%, -6%) rotate(0deg); } to { transform: translate(8%, 6%) rotate(40deg); } }
+@keyframes aurora-b { from { transform: translate(7%, 5%) rotate(0deg); } to { transform: translate(-7%, -6%) rotate(-50deg); } }
+/* Spektrum: dönen, bulanık renk çarkı (kare: dönerken köşeler açılmasın) + Işıklar sahnesinin çevresinde dönen RGB çerçeve */
+body[data-arkaplan=spektrum]::before {
+  width: 150vmax; height: 150vmax; left: 50%; top: 50%; margin: -75vmax 0 0 -75vmax; filter: blur(110px); opacity: .3;
+  background: conic-gradient(#ff004c, #ffb300, #35ff6b, #00d0ff, #7a4dff, #ff004c);
+  animation: spektrum-don 40s linear infinite;
+}
+@keyframes spektrum-don { to { transform: rotate(360deg); } }
+@property --aci { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes aci-don { to { --aci: 360deg; } }
+body[data-arkaplan=spektrum] .isiklar > .kart:last-child { position: relative; border-color: transparent; }
+body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
+  content: ""; position: absolute; inset: -1px; padding: 2px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--aci), #ff004c, #ffb300, #35ff6b, #00d0ff, #7a4dff, #ff004c);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);      /* yalnızca 2 px'lik kenar kalır */
+  animation: aci-don 8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-arkaplan]::before, body[data-arkaplan]::after, body[data-arkaplan] .isiklar > .kart::before { animation: none; }
+}

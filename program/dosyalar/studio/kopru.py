@@ -42,6 +42,7 @@ READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 SHAPES = ("koseli", "hafif", "yassi")      # Sistem > Tema > Şekil
+BACKGROUNDS = ("duz", "aurora", "spektrum")     # Sistem > Tema > Arka plan (arayuz/stil.css sonu)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
 
 
@@ -83,6 +84,7 @@ class Kopru:
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
                 "sekil": a.s.get("ui_shape") if a.s.get("ui_shape") in SHAPES else "hafif",
+                "arkaplan": a.s.get("ui_bg") if a.s.get("ui_bg") in BACKGROUNDS else "duz",
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
@@ -101,7 +103,7 @@ class Kopru:
 
     def ayar(self, ad, deger):
         """Aç / kapa türündeki basit ayarlar."""
-        if ad == "ui_shape" and deger in SHAPES:
+        if (ad == "ui_shape" and deger in SHAPES) or (ad == "ui_bg" and deger in BACKGROUNDS):
             self._app.s[ad] = deger
             self._kaydet()
         elif ad in SIMPLE_SETTINGS:
