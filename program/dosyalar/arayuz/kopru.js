@@ -25,8 +25,10 @@ function dugme(yazi, sinif, tikla) {
 }
 
 // Yan yana seçenek düğmeleri. liste: ["a", "b"] ya da [{k, ad}]; seçili olan vurgulu.
+// Düğmeler satırı eşit paylaşır (stil.css: .dizi.esit); 6'dan çoksa dörderli satırlara bölünür.
 function secenekler(liste, secili, tikla, sinif) {
-  const d = el("div", "dizi");
+  const d = el("div", "dizi esit");
+  d.style.setProperty("--n", liste.length <= 6 ? liste.length : 4);
   for (const o of liste) {
     const k = o.k ?? o;
     d.append(dugme(o.ad ?? o, (sinif || "") + (k === secili ? " secili" : ""), () => tikla(k)));
@@ -102,6 +104,43 @@ function renkListesi(renkler, degis, sec = {}) {
   }
   ciz();
   return kok;
+}
+
+// Gizlenenler paneli (Cihazlar, Ses, Fan): başlığa basınca açılır / kapanır; satırlar onay kutulu,
+// "Gizlemeyi kaldır" işaretlileri geri getirir. ogeler: [{id, ad, sag (isteğe bağlı öğe)}]; goster(idler).
+const gizliDurum = {};      // panel anahtarı -> {acik, secili: Set}
+function gizliPanel(kok, anahtar, baslik, ogeler, goster, bosYazi) {
+  const d = gizliDurum[anahtar] || (gizliDurum[anahtar] = { acik: false, secili: new Set() });
+  const idler = ogeler.map(o => o.id);
+  for (const id of [...d.secili]) if (!idler.includes(id)) d.secili.delete(id);
+  const ciz = () => {
+    const bas = el("button", "ac-kapa", `${d.acik ? "▾" : "▸"}  ${baslik} (${ogeler.length})`);
+    bas.addEventListener("click", () => { d.acik = !d.acik; ciz(); });
+    kok.replaceChildren(bas);
+    kok.classList.add("gizli-panel");
+    kok.classList.toggle("acik", d.acik);
+    if (!d.acik) return;
+    if (!ogeler.length) { kok.append(el("div", "bos", bosYazi || "Gizlenen yok.")); return; }
+    const ust = el("div", "dizi");
+    ust.append(dugme("Tümünü seç", "kucuk", () => { idler.forEach(i => d.secili.add(i)); ciz(); }),
+      dugme("Hiçbiri", "kucuk", () => { d.secili.clear(); ciz(); }),
+      dugme(`👁  Gizlemeyi kaldır (${d.secili.size})`, "kucuk onay" + (d.secili.size ? "" : " soluk"), () => {
+        const l = [...d.secili];
+        if (!l.length) return;
+        d.secili.clear();
+        goster(l);
+      }));
+    kok.append(ust);
+    for (const o of ogeler) {
+      const s = el("label", "satir"), t = el("input");
+      t.type = "checkbox"; t.className = "kutu-buyuk"; t.checked = d.secili.has(o.id);
+      t.addEventListener("change", () => { if (t.checked) d.secili.add(o.id); else d.secili.delete(o.id); ciz(); });
+      s.append(t, el("span", "ad soluk", o.ad));
+      if (o.sag) s.append(o.sag);
+      kok.append(s);
+    }
+  };
+  ciz();
 }
 
 // ---- Pencereler ----

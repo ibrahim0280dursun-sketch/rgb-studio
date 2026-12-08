@@ -26,8 +26,7 @@ sayfalar.cihazlar = (() => {
       k.append(h);
       for (const b of g.bolgeler) {
         const s = el("div", "satir"), ad = el("span", "ad"), t = el("input"), bl = el("span", "bilgi", b.bilgi);
-        t.type = "checkbox"; t.checked = b.secili;
-        t.style.cssText = "width:26px;height:26px;flex:none;cursor:pointer;accent-color:var(--vurgu)";
+        t.type = "checkbox"; t.checked = b.secili; t.className = "kutu-buyuk";
         t.addEventListener("change", async () => ciz(await py("cihaz_sec", [b.id], t.checked)));
         ad.append(el("div", null, b.baslik), el("div", "alt-yazi", b.alt));
         bilgiler[b.id] = bl;
@@ -37,14 +36,9 @@ sayfalar.cihazlar = (() => {
       }
       liste.append(k);
     }
-    const g = document.getElementById("ch-gizli");
-    g.replaceChildren(...v.gizli.map(b => {
-      const s = el("div", "satir");
-      s.append(el("span", "ad soluk", b.baslik), el("span", "bilgi", b.bilgi),
-        dugme("👁  Göster", "kucuk", async () => ciz(await py("cihaz_gizle", b.id, false))));
-      return s;
-    }));
-    if (!v.gizli.length) g.append(el("div", "bos", "Gizlenen cihaz yok."));
+    gizliPanel(document.getElementById("ch-gizli"), "cihazlar", "Gizlenen cihazlar",
+      v.gizli.map(b => ({ id: b.id, ad: b.baslik, sag: el("span", "bilgi", b.bilgi) })),
+      async idler => { let r; for (const id of idler) r = await py("cihaz_gizle", id, false); ciz(r); }, "Gizlenen cihaz yok.");
   }
 
   // Bölge ayarı: renk sırası testi, parlaklık, LED sayısı, ARGB fan halkası

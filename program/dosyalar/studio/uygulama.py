@@ -35,7 +35,7 @@ from . import guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
 from .ikon import apply_window_icon, create_shortcut, ICON_B64, icon_for_shortcut, load_icon_image
-from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W
+from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W, set_scene_size
 from .reklam import ad_card, ads_enabled, TEST_ADS
 from .sayfa_onizleme import OnizlemeSayfasi
 from .sayfa_ayarlar import AyarlarSayfasi
@@ -111,6 +111,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.zone_cfg = {k: dict(v) for k, v in (self.s.get("zone_cfg") or {}).items()}
         self.layout = {k: dict(v) for k, v in (self.s.get("layout") or {}).items()}
         self.layout_ver = 0
+        set_scene_size(*(self.s.get("scene_size") or (SCENE_W, SCENE_H))[:2])
         lc = self.s.get("layout_center") or [SCENE_W / 2, SCENE_H / 2]
         self.layout_center = (float(lc[0]), float(lc[1]))      # Birleşik akışta merkez (sürüklenebilir)
         self.layout_groups = [dict(g) for g in (self.s.get("layout_groups") or [])]   # [{id, name, members, dir}]

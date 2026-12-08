@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 13.4
+- Sahne alanı büyür: çerçevenin sağ / alt kenarındaki (ya da köşesindeki) tutamağı sürükle; cihazlar yeni alanın her yerine taşınır
+- Sahnenin üstünde ＋ / － düğmeleri: yakınlaş / uzaklaş (tekerlek ve orta tuş da çalışır)
+- "%100 değerleri" artık "Kaydırıcı sınırları": hız, parlaklık ve yoğunluk için en küçük ve en büyük değeri girersin, kaydırıcı ikisinin arasını yüzdeler
+- Gizlenen cihazlar / fanlar panelleri üç sayfada aynı: başlığa basınca açılır / kapanır, satırlar onay kutulu, "Tümünü seç", "Hiçbiri" ve "Gizlemeyi kaldır"
+- Seçenek düğmeleri satırı eşit paylaşır (renk sırası, efekt akışı, LED konumu…); kilit tuşları bölümü yeniden dizildi
+- Kaydırıcının tutamağı rayın içinde; renk listesindeki tik, renk ve sil kareleri aynı boyda
+- Düğmeler üzerine gelince hafifçe kalkar ve vurgu renginde parlar; "Işıklar açık / kapalı" düğmesi yumuşak geçişle değişir
+- Menüyü daralt / genişlet düğmesi (☰) hep aynı yerde durur
+- "Eski arayüze dön" düğmesi kaldırıldı
+
 ## 13.3
 - Program klasörü sadeleşti: klasörü açınca yalnızca `RGB Studio.exe` ve `dosyalar` klasörü görünür; kod, arayüz, ayarlar,
   loglar, kurulum ve kaldırma dosyaları `dosyalar` içinde

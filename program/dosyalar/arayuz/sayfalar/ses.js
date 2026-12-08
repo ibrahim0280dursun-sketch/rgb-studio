@@ -8,7 +8,6 @@ sayfalar.ses = (() => {
     const liste = document.getElementById("ses-liste"), gizli = document.getElementById("ses-gizli");
     if (!liste) return;                                   // sayfa değişmiş
     liste.replaceChildren();
-    gizli.replaceChildren();
     if (v === null) {                                     // cihazlar henüz okunmadı
       liste.append(el("div", "bos", "Ses cihazları okunuyor…"));
       return;
@@ -25,12 +24,9 @@ sayfalar.ses = (() => {
       liste.append(s);
     });
     if (!v.shown.length) liste.append(el("div", "bos", "Listede cihaz yok."));
-    for (const d of v.hidden) {
-      const s = el("div", "satir");
-      s.append(el("span", "ad soluk", d.name), dugme("Göster", "kucuk", async () => ciz(await py("ses_gizle", d.id, false))));
-      gizli.append(s);
-    }
-    if (!v.hidden.length) gizli.append(el("div", "bos", "Gizlenen cihaz yok. Gizlenen cihaza otomatik geçilmez."));
+    gizliPanel(gizli, "ses", "Gizlenen cihazlar", v.hidden.map(d => ({ id: d.id, ad: d.name })),
+      async idler => { let r; for (const id of idler) r = await py("ses_gizle", id, false); ciz(r); },
+      "Gizlenen cihaz yok. Gizlenen cihaza otomatik geçilmez.");
   }
 
   return {

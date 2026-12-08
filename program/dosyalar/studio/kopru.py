@@ -28,7 +28,7 @@ from .sistem import (autostart_enabled, close_processes, find_conflicts, find_op
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
-                       ring_template, SCENE_H, SCENE_W)
+                       ring_template, SCENE, set_scene_size)
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
@@ -89,14 +89,6 @@ class Kopru:
             a.power = bool(acik)
         a.wake.set()
         return a.power
-
-    def eski_arayuz(self):
-        """Eski (Tkinter) arayüze döner: ayarı kapatır, programı yeniden açar."""
-        a = self._app
-        a.s["new_ui"] = False
-        a._save_now()
-        relaunch(["--restarted"])
-        self._cik()
 
     def _cik(self):
         self._app.uiq.put(("tray", "quit"))
@@ -672,7 +664,7 @@ class Kopru:
             scene = a.scene_ui
             center = list(a.layout_center)
         self._son_sahne = scene
-        return {"en": SCENE_W, "boy": SCENE_H, "merkez": center, "gizli": list(a.s.get("hidden_zones") or []),
+        return {"en": SCENE[0], "boy": SCENE[1], "merkez": center, "gizli": list(a.s.get("hidden_zones") or []),
                 "kutular": [{"id": t["id"], "ad": t["label"], "kutu": [round(v, 1) for v in t["box4"]],
                              "pos": [[round(x, 1), round(y, 1)] for x, y in pos], "r": round(r, 2),
                              "daire": [[round(v, 1) for v in c] for c in t.get("circles") or []]}
@@ -855,6 +847,18 @@ class Kopru:
     def tasi(self, idler, dx, dy):
         self._app._move_boxes(list(idler), float(dx), float(dy))
         self._kaydet()
+
+    def alan(self, en, boy):
+        """Sahnenin boyutu (çerçeve sürüklenince). Cihazların ve MERKEZ'in kapladığı yerden küçük olamaz."""
+        a = self._app
+        with a.lock:
+            kutular = [t["box4"] for t in a.scene_ui]
+            mx, my = a.layout_center
+        en = max([float(en), mx] + [b[0] + b[2] for b in kutular])
+        boy = max([float(boy), my] + [b[1] + b[3] for b in kutular])
+        a.s["scene_size"] = set_scene_size(en, boy)
+        self._kaydet()
+        return self.sahne()
 
     def merkez(self, x, y):
         self._app._move_center(float(x), float(y))

@@ -18,8 +18,7 @@ from .ayarlar import save_settings, tr_key
 from .tema import (DANGER, SUCCESS, _mixhex, ACC, ACC_H, CANVAS_BG, CARD, CARD2, FONT, FONT_B, FONT_S, GRID1, GRID2, GRID3,
                    LINE, MUTED, TXT)
 from .parcaciklar import ask_text, auto_wrap, ButtonGrid, flat_button, tab_panel, FlowFrame, make_card, purple_check, ScrollFrame, set_button_bg
-from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE_H,
-    SCENE_W)
+from .yerlesim import (box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE)
 from .sahne import SceneView
 
 
@@ -657,9 +656,9 @@ class YerlesimSayfasi:
             boxes = [self.layout[z] for z in ids if z in self.layout]
             if boxes:            # hep birlikte taşınır; alan dışına taşan olmasın diye ortak sınır
                 dx = max(dx, max(-b["x"] for b in boxes))
-                dx = min(dx, min(SCENE_W - b["w"] - b["x"] for b in boxes))
+                dx = min(dx, min(SCENE[0] - b["w"] - b["x"] for b in boxes))
                 dy = max(dy, max(-b["y"] for b in boxes))
-                dy = min(dy, min(SCENE_H - b["h"] - b["y"] for b in boxes))
+                dy = min(dy, min(SCENE[1] - b["h"] - b["y"] for b in boxes))
                 for b in boxes:
                     b["x"] += dx
                     b["y"] += dy
@@ -719,10 +718,10 @@ class YerlesimSayfasi:
                             b["custom_pos"] = [[1 - fx, fy] for fx, fy in cp]
                     elif action in ("grow", "shrink"):
                         k = 1.2 if action == "grow" else 1 / 1.2
-                        b["w"] = max(30.0, min(SCENE_W, b["w"] * k))
-                        b["h"] = max(30.0, min(SCENE_H, b["h"] * k))
-                    b["x"] = max(0.0, min(SCENE_W - b["w"], b["x"]))
-                    b["y"] = max(0.0, min(SCENE_H - b["h"], b["y"]))
+                        b["w"] = max(30.0, min(SCENE[0], b["w"] * k))
+                        b["h"] = max(30.0, min(SCENE[1], b["h"] * k))
+                    b["x"] = max(0.0, min(SCENE[0] - b["w"], b["x"]))
+                    b["y"] = max(0.0, min(SCENE[1] - b["h"], b["y"]))
             self.layout_ver += 1
         self.s["layout"] = self.layout
         self.layout_view.invalidate()
@@ -734,7 +733,7 @@ class YerlesimSayfasi:
 
     def _move_center(self, x, y):
         with self.lock:
-            self.layout_center = (max(0.0, min(SCENE_W, x)), max(0.0, min(SCENE_H, y)))
+            self.layout_center = (max(0.0, min(SCENE[0], x)), max(0.0, min(SCENE[1], y)))
             self.layout_ver += 1
             self.instances = {}
         self.s["layout_center"] = list(self.layout_center)
