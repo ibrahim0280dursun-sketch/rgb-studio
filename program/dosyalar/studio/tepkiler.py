@@ -187,7 +187,7 @@ class InputHooks:
         return KEYS.need_raw() or any(k.startswith(("mouse:", "hid:")) for keys, _ in self.hotkeys for k in keys)
 
     def start_raw(self):
-        RAW.on_dev = self._raw_dev
+        RAW.on_dev, RAW.on_key = KEYS.raw, self._raw_key
         RAW.start(self.key_down, self.key_up, self.note)
 
     def set_hotkeys(self, items):
@@ -287,24 +287,24 @@ class InputHooks:
             out[name] = on
         return out
 
-    def _raw_dev(self, dev, kid, down):
-        if down and kid.startswith("sc:") and not self.raw_key:
-            self.raw_key = time.monotonic()
-        KEYS.raw(dev, kid, down)
+    def _raw_key(self, vk, down):
+        """Klavye Raw Input'a kayıtlıyken ve programın penceresi açıkken Windows klavye kancasını ÇAĞIRMAZ (pencere
+        tepsiye gizliyken çağırır): tepkiler, kısayollar ve kısayol kaydı pencere açıkken çalışmıyordu. Kancanın
+        görmediği basış Raw Input'tan aynı yola verilir (13.12). Kanca çalışıyorsa önce o görür; burası karışmaz
+        (kancanın yuttuğu, yani başka işe atanmış tuş da tepki vermez)."""
+        fn = getattr(self, "on_press" if down else "on_release", None)
+        if fn and time.monotonic() - self.hook_seen > 0.3:
+            from pynput.keyboard import KeyCode
+            fn(self.vk_keys.get(vk) or KeyCode.from_vk(vk))
 
     def _watch(self):
-        """Kanca sessizce ölebilir (Windows geç yanıt veren alt düzey kancayı haber vermeden kaldırır; geri çağrıdaki
-        hata da pynput dinleyicisini durdurur): tepkiler ve tuş atamaları yeniden başlatılana kadar çalışmaz olur.
-        Raw Input bir klavye basışı görüp kanca görmediyse ya da dinleyici durduysa kanca yeniden kurulur (13.8).
-        shortcut: sessiz ölüm yalnızca Raw Input açıkken (cihaza özel / fare / HID ataması, kısayol) fark edilir."""
+        """Geri çağrıdaki hata pynput dinleyicisini durdurur: tepkiler ve tuş atamaları çalışmaz olur. Dinleyici
+        durduysa kanca yeniden kurulur (13.8)."""
         kl, ml = getattr(self, "kl", None), getattr(self, "ml", None)
         if not self.started or kl is None or ml is None:
             return
         now = time.monotonic()
         dead = any(hasattr(l, "is_alive") and not l.is_alive() for l in (kl, ml))
-        if self.raw_key and now - self.raw_key > 0.5:
-            dead = dead or self.hook_seen < self.raw_key - 0.5
-            self.raw_key = 0.0
         if dead and now - self.restarted > 5:
             self.restarted = now
             self.note("kanca", "yeniden kuruldu")
@@ -316,7 +316,7 @@ class InputHooks:
             self.started = False
             self.start()
 
-    raw_key = hook_seen = restarted = 0.0
+    hook_seen = restarted = 0.0
     react_held = {}          # tuş adı -> son "basıldı" anı (otomatik tekrarı ayırmak için)
 
     def start(self):
@@ -356,6 +356,8 @@ class InputHooks:
                 if KEYS.mouse(msg, data):
                     self.ml.suppress_event()
 
+            self.on_press, self.on_release = on_press, on_release
+            self.vk_keys = {k.value.vk: k for k in getattr(keyboard, "Key", ())}      # pynput'un kendi çevirisiyle aynı
             self.kl = keyboard.Listener(on_press=on_press, on_release=on_release, win32_event_filter=key_filter)
 
             def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
