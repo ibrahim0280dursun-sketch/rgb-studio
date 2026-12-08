@@ -821,6 +821,7 @@ class Kopru:
             "gruplar": groups,
             "semalar": [{"ad": p["name"], "fav": bool(p.get("fav"))} for p in a.layout_presets],
             "tepki": {"kb": a.react_kb, "ms": a.react_ms, "kb_sec": list(KB_REACTIONS), "ms_sec": list(MOUSE_REACTIONS),
+                      "isik": {k: to_hex(c) if c else "" for k, c in a.react_light.items()},
                       "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
                       "hata": INPUT.error or ""},
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
@@ -1036,6 +1037,16 @@ class Kopru:
     def tepki(self, tur, secenek):
         if secenek in (KB_REACTIONS if tur == "kb" else MOUSE_REACTIONS):
             self._app._set_reaction("kb" if tur == "kb" else "ms", secenek)
+        return self._isik()
+
+    def tepki_isik(self, tur, renk):
+        """Tuş ışığı tepkisinin rengi ("kb" klavye, "ms" fare); renk boşsa program tepki renklerinden kendisi seçer."""
+        a, tur = self._app, "kb" if tur == "kb" else "ms"
+        c = next((tuple(x["rgb"]) for x in _renkler([{"rgb": renk, "on": True}])), None) if renk else None
+        with a.lock:
+            a.react_light = {**a.react_light, tur: c}
+        a.s["react_light"] = {k: list(v) if v else None for k, v in a.react_light.items()}
+        self._kaydet()
         return self._isik()
 
     def renk_gecis(self, k):

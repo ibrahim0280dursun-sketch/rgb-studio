@@ -181,15 +181,24 @@ assert r.mouse_led_for({"logo":0},"left") is None
 pos=[(x*10.0,y*10.0) for y in range(3) for x in range(10)]; c0=[(0,0,0)]*30
 rw=r.row_overlay(c0,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.02,(0,255,0))
 assert rw[14][1]>100 and all(rw[i]==(0,0,0) for i in list(range(10))+list(range(20,30))), rw
-far=r.row_overlay(c0,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.25,(0,255,0)); assert far[14][1]<20 and (far[10][1]>20 or far[19][1]>20), far
+far=r.row_overlay(c0,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.25,(0,255,0)); assert far[12][1]>far[14][1]>20 and far[12][1]>far[10][1], far   # cephe ilerledi, ardında iz kaldı
 for md in (r.KB_ROW, r.KB_WAVE):
     app._set_reaction("kb", md); time.sleep(0.3)
-    kl.kw['on_press'](types.SimpleNamespace(name=None, vk=0x51, char="q")); lit=False
+    kq=types.SimpleNamespace(name=None, vk=0x51, char="q"); kl.kw['on_release'](kq); kl.kw['on_press'](kq); lit=False
     for _ in range(12):
         time.sleep(0.03)
         with app.lock: kbv=dict(app.preview)[kbid]
         lit=lit or any(c[1]>60 for c in kbv)
     assert lit, md
+# 13.11: basılı tutmanın otomatik tekrarı yeni tepki saymaz; bırakıp basınca sayar. Seçilen tuş ışığı rengi kullanılır
+r.INPUT.drain(); kl.kw['on_press'](kq); kl.kw['on_press'](kq); assert r.INPUT.drain()==[]
+kl.kw['on_release'](kq); kl.kw['on_press'](kq); assert [e[0] for e in r.INPUT.drain()]==["key"]
+app._set_reaction("kb", r.KB_KEY)
+with app.lock: app.react_light={"kb":(0,0,255),"ms":None}
+time.sleep(0.3); kl.kw['on_release'](kq); kl.kw['on_press'](kq); time.sleep(0.08)
+with app.lock: kbv=dict(app.preview)[kbid]
+assert kbv[qi][2]>150 and kbv[qi][1]<60, kbv[qi]
+with app.lock: app.react_light={"kb":None,"ms":None}
 app.s["react_kb"]="Tuş ışığı"; assert r.OLD_REACTIONS["Tuş ışığı"]==r.KB_WAVE and r.OLD_REACTIONS["Flaş"]==r.MS_ALL
 app._set_reaction("kb","Kapalı"); app._set_reaction("ms","Kapalı")
 ok.append("klavye/fare tepkileri: aynı sıra, sadece tuş, tüm fare")

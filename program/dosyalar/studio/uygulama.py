@@ -152,6 +152,9 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
         self.fps = self.s.get("fps") if self.s.get("fps") in FPS_CHOICES else FPS
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]
+        rl = self.s.get("react_light") if isinstance(self.s.get("react_light"), dict) else {}
+        self.react_light = {k: tuple(int(v) for v in rl[k][:3]) if isinstance(rl.get(k), list) and len(rl[k]) >= 3 else None
+                            for k in ("kb", "ms")}       # tuş ışığının rengi (13.11); None = kendisi seçer
         self.react_idx = 0
         self.color_seq = None      # Renk değiştir son renkleri (motor, 12.11)
         self.hue_shift = {}        # Renk değiştir ton kayması {bölge: (kendi renkli modda, palet modunda)} (motor, 12.14)

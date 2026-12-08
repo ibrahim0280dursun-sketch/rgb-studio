@@ -51,6 +51,7 @@ DEFAULTS = {
     "slider_max": {"speed_ms": 333, "bright": 100, "intensity_ms": 0, "speed_min_ms": 9990, "bright_min": 0,
                    "intensity_min_ms": 1800},
     "color_switch": "list",   # Renk değiştir: "list" atadığım renkler sırayla, "random" rastgele
+    "react_light": {"kb": None, "ms": None},     # tuş ışığı tepkisinin rengi [r, g, b]; None = tepki renklerinden kendisi seçer
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],

@@ -303,12 +303,15 @@ sayfalar.isiklar = (() => {
   // ---- Tepkiler, kısayollar, kilit tuşları ----
   function tepkiler() {
     const t = v.tepki, k = v.kilit;
-    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))),
-      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))),
-      baslik("'Renk değiştir' şu renklere geçsin"),
-      ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
-      baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
-      not("'Atadığım renkler' seçiliyse sırayla bunlara geçer; tuş dalgası da bu renkte olur.\nTuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner.")];
+    // tuş ışığının rengi: seçilmediyse program tepki renklerinden modun renginden ayrışanı kullanır
+    const isik = tur => {
+      const s = el("div", "satir"), r = t.isik[tur];
+      s.append(el("span", "ad", "Tuş ışığının rengi" + (r ? "" : "  (kendisi seçer)")), renkGirisi(r || t.renkler[0].rgb, x => uygula("tepki_isik", tur, x)));
+      if (r) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_isik", tur, "")), { title: "Rengi program seçsin" }));
+      return s;
+    };
+    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"),
+      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))), isik("ms")];
     if (t.hata) cikti.push(el("p", "kotu", t.hata));
     cikti.push(baslik("Kısayol tuşları"), not("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."));
     if (!v.kisayollar.length) cikti.push(not("Henüz kısayol yok."));
@@ -318,7 +321,11 @@ sayfalar.isiklar = (() => {
       s.append(ad, dugme("✎", "kucuk", () => kisayolPenceresi(i)), dugme("Sil", "kucuk tehlike", () => uygula("kisayol_sil", i)));
       cikti.push(s);
     });
-    cikti.push(dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)));
+    cikti.push(dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)),
+      baslik("'Renk değiştir' şu renklere geçsin"),
+      ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
+      baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
+      not("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay dalga): dalga yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
     const tuslar = el("div", "dizi uc kilit-tuslar"), renkler = el("div", "kilit-renkler");
     for (const [a, ad] of [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]]) tuslar.append(onayKutusu(ad, k[a], x => uygula("kilit", a, x)));
     const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };

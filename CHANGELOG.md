@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 13.11
+- Tuş ışığı dalgaları gerçek klavyede görünür: dalga yarı hızda ilerler ve ardında yavaş sönen bir iz bırakır (ince, hızlı halka klavyenin yenileme hızında seçilmiyordu); yatay dalga yalnızca basılan tuşun satırında kalır
+- Tuş ışığının rengi seçilebilir: klavye ve fare için ayrı renk (Tepkiler sekmesi); seçilmezse program tepki renklerinden modun renginden ayrışanı kullanır
+- Basılı tutulan tuş her tekrarında yeni dalga başlatmaz
+- Tepkiler sekmesinde kısayol tuşları tepki renklerinin önünde
+
 ## 13.10
 - Tuş ışığı tepkileri görünür: tepki rengi modun kendi rengiyle neredeyse aynıysa (ör. beyaz renkli modda beyaz tepki) moddan en uzak tepki rengi kullanılır
 - Farenin DPI düğmesine atanan iş DPI kademeleri değişince de çalışır (düğmenin raporu kademelere göre değişiyordu, eski kayıtla eşleşmiyordu); eski kayıtlar kendiliğinden taşınır. Düğmeye "DPI değiştir" atanmışsa fare kademeyi kendi değiştirir, program ikinci kez değiştirmez
