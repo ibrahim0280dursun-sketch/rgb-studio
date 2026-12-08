@@ -318,7 +318,8 @@ H="hid:1038:183C:FFC1:00ad02%s1f2c0000"; old=list(app.hotkeys)
 I.set_hotkeys([{"keys": [H % "01"], "action": "color"}]); I.drain()
 for st in ("01","00","01","00"):
     assert I.key_down(H % st)=="color", st; I.key_up(H % st)                  # her basış çalışır, tuş basılı kalmaz
-assert I.key_down("hid:1038:183C:FFC1:00ad03001f2d0000") is None                 # iki baytı farklı: başka tuş
+H3="hid:1038:183C:FFC1:00ad03001f2d0000"; assert I.key_down(H3)=="color"; I.key_up(H3)   # 13.10: kademeler değişse de aynı düğme (sabit kimlik)
+assert I.key_down("hid:1038:183C:FFC1:00ae03001f2d0000") is None                 # başka rapor: başka tuş
 assert I.key_down("hid:1038:161C:FFC1:00ad02001f2c0000") is None                 # başka cihaz
 I.set_hotkeys([{"keys": [H % "01"], "action": "color"}, {"keys": [H % "00"], "action": "mode"}])
 assert I.key_down(H % "00")=="mode"; I.key_up(H % "00")                         # ayrıca atanmış rapor kendi kısayolunu çalıştırır

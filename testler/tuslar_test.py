@@ -174,6 +174,16 @@ assert "dpi" in k.dpi_kaydet("1038:183C", [500, 1600], 1) and calls == [(("1038:
 assert app.s["dpi"] == {"1038:183C": {"levels": [500, 1600], "sel": 1}} and "hata" in k.dpi_kaydet("1038:183C", [], 0)
 assert D.next_level(app.s) == 500 and calls[-1] == (("1038:183C", [500, 1600], 0), {}) and app.s["dpi"]["1038:183C"]["sel"] == 0
 assert isinstance(k.tuslar()["dpi"], list)
+# 13.10: DPI düğmesinin raporu kademelere göre değişir; kimlik raporun sabit başı, eski kayıt ona taşınır
+L, C = "hid:1038:183C:FFC1:00ad02001f2c0000", "hid:1038:183C:FFC1:00ad"
+cf = r.clean_keys({"on": True, "profiles": [{"name": "a", "map": {L: {"t": "dpi"}}}], "extra": [{"k": L, "name": "dpi", "kind": "fare"}]})
+assert cf["profiles"][0]["map"] == {C: {"t": "dpi"}} and cf["extra"][0]["k"] == C and r.INPUT._hid_button("hid:1038:183C:FFC1:00ad02011f280000") == C
+r.KEYS.configure({"on": True, "profiles": [{"name": "a", "map": {C: {"t": "dpi"}}}]}); hit.clear(); r.KEYS.hid(C); time.sleep(0.1); assert hit == []
+r.KEYS.configure({"on": True, "profiles": [{"name": "a", "map": {C: {"t": "key", "k": "sc:1E"}}}]}); got = []; r.KEYS.send = lambda *a: got.append(a)
+r.KEYS.hid(C); time.sleep(0.2); assert got == [("sc:1E", True), ("sc:1E", False)], got
+r.KEYS.send = lambda *a: None
+assert r.react_color([(255, 255, 255), (139, 92, 246)], 0, [(255, 255, 255), (78, 0, 255)]) == (139, 92, 246)
+assert r.react_color([(255, 255, 255), (139, 92, 246)], 0, [(0, 0, 255)]) == (255, 255, 255) and r.react_color([(9, 9, 9)], 3, None) == (9, 9, 9)
 bp = D.buttons_packet("1038:183C")       # 13.9: ek düğmeler F13-F15, ötekiler fabrika değeri
 assert len(bp) == 65 and bp[:3].hex() == "002a01" and bp[2 + 0x19:2 + 0x1B].hex() == "5168" and bp[2 + 0x23:2 + 0x25].hex() == "516a"
 assert bp[2 + 0x28] == 0x30 and bp[2 + 0x2D] == 0x31 and bp[2 + 0x32] == 0x32 and bp[2 + 0x14] == 5 and not any(bp[57:])
