@@ -56,9 +56,11 @@ def yerel_ip():
 
 
 def guvenlik_duvari(ac):
-    """Windows güvenlik duvarında yalnızca özel ağa TCP + UDP kuralı ekler (ac) ya da siler."""
+    """Windows güvenlik duvarında yalnızca özel ağa TCP + UDP kuralı ekler (ac) ya da siler.
+    Kural eklenemediyse False döner (silme hatası sayılmaz: kural yoksa zaten başarısız olur)."""
     if sys.platform != "win32":
-        return
+        return True
+    tamam = True
     ad = "name=RGB Studio Telefon"
     komutlar = [["netsh", "advfirewall", "firewall", "delete", "rule", ad]]      # önce sil: çift kural olmasın
     if ac:
@@ -66,9 +68,14 @@ def guvenlik_duvari(ac):
                       "profile=private", f"protocol={p}", f"localport={PORT}"] for p in ("TCP", "UDP")]
     for k in komutlar:
         try:
-            subprocess.run(k, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+            c = subprocess.run(k, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
+            if c.returncode and "add" in k:
+                tamam = False
+                write_log(f"Güvenlik duvarı kuralı eklenemedi ({c.returncode}): {c.stdout!r} {c.stderr!r}")
         except Exception as e:
+            tamam = False
             write_log(f"Güvenlik duvarı: {e!r}")
+    return tamam
 
 
 def _ozet(anahtar):
@@ -177,6 +184,7 @@ class Telefon:
 
     def baslat(self):
         """Sunucuyu açar; hata metni ya da None döner."""
+        istenen = self.port
         try:
             self._sunucu = _Sunucu((self.host, self.port), _Istek)
             self.port = self._sunucu.server_address[1]
@@ -186,7 +194,8 @@ class Telefon:
             sunucu, self._sunucu = self._sunucu, None
             if sunucu:
                 sunucu.server_close()
-            return f"Telefon sunucusu açılamadı (port {self.port} dolu olabilir): {e}"
+            write_log(f"Telefon sunucusu açılamadı: {e!r}")
+            return f"{istenen} numaralı port kullanımda"
         self._sunucu.telefon = self
         threading.Thread(target=self._sunucu.serve_forever, daemon=True).start()
         threading.Thread(target=self._bul, args=(self._udp,), daemon=True).start()

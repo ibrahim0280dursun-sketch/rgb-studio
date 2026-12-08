@@ -53,12 +53,13 @@ cagri = []
 r.guvenlik_duvari = lambda ac: cagri.append(ac)
 assert "telefon" not in r.IZINLI and "telefon_ac" not in r.IZINLI
 k.guc(True); app.s["phone_remote"] = False
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_telefon_log_")            # port hatası log yazar: gerçek loglara gitmesin
 tutan = socket.socket(); tutan.bind(("0.0.0.0", 0))                 # port dolu
 r.PORT = tutan.getsockname()[1]
 k2 = r.Kopru(app)
 d = k2.telefon_ac(True)
-assert "port" in d["hata"] and d["acik"] is False and app.s["phone_remote"] is False and cagri[-1] is False
-tutan.close(); cagri.clear()
+assert d["hata"] == f"{r.PORT} numaralı port kullanımda" and d["acik"] is False and app.s["phone_remote"] is False and cagri[-1] is False
+tutan.close(); cagri.clear(); r._LOG_FILE.clear()
 r.PORT = 0
 assert k.telefon()["acik"] is False and k.telefon()["hata"] == ""
 d = k.telefon_ac(True); json.dumps(d)
@@ -73,6 +74,10 @@ js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js
 d = k.telefon_ac(False)
 assert d["acik"] is False and cagri[-1] is False and k._telefon.acik is False and app.s["phone_remote"] is False
+r.guvenlik_duvari = lambda ac: False                                # kural eklenemedi: sunucu açık, hata yazılı
+d = k.telefon_ac(True)
+assert d["acik"] is True and "Güvenlik duvarı" in d["hata"] and app.s["phone_remote"] is True
+k.telefon_ac(False)
 
 # --- 5) arka plan olayları sayfaya JS çağrısı olarak gider
 assert r.olay_js("audio", None) == 'olay("ses", null)'

@@ -597,11 +597,13 @@ class Kopru:
         a = self._app
         if acik:
             a.s["phone_remote"] = True
-            guvenlik_duvari(True)
+            duvar = guvenlik_duvari(True)
             self._telefon_hata = self._telefon_kur() or ""
             if self._telefon_hata:               # açılamadı: ayar da kural da kapalı kalsın
                 a.s["phone_remote"] = False
                 guvenlik_duvari(False)
+            elif duvar is False:                 # sunucu açık ama telefon ağdan ulaşamayabilir
+                self._telefon_hata = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
         else:
             a.s["phone_remote"], self._telefon_hata = False, ""
             if self._telefon:
