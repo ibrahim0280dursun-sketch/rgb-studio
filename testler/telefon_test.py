@@ -88,6 +88,29 @@ assert ist("/api/guc", {"a": 1}, A)[0] == 400
 assert ist("/api/guc", b"x" * 70000, A)[0] == 413
 assert ist("/api/guc", [1, 2, 3], A)[0] == 500
 
+# --- bozuk istekler: yanıt gelir, sunucu ayakta kalır
+import socket
+def ham_ist(yol, baslik, govde=b"", anahtar=None):
+    k = socket.create_connection(("127.0.0.1", t.port), timeout=15)
+    ek = f"X-Anahtar: {anahtar}\r\n" if anahtar else ""
+    k.sendall(f"POST {yol} HTTP/1.0\r\n{ek}{baslik}\r\n".encode() + govde)
+    ilk = b""
+    while b"\r\n" not in ilk:
+        p = k.recv(1024)
+        if not p:
+            break
+        ilk += p
+    k.close()
+    return int(ilk.split()[1])
+for yol, ak in (("/api/guc", A), ("/esles", None)):
+    assert ham_ist(yol, "Content-Length: abc\r\n", anahtar=ak) == 400, yol
+    assert ham_ist(yol, "Content-Length: -1\r\n", anahtar=ak) == 400, yol
+    for govde in (b"[" * 60000, b"yok bu json degil"):
+        assert ham_ist(yol, f"Content-Length: {len(govde)}\r\n", govde, ak) in (400, 403), yol
+assert ham_ist("/api/guc", "Content-Length: 5\r\n", b"[[[[[", A) == 400
+assert ham_ist("/api/guc", "Content-Length: 70000\r\n", b"x" * 70000, A) == 413
+assert ist("/api/durum", [], A)[0] == 200
+
 # --- unut
 t.unut("Telefon")
 assert ist("/api/durum", [], A)[0] == 401 and t.telefonlar() == []

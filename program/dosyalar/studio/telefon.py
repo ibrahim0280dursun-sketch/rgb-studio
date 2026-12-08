@@ -47,6 +47,8 @@ def _ozet(anahtar):
 
 
 class _Istek(BaseHTTPRequestHandler):
+    timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
+
     def log_message(self, *a):
         pass
 
@@ -85,11 +87,16 @@ class _Istek(BaseHTTPRequestHandler):
 
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""
-        n = int(self.headers.get("Content-Length") or 0)
-        if n > GOVDE_SINIR:
-            self.rfile.read(min(n, 1 << 20))
-            return b"", True
-        return self.rfile.read(n), False
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+            if n < 0:
+                raise ValueError
+            if n > GOVDE_SINIR:
+                self.rfile.read(min(n, 1 << 20))
+                return b"", True
+            return self.rfile.read(n), False
+        except OSError:                                # zaman aşımı: eksik gövde
+            raise ValueError("gövde okunamadı")
 
     def do_POST(self):
         if not self._ag_tamam():
@@ -105,14 +112,14 @@ class _Istek(BaseHTTPRequestHandler):
             return self._yanit(401, {"hata": "Anahtar gerekli"})
         if ad not in IZINLI:
             return self._yanit(403, {"hata": "İzin yok"})
-        ham, buyuk = self._govde()
-        if buyuk:
-            return self._yanit(413, {"hata": "Gövde çok büyük"})
         try:
+            ham, buyuk = self._govde()
+            if buyuk:
+                return self._yanit(413, {"hata": "Gövde çok büyük"})
             args = json.loads(ham or b"[]")
             if not isinstance(args, list):
                 raise ValueError
-        except ValueError:
+        except (ValueError, RecursionError):
             return self._yanit(400, {"hata": "Gövde JSON liste olmalı"})
         try:
             sonuc = getattr(tel.kopru, ad)(*args)
@@ -178,8 +185,8 @@ class Telefon:
             ham, buyuk = istek._govde()
             veri = {} if buyuk else json.loads(ham or b"{}")
             kod, ad = str(veri.get("kod", "")), str(veri.get("ad", ""))
-        except (ValueError, AttributeError):
-            kod, ad = "", ""
+        except (ValueError, RecursionError, AttributeError):
+            return istek._yanit(400, {"hata": "Gövde JSON olmalı"})
         with self._kilit:
             gecerli = self._kod is not None and time.time() < self._kod_bitis
             if gecerli and hmac.compare_digest(kod, self._kod):
