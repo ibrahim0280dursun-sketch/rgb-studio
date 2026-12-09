@@ -273,8 +273,18 @@ function sekilYaz(sekil) {
 }
 
 // Hareketli arka plan (Sistem > Tema): görünümü stil.css sonunda, body[data-arkaplan=...]
-function arkaplanYaz(ad) {
+// "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: duvar_sec); video oynar, scene'in yalnızca önizleme resmi var.
+function arkaplanYaz(ad, duvar) {
   document.body.dataset.arkaplan = durumu.arkaplan = ad;
+  document.getElementById("we-arka")?.remove();
+  if (ad !== "we" || !duvar) return;
+  durumu.duvar = duvar;
+  const e = el(duvar.dosya ? "video" : "img");
+  e.id = "we-arka";
+  if (duvar.dosya) { e.muted = e.loop = e.playsInline = true; e.autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  else e.alt = "";
+  e.src = duvar.dosya || duvar.onizleme;
+  document.body.prepend(e);
 }
 
 function temaYaz(tema) {
@@ -359,7 +369,7 @@ window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
   temaYaz(durumu.tema);
   sekilYaz(durumu.sekil);
-  arkaplanYaz(durumu.arkaplan);
+  arkaplanYaz(durumu.arkaplan, durumu.duvar);
   document.getElementById("logo-ikon").src = durumu.ikon;
   document.body.classList.toggle("dar", durumu.menu_dar);
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));

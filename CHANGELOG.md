@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.17
+- Arka plan Wallpaper Engine'den seçilebilir: Sistem > Tema > Arka plan > Wallpaper Engine… ile Steam'deki kütüphanen önizlemeli listelenir. Video türündekiler hareketli oynar, scene türündekilerin önizleme resmi kullanılır; web türü desteklenmez
+
 ## 13.16
 - Telefondan kontrol: Sistem kartında QR kod (telefonun kamerasıyla okutunca sayfa açılır; "Telefon ekle"den sonra okutulursa eşleşme kodu da kendiliğinden girilir)
 - Telefon sayfasında cihaz seçimi: mod seçili cihazlara uygulanır (kendi modu olan cihazlarda mod değişmiyordu)
