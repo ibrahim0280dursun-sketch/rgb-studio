@@ -15,7 +15,7 @@
   /* ---- Bunlar senin: istediğin gibi değiştir ---- */
   --kose: 6px;                           /* kartların köşe yuvarlaklığı (0 = keskin) */
   --kose-kucuk: 3px;                     /* düğme ve satırların köşesi */
-  --bulaniklik: 14px;                    /* cam bulanıklığı (0px = kapalı; zayıf ekran kartında kapat) */
+  --bulaniklik: 14px;                    /* cam bulanıklığı: program doldurur (Sistem > Tema > Bulanıklık) */
   --bosluk: 14px;                        /* kartlar ve kenarlar arasındaki boşluk */
   --cam: rgba(255, 255, 255, .06);       /* cam panellerin rengi (son sayı saydamlık) */
   --cam-cizgi: rgba(255, 255, 255, .12); /* cam panellerin kenar çizgisi */
@@ -408,7 +408,7 @@ dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde 
    Yalnızca transform canlandırılır (ekran kartında döner, sayfa yeniden boyanmaz). ---- */
 body[data-arkaplan=aurora], body[data-arkaplan=spektrum], body[data-arkaplan=we] { background: var(--zemin); }
 /* Wallpaper Engine'den seçilen duvar kağıdı (kopru.js arkaplanYaz): yazılar okunsun diye soluk; resim küçük olduğu için bulanık */
-#we-arka { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; opacity: .4; }
+#we-arka { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; opacity: var(--we-gorunurluk, .4); }
 img#we-arka { filter: blur(28px); transform: scale(1.15); }
 .we-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 55vh; overflow-y: auto; margin-bottom: 10px; }
 .we-kutu { padding: 0 0 6px; font: inherit; text-align: left; cursor: pointer; overflow: hidden; color: var(--yazi); background: var(--yuzey);

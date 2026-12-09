@@ -46,6 +46,8 @@ DEFAULTS = {
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
     "ui_shape": "hafif",   # yeni arayüz: düğme / kart şekli ("koseli" | "hafif" | "yassi"), Sistem > Tema
     "ui_bg": "duz",        # yeni arayüz: arka plan ("duz" | "aurora" | "spektrum" | "we"), Sistem > Tema
+    "ui_bg_alpha": 40,     # Wallpaper Engine duvar kağıdının görünürlüğü (%10–100), Sistem > Tema
+    "ui_blur": 14,         # kartların arkasını bulandırma (0–30 px; stil.css --bulaniklik), Sistem > Tema
     "ui_bg_we": "",        # ui_bg "we" iken seçili Wallpaper Engine duvar kağıdının atölye kimliği (duvar.py)
     "menu_dar": False,     # yeni arayüz: sol menü daraltılmış mı
     "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
@@ -261,4 +263,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "13.16"
+APP_VERSION = "13.17"

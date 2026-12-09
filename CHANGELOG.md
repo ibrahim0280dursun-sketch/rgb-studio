@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.18
+- Sistem > Tema > Arka plan'a iki kaydırıcı: "Görünürlük" (Wallpaper Engine arka planı ne kadar belirgin olsun) ve "Bulanıklık" (kartların arkası ne kadar bulansın; 0 = arka plan kartların içinden net görünür)
+
 ## 13.17
 - Arka plan Wallpaper Engine'den seçilebilir: Sistem > Tema > Arka plan > Wallpaper Engine… ile Steam'deki kütüphanen önizlemeli listelenir. Video türündekiler hareketli oynar, scene türündekilerin önizleme resmi kullanılır; web türü desteklenmez
 
