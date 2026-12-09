@@ -287,6 +287,13 @@ function arkaplanYaz(ad, duvar) {
   document.body.prepend(e);
 }
 
+// Sistem > Tema kaydırıcıları: duvar kağıdının görünürlüğü (%) ve kartların arkasını bulandırma (px)
+function camYaz(gorunurluk, bulaniklik) {
+  durumu.gorunurluk = gorunurluk; durumu.bulaniklik = bulaniklik;
+  document.documentElement.style.setProperty("--we-gorunurluk", gorunurluk / 100);
+  document.documentElement.style.setProperty("--bulaniklik", bulaniklik + "px");
+}
+
 function temaYaz(tema) {
   for (const [ad, deger] of Object.entries(tema)) document.documentElement.style.setProperty(ad, deger);
 }
@@ -370,6 +377,7 @@ window.addEventListener("pywebviewready", async () => {
   temaYaz(durumu.tema);
   sekilYaz(durumu.sekil);
   arkaplanYaz(durumu.arkaplan, durumu.duvar);
+  camYaz(durumu.gorunurluk, durumu.bulaniklik);
   document.getElementById("logo-ikon").src = durumu.ikon;
   document.body.classList.toggle("dar", durumu.menu_dar);
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));

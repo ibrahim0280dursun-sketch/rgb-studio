@@ -142,12 +142,14 @@ sayfalar.sistem = (() => {
       arkaCiz();
     }
     const arkaCiz = () => arka.replaceChildren(secenekler([{ k: "duz", ad: "Düz" }, { k: "aurora", ad: "Aurora" }, { k: "spektrum", ad: "Spektrum" }, { k: "we", ad: "Wallpaper Engine…" }],
-      durumu.arkaplan, k => { if (k === "we") return duvarSec(); arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }));
+      durumu.arkaplan, k => { if (k === "we") return duvarSec(); arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }),
+      ...(durumu.arkaplan === "we" ? [kaydirici("Görünürlük", 10, 100, durumu.gorunurluk, v => "%" + v, v => camYaz(v, durumu.bulaniklik), v => py("ayar", "ui_bg_alpha", v))] : []),
+      kaydirici("Bulanıklık", 0, 30, durumu.bulaniklik, v => v + " px", v => camYaz(durumu.gorunurluk, v), v => py("ayar", "ui_blur", v)));
     arkaCiz();
     return kart("Tema", kutular, sira(dugme("＋  Yeni tema oluştur", "", () => temaDuzenle(null)), dugme("⇩  İçe aktar", "", temaIceAktar)),
       el("div", "baslik-alt", "Şekil (düğmeler, kartlar, satırlar)"), sekil,
       el("div", "baslik-alt", "Arka plan (bütün sayfalarda)"), arka,
-      aciklama("Bulanıklık, boşluk gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
+      aciklama("Boşluk, yazı boyu gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
   }
 
   // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----

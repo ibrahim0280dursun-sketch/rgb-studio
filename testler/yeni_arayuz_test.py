@@ -34,6 +34,9 @@ k.ayar("ui_shape", "yassi"); k.ayar("ui_shape", "<x>"); k.ayar("menu_dar", 1)   
 assert k.durum()["sekil"] == "yassi" and k.durum()["menu_dar"] is True; k.ayar("ui_shape", "hafif"); k.ayar("menu_dar", False)
 assert d["arkaplan"] == "duz"; k.ayar("ui_bg", "aurora"); k.ayar("ui_bg", "<x>")      # bilinmeyen arka plan yazılmaz
 assert k.durum()["arkaplan"] == "aurora"; k.ayar("ui_bg", "duz")
+assert d["gorunurluk"] == 40 and d["bulaniklik"] == 14; k.ayar("ui_bg_alpha", 250); k.ayar("ui_blur", -3)     # sınıra çekilir
+assert k.durum()["gorunurluk"] == 100 and k.durum()["bulaniklik"] == 0; k.ayar("ui_blur", "x"); app.s["ui_bg_alpha"] = None
+assert k.durum()["gorunurluk"] == 40 and k.durum()["bulaniklik"] == 14      # sayı olmayan değer: varsayılan
 assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der

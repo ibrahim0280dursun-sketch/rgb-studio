@@ -45,6 +45,7 @@ TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 SHAPES = ("koseli", "hafif", "yassi")      # Sistem > Tema > Şekil
 BACKGROUNDS = ("duz", "aurora", "spektrum")     # Sistem > Tema > Arka plan (arayuz/stil.css sonu)
+UI_SLIDERS = {"ui_bg_alpha": (10, 100), "ui_blur": (0, 30)}     # Sistem > Tema kaydırıcıları: (en az, en çok)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
 
 
@@ -105,6 +106,13 @@ class Kopru:
             return {**self._durum(), "arkaplan": "we", "duvar": self._duvar(a.s["ui_bg_we"], we)}
         return self._durum()
 
+    def _ui_sayi(self, ad, deger):
+        """Kaydırıcı ayarı sınırlarına çekilir; sayı değilse (elle bozulmuş ayar dosyası) varsayılan."""
+        try:
+            return int(max(UI_SLIDERS[ad][0], min(UI_SLIDERS[ad][1], deger)))
+        except (TypeError, ValueError):
+            return ayarlar.DEFAULTS[ad]
+
     def _durum(self):
         a = self._app
         return {"surum": APP_VERSION, "tema": self._tema(),
@@ -112,6 +120,7 @@ class Kopru:
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
                 "sekil": a.s.get("ui_shape") if a.s.get("ui_shape") in SHAPES else "hafif",
                 "arkaplan": a.s.get("ui_bg") if a.s.get("ui_bg") in BACKGROUNDS else "duz",
+                "gorunurluk": self._ui_sayi("ui_bg_alpha", a.s.get("ui_bg_alpha")), "bulaniklik": self._ui_sayi("ui_blur", a.s.get("ui_blur")),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
@@ -132,6 +141,9 @@ class Kopru:
         """Aç / kapa türündeki basit ayarlar."""
         if (ad == "ui_shape" and deger in SHAPES) or (ad == "ui_bg" and deger in BACKGROUNDS):
             self._app.s[ad] = deger
+            self._kaydet()
+        elif ad in UI_SLIDERS:
+            self._app.s[ad] = self._ui_sayi(ad, deger)
             self._kaydet()
         elif ad in SIMPLE_SETTINGS:
             self._app.s[ad] = bool(deger)
