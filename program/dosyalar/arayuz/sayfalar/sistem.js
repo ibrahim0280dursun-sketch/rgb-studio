@@ -125,8 +125,24 @@ sayfalar.sistem = (() => {
       durumu.sekil, k => { sekilYaz(k); py("ayar", "ui_shape", k); sekilCiz(); }));
     sekilCiz();
     const arka = el("div");
-    const arkaCiz = () => arka.replaceChildren(secenekler([{ k: "duz", ad: "Düz" }, { k: "aurora", ad: "Aurora" }, { k: "spektrum", ad: "Spektrum" }],
-      durumu.arkaplan, k => { arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }));
+    // Wallpaper Engine (Steam) kütüphanesinden seçim: önizlemeli liste; tıklanan hemen arka plan olur.
+    async function duvarSec() {
+      const liste = await py("duvar_kagitlari"), p = pencereAc("Wallpaper Engine'den arka plan seç", true), kutular = el("div", "we-liste");
+      for (const d of liste) {
+        const k = el("button", "we-kutu" + (durumu.arkaplan === "we" && durumu.duvar?.id === d.id ? " secili" : "")), r = el("img");
+        r.src = d.onizleme || ""; r.alt = ""; r.loading = "lazy";
+        k.append(r, el("b", null, d.ad), el("span", null, d.dosya ? "Hareketli" : "Durağan resim"));
+        k.addEventListener("click", async () => { const s = await py("duvar_sec", d.id); if (!hataVarsa(s)) { arkaplanYaz("we", s); p.kapat(true); } });
+        kutular.append(k);
+      }
+      p.govde.append(liste.length ? kutular : aciklama("Wallpaper Engine bulunamadı ya da kütüphanende kullanılabilir duvar kağıdı yok."),
+        aciklama("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine çizebildiği için durağan önizleme resmi kullanılır; web türündekiler listelenmez."));
+      p.alt.append(dugme("Kapat", "", () => p.kapat(null)));
+      await p.bitti;
+      arkaCiz();
+    }
+    const arkaCiz = () => arka.replaceChildren(secenekler([{ k: "duz", ad: "Düz" }, { k: "aurora", ad: "Aurora" }, { k: "spektrum", ad: "Spektrum" }, { k: "we", ad: "Wallpaper Engine…" }],
+      durumu.arkaplan, k => { if (k === "we") return duvarSec(); arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }));
     arkaCiz();
     return kart("Tema", kutular, sira(dugme("＋  Yeni tema oluştur", "", () => temaDuzenle(null)), dugme("⇩  İçe aktar", "", temaIceAktar)),
       el("div", "baslik-alt", "Şekil (düğmeler, kartlar, satırlar)"), sekil,

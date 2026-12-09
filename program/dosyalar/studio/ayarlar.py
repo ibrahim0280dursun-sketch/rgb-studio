@@ -45,7 +45,8 @@ DEFAULTS = {
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
     "ui_shape": "hafif",   # yeni arayüz: düğme / kart şekli ("koseli" | "hafif" | "yassi"), Sistem > Tema
-    "ui_bg": "duz",        # yeni arayüz: arka plan ("duz" | "aurora" | "spektrum"), Sistem > Tema
+    "ui_bg": "duz",        # yeni arayüz: arka plan ("duz" | "aurora" | "spektrum" | "we"), Sistem > Tema
+    "ui_bg_we": "",        # ui_bg "we" iken seçili Wallpaper Engine duvar kağıdının atölye kimliği (duvar.py)
     "menu_dar": False,     # yeni arayüz: sol menü daraltılmış mı
     "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)

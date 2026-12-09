@@ -406,7 +406,17 @@ dialog.pencere.sabit .govde > .aciklama:last-child, dialog.pencere.sabit .govde 
 
 /* ---- Hareketli arka planlar (Sistem > Tema > Arka plan): bütün sayfaların arkasında, body'nin iki sahte öğesi.
    Yalnızca transform canlandırılır (ekran kartında döner, sayfa yeniden boyanmaz). ---- */
-body[data-arkaplan=aurora], body[data-arkaplan=spektrum] { background: var(--zemin); }
+body[data-arkaplan=aurora], body[data-arkaplan=spektrum], body[data-arkaplan=we] { background: var(--zemin); }
+/* Wallpaper Engine'den seçilen duvar kağıdı (kopru.js arkaplanYaz): yazılar okunsun diye soluk; resim küçük olduğu için bulanık */
+#we-arka { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; opacity: .4; }
+img#we-arka { filter: blur(28px); transform: scale(1.15); }
+.we-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-height: 55vh; overflow-y: auto; margin-bottom: 10px; }
+.we-kutu { padding: 0 0 6px; font: inherit; text-align: left; cursor: pointer; overflow: hidden; color: var(--yazi); background: var(--yuzey);
+  border: 2px solid var(--cizgi); border-radius: var(--kose-kucuk); }
+.we-kutu:hover, .we-kutu:focus-visible, .we-kutu.secili { border-color: var(--vurgu); }
+.we-kutu img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.we-kutu b, .we-kutu span { display: block; padding: 4px 8px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.we-kutu span { font-size: .85em; opacity: .7; }
 body[data-arkaplan=aurora]::before, body[data-arkaplan=aurora]::after, body[data-arkaplan=spektrum]::before {
   content: ""; position: fixed; z-index: -1; pointer-events: none; will-change: transform;
 }

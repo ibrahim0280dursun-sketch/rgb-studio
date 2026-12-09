@@ -13,7 +13,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, guncelleme
+from . import ayarlar, duvar, guncelleme
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
@@ -81,9 +81,32 @@ class Kopru:
         css["--dugme-cerceve"] = f"{max(min(1, colors['outline']), colors['outline'] - 2)}px"     # HTML'de çerçeve daha ince durur
         return css
 
+    def _duvar(self, kimlik, d):
+        return {"id": kimlik, "ad": d["ad"], "tur": d["tur"], "onizleme": d["onizleme"] and duvar.adres(kimlik, "onizleme"),
+                "dosya": d["dosya"] and duvar.adres(kimlik, "dosya")}
+
+    def duvar_kagitlari(self):
+        """Wallpaper Engine kütüphanesi (Sistem > Tema > Arka plan > Wallpaper Engine penceresi)."""
+        return sorted((self._duvar(k, d) for k, d in duvar.liste().items()), key=lambda d: tr_key(d["ad"]))
+
+    def duvar_sec(self, kimlik):
+        d = duvar.liste().get(str(kimlik))
+        if not d:
+            return {"hata": "Bu duvar kağıdı artık Wallpaper Engine kütüphanesinde yok."}
+        self._app.s["ui_bg"], self._app.s["ui_bg_we"] = "we", str(kimlik)
+        self._kaydet()
+        return self._duvar(str(kimlik), d)
+
     def durum(self):
         a = self._app
         self._loaded = True
+        we = a.s.get("ui_bg") == "we" and duvar.liste().get(a.s.get("ui_bg_we"))     # silinmişse Düz'e döner
+        if we:
+            return {**self._durum(), "arkaplan": "we", "duvar": self._duvar(a.s["ui_bg_we"], we)}
+        return self._durum()
+
+    def _durum(self):
+        a = self._app
         return {"surum": APP_VERSION, "tema": self._tema(),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),

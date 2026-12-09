@@ -47,6 +47,35 @@ assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False
 assert not [n for n in dir(k) if not n.startswith("_") and not callable(getattr(k, n))]  # sayfaya yalnızca yöntemler açılır
 
+# --- 4a) Wallpaper Engine arka planı: tarama (video + scene; web ve klasör dışına çıkan ad yok), köprü, dosya sunucusu
+import urllib.request, urllib.error
+from studio import duvar
+_we = tempfile.mkdtemp(prefix="rgb_we_")
+def _proje(kimlik, **p):
+    _os.makedirs(_os.path.join(_we, kimlik)); json.dump(p, open(_os.path.join(_we, kimlik, "project.json"), "w", encoding="utf-8"))
+    for ad in ("a.mp4", "preview.jpg"): open(_os.path.join(_we, kimlik, ad), "wb").write(b"0123456789")
+open(_os.path.join(_we, "gizli.mp4"), "wb").write(b"gizli")
+_proje("11", type="video", title="Çay", file="a.mp4", preview="preview.jpg")
+_proje("12", type="scene", title="Ağaç", file="scene.pkg", preview="preview.jpg")
+_proje("13", type="web", title="Web", file="index.html", preview="preview.jpg")
+_proje("14", type="video", title="Kaçak", file="..\gizli.mp4", preview="preview.jpg")     # klasörün dışı: alınmaz
+_proje("15", type="video", title="Exe", file="a.exe", preview="preview.jpg")
+duvar.steam_klasorleri = lambda: [_we]
+v = k.duvar_kagitlari(); json.dumps(v)
+assert [(x["id"], x["tur"], bool(x["dosya"])) for x in v] == [("12", "scene", False), ("11", "video", True)]     # Türkçe sıra
+assert "hata" in k.duvar_sec("13") and "hata" in k.duvar_sec("14") and k.durum()["arkaplan"] == "duz"
+d = k.duvar_sec("11"); assert app.s["ui_bg"] == "we" and app.s["ui_bg_we"] == "11" and d["dosya"].startswith("http://127.0.0.1:")
+assert k.durum()["arkaplan"] == "we" and k.durum()["duvar"]["id"] == "11"
+assert urllib.request.urlopen(d["dosya"]).read() == b"0123456789"
+y = urllib.request.urlopen(urllib.request.Request(d["dosya"], headers={"Range": "bytes=2-4"}))
+assert y.status == 206 and y.read() == b"234" and y.headers["Content-Range"] == "bytes 2-4/10"
+for kotu in ("/13/dosya", "/14/dosya", "/11/project.json", "/11/../gizli.mp4"):
+    try: urllib.request.urlopen(d["dosya"].rsplit("/", 2)[0] + kotu); raise AssertionError(kotu)
+    except urllib.error.HTTPError as e: assert e.code == 404
+duvar.steam_klasorleri = lambda: []                       # duvar kağıdı silindi / Steam yok: Düz'e döner
+assert k.durum()["arkaplan"] == "duz" and "duvar" not in k.durum() and k.duvar_kagitlari() == []
+k.ayar("ui_bg", "duz")
+
 # --- 4b) telefon kumandası: bulma, güvenlik duvarı, köprü yöntemleri (netsh hep sahte)
 import socket
 assert r.DEFAULTS["phone_remote"] is False and r.DEFAULTS["phone_tokens"] == []
