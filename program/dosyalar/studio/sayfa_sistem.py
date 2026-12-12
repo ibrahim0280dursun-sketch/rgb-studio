@@ -12,7 +12,7 @@ except ImportError:  # sadece efekt testleri için
     tk = None
 
 from .ayarlar import APP_VERSION, save_settings, to_hex, tr_key
-from .tema import (theme_full, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
+from .tema import (theme_full, theme_solid, DANGER, SUCCESS, _mixhex, ACC, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, GREEN,
                    hex_to_rgb, MUTED,
     PINK, THEME_KEYS, THEME_OPTS, theme_from_text, theme_to_code, TXT)
 from .parcaciklar import (set_button_bg, text_width_chars, auto_wrap, ButtonGrid, flat_button, FlowFrame, make_card, modal, pick_color, popup_menu,
@@ -337,6 +337,7 @@ class SistemSayfasi:
         self._render_system()
 
     def _theme_tile(self, parent, name, cols, mine, current):
+        cols = theme_solid(cols)
         tile = tk.Frame(parent, bg=cols["card"], padx=12, pady=10, highlightthickness=2,
                         highlightbackground=cols["accent"] if current else cols["line"])
         tk.Label(tile, text=name, bg=cols["card"], fg=cols["text"], font=FONT_B, anchor="w").pack(fill="x")
@@ -364,9 +365,10 @@ class SistemSayfasi:
         return tile
 
     def _theme_editor(self, name):
-        """8 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
+        """10 renkli palet ile tema oluştur / düzenle (canlı önizlemeli)."""
         old = next((t for t in self.user_themes if t["name"] == name), None)
-        cols = dict(theme_full(old["colors"] if old else self._theme_colors(self.s.get("theme", "Mor"))))
+        full = theme_full(old["colors"] if old else self._theme_colors(self.s.get("theme", "Mor")))
+        cols = theme_solid(full)
         win = tk.Toplevel(self.root, bg=CARD, padx=24, pady=20)
         win.title("Tema oluştur" if not old else "Temayı düzenle")
         win.transient(self.root)
@@ -453,7 +455,8 @@ class SistemSayfasi:
             if nm in BUILTIN_THEMES or any(t["name"] == nm and t is not old for t in self.user_themes):
                 messagebox.showerror("RGB Studio", "Bu adla bir tema zaten var, başka bir ad seç.")
                 return
-            self._save_user_theme(name, nm, cols)
+            # değişmeyen renklerin şeffaflığı (yalnızca yeni arayüzde ayarlanır) korunur
+            self._save_user_theme(name, nm, {k: full[k] if str(full[k])[:7] == v else v for k, v in cols.items()})
             win.destroy()
             if apply_now:
                 self._apply_theme_name(nm)

@@ -28,16 +28,11 @@ assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is False
 r.OUTPUTS.refresh = lambda: None
 k = r.Kopru(app)
 d = k.durum(); json.dumps(d)
-assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6" and len(d["tema"]) == 12
-assert d["sekil"] == "hafif" and d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
-k.ayar("ui_shape", "yassi"); k.ayar("ui_shape", "<x>"); k.ayar("menu_dar", 1)      # bilinmeyen şekil yazılmaz
-assert k.durum()["sekil"] == "yassi" and k.durum()["menu_dar"] is True; k.ayar("ui_shape", "hafif"); k.ayar("menu_dar", False)
-assert d["arkaplan"] == "duz"; k.ayar("ui_bg", "aurora"); k.ayar("ui_bg", "<x>")      # bilinmeyen arka plan yazılmaz
-assert k.durum()["arkaplan"] == "aurora"; k.ayar("ui_bg", "duz")
-assert d["gorunurluk"] == 40 and d["bulaniklik"] == 14; k.ayar("ui_bg_alpha", 250); k.ayar("ui_blur", -3)     # sınıra çekilir
-assert k.durum()["gorunurluk"] == 100 and k.durum()["bulaniklik"] == 0; k.ayar("ui_blur", "x"); app.s["ui_bg_alpha"] = None
-assert k.durum()["gorunurluk"] == 40 and k.durum()["bulaniklik"] == 14      # sayı olmayan değer: varsayılan
-assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "sistem"]
+assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6"
+assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
+k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
+assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
+assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}
@@ -66,8 +61,9 @@ _proje("15", type="video", title="Exe", file="a.exe", preview="preview.jpg")
 duvar.steam_klasorleri = lambda: [_we]
 v = k.duvar_kagitlari(); json.dumps(v)
 assert [(x["id"], x["tur"], bool(x["dosya"])) for x in v] == [("12", "scene", False), ("11", "video", True)]     # Türkçe sıra
-assert "hata" in k.duvar_sec("13") and "hata" in k.duvar_sec("14") and k.durum()["arkaplan"] == "duz"
-d = k.duvar_sec("11"); assert app.s["ui_bg"] == "we" and app.s["ui_bg_we"] == "11" and d["dosya"].startswith("http://127.0.0.1:")
+_mor = r.theme_full(r.BUILTIN_THEMES["Mor"])
+for kotu in ("13", "14", "../x"): assert k.tema_kaydet("Duvarlı" if app.user_themes else None, "Duvarlı", {**_mor, "arkaplan": "we", "duvar": kotu})["arkaplan"] == "duz"
+d = k.tema_kaydet("Duvarlı", "Duvarlı", {**_mor, "arkaplan": "we", "duvar": "11"})["duvar"]; assert d["dosya"].startswith("http://127.0.0.1:")
 assert k.durum()["arkaplan"] == "we" and k.durum()["duvar"]["id"] == "11"
 assert urllib.request.urlopen(d["dosya"]).read() == b"0123456789"
 y = urllib.request.urlopen(urllib.request.Request(d["dosya"], headers={"Range": "bytes=2-4"}))
@@ -77,7 +73,43 @@ for kotu in ("/13/dosya", "/14/dosya", "/11/project.json", "/11/../gizli.mp4"):
     except urllib.error.HTTPError as e: assert e.code == 404
 duvar.steam_klasorleri = lambda: []                       # duvar kağıdı silindi / Steam yok: Düz'e döner
 assert k.durum()["arkaplan"] == "duz" and "duvar" not in k.durum() and k.duvar_kagitlari() == []
-k.ayar("ui_bg", "duz")
+k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
+
+# --- 4a2) Tema sayfası: kaydetme, doğrulama, eski ayarlardan geçiş, yazı tipi dosyası
+v = k.temalar(); json.dumps(v)
+assert len(v["anahtarlar"]) == 10 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
+assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(None, " ", _mor)
+g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
+                                   "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
+c = g["tema"]; assert app.s["theme"] == "Deneme" and c["--vurgu"] == "#11223380" and c["--ustune"] == "2.0" and c["--basinca"] == "0.0"
+assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["font"] == "Segoe UI"
+assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px" and r.ACC == "#112233"           # Tk renklerinde şeffaflık yok
+assert k.tema_onizle({**_mor, "kart_kose": 0})["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
+assert r.theme_from_text(k.tema_kod("Deneme"))[1] == r.theme_full(app.user_themes[0]["colors"])      # paylaşım kodu her ayarı taşır
+assert k.tema_kaydet("Deneme", "Yeni ad", _mor) and [t["name"] for t in app.user_themes] == ["Yeni ad"] and app.s["theme"] == "Yeni ad"
+k.tema_sil("Yeni ad")
+eski = {"bg": "#101010", "card": "#202020", "line": "#ffffff", "accent": "#ff0000", "outline": 3}       # 13.18 ve öncesinin teması
+s = {"theme": "Mor", "user_themes": [{"name": "E", "colors": eski}], "ui_shape": "koseli", "ui_bg": "we", "ui_bg_we": "11", "ui_bg_alpha": 100, "ui_blur": 0}
+r.upgrade_settings(s); e = s["user_themes"][0]["colors"]
+assert s["theme"] == "Mor (benim)" and not [x for x in s if x.startswith("ui_")] and len(s["user_themes"]) == 2
+assert (e["dugme_kose"], e["arkaplan"], e["duvar"], e["gorunurluk"], e["bulaniklik"], e["outline"], e["heading"]) == (0, "we", "11", 100, 0, 1, "#ff000033")
+son = json.dumps(s); r.upgrade_settings(s); assert json.dumps(s) == son and r.theme_full(e) == e            # ikinci kez bir şey değişmez
+s = {"theme": "Mor", "ui_shape": "hafif", "ui_bg": "duz", "ui_bg_alpha": 40, "ui_blur": 14}
+r.upgrade_settings(s); assert s["theme"] == "Mor" and s["user_themes"] == []                     # hiç değiştirilmemiş: kopya yok
+_ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
+_css, _js = open(_os.path.join(_ui, "stil.css"), encoding="utf-8").read(), open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
+for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
+    for x in secenek: assert f" {x}: " in _js and (x in ("yok", "duz") or f"body[data-{ad}={x}]" in _css), (ad, x)
+assert [len(x) for _, x in r.UI_CHOICES[:2]] == [10, 10]
+from studio import yazitipi
+yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
+_f = _os.path.join(_we, "Güzel 'Yazı'.ttf"); open(_f, "wb").write(b"\x00\x01\x00\x00veri")
+k._dosya = lambda **a: _f
+assert k.font_ekle() == {"ad": "Güzel Yazı"} and "Güzel Yazı" in k.temalar()["fontlar"]
+assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosya"] == "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf"; k.tema_sil("Yazılı")
+open(_f, "wb").write(b"<html>"); assert "hata" in k.font_ekle()                                     # yazı tipi değil
+k._dosya = lambda **a: None; assert k.font_ekle() is None
+del k._dosya
 
 # --- 4b) telefon kumandası: bulma, güvenlik duvarı, köprü yöntemleri (netsh hep sahte)
 import socket

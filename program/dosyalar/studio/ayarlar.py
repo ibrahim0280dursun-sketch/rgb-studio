@@ -44,11 +44,6 @@ DEFAULTS = {
     "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
-    "ui_shape": "hafif",   # yeni arayüz: düğme / kart şekli ("koseli" | "hafif" | "yassi"), Sistem > Tema
-    "ui_bg": "duz",        # yeni arayüz: arka plan ("duz" | "aurora" | "spektrum" | "we"), Sistem > Tema
-    "ui_bg_alpha": 40,     # Wallpaper Engine duvar kağıdının görünürlüğü (%10–100), Sistem > Tema
-    "ui_blur": 14,         # kartların arkasını bulandırma (0–30 px; stil.css --bulaniklik), Sistem > Tema
-    "ui_bg_we": "",        # ui_bg "we" iken seçili Wallpaper Engine duvar kağıdının atölye kimliği (duvar.py)
     "menu_dar": False,     # yeni arayüz: sol menü daraltılmış mı
     "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
@@ -84,7 +79,7 @@ DEFAULTS = {
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
-    "user_themes": [],         # [{"name", "colors": {bg, card, surface, line, accent, text}}]
+    "user_themes": [],         # [{"name", "colors": tema.theme_full biçimi: renkler + bütün görünüm ayarları}]
     "sidebar_collapsed": False,
     "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (Project Ads hazırlığı)
     "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)

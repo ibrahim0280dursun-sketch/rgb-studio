@@ -177,7 +177,7 @@ assert app._import_theme_text(code)=="Paylaşılan" and app._import_theme_text("
 fp=os.path.join(td,"t.json"); assert app._export_theme_file("Paylaşılan", fp)==fp
 assert app._import_theme_file(fp)=="Paylaşılan 2"
 assert r.theme_full(app.user_themes[-1]["colors"])["accent"]==r.BUILTIN_THEMES["Karanlık"]["accent"]
-assert r.theme_full({})["anim_ms"]==140 and r.theme_full({"outline":99})["outline"]==6
+assert r.theme_full({})["anim_ms"]==140 and r.theme_full({"outline":99,"heading":"#000000"})["outline"]==6
 fb=r.flat_button(app.root,"Dene",lambda: None); assert fb._box.kw["padx"]==3 and fb.master is fb._box
 ok.append("12.2: sağ tuş menüleri, tema paylaşma / içe aktarma, düğme çerçevesi")
 # --- Project Ads taslağı: hesap kartı, destekçi anahtarı, geliştirici reklam testi
