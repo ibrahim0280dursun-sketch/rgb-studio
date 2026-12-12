@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 13.19
+- Yeni "Tema" sayfası (sol menü): bütün görünüm ayarları tek yerde. Sistem sayfasındaki Tema kartı ve ayrı tema penceresi kalktı; her değişiklik hemen uygulanır ve kaydedilir
+- Her tema kendi köşelerini, animasyonlarını, yazı tipini ve arka planını taşır; kullandığın görünüm temalarına aktarıldı. Hazır bir temayı değiştirince "(benim)" kopyası oluşur
+- 10 renk (yeni: İkinci vurgu, Başlık zemini) ve her renk için şeffaflık. "Kart" ve "Çizgi" renkleri artık kartlara ve kenarlara gerçekten uygulanır
+- Köşeler yüzdeyle: düğmeler ve satırlar ayrı, kartlar ve başlıklar ayrı
+- 10 üzerine gelme ve 10 tıklama animasyonu; parlama ve koyulaşma %0–100
+- Yazı tipi seçimi ve dosyadan yazı tipi ekleme (.ttf, .otf, .woff, .woff2)
+- "Yeni tema olarak düzenle" ve "Dışa aktar" düğmeleri
+
 ## 13.18
 - Sistem > Tema > Arka plan'a iki kaydırıcı: "Görünürlük" (Wallpaper Engine arka planı ne kadar belirgin olsun) ve "Bulanıklık" (kartların arkası ne kadar bulansın; 0 = arka plan kartların içinden net görünür)
 

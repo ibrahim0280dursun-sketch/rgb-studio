@@ -1,0 +1,81 @@
+"""Yazı tipleri (Tema sayfası): Windows'ta kurulu olanlar ve kullanıcının dosyadan ekledikleri.
+Eklenen dosya arayuz/fontlar/ içine kopyalanır; sayfa oradan yükler (pywebview'in sunucusu arayuz/ klasörünü verir).
+Güncelleme bu klasöre dokunmaz (guncelleme._copy_code yalnızca üstüne yazar).
+
+Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), tema (FONT_RE, DEFAULT_FONT)
+"""
+
+import os
+import shutil
+from urllib.parse import quote
+
+from .ayarlar import APP_DIR, tr_key
+from .tema import DEFAULT_FONT, FONT_RE
+
+KLASOR = os.path.join(APP_DIR, "arayuz", "fontlar")
+IMZA = {".ttf": (b"\x00\x01\x00\x00", b"true"), ".otf": (b"OTTO",), ".woff": (b"wOFF",), ".woff2": (b"wOF2",)}
+
+
+def eklenenler():
+    """{ad: sayfanın yükleyeceği adres}"""
+    try:
+        dosyalar = os.listdir(KLASOR)
+    except OSError:
+        return {}
+    return {os.path.splitext(d)[0]: "fontlar/" + quote(d) for d in dosyalar if os.path.splitext(d)[1].lower() in IMZA}
+
+
+def ekle(yol):
+    """Dosyayı programa kopyalar, yazı tipinin adını (dosya adı) döndürür; uygun değilse ValueError."""
+    ad, uz = os.path.splitext(os.path.basename(yol))
+    uz = uz.lower()
+    with open(yol, "rb") as f:
+        bas = f.read(4)
+    if uz not in IMZA or bas not in IMZA[uz]:
+        raise ValueError("bu dosya bir .ttf, .otf, .woff ya da .woff2 yazı tipi değil.")
+    ad = "".join(ch for ch in ad if FONT_RE.fullmatch(ch)).strip()[:60] or "Yazı tipi"
+    os.makedirs(KLASOR, exist_ok=True)
+    for u in IMZA:                                  # aynı adın eski kopyası başka uzantıyla kalmasın
+        eski = os.path.join(KLASOR, ad + u)
+        if u != uz and os.path.exists(eski):
+            os.remove(eski)
+    hedef = os.path.join(KLASOR, ad + uz)
+    if os.path.normcase(os.path.abspath(yol)) != os.path.normcase(hedef):
+        shutil.copyfile(yol, hedef)
+    return ad
+
+
+def kurulu():
+    """Windows'ta kurulu yazı tipi aileleri (GDI)."""
+    try:
+        import ctypes
+        from ctypes import wintypes as w
+        gdi, user = ctypes.WinDLL("gdi32"), ctypes.WinDLL("user32")
+    except (ImportError, AttributeError, OSError):
+        return set()
+
+    class LOGFONT(ctypes.Structure):
+        _fields_ = [("olcu", w.LONG * 5), ("bayrak", w.BYTE * 8), ("ad", w.WCHAR * 32)]
+
+    adlar = set()
+    GERI = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.POINTER(LOGFONT), ctypes.c_void_p, w.DWORD, w.LPARAM)
+
+    def geri(lf, _tm, _tur, _l):
+        adlar.add(lf.contents.ad)
+        return 1
+
+    user.GetDC.argtypes, user.GetDC.restype = [w.HWND], w.HDC
+    user.ReleaseDC.argtypes = [w.HWND, w.HDC]
+    gdi.EnumFontFamiliesExW.argtypes = [w.HDC, ctypes.POINTER(LOGFONT), GERI, w.LPARAM, w.DWORD]
+    ara = LOGFONT()
+    ara.bayrak[3] = 1                               # DEFAULT_CHARSET: hepsi
+    dc = user.GetDC(None)
+    try:
+        gdi.EnumFontFamiliesExW(dc, ctypes.byref(ara), GERI(geri), 0, 0)
+    finally:
+        user.ReleaseDC(None, dc)
+    return {a for a in adlar if FONT_RE.fullmatch(a)}     # "@" ile başlayan dikey türler de elenir
+
+
+def liste():
+    return sorted(kurulu() | set(eklenenler()) | {DEFAULT_FONT}, key=tr_key)

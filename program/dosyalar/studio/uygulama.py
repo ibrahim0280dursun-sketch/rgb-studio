@@ -27,7 +27,7 @@ from .tuslar import KEYS
 from .dpi import clean_dpi, next_level
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
-from .tema import (theme_full, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
+from .tema import (theme_full, upgrade_settings, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
     MUTED, PINK, TXT)
 from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
@@ -95,6 +95,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
     def _init_state(self):
         """Ayarları okur, motorla paylaşılan alanları kurar. Tk'ye dokunmaz."""
         self.s = load_settings()
+        upgrade_settings(self.s)
         self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
 

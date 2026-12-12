@@ -1,5 +1,5 @@
-// Sistem sayfası: hesap (Project Ads taslağı), temalar, başlangıç, ikon, kare hızı, paketler, tepsi, sıfırlama.
-// Python: Kopru.sistem ve tema_* / otomatik_baslat / fps / ...
+// Sistem sayfası: hesap (Project Ads taslağı), başlangıç, ikon, kare hızı, paketler, tepsi, sıfırlama.
+// Python: Kopru.sistem, otomatik_baslat / fps / ...
 "use strict";
 
 sayfalar.sistem = (() => {
@@ -43,113 +43,6 @@ sayfalar.sistem = (() => {
       el("p", "aciklama" + (var_ ? " iyi" : ""), var_ ? "✓ Destekçi anahtarı girildi: reklamlar gizli."
         : "Destek olanlara gönderilen anahtarı buraya yapıştır; reklamlar kalkar. (Taslak: şimdilik her anahtar kabul edilir, doğrulama Project Ads'te.)"));
     return k;
-  }
-
-  // ---- temalar ----
-  async function temaDuzenle(ad) {
-    const b = await py("tema_bilgi", ad), c = b.renkler;
-    const p = pencereAc(ad ? "Temayı düzenle" : "Tema oluştur", true), g = p.govde;
-    const isim = el("input");
-    isim.type = "text"; isim.value = b.ad;
-    const izgara = el("div", "tema-duzen ust-bosluk"), onizleme = el("div", "tema-kutu ust-bosluk");
-    const onizle = () => {
-      onizleme.style.cssText = `background:${c.card};border-color:${c.line};color:${c.text}`;
-      onizleme.replaceChildren(el("div", null, "Önizleme: örnek yazı"));
-      const d = el("div", "dizi ust-bosluk");
-      for (const k of ["accent", "success", "danger"]) {
-        const x = el("span", null, " Düğme ");
-        x.style.cssText = `background:${c[k]};color:#fff;padding:5px 12px;border-radius:8px;border:${c.outline}px solid rgba(255,255,255,.35)`;
-        d.append(x);
-      }
-      const y = el("span", null, "Cihaz satırı");
-      y.style.cssText = `background:${c.surface};padding:5px 12px;border-radius:8px`;
-      d.append(y);
-      onizleme.append(d);
-      onizleme.style.boxShadow = `0 0 0 12px ${c.bg}`;
-      onizleme.style.margin = "24px 12px 12px";
-    };
-    for (const [k, etiket] of b.anahtarlar) izgara.append(el("span", null, etiket), renkGirisi(c[k], v => { c[k] = v; onizle(); }));
-    g.append(el("div", "aciklama", "Temanın adı"), isim, izgara, el("div", "baslik-alt", "Düğme animasyonu ve çerçevesi"));
-    for (const [k, etiket, enAz, enCok] of b.secenekler) {
-      const s = kaydirici("", enAz, enCok, c[k], x => x, x => { c[k] = x; onizle(); });
-      g.append(el("div", "aciklama", etiket), s);
-    }
-    g.append(onizleme);
-    onizle();
-    const kaydet = async uygula => {
-      const hata = await py("tema_kaydet", ad, isim.value, c, uygula);
-      if (hata) return bilgi(hata);
-      p.kapat(true);
-    };
-    p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", () => kaydet(false)),
-      dugme("Kaydet ve uygula", "onay", () => kaydet(true)));
-    if (await p.bitti) { temaYaz((await py("durum")).tema); tazele(); }
-  }
-
-  async function temaPaylas(ad) {
-    const kod = await py("tema_kod", ad), p = pencereAc(`“${ad}” temasını paylaş`, true), t = el("textarea");
-    t.value = kod; t.readOnly = true;
-    p.govde.append(aciklama("Paylaşım kodu. Arkadaşın Sistem > Tema > İçe aktar ile ekleyebilir."), t);
-    p.alt.append(dugme("Dosyaya kaydet…", "sol", async () => { const r = await py("tema_dosyaya", ad); if (!hataVarsa(r) && r) bilgi("Kaydedildi: " + r.yol); }),
-      dugme("Kodu kopyala", "onay", () => { t.select(); document.execCommand("copy"); }), dugme("Kapat", "", () => p.kapat(null)));
-  }
-
-  async function temaIceAktar() {
-    const p = pencereAc("Tema içe aktar", true), t = el("textarea");
-    t.placeholder = "Paylaşım kodunu buraya yapıştır";
-    p.govde.append(t);
-    const bitir = r => { if (r && !hataVarsa(r)) p.kapat(true); };
-    p.alt.append(dugme("Dosyadan…", "sol", async () => bitir(await py("tema_dosyadan"))), dugme("Vazgeç", "tehlike", () => p.kapat(null)),
-      dugme("Ekle", "onay", async () => bitir(await py("tema_ice", t.value))));
-    if (await p.bitti) tazele();
-  }
-
-  function temaKarti(v) {
-    const kutular = el("div", "temalar");
-    for (const t of v.temalar) {
-      const c = t.renkler, k = el("div", "tema-kutu"), ornek = el("div", "ornekler"), d = el("div", "dizi");
-      const secili = t.ad === v.tema;
-      k.style.cssText = `background:${c.card};color:${c.text};border-color:${secili ? c.accent : c.line}`;
-      for (const renk of Object.values(c)) { const s = el("span"); s.style.background = renk; ornek.append(s); }
-      const uygula = dugme(secili ? "Kullanılıyor" : "Uygula", "kucuk", async () => { if (!secili) { temaYaz(await py("tema_uygula", t.ad)); tazele(); } });
-      uygula.style.cssText = secili ? `color:${c.accent};border-color:${c.accent};background:none` : `background:${c.accent};color:#fff;border-color:${c.accent}`;
-      d.append(uygula);
-      if (t.benim) d.append(dugme("✎", "kucuk", () => temaDuzenle(t.ad)),
-        dugme("🗑", "kucuk", async () => { if (await onayla(`'${t.ad}' teması silinsin mi?`, "Sil", true)) { temaYaz(await py("tema_sil", t.ad)); tazele(); } }));
-      d.append(dugme("⇪", "kucuk", () => temaPaylas(t.ad)));
-      k.append(el("b", null, t.ad), ornek, d);
-      kutular.append(k);
-    }
-    const sekil = el("div");
-    const sekilCiz = () => sekil.replaceChildren(secenekler([{ k: "koseli", ad: "Köşeli" }, { k: "hafif", ad: "Hafif köşeli" }, { k: "yassi", ad: "Yassı" }],
-      durumu.sekil, k => { sekilYaz(k); py("ayar", "ui_shape", k); sekilCiz(); }));
-    sekilCiz();
-    const arka = el("div");
-    // Wallpaper Engine (Steam) kütüphanesinden seçim: önizlemeli liste; tıklanan hemen arka plan olur.
-    async function duvarSec() {
-      const liste = await py("duvar_kagitlari"), p = pencereAc("Wallpaper Engine'den arka plan seç", true), kutular = el("div", "we-liste");
-      for (const d of liste) {
-        const k = el("button", "we-kutu" + (durumu.arkaplan === "we" && durumu.duvar?.id === d.id ? " secili" : "")), r = el("img");
-        r.src = d.onizleme || ""; r.alt = ""; r.loading = "lazy";
-        k.append(r, el("b", null, d.ad), el("span", null, d.dosya ? "Hareketli" : "Durağan resim"));
-        k.addEventListener("click", async () => { const s = await py("duvar_sec", d.id); if (!hataVarsa(s)) { arkaplanYaz("we", s); p.kapat(true); } });
-        kutular.append(k);
-      }
-      p.govde.append(liste.length ? kutular : aciklama("Wallpaper Engine bulunamadı ya da kütüphanende kullanılabilir duvar kağıdı yok."),
-        aciklama("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine çizebildiği için durağan önizleme resmi kullanılır; web türündekiler listelenmez."));
-      p.alt.append(dugme("Kapat", "", () => p.kapat(null)));
-      await p.bitti;
-      arkaCiz();
-    }
-    const arkaCiz = () => arka.replaceChildren(secenekler([{ k: "duz", ad: "Düz" }, { k: "aurora", ad: "Aurora" }, { k: "spektrum", ad: "Spektrum" }, { k: "we", ad: "Wallpaper Engine…" }],
-      durumu.arkaplan, k => { if (k === "we") return duvarSec(); arkaplanYaz(k); py("ayar", "ui_bg", k); arkaCiz(); }),
-      ...(durumu.arkaplan === "we" ? [kaydirici("Görünürlük", 10, 100, durumu.gorunurluk, v => "%" + v, v => camYaz(v, durumu.bulaniklik), v => py("ayar", "ui_bg_alpha", v))] : []),
-      kaydirici("Bulanıklık", 0, 30, durumu.bulaniklik, v => v + " px", v => camYaz(durumu.gorunurluk, v), v => py("ayar", "ui_blur", v)));
-    arkaCiz();
-    return kart("Tema", kutular, sira(dugme("＋  Yeni tema oluştur", "", () => temaDuzenle(null)), dugme("⇩  İçe aktar", "", temaIceAktar)),
-      el("div", "baslik-alt", "Şekil (düğmeler, kartlar, satırlar)"), sekil,
-      el("div", "baslik-alt", "Arka plan (bütün sayfalarda)"), arka,
-      aciklama("Boşluk, yazı boyu gibi öteki görünüm ayarları program klasöründeki arayuz/stil.css dosyasının başından değiştirilir."));
   }
 
   // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----
@@ -239,7 +132,7 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      hesapKarti(v), temaKarti(v), baslangic, telefonKarti(),
+      hesapKarti(v), baslangic, telefonKarti(),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
         sira(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
           dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),

@@ -4,7 +4,7 @@ Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
 Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
-tema, telefon, tepkiler, tuslar, yerlesim
+tema, telefon, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -13,7 +13,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, guncelleme
+from . import ayarlar, duvar, guncelleme, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
@@ -25,7 +25,7 @@ from .ses import AUDIO, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
 from .sistem import (autostart_enabled, close_processes, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
-from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, THEME_OPTS, theme_to_code
+from .tema import BUILTIN_THEMES, FONT_RE, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code
 from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
 from .ham_girdi import input_devices
 from . import dpi as _dpi
@@ -37,15 +37,13 @@ from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOIC
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
-            "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
+            "accent2": "--vurgu2", "heading": "--baslik", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
-         ("sistem", "Sistem"))
+         ("tema", "Tema"), ("sistem", "Sistem"))
 READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
-SHAPES = ("koseli", "hafif", "yassi")      # Sistem > Tema > Şekil
-BACKGROUNDS = ("duz", "aurora", "spektrum")     # Sistem > Tema > Arka plan (arayuz/stil.css sonu)
-UI_SLIDERS = {"ui_bg_alpha": (10, 100), "ui_blur": (0, 30)}     # Sistem > Tema kaydırıcıları: (en az, en çok)
+KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
 
 
@@ -72,55 +70,50 @@ class Kopru:
         self._fan_hazir = set()       # kayıtlı ayarı fan sürecine bildirilmiş fanlar
 
     # ================= Kabuk =================
-    def _tema(self):
-        a = self._app
-        colors = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
-        css = {v: colors[k] for k, v in CSS_VARS.items()}
-        css["--gecis"] = f"{colors['anim_ms']}ms"                 # tema düzenleyicideki düğme ayarları
-        css["--ustune"] = str(1 + colors["hover"] / 100)
-        css["--basinca"] = str(1 - colors["press"] / 100)
-        css["--dugme-cerceve"] = f"{max(min(1, colors['outline']), colors['outline'] - 2)}px"     # HTML'de çerçeve daha ince durur
+    def _css(self, t):
+        """Tema (theme_full) -> stil.css değişkenleri."""
+        css = {v: t[k] for k, v in CSS_VARS.items()}
+        css["--kart-dolu"] = t["card"][:7]                 # pencere ve menüler: kart şeffaf olsa da okunur
+        css["--cam-cizgi"] = t["line"]
+        css["--gecis"] = f"{t['anim_ms']}ms"
+        css["--ustune"] = str(1 + t["hover"] / 100)
+        css["--basinca"] = str(1 - t["press"] / 100)
+        css["--dugme-cerceve"] = f"{t['outline']}px"
+        css["--kose-kucuk"] = f"{t['dugme_kose'] * KOSE_PX / 100:g}px"
+        css["--kose"] = f"{t['kart_kose'] * KOSE_PX / 100:g}px"
+        css["--we-gorunurluk"] = str(t["gorunurluk"] / 100)
+        css["--bulaniklik"] = f"{t['bulaniklik']}px"
+        css["--yazi-tipi"] = f'"{t["font"]}", "Segoe UI", sans-serif'
         return css
+
+    def _gorunum(self):
+        """Kullanılan temanın sayfaya yazılacak hâli (kopru.js: gorunumYaz)."""
+        a = self._app
+        t = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
+        d = {"tema": self._css(t), "arkaplan": t["arkaplan"], "ustune": t["ustune"], "basinca": t["basinca"],
+             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
+        if t["arkaplan"] == "we":
+            we = duvar.liste().get(t["duvar"])
+            if we:
+                d["duvar"] = self._duvar(t["duvar"], we)
+            else:
+                d["arkaplan"] = "duz"            # duvar kağıdı bu bilgisayarda yok (silinmiş ya da tema paylaşılmış)
+        return d
 
     def _duvar(self, kimlik, d):
         return {"id": kimlik, "ad": d["ad"], "tur": d["tur"], "onizleme": d["onizleme"] and duvar.adres(kimlik, "onizleme"),
                 "dosya": d["dosya"] and duvar.adres(kimlik, "dosya")}
 
     def duvar_kagitlari(self):
-        """Wallpaper Engine kütüphanesi (Sistem > Tema > Arka plan > Wallpaper Engine penceresi)."""
+        """Wallpaper Engine kütüphanesi (Tema > Arka plan > Wallpaper Engine penceresi)."""
         return sorted((self._duvar(k, d) for k, d in duvar.liste().items()), key=lambda d: tr_key(d["ad"]))
-
-    def duvar_sec(self, kimlik):
-        d = duvar.liste().get(str(kimlik))
-        if not d:
-            return {"hata": "Bu duvar kağıdı artık Wallpaper Engine kütüphanesinde yok."}
-        self._app.s["ui_bg"], self._app.s["ui_bg_we"] = "we", str(kimlik)
-        self._kaydet()
-        return self._duvar(str(kimlik), d)
 
     def durum(self):
         a = self._app
         self._loaded = True
-        we = a.s.get("ui_bg") == "we" and duvar.liste().get(a.s.get("ui_bg_we"))     # silinmişse Düz'e döner
-        if we:
-            return {**self._durum(), "arkaplan": "we", "duvar": self._duvar(a.s["ui_bg_we"], we)}
-        return self._durum()
-
-    def _ui_sayi(self, ad, deger):
-        """Kaydırıcı ayarı sınırlarına çekilir; sayı değilse (elle bozulmuş ayar dosyası) varsayılan."""
-        try:
-            return int(max(UI_SLIDERS[ad][0], min(UI_SLIDERS[ad][1], deger)))
-        except (TypeError, ValueError):
-            return ayarlar.DEFAULTS[ad]
-
-    def _durum(self):
-        a = self._app
-        return {"surum": APP_VERSION, "tema": self._tema(),
+        return {"surum": APP_VERSION, **self._gorunum(),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
-                "sekil": a.s.get("ui_shape") if a.s.get("ui_shape") in SHAPES else "hafif",
-                "arkaplan": a.s.get("ui_bg") if a.s.get("ui_bg") in BACKGROUNDS else "duz",
-                "gorunurluk": self._ui_sayi("ui_bg_alpha", a.s.get("ui_bg_alpha")), "bulaniklik": self._ui_sayi("ui_blur", a.s.get("ui_blur")),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
@@ -139,13 +132,7 @@ class Kopru:
 
     def ayar(self, ad, deger):
         """Aç / kapa türündeki basit ayarlar."""
-        if (ad == "ui_shape" and deger in SHAPES) or (ad == "ui_bg" and deger in BACKGROUNDS):
-            self._app.s[ad] = deger
-            self._kaydet()
-        elif ad in UI_SLIDERS:
-            self._app.s[ad] = self._ui_sayi(ad, deger)
-            self._kaydet()
-        elif ad in SIMPLE_SETTINGS:
+        if ad in SIMPLE_SETTINGS:
             self._app.s[ad] = bool(deger)
             self._app.wake.set()
             self._kaydet()
@@ -664,12 +651,7 @@ class Kopru:
     def sistem(self):
         a = self._app
         on = a.s.get("tray_items", a.TRAY_DEFAULT)
-        tile = lambda n, c, mine: {"ad": n, "renkler": {k: c[k] for k, _ in THEME_KEYS}, "benim": mine}
-        return {"tema": a.s.get("theme", "Mor"),
-                "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
-                           [tile(t["name"], theme_full(t["colors"]), True)
-                            for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
-                "otomatik": bool(autostart_enabled()), "tepside": bool(a.s.get("keep_in_tray", True)),
+        return {"otomatik": bool(autostart_enabled()), "tepside": bool(a.s.get("keep_in_tray", True)),
                 "guncelle": bool(a.s.get("auto_update", True)), "surum": APP_VERSION, "tepsi_var": a.tray is not None,
                 "ikon": a.s.get("icon") or "", "fps": a.fps, "fpsler": list(FPS_CHOICES), "eksik": missing_packages(),
                 "tepsi": [{"k": k, "ad": ad, "acik": k in on} for k, ad in a.TRAY_ITEMS],
@@ -677,36 +659,48 @@ class Kopru:
                           "anahtar": a.s.get("license_key", "")},
                 "reklam_test": bool(a.s.get("dev_ads"))}
 
+    # ================= Tema sayfası =================
+    def temalar(self):
+        a = self._app
+        tile = lambda n, c, mine: {"ad": n, "t": theme_full(c), "benim": mine}
+        return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS],
+                "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
+                           [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
+                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler()}
+
     def tema_uygula(self, ad):
         self._app._apply_theme_name(ad)
-        return self._tema()
+        return self._gorunum()
 
-    def tema_bilgi(self, ad=None):
-        """Tema düzenleyicinin açılış değerleri (ad None: şu anki temadan yeni tema)."""
-        a = self._app
-        old = next((t for t in a.user_themes if t["name"] == ad), None)
-        cols = theme_full(old["colors"] if old else a._theme_colors(a.s.get("theme", "Mor")))
-        return {"ad": ad or f"Temam {len(a.user_themes) + 1}", "renkler": cols,
-                "anahtarlar": [list(k) for k in THEME_KEYS], "secenekler": [list(o) for o in THEME_OPTS]}
+    def tema_onizle(self, tema):
+        """Kaydetmeden CSS değerleri (kaydırıcı sürüklenirken)."""
+        return self._css(theme_full(tema))
 
-    def tema_kaydet(self, eski, ad, renkler, uygula):
-        """Hata yazısı ya da None döner."""
+    def tema_kaydet(self, eski, ad, tema):
+        """Kendi temasını yazar (eski None: yeni tema) ve uygular; yeni görünüm ya da {"hata"}."""
         a = self._app
-        ad = str(ad or "").strip()
+        ad = str(ad or "").strip()[:40]
         if not ad:
-            return "Temaya bir ad ver."
+            return {"hata": "Temaya bir ad ver."}
         if ad in BUILTIN_THEMES or any(t["name"] == ad and t["name"] != eski for t in a.user_themes):
-            return "Bu adla bir tema zaten var, başka bir ad seç."
-        a._save_user_theme(eski, ad, theme_full(renkler))
-        if uygula or a.s.get("theme") == ad:
-            a._apply_theme_name(ad)
-        self._kaydet()
-        return None
+            return {"hata": "Bu adla bir tema zaten var, başka bir ad seç."}
+        a._save_user_theme(eski, ad, theme_full(tema))
+        return self.tema_uygula(ad)
 
     def tema_sil(self, ad):
         self._app._remove_user_theme(ad)
         self._kaydet()
-        return self._tema()
+        return self._gorunum()
+
+    def font_ekle(self):
+        """Yazı tipi dosyası seçtirip programa ekler: {"ad"}, {"hata"} ya da None (vazgeçildi)."""
+        path = self._dosya(turler=("Yazı tipi (*.ttf;*.otf;*.woff;*.woff2)",))
+        if not path:
+            return None
+        try:
+            return {"ad": yazitipi.ekle(path)}
+        except (OSError, ValueError) as e:
+            return {"hata": f"Yazı tipi eklenemedi: {e}"}
 
     def tema_kod(self, ad):
         return theme_to_code(ad, self._app._theme_colors(ad))

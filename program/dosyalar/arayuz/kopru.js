@@ -5,7 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", sistem: "⚙" };
+const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", sistem: "⚙" };
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
@@ -85,15 +85,17 @@ function hsvRgb(h, s, v) {
 }
 
 // Renk seçici penceresi: doygunluk / parlaklık alanı, ton çubuğu, R G B; seçilen "#rrggbb", vazgeçilirse null.
-function renkSec(ilk) {
-  const p = pencereAc("Renk seç"), kare = el("div", "rs-kare"), nokta = el("i"), ton = el("input", "rs-ton"), alt = el("div", "dizi rs-alt"), onizle = el("span", "rs-onizle");
+// baslik verilirse (tema renkleri) şeffaflık da seçilir: tam görünür değilse "#rrggbbaa" döner.
+function renkSec(ilk, baslik) {
+  const p = pencereAc(baslik || "Renk seç"), kare = el("div", "rs-kare"), nokta = el("i"), ton = el("input", "rs-ton"), alt = el("div", "dizi rs-alt"), onizle = el("span", "damali rs-onizle"), boya = onizle.appendChild(el("i"));
   const kutular = ["R", "G", "B"].map(a => { const i = el("input"); i.type = "number"; i.min = 0; i.max = 255; i.title = a; return i; });
-  let [h, s, v] = rgbHsv(hexRgb(ilk));
+  let [h, s, v] = rgbHsv(hexRgb(ilk)), gorunur = ilk.length === 9 ? Math.round(parseInt(ilk.slice(7), 16) / 2.55) : 100;
+  const sonuc = () => rgbHex(hsvRgb(h, s, v)) + (gorunur < 100 ? Math.round(gorunur * 2.55).toString(16).padStart(2, "0") : "");
   const yaz = () => {
     const c = hsvRgb(h, s, v);
     kare.style.setProperty("--ton", `hsl(${h} 100% 50%)`);
     nokta.style.left = s * 100 + "%"; nokta.style.top = (1 - v) * 100 + "%";
-    onizle.style.background = rgbHex(c);
+    boya.style.background = sonuc();
     ton.value = h;
     kutular.forEach((k, i) => { if (document.activeElement !== k) k.value = Math.round(c[i]); });
   };
@@ -112,7 +114,8 @@ function renkSec(ilk) {
   alt.append(onizle, ...kutular.flatMap((k, i) => [el("span", "bilgi", "RGB"[i]), k]));
   if (window.EyeDropper) alt.append(Object.assign(dugme("💧", "kucuk", () => new EyeDropper().open().then(r => al(hexRgb(r.sRGBHex)), () => {})), { title: "Ekrandan renk al" }));
   p.govde.append(kare, ton, alt);
-  p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Tamam", "onay", () => p.kapat(rgbHex(hsvRgb(h, s, v)))));
+  if (baslik) p.govde.append(kaydirici("Görünürlük", 0, 100, gorunur, x => "%" + x, x => { gorunur = x; yaz(); }));
+  p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme(baslik ? "Onayla" : "Tamam", "onay", () => p.kapat(sonuc())));
   yaz();
   return p.bitti;
 }
@@ -263,40 +266,55 @@ function hataVarsa(v) {
   return false;
 }
 
-// Düğme / kart şekli (Sistem > Tema): köşe yuvarlaklıkları
-const SEKILLER = { koseli: ["0px", "0px"], hafif: ["6px", "3px"], yassi: ["18px", "12px"] };
-function sekilYaz(sekil) {
-  const [buyuk, kucuk] = SEKILLER[sekil] || SEKILLER.hafif;
-  document.documentElement.style.setProperty("--kose", buyuk);
-  document.documentElement.style.setProperty("--kose-kucuk", kucuk);
-  durumu.sekil = sekil;
-}
-
-// Hareketli arka plan (Sistem > Tema): görünümü stil.css sonunda, body[data-arkaplan=...]
-// "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: duvar_sec); video oynar, scene'in yalnızca önizleme resmi var.
-function arkaplanYaz(ad, duvar) {
-  document.body.dataset.arkaplan = durumu.arkaplan = ad;
-  document.getElementById("we-arka")?.remove();
-  if (ad !== "we" || !duvar) return;
-  durumu.duvar = duvar;
-  const e = el(duvar.dosya ? "video" : "img");
-  e.id = "we-arka";
-  if (duvar.dosya) { e.muted = e.loop = e.playsInline = true; e.autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches; }
-  else e.alt = "";
-  e.src = duvar.dosya || duvar.onizleme;
-  document.body.prepend(e);
-}
-
-// Sistem > Tema kaydırıcıları: duvar kağıdının görünürlüğü (%) ve kartların arkasını bulandırma (px)
-function camYaz(gorunurluk, bulaniklik) {
-  durumu.gorunurluk = gorunurluk; durumu.bulaniklik = bulaniklik;
-  document.documentElement.style.setProperty("--we-gorunurluk", gorunurluk / 100);
-  document.documentElement.style.setProperty("--bulaniklik", bulaniklik + "px");
+// Temanın görünümü (Python: Kopru._gorunum): CSS değerleri, animasyon türleri, yazı tipi dosyası, arka plan.
+function gorunumYaz(g) {
+  temaYaz(g.tema);
+  document.body.dataset.ustune = g.ustune;          // görünümleri stil.css sonunda: body[data-ustune=...], body[data-basinca=...]
+  document.body.dataset.basinca = g.basinca;
+  if (g.font_dosya) fontYukle(g.font, g.font_dosya);
+  arkaplanYaz(g.arkaplan, g.duvar);
 }
 
 function temaYaz(tema) {
   for (const [ad, deger] of Object.entries(tema)) document.documentElement.style.setProperty(ad, deger);
 }
+
+// Programa eklenmiş yazı tipi dosyasını sayfaya tanıtır (arayuz/fontlar/; bozuk dosyada Segoe UI kalır).
+const yukluFontlar = new Set();
+function fontYukle(ad, adres) {
+  if (yukluFontlar.has(ad)) return;
+  yukluFontlar.add(ad);
+  const f = new FontFace(ad, `url("${adres}")`);
+  document.fonts.add(f);
+  f.load().catch(() => {});
+}
+
+// Hareketli arka plan (Tema sayfası): görünümü stil.css sonunda, body[data-arkaplan=...]
+// "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: _duvar); video oynar, scene'in yalnızca önizleme resmi var.
+function arkaplanYaz(ad, duvar) {
+  document.body.dataset.arkaplan = ad;
+  const eski = document.getElementById("we-arka"), adres = ad === "we" && duvar ? duvar.dosya || duvar.onizleme : "";
+  if (eski && eski.src === adres) return;            // aynı duvar kağıdı: video baştan başlamasın
+  eski?.remove();
+  if (!adres) return;
+  const e = el(duvar.dosya ? "video" : "img");
+  e.id = "we-arka";
+  if (duvar.dosya) { e.muted = e.loop = e.playsInline = true; e.autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  else e.alt = "";
+  e.src = adres;
+  document.body.prepend(e);
+}
+
+// Tıklama animasyonu: :active kısa tıklamada yarım kalacağı için animasyon biten kadar sınıfla oynar.
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest?.(".dugme");
+  if (!b || b.id === "guc") return;                  // güç düğmesinin kendi animasyonu var
+  const r = b.getBoundingClientRect();
+  b.style.setProperty("--tx", e.clientX - r.left + "px"); b.style.setProperty("--ty", e.clientY - r.top + "px");
+  b.classList.remove("basildi"); void b.offsetWidth;      // art arda tıklamada baştan başlasın
+  b.classList.add("basildi");
+});
+document.addEventListener("animationend", e => e.target.classList.remove("basildi"));
 
 // Sürüm notları: güncellemeden sonra "yenilikler", yeni sürüm bulununca "Güncelle" düğmesiyle.
 async function surumNotu(v) {
@@ -374,10 +392,7 @@ async function sayfaAc(id) {
 
 window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
-  temaYaz(durumu.tema);
-  sekilYaz(durumu.sekil);
-  arkaplanYaz(durumu.arkaplan, durumu.duvar);
-  camYaz(durumu.gorunurluk, durumu.bulaniklik);
+  gorunumYaz(durumu);
   document.getElementById("logo-ikon").src = durumu.ikon;
   document.body.classList.toggle("dar", durumu.menu_dar);
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));
