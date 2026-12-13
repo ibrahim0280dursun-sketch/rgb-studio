@@ -150,6 +150,16 @@ assert ham_ist("/api/guc", "Content-Length: 5\r\n", b"[[[[[", A) == 400
 assert ham_ist("/api/guc", "Content-Length: 70000\r\n", b"x" * 70000, A) == 413
 assert ist("/api/durum", [], A)[0] == 200
 
+# --- ad değiştirme (13.20): anahtar geçerli kalır, aynı ad iki kez olmaz; /adres yalnızca bilgisayar adını verir
+s["phone_tokens"].append({"ad": "Tablet", "ozet": "x"})
+assert t.ad_degistir("Telefon", "Tablet") and t.ad_degistir("Telefon", "  ") is None and t.telefonlar() == ["Telefon", "Tablet"]
+assert t.ad_degistir("Telefon", " Pixel ") is None and t.telefonlar() == ["Pixel", "Tablet"] and ist("/api/durum", [], A)[0] == 200
+t.ad_degistir("Pixel", "Telefon"); t.unut("Tablet")
+from studio import telefon as _tm
+assert ist("/adres", yontem="GET") == (200, {"ad": _tm.ad_adresi()})
+assert all(a.endswith(".local") or r.ozel_ag(a) for a in _tm.adresler())
+_g = _tm.socket.gethostname; _tm.socket.gethostname = lambda: "ev_pc çok"; assert _tm.ad_adresi() == ""; _tm.socket.gethostname = _g
+
 # --- unut
 t.unut("Telefon")
 assert ist("/api/durum", [], A)[0] == 401 and t.telefonlar() == []

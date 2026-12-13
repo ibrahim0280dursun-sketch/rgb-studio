@@ -30,6 +30,7 @@ DEFAULTS = {
     "effect": RainbowWave.name,
     "selected": [],        # aktif bölgeler
     "phone_remote": False,   # telefondan kontrol (kapalıyken ağa açılmaz)
+    "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
     "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
     "fans": [],            # fan bağlı bölgeler
@@ -53,9 +54,12 @@ DEFAULTS = {
                    "intensity_min_ms": 1800},
     "color_switch": "list",   # Renk değiştir: "list" atadığım renkler sırayla, "random" rastgele
     "react_light": {"kb": None, "ms": None},     # tuş ışığı tepkisinin rengi [r, g, b]; None = tepki renklerinden kendisi seçer
+    "react_time": {"kb": None, "ms": None},      # tuş ışığının süresi (sn); None = türün kendi süresi (tepkiler.react_life)
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],
+    "ttb_auto": False,       # açılışta TranslucentTB de açılsın (gorev_cubugu.py)
+    "we_path": "",           # Wallpaper Engine klasörü (Tema sayfası); boş = Steam'den bulunur
     "dpi": {},               # fare DPI kademeleri (dpi.py)
     "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)
     "hotkeys": [],                   # kısayol tuşları [{"keys": ["ctrl", "m"], "action": "mode" | "color"}]
@@ -198,6 +202,13 @@ def matrix_columns(zone):
         for c, v in enumerate(line):
             if v is not None and 0 <= v < n:
                 col[v], row[v], seen = c, r, True
+    # ISO tuşları (Enter'ın solu, sol Shift'in yanı) ABD matrisinde yoktur: (0, 0) kalırsa dalga sol üst köşeden çıkar
+    names = {norm_led_name(getattr(l, "name", "")): i for i, l in enumerate(zone.leds)}
+    placed = {v for line in mm for v in line}
+    for name, left in (("#", "'"), ("\\ (iso)", "left shift")):
+        i, j = names.get(name), names.get(left)
+        if i is not None and i not in placed and j in placed:
+            col[i], row[i] = min(w - 1, col[j] + 1), row[j]
     return (w, h, col, row) if seen else None
 
 

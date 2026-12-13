@@ -32,7 +32,7 @@ assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"]
 assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
 assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
-assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "sistem"]
+assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "gorev", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}
@@ -71,6 +71,13 @@ assert y.status == 206 and y.read() == b"234" and y.headers["Content-Range"] == 
 for kotu in ("/13/dosya", "/14/dosya", "/11/project.json", "/11/../gizli.mp4"):
     try: urllib.request.urlopen(d["dosya"].rsplit("/", 2)[0] + kotu); raise AssertionError(kotu)
     except urllib.error.HTTPError as e: assert e.code == 404
+_kut = _os.path.join(_we, "kut"); _hedef = _os.path.join(_kut, "steamapps", "workshop", "content", "431960", "21"); _os.makedirs(_hedef)      # 13.20: elle seçilen klasör
+json.dump({"type": "video", "title": "Öz", "file": "a.mp4", "preview": ""}, open(_os.path.join(_hedef, "project.json"), "w")); open(_os.path.join(_hedef, "a.mp4"), "wb").write(b"0")
+_os.makedirs(_os.path.join(_kut, "steamapps", "common", "wallpaper_engine")); _secilen = _os.path.join(_kut, "steamapps", "common", "wallpaper_engine")
+k._dosya = lambda **a: _secilen
+v = k.duvar_yolu_sec(); assert v["ozel"] and v["yol"] == _os.path.dirname(_hedef) and app.s["we_path"] == v["yol"] and [x["id"] for x in k.duvar_kagitlari()] == ["21"]
+_secilen = tempfile.mkdtemp(prefix="rgb_bos_"); assert "hata" in k.duvar_yolu_sec() and app.s["we_path"]        # uygun olmayan klasör ayarı bozmaz
+v = k.duvar_yolu_sec(True); assert v == {"yol": _we, "ozel": False, "gorunum": v["gorunum"]} and app.s["we_path"] == ""; del k._dosya
 duvar.steam_klasorleri = lambda: []                       # duvar kağıdı silindi / Steam yok: Düz'e döner
 assert k.durum()["arkaplan"] == "duz" and "duvar" not in k.durum() and k.duvar_kagitlari() == []
 k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
@@ -84,7 +91,8 @@ g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, 
 c = g["tema"]; assert app.s["theme"] == "Deneme" and c["--vurgu"] == "#11223380" and c["--ustune"] == "2.0" and c["--basinca"] == "0.0"
 assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["font"] == "Segoe UI"
 assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px" and r.ACC == "#112233"           # Tk renklerinde şeffaflık yok
-assert k.tema_onizle({**_mor, "kart_kose": 0})["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
+o = k.tema_onizle({**_mor, "kart_kose": 0, "cubuk": "neon", "surgu": "<x>"}); assert o["cubuk"] == "neon" and o["surgu"] == "klasik"
+assert o["tema"]["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
 assert r.theme_from_text(k.tema_kod("Deneme"))[1] == r.theme_full(app.user_themes[0]["colors"])      # paylaşım kodu her ayarı taşır
 assert k.tema_kaydet("Deneme", "Yeni ad", _mor) and [t["name"] for t in app.user_themes] == ["Yeni ad"] and app.s["theme"] == "Yeni ad"
 k.tema_sil("Yeni ad")
@@ -99,7 +107,7 @@ r.upgrade_settings(s); assert s["theme"] == "Mor" and s["user_themes"] == []    
 _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
 _css, _js = open(_os.path.join(_ui, "stil.css"), encoding="utf-8").read(), open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (x in ("yok", "duz") or f"body[data-{ad}={x}]" in _css), (ad, x)
+    for x in secenek: assert f" {x}: " in _js and (x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
 assert [len(x) for _, x in r.UI_CHOICES[:2]] == [10, 10]
 from studio import yazitipi
 yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
@@ -110,6 +118,20 @@ assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_d
 open(_f, "wb").write(b"<html>"); assert "hata" in k.font_ekle()                                     # yazı tipi değil
 k._dosya = lambda **a: None; assert k.font_ekle() is None
 del k._dosya
+
+# --- 4a3) görev çubuğu (13.20): TranslucentTB'nin dosyası; yorum satırı ve bilinmeyen anahtarlar korunur, bozuk değer yazılmaz
+from studio import gorev_cubugu as gc
+_gc = _os.path.join(_we, "settings.json")
+open(_gc, "w", encoding="utf-8-sig").write('// See https://x\n{"desktop_appearance": {"accent": "clear", "color": "#00000000", "yeni_alan": 1}, "copy_dlls": true, "language": "de"}')
+gc.yol = lambda: _gc; gc.surecler = lambda: []
+v = k.gorev(); json.dumps(v); assert v["kurulu"] and not v["acik"] and v["ayar"]["maximized_window_appearance"]["enabled"] is False and not v["hata"]
+y = v["ayar"]; y["desktop_appearance"].update(accent="acrylic", color="#11223380", blur_radius=9999); y["language"] = ""; y["verbosity"] = "<x>"
+y["maximized_window_appearance"].update(enabled=True, accent="yok", rules={"process_name": {" a.exe ": {"accent": "blur", "inactive": {"accent": "clear"}}, " ": {}}})
+assert k.gorev_yaz(y) == {} and open(_gc, "rb").read().startswith(b"\xef\xbb\xbf// See https://x\n{")
+d = gc.oku(_gc); assert d["copy_dlls"] is True and "language" not in d and "verbosity" not in d and d["desktop_appearance"]["yeni_alan"] == 1
+assert d["desktop_appearance"]["color"] == "#11223380" and d["desktop_appearance"]["accent"] == "acrylic" and d["desktop_appearance"]["blur_radius"] == 750
+m_ = d["maximized_window_appearance"]; assert m_["enabled"] and m_["accent"] == "normal" and list(m_["rules"]["process_name"]) == ["a.exe"] and m_["rules"]["process_name"]["a.exe"]["inactive"]["accent"] == "clear"
+open(_gc, "w").write("bozuk"); assert k.gorev()["ayar"] is None and k.gorev()["hata"] and "hata" in k.gorev_yaz(y) and open(_gc).read() == "bozuk"
 
 # --- 4b) telefon kumandası: bulma, güvenlik duvarı, köprü yöntemleri (netsh hep sahte)
 import socket
@@ -137,6 +159,9 @@ assert d["acik"] is True and d["hata"] == "" and cagri == [True] and app.s["phon
 assert d["adres"].startswith("http://") and d["adres"].endswith(f":{k._telefon.port}")
 kod = k.telefon_kod(); assert len(kod["kod"]) == 6 and kod["sure"] == 120
 app.s["phone_tokens"] = [{"ad": "Pixel", "ozet": "x"}]
+_a = d["adresler"][0]; d = k.telefon_adres(_a); assert d["secili_adres"] == _a and f"//{_a}:" in d["adres"]
+assert k.telefon_adres("kotu.com")["secili_adres"] == "" and app.s["phone_host"] == ""
+assert k.telefon_ad("Pixel", "Ev")["telefonlar"] == ["Ev"] and k.telefon_ad("Ev", "Pixel")["uyari"] == ""
 assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
 k._telefon.degisti()
 assert ("telefon", True) in list(app.uiq.queue)

@@ -93,6 +93,18 @@ def open_buttons(dev):
     _send(dev, [buttons_packet(dev)], True)
 
 
+def restore_buttons(keys):
+    """Açılışta: ek düğmelere iş atanmışsa (keys: tuslar ayarı) düğme haritası yeniden yazılır; SteelSeries GG ya da
+    başka bilgisayar farenin belleğindeki haritayı değiştirmiş olabilir. Kalıcı belleğe yazılmaz."""
+    used = {k for p in (keys or {}).get("profiles") or [] for m in (p.get("map") or {}, *(p.get("dev") or {}).values()) for k in m}
+    for dev, m in MICE.items():
+        if m.get("dugmeler") and (keys or {}).get("on") and used & {"sc:64", "sc:65", "sc:66"}:
+            try:
+                _send(dev, [buttons_packet(dev)], False)
+            except OSError:
+                pass                    # fare takılı değil
+
+
 def _send(dev, packets, save):
     m = MICE[dev]
     if not sys.platform.startswith("win"):

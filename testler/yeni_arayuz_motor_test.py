@@ -103,6 +103,9 @@ genel=v["mod"]; mod2=next(m["k"] for b in v["bolumler"] for m in b["modlar"] if 
 v=k.sec(bl[:1]); assert v["secili"]==bl[:1]
 v=k.mod_uygula(mod2); assert v["hedef"]==mod2 and v["mod"]==genel and app.zone_modes.get(bl[0])==mod2, (v["hedef"], v["mod"])
 k.mod_uygula(genel); k.sec([]); assert bl[0] not in app.zone_modes
+v=k.tepki_sure("ms", 99); assert v["tepki"]["sure"]["ms"]==[10.0, True] and app.react_time=={"kb": None, "ms": 10.0}       # 13.20: tuş ışığının süresi
+v=k.tepki_sure("ms", 0); assert v["tepki"]["sure"]["ms"]==[.6, False] and r.react_life(r.KB_WAVE)==1.8 and r.react_life(r.KB_WAVE, 3)==3
+assert r.lock_flash_power(0)==r.lock_flash_power(.4)==1 and 0<r.lock_flash_power(.7)<1 and r.lock_flash_power(2)==0
 assert "sec" in r.IZINLI and "sahne" not in r.IZINLI
 assert k.akis("Birleşik")["akis"]=="Birleşik" and k.yon(r.DIRECTIONS[0])["yon"]==r.DIRECTIONS[0]
 k.sahne_ac(True); time.sleep(0.3); kare=k._kare(); json.dumps(kare)

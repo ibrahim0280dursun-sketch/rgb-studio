@@ -21,17 +21,22 @@
 </main>
 
 <main id="ana" hidden>
-  <button id="guc-dugme" class="tus">Güç</button>
+  <div class="satir">
+    <button id="guc-dugme" class="tus">Işıklar</button>
+    <button id="tumu" class="tus">Tüm cihazlar</button>
+  </div>
   <section>
     <label>Parlaklık <input id="parlaklik" type="range" min="0" max="100"></label>
     <label>Hız <input id="hiz" type="range" min="1" max="100"></label>
   </section>
-  <section><h2>Cihazlar</h2><div id="cihazlar" class="satir"></div>
-    <p class="ipucu">Mod yalnızca seçili cihazlara uygulanır. Hiçbiri seçili değilse genel mod değişir (kendi modu olan cihaz etkilenmez).</p></section>
+  <details data-ad="Cihazlar"><summary>Cihazlar</summary><div id="cihazlar" class="satir"></div>
+    <p class="ipucu">Mod yalnızca seçili cihazlara uygulanır. Hiçbiri seçili değilse genel mod değişir (kendi modu olan cihaz etkilenmez).</p></details>
   <section><h2>Modlar</h2><div id="modlar"></div></section>
-  <section><h2>Renkler</h2><div id="palet" class="satir"></div></section>
-  <section><h2>Şemalar</h2><div id="semalar" class="satir"></div></section>
-  <section id="fan-bolum" hidden><h2>Fan ön ayarları</h2><div id="fanlar" class="satir"></div></section>
+  <details data-ad="Renkler"><summary>Renkler</summary><div id="palet"></div></details>
+  <details data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
+  <section id="fan-bolum" hidden><h2>Fanlar</h2>
+    <details data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div></details>
+    <div id="tek-fanlar"></div></section>
 </main>
 <script src="/telefon.js"></script>
 </body>

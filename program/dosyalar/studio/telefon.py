@@ -12,6 +12,7 @@ import hmac
 import ipaddress
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -53,6 +54,22 @@ def yerel_ip():
             return u.getsockname()[0]
     except OSError:
         return "127.0.0.1"
+
+
+def ad_adresi():
+    """Bilgisayarın ağdaki adı ("pc.local", IP değişse de aynı kalır); QR'a ya da adrese uymayan adda ""."""
+    ad = socket.gethostname().split(".")[0]
+    return ad + ".local" if re.fullmatch(r"[A-Za-z0-9-]{1,26}", ad) else ""
+
+
+def adresler():
+    """Telefonun yazabileceği adresler: önce ad, sonra bu bilgisayarın özel ağ IP'leri."""
+    try:
+        ipler = socket.gethostbyname_ex(socket.gethostname())[2]
+    except OSError:
+        ipler = []
+    ipler = {i for i in (*ipler, yerel_ip()) if ozel_ag(i) and not i.startswith("127.")}
+    return [a for a in (ad_adresi(), *sorted(ipler, key=ipaddress.ip_address)) if a]
 
 
 def qr(metin):
@@ -167,6 +184,8 @@ class _Istek(BaseHTTPRequestHandler):
         yol = unquote(urlsplit(self.path).path)
         ad = yol.lstrip("/") or "index.html"
         dosya = ""
+        if yol == "/adres":                          # telefon.js: ad telefonda çalışıyorsa sayfa oraya taşınır (IP değişince kopmasın)
+            return self._yanit(200, {"ad": ad_adresi()})
         if yol == "/stil.css":
             dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
         elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
@@ -295,6 +314,17 @@ class Telefon:
     def unut(self, ad):
         with self._kilit:
             self.s["phone_tokens"] = [t for t in self.s.get("phone_tokens", []) if t["ad"] != ad]
+            self.kaydet()
+
+    def ad_degistir(self, eski, yeni):
+        """Telefonun adını değiştirir; hata metni ya da None."""
+        yeni = str(yeni or "").strip()[:40]
+        with self._kilit:
+            if not yeni or yeni == eski:
+                return None
+            if yeni in self.telefonlar():
+                return f'"{yeni}" adında bir telefon zaten var'
+            self.s["phone_tokens"] = [{**t, "ad": yeni} if t["ad"] == eski else t for t in self.s.get("phone_tokens", [])]
             self.kaydet()
 
     def _anahtar_gecerli(self, anahtar):

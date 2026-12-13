@@ -1,5 +1,6 @@
 // Tema sayfası: solda temalar, sağda seçili temanın bütün görünümü (renkler, yazı tipi, köşeler, animasyonlar, arka plan).
-// Her değişiklik hemen uygulanır ve kaydedilir; hazır tema değişmez, kendi kopyası oluşur.
+// Değişiklikler taslaktır: ekranda hemen görünür, "Kaydet"e basınca yazılır, "Vazgeç" kayıtlı hâline döner.
+// Hazır tema değişmez, kaydedince kendi kopyası oluşur.
 // Python: Kopru.temalar, tema_onizle / _kaydet / _uygula / _sil / _ice ..., font_ekle, duvar_kagitlari
 "use strict";
 
@@ -9,7 +10,8 @@ sayfalar.tema = (() => {
   const ARKA = { duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", we: "Wallpaper Engine…" };
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
-  let liste, adGirisi, adSatiri, silDugme, not;
+  const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili" };
+  let liste, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
   const aciklama = (yazi, sinif) => el("p", "aciklama " + (sinif || ""), yazi);
   function kart(baslik, ...icerik) {
@@ -29,7 +31,7 @@ sayfalar.tema = (() => {
     return a;
   }
 
-  // ---- kaydetme: sırayla (hızlı iki değişiklik hazır temadan iki kopya çıkarmasın) ----
+  // ---- kaydetme: sırayla (hızlı iki tıklama iki kopya çıkarmasın) ----
   let sira = Promise.resolve();
   const sirala = is => (sira = sira.then(is).catch(h => console.error(h)));
   async function yaz(yeniAd, tema, eski) {
@@ -39,30 +41,48 @@ sayfalar.tema = (() => {
     v = await py("temalar");
     return true;
   }
-  function kaydet(yeniAd) {
-    return sirala(async () => {
-      const hedef = yeniAd || (benim ? ad : bosAd(ad + " (benim)"));
-      if (await yaz(hedef, t, benim ? ad : null)) {
-        if (!benim) not.textContent = "Hazır tema değişmez: değişikliğin bu kopyaya yazıldı.";
-        ad = hedef; benim = true;
-        adSatiri.append(silDugme);
-      }
-      adGirisi.value = ad; adGirisi.disabled = !benim;
-      listeCiz();
-    });
+  // Dönüş: kaydedildi mi (ad başka temada varsa kaydedilmez, taslak durur)
+  async function kaydet() {
+    let oldu = false;
+    await sirala(async () => { oldu = !kirli || await yaz(benim ? adGirisi.value.trim() || ad : bosAd(ad + " (benim)"), t, benim ? ad : null); });
+    if (oldu) ciz();
+    return oldu;
   }
-  const degis = (k, deger) => { t[k] = deger; return kaydet(); };
+  async function vazgec() {
+    kirli = false;                              // ciz() kayıtlı değerleri geri yükler
+    ciz();
+    await onizle();
+  }
+  function kirlet(k = true) {
+    kirli = k;
+    kaydetDugme.disabled = vazgecDugme.disabled = !k;
+    not.textContent = k ? "Kaydedilmemiş değişiklik var: solda Kaydet ya da Vazgeç."
+      : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Bu hazır bir tema. Değiştirip kaydedersen kendi kopyan oluşur.";
+  }
+  const degis = (k, deger) => { t[k] = deger; kirlet(); return onizle(); };
 
-  // sürüklerken: kaydetmeden göster; cevap gelmeden yeni istek gönderilmez, son değer kaçmaz
+  // Taslak varken başka temaya / sayfaya geçiliyor: kaydet, at ya da kal. Dönüş: devam edilsin mi.
+  async function ayril() {
+    if (!kirli || !kok.isConnected) return true;
+    const p = pencereAc("Kaydedilmemiş değişiklik");
+    p.govde.append(el("p", "metin", `"${ad}" temasında kaydetmediğin değişiklikler var.`));
+    p.alt.append(dugme("Burada kal", "", () => p.kapat(null)), dugme("Değişiklikleri at", "tehlike", () => p.kapat("at")), dugme("Kaydet", "onay", () => p.kapat("kaydet")));
+    const r = await p.bitti;
+    if (r === "kaydet") return kaydet();
+    if (r === "at") await vazgec();
+    return r === "at";
+  }
+
+  // sürüklerken de gösterilir; cevap gelmeden yeni istek gönderilmez, son değer kaçmaz
   let soruluyor = false, bekleyen = false;
   async function onizle() {
     if (soruluyor) { bekleyen = true; return; }
     soruluyor = true;
-    do { bekleyen = false; temaYaz(await py("tema_onizle", t)); } while (bekleyen);
+    do { bekleyen = false; gorunumYaz(await py("tema_onizle", t)); } while (bekleyen);
     soruluyor = false;
   }
   const ayar = (etiket, k, enAz, enCok, goster) =>
-    kaydirici(etiket, enAz, enCok, t[k], goster, x => { t[k] = x; onizle(); }, x => degis(k, x));
+    kaydirici(etiket, enAz, enCok, t[k], goster, x => degis(k, x));
 
   // seçenek düğmeleri yeniden çizilmez (tıklama animasyonu yarıda kesilmesin), yalnızca seçili olan değişir
   function secim(secenek, k, tikla) {
@@ -82,11 +102,23 @@ sayfalar.tema = (() => {
       ust.append(el("b", null, x.ad), el("span", null, secili ? "✓ Kullanılıyor" : x.benim ? "" : "Hazır"));
       ornek.append(...v.anahtarlar.map(([k]) => renkKare(c[k])));
       b.append(ust, ornek);
-      b.addEventListener("click", () => sirala(async () => { gorunumYaz(await py("tema_uygula", x.ad)); await tazele(); }));
+      b.addEventListener("click", async () => { if (await ayril()) sirala(async () => { gorunumYaz(await py("tema_uygula", x.ad)); await tazele(); }); });
       return b;
     }));
   }
   const yeniTema = (isim, kaynak) => sirala(async () => { if (await yaz(bosAd(isim), kaynak, null)) ciz(); });
+  // Wallpaper Engine klasörü: yol ve değiştirme düğmeleri alt alta
+  async function weYolu(kutu) {
+    const d = await py("duvar_yolu"), yol = el("div", "metin yol", d.yol || "Bulunamadı: Steam'de Wallpaper Engine kurulu değil.");
+    const sec = async varsayilan => {
+      const r = await py("duvar_yolu_sec", varsayilan);
+      if (!r || hataVarsa(r)) return;
+      if (!kirli) gorunumYaz(r.gorunum);
+      weYolu(kutu);
+    };
+    kutu.replaceChildren(el("div", "baslik-alt", "Wallpaper Engine klasörü"), yol, dugme("📁  Klasörü değiştir…", "", () => sec(false)));
+    if (d.ozel) kutu.append(dugme("⟲  Kendisi bulsun", "", () => sec(true)));
+  }
 
   async function disaAktar() {
     const kod = await py("tema_kod", ad), p = pencereAc(`“${ad}” temasını dışa aktar`, true), y = el("textarea");
@@ -96,6 +128,7 @@ sayfalar.tema = (() => {
       dugme("Kodu kopyala", "onay", () => { y.select(); document.execCommand("copy"); }), dugme("Kapat", "", () => p.kapat(null)));
   }
   async function iceAktar() {
+    if (!(await ayril())) return;
     const p = pencereAc("Tema içe aktar", true), y = el("textarea");
     y.placeholder = "Paylaşım kodunu buraya yapıştır";
     p.govde.append(y);
@@ -113,7 +146,7 @@ sayfalar.tema = (() => {
       const k = el("button", "we-kutu" + (t.arkaplan === "we" && t.duvar === d.id ? " secili" : "")), r = el("img");
       r.src = d.onizleme || ""; r.alt = ""; r.loading = "lazy";
       k.append(r, el("b", null, d.ad), el("span", null, d.dosya ? "Hareketli" : "Durağan resim"));
-      k.addEventListener("click", () => { t.arkaplan = "we"; t.duvar = d.id; kaydet(); p.kapat(true); });
+      k.addEventListener("click", () => { t.arkaplan = "we"; degis("duvar", d.id); p.kapat(true); });
       kutular.append(k);
     }
     p.govde.append(kagitlar.length ? kutular : aciklama("Wallpaper Engine bulunamadı ya da kütüphanende kullanılabilir duvar kağıdı yok."),
@@ -174,35 +207,43 @@ sayfalar.tema = (() => {
 
   function ciz() {
     const secili = v.temalar.find(x => x.ad === v.secili) || v.temalar.find(x => x.ad === "Mor");
-    ad = secili.ad; benim = secili.benim; t = { ...secili.t };
+    ad = secili.ad; benim = secili.benim; t = { ...secili.t }; kirli = false;
     for (const [f, adres] of Object.entries(v.font_dosyalari)) fontYukle(f, adres);
 
     liste = el("div", "tema-liste");
     const dugmeler = el("div", "tema-dugmeler");
-    dugmeler.append(dugme("＋  Yeni tema", "", () => yeniTema("Temam", v.temalar.find(x => x.ad === "Mor").t)),
-      dugme("✎  Yeni tema olarak düzenle", "", () => yeniTema(ad + " kopya", t)),
-      dugme("⇩  İçe aktar", "", iceAktar), dugme("⇪  Dışa aktar", "", disaAktar));
+    kaydetDugme = dugme("Kaydet", "onay", kaydet);
+    vazgecDugme = dugme("Vazgeç", "tehlike", vazgec);
+    const we = el("div", "tema-dugmeler");
+    dugmeler.append(kaydetDugme, vazgecDugme,
+      dugme("＋  Yeni tema", "", async () => { if (await ayril()) yeniTema("Temam", v.temalar.find(x => x.ad === "Mor").t); }),
+      dugme("✎  Kopyala", "", () => yeniTema(ad + " kopya", t)),
+      dugme("⇩  İçe aktar", "", iceAktar), dugme("⇪  Dışa aktar", "", async () => { if (await ayril()) disaAktar(); }));
+    weYolu(we);
 
     adGirisi = el("input");
     adGirisi.type = "text"; adGirisi.maxLength = 40; adGirisi.value = ad; adGirisi.disabled = !benim;
     adGirisi.setAttribute("aria-label", "Temanın adı");
-    adGirisi.addEventListener("change", () => kaydet(adGirisi.value.trim() || ad));
-    adSatiri = el("div", "dizi tema-ad");
+    adGirisi.addEventListener("input", () => kirlet());
+    const adSatiri = el("div", "dizi tema-ad");
     adSatiri.append(adGirisi);
-    silDugme = dugme("🗑  Sil", "tehlike", async () => {
+    const silDugme = dugme("🗑  Sil", "tehlike", async () => {
       if (await onayla(`'${ad}' teması silinsin mi?`, "Sil", true)) sirala(async () => { gorunumYaz(await py("tema_sil", ad)); await tazele(); });
     });
     if (benim) adSatiri.append(silDugme);
-    not = aciklama(benim ? "Değişiklikler hemen uygulanır ve kendiliğinden kaydedilir." : "Bu hazır bir tema. Bir ayarını değiştirirsen kendi kopyan oluşur.");
+    not = aciklama("");
+    kirlet(false);
 
     const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x;
     const ustune = secim(USTUNE, "ustune", k => { degis("ustune", k); ustune.goster(); });
     const basinca = secim(BASINCA, "basinca", k => { degis("basinca", k); basinca.goster(); });
+    const cubuk = secim(SURGU, "cubuk", k => { degis("cubuk", k); cubuk.goster(); });
+    const surgu = secim(SURGU, "surgu", k => { degis("surgu", k); surgu.goster(); });
     const dene = el("div", "dizi"), satir = el("div", "satir"), bos = () => {};
     dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
     const duzen = el("div", "tema-sayfa");
-    duzen.append(kart("Temalar", liste, dugmeler), kart("Seçili tema", adSatiri, not,
+    duzen.append(kart("Temalar", liste, dugmeler, we), kart("Seçili tema", adSatiri, not,
       el("div", "baslik-alt", "Renkler"), renkler(),
       el("div", "baslik-alt", "Yazı tipi"), yaziTipi(),
       el("div", "baslik-alt", "Köşeler"),
@@ -212,6 +253,9 @@ sayfalar.tema = (() => {
       aciklama("Üzerine gelince", "etiket"), ustune, ayar("Parlama", "hover", 0, 100, yuzde),
       aciklama("Tıklayınca", "etiket"), basinca, ayar("Koyulaşma", "press", 0, 100, yuzde),
       ayar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
+      el("div", "baslik-alt", "Kaydırıcılar"),
+      aciklama("Dikey: sayfaların kaydırma çubuğu", "etiket"), cubuk,
+      aciklama("Yatay: yüzde kaydırıcıları", "etiket"), surgu,
       el("div", "baslik-alt", "Arka plan"), arkaPlan(),
       el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
     kok.replaceChildren(duzen);
@@ -219,5 +263,5 @@ sayfalar.tema = (() => {
   }
   const tazele = async () => { v = await py("temalar"); ciz(); };
 
-  return { ac(sayfa) { kok = sayfa.querySelector("#tm-govde"); tazele(); } };
+  return { ayril, ac(sayfa) { kok = sayfa.querySelector("#tm-govde"); tazele(); } };
 })();

@@ -19,6 +19,7 @@ WE_APP = "431960"
 VIDEO = (".mp4", ".webm")
 RESIM = (".jpg", ".jpeg", ".png", ".gif", ".webp")
 
+OZEL = ""            # kullanıcının seçtiği klasör (ayar: we_path); boş: Steam kütüphaneleri
 _son = {}            # son tarama: {kimlik: {"ad", "tur", "dosya", "onizleme"}} (sunucu yalnızca bunları verir)
 _sunucu = None
 _kilit = threading.Lock()
@@ -40,10 +41,32 @@ def steam_klasorleri():
         pass
     cikti = []
     for y in yollar:
-        k = os.path.normcase(os.path.normpath(os.path.join(y, "steamapps", "workshop", "content", WE_APP)))
-        if k not in cikti and os.path.isdir(k):
+        k = os.path.normpath(os.path.join(y, "steamapps", "workshop", "content", WE_APP))
+        if os.path.isdir(k) and os.path.normcase(k) not in map(os.path.normcase, cikti):
             cikti.append(k)
     return cikti
+
+
+def coz(yol):
+    """Seçilen klasörden (Steam, kütüphane, wallpaper_engine, atölye klasörü ya da onların içi) duvar kağıtlarının klasörü;
+    bulunamazsa ""."""
+    yol = os.path.normpath(str(yol))
+    for ek in ("", WE_APP):
+        k = os.path.join(yol, ek)
+        if os.path.isdir(k) and any(a.isdigit() and os.path.isfile(os.path.join(k, a, "project.json")) for a in os.listdir(k)):
+            return os.path.normpath(k)
+    while True:
+        k = os.path.join(yol, "steamapps", "workshop", "content", WE_APP)
+        if os.path.isdir(k):
+            return k
+        ust = os.path.dirname(yol)
+        if ust == yol:
+            return ""
+        yol = ust
+
+
+def klasorler():
+    return [OZEL] if OZEL and os.path.isdir(OZEL) else steam_klasorleri()
 
 
 def _dosya(klasor, ad, uzantilar):
@@ -58,7 +81,7 @@ def liste():
     """Kullanılabilir duvar kağıtları: {kimlik: {"ad", "tur": "video" | "scene", "dosya", "onizleme"}}."""
     global _son
     cikti = {}
-    for kok in steam_klasorleri():
+    for kok in klasorler():
         for kimlik in filter(str.isdigit, os.listdir(kok)):       # atölye kimliği sayıdır (adreste kaçış gerekmez)
             klasor = os.path.join(kok, kimlik)
             try:
@@ -117,6 +140,11 @@ class _Istek(BaseHTTPRequestHandler):
                     kalan -= len(parca)
         except OSError:
             pass                    # tarayıcı videoyu sararken bağlantıyı kapatır
+
+
+def son():
+    """Son tarama (tema önizlemesi her değişiklikte diski taramasın); hiç taranmadıysa tarar."""
+    return _son or liste()
 
 
 def adres(kimlik, hangi):

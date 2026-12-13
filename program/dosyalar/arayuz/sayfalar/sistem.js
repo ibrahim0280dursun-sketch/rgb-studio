@@ -48,7 +48,7 @@ sayfalar.sistem = (() => {
   // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----
   function telefonKarti() {
     const k = kart("Telefondan kontrol", aciklama("Aynı Wi-Fi'daki telefondan ışıkları ve fanları yönet. Kapalıyken program ağa açılmaz."));
-    const govde = el("div");
+    const govde = el("div", "telefon-kart");
     k.append(govde);
     let kod = null, kodQr = null, bitis = 0, yoklama = null;
     function qrCiz(satirlar) {       // Python: telefon.qr; 4 modül beyaz kenar, modül başına 5 px
@@ -58,7 +58,7 @@ sayfalar.sistem = (() => {
       g.fillStyle = "#fff"; g.fillRect(0, 0, n, n);
       g.fillStyle = "#000";
       satirlar.forEach((s, y) => [...s].forEach((h, x) => { if (h === "1") g.fillRect(x + 4, y + 4, 1, 1); }));
-      c.style.cssText = `width:${n * 5}px;height:${n * 5}px;image-rendering:pixelated;display:block;margin:10px 0;border-radius:6px`;
+      c.style.cssText = `width:${n * 5}px;height:${n * 5}px;image-rendering:pixelated;display:block;border-radius:6px`;
       return c;
     }
     const durdur = () => { clearInterval(yoklama); yoklama = null; };
@@ -72,8 +72,16 @@ sayfalar.sistem = (() => {
       })];
       if (v.hata) parca.push(aciklama(v.hata));
       if (v.acik) {
-        parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres));
-        parca.push(sira(dugme("＋  Telefon ekle", "ana", async () => {
+        const secim = el("select");
+        for (const [k, ad] of [["", "Kendiliğinden (şu anki IP)"], ...v.adresler.map(a => [a, a.endsWith(".local") ? a + " (bilgisayar adı, değişmez)" : a])]) {
+          const o = el("option", null, ad); o.value = k; secim.append(o);
+        }
+        secim.value = v.secili_adres; secim.setAttribute("aria-label", "Telefonun bağlanacağı adres");
+        secim.addEventListener("change", async () => { kod = null; ciz(await py("telefon_adres", secim.value)); });
+        parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres),
+          el("div", "baslik-alt", "Bağlantı adresi"), secim,
+          aciklama("IP adresi modem tarafından değiştirilebilir; o zaman telefon bilgisayarı bulamaz. Bilgisayar adı hep aynı kalır. Telefonun adla açamazsa IP seç ve modeminde bu bilgisayara sabit IP ver."));
+        parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);
           kod = r.kod; kodQr = r.qr;
@@ -84,12 +92,18 @@ sayfalar.sistem = (() => {
         })));
         if (kod) {
           const b = el("div", "metin", kod);
-          b.style.cssText = "font-size:32px;letter-spacing:6px;font-weight:700;margin:10px 0 2px";
+          b.style.cssText = "font-size:32px;letter-spacing:6px;font-weight:700;margin:0";
           parca.push(b, aciklama("2 dakika geçerli. QR kodu şimdi okutursan kod kendiliğinden girilir; ya da telefonda bu kodu elle gir."));
         }
         for (const ad of v.telefonlar) {
-          const satir = el("div", "dizi ust-bosluk");
-          satir.append(el("span", "metin", ad), dugme("Unut", "tehlike", async () => {
+          const satir = el("div", "satir");
+          satir.append(el("span", "ad", ad), dugme("✎  Ad değiştir", "", async () => {
+            const yeni = await sor("Telefonun adı", ad);
+            if (yeni === null) return;
+            const r = await py("telefon_ad", ad, yeni);
+            if (r.uyari) bilgi(r.uyari);
+            ciz(r);
+          }), dugme("Unut", "tehlike", async () => {
             if (await onayla(`"${ad}" unutulsun mu? Bu telefon yeniden eşleşmeden kontrol edemez.`, "Unut", true)) ciz(await py("telefon_unut", ad));
           }));
           parca.push(satir);

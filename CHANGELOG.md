@@ -1,5 +1,18 @@
 # Sürüm geçmişi
 
+## 13.20
+- Yeni "Görev çubuğu" sayfası: Windows görev çubuğu saydam, bulanık, akrilik ya da düz renk yapılabilir; masaüstü, açık pencere, tam ekran pencere, Başlat, arama, görev görünümü ve pil tasarrufu için ayrı ayrı. Programa özel kurallar ve yok sayılan pencereler de burada (arka planda TranslucentTB kullanılır, Microsoft Store'dan kurulur)
+- "Ekrandan renk al" (💧) çalışıyor: ekranda büyüteçle istediğin noktanın rengini seçersin
+- Türkçe Q klavyede Enter'ın solundaki virgül tuşu doğru ışığı yakar
+- Farenin medya düğmeleri, müzik programı öndeyken olmasa da çalar / durdurur / şarkı geçer; Rival 5'in üst kanat düğmeleri açılışta yeniden tanıtılır
+- Tepkiler: ışık süresi klavye ve fare için ayrı ayarlanır (0,2–10 sn)
+- "Açılıp kapanınca yanıp sönsün": kilit açılırken de önce yanıp sönme rengi görünür
+- Ses: aynı kulaklık iki kez listelenmez; "Yenile" düğmesi cihazları yeniden tarar
+- Tema: değişiklikler önizlenir, "Kaydet" ile kalıcı olur, "Vazgeç" ile geri alınır; kaydırma çubuğu ve yüzde kaydırıcıları için 5 yeni biçim; Wallpaper Engine klasörü buradan değiştirilir
+- Işıklar sayfasında düğmeler ve renk kutuları aynı boyda; reklam alanı artık her sayfada var
+- Telefondan kontrol: telefonlara ad verilebilir, bağlantı adresi seçilebilir. Telefonun bilgisayar adını tanıyorsa sayfa kendiliğinden o adrese geçer; IP değişince yeniden eşleşmek gerekmez
+- Telefon sayfası: yan yana iki eşit düğme, dokununca kapanan başlıklar, gruplar tek düğme, her fan için ayrı seçim, kare renk kutuları
+
 ## 13.19
 - Yeni "Tema" sayfası (sol menü): bütün görünüm ayarları tek yerde. Sistem sayfasındaki Tema kartı ve ayrı tema penceresi kalktı; her değişiklik hemen uygulanır ve kaydedilir
 - Her tema kendi köşelerini, animasyonlarını, yazı tipini ve arka planını taşır; kullandığın görünüm temalarına aktarıldı. Hazır bir temayı değiştirince "(benim)" kopyası oluşur

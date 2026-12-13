@@ -25,7 +25,7 @@ except ImportError:
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, row_overlay, ROW_TIME, SPOT_TIME, LOCK_FLASH_TIME
+from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -365,6 +365,7 @@ class Motor:
                 intensity = self.intensity
                 react_cols = list(self.react_colors)
                 light = dict(getattr(self, "react_light", None) or {})
+                rtime = dict(getattr(self, "react_time", None) or {})
                 rand_cols = getattr(self, "color_switch", "list") == "random"
                 lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
                 lock_flash_on = bool(getattr(self, "lock_flash", True))
@@ -489,11 +490,13 @@ class Motor:
                             origin = origin or (x + w / 2, y + h / 2)
                     if origin:
                         key_fx.append((now, origin))
-            spot_fx[:] = [f for f in spot_fx if now - f[0] < SPOT_TIME][-48:]
-            key_fx[:] = [f for f in key_fx if now - f[0] < RIPPLE_TIME][-24:]
-            row_fx[:] = [f for f in row_fx if now - f[0] < ROW_TIME][-24:]
+            # süre seçildiyse (13.20) dalga aynı yolu o sürede alır: yaşı türün kendi süresine ölçeklenir
+            kb_life, ms_life = react_life(react_kb, rtime.get("kb")), react_life(react_ms, rtime.get("ms"))
+            spot_fx[:] = [f for f in spot_fx if now - f[0] < max(kb_life, ms_life)][-48:]
+            key_fx[:] = [f for f in key_fx if now - f[0] < kb_life][-24:]
+            row_fx[:] = [f for f in row_fx if now - f[0] < kb_life][-24:]
             click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
-            fx = key_fx + click_fx
+            fx = [(now - (now - t0) * RIPPLE_TIME / kb_life, o) for t0, o in key_fx] + click_fx
 
             # --- kareyi hesapla ---
             # genel mod "" anahtarıyla, cihaza özel modlar kendi anahtarlarıyla ayrı hesaplanır
@@ -581,14 +584,15 @@ class Motor:
                     if bright > 0 and fx:
                         cols = ripple_overlay(cols, tg["pos"], fx, now, kc)
                     if bright > 0 and row_fx:
-                        mine = [(t0, o) for t0, tid, o in row_fx if tid == tg["id"]]
+                        mine = [(now - (now - t0) * ROW_TIME / kb_life, o) for t0, tid, o in row_fx if tid == tg["id"]]
                         if mine:
                             cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, kc, tg["mat"][1] if tg.get("mat") else 6)
                     if bright > 0 and spot_fx:
+                        life = ms_life if tg["dtype"] == "MOUSE" else kb_life
                         for t0, tid, idx in spot_fx:
                             if tid != tg["id"]:
                                 continue
-                            k = max(0.0, 1 - (now - t0) / SPOT_TIME) ** 1.5
+                            k = max(0.0, 1 - (now - t0) / life) ** 1.5
                             cols = list(cols)
                             for j in (range(n) if idx is None else (idx,)):
                                 if j < n:
@@ -608,17 +612,17 @@ class Motor:
                                 if idx < n:
                                     cols[idx] = lock_col
                     if bright > 0 and lock_flash_on and tg["keys"] and INPUT.lock_flash:
-                        # açılınca / kapanınca kısa yanıp sönme (LOCK_FLASH_TIME sn içinde söner)
+                        # açılınca / kapanınca kısa yanıp sönme
                         lmap = tg.get("lock_leds") or {}
                         for name, on, t0 in list(INPUT.lock_flash):
-                            k = 1 - (time.time() - t0) / LOCK_FLASH_TIME
+                            k = lock_flash_power(time.time() - t0)
                             if k <= 0 or not lock_cfg.get(name):
                                 continue
                             idxs = lmap.get(name) or [i for i in [lock_led_index(tg["keys"], name)] if i is not None]
                             cols = list(cols)
                             for idx in idxs:
                                 if idx < n:
-                                    cols[idx] = mix(cols[idx], lock_flash_col, k ** 0.7)
+                                    cols[idx] = mix(cols[idx], lock_flash_col, k)
                     if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
                         cols = [(18, 18, 18)] * n
                         if 0 <= probe[1] < n:

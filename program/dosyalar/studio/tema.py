@@ -33,7 +33,9 @@ THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
 UI_NUMS = (("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14))
 UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "yok")),
               ("basinca", ("kucul", "bas", "sisir", "cevir", "halka", "dalga", "yaylan", "titre", "flas", "yok")),
-              ("arkaplan", ("duz", "aurora", "spektrum", "we")))
+              ("arkaplan", ("duz", "aurora", "spektrum", "we")),
+              ("cubuk", ("klasik", "neon", "hap", "ince", "cam", "cizgili")),       # dikey: sayfaların kaydırma çubuğu
+              ("surgu", ("klasik", "neon", "hap", "ince", "cam", "cizgili")))       # yatay: yüzde kaydırıcıları
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 FONT_RE = re.compile(r"[\w .,+&()-]{1,60}")          # CSS'e tırnak içinde yazılır: tırnak, ters bölü, ; olamaz

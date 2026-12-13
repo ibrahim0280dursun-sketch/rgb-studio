@@ -49,4 +49,11 @@ assert r.audio_move(s2, "kulak", -1) is False and s2["audio_order"][0] == "kulak
 assert r.audio_move(s2, "kulak", 1) is True and s2["audio_order"][:2] == ["hop", "kulak"] and calls[-1] == "refresh"
 r.audio_hide(s2, "hop", True); assert s2["audio_hidden"] == ["mon", "hop"]
 r.audio_hide(s2, "mon", False); assert s2["audio_hidden"] == ["hop"]
+# aynı ada yeni kimlik: bağlı olmayan eski kayıt sırası ve gizliliğiyle yenisine geçer; bağlı iki aynı adlı cihaz kalır (13.20)
+s3 = {"audio_order": ["eski", "hop", "yeni"], "audio_hidden": [], "audio_names": {"eski": "Kulaklık", "yeni": "Kulaklık", "hop": "Hoparlör"}}
+v3 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "head": None, "head_on": True}
+assert [x["id"] for x in r.audio_rows(s3, v3)["shown"]] == ["hop", "yeni"] and "eski" not in s3["audio_names"]
+s3 = {"audio_order": ["eski", "hop"], "audio_hidden": ["eski"], "audio_names": {"eski": "Kulaklık"}}
+w3 = r.audio_rows(s3, v3); assert s3["audio_order"] == ["yeni", "hop"] and w3["hidden"] == [{"id": "yeni", "name": "Kulaklık"}]
+v3["active"]["iki"] = "Kulaklık"; assert len(r.audio_rows({}, v3)["shown"]) == 3
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")

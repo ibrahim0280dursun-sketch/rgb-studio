@@ -32,6 +32,13 @@ sayfalar.ses = (() => {
   return {
     async ac() {
       document.getElementById("ses-otomatik").addEventListener("change", async e => ciz(await py("ses_otomatik", e.target.checked)));
+      document.getElementById("ses-tara").addEventListener("click", async e => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        const v = await py("ses_tara");
+        b.disabled = false;
+        if (!hataVarsa(v)) ciz(v);
+      });
       ciz(await py("ses"));
     },
     async olay(ad) {                                      // cihaz takıldı / çıkarıldı / kulaklık açıldı

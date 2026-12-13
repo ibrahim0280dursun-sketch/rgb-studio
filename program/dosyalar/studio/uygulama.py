@@ -22,9 +22,9 @@ except ImportError:  # sadece efekt testleri için
 from .efektler import RainbowWave
 from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
-from .tepkiler import INPUT, KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
+from .tepkiler import clean_react_time, INPUT, KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
 from .tuslar import KEYS
-from .dpi import clean_dpi, next_level
+from .dpi import clean_dpi, next_level, restore_buttons
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
 from .tema import (theme_full, upgrade_settings, DANGER, SUCCESS, ACC, ACC_H, apply_theme, BG, BUILTIN_THEMES, CARD, CARD2, FONT, FONT_B, FONT_S, FONT_T, GREEN,
@@ -33,7 +33,7 @@ from .parcaciklar import flat_button, ScrollFrame, set_button_bg
 from .fan import FAN
 from .kayit import write_log
 from .ses_cikis import OUTPUTS
-from . import guncelleme
+from . import gorev_cubugu, guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, missing_packages,
     openrgb_processes, ORGB_MODES, pip_install, raise_priority, relaunch, server_up, stop_openrgb, startup_setup)
 from .ikon import apply_window_icon, create_shortcut, ICON_B64, icon_for_shortcut, load_icon_image
@@ -156,6 +156,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         rl = self.s.get("react_light") if isinstance(self.s.get("react_light"), dict) else {}
         self.react_light = {k: tuple(int(v) for v in rl[k][:3]) if isinstance(rl.get(k), list) and len(rl[k]) >= 3 else None
                             for k in ("kb", "ms")}       # tuş ışığının rengi (13.11); None = kendisi seçer
+        self.react_time = clean_react_time(self.s.get("react_time"))       # tuş ışığının süresi (13.20)
         self.react_idx = 0
         self.color_seq = None      # Renk değiştir son renkleri (motor, 12.11)
         self.hue_shift = {}        # Renk değiştir ton kayması {bölge: (kendi renkli modda, palet modunda)} (motor, 12.14)
@@ -211,6 +212,9 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
                              daemon=True).start()
         threading.Thread(target=guncelleme.drop_backup, daemon=True).start()   # açıldık: güncelleme yedeği gerekmez
+        if self.s.get("ttb_auto"):
+            threading.Thread(target=gorev_cubugu.baslat, daemon=True).start()
+        threading.Thread(target=restore_buttons, args=(self.s.get("keys"),), daemon=True).start()
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
             threading.Thread(target=self._startup_setup, daemon=True).start()
         if self.s.get("seen_version") != APP_VERSION and not guncelleme.is_dev_copy():
@@ -794,7 +798,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
                 "effect": self.effect_cls.name, "mode": self.mode_key, "selected": sorted(self.sel),
                 "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
                 "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors], "color_switch": self.color_switch,
-                "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
+                "react_time": dict(self.react_time), "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
                 "lock_flash": self.lock_flash, "hotkeys": [dict(h) for h in self.hotkeys], "lock_flash_color": list(self.lock_flash_color),
                 "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
                 "preview_groups": self.preview_groups, "preview_presets": self.preview_presets,
