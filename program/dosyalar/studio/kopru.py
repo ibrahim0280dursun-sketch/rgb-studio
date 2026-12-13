@@ -13,7 +13,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, guncelleme, yazitipi
+from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
@@ -21,12 +21,13 @@ from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
 from .reklam import ads_enabled, TEST_ADS
 from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
-from .ses import AUDIO, FOCUS, THR_STEPS
+from .ses import AUDIO, com_init, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
-from .sistem import (autostart_enabled, close_processes, find_conflicts, find_openrgb, missing_packages,
+from .sistem import (autostart_enabled, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
-from .tema import BUILTIN_THEMES, FONT_RE, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code
-from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
+from .tema import BUILTIN_THEMES, FONT_RE, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
+from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS, react_life,
+                       REACT_MAX, REACT_MIN)
 from .ham_girdi import input_devices
 from . import dpi as _dpi
 from . import telefon as tel_mod
@@ -39,12 +40,13 @@ from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOIC
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
             "accent2": "--vurgu2", "heading": "--baslik", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
-         ("tema", "Tema"), ("sistem", "Sistem"))
+         ("tema", "Tema"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
 READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
-SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap")
+SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
+                   "ttb_auto")
 
 
 def _rgb(h):
@@ -67,6 +69,7 @@ class Kopru:
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
+        duvar.OZEL = app.s.get("we_path") or ""
         self._fan_hazir = set()       # kayıtlı ayarı fan sürecine bildirilmiş fanlar
 
     # ================= Kabuk =================
@@ -86,14 +89,14 @@ class Kopru:
         css["--yazi-tipi"] = f'"{t["font"]}", "Segoe UI", sans-serif'
         return css
 
-    def _gorunum(self):
-        """Kullanılan temanın sayfaya yazılacak hâli (kopru.js: gorunumYaz)."""
+    def _gorunum(self, taslak=None):
+        """Temanın sayfaya yazılacak hâli (kopru.js: gorunumYaz): kullanılan tema ya da düzenlenen taslak."""
         a = self._app
-        t = theme_full(a._theme_colors(a.s.get("theme", "Mor")))
-        d = {"tema": self._css(t), "arkaplan": t["arkaplan"], "ustune": t["ustune"], "basinca": t["basinca"],
+        t = theme_full(taslak or a._theme_colors(a.s.get("theme", "Mor")))
+        d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
              "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
         if t["arkaplan"] == "we":
-            we = duvar.liste().get(t["duvar"])
+            we = (duvar.son() if taslak else duvar.liste()).get(t["duvar"])
             if we:
                 d["duvar"] = self._duvar(t["duvar"], we)
             else:
@@ -107,6 +110,49 @@ class Kopru:
     def duvar_kagitlari(self):
         """Wallpaper Engine kütüphanesi (Tema > Arka plan > Wallpaper Engine penceresi)."""
         return sorted((self._duvar(k, d) for k, d in duvar.liste().items()), key=lambda d: tr_key(d["ad"]))
+
+    # ================= Görev çubuğu sayfası (gorev_cubugu.py) =================
+    def gorev(self):
+        return {**gorev_cubugu.durum(), "otomatik": bool(self._app.s.get("ttb_auto"))}
+
+    def gorev_yaz(self, ayar):
+        try:
+            gorev_cubugu.yaz(ayar)
+        except (OSError, ValueError) as e:
+            return {"hata": f"Görev çubuğu ayarı yazılamadı: {e}"}
+        return {}
+
+    def gorev_calistir(self, ac):
+        try:
+            (gorev_cubugu.baslat if ac else gorev_cubugu.kapat)()
+        except Exception as e:
+            return {"hata": f"TranslucentTB {'açılamadı' if ac else 'kapatılamadı'}: {e}"}
+        for _ in range(30):                     # sayfa yeni durumu görsün (en çok 3 sn)
+            if bool(gorev_cubugu.surecler()) == bool(ac):
+                break
+            time.sleep(0.1)
+        return {}
+
+    def gorev_magaza(self):
+        os.startfile(gorev_cubugu.MAGAZA)
+
+    def duvar_yolu(self):
+        """Wallpaper Engine klasörü: {"yol", "ozel": kullanıcı mı seçti}."""
+        return {"yol": "\n".join(duvar.klasorler()), "ozel": bool(duvar.OZEL)}
+
+    def duvar_yolu_sec(self, varsayilan=False):
+        """Klasör seçtirir (varsayilan: Steam'den bulunana döner). Dönüş: duvar_yolu + "gorunum" ya da {"hata"}; vazgeçildi: None."""
+        yol = ""
+        if not varsayilan:
+            secilen = self._dosya(klasor=True)
+            if not secilen:
+                return None
+            yol = duvar.coz(secilen)
+            if not yol:
+                return {"hata": "Bu klasörde Wallpaper Engine duvar kağıdı bulunamadı. Steam klasörünü, wallpaper_engine klasörünü ya da steamapps\\workshop\\content\\431960 klasörünü seç."}
+        duvar.OZEL = self._app.s["we_path"] = yol
+        self._kaydet()
+        return {**self.duvar_yolu(), "gorunum": self._gorunum()}
 
     def durum(self):
         a = self._app
@@ -143,11 +189,17 @@ class Kopru:
         except Exception:
             pass
 
-    def _dosya(self, kaydet=False, ad="", turler=()):
-        """Dosya seçme penceresi; yol ya da None."""
+    def ekran_rengi(self):
+        """Renk seçicideki damlalık düğmesi: ekrandan tıklanan renk ya da ""."""
+        return ekrandan_renk()
+
+    def _dosya(self, kaydet=False, ad="", turler=(), klasor=False):
+        """Dosya / klasör seçme penceresi; yol ya da None."""
         import webview
         fd = getattr(webview, "FileDialog", None)
         kind = (fd.SAVE if kaydet else fd.OPEN) if fd else (webview.SAVE_DIALOG if kaydet else webview.OPEN_DIALOG)
+        if klasor:
+            kind = fd.FOLDER if fd else webview.FOLDER_DIALOG
         try:
             res = self._win.create_file_dialog(kind, save_filename=ad, file_types=tuple(turler))
         except Exception:
@@ -264,6 +316,15 @@ class Kopru:
         if rows is not None:
             rows["otomatik"] = bool(a.s.get("audio_auto"))
         return rows
+
+    def ses_tara(self):
+        """Yenile düğmesi: ses cihazlarını 3 sn'lik taramayı beklemeden yeniden okur."""
+        com_init()
+        try:
+            OUTPUTS.step()
+        except Exception as e:
+            return {"hata": f"Ses cihazları okunamadı: {e}"}
+        return self._kaydet_ses()
 
     def ses_tasi(self, dev, adim):
         audio_move(self._app.s, dev, int(adim))
@@ -613,8 +674,12 @@ class Kopru:
 
     def telefon(self):
         t = self._telefon
-        adres = f"http://{yerel_ip()}:{t.port if t else tel_mod.PORT}"
-        return {"acik": bool(t and t.acik), "adres": adres, "qr": qr(adres),
+        liste = tel_mod.adresler()
+        secili = self._app.s.get("phone_host") or ""
+        if secili not in liste:                  # artık olmayan IP: kendiliğinden seçime dön
+            secili = ""
+        adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
+        return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
                 "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata}
 
     def telefon_ac(self, acik):
@@ -641,6 +706,15 @@ class Kopru:
             return {"hata": "Telefon kumandası kapalı"}
         kod = self._telefon.kod_uret()
         return {"kod": kod, "sure": tel_mod.KOD_SURE, "qr": qr(f"{self.telefon()['adres']}/#{kod}")}   # okutunca kod kendiliğinden girilir
+
+    def telefon_adres(self, adres):
+        self._app.s["phone_host"] = adres if adres in tel_mod.adresler() else ""
+        self._kaydet()
+        return self.telefon()
+
+    def telefon_ad(self, eski, yeni):
+        hata = self._telefon.ad_degistir(eski, yeni) if self._telefon else None
+        return {**self.telefon(), "uyari": hata or ""}
 
     def telefon_unut(self, ad):
         if self._telefon:
@@ -674,7 +748,7 @@ class Kopru:
 
     def tema_onizle(self, tema):
         """Kaydetmeden CSS değerleri (kaydırıcı sürüklenirken)."""
-        return self._css(theme_full(tema))
+        return self._gorunum(tema or {})
 
     def tema_kaydet(self, eski, ad, tema):
         """Kendi temasını yazar (eski None: yeni tema) ve uygular; yeni görünüm ya da {"hata"}."""
@@ -909,6 +983,9 @@ class Kopru:
             "semalar": [{"ad": p["name"], "fav": bool(p.get("fav"))} for p in a.layout_presets],
             "tepki": {"kb": a.react_kb, "ms": a.react_ms, "kb_sec": list(KB_REACTIONS), "ms_sec": list(MOUSE_REACTIONS),
                       "isik": {k: to_hex(c) if c else "" for k, c in a.react_light.items()},
+                      "sure": {"kb": [react_life(a.react_kb, a.react_time["kb"]), bool(a.react_time["kb"])],
+                               "ms": [react_life(a.react_ms, a.react_time["ms"]), bool(a.react_time["ms"])],
+                               "sinir": [REACT_MIN, REACT_MAX]},
                       "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
                       "hata": INPUT.error or ""},
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
@@ -1134,6 +1211,13 @@ class Kopru:
             a.react_light = {**a.react_light, tur: c}
         a.s["react_light"] = {k: list(v) if v else None for k, v in a.react_light.items()}
         self._kaydet()
+        return self._isik()
+
+    def tepki_sure(self, tur, saniye):
+        """Tuş ışığının süresi ("kb" klavye, "ms" fare; sn); 0: türün kendi süresi."""
+        a, tur = self._app, "kb" if tur == "kb" else "ms"
+        with a.lock:
+            a.react_time = clean_react_time({**a.react_time, tur: saniye})
         return self._isik()
 
     def renk_gecis(self, k):

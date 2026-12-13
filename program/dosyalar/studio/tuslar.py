@@ -20,7 +20,7 @@ Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": y
 (farenin sıradaki DPI kademesi: `KEYS.dpi`, uygulama bağlar).
 İlk profil varsayılandır; öndeki pencerenin exe adı başka bir profilin "apps" listesindeyse o profil geçerli olur.
 
-Bağlı olduğu modüller: yok (yalnızca ctypes)
+Bağlı olduğu modüller: medya (medya tuşu gönderilirken)
 """
 import os
 import queue
@@ -122,18 +122,26 @@ _types = None
 _APPCMD = {"vk:AD": 8, "vk:AE": 9, "vk:AF": 10, "vk:B0": 11, "vk:B1": 12, "vk:B2": 13, "vk:B3": 14}
 
 
-def send_key(code, down):
-    """Tuşu / fare düğmesini Windows'a gönderir (SendInput). Tarama koduyla gönderilir: oyunlar da görür."""
+def _media(code, native):
+    """Medya tuşu: önce Windows'un medya oturumuna doğrudan komut, oturum yoksa kabuğa (13.20)."""
+    import ctypes
+    from . import medya
+    if not medya.send(code, native):
+        shell = ctypes.windll.user32.FindWindowW("Shell_TrayWnd", None)
+        ctypes.windll.user32.PostMessageW(shell, 0x319, shell, _APPCMD[code] << 16)      # WM_APPCOMMAND
+
+
+def send_key(code, down, native=False):
+    """Tuşu / fare düğmesini Windows'a gönderir (SendInput). Tarama koduyla gönderilir: oyunlar da görür.
+    native: basılan düğme aynı medya komutunu kendisi de gönderiyor (medya.send)."""
     global _types
     if not sys.platform.startswith("win"):
         return
     import ctypes
     if code in _APPCMD:
-        shell = ctypes.windll.user32.FindWindowW("Shell_TrayWnd", None)
-        if shell:
-            if down:
-                ctypes.windll.user32.PostMessageW(shell, 0x319, shell, _APPCMD[code] << 16)      # WM_APPCOMMAND
-            return
+        if down:                     # ayrı iş parçacığı: uygulamanın cevabı beklenirken öteki tuşlar durmasın
+            threading.Thread(target=_media, args=(code, native), name="medya", daemon=True).start()
+        return
     if _types is None:
         from ctypes import wintypes as W
 
@@ -318,6 +326,9 @@ class KeyMap:
         self.note(f"cihaz düğmesi {name}: {'atama yok' if not act else 'çalıştı' if fresh else 'yinelenen rapor, atlandı'}")
         if act and fresh:
             self.hid_at[name] = now
+            rep = name.rsplit(":", 1)[-1]
+            if act.get("k") == "vk:B3" and ":000C:" in name and "cd" in (rep[:2], rep[2:4]):      # farenin kendi Oynat düğmesi
+                act = {**act, "native": True}
             self.start()
             self.q.put((act, True, False))
             self.q.put((act, False, False))
@@ -442,7 +453,7 @@ class KeyMap:
             if not repeat or act["k"].startswith(("sc:", "vk:")):       # fare düğmesi tekrar basılmaz
                 if not repeat:
                     self.note(f"  gönderildi {act['k']} {'bas' if down else 'bırak'}")
-                self.send(act["k"], down)
+                self.send(act["k"], down, *([True] if act.get("native") else []))
         elif t == "run":
             if down and not repeat and self.launch:
                 self.launch(act["p"])

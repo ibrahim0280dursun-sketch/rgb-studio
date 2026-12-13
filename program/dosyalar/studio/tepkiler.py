@@ -60,13 +60,27 @@ OEM_KEYS = {0xBA: [";"], 0xBB: ["="], 0xBC: [","], 0xBD: ["-"], 0xBE: ["."], 0xB
             0xDB: ["["], 0xDC: ["\\ (ansi)", "\\"], 0xDD: ["]"], 0xDE: ["'"], 0xE2: ["\\ (iso)", "#"]}
 
 
+# Tarama kodu (tuşun fiziksel yeri) -> o yerdeki LED'in OpenRGB adı. Harf / işaret tuşlarının sanal kodu klavye düzeniyle
+# değişir (Türkçe Q'da virgül Enter'ın solundadır, ö / ç ABD düzeninin , . yerindedir); LED'ler ise ABD yerleşimiyle adlanır.
+SCAN_LEDS = {first + i: [ch] for first, row in ((0x02, "1234567890-="), (0x10, "qwertyuiop[]"), (0x1E, "asdfghjkl;'`"),
+                                               (0x2C, "zxcvbnm,./")) for i, ch in enumerate(row)}
+SCAN_LEDS[0x2B] = ["#", "\\ (ansi)", "\\"]        # Enter'ın solu (ISO) / üstü (ANSI)
+SCAN_LEDS[0x56] = ["\\ (iso)"]                     # sol Shift'in yanı
+SCAN_LEDS.update({sc: [f"number pad {ch}", f"numpad {ch}"] for sc, ch in zip(
+    (0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49, 0x53, 0x37, 0x4A, 0x4E, 0xE035), "0123456789.*-+/")})
+SCAN_LEDS[0xE01C] = ["number pad enter", "numpad enter"]
+
+
 def norm_led_name(name):
     n = str(name or "").strip().lower()
     return n[4:].strip() if n.startswith("key:") else n
 
 
-def key_candidates(key):
-    """pynput tuşunu OpenRGB LED adlarına çevirir (fiziksel konuma göre; Türkçe Q klavyede de çalışır)."""
+def key_candidates(key, scan=0):
+    """pynput tuşunu OpenRGB LED adlarına çevirir. scan: tuşun tarama kodu (E0 önekliler 0xE0xx); varsa fiziksel yere göre
+    bulunur, yoksa (programların gönderdiği tuşlar) sanal koda göre."""
+    if scan in SCAN_LEDS:
+        return SCAN_LEDS[scan]
     name = getattr(key, "name", None)
     vk = getattr(key, "vk", None)
     if vk is None:
@@ -91,7 +105,7 @@ def key_candidates(key):
     return []
 
 
-LOCK_FLASH_TIME = 0.7     # kilit tuşu açılıp kapanınca yanıp sönme süresi (sn)
+LOCK_FLASH_TIME = 0.9     # kilit tuşu açılıp kapanınca yanıp sönme süresi (sn)
 LOCK_KEY_NAMES = {"caps_lock": "caps", "num_lock": "num", "scroll_lock": "scroll"}
 LOCK_VKS = {0x14: "caps", 0x90: "num", 0x91: "scroll"}
 
@@ -287,7 +301,7 @@ class InputHooks:
             out[name] = on
         return out
 
-    def _raw_key(self, vk, down):
+    def _raw_key(self, vk, down, scan=0):
         """Klavye Raw Input'a kayıtlıyken ve programın penceresi açıkken Windows klavye kancasını ÇAĞIRMAZ (pencere
         tepsiye gizliyken çağırır): tepkiler, kısayollar ve kısayol kaydı pencere açıkken çalışmıyordu. Kancanın
         görmediği basış Raw Input'tan aynı yola verilir (13.12). Kanca çalışıyorsa önce o görür; burası karışmaz
@@ -295,6 +309,7 @@ class InputHooks:
         fn = getattr(self, "on_press" if down else "on_release", None)
         if fn and time.monotonic() - self.hook_seen > 0.3:
             from pynput.keyboard import KeyCode
+            self.vk_scan[vk] = scan
             fn(self.vk_keys.get(vk) or KeyCode.from_vk(vk))
 
     def _watch(self):
@@ -317,6 +332,7 @@ class InputHooks:
             self.start()
 
     hook_seen = restarted = 0.0
+    vk_scan = {}             # sanal kod -> son basışın tarama kodu (on_press yalnızca sanal kodu alır)
     react_held = {}          # tuş adı -> son "basıldı" anı (otomatik tekrarı ayırmak için)
 
     def start(self):
@@ -339,7 +355,8 @@ class InputHooks:
                 now, last = time.monotonic(), self.react_held.get(nm)
                 self.react_held[nm] = now
                 if last is None or now - last > REPEAT_GAP:
-                    self.events.append(("key", key_candidates(k)))
+                    vk = getattr(k, "vk", None) or getattr(getattr(k, "value", None), "vk", None)
+                    self.events.append(("key", key_candidates(k, self.vk_scan.get(vk, 0))))
 
             def on_release(k):
                 self.react_held.pop(hotkey_name(k), None)
@@ -349,6 +366,7 @@ class InputHooks:
             # tuş atamaları (13.5): KEYS True dönerse basış Windows'a iletilmez (on_press de çağrılmaz)
             def key_filter(msg, data):
                 self.hook_seen = time.monotonic()
+                self.vk_scan[data.vkCode] = data.scanCode | (0xE000 if data.flags & 1 else 0)
                 if KEYS.keyboard(msg, data):
                     self.kl.suppress_event()
 
@@ -465,7 +483,27 @@ RIPPLE_TAIL = 160.0      # cephenin ardındaki izin sönme uzunluğu
 
 ROW_TIME = 1.3           # yatay dalganın sönme süresi (sn)
 RIPPLE_TIME = 1.8        # dalganın (halka) sönme süresi (sn)
+REACT_MIN, REACT_MAX = 0.2, 10.0      # ayarlanabilen tuş ışığı süresi (sn)
 REPEAT_GAP = 1.1         # basılı tutulan tuşun otomatik tekrarı bu aralıkla gelirse yeni tepki sayılmaz (sn)
+
+
+def react_life(mode, secs=None):
+    """Tuş ışığının süresi (sn): kullanıcının seçtiği, yoksa türün kendi süresi."""
+    return secs or {KB_WAVE: RIPPLE_TIME, KB_ROW: ROW_TIME}.get(mode, SPOT_TIME)
+
+
+def clean_react_time(raw):
+    """Ayardaki süreler: {"kb": sn | None, "ms": sn | None}."""
+    out = {}
+    for k in ("kb", "ms"):
+        v = raw.get(k) if isinstance(raw, dict) else None
+        out[k] = max(REACT_MIN, min(REACT_MAX, round(float(v), 1))) if isinstance(v, (int, float)) and v else None
+    return out
+
+
+def lock_flash_power(age):
+    """Kilit tuşunun yanıp sönme rengi: ilk yarıda tam görünür (arkasındaki kalıcı renge hemen karışmasın), sonra söner."""
+    return max(0.0, min(1.0, 2 * (1 - age / LOCK_FLASH_TIME)))
 
 
 def _wave(gap, width2, tail):

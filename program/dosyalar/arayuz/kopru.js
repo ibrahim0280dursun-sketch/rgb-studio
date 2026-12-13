@@ -5,7 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", sistem: "⚙" };
+const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", gorev: "🪟", sistem: "⚙" };
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
@@ -112,7 +112,7 @@ function renkSec(ilk, baslik) {
   for (const k of kutular) k.addEventListener("input", () => al(kutular.map(x => Math.max(0, Math.min(255, +x.value || 0)))));
   kare.append(nokta);
   alt.append(onizle, ...kutular.flatMap((k, i) => [el("span", "bilgi", "RGB"[i]), k]));
-  if (window.EyeDropper) alt.append(Object.assign(dugme("💧", "kucuk", () => new EyeDropper().open().then(r => al(hexRgb(r.sRGBHex)), () => {})), { title: "Ekrandan renk al" }));
+  alt.append(Object.assign(dugme("💧", "kucuk", async () => { const r = await py("ekran_rengi"); if (r) al(hexRgb(r)); }), { title: "Ekrandan renk al (tıkla: seç, Esc: vazgeç)" }));
   p.govde.append(kare, ton, alt);
   if (baslik) p.govde.append(kaydirici("Görünürlük", 0, 100, gorunur, x => "%" + x, x => { gorunur = x; yaz(); }));
   p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme(baslik ? "Onayla" : "Tamam", "onay", () => p.kapat(sonuc())));
@@ -269,8 +269,7 @@ function hataVarsa(v) {
 // Temanın görünümü (Python: Kopru._gorunum): CSS değerleri, animasyon türleri, yazı tipi dosyası, arka plan.
 function gorunumYaz(g) {
   temaYaz(g.tema);
-  document.body.dataset.ustune = g.ustune;          // görünümleri stil.css sonunda: body[data-ustune=...], body[data-basinca=...]
-  document.body.dataset.basinca = g.basinca;
+  for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = g[k];      // görünümleri stil.css sonunda: body[data-ustune=...] ...
   if (g.font_dosya) fontYukle(g.font, g.font_dosya);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
@@ -372,12 +371,13 @@ function reklamKarti(i) {
 
 async function sayfaAc(id) {
   const eski = sayfalar[acikSayfa];
+  if (eski && eski.ayril && !(await eski.ayril())) return;        // kaydedilmemiş değişiklik: kullanıcı sayfada kaldı
   if (eski && eski.kapat) eski.kapat();
   acikSayfa = id;
   for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === id);
   const kok = document.getElementById("sayfa");
   kok.innerHTML = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
-  if (durumu.reklam.length && id !== "isiklar") kok.append(reklamKarti(0));
+  if (durumu.reklam.length) kok.append(reklamKarti(0));
   if (!sayfalar[id]) {
     await new Promise((tamam, hata) => {
       const s = document.createElement("script");

@@ -57,6 +57,12 @@ time.sleep(0.3); assert shown==[1]; print("tek kopya OK")
 assert r.key_candidates(NS(name=None, vk=0x51, char='q'))==['q']
 assert r.key_candidates(NS(name=None, vk=0xBA, char='ş'))==[';']          # Türkçe Q: ş tuşu fiziksel ; konumu
 assert r.key_candidates(NS(name="shift_r", vk=None))==['right shift']
+# 13.20: tarama kodu varsa fiziksel yer geçerli (Türkçe Q: virgül Enter'ın solunda, ö ABD virgülünün yerinde)
+assert r.key_candidates(NS(name=None, vk=0xBC, char=','), 0x2B)[0]=="#" and r.key_candidates(NS(name=None, vk=0xBF, char='ö'), 0x33)==[","]
+assert r.key_candidates(NS(name="home", vk=None), 0x47)[0]=="number pad 7" and r.key_candidates(NS(name="home", vk=None), 0xE047)==["home"]
+L=lambda n: NS(name="Key: "+n)
+mz=NS(type=NS(name="MATRIX"), leds=[L("Escape"),L("'"),L("Enter"),L("Left Shift"),L("Z"),L("#"),L("\\ (ISO)")], matrix_map=[[0,None,None],[None,1,2],[3,None,4]])
+mc=r.matrix_columns(mz); assert (mc[2][5],mc[3][5],mc[2][6],mc[3][6])==(2,1,1,2), mc      # haritada olmayan ISO tuşları komşusunun yanında
 assert r.key_candidates(NS(name="f5", vk=None))==['f5']
 assert r.rotate_hue((255,0,0),120)[1]>200
 assert r.norm_led_name("Key: Left Shift")=="left shift"

@@ -101,6 +101,16 @@ def windowless_python():
     return exe
 
 
+def ekrandan_renk():
+    """Damlalık (damlalik.py, ayrı süreç): tıklanan rengi "#rrggbb" verir; vazgeçildi / açılamadı: ""."""
+    try:
+        r = subprocess.run([windowless_python(), os.path.join(APP_DIR, "studio", "damlalik.py")],
+                           capture_output=True, text=True, timeout=120, creationflags=NO_WINDOW)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return r.stdout.strip()
+
+
 def pip_install(pkgs):
     r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade", *pkgs],
                        capture_output=True, text=True, creationflags=NO_WINDOW)

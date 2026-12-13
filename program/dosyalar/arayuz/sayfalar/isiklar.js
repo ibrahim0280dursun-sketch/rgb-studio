@@ -44,7 +44,7 @@ sayfalar.isiklar = (() => {
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { sekme = k; arac = k === "yer" ? "tasi" : "sec"; ciz(); });
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
-    araclar.classList.remove("esit");
+    araclar.style.setProperty("--n", 5);
     araclar.append(dugme("⤢  Sığdır", "kucuk", sigdir),
       Object.assign(dugme("－", "kucuk", () => yakin(1 / 1.25)), { title: "Uzaklaş" }),
       Object.assign(dugme("＋", "kucuk", () => yakin(1.25)), { title: "Yakınlaş" }));
@@ -108,7 +108,7 @@ sayfalar.isiklar = (() => {
       baslik("Hız, parlaklık ve yoğunluk"),
       kay("hiz", "speed", "Hız", 1), kay("parlaklik", "bright", "Parlaklık", 0), kay("yogunluk", "intensity", "Yoğunluk", 1),
       bilgiYazi,
-      dugme("⚙  Kaydırıcı sınırları", "kucuk ust-bosluk", yuzde100Penceresi),
+      dugme("⚙  Kaydırıcı sınırları", "kucuk tam ust-bosluk", yuzde100Penceresi),
     ];
   }
 
@@ -310,8 +310,16 @@ sayfalar.isiklar = (() => {
       if (r) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_isik", tur, "")), { title: "Rengi program seçsin" }));
       return s;
     };
-    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"),
-      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))), isik("ms")];
+    // süre saniyenin onda biri adımlarla; dalgalarda aynı yol o sürede alınır
+    const sure = tur => {
+      const [sn, ozel] = t.sure[tur], yaz = x => (x / 10).toLocaleString("tr") + " sn";
+      const s = kaydirici("Işık süresi", t.sure.sinir[0] * 10, t.sure.sinir[1] * 10, Math.round(sn * 10), yaz, null, x => uygula("tepki_sure", tur, x / 10));
+      s.classList.add("satir");
+      if (ozel) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_sure", tur, 0)), { title: "Varsayılan süre" }));
+      return s;
+    };
+    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"), sure("kb"),
+      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))), isik("ms"), sure("ms")];
     if (t.hata) cikti.push(el("p", "kotu", t.hata));
     cikti.push(baslik("Kısayol tuşları"), not("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."));
     if (!v.kisayollar.length) cikti.push(not("Henüz kısayol yok."));

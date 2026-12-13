@@ -67,6 +67,7 @@ $("esles").onclick = async () => {
     anahtar = veri.anahtar;
     localStorage.setItem("anahtar", anahtar);
     baslat();
+    adaTasi();
   } catch (e) {
     $("kod-hata").textContent = "Bilgisayara ulaşılamıyor";
   }
@@ -80,27 +81,56 @@ function degistiyse(bolum, veri, ciz) {
   ciz();
 }
 
-function tus(yazi, secili, tikla) {
-  const b = el("button", { className: "tus" + (secili ? " secili" : ""), textContent: yazi });
+function tus(yazi, secili, tikla, alt) {
+  const b = el("button", { className: "tus" + (secili ? " secili" : "") }, yazi);
+  if (alt) b.append(el("small", { textContent: alt }));
   b.onclick = tikla;
   return b;
 }
+
+// başlığa dokununca kapanan bölümler: kapalılar hatırlanır
+const kapali = new Set(JSON.parse(localStorage.getItem("kapali") || "[]"));
+function katlanir(d) {
+  d.open = !kapali.has(d.dataset.ad);
+  d.addEventListener("toggle", () => {
+    if (!d.isConnected) return;
+    kapali[d.open ? "delete" : "add"](d.dataset.ad);
+    localStorage.setItem("kapali", JSON.stringify([...kapali]));
+  });
+  return d;
+}
+function bolum(ad, ...dugmeler) {
+  const d = el("details", {}, el("summary", { textContent: ad }), el("div", { className: "satir" }, ...dugmeler));
+  d.dataset.ad = ad;
+  return katlanir(d);
+}
+document.querySelectorAll("details").forEach(katlanir);
 
 function ciz() {
   if (!isik.bolumler) return;
   const guc = gucAcik;
   $("guc-dugme").className = "tus" + (guc ? " secili" : "");
-  $("guc-dugme").textContent = guc ? "Açık" : "Kapalı";
+  $("guc-dugme").textContent = guc ? "Işıklar açık" : "Işıklar kapalı";
   if (!surukleme) {
     $("parlaklik").value = isik.parlaklik;
     $("hiz").value = isik.hiz;
+    dolu($("parlaklik")); dolu($("hiz"));
   }
-  degistiyse("cihazlar", [isik.bolgeler, isik.secili], () => {
+  degistiyse("cihazlar", [isik.bolgeler, isik.gruplar, isik.secili], () => {
     const hepsi = isik.bolgeler.map((b) => b.id), secili = new Set(isik.secili);
     const sec = async (idler) => { isik = (await eylem("sec", idler)) || isik; ciz(); };
     const tumu = hepsi.length > 0 && hepsi.every((id) => secili.has(id));
-    $("cihazlar").replaceChildren(tus("Tümü", tumu, () => sec(tumu ? [] : hepsi)),
-      ...isik.bolgeler.map((b) => tus(b.ad, secili.has(b.id), () => sec(secili.has(b.id) ? isik.secili.filter((x) => x !== b.id) : [...isik.secili, b.id]))));
+    $("tumu").className = "tus" + (tumu ? " secili" : "");
+    $("tumu").onclick = () => sec(tumu ? [] : hepsi);
+    const dugmesi = (ad, idler, alt) => {
+      const acik = idler.every((id) => secili.has(id));
+      return tus(ad, acik, () => sec(acik ? isik.secili.filter((x) => !idler.includes(x)) : [...new Set([...isik.secili, ...idler])]), alt);
+    };
+    // gruptaki cihazlar tek düğme; gizlenen cihaz sayılmaz
+    const gruplar = (isik.gruplar || []).map((g) => ({ ...g, uyeler: g.uyeler.filter((id) => hepsi.includes(id)) })).filter((g) => g.uyeler.length);
+    const gruplu = new Set(gruplar.flatMap((g) => g.uyeler));
+    $("cihazlar").replaceChildren(...gruplar.map((g) => dugmesi(g.ad, g.uyeler, g.adlar.join(", "))),
+      ...isik.bolgeler.filter((b) => !gruplu.has(b.id)).map((b) => dugmesi(b.ad, [b.id])));
   });
   degistiyse("modlar", [isik.hedef ?? isik.mod, isik.bolumler], () => {
     const kap = $("modlar");
@@ -109,8 +139,7 @@ function ciz() {
     const gruplar = [{ ad: "Favoriler", modlar: favler }, ...isik.bolumler];
     for (const b of gruplar) {
       if (!b.modlar.length) continue;
-      kap.append(el("h3", { textContent: b.ad }), el("div", { className: "satir" },
-        ...b.modlar.map((m) => tus(m.ad, m.k === (isik.hedef ?? isik.mod), async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
+      kap.append(bolum(b.ad, ...b.modlar.map((m) => tus(m.ad, m.k === (isik.hedef ?? isik.mod), async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
     }
   });
   degistiyse("palet", isik.palet, () => {
@@ -136,7 +165,7 @@ function fanCiz() {
   fanGorunur = kontrol.length > 0 && (fan.hazirlar || []).length > 0;
   $("fan-bolum").hidden = !fanGorunur;
   if (!fanGorunur) return;
-  degistiyse("fan", [kontrol.map((f) => f.cfg), fan.hazirlar], () => {
+  degistiyse("fan", [kontrol.map((f) => [f.ad, f.baslik, f.cfg]), fan.hazirlar], () => {
     $("fanlar").replaceChildren(...fan.hazirlar.map((p) => {
       const secili = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_MOD && f.cfg.preset === p);
       return tus(p, secili, async () => {
@@ -145,8 +174,18 @@ function fanCiz() {
         fanCiz();
       });
     }));
+    // her fan ayrı: BIOS, ön ayarlar, bilgisayarda çizildiyse özel eğri
+    $("tek-fanlar").replaceChildren(...kontrol.map((f) => {
+      const c = f.cfg || {}, ayar = async (veri) => { fan = (await eylem("fan_ayar", f.ad, veri)) || fan; fanCiz(); };
+      return bolum(f.baslik, tus("BIOS", c.mode === "BIOS", () => ayar({ mode: "BIOS" })),
+        ...fan.hazirlar.map((p) => tus(p, c.mode === FAN_MOD && c.preset === p, () => ayar({ mode: FAN_MOD, preset: p }))),
+        ...(c.points ? [tus("Özel eğri", c.mode === "Özel eğri", () => ayar({ mode: "Özel eğri" }))] : []));
+    }));
   });
 }
+
+// çubuğun dolu kısmı (stil.css --dolu)
+function dolu(g) { g.style.setProperty("--dolu", (g.value - g.min) / (g.max - g.min) * 100 + "%"); }
 
 // ---- kaydırıcılar: sürerken en çok 100 ms'de bir, bırakınca son değer ----
 function kaydirici(id, ad) {
@@ -154,6 +193,7 @@ function kaydirici(id, ad) {
   let son = 0, bekle = null;
   const yolla = (bitti) => { son = performance.now(); eylem("kaydirici", ad, +g.value, bitti).catch(() => {}); };
   g.oninput = () => {
+    dolu(g);
     surukleme = true;
     const kalan = 100 - (performance.now() - son);
     if (kalan <= 0) yolla(false);
@@ -176,6 +216,7 @@ async function yokla() {
     const [d, i] = await Promise.all([py("durum"), py("isiklar")]);
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
     for (const [k, v] of Object.entries(d.tema || {})) document.documentElement.style.setProperty(k, v);
+    document.body.dataset.surgu = d.surgu || "";       // temadaki kaydırıcı biçimi
     gucAcik = d.guc;
     isik = i;
     ciz();
@@ -201,8 +242,21 @@ setInterval(() => {
 }, 2000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
 
+// IP adresi değişince telefon kopuyordu: bilgisayarın adı (pc.local) bu telefonda çalışıyorsa sayfa eşleşmesiyle oraya taşınır
+async function adaTasi() {
+  if (!/^[\d.]+$/.test(location.hostname) || location.hostname.startsWith("127.")) return;
+  try {
+    const { ad } = await (await fetch("/adres")).json();
+    if (!ad) return;
+    const kok = `http://${ad}:${location.port}`;
+    await fetch(kok + "/adres", { mode: "no-cors", signal: AbortSignal.timeout(4000) });
+    if (anahtar) location.replace(`${kok}/#k=${anahtar}`);
+  } catch (e) { /* ad çözülemiyor: IP ile devam */ }
+}
+
 // QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
 const qrKod = location.hash.slice(1);
+if (/^k=[\w-]{40,}$/.test(qrKod)) { anahtar = qrKod.slice(2); localStorage.setItem("anahtar", anahtar); }      // adaTasi'dan geldi
 history.replaceState(null, "", location.pathname);
 if (/^\d{6}$/.test(qrKod)) $("kod").value = qrKod;
-if (anahtar) baslat(); else { kodEkrani(); if ($("kod").value) $("esles").click(); }
+if (anahtar) { baslat(); adaTasi(); } else { kodEkrani(); if ($("kod").value) $("esles").click(); }

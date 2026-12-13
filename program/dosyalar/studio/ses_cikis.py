@@ -241,12 +241,21 @@ def audio_rows(s, view):
     if view is None:
         return None
     active = view["active"]
-    names = dict(s.get("audio_names") or {})
-    names.update(active)
-    order = list(s.get("audio_order") or [])
-    order += [i for i in active if i not in order]
+    names, order = {**(s.get("audio_names") or {}), **active}, list(s.get("audio_order") or [])
     hidden = list(s.get("audio_hidden") or [])
-    s["audio_names"], s["audio_order"] = names, order
+    # Windows aynı cihaza bazen yeni kimlik verir (başka USB girişi, sürücü güncellemesi): bağlı olmayan eski kayıt listede
+    # ikinci kez görünmesin; sırası ve gizliliği yeni kimliğe geçer (13.20)
+    for dev in [i for i in active if i not in order]:
+        old = next((i for i in order if i not in active and names.get(i) == active[dev]), None)
+        if old is None:
+            order.append(dev)
+        else:
+            order[order.index(old)] = dev
+            hidden = [dev if i == old else i for i in hidden]
+    drop = {i for i in names if i not in active and names[i] in active.values()}
+    names = {i: n for i, n in names.items() if i not in drop}
+    order, hidden = [i for i in order if i not in drop], [i for i in hidden if i not in drop]
+    s["audio_names"], s["audio_order"], s["audio_hidden"] = names, order, hidden
 
     def state(dev):
         if dev == view["cur"]:
