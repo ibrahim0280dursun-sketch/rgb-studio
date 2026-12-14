@@ -246,6 +246,16 @@ I.lock_seen({"caps": True}, reliable=False); assert I.locks({})["caps"] is False
 I.lock_track["caps"]=(False, 0.0); I.lock_seen({"caps": True}, reliable=True); assert I.locks({})["caps"] is True
 I.lock_track.clear(); I.lock_flash.clear()
 with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.lock_flash=True
+# kilit açılırken kalıcı renk, tuşun ışık süresi kadar bekler: önce yanıp sönme rengi tek başına görünür
+with app.lock: app.lock_keys={"caps": True, "num": False, "scroll": False}; app.lock_flash_color=(250,2,4); _rt=app.react_time; app.react_time={"kb": 2.0, "ms": None}
+I.lock_base={"caps": False}; time.sleep(0.4); _t0=time.time(); I.lock_key_press(caps); I.lock_key_release(caps)
+assert wait_for(lambda: dot_hex(kbz, 7)=="#fa0204"), dot_hex(kbz, 7)
+_erken=[]
+while time.time()-_t0<1.8: run_after(1); _erken.append(dot_hex(kbz, 7)); time.sleep(0.05)
+assert "#01fa03" not in _erken, _erken
+assert wait_for(lambda: dot_hex(kbz, 7)=="#01fa03"), dot_hex(kbz, 7)
+I.lock_track.clear(); I.lock_flash.clear()
+with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.react_time=_rt
 ok.append("12.6: kilit tuşu kancadan izleniyor, açma / kapama yanıp sönmesi")
 import importlib, tempfile as _tf
 _kd=_tf.mkdtemp(); os.makedirs(os.path.join(_kd,"program", "dosyalar")); os.makedirs(os.path.join(_kd,"testler")); open(os.path.join(_kd,"README.md"),"w").close()

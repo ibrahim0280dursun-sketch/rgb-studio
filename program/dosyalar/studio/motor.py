@@ -25,7 +25,7 @@ except ImportError:
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power
+from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -605,6 +605,10 @@ class Motor:
                         for name, on in locks.items():
                             if not (on and lock_cfg.get(name)):
                                 continue
+                            # kalıcı renk, basışın ışığı (geçiş rengi / tuş tepkisi) sönünce gelir
+                            if (lock_flash_on or react_kb in (KB_KEY, KB_ROW, KB_WAVE)) and \
+                                    time.time() - INPUT.lock_track.get(name, (on, 0.0))[1] < kb_life:
+                                continue
                             if lmap is not None:
                                 idxs = lmap.get(name, ())
                             else:
@@ -617,8 +621,9 @@ class Motor:
                         # açılınca / kapanınca kısa yanıp sönme
                         lmap = tg.get("lock_leds") or {}
                         for name, on, t0 in list(INPUT.lock_flash):
-                            k = lock_flash_power(time.time() - t0)
-                            if k <= 0 or not lock_cfg.get(name):
+                            k = lock_flash_power(time.time() - t0, kb_life if on else LOCK_FLASH_TIME)
+                            # son basışla tersine dönen yanıp sönme biter (açılıp hemen kapatıldı)
+                            if k <= 0 or not lock_cfg.get(name) or on != INPUT.lock_track.get(name, (on,))[0]:
                                 continue
                             idxs = lmap.get(name) or [i for i in [lock_led_index(tg["keys"], name)] if i is not None]
                             cols = list(cols)

@@ -512,9 +512,9 @@ def clean_react_time(raw):
     return out
 
 
-def lock_flash_power(age):
+def lock_flash_power(age, life=LOCK_FLASH_TIME):
     """Kilit tuşunun yanıp sönme rengi: ilk yarıda tam görünür (arkasındaki kalıcı renge hemen karışmasın), sonra söner."""
-    return max(0.0, min(1.0, 2 * (1 - age / LOCK_FLASH_TIME)))
+    return max(0.0, min(1.0, 2 * (1 - age / life)))
 
 
 def _wave(gap, width2, tail):
