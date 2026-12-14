@@ -73,14 +73,17 @@ sayfalar.sistem = (() => {
       if (v.hata) parca.push(aciklama(v.hata));
       if (v.acik) {
         const secim = el("select");
-        for (const [k, ad] of [["", "Kendiliğinden (şu anki IP)"], ...v.adresler.map(a => [a, a.endsWith(".local") ? a + " (bilgisayar adı, değişmez)" : a])]) {
+        for (const [k, ad] of [["", "Kendiliğinden (şu anki IP)"], ...v.adresler.map(a => [a, a])]) {
           const o = el("option", null, ad); o.value = k; secim.append(o);
         }
         secim.value = v.secili_adres; secim.setAttribute("aria-label", "Telefonun bağlanacağı adres");
         secim.addEventListener("change", async () => { kod = null; ciz(await py("telefon_adres", secim.value)); });
         parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres),
           el("div", "baslik-alt", "Bağlantı adresi"), secim,
-          aciklama("IP adresi modem tarafından değiştirilebilir; o zaman telefon bilgisayarı bulamaz. Bilgisayar adı hep aynı kalır. Telefonun adla açamazsa IP seç ve modeminde bu bilgisayara sabit IP ver."));
+          aciklama("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."),
+          el("div", "baslik-alt", "Açma ve kapatma"),
+          onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
+          aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."));
         parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);

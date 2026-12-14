@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Uygulamanın açılış ekranı: bilgisayarı bulur; kapalıysa uyandırır. Kumandanın kendisi bilgisayardan gelir (arayuz/telefon).
+     Renkler stil.css'in değişkenleri; son bağlanılan bilgisayarın teması saklıysa o kullanılır. -->
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RGB Studio</title>
+<style>
+:root { --zemin: #0d0817; --yuzey: #21163a; --cizgi: #33245a; --vurgu: #8b5cf6; --yazi: #f1ebff; --tehlike: #d7434f; --kose-kucuk: 3px; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; padding: 24px 14px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  font: 14px/1.4 "Segoe UI", sans-serif; color: var(--yazi); background: linear-gradient(var(--zemin) 0 0), #000; user-select: none; -webkit-tap-highlight-color: transparent; }
+h1, p { margin: 0; text-align: center; }
+p { opacity: .7; min-height: 2.8em; }
+#liste { display: grid; gap: 8px; }
+button, input { width: 100%; height: 60px; padding: 4px 12px; font: inherit; color: var(--yazi); background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); text-align: center; }
+button:active { filter: brightness(.78); }
+button:disabled { opacity: .5; }
+button.ana { background: var(--vurgu); border-color: var(--vurgu); font-weight: 700; }
+small { display: block; opacity: .7; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>RGB Studio</h1>
+<p id="yazi" role="status"></p>
+<div id="liste"></div>
+<button id="ac" class="ana" hidden>Bilgisayarı aç</button>
+<button id="ara">Yeniden ara</button>
+<button id="elle">IP adresini elle yaz</button>
+<form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button style="margin-top:8px">Bağlan</button></form>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
+for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
+const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
+let bitis = 0, elleIp = "";          // bitis: "Bilgisayarı aç"tan sonra bu ana kadar aranır
+
+function git(b) {
+  Kabuk.yaz("pc", JSON.stringify({ ...b, mac: b.mac || (pc && pc.ad === b.ad && pc.mac) || "" }));
+  Kabuk.git(b.ip);
+}
+function ara(yazi) {
+  $("yazi").textContent = yazi || "Bilgisayar aranıyor…";
+  $("ara").disabled = $("ac").disabled = true;
+  Kabuk.bul(elleIp || (pc ? pc.ip : ""));
+}
+function bulundu(liste) {            // Kabuk.bul'un yanıtı
+  const b = liste.find(x => elleIp ? x.ip === elleIp : pc && x.ad === pc.ad);
+  if (b) return git(b);
+  if (Date.now() < bitis) return setTimeout(() => ara(`${pc.ad} açılıyor…`), 2000);
+  $("ara").disabled = $("ac").disabled = false;
+  $("ac").hidden = !(pc && pc.mac);
+  $("liste").replaceChildren(...liste.map(x => {
+    const d = document.createElement("button"), k = document.createElement("small");
+    d.className = "ana"; d.textContent = x.ad; k.textContent = x.ip; d.append(k);
+    d.onclick = () => git(x);
+    return d;
+  }));
+  $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length ? "Bağlanacağın bilgisayarı seç."
+    : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. BIOS'ta ağdan uyandırma (Wake on LAN) açık mı?`
+    : pc ? `${pc.ad} kapalı ya da bu ağda değil.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
+  elleIp = ""; bitis = 0;
+}
+$("ara").onclick = () => ara();
+$("ac").onclick = () => { Kabuk.uyandir(pc.mac); bitis = Date.now() + 120000; ara(`${pc.ad} açılıyor…`); };
+$("elle").onclick = () => { $("form").hidden = !$("form").hidden; if (!$("form").hidden) $("ip").focus(); };
+$("form").onsubmit = e => { e.preventDefault(); elleIp = $("ip").value.trim(); if (elleIp) ara(); };
+ara();
+</script>
+</body>
+</html>

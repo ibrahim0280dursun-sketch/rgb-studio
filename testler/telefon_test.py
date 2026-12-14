@@ -64,6 +64,12 @@ for yol, kod in (("/", 200), ("/stil.css", 200), ("/../kopru.js", 404),
                  ("/..%2f..%2fstudio/telefon.py", 404), ("/yok.js", 404)):
     assert ist(yol)[0] == kod, yol
 
+# --- telefondan indirilen Android uygulaması: bozulmadan, kurulabilir türle gelir
+_a = urllib.request.urlopen(URL + "/rgb-studio.apk")
+_ham = _a.read()
+assert _a.headers["Content-Type"] == "application/vnd.android.package-archive"
+assert _ham[:2] == b"PK" and len(_ham) == int(_a.headers["Content-Length"]) > 10000
+
 # --- dosya sistemine dokunmadan 404 (UNC / sürücü / üst klasör / sondaki eğik çizgi)
 import time as _zaman
 for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e/kopru.js", "/telefon.js/"):
@@ -150,15 +156,25 @@ assert ham_ist("/api/guc", "Content-Length: 5\r\n", b"[[[[[", A) == 400
 assert ham_ist("/api/guc", "Content-Length: 70000\r\n", b"x" * 70000, A) == 413
 assert ist("/api/durum", [], A)[0] == 200
 
-# --- ad değiştirme (13.20): anahtar geçerli kalır, aynı ad iki kez olmaz; /adres yalnızca bilgisayar adını verir
+# --- ad değiştirme (13.20): anahtar geçerli kalır, aynı ad iki kez olmaz; /adres bilgisayarı tanıtır
 s["phone_tokens"].append({"ad": "Tablet", "ozet": "x"})
 assert t.ad_degistir("Telefon", "Tablet") and t.ad_degistir("Telefon", "  ") is None and t.telefonlar() == ["Telefon", "Tablet"]
 assert t.ad_degistir("Telefon", " Pixel ") is None and t.telefonlar() == ["Pixel", "Tablet"] and ist("/api/durum", [], A)[0] == 200
 t.ad_degistir("Pixel", "Telefon"); t.unut("Tablet")
 from studio import telefon as _tm
-assert ist("/adres", yontem="GET") == (200, {"ad": _tm.ad_adresi()})
-assert all(a.endswith(".local") or r.ozel_ag(a) for a in _tm.adresler())
-_g = _tm.socket.gethostname; _tm.socket.gethostname = lambda: "ev_pc çok"; assert _tm.ad_adresi() == ""; _tm.socket.gethostname = _g
+import re
+_c, _j = ist("/adres", yontem="GET")                   # uygulama bilgisayarı bununla tanır ve uyandırır (13.21)
+assert _c == 200 and _j["ad"] == _tm.socket.gethostname() and re.fullmatch(r"(([0-9A-F]{2}:){5}[0-9A-F]{2})?", _j["mac"]), _j
+assert all(r.ozel_ag(a) for a in _tm.adresler())       # 13.21: ".local" adı telefonda açılmıyordu, yalnızca IP
+# güvenlik duvarı: ev ağı "Genel" işaretliyken de geçer ama yalnızca aynı yerel ağdan
+_kom, _run, _plat = [], _tm.subprocess.run, _tm.sys.platform
+_tm.subprocess.run = lambda k, **a: _kom.append(k) or _tm.subprocess.CompletedProcess(k, 0)
+if _plat == "win32":
+    assert _tm.guvenlik_duvari(True) and len(_kom) == 3 and all("profile=any" in x and "remoteip=localsubnet" in x for x in _kom[1:])
+_tm.subprocess.run = _run
+# sunulan uygulamanın sürümü: sayfa ile APK aynı numarayı taşır
+_man = open(_os.path.join(_KOK, "android", "AndroidManifest.xml"), encoding="utf-8").read()
+assert re.search(r'versionCode="(\d+)"', _man)[1] == re.search(r"KABUK_SURUM = (\d+)", _oku("telefon.js"))[1]
 
 # --- unut
 t.unut("Telefon")

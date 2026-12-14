@@ -6,28 +6,41 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
   e.append(...cocuk);
   return e;
 };
-const FAN_MOD = "Sıcaklığa göre";
+const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
+const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
+const KABUK_SURUM = 1;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
-let anahtar = localStorage.getItem("anahtar");
+let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
+// uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
+function anahtarYaz(a) {
+  anahtar = a;
+  if (a) localStorage.setItem("anahtar", a); else localStorage.removeItem("anahtar");
+  if (KABUK) KABUK.yaz("anahtar", a || "");
+}
 let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: bunlardan eski yoklama yanıtı çizilmez
 let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
 let isik = {}, fan = null, fanGorunur = false, gucAcik = false;
 const imza = {};                     // bölüm -> son çizilen verinin JSON'u: aynıysa yeniden çizilmez
 
+function serit(yazi, kopuk) {
+  $("serit-yazi").textContent = yazi;
+  $("bilgisayari-ac").hidden = !(kopuk && KABUK);
+  $("serit").hidden = false;
+}
+$("bilgisayari-ac").onclick = () => KABUK.basaDon();
+
 async function py(ad, ...args) {
   let yanit;
   try {
-    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args) });
+    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(8000) });
   } catch (e) {
-    $("serit").textContent = "Bilgisayara ulaşılamıyor";
-    $("serit").hidden = false;
+    serit("Bilgisayara ulaşılamıyor", true);
     throw new Error("Bilgisayara ulaşılamıyor");
   }
   if (Date.now() >= hataBitis) $("serit").hidden = true;
   if (yanit.status === 401) {
-    localStorage.removeItem("anahtar");
-    anahtar = null;
+    anahtarYaz(null);
     kodEkrani();
     throw new Error("Eşleşme geçersiz");
   }
@@ -44,7 +57,7 @@ async function eylem(ad, ...args) {
   try { return await py(ad, ...args); }
   catch (e) {
     hata = true;
-    if (anahtar) { hataBitis = Date.now() + 4000; $("serit").textContent = e.message; $("serit").hidden = false; }
+    if (anahtar) { hataBitis = Date.now() + 4000; serit(e.message, e.message === "Bilgisayara ulaşılamıyor"); }
     return null;
   } finally {
     bekleyen--;
@@ -64,10 +77,8 @@ $("esles").onclick = async () => {
     const yanit = await fetch("/esles", { method: "POST", body: JSON.stringify({ kod: $("kod").value.trim(), ad: $("ad").value }) });
     const veri = await yanit.json();
     if (!yanit.ok) { $("kod-hata").textContent = veri.hata || "Eşleşilemedi"; return; }
-    anahtar = veri.anahtar;
-    localStorage.setItem("anahtar", anahtar);
+    anahtarYaz(veri.anahtar);
     baslat();
-    adaTasi();
   } catch (e) {
     $("kod-hata").textContent = "Bilgisayara ulaşılamıyor";
   }
@@ -86,6 +97,38 @@ function tus(yazi, secili, tikla, alt) {
   if (alt) b.append(el("small", { textContent: alt }));
   b.onclick = tikla;
   return b;
+}
+
+// ---- pencere: onay ve renk seçici (Android uygulamasındaki tarayıcı, sistemin renk seçicisini açmaz) ----
+function pencere(yazi, evet, ...govde) {
+  $("pencere-yazi").textContent = yazi; $("pencere-evet").textContent = evet;
+  $("pencere-govde").replaceChildren(...govde);
+  const d = $("pencere");
+  d.returnValue = "";
+  $("pencere-evet").onclick = () => d.close("evet");
+  $("pencere-hayir").onclick = () => d.close("");
+  d.showModal();
+  return new Promise((bitti) => { d.onclose = () => bitti(d.returnValue === "evet"); });
+}
+
+function hsvHex(h, s, v) {
+  return "#" + [5, 3, 1].map((n) => { const k = (n + h / 60) % 6; return Math.round((v - v * s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, "0"); }).join("");
+}
+function hexHsv(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255), v = Math.max(r, g, b), c = v - Math.min(r, g, b);
+  const h = !c ? 0 : v === r ? ((g - b) / c + 6) % 6 : v === g ? (b - r) / c + 2 : (r - g) / c + 4;
+  return [h * 60, v ? c / v : 0, v];
+}
+async function renkSec(hex) {
+  const [h, s, v] = hexHsv(hex), onizle = el("div", { className: "onizle" });
+  const cubuk = (ad, max, deger) => { const g = el("input", { type: "range", min: 0, max, value: Math.round(deger) }); return [el("label", {}, ad, g), g]; };
+  const [l1, ton] = cubuk("Renk", 359, h), [l2, doy] = cubuk("Doygunluk", 100, s * 100), [l3, par] = cubuk("Parlaklık", 100, v * 100);
+  ton.className = "rs-ton";
+  const renk = () => hsvHex(+ton.value, doy.value / 100, par.value / 100);
+  const ciz = () => { onizle.style.background = renk(); dolu(doy); dolu(par); };
+  for (const g of [ton, doy, par]) g.oninput = ciz;
+  ciz();
+  return (await pencere("Renk seç", "Tamam", onizle, l1, l2, l3)) ? renk() : null;
 }
 
 // başlığa dokununca kapanan bölümler: kapalılar hatırlanır
@@ -144,9 +187,12 @@ function ciz() {
   });
   degistiyse("palet", isik.palet, () => {
     $("palet").replaceChildren(...isik.palet.map((r, i) => {
-      const g = el("input", { type: "color", value: r.rgb, className: r.on ? "" : "kapali" });
-      g.onchange = async () => {      // seçici kapanınca bir kez gider
-        isik.palet = isik.palet.map((x, j) => (j === i ? { ...x, rgb: g.value } : x));
+      const g = el("button", { className: "renk-kutu" + (r.on ? "" : " kapali"), ariaLabel: `${i + 1}. renk` });
+      g.style.background = r.rgb;
+      g.onclick = async () => {
+        const yeni = await renkSec(r.rgb);
+        if (!yeni) return;
+        isik.palet = isik.palet.map((x, j) => (j === i ? { ...x, rgb: yeni } : x));
         isik.palet = (await eylem("palet", isik.palet)) || isik.palet;
         ciz();
       };
@@ -166,26 +212,42 @@ function fanCiz() {
   $("fan-bolum").hidden = !fanGorunur;
   if (!fanGorunur) return;
   degistiyse("fan", [kontrol.map((f) => [f.ad, f.baslik, f.cfg]), fan.hazirlar], () => {
+    const hepsiSabit = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_SABIT);
+    const hepsine = async (veri) => { await Promise.all(kontrol.map((f) => eylem("fan_ayar", f.ad, veri))); fan = await py("fan"); fanCiz(); };
     $("fanlar").replaceChildren(...fan.hazirlar.map((p) => {
       const secili = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_MOD && f.cfg.preset === p);
-      return tus(p, secili, async () => {
-        await Promise.all(kontrol.map((f) => eylem("fan_ayar", f.ad, { mode: FAN_MOD, preset: p })));
-        fan = await py("fan");
-        fanCiz();
-      });
-    }));
+      return tus(p, secili, () => hepsine({ mode: FAN_MOD, preset: p }));
+    }), tus("Sabit değer", hepsiSabit, () => hepsine({ mode: FAN_SABIT })));
+    $("fan-sabit").replaceChildren(...(hepsiSabit ? [yuzde(kontrol[0].cfg.pct ?? 60, (pct) => hepsine({ mode: FAN_SABIT, pct }))] : []));
     // her fan ayrı: BIOS, ön ayarlar, bilgisayarda çizildiyse özel eğri
     $("tek-fanlar").replaceChildren(...kontrol.map((f) => {
       const c = f.cfg || {}, ayar = async (veri) => { fan = (await eylem("fan_ayar", f.ad, veri)) || fan; fanCiz(); };
-      return bolum(f.baslik, tus("BIOS", c.mode === "BIOS", () => ayar({ mode: "BIOS" })),
+      const b = bolum(f.baslik, tus("BIOS", c.mode === "BIOS", () => ayar({ mode: "BIOS" })),
         ...fan.hazirlar.map((p) => tus(p, c.mode === FAN_MOD && c.preset === p, () => ayar({ mode: FAN_MOD, preset: p }))),
-        ...(c.points ? [tus("Özel eğri", c.mode === "Özel eğri", () => ayar({ mode: "Özel eğri" }))] : []));
+        ...(c.points ? [tus("Özel eğri", c.mode === "Özel eğri", () => ayar({ mode: "Özel eğri" }))] : []),
+        tus("Sabit değer", c.mode === FAN_SABIT, () => ayar({ mode: FAN_SABIT })));
+      if (c.mode === FAN_SABIT) b.append(yuzde(c.pct ?? 60, (pct) => ayar({ mode: FAN_SABIT, pct })));
+      return b;
     }));
   });
 }
 
-// çubuğun dolu kısmı (stil.css --dolu)
-function dolu(g) { g.style.setProperty("--dolu", (g.value - g.min) / (g.max - g.min) * 100 + "%"); }
+// çubuğun dolu kısmı (stil.css --dolu / --oran)
+function dolu(g) {
+  const oran = (g.value - g.min) / (g.max - g.min);
+  g.style.setProperty("--dolu", oran * 100 + "%"); g.style.setProperty("--oran", oran);
+}
+
+// sabit fan hızı: bırakınca bir kez gider
+function yuzde(deger, bitti) {
+  const g = el("input", { type: "range", min: 0, max: 100, value: deger, ariaLabel: "Sabit fan hızı" }), yazi = el("b", { textContent: "%" + deger });
+  g.oninput = () => { surukleme = true; dolu(g); yazi.textContent = "%" + g.value; };
+  g.onchange = () => { surukleme = false; bitti(+g.value); };
+  for (const o of ["pointerup", "pointercancel", "touchend"]) g.addEventListener(o, () => { surukleme = false; });
+  dolu(g);
+  const l = el("label", { className: "yuzde" }, el("span", {}, "Fan hızı ", yazi), g);
+  return l;
+}
 
 // ---- kaydırıcılar: sürerken en çok 100 ms'de bir, bırakınca son değer ----
 function kaydirici(id, ad) {
@@ -206,6 +268,14 @@ function kaydirici(id, ad) {
 kaydirici("parlaklik", "parlaklik");
 kaydirici("hiz", "hiz");
 
+// ---- bilgisayarı uyut / kapat (bilgisayarda izin verildiyse) ----
+const PC = { uyut: ["Bilgisayar uyusun mu?", "Uyut"], yeniden: ["Bilgisayar yeniden başlasın mı?", "Yeniden başlat"], kapat: ["Bilgisayar kapansın mı?", "Kapat"] };
+for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => {
+  const is = b.dataset.pc;
+  if (!(await pencere(PC[is][0], PC[is][1]))) return;
+  if ((await eylem("bilgisayar", is)) && is !== "uyut" && !(await pencere("30 saniye içinde yapılacak.", "Tamam"))) eylem("bilgisayar", "iptal");
+};
+
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
 // ---- yoklama ----
@@ -217,6 +287,8 @@ async function yokla() {
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
     for (const [k, v] of Object.entries(d.tema || {})) document.documentElement.style.setProperty(k, v);
     document.body.dataset.surgu = d.surgu || "";       // temadaki kaydırıcı biçimi
+    if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema || {}));      // bilgisayar kapalıyken açılan ekran da aynı temada olsun
+    $("pc-bolum").hidden = !d.kapatma;
     gucAcik = d.guc;
     isik = i;
     ciz();
@@ -242,21 +314,18 @@ setInterval(() => {
 }, 2000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
 
-// IP adresi değişince telefon kopuyordu: bilgisayarın adı (pc.local) bu telefonda çalışıyorsa sayfa eşleşmesiyle oraya taşınır
-async function adaTasi() {
-  if (!/^[\d.]+$/.test(location.hostname) || location.hostname.startsWith("127.")) return;
-  try {
-    const { ad } = await (await fetch("/adres")).json();
-    if (!ad) return;
-    const kok = `http://${ad}:${location.port}`;
-    await fetch(kok + "/adres", { mode: "no-cors", signal: AbortSignal.timeout(4000) });
-    if (anahtar) location.replace(`${kok}/#k=${anahtar}`);
-  } catch (e) { /* ad çözülemiyor: IP ile devam */ }
-}
+// ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yalnızca yenisi varsa görünür ----
+const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+const eskiKabuk = KABUK && KABUK.surum() < KABUK_SURUM;
+$("uygulama").hidden = !(eskiKabuk || (!KABUK && (android || (iphone && !navigator.standalone))));
+$("apk").hidden = iphone;
+if (eskiKabuk) $("apk").textContent = "Uygulamayı güncelle";
+$("uygulama-yazi").textContent = iphone
+  ? "iPhone'da: Safari'de Paylaş > Ana Ekrana Ekle. Simgeden açınca bir kez yeniden kod istenir. Kapalı bilgisayarı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan."
+  : "Bilgisayarı kendisi bulur ve kapalıyken açabilir. İlk kurulumda telefon \"bilinmeyen kaynak\" izni ister.";
 
 // QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
 const qrKod = location.hash.slice(1);
-if (/^k=[\w-]{40,}$/.test(qrKod)) { anahtar = qrKod.slice(2); localStorage.setItem("anahtar", anahtar); }      // adaTasi'dan geldi
 history.replaceState(null, "", location.pathname);
 if (/^\d{6}$/.test(qrKod)) $("kod").value = qrKod;
-if (anahtar) { baslat(); adaTasi(); } else { kodEkrani(); if ($("kod").value) $("esles").click(); }
+if (anahtar) baslat(); else { kodEkrani(); if ($("kod").value) $("esles").click(); }

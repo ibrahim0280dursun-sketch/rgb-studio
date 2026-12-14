@@ -12,7 +12,7 @@ import sys
 
 from .temel import mix
 from .ham_girdi import RAW, hid_label
-from .tuslar import canon_key, KEYS
+from .tuslar import canon_key, key_labels, KEYS, layout_iso
 
 
 # ----------------------------------------------------------------------------
@@ -68,6 +68,7 @@ SCAN_LEDS[0x2B] = ["#", "\\ (ansi)", "\\"]        # Enter'ın solu (ISO) / üst�
 SCAN_LEDS[0x56] = ["\\ (iso)"]                     # sol Shift'in yanı
 SCAN_LEDS.update({sc: [f"number pad {ch}", f"numpad {ch}"] for sc, ch in zip(
     (0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49, 0x53, 0x37, 0x4A, 0x4E, 0xE035), "0123456789.*-+/")})
+_NUMPAD = {0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49, 0x53, 0x37, 0x4A, 0x4E}
 SCAN_LEDS[0xE01C] = ["number pad enter", "numpad enter"]
 
 
@@ -76,9 +77,19 @@ def norm_led_name(name):
     return n[4:].strip() if n.startswith("key:") else n
 
 
+def led_label(name):
+    """LED'in OpenRGB adı ABD düzenindedir (";"): seçili klavye düzenindeki yazısı ("Ş"); harf tuşu değilse adın kendisi."""
+    if name == "\\ (ansi)" and layout_iso():
+        return name
+    sc = next((s for s, names in SCAN_LEDS.items() if s < 0x57 and s not in _NUMPAD and name in names), None)
+    return key_labels([f"sc:{sc:02X}"]).get(f"sc:{sc:02X}", name) if sc else name
+
+
 def key_candidates(key, scan=0):
     """pynput tuşunu OpenRGB LED adlarına çevirir. scan: tuşun tarama kodu (E0 önekliler 0xE0xx); varsa fiziksel yere göre
     bulunur, yoksa (programların gönderdiği tuşlar) sanal koda göre."""
+    if scan == 0x2B and not layout_iso():       # ANSI: Enter'ın üstündeki tuş (bazı cihazlar iki adı da listeler)
+        return SCAN_LEDS[scan][1:]
     if scan in SCAN_LEDS:
         return SCAN_LEDS[scan]
     name = getattr(key, "name", None)

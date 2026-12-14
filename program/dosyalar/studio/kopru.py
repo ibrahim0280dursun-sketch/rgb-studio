@@ -9,6 +9,7 @@ tema, telefon, tepkiler, tuslar, yazitipi, yerlesim
 
 import json
 import os
+import subprocess
 import threading
 import time
 import webbrowser
@@ -23,16 +24,16 @@ from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, com_init, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
-from .sistem import (autostart_enabled, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
+from .sistem import (autostart_enabled, bilgisayari_uyut, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
 from .tema import BUILTIN_THEMES, FONT_RE, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
-from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS, react_life,
-                       REACT_MAX, REACT_MIN)
+from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_label, MOUSE_REACTIONS,
+                       react_life, REACT_MAX, REACT_MIN)
 from .ham_girdi import input_devices
 from . import dpi as _dpi
 from . import telefon as tel_mod
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
-from .tuslar import KEY_MEDIA, key_labels, KEYS, MACRO_MODES
+from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
 
@@ -46,7 +47,7 @@ TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
-                   "ttb_auto")
+                   "phone_power")
 
 
 def _rgb(h):
@@ -113,7 +114,7 @@ class Kopru:
 
     # ================= Görev çubuğu sayfası (gorev_cubugu.py) =================
     def gorev(self):
-        return {**gorev_cubugu.durum(), "otomatik": bool(self._app.s.get("ttb_auto"))}
+        return gorev_cubugu.durum()
 
     def gorev_yaz(self, ayar):
         try:
@@ -127,14 +128,21 @@ class Kopru:
             (gorev_cubugu.baslat if ac else gorev_cubugu.kapat)()
         except Exception as e:
             return {"hata": f"TranslucentTB {'açılamadı' if ac else 'kapatılamadı'}: {e}"}
-        for _ in range(30):                     # sayfa yeni durumu görsün (en çok 3 sn)
-            if bool(gorev_cubugu.surecler()) == bool(ac):
-                break
+        self._app.s["ttb_auto"] = bool(ac)
+        self._kaydet()
+        for _ in range(50):                     # sayfa yeni durumu görsün (en çok 5 sn)
+            if gorev_cubugu.durum()["acik"] == bool(ac):
+                return {}
             time.sleep(0.1)
-        return {}
+        return {"hata": "TranslucentTB açılmadı. Windows 11 gerekir; Microsoft Store'daki uygulamaları güncelleyip yeniden dene." if ac
+                else "TranslucentTB kapanmadı."}
 
-    def gorev_magaza(self):
-        os.startfile(gorev_cubugu.MAGAZA)
+    def gorev_belge(self, ne):
+        """TranslucentTB'nin lisans metni ("lisans") ya da kaynak kodu sayfası."""
+        if ne == "lisans":
+            subprocess.Popen(["notepad.exe", gorev_cubugu.LISANS])
+        else:
+            webbrowser.open(gorev_cubugu.KAYNAK)
 
     def duvar_yolu(self):
         """Wallpaper Engine klasörü: {"yol", "ozel": kullanıcı mı seçti}."""
@@ -161,6 +169,7 @@ class Kopru:
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
+                "kapatma": bool(a.s.get("phone_power")),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -213,7 +222,9 @@ class Kopru:
         """Atamalar, makrolar, profiller. harfler: sayfadaki harf / işaret tuşlarının kimlikleri (yazıları klavye
         düzeninden okunur)."""
         cfg = self._app.s["keys"]
-        return {"acik": cfg["on"], "profiller": cfg["profiles"], "makrolar": cfg["macros"], "etkin": KEYS.active_name,
+        return {"duzen": self._app.s.get("kb_layout") or "", "iso": layout_iso(),
+                "duzenler": [{"k": "", "ad": "Kendiliğinden (Windows)"}] + [{"k": k, "ad": x[0]} for k, x in LAYOUTS.items()],
+                "acik": cfg["on"], "profiller": cfg["profiles"], "makrolar": cfg["macros"], "etkin": KEYS.active_name,
                 "ekler": cfg["extra"], "cihazlar": {t: [{"k": k, "ad": ad} for k, ad in l] for t, l in input_devices().items()},
                 "dpi": self._dpi_durum(),
                 "etiketler": key_labels(harfler or ()), "medya": [{"k": k, "ad": ad} for k, ad in KEY_MEDIA],
@@ -231,6 +242,15 @@ class Kopru:
             INPUT.start_raw()
         self._kaydet()
         return self.tuslar(veri.get("harfler"))
+
+    def klavye_duzeni(self, k, harfler=()):
+        """Klavye düzenini seçer: çizim, tuş yazıları ve klavyedeki ışıkların yerleri buna göre değişir."""
+        a = self._app
+        a.s["kb_layout"] = set_layout(k)
+        a.cmds.put(("rescan",))
+        a.wake.set()
+        self._kaydet()
+        return self.tuslar(harfler)
 
     def _dpi_durum(self):
         """Takılı farelerden DPI'ı ayarlanabilenler: [{k, ad, en_cok, en_az, en_ust, kademeler, secili}]."""
@@ -680,7 +700,18 @@ class Kopru:
             secili = ""
         adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
-                "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata}
+                "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
+                "kapatma": bool(self._app.s.get("phone_power"))}
+
+    def bilgisayar(self, eylem):
+        """Telefondan: uyut / kapat / yeniden (30 sn sonra) / iptal. Yalnızca Sistem kartında izin verildiyse."""
+        if not self._app.s.get("phone_power"):
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+        if eylem == "uyut":
+            threading.Timer(1, bilgisayari_uyut).start()      # önce telefona yanıt gitsin
+            return True
+        komut = {"kapat": ["/s", "/t", "30"], "yeniden": ["/r", "/t", "30"], "iptal": ["/a"]}[eylem]     # /f yok: kaydedilmemiş belge korunur
+        return subprocess.run(["shutdown", *komut], capture_output=True, creationflags=0x08000000).returncode == 0
 
     def telefon_ac(self, acik):
         a = self._app
@@ -1313,7 +1344,7 @@ class Kopru:
         f = lambda v, lo, size: max(0.0, min(1.0, (v - lo) / size if size else 0.5))
         self._led_eski = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
         return {"id": zid, "baslik": a._zone_title(zid), "en": bw, "boy": bh,
-                "adlar": [names.get(i, f"LED {i + 1}") for i in range(len(tg["pos"]))],
+                "adlar": [led_label(names[i]) if names.get(i) else f"LED {i + 1}" for i in range(len(tg["pos"]))],
                 "frac": [[f(px, bx, bw), f(py, by, bh)] for px, py in tg["pos"]],
                 "daire": [[(cx - bx) / bw, (cy - by) / bh, r / bw, r / bh] for cx, cy, r in tg.get("circles") or []],
                 "yapistir": bool(a.s.get("led_snap", True))}

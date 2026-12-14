@@ -4,11 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RGB Studio</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="/ikon.png">
+<link rel="apple-touch-icon" href="/ikon.png">
 <link rel="stylesheet" href="/stil.css">
 <link rel="stylesheet" href="/telefon.css">
 </head>
 <body>
-<div id="serit" hidden>Bilgisayara ulaşılamıyor</div>
+<div id="serit" hidden><span id="serit-yazi"></span><button id="bilgisayari-ac" class="tus" hidden>Bilgisayarı aç</button></div>
 
 <main id="kod-ekran" hidden>
   <h1>RGB Studio</h1>
@@ -35,9 +39,18 @@
   <details data-ad="Renkler"><summary>Renkler</summary><div id="palet"></div></details>
   <details data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
   <section id="fan-bolum" hidden><h2>Fanlar</h2>
-    <details data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div></details>
+    <details data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div><div id="fan-sabit"></div></details>
     <div id="tek-fanlar"></div></section>
+  <details id="pc-bolum" data-ad="Bilgisayar" hidden><summary>Bilgisayar</summary>
+    <div class="satir"><button class="tus" data-pc="uyut">Uyut</button><button class="tus" data-pc="yeniden">Yeniden başlat</button>
+      <button class="tus" data-pc="kapat">Kapat</button></div></details>
+  <section id="uygulama" hidden><h2>Uygulama</h2>
+    <a id="apk" class="tus secili" href="/rgb-studio.apk" download>Uygulamayı indir</a>
+    <p id="uygulama-yazi" class="ipucu"></p></section>
 </main>
+
+<dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>
+  <div class="satir"><button id="pencere-hayir" class="tus">Vazgeç</button><button id="pencere-evet" class="tus secili">Tamam</button></div></dialog>
 <script src="/telefon.js"></script>
 </body>
 </html>

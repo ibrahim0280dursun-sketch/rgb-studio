@@ -11,6 +11,7 @@ import shutil
 from .temel import clamp
 from .efektler import RainbowWave
 from .tepkiler import lock_led_map, norm_led_name
+from .tuslar import layout_iso
 
 
 APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # program/ klasörü
@@ -29,8 +30,10 @@ DEFAULTS = {
     "speed": 1.0, "brightness": 100,
     "effect": RainbowWave.name,
     "selected": [],        # aktif bölgeler
+    "kb_layout": "",         # klavye düzeni (tuslar.LAYOUTS); "": Windows'un düzeni
     "phone_remote": False,   # telefondan kontrol (kapalıyken ağa açılmaz)
     "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
+    "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
     "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
     "fans": [],            # fan bağlı bölgeler
@@ -58,7 +61,7 @@ DEFAULTS = {
     "react_colors": [[255, 0, 0], [255, 140, 0], [255, 230, 0], [0, 220, 0], [0, 200, 255], [139, 92, 246]],
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],
-    "ttb_auto": False,       # açılışta TranslucentTB de açılsın (gorev_cubugu.py)
+    "ttb_auto": False,       # görev çubuğu görünümü açık: TranslucentTB RGB Studio ile açılıp kapanır (gorev_cubugu.py)
     "we_path": "",           # Wallpaper Engine klasörü (Tema sayfası); boş = Steam'den bulunur
     "dpi": {},               # fare DPI kademeleri (dpi.py)
     "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)
@@ -209,6 +212,9 @@ def matrix_columns(zone):
         i, j = names.get(name), names.get(left)
         if i is not None and i not in placed and j in placed:
             col[i], row[i] = min(w - 1, col[j] + 1), row[j]
+            e = names.get("enter")
+            if name == "#" and layout_iso() and e in placed and (col[e], row[e]) == (col[i], row[i]):
+                col[e] = min(w - 1, col[e] + 1)          # ISO klavyede Enter bir sütun sağdadır, yerinde # (Türkçe Q'da ,) durur
     return (w, h, col, row) if seen else None
 
 

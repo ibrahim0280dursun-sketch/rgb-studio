@@ -1,6 +1,6 @@
 # Bilgisayarı telefondan açıp kapatma ve sesle uyandırma: plan
 
-Tarih: 2026-12-13 · Durum: yalnızca plan, kod yazılmadı; İbrahim'in onayı bekleniyor
+Tarih: 2026-12-13 · Durum: 2. ve 3. adım 13.21'de yapıldı (ses kısayolu hariç); donanım denemesi (1. adım) bekliyor
 
 ## Kısa cevap
 - **Kapatma / uyutma kolay:** RGB Studio açıkken telefon sayfasına düğme eklenir.

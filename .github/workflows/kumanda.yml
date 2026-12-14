@@ -1,0 +1,34 @@
+# Android uygulaması (android/) değişince derler ve imzalar. Çıkan rgb-studio.apk elle
+# program/dosyalar/arayuz/telefon/ klasörüne konur: program onu telefona kendisi sunar, zip'e de girer.
+name: Telefon uygulaması
+
+on:
+  push:
+    paths: ["android/**", ".github/workflows/kumanda.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle ve imzala
+        env:
+          KEYSTORE_B64: ${{ secrets.KUMANDA_KEYSTORE }}
+          KEYSTORE_PASS: ${{ secrets.KUMANDA_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            export KEYSTORE="$RUNNER_TEMP/imza.p12"
+            echo "$KEYSTORE_B64" | base64 -d > "$KEYSTORE"
+          else
+            echo "::warning::İmza anahtarı yok: bu APK yalnızca deneme içindir"
+          fi
+          bash android/derle.sh "$PWD/rgb-studio.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rgb-studio-apk
+          path: rgb-studio.apk
+          if-no-files-found: error

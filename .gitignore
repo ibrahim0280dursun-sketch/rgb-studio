@@ -13,3 +13,6 @@ rgb_studio_custom.ico
 *.exe
 *.lnk
 program/dosyalar/arayuz/fontlar/
+
+# Android uygulamasının imza anahtarı: herkese açık depoya girmez, kaybolursa uygulama güncellenemez (yedekle)
+android/imza.*

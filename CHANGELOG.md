@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 13.21
+- Telefondan kontrol düzeltildi: QR kod ve adres artık bilgisayar adı (pc.local) yerine IP adresini taşır; çoğu telefon adı çözemediği için sayfa açılmıyordu. Ev ağı Windows'ta "Genel" işaretliyken de bağlanır
+- Android uygulaması: telefon sayfasındaki "Uygulamayı indir" ile kurulur (mağaza gerekmez), bilgisayarı ağda kendisi bulur ve kapalıyken açabilir (BIOS'ta ağdan uyandırma açık olmalı). iPhone'da sayfa ana ekrana eklenir
+- Telefondan bilgisayarı uyutma, yeniden başlatma ve kapatma: Sistem > Telefondan kontrol'de izin verilince görünür (varsayılan kapalı)
+- Telefon sayfası: fanlara sabit değer (tek tek ya da hepsine), satırında tek kalan düğme satırı doldurur, yeni renk seçici
+- Tuşlar > Klavye: klavye düzeni seçimi (Türkçe Q / F, QWERTY ABD / İngiltere, QWERTZ, AZERTY); çizimdeki tuşlar, yazıları ve klavyedeki ışıkların yerleri düzene göre değişir
+- Görev çubuğu: TranslucentTB programla birlikte gelir, Microsoft Store gerekmez; simgesi gizlidir, RGB Studio ile açılıp kapanır. Store sürümünün ayarları ilk açılışta alınır. Sayfadaki bütün düğmeler aynı boyda
+- "Hap" yatay kaydırıcıda tutamağın beyaz noktası dolgunun dışına taşmaz
+
 ## 13.20
 - Yeni "Görev çubuğu" sayfası: Windows görev çubuğu saydam, bulanık, akrilik ya da düz renk yapılabilir; masaüstü, açık pencere, tam ekran pencere, Başlat, arama, görev görünümü ve pil tasarrufu için ayrı ayrı. Programa özel kurallar ve yok sayılan pencereler de burada (arka planda TranslucentTB kullanılır, Microsoft Store'dan kurulur)
 - "Ekrandan renk al" (💧) çalışıyor: ekranda büyüteçle istediğin noktanın rengini seçersin

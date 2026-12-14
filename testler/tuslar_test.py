@@ -194,6 +194,21 @@ I = r.INPUT; I.on_press, I.on_release, I.vk_keys = (lambda k: got.append(("b", k
 I.hook_seen = 0.0; I._raw_key(0xA0, True); I._raw_key(0x41, False)
 assert got[0] == ("b", "shift") and got[1][0] == "k" and got[1][1].vk == 0x41, got
 I.hook_seen = time.monotonic(); I._raw_key(0xA0, True); assert len(got) == 2
+# --- klavye düzeni (13.21): yazılar, ISO / ANSI, tepkinin ve ışıkların yeri
+from studio import tuslar as T
+from studio.tepkiler import key_candidates, led_label
+assert all(len(x[2]) == len(T._LAYOUT_SCANS) == 48 for x in T.LAYOUTS.values()), {n: len(x[2]) for n, x in T.LAYOUTS.items()}
+d = k.klavye_duzeni("tr_q", ["sc:1A", "sc:2B", "sc:56", "sc:34"])
+assert d["duzen"] == "tr_q" and d["iso"] and d["etiketler"] == {"sc:1A": "Ğ", "sc:2B": ",", "sc:56": "<", "sc:34": "Ç"} and app.s["kb_layout"] == "tr_q"
+assert led_label(";") == "Ş" and led_label("#") == "," and led_label("caps lock") == "caps lock" and key_candidates(None, 0x2B)[0] == "#"
+def sutunlar():                                # ABD matrisi + matriste olmayan ISO tuşları (Apex 5 gibi)
+    ad = ["Key: A", "Key: '", "Key: Enter", "Key: Left Shift", "Key: Z", "Key: #", "Key: \\ (ISO)"]
+    z = types.SimpleNamespace(type=types.SimpleNamespace(name="MATRIX"), leds=[types.SimpleNamespace(name=x) for x in ad],
+                              matrix_map=[[0, None, 1, 2, None], [3, None, 4, None, None]])
+    return r.matrix_columns(z)[2]
+assert sutunlar() == [0, 2, 4, 0, 2, 3, 1]     # ISO: # Enter'ın yerinde, Enter bir sağda
+assert k.klavye_duzeni("us")["iso"] is False and key_candidates(None, 0x2B)[0] == "\\ (ansi)" and sutunlar()[2] == 3
+assert k.klavye_duzeni("uydurma")["duzen"] == "" and app.s["kb_layout"] == ""
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)

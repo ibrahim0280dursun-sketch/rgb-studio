@@ -12,12 +12,14 @@ sayfalar.tuslar = (() => {
   const tus = (k, yazi, w) => ["sc:" + k, yazi, w || 1];
   const B = w => [null, "", w];
   const F = [...sira(0x3B, 10), "sc:57", "sc:58"].map((k, i) => [k, "F" + (i + 1), 1]);
-  const ANA = [
+  // Enter bölgesi klavyeye göre değişir. ISO (Türkçe Q / F, Avrupa): iki satırlık Enter, solunda ve sol Shift'in yanında birer tuş.
+  // ANSI (ABD): tek satırlık Enter, üstünde \\ tuşu.
+  const ana = iso => [
     [tus("01", "Esc"), B(1), ...F.slice(0, 4), B(.5), ...F.slice(4, 8), B(.5), ...F.slice(8)],
     [...harf(0x29, "`"), ...harf(0x02, "1234567890-="), tus("0E", "⌫", 2)],
-    [tus("0F", "Tab", 1.5), ...harf(0x10, "QWERTYUIOP[]"), tus("1C", "Enter", 1.5)],
-    [tus("3A", "Caps", 1.75), ...harf(0x1E, "ASDFGHJKL;'"), ["sc:2B", "\\", 2.25, 1]],
-    [tus("2A", "Shift", 1.25), ["sc:56", "<", 1, 1], ...harf(0x2C, "ZXCVBNM,./"), tus("36", "Shift", 2.75)],
+    [tus("0F", "Tab", 1.5), ...harf(0x10, "QWERTYUIOP[]"), iso ? [...tus("1C", "Enter", 1.5), , "enter-ust"] : ["sc:2B", "\\", 1.5, 1]],
+    [tus("3A", "Caps", 1.75), ...harf(0x1E, "ASDFGHJKL;'"), ...(iso ? [["sc:2B", "\\", 1, 1], [...tus("1C", "", 1.25), , "enter-alt"]] : [tus("1C", "Enter", 2.25)])],
+    [...(iso ? [tus("2A", "Shift", 1.25), ["sc:56", "<", 1, 1]] : [tus("2A", "Shift", 2.25)]), ...harf(0x2C, "ZXCVBNM,./"), tus("36", "Shift", 2.75)],
     [tus("1D", "Ctrl", 1.25), tus("E05B", "Win", 1.25), tus("38", "Alt", 1.25), tus("39", "", 6.25), tus("E038", "AltGr", 1.25),
      tus("E05C", "Win", 1.25), tus("E05D", "Menü", 1.25), tus("E01D", "Ctrl", 1.25)],
   ];
@@ -37,7 +39,7 @@ sayfalar.tuslar = (() => {
     [tus("4F", "1"), tus("50", "2"), tus("51", "3"), tus("E01C", "Ent")],
     [tus("52", "0", 2), tus("53", "."), B(1)],
   ];
-  const HEPSI = [...ANA, ...NAV, ...NUM].flat().filter(t => t[0]);
+  const HEPSI = [...ana(true), ...NAV, ...NUM].flat().filter(t => t[0] && t[4] !== "enter-alt");
   const TUS = Object.fromEntries(HEPSI.map(t => [t[0], t]));
   const HARFLER = HEPSI.filter(t => t[3]).map(t => t[0]);
   const NUMARA = new Set(NUM.flat().map(t => t[0]).filter(k => k && k !== "sc:E045"));
@@ -108,7 +110,10 @@ sayfalar.tuslar = (() => {
   }
   const biliniyor = k => !!(TUS[k] || FARE.some(f => f[0] === k) || ek(k));
 
-  const duzenYazi = k => (v.etiketler[k] || "").toLocaleUpperCase("tr");      // klavye düzenindeki yazı (ğ -> Ğ, i -> İ)
+  function duzenYazi(k) {                      // klavye düzenindeki yazı (ğ -> Ğ, i -> İ; ß tek harf kalır)
+    const y = v.etiketler[k] || "", b = y.toLocaleUpperCase("tr");
+    return b.length === 1 ? b : y;
+  }
   function tusAdi(k) {
     if (OZEL[k]) return OZEL[k];
     if (ek(k)) return ek(k).name;
@@ -130,17 +135,17 @@ sayfalar.tuslar = (() => {
   // Klavye çizimi. harita: {kimlik: eylem} (atanmış tuşlar vurgulu); secili: seçili tuş.
   function klavye(tikla, harita, secili, ekler) {
     const kap = el("div", "klavye-kap"), kok = el("div", "klavye");
-    for (const blok of [ANA, NAV, NUM]) {
+    for (const blok of [ana(v.iso), NAV, NUM]) {
       const b = el("div");
       for (const satir of blok) {
         const s = el("div", "kl-satir");
-        for (const [kid, yazi, w, duzen] of satir) {
-          const t = kid ? el("button", "tus") : el("span", "tus bos");
+        for (const [kid, yazi, w, duzen, sinif] of satir) {
+          const t = kid ? el("button", "tus " + (sinif || "")) : el("span", "tus bos");
           t.style.setProperty("--w", w);
           if (kid) {
             const e = harita && harita[kid];
             t.append(el("span", null, (duzen && duzenYazi(kid)) || yazi));
-            if (e) { t.classList.add(e.t === "off" ? "kapali" : "atanmis"); t.append(el("small", null, eylemYazi(e))); }
+            if (e) { t.classList.add(e.t === "off" ? "kapali" : "atanmis"); if (sinif !== "enter-alt") t.append(el("small", null, eylemYazi(e))); }
             if (kid === secili) t.classList.add("secili");
             t.title = tusAdi(kid) + (e ? "   " + eylemYazi(e) : "");
             t.addEventListener("click", () => tikla(kid));
@@ -253,6 +258,9 @@ sayfalar.tuslar = (() => {
     const ozel = cihaz[sekme] ? `  Yalnızca "${cihazAdi(cihaz[sekme]) || cihaz[sekme]}" için atamalar: "${HEPSI_AD[sekme]}" atamalarının önüne geçer.` : "";
     if (sekme === "klavye") {
       ic.push(el("p", "aciklama", "Değiştirmek istediğin tuşa tıkla. Vurgulu tuşlar atanmış, soluk kırmızılar kapatılmış tuşlardır. Çizimde olmayan bir tuş için \"Tuş tanıla\"ya basıp o tuşa bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel),
+        el("div", "baslik-alt", "Klavye düzeni"),
+        secenekler(v.duzenler, v.duzen, async k => { const r = await py("klavye_duzeni", k, HARFLER); if (!hataVarsa(r)) { v = r; ciz(); } }),
+        el("p", "aciklama", "Çizimdeki tuşlar, yazıları ve klavyedeki ışıkların yerleri seçtiğin düzene göre değişir. Windows'un yazma dilini değiştirmez; atamaların aynı tuşlarda kalır."),
         klavye(ata, m, null, ekTuslar), tani(), ...ekler);
     } else if (sekme === "fare") {
       const duzen = el("div", "fare-duzen"), liste = el("div");
