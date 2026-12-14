@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 13.22
+- Kilit tuşları: Caps / Num / Scroll Lock açılırken kalıcı renk hemen gelmez; önce yanıp sönme rengi (ya da tuş ışığı) klavyenin "Işık süresi" kadar görünür, sönünce kalıcı renk yanar
+
 ## 13.21
 - Telefondan kontrol düzeltildi: QR kod ve adres artık bilgisayar adı (pc.local) yerine IP adresini taşır; çoğu telefon adı çözemediği için sayfa açılmıyordu. Ev ağı Windows'ta "Genel" işaretliyken de bağlanır
 - Android uygulaması: telefon sayfasındaki "Uygulamayı indir" ile kurulur (mağaza gerekmez), bilgisayarı ağda kendisi bulur ve kapalıyken açabilir (BIOS'ta ağdan uyandırma açık olmalı). iPhone'da sayfa ana ekrana eklenir
