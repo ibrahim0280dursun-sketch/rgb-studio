@@ -64,6 +64,12 @@ for yol, kod in (("/", 200), ("/stil.css", 200), ("/../kopru.js", 404),
                  ("/..%2f..%2fstudio/telefon.py", 404), ("/yok.js", 404)):
     assert ist(yol)[0] == kod, yol
 
+# --- telefondan indirilen Android uygulaması: bozulmadan, kurulabilir türle gelir
+_a = urllib.request.urlopen(URL + "/rgb-studio.apk")
+_ham = _a.read()
+assert _a.headers["Content-Type"] == "application/vnd.android.package-archive"
+assert _ham[:2] == b"PK" and len(_ham) == int(_a.headers["Content-Length"]) > 10000
+
 # --- dosya sistemine dokunmadan 404 (UNC / sürücü / üst klasör / sondaki eğik çizgi)
 import time as _zaman
 for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e/kopru.js", "/telefon.js/"):
