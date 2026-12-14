@@ -12,7 +12,6 @@ import hmac
 import ipaddress
 import json
 import os
-import re
 import secrets
 import socket
 import subprocess
@@ -28,7 +27,7 @@ from .kayit import write_log
 # shortcut: şifresiz HTTP, ağ dışı erişim istenirse TLS
 PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
-                    "sema_yukle", "fan", "fan_ayar", "sec"})
+                    "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar"})
 OKUMA = frozenset({"durum", "isiklar", "fan"})
 KOD_SURE = 120
 KOD_DENEME = 5
@@ -56,20 +55,28 @@ def yerel_ip():
         return "127.0.0.1"
 
 
-def ad_adresi():
-    """Bilgisayarın ağdaki adı ("pc.local", IP değişse de aynı kalır); QR'a ya da adrese uymayan adda ""."""
-    ad = socket.gethostname().split(".")[0]
-    return ad + ".local" if re.fullmatch(r"[A-Za-z0-9-]{1,26}", ad) else ""
+def mac_adresi():
+    """Yerel ağa bağlı ağ kartının adresi ("AA:BB:CC:DD:EE:FF"): telefon uygulaması bilgisayarı bununla uyandırır."""
+    try:
+        import psutil
+        ip = yerel_ip()
+        for kart in psutil.net_if_addrs().values():
+            if any(a.address == ip for a in kart):
+                return next((a.address.replace("-", ":").upper() for a in kart if a.family == psutil.AF_LINK), "")
+    except Exception as e:
+        write_log(f"Ağ kartı adresi okunamadı: {e!r}")
+    return ""
 
 
 def adresler():
-    """Telefonun yazabileceği adresler: önce ad, sonra bu bilgisayarın özel ağ IP'leri."""
+    """Telefonun yazabileceği adresler: bu bilgisayarın özel ağ IP'leri. Bilgisayar adı (pc.local) bilerek yok:
+    adı çözmek telefonun tarayıcısına kalıyor, çoğunda "site bulunamadı" hatası veriyordu (13.21)."""
     try:
         ipler = socket.gethostbyname_ex(socket.gethostname())[2]
     except OSError:
         ipler = []
     ipler = {i for i in (*ipler, yerel_ip()) if ozel_ag(i) and not i.startswith("127.")}
-    return [a for a in (ad_adresi(), *sorted(ipler, key=ipaddress.ip_address)) if a]
+    return sorted(ipler, key=ipaddress.ip_address)
 
 
 def qr(metin):
@@ -131,7 +138,8 @@ def qr(metin):
 
 
 def guvenlik_duvari(ac):
-    """Windows güvenlik duvarında yalnızca özel ağa TCP + UDP kuralı ekler (ac) ya da siler.
+    """Windows güvenlik duvarında yalnızca aynı yerel ağdan gelene TCP + UDP kuralı ekler (ac) ya da siler.
+    Ev ağı Windows'ta "Genel" işaretli olabildiği için kural ağ türüne değil gönderenin adresine bakar.
     Kural eklenemediyse False döner (silme hatası sayılmaz: kural yoksa zaten başarısız olur)."""
     if sys.platform != "win32":
         return True
@@ -140,7 +148,7 @@ def guvenlik_duvari(ac):
     komutlar = [["netsh", "advfirewall", "firewall", "delete", "rule", ad]]      # önce sil: çift kural olmasın
     if ac:
         komutlar += [["netsh", "advfirewall", "firewall", "add", "rule", ad, "dir=in", "action=allow",
-                      "profile=private", f"protocol={p}", f"localport={PORT}"] for p in ("TCP", "UDP")]
+                      "profile=any", "remoteip=localsubnet", f"protocol={p}", f"localport={PORT}"] for p in ("TCP", "UDP")]
     for k in komutlar:
         try:
             c = subprocess.run(k, capture_output=True, timeout=15, creationflags=subprocess.CREATE_NO_WINDOW)
@@ -184,18 +192,19 @@ class _Istek(BaseHTTPRequestHandler):
         yol = unquote(urlsplit(self.path).path)
         ad = yol.lstrip("/") or "index.html"
         dosya = ""
-        if yol == "/adres":                          # telefon.js: ad telefonda çalışıyorsa sayfa oraya taşınır (IP değişince kopmasın)
-            return self._yanit(200, {"ad": ad_adresi()})
+        if yol == "/adres":                          # telefon uygulaması: bilgisayarı tanır, kapalıyken MAC ile uyandırır
+            return self._yanit(200, {"ad": socket.gethostname(), "mac": mac_adresi()})
         if yol == "/stil.css":
             dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
         elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
             dosya = os.path.join(SAYFA_DIR, ad)
         if not dosya or not os.path.isfile(dosya):
             return self._yanit(404, {"hata": "Bulunamadı"})
-        tur = {".html": "text/html", ".css": "text/css", ".js": "text/javascript"}.get(
+        tur = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+               ".png": "image/png", ".apk": "application/vnd.android.package-archive"}.get(
             os.path.splitext(dosya)[1], "application/octet-stream")
         with open(dosya, "rb") as f:
-            self._yanit(200, ham=f.read(), tur=tur + "; charset=utf-8")
+            self._yanit(200, ham=f.read(), tur=tur)
 
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""

@@ -178,8 +178,45 @@ def send_key(code, down, native=False):
     ctypes.windll.user32.SendInput(1, ctypes.byref(inp), ctypes.sizeof(IN))
 
 
+# Seçilebilen klavye düzenleri: (ad, ISO mu, tuş yazıları). ISO: iki satırlık Enter, sol Shift'in yanında fazladan tuş;
+# ANSI (ABD): tek satırlık Enter, üstünde \. Yazılar _LAYOUT_SCANS sırasındadır.
+_LAYOUT_SCANS = (0x29, *range(0x02, 0x0E), *range(0x10, 0x1C), *range(0x1E, 0x29), 0x2B, 0x56, *range(0x2C, 0x36))
+LAYOUTS = {
+    "tr_q": ("Türkçe Q", True, '"1234567890*-QWERTYUIOPĞÜASDFGHJKLŞİ,<ZXCVBNMÖÇ.'),
+    "tr_f": ("Türkçe F", True, "+1234567890/-FGĞIODRNHPQWUİEAÜTKMLYŞX<JÖVCÇZSB.,"),
+    "us": ("QWERTY (ABD)", False, "`1234567890-=QWERTYUIOP[]ASDFGHJKL;'\\\\ZXCVBNM,./"),
+    "uk": ("QWERTY (İngiltere)", True, "`1234567890-=QWERTYUIOP[]ASDFGHJKL;'#\\ZXCVBNM,./"),
+    "de": ("QWERTZ (Almanca)", True, "^1234567890ß´QWERTZUIOPÜ+ASDFGHJKLÖÄ#<YXCVBNM,.-"),
+    "fr": ("AZERTY (Fransızca)", True, "²1234567890)=AZERTYUIOP^$QSDFGHJKLMÙ*<WXCVBN,;:!"),
+}
+_ANSI_LANGS = {0x0409, 0x0404, 0x0804, 0x0412}      # ABD, Çince, Korece: bu dillerde klavyeler ANSI
+_layout = ""                                         # ayar "kb_layout"; "": Windows'un düzeni
+
+
+def set_layout(k):
+    """Klavye düzenini seçer; geçersizse kendiliğinden. Uygulanan anahtarı döndürür."""
+    global _layout
+    _layout = k if k in LAYOUTS else ""
+    return _layout
+
+
+def layout_iso():
+    """Klavye ISO mu (iki satırlık Enter)? Seçim yoksa Windows'un klavye diline göre."""
+    if _layout:
+        return LAYOUTS[_layout][1]
+    if not sys.platform.startswith("win"):
+        return True
+    import ctypes
+    u = ctypes.windll.user32
+    u.GetKeyboardLayout.restype = ctypes.c_void_p
+    return (u.GetKeyboardLayout(0) or 0) & 0xFFFF not in _ANSI_LANGS
+
+
 def key_labels(codes):
-    """Harf / işaret tuşlarının o anki klavye düzenindeki yazısı ({"sc:1A": "Ğ"}); Türkçe Q / F ve başka düzenler için."""
+    """Harf / işaret tuşlarının seçili (yoksa Windows'un o anki) klavye düzenindeki yazısı ({"sc:1A": "Ğ"})."""
+    if _layout:
+        table = {f"sc:{sc:02X}": ch for sc, ch in zip(_LAYOUT_SCANS, LAYOUTS[_layout][2])}
+        return {c: table[c] for c in codes if c in table}
     out = {}
     if not sys.platform.startswith("win"):
         return out

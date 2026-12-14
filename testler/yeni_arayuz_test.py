@@ -123,12 +123,16 @@ del k._dosya
 from studio import gorev_cubugu as gc
 _gc = _os.path.join(_we, "settings.json")
 open(_gc, "w", encoding="utf-8-sig").write('// See https://x\n{"desktop_appearance": {"accent": "clear", "color": "#00000000", "yeni_alan": 1}, "copy_dlls": true, "language": "de"}')
-gc.yol = lambda: _gc; gc.surecler = lambda: []
-v = k.gorev(); json.dumps(v); assert v["kurulu"] and not v["acik"] and v["ayar"]["maximized_window_appearance"]["enabled"] is False and not v["hata"]
-y = v["ayar"]; y["desktop_appearance"].update(accent="acrylic", color="#11223380", blur_radius=9999); y["language"] = ""; y["verbosity"] = "<x>"
+gc.KLASOR = tempfile.mkdtemp(prefix="rgb_ttb_"); gc.surecler = lambda: []; gc.MAGAZA_AYARI = _gc
+_v = k.gorev(); assert _v["ayar"]["hide_tray"] is True and _v["ayar"]["desktop_appearance"]["accent"] == "clear" and not _v["hata"], _v["hata"]      # ilk açılış: paket açılır, Store sürümünün ayarı alınır
+assert all(_os.path.isfile(_os.path.join(gc.KLASOR, x)) for x in (gc.EXE, "ExplorerTAP.dll", "settings.json", "Assets/SplashScreen.jpeg")) and _os.path.isfile(gc.LISANS)
+_zam = _os.path.getmtime(_os.path.join(gc.KLASOR, gc.EXE)); gc.hazirla(); assert _os.path.getmtime(_os.path.join(gc.KLASOR, gc.EXE)) == _zam      # değişmeyen dosyaya dokunulmaz
+gc.yol = lambda: _gc
+v = k.gorev(); json.dumps(v); assert not v["acik"] and v["ayar"]["maximized_window_appearance"]["enabled"] is False and not v["hata"]
+y = v["ayar"]; y["desktop_appearance"].update(accent="acrylic", color="#11223380", blur_radius=9999); y["hide_tray"] = False
 y["maximized_window_appearance"].update(enabled=True, accent="yok", rules={"process_name": {" a.exe ": {"accent": "blur", "inactive": {"accent": "clear"}}, " ": {}}})
 assert k.gorev_yaz(y) == {} and open(_gc, "rb").read().startswith(b"\xef\xbb\xbf// See https://x\n{")
-d = gc.oku(_gc); assert d["copy_dlls"] is True and "language" not in d and "verbosity" not in d and d["desktop_appearance"]["yeni_alan"] == 1
+d = gc.oku(_gc); assert d["copy_dlls"] is True and d["language"] == "de" and d["hide_tray"] is True and d["desktop_appearance"]["yeni_alan"] == 1
 assert d["desktop_appearance"]["color"] == "#11223380" and d["desktop_appearance"]["accent"] == "acrylic" and d["desktop_appearance"]["blur_radius"] == 750
 m_ = d["maximized_window_appearance"]; assert m_["enabled"] and m_["accent"] == "normal" and list(m_["rules"]["process_name"]) == ["a.exe"] and m_["rules"]["process_name"]["a.exe"]["inactive"]["accent"] == "clear"
 open(_gc, "w").write("bozuk"); assert k.gorev()["ayar"] is None and k.gorev()["hata"] and "hata" in k.gorev_yaz(y) and open(_gc).read() == "bozuk"
@@ -165,6 +169,14 @@ assert k.telefon_ad("Pixel", "Ev")["telefonlar"] == ["Ev"] and k.telefon_ad("Ev"
 assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
 k._telefon.degisti()
 assert ("telefon", True) in list(app.uiq.queue)
+# bilgisayarı kapatma (13.21): izin yoksa komut çalışmaz; zorla (/f) hiç yok
+from studio import kopru as _kp
+_km, _r = [], _kp.subprocess.run
+_kp.subprocess.run = lambda c, **a: _km.append(c) or _kp.subprocess.CompletedProcess(c, 0)
+try: k.bilgisayar("kapat"); assert False
+except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
+k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
+k.ayar("phone_power", False); _kp.subprocess.run = _r
 js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js
 d = k.telefon_ac(False)

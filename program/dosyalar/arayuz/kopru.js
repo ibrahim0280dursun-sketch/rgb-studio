@@ -59,7 +59,10 @@ function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
 }
 
 // Kaydırıcının dolu kısmı (stil.css: --dolu)
-function dolu(i) { i.style.setProperty("--dolu", (i.value - i.min) / ((i.max - i.min) || 1) * 100 + "%"); }
+function dolu(i) {
+  const oran = (i.value - i.min) / ((i.max - i.min) || 1);
+  i.style.setProperty("--dolu", oran * 100 + "%"); i.style.setProperty("--oran", oran);
+}
 
 // Renk karesi: tıklanınca renk seçici açılır; "Tamam" denince degis(#rrggbb).
 function renkGirisi(deger, degis) {

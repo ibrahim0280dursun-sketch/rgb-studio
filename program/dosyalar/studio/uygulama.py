@@ -23,7 +23,7 @@ from .efektler import RainbowWave
 from .ses import AUDIO
 from .sarki_modlari import ALL_EFFECTS
 from .tepkiler import clean_react_time, INPUT, KB_REACTIONS, MOUSE_REACTIONS, OLD_REACTIONS
-from .tuslar import KEYS
+from .tuslar import KEYS, set_layout
 from .dpi import clean_dpi, next_level, restore_buttons
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, set_slider_max, SLIDER_MAX
@@ -165,6 +165,7 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.lock_color = tuple(self.s.get("lock_color") or (0, 255, 140))
         self.hotkeys = [dict(h) for h in (self.s.get("hotkeys") or []) if h.get("keys")]
         INPUT.set_hotkeys(self.hotkeys)
+        self.s["kb_layout"] = set_layout(self.s.get("kb_layout"))
         self.s["keys"] = KEYS.configure(self.s.get("keys"))      # tuş atamaları (13.5)
         self.s["dpi"] = clean_dpi(self.s.get("dpi"))
         KEYS.dpi = lambda: next_level(self.s)                    # "DPI değiştir" tuş eylemi (13.8)
@@ -782,6 +783,8 @@ class App(OnizlemeSayfasi, AyarlarSayfasi, CihazlarSayfasi, YerlesimSayfasi, Ses
         self.wake.set()
         if not getattr(self, "_settings_reset", False):     # "Bütün ayarları sıfırla" sonrası yazılmaz
             self._save_now()
+        if self.s.get("ttb_auto"):
+            gorev_cubugu.kapat()               # görev çubuğu RGB Studio ile açılıp kapanır
         FAN.stop(wait=3.0)
         if self.tray is not None:
             try:

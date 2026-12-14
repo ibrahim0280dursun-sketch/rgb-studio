@@ -1,6 +1,6 @@
 // Görev çubuğu sayfası: Windows görev çubuğunun görünümü (TranslucentTB'nin bütün ayarları tek sayfada).
 // Her değişiklik hemen yazılır ve uygulanır; "İlk hâline dön" sayfayı açtığın andaki ayarı geri yükler.
-// Python: Kopru.gorev, gorev_yaz, gorev_calistir, gorev_magaza (studio/gorev_cubugu.py)
+// Python: Kopru.gorev, gorev_yaz, gorev_calistir, gorev_belge (studio/gorev_cubugu.py)
 "use strict";
 
 sayfalar.gorev = (() => {
@@ -101,50 +101,25 @@ sayfalar.gorev = (() => {
     return d;
   }
 
-  function gelismis() {
-    const a = v.ayar, secim = (etiket, liste, deger, degis) => {
-      const s = el("label", "satir"), x = el("select");
-      for (const [k, ad] of liste) { const o = el("option", null, ad); o.value = k; x.append(o); }
-      x.value = deger;
-      x.addEventListener("change", () => { degis(x.value); yaz(); });
-      s.append(el("span", "ad", etiket), x);
-      return s;
-    };
-    const kutu = (k, yazi) => onayKutusu(yazi, a[k], x => { a[k] = x; yaz(); });
-    const diller = [["", "Windows'un dili"], ["tr", "Türkçe"], ["en", "İngilizce"], ["de", "Almanca"], ["fr", "Fransızca"], ["es", "İspanyolca"], ["it", "İtalyanca"], ["ru", "Rusça"]];
-    if (a.language && !diller.some(([k]) => k === a.language)) diller.push([a.language, a.language]);
-    const KAYIT = { trace: "En ayrıntılı", debug: "Ayrıntılı", info: "Bilgi", warn: "Uyarı", err: "Hata", critical: "Yalnızca çökme", off: "Kapalı" };
-    const d = el("div", "gc-form");
-    d.append(kutu("hide_tray", "TranslucentTB'nin saat yanındaki simgesini gizle"),
-      kutu("use_xaml_context_menu", "Simge menüsü Windows 11 görünümünde olsun"),
-      kutu("disable_saving", "TranslucentTB kendi menüsünden yapılan değişiklikleri dosyaya yazmasın"),
-      secim("Menü dili", diller, a.language || "", x => { a.language = x; }),
-      secim("Kayıt (log) düzeyi", v.kayitlar.map(k => [k, KAYIT[k]]), a.verbosity || "warn", x => { a.verbosity = x; }));
-    return d;
-  }
-
   function ciz() {
     const calis = async ac => { kok.querySelectorAll(".gc-ust .dugme").forEach(b => { b.disabled = true; }); const r = await py("gorev_calistir", ac); hataVarsa(r); await tazele(); };
     const ust = el("div", "dizi gc-ust");
-    if (!v.kurulu) ust.append(dugme("Microsoft Store'da aç ve kur", "ana", () => py("gorev_magaza")), dugme("⟳  Kurdum, yenile", "", tazele));
-    else {
-      ust.append(v.acik ? dugme("⏻  Kapat", "tehlike", () => calis(false)) : dugme("▶  Aç", "ana", () => calis(true)));
-      if (v.ayar) ust.append(dugme("⟲  İlk hâline dön", "", async () => { v.ayar = structuredClone(ilk); await yaz(); ciz(); }));
-      else ust.append(dugme("⟳  Yenile", "", tazele));
-    }
+    ust.append(v.acik ? dugme("⏻  Kapat", "tehlike", () => calis(false)) : dugme("▶  Aç", "ana", () => calis(true)));
+    if (v.ayar) ust.append(dugme("⟲  İlk hâline dön", "", async () => { v.ayar = structuredClone(ilk); await yaz(); ciz(); }));
+    else ust.append(dugme("⟳  Yenile", "", tazele));
     const bas = kart("Windows görev çubuğu",
-      aciklama("Görev çubuğunu saydam, bulanık ya da istediğin renkte yapar. Windows 11'de bunu TranslucentTB adlı ücretsiz program yapar; RGB Studio onu buradan yönetir. Değişiklikler hemen uygulanır."),
-      el("p", v.acik ? "iyi" : "uyari", !v.kurulu ? "TranslucentTB kurulu değil." : v.acik ? "● Çalışıyor" : "● Kapalı: ayarlar açılınca uygulanır."), ust);
+      aciklama("Görev çubuğunu saydam, bulanık ya da istediğin renkte yapar. RGB Studio ile birlikte açılıp kapanır; ayrıca bir şey kurman gerekmez. Değişiklikler hemen uygulanır."),
+      el("p", v.acik ? "iyi" : "uyari", v.acik ? "● Açık" : "● Kapalı: ayarlar açılınca uygulanır."), ust);
     if (v.hata) bas.append(el("p", "kotu", v.hata));
-    if (v.kurulu) bas.append(onayKutusu("RGB Studio açılınca bunu da aç", v.otomatik, a => py("ayar", "ttb_auto", a)));
-    if (v.kurulu && !v.ayar && !v.hata) bas.append(aciklama("Ayarları görmek için TranslucentTB'yi bir kez aç, sonra Yenile'ye bas."));
     const parca = [bas];
     if (v.ayar) {
       const izgara = el("div", "gc-izgara");
       izgara.append(...v.durumlar.map(durumKarti));
-      parca.push(izgara, kart("Yok sayılan pencereler", aciklama("Bu pencereler açıkken ya da ekranı kaplarken görev çubuğu değişmez. Her satıra bir tane yaz."), yoksayilanlar()),
-        kart("TranslucentTB'nin kendi ayarları", gelismis()));
+      parca.push(izgara, kart("Yok sayılan pencereler", aciklama("Bu pencereler açıkken ya da ekranı kaplarken görev çubuğu değişmez. Her satıra bir tane yaz."), yoksayilanlar()));
     }
+    const belge = el("div", "dizi gc-ust");
+    belge.append(dugme("Lisans metni", "", () => py("gorev_belge", "lisans")), dugme("Kaynak kodu", "", () => py("gorev_belge", "kaynak")));
+    parca.push(kart("Lisans", aciklama(`Görev çubuğunu TranslucentTB ${v.surum} değiştirir: ayrı, açık kaynaklı bir programdır, RGB Studio ile değiştirilmeden dağıtılır (GNU GPL v3).`), belge));
     kok.replaceChildren(...parca);
   }
 

@@ -111,6 +111,12 @@ def ekrandan_renk():
     return r.stdout.strip()
 
 
+def bilgisayari_uyut():
+    """Uykuya geçer (hazırda bekletme değil). Bilgisayar uyanana kadar dönmez."""
+    import ctypes
+    ctypes.windll.powrprof.SetSuspendState(False, False, False)
+
+
 def pip_install(pkgs):
     r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade", *pkgs],
                        capture_output=True, text=True, creationflags=NO_WINDOW)

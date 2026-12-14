@@ -324,6 +324,8 @@ class Motor:
                     cmd = self.cmds.get_nowait()
                 except queue.Empty:
                     break
+                if cmd[0] == "rescan" and client is not None:       # klavye düzeni değişti: tuşların yerleri yeniden hesaplanır
+                    rescan(force=True)
                 if cmd[0] == "resize" and client is not None and cmd[1] in zones:
                     try:
                         z = zones[cmd[1]][1]

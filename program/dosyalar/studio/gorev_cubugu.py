@@ -1,10 +1,10 @@
 """Görev çubuğu görünümü (Görev çubuğu sayfası): TranslucentTB'yi yönetir. Windows 11 görev çubuğunu değiştirmek
-Explorer'ın içine kod yüklemeyi gerektirir; bunu TranslucentTB yapar, RGB Studio onun settings.json'ını okuyup yazar
-(TranslucentTB dosyayı izler, değişiklik hemen uygulanır) ve programı açıp kapatır. Bilinmeyen anahtarlar korunur.
+Explorer'ın içine kod yüklemeyi gerektirir; bunu TranslucentTB yapar (GPL-3.0, ayrı program). Taşınabilir sürümü
+`translucenttb/` klasöründe zip olarak gelir (13.21); ilk açılışta runtime/TranslucentTB'ye açılır: güncelleme
+çalışan programın dosyalarına takılmasın. RGB Studio onun settings.json'ını okuyup yazar (TranslucentTB dosyayı
+izler, değişiklik hemen uygulanır), RGB Studio ile açıp kapatır. Bilinmeyen anahtarlar korunur.
 
-shortcut: yalnızca Microsoft Store sürümü; taşınabilir sürümün ayarı başka yerde, isteyen olursa yolu seçtir.
-
-Bağlı olduğu modüller: yok
+Bağlı olduğu modüller: ayarlar (APP_DIR)
 """
 
 import copy
@@ -13,10 +13,18 @@ import os
 import re
 import subprocess
 import sys
+import zipfile
 
-PAKET = "28017CharlesMilette.TranslucentTB_v826wp6bftszj"
+from .ayarlar import APP_DIR
+
 EXE = "TranslucentTB.exe"
-MAGAZA = "ms-windows-store://pdp/?ProductId=9PF4KZ2VN4W9"
+SURUM = "2026.4"                  # yeni sürüm koyunca translucenttb/KAYNAK.txt de değişir
+ZIP = os.path.join(APP_DIR, "translucenttb", "TranslucentTB-portable-x64.zip")
+KLASOR = os.path.join(APP_DIR, "runtime", "TranslucentTB")
+MAGAZA_AYARI = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Packages", "28017CharlesMilette.TranslucentTB_v826wp6bftszj",
+                            "RoamingState", "settings.json")       # 13.20'de Store sürümü kullanılıyordu: ayarı bir kez alınır
+LISANS = os.path.join(APP_DIR, "translucenttb", "LICENSE.md")
+KAYNAK = f"https://github.com/TranslucentTB/TranslucentTB/tree/{SURUM}"
 TURLER = (("normal", "Normal"), ("opaque", "Düz renk"), ("clear", "Saydam"), ("blur", "Bulanık"), ("acrylic", "Akrilik"))
 DURUMLAR = (("desktop_appearance", "Masaüstü"), ("visible_window_appearance", "Pencere açıkken"),
             ("maximized_window_appearance", "Pencere ekranı kaplayınca"), ("start_opened_appearance", "Başlat menüsü açıkken"),
@@ -24,14 +32,26 @@ DURUMLAR = (("desktop_appearance", "Masaüstü"), ("visible_window_appearance", 
             ("battery_saver_appearance", "Pil tasarrufu açıkken"))
 KURALLI = ("visible_window_appearance", "maximized_window_appearance")
 OLCUT = (("process_name", "Program"), ("window_title", "Pencere başlığı"), ("window_class", "Pencere sınıfı"))
-KAYIT = ("trace", "debug", "info", "warn", "err", "critical", "off")
-ANAHTARLAR = ("hide_tray", "disable_saving", "use_xaml_context_menu")
 VARSAYILAN = {"accent": "normal", "color": "#00000000", "show_peek": True, "show_line": True, "blur_radius": 9.0}
 
 
 def yol():
-    d = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Packages", PAKET)
-    return os.path.join(d, "RoamingState", "settings.json") if os.path.isdir(d) else ""
+    return os.path.join(KLASOR, "settings.json")
+
+
+def hazirla():
+    """Paketi runtime'a açar (dosya yoksa ya da sürümü değiştiyse) ve ayar dosyası yoksa yazar."""
+    with zipfile.ZipFile(ZIP) as z:
+        for i in z.infolist():
+            hedef = os.path.join(KLASOR, *i.filename.replace("\\", "/").split("/"))
+            if not i.is_dir() and not (os.path.isfile(hedef) and os.path.getsize(hedef) == i.file_size):
+                z.extract(i, KLASOR)
+    if not os.path.isfile(yol()):
+        try:
+            d = oku(MAGAZA_AYARI)
+        except (OSError, ValueError):
+            d = {"desktop_appearance": {**VARSAYILAN, "accent": "clear"}}
+        _dosyaya(yol(), "// See https://TranslucentTB.github.io/config for more information\n", {**d, "hide_tray": True})
 
 
 def surecler():
@@ -80,16 +100,7 @@ def temizle(yeni, eski):
             out[k]["rules"] = kurallar
     if isinstance(yeni.get("ignored_windows"), dict):
         out["ignored_windows"] = {o: sorted({str(x).strip() for x in yeni["ignored_windows"].get(o) or [] if str(x).strip()}) for o, _ in OLCUT}
-    for k in ANAHTARLAR:
-        if isinstance(yeni.get(k), bool):
-            out[k] = yeni[k]
-    if yeni.get("verbosity") in KAYIT:
-        out["verbosity"] = yeni["verbosity"]
-    dil = yeni.get("language")
-    if dil == "":
-        out.pop("language", None)               # Windows'un dili
-    elif re.fullmatch(r"[a-z]{2}(-[A-Z]{2})?", str(dil or "")):
-        out["language"] = dil
+    out["hide_tray"] = True
     return out
 
 
@@ -104,44 +115,66 @@ def oku(p=None):
         return _ayir(f.read())[1]
 
 
+def _dosyaya(p, bas, d):
+    with open(p, "w", encoding="utf-8-sig", newline="\n") as f:      # yerine yazılır: TranslucentTB dosyayı izliyor
+        f.write(bas + json.dumps(d, ensure_ascii=False, indent=2) + "\n")
+
+
 def yaz(yeni, p=None):
     p = p or yol()
     with open(p, encoding="utf-8-sig") as f:
         bas, eski = _ayir(f.read())
     d = temizle(yeni, eski)
-    veri = bas + json.dumps(d, ensure_ascii=False, indent=2) + "\n"
-    with open(p, "w", encoding="utf-8-sig", newline="\n") as f:      # yerine yazılır: TranslucentTB dosyayı izliyor
-        f.write(veri)
+    _dosyaya(p, bas, d)
     return d
 
 
 def durum():
-    """Sayfanın durumu. ayar None: kurulu değil ya da henüz hiç açılmamış."""
+    """Sayfanın durumu. ayar None: dosya okunamadı (nedeni hata'da)."""
     p, d = yol(), None
     hata = ""
-    if p and os.path.isfile(p):
-        try:
-            d = temizle(oku(p), oku(p))
-            for k, _ in DURUMLAR:                      # dosyada olmayan durumlar da sayfada görünsün
-                d[k] = {**VARSAYILAN, **({} if k == "desktop_appearance" else {"enabled": False}), **(d.get(k) or {})}
-            for k in KURALLI:
-                d[k]["rules"] = {o: (d[k].get("rules") or {}).get(o) or {} for o, _ in OLCUT}
-            d["ignored_windows"] = {o: (d.get("ignored_windows") or {}).get(o) or [] for o, _ in OLCUT}
-        except (OSError, ValueError) as e:
-            d, hata = None, f"TranslucentTB'nin ayar dosyası okunamadı: {e}"
-    return {"kurulu": bool(p), "acik": bool(surecler()), "ayar": d, "hata": hata,
+    try:
+        if not os.path.isfile(p):
+            hazirla()
+        d = temizle(oku(p), oku(p))
+        for k, _ in DURUMLAR:                      # dosyada olmayan durumlar da sayfada görünsün
+            d[k] = {**VARSAYILAN, **({} if k == "desktop_appearance" else {"enabled": False}), **(d.get(k) or {})}
+        for k in KURALLI:
+            d[k]["rules"] = {o: (d[k].get("rules") or {}).get(o) or {} for o, _ in OLCUT}
+        d["ignored_windows"] = {o: (d.get("ignored_windows") or {}).get(o) or [] for o, _ in OLCUT}
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
+        d, hata = None, f"Görev çubuğu ayarı okunamadı: {e}"
+    return {"surum": SURUM, "acik": any(_bizim(p) for p in surecler()), "ayar": d, "hata": hata,
             "turler": [{"k": k, "ad": a} for k, a in TURLER], "durumlar": [list(x) for x in DURUMLAR], "kuralli": list(KURALLI),
-            "olcutler": [{"k": k, "ad": a} for k, a in OLCUT], "kayitlar": list(KAYIT), "varsayilan": dict(VARSAYILAN)}
+            "olcutler": [{"k": k, "ad": a} for k, a in OLCUT], "varsayilan": dict(VARSAYILAN)}
+
+
+def _bizim(p):
+    """Bu süreç RGB Studio'nun açtığı kopya mı (Store'dan kurulan değil)?"""
+    try:
+        return os.path.normcase(p.exe()) == os.path.normcase(os.path.join(KLASOR, EXE))
+    except Exception:
+        return False
 
 
 def baslat():
-    if sys.platform == "win32" and yol() and not surecler():       # explorer üzerinden: yönetici hakkı aktarılmaz
-        subprocess.Popen(["explorer.exe", rf"shell:AppsFolder\{PAKET}!TranslucentTB"])
+    """Bizim kopyayı açar. Store sürümü açıksa önce o kapatılır: aynı anda yalnızca biri çalışabilir."""
+    if sys.platform != "win32":
+        return
+    acik = surecler()
+    if any(_bizim(p) for p in acik):
+        return
+    if acik:
+        kapat()
+    hazirla()
+    subprocess.Popen(["explorer.exe", os.path.join(KLASOR, EXE)])       # explorer üzerinden: yönetici hakkı aktarılmaz
 
 
 def kapat():
     import psutil
     ps = surecler()
+    if not ps:
+        return
     subprocess.run(["taskkill", "/IM", EXE], capture_output=True, creationflags=0x08000000)     # önce kibarca: çubuğu eski hâline döndürsün
     for p in psutil.wait_procs(ps, timeout=3)[1]:
         p.kill()

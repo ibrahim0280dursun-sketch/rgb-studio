@@ -93,7 +93,8 @@ def close_app():
     q = ROOT_DIR.replace("'", "''")
     r = powershell(
         "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne " + str(me) + " -and ("
-        "($_.CommandLine -like '*rgb_studio.py*') -or ($_.ExecutablePath -like '" + q + "*RGB Studio.exe')) } | "
+        "($_.CommandLine -like '*rgb_studio.py*') -or ($_.ExecutablePath -like '" + q + "*RGB Studio.exe')"
+        " -or ($_.ExecutablePath -like '" + q + "*TranslucentTB.exe')) } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }")
     pids = [p for p in (r.stdout or "").split() if p.isdigit()]
     line(f"  {len(pids)} işlem kapatıldı." if pids else "  Açık RGB Studio yok.")

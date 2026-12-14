@@ -1,18 +1,20 @@
 """Yeni (HTML) arayüzün penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
 parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir (Tk arayüzündeki Motor._tick'in karşılığı).
 
-Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem
+Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem, telefon
 """
 
 import json
 import os
 import queue
 import sys
+import threading
 import time
 
 from .ayarlar import APP_DIR
 from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
+from .telefon import guvenlik_duvari
 
 UI_DIR = os.path.join(APP_DIR, "arayuz")
 LOAD_TIMEOUT = 60         # sayfa bu kadar saniyede Python'a ulaşmazsa açılamadı sayılır
@@ -127,6 +129,8 @@ def run(app):
             if api._loaded and not telefon_kuruldu:     # sayfa açıldı: ayar açıksa telefon sunucusunu bir kez başlat
                 telefon_kuruldu.append(1)
                 hata = api._telefon_kur()
+                if app.s.get("phone_remote"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
+                    threading.Thread(target=guvenlik_duvari, args=(True,), daemon=True).start()
                 if hata:
                     from .kayit import write_log
                     write_log(hata, "telefon")

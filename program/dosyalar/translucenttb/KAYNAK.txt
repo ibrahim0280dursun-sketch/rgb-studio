@@ -1,0 +1,10 @@
+TranslucentTB 2026.4 (taşınabilir, x64)
+Copyright (C) TranslucentTB katkıda bulunanları
+
+Bu klasördeki TranslucentTB-portable-x64.zip, RGB Studio'dan ayrı bir programdır; değiştirilmeden dağıtılır.
+Lisansı: GNU General Public License v3 (LICENSE.md).
+
+Kaynak kodu (bu sürüm):  https://github.com/TranslucentTB/TranslucentTB/tree/2026.4
+Kaynak kodu (zip):       https://github.com/TranslucentTB/TranslucentTB/archive/refs/tags/2026.4.zip
+Özgün paket:             https://github.com/TranslucentTB/TranslucentTB/releases/tag/2026.4
+SHA-256:                 7c0007cc1a1a1f6a3124fee3551fc3653a301d3162aeba78ed9ecf4cdd16aea3
