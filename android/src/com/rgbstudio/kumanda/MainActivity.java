@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import java.io.ByteArrayOutputStream;
@@ -21,21 +22,27 @@ import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.net.URL;
+import java.security.MessageDigest;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
  * RGB Studio kumandasının ince kabuğu: arayüz bilgisayardan gelir (arayuz/telefon). Kabuk yalnızca tarayıcının
- * yapamadığını yapar: bilgisayarı ağda bulur (UDP) ve kapalıyken uyandırır (Wake on LAN). Açılış ekranı: assets/index.html.
+ * yapamadığını yapar: bilgisayarı ağda (UDP) ya da ev dışındayken tünel adresinden bulur, kapalıyken uyandırır (Wake on LAN). Açılış ekranı: assets/index.html.
  */
 public class MainActivity extends Activity {
     private static final int PORT = 46771;                 // studio/telefon.py PORT
     private static final String BAS = "file:///android_asset/index.html";
     private WebView web;
     private SharedPreferences kayit;
+    private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
+    private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
+    private static final long NOT_ARA = 15000;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -58,6 +65,11 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView w, WebResourceRequest istek, WebResourceError hata) {
                 if (istek.isForMainFrame()) w.loadUrl(BAS);
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView w, WebResourceRequest istek, WebResourceResponse yanit) {
+                if (istek.isForMainFrame()) w.loadUrl(BAS);       // tünel ayakta, bilgisayar değil (Cloudflare hata sayfası)
             }
         });
         web.setDownloadListener((adres, ua, yer, tur, boy) -> tarayicidaAc(Uri.parse(adres)));    // yeni APK
@@ -89,7 +101,8 @@ public class MainActivity extends Activity {
         return ip != null && ip.matches("(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}");
     }
 
-    private static boolean bilgisayarMi(Uri u) {
+    private boolean bilgisayarMi(Uri u) {
+        if (!uzakAdres.isEmpty() && u.toString().startsWith(uzakAdres + "/")) return true;
         return "http".equals(u.getScheme()) && u.getPort() == PORT && ozelIp(u.getHost());
     }
 
@@ -114,20 +127,61 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static String oku(String adres, String anahtar, int baglanMs, int okuMs, int sinir) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(adres).openConnection();
+        c.setConnectTimeout(baglanMs);
+        c.setReadTimeout(okuMs);
+        c.setInstanceFollowRedirects(false);               // anahtar başka adrese taşınmasın
+        if (!anahtar.isEmpty()) c.setRequestProperty("X-Anahtar", anahtar);
+        try (InputStream i = c.getInputStream()) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] t = new byte[1024];
+            for (int n; (n = i.read(t)) > 0 && o.size() < sinir; ) o.write(t, 0, n);
+            return o.toString("UTF-8");
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** RGB Studio'nun GET /adres yanıtı: {"ad", "mac", "ip"}; yanıt yoksa null. */
     private static JSONObject sor(String ip) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":" + PORT + "/adres").openConnection();
-            c.setConnectTimeout(1500);
-            c.setReadTimeout(3000);
-            try (InputStream i = c.getInputStream()) {
-                ByteArrayOutputStream o = new ByteArrayOutputStream();
-                byte[] t = new byte[1024];
-                for (int n; (n = i.read(t)) > 0 && o.size() < 4096; ) o.write(t, 0, n);
-                return new JSONObject(o.toString("UTF-8")).put("ip", ip);
-            } finally {
-                c.disconnect();
+            return new JSONObject(oku("http://" + ip + ":" + PORT + "/adres", "", 800, 2000, 4096)).put("ip", ip);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Nottaki tünel adresi ("adres|zaman|HMAC", studio/uzak.py imzala); imza tutmuyorsa ya da not eskiyse null. */
+    private static String notuCoz(String not, String gizli) throws Exception {
+        String[] p = not.split("\\|");
+        if (p.length != 3 || !p[0].matches("https://[a-z0-9-]+\\.trycloudflare\\.com")) return null;
+        Mac m = Mac.getInstance("HmacSHA256");
+        m.init(new SecretKeySpec(gizli.getBytes("UTF-8"), "HmacSHA256"));
+        StringBuilder imza = new StringBuilder();
+        for (byte b : m.doFinal((p[0] + "|" + p[1]).getBytes("UTF-8"))) imza.append(String.format("%02x", b));
+        if (!MessageDigest.isEqual(imza.toString().getBytes("UTF-8"), p[2].getBytes("UTF-8"))) return null;
+        return Math.abs(System.currentTimeMillis() / 1000 - Long.parseLong(p[1])) < 13 * 3600 ? p[0] : null;
+    }
+
+    /** Ev dışı: bilgisayarın bıraktığı nottan tünel adresini öğrenir, bilgisayara sorar; yanıt yoksa null. */
+    private JSONObject uzakSor() {
+        try {
+            String ayar = kayit.getString("uzak", ""), anahtar = kayit.getString("anahtar", "");
+            if (ayar.isEmpty() || "null".equals(ayar) || anahtar.isEmpty()) return null;
+            JSONObject u = new JSONObject(ayar);
+            if (android.os.SystemClock.elapsedRealtime() - notAni > NOT_ARA) {
+                notAni = android.os.SystemClock.elapsedRealtime();
+                String son = "";
+                for (String satir : oku("https://ntfy.sh/" + u.getString("konu") + "/json?poll=1&since=12h", "", 5000, 5000, 65536).split("\n")) {
+                    if (satir.trim().isEmpty()) continue;
+                    String a = notuCoz(new JSONObject(satir).optString("message"), u.getString("anahtar"));
+                    if (a != null) son = a;
+                }
+                uzakAdres = son;
             }
+            String a = uzakAdres;
+            return a.isEmpty() ? null : new JSONObject(oku(a + "/adres", anahtar, 5000, 8000, 4096)).put("ip", a).put("uzak", true);
         } catch (Exception e) {
             return null;
         }
@@ -137,9 +191,9 @@ public class MainActivity extends Activity {
         Set<String> ipler = new LinkedHashSet<>();
         try (DatagramSocket s = new DatagramSocket()) {
             s.setBroadcast(true);
-            s.setSoTimeout(500);
+            s.setSoTimeout(300);
             byte[] t = new byte[256];
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 2; i++) {
                 yolla(s, "rgbstudio?".getBytes("UTF-8"), PORT);
                 try {
                     while (true) {
@@ -188,18 +242,33 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void git(String ip) {
             if (ozelIp(ip)) runOnUiThread(() -> web.loadUrl("http://" + ip + ":" + PORT + "/"));
+            else if (!uzakAdres.isEmpty() && ip.equals(uzakAdres)) runOnUiThread(() -> web.loadUrl(uzakAdres + "/"));
         }
 
-        /** Ağdaki RGB Studio'ları arar (sonIp ayrıca doğrudan denenir); sonuç sayfadaki bulundu(liste)'ye gider. */
+        /** RGB Studio'ları arar: son adres (sonIp), ağ, ikisinde de yoksa tünel. Sonuç sayfadaki bulundu(liste)'ye gider.
+         *  Son adresteki bilgisayar aranan (ad) ise gerisi beklenmez; ad "" ise sonIp'de ne varsa o. */
         @JavascriptInterface
-        public void bul(String sonIp) {
+        public void bul(String sonIp, String ad) {
             new Thread(() -> {
-                Set<String> ipler = ara();
-                if (ozelIp(sonIp)) ipler.add(sonIp);
                 JSONArray l = new JSONArray();
-                for (String ip : ipler) {
-                    JSONObject o = sor(ip);
-                    if (o != null) l.put(o);
+                JSONObject[] uzakta = {null};
+                Thread u = new Thread(() -> uzakta[0] = uzakSor());
+                u.start();
+                JSONObject son = ozelIp(sonIp) ? sor(sonIp) : null;
+                if (son != null) l.put(son);
+                if (son == null || !(ad.isEmpty() || ad.equals(son.optString("ad")))) {
+                    for (String ip : ara()) {
+                        JSONObject o = ip.equals(sonIp) ? null : sor(ip);
+                        if (o != null) l.put(o);
+                    }
+                }
+                if (l.length() == 0) {
+                    try {
+                        u.join(20000);
+                    } catch (InterruptedException e) {
+                        // yanıt beklenmeden devam
+                    }
+                    if (uzakta[0] != null) l.put(uzakta[0]);
                 }
                 runOnUiThread(() -> web.evaluateJavascript("window.bulundu&&bulundu(" + l + ")", null));
             }).start();

@@ -34,6 +34,8 @@ DEFAULTS = {
     "phone_remote": False,   # telefondan kontrol (kapalıyken ağa açılmaz)
     "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
     "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
+    "phone_tunnel": False,   # ev dışından erişim (uzak.py)
+    "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
     "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
     "fans": [],            # fan bağlı bölgeler

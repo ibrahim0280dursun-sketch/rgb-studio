@@ -83,6 +83,8 @@ def run(app):
                 app._save_now()
                 relaunch(["--restarted"])
             closing.append(1)
+            if api._telefon:
+                api._telefon.durdur()     # tünel süreci geride kalmasın
             app._quit()
             win.destroy()
             return
@@ -121,22 +123,20 @@ def run(app):
     t0 = time.time()
     son_kare = [0.0]
 
-    telefon_kuruldu = []
-
     def loop():
+        hata = api._telefon_kur()             # sayfanın yüklenmesi beklenmez: telefon bilgisayarın açıldığını hemen görsün (13.23)
+        if app.s.get("phone_remote"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
+            threading.Thread(target=guvenlik_duvari, args=(True,), daemon=True).start()
+        if hata:
+            from .kayit import write_log
+            write_log(hata, "telefon")
         while app.running:
             app.ui_beat = time.time()         # tek kopya kilidi arayüzün yaşadığını buradan anlar
-            if api._loaded and not telefon_kuruldu:     # sayfa açıldı: ayar açıksa telefon sunucusunu bir kez başlat
-                telefon_kuruldu.append(1)
-                hata = api._telefon_kur()
-                if app.s.get("phone_remote"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
-                    threading.Thread(target=guvenlik_duvari, args=(True,), daemon=True).start()
-                if hata:
-                    from .kayit import write_log
-                    write_log(hata, "telefon")
             if not api._loaded and time.time() - t0 > LOAD_TIMEOUT:      # sayfa hiç açılmadı (ör. WebView2 bozuk)
                 failed.append(1)
                 closing.append(1)
+                if api._telefon:
+                    api._telefon.durdur()
                 win.destroy()
                 return
             if api._sahne_acik and gorunur[0]:               # Işıklar açık: canlı kare en çok saniyede 60 kez; ara kareleri sayfa üretir
@@ -170,4 +170,6 @@ def run(app):
     if failed:                    # baslat._run_new_ui eski arayüze döner
         raise RuntimeError(f"Yeni arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
     if not closing:               # pencere başka yoldan kapandıysa da düzgün çık
+        if api._telefon:
+            api._telefon.durdur()
         app._quit()

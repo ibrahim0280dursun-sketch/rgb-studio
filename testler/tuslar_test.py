@@ -99,7 +99,8 @@ assert K.mouse(0x20A, D(mouseData=120 << 16, flags=0)) is True and K.mouse(0x20A
 assert K.mouse(0x201, D(mouseData=0, flags=0)) is False and K.keyboard(0x100, None) is False        # sol tık; bozuk veri tuşu yutmaz
 bekle(); assert giden == [(B, True), (B, False), ("mouse:left", True), ("mouse:left", False), ("vk:AF", True), ("vk:AF", False)], giden
 
-# --- 8b) cihaza özel atama (13.6): tuş yutulur, cihaz Raw Input'tan öğrenilir; öteki cihazda tuş olduğu gibi yeniden gönderilir
+# --- 8b) cihaza özel atama (13.6): yutulan basışın Raw Input iletisi gelmez (13.23), cihaz takılı cihazlardan bilinir
+TAK = {"klavye": [("1038:161C", "K")], "fare": [("1038:183C", "F")]}; K.devices = lambda: TAK
 H = "hid:1038:183C:FFC0:0100"
 t = r.clean_keys({"profiles": [{"map": {H: {"t": "key", "k": B}}, "dev": {"1038:161C": {A: {"t": "key", "k": C}, "mouse:left": {"t": "off"}}, "çöp": {A: {"t": "off"}}, "1111:2222": {}}}],
                   "extra": [{"k": H, "name": " DPI ", "kind": "fare", "x": 7, "y": "a"}, {"k": H, "name": "iki"}, {"k": "sc:64", "dev": "1038:161C", "x": .25, "y": .5}, {"k": "x"}, {"k": "mouse:left"}]})
@@ -109,15 +110,19 @@ assert t["extra"] == [{"k": H, "name": "DPI", "kind": "fare", "dev": "1038:183C"
 K.configure({"on": True, "extra": t["extra"], "profiles": [{"map": {"sc:10": {"t": "key", "k": B}, H: {"t": "key", "k": "vk:B3"}},
                                                             "dev": {"1038:161C": {A: {"t": "key", "k": C}, "sc:10": {"t": "off"}, "wheel:up": {"t": "key", "k": B}}}}]})
 assert K.need_raw() and K.hid_keys == {H} and K.dev_keys == {A, "sc:10", "wheel:up"}
-giden.clear(); K.raw("1038:161C", A, True); assert K.event(A, True) and K.event(A, True) and K.event(A, False); bekle()      # Raw Input önce geldi
+giden.clear(); assert K.event(A, True) and K.event(A, True) and K.event(A, False); bekle()                                     # tek klavye: Raw Input'a gerek yok
 assert giden == [(C, True), (C, True), (C, False)], giden
-giden.clear(); assert K.event(A, True); K.raw("1038:183C", A, True); K.event(A, False); bekle()                                # sonra geldi, başka cihaz
-assert giden == [(A, True), (A, False)], giden
-giden.clear(); time.sleep(0.06); z = time.monotonic(); assert K.event(A, True) and K.event(A, False); bekle()                 # hiç gelmedi: tuş kaybolmaz
-assert giden == [(A, True), (A, False)] and time.monotonic() - z < 0.5, giden
-giden.clear(); K.raw("1038:183C", "sc:10", True); K.event("sc:10", True); K.event("sc:10", False); bekle()                    # öteki cihazda genel atama
-K.raw("1038:161C", "wheel:up", True); assert K.event("wheel:up", True); bekle()
-assert giden == [(B, True), (B, False), (B, True), (B, False)] and not K.held, giden
+TAK["klavye"].append(("1111:2222", "K2")); K.scan(); giden.clear()                                                            # iki klavye: yutulmaz, Raw Input'tan çalışır
+assert K.event(A, True) is False; K.raw("1111:2222", A, True); assert K.event(A, False) is False; K.raw("1111:2222", A, False); bekle(); assert giden == [], giden
+assert K.event(A, True) is False; K.raw("1038:161C", A, True); assert K.event(A, False) is False; K.raw("1038:161C", A, False); bekle()
+assert giden == [(C, True), (C, False)], giden
+assert K.event("sc:10", True) is False; K.raw("1111:2222", "sc:10", True); K.event("sc:10", False); K.raw("1111:2222", "sc:10", False); bekle()      # öteki cihazda genel atama
+assert giden[2:] == [(B, True), (B, False)] and not K.held and not K.raw_held, giden
+TAK["klavye"].pop()
+# farenin F13-F24 gönderen düğmesi (Rival 5): program arka plandayken, yani yalnızca kancadan; birden çok klavye olsa da
+K.configure({"on": True, "profiles": [{"map": {}, "dev": {"1038:183C": {"sc:66": {"t": "key", "k": "vk:B3"}}}}]}); giden.clear()
+assert K.event("sc:66", True) and K.event("sc:66", False); bekle(); assert giden == [("vk:B3", True), ("vk:B3", False)], giden
+K.configure({"on": True, "extra": t["extra"], "profiles": [{"map": {"sc:10": {"t": "key", "k": B}, H: {"t": "key", "k": "vk:B3"}}}]})
 # cihaz düğmesi (HID raporu): yutulamaz, ataması çalışır; tanılama: tuşlar yutulur, tuş ve cihazı görülür
 giden.clear(); K.hid(H); K.hid(H); K.hid("hid:1038:183C:FFC0:0200"); bekle()                                                 # bas / bırak iki rapor: bir kez çalışır
 assert giden == [("vk:B3", True), ("vk:B3", False)], giden

@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 1;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 2;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -20,6 +20,8 @@ function anahtarYaz(a) {
 let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: bunlardan eski yoklama yanıtı çizilmez
 let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
+const UZAK = location.protocol === "https:";      // ev dışından, tünel üzerinden (studio/uzak.py)
+let kopuk = 0, kapanis = null;       // kopuk: art arda yanıtsız yoklama; kapanis: {is, an}: istenen kapatma ve olacağı an
 let isik = {}, fan = null, fanGorunur = false, gucAcik = false;
 const imza = {};                     // bölüm -> son çizilen verinin JSON'u: aynıysa yeniden çizilmez
 
@@ -30,15 +32,19 @@ function serit(yazi, kopuk) {
 }
 $("bilgisayari-ac").onclick = () => KABUK.basaDon();
 
+const ULASILMIYOR = "Bilgisayara ulaşılamıyor";
 async function py(ad, ...args) {
   let yanit;
   try {
-    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(8000) });
+    // yoklama kısa sürer: kapanan bilgisayar hiç yanıt vermez, uzun beklemek kapandığını geç gösteriyordu
+    const sure = ad !== "durum" && ad !== "isiklar" || UZAK ? 8000 : kapanis ? 1500 : 3000;
+    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(sure) });
+    if (yanit.status >= 502) throw new Error();          // tünel ayakta, bilgisayar değil
   } catch (e) {
-    serit("Bilgisayara ulaşılamıyor", true);
-    throw new Error("Bilgisayara ulaşılamıyor");
+    serit(kapanis && Date.now() > kapanis.an - 1000 ? PC[kapanis.is][3] : ULASILMIYOR, true);
+    throw new Error(ULASILMIYOR);
   }
-  if (Date.now() >= hataBitis) $("serit").hidden = true;
+  if (Date.now() >= hataBitis && !kapanis) $("serit").hidden = true;
   if (yanit.status === 401) {
     anahtarYaz(null);
     kodEkrani();
@@ -57,7 +63,7 @@ async function eylem(ad, ...args) {
   try { return await py(ad, ...args); }
   catch (e) {
     hata = true;
-    if (anahtar) { hataBitis = Date.now() + 4000; serit(e.message, e.message === "Bilgisayara ulaşılamıyor"); }
+    if (anahtar) { hataBitis = Date.now() + 4000; serit(e.message, e.message === ULASILMIYOR); }
     return null;
   } finally {
     bekleyen--;
@@ -269,30 +275,58 @@ kaydirici("parlaklik", "parlaklik");
 kaydirici("hiz", "hiz");
 
 // ---- bilgisayarı uyut / kapat (bilgisayarda izin verildiyse) ----
-const PC = { uyut: ["Bilgisayar uyusun mu?", "Uyut"], yeniden: ["Bilgisayar yeniden başlasın mı?", "Yeniden başlat"], kapat: ["Bilgisayar kapansın mı?", "Kapat"] };
+// [soru, düğme, geri sayım yazısı, bağlantı kopunca, süre dolunca]
+const SURE = 30;                     // kopru.bilgisayar: shutdown /t 30
+const PC = {
+  uyut: ["Bilgisayar uyusun mu?", "Uyut", "", "Bilgisayar uyudu", "Bilgisayar uyuyor…"],
+  yeniden: [`Bilgisayar ${SURE} saniye sonra yeniden başlasın mı? Hemen başlamaz; o sürede vazgeçebilirsin.`, "Yeniden başlat", "yeniden başlayacak", "Bilgisayar yeniden başlıyor", "Windows kapanıyor…"],
+  kapat: [`Bilgisayar ${SURE} saniye sonra kapansın mı? Hemen kapanmaz; o sürede vazgeçebilirsin.`, "Kapat", "kapanacak", "Bilgisayar kapandı", "Windows kapanıyor…"],
+};
+const UZAK_UYARI = " Ev dışındasın: bilgisayarı buradan yeniden açamazsın.";
+// kapatma istendi: şeritte geri sayım; Windows da o sırada "1 dakikadan kısa süre içinde kapatılacak" der
+function kapanisCiz() {
+  if (!kapanis || kopuk) return;
+  const kalan = Math.ceil((kapanis.an - Date.now()) / 1000);
+  if (kalan < -60) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; return; }     // olmadı (açık belge kapanmayı durdurmuş olabilir)
+  serit(kalan > 0 ? `Bilgisayar ${kalan} sn sonra ${PC[kapanis.is][2]}` : PC[kapanis.is][4], false);
+  $("vazgec").hidden = kalan <= 0;
+}
+setInterval(kapanisCiz, 500);
+$("vazgec").onclick = async () => { if (await eylem("bilgisayar", "iptal")) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; } };
 for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => {
   const is = b.dataset.pc;
-  if (!(await pencere(PC[is][0], PC[is][1]))) return;
-  if ((await eylem("bilgisayar", is)) && is !== "uyut" && !(await pencere("30 saniye içinde yapılacak.", "Tamam"))) eylem("bilgisayar", "iptal");
+  if (!(await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1]))) return;
+  if (await eylem("bilgisayar", is)) { kapanis = { is, an: Date.now() + (is === "uyut" ? 0 : SURE * 1000) }; kapanisCiz(); }
 };
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
 // ---- yoklama ----
+let yoklaniyor = false;
 async function yokla() {
-  if (!anahtar || document.hidden || surukleme || bekleyen) return;
+  if (!anahtar || document.hidden || surukleme || bekleyen || yoklaniyor) return;
   const basla = performance.now();
+  yoklaniyor = true;
   try {
-    const [d, i] = await Promise.all([py("durum"), py("isiklar")]);
+    const [d, i] = await Promise.all([py("durum", true), py("isiklar")]);
+    if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
+    kopuk = 0;
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
     for (const [k, v] of Object.entries(d.tema || {})) document.documentElement.style.setProperty(k, v);
     document.body.dataset.surgu = d.surgu || "";       // temadaki kaydırıcı biçimi
     if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema || {}));      // bilgisayar kapalıyken açılan ekran da aynı temada olsun
+    if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
     gucAcik = d.guc;
     isik = i;
     ciz();
-  } catch (e) { /* şerit ya da kod ekranı py içinde açıldı */ }
+  } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
+    if (e.message !== ULASILMIYOR) return;
+    kopuk++;
+    $("vazgec").hidden = true;
+    // uygulamada açılış ekranı devralır: evdeyken / dışarıdayken doğru adresi bulur, bilgisayar açılınca bağlanır
+    if (KABUK && kopuk >= (kapanis ? 4 : 3)) KABUK.basaDon();
+  } finally { yoklaniyor = false; }
 }
 
 let tur = 0;
@@ -310,8 +344,8 @@ function baslat() {
 setInterval(() => {
   if (!anahtar) return;
   yokla();
-  if (++tur % 5 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
-}, 2000);
+  if (++tur % 10 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+}, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
 
 // ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yalnızca yenisi varsa görünür ----

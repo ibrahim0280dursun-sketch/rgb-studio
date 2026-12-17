@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 13.23
+- Telefondan kontrol artık ev dışından da çalışır: Sistem > Telefondan kontrol > "Telefon başka ağdayken de bağlanabilsin" (varsayılan kapalı). Hesap ve modem ayarı gerekmez; Android uygulamasını güncelleyip evde bir kez açman yeter. Kapalı bilgisayar ev dışından açılamaz
+- Medya tuşu ve öteki cihaza özel tuş atamaları (ör. farenin yan düğmeleri) RGB Studio'nun penceresi kapalıyken ya da arkadayken de çalışır. Aynı tuşu gönderebilen birden çok klavye / fare takılıysa atama yine çalışır ama tuşun kendisi de öndeki programa gider
+- Kilit tuşları: Caps / Num / Scroll Lock açılırken geçiş rengi artık fiziksel klavyede de görünür; klavyenin kendi kilit göstergesi rengi eziyordu
+- Telefon uygulaması bilgisayarın açıldığını ve kapandığını çok daha çabuk fark eder; bilgisayar açılınca dokunmadan bağlanır
+- Telefondan kapatırken "30 saniye sonra kapansın mı?" diye sorulur, şeritte geri sayım ve "Vazgeç" görünür
+
 ## 13.22
 - Kilit tuşları: Caps / Num / Scroll Lock açılırken kalıcı renk hemen gelmez; önce yanıp sönme rengi (ya da tuş ışığı) klavyenin "Işık süresi" kadar görünür, sönünce kalıcı renk yanar
 
