@@ -4,7 +4,7 @@ Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
 Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
-tema, telefon, tepkiler, tuslar, yazitipi, yerlesim
+tema, telefon, tepkiler, tuslar, uzak, yazitipi, yerlesim
 """
 
 import json
@@ -31,7 +31,7 @@ from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB
                        react_life, REACT_MAX, REACT_MIN)
 from .ham_girdi import input_devices
 from . import dpi as _dpi
-from . import telefon as tel_mod
+from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
@@ -162,14 +162,15 @@ class Kopru:
         self._kaydet()
         return {**self.duvar_yolu(), "gorunum": self._gorunum()}
 
-    def durum(self):
+    def durum(self, telefondan=False):
         a = self._app
-        self._loaded = True
+        if not telefondan:            # pencerenin yüklendiğini yalnızca kendi sayfası gösterir (pencere.LOAD_TIMEOUT)
+            self._loaded = True
         return {"surum": APP_VERSION, **self._gorunum(),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
-                "kapatma": bool(a.s.get("phone_power")),
+                "kapatma": bool(a.s.get("phone_power")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -690,7 +691,21 @@ class Kopru:
             self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
                                     port=tel_mod.PORT)
         self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
+        if self._telefon.acik and a.s.get("phone_tunnel"):
+            self._telefon.uzak_ac(a.s["phone_note"])
         return self._telefon_hata or None
+
+    def telefon_uzak(self, acik):
+        """Ev dışından erişimi açar / kapatır."""
+        s = self._app.s
+        s["phone_tunnel"] = bool(acik)
+        if acik:
+            s["phone_note"] = s.get("phone_note") or uzak.yeni_not()
+            self._telefon_kur()
+        elif self._telefon:
+            self._telefon.uzak_kapat()
+        self._kaydet()
+        return self.telefon()
 
     def telefon(self):
         t = self._telefon
@@ -701,7 +716,8 @@ class Kopru:
         adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
                 "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
-                "kapatma": bool(self._app.s.get("phone_power"))}
+                "kapatma": bool(self._app.s.get("phone_power")), "uzak": bool(self._app.s.get("phone_tunnel")),
+                "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
 
     def bilgisayar(self, eylem):
         """Telefondan: uyut / kapat / yeniden (30 sn sonra) / iptal. Yalnızca Sistem kartında izin verildiyse."""

@@ -47,10 +47,10 @@ sayfalar.sistem = (() => {
 
   // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----
   function telefonKarti() {
-    const k = kart("Telefondan kontrol", aciklama("Aynı Wi-Fi'daki telefondan ışıkları ve fanları yönet. Kapalıyken program ağa açılmaz."));
+    const k = kart("Telefondan kontrol", aciklama("Telefondan ışıkları ve fanları yönet: evde aynı Wi-Fi'dan, istersen ev dışından da. Kapalıyken program ağa açılmaz."));
     const govde = el("div", "telefon-kart");
     k.append(govde);
-    let kod = null, kodQr = null, bitis = 0, yoklama = null;
+    let kod = null, kodQr = null, bitis = 0, yoklama = null, uzakBekle = null;
     function qrCiz(satirlar) {       // Python: telefon.qr; 4 modül beyaz kenar, modül başına 5 px
       const n = satirlar.length + 8, c = el("canvas");
       c.width = c.height = n;
@@ -81,6 +81,10 @@ sayfalar.sistem = (() => {
         parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres),
           el("div", "baslik-alt", "Bağlantı adresi"), secim,
           aciklama("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."),
+          el("div", "baslik-alt", "Ev dışından bağlantı"),
+          onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
+          ...(v.uzak ? [el("p", "metin", "Durum: " + v.uzak_durum)] : []),
+          aciklama("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir. Kapalı bilgisayar ev dışından açılamaz."),
           el("div", "baslik-alt", "Açma ve kapatma"),
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
           aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."));
@@ -113,6 +117,8 @@ sayfalar.sistem = (() => {
         }
       }
       govde.replaceChildren(...parca);
+      clearTimeout(uzakBekle);
+      if (v.acik && v.uzak && !v.uzak_hazir) uzakBekle = setTimeout(async () => { if (k.isConnected) ciz(await py("telefon")); }, 2000);
     }
 
     async function yokla() {

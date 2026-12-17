@@ -4,7 +4,10 @@ Statik telefon sayfasını (arayuz/telefon) sunar ve beyaz listedeki `POST /api/
 bir nesneye iletir. Telefon, 6 haneli kodla bir kez eşleşir; ayarlarda yalnızca anahtarın SHA-256 özeti durur.
 Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log)
+Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. O kapıda eşleşme
+yoktur ve bilgisayarın adı da anahtar ister.
+
+Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log), uzak (Tunel)
 """
 
 import hashlib
@@ -23,8 +26,9 @@ from urllib.parse import unquote, urlsplit
 
 from .ayarlar import APP_DIR
 from .kayit import write_log
+from .uzak import Tunel
 
-# shortcut: şifresiz HTTP, ağ dışı erişim istenirse TLS
+# shortcut: ev ağında şifresiz HTTP (dışarısı tünelin HTTPS'i); ağdaki başka cihazlara güvenilmezse TLS
 PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar"})
@@ -177,6 +181,8 @@ class _Istek(BaseHTTPRequestHandler):
         self.send_response(kod)
         self.send_header("Content-Type", tur)
         self.send_header("Content-Length", str(len(ham)))
+        if self.server.uzak:
+            self.send_header("Cache-Control", "no-store")      # Cloudflare sayfayı saklamasın
         self.end_headers()
         self.wfile.write(ham)
 
@@ -186,6 +192,12 @@ class _Istek(BaseHTTPRequestHandler):
         self._yanit(403, {"hata": "Bu ağdan erişilemez"})
         return False
 
+    def _anahtarli(self):
+        if self.server.telefon._anahtar_gecerli(self.headers.get("X-Anahtar", "")):
+            return True
+        self._yanit(401, {"hata": "Anahtar gerekli"})
+        return False
+
     def do_GET(self):
         if not self._ag_tamam():
             return
@@ -193,6 +205,8 @@ class _Istek(BaseHTTPRequestHandler):
         ad = yol.lstrip("/") or "index.html"
         dosya = ""
         if yol == "/adres":                          # telefon uygulaması: bilgisayarı tanır, kapalıyken MAC ile uyandırır
+            if self.server.uzak and not self._anahtarli():
+                return
             return self._yanit(200, {"ad": socket.gethostname(), "mac": mac_adresi()})
         if yol == "/stil.css":
             dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
@@ -224,13 +238,15 @@ class _Istek(BaseHTTPRequestHandler):
             return
         tel = self.server.telefon
         yol = urlsplit(self.path).path
+        if yol == "/esles" and self.server.uzak:
+            return self._yanit(403, {"hata": "Eşleşme yalnızca ev ağında yapılır"})
         if yol == "/esles":
             return tel._esles(self)
         if not yol.startswith("/api/"):
             return self._yanit(404, {"hata": "Bulunamadı"})
         ad = yol[5:]
-        if not tel._anahtar_gecerli(self.headers.get("X-Anahtar", "")):
-            return self._yanit(401, {"hata": "Anahtar gerekli"})
+        if not self._anahtarli():
+            return
         if ad not in IZINLI:
             return self._yanit(403, {"hata": "İzin yok"})
         try:
@@ -255,6 +271,7 @@ class _Istek(BaseHTTPRequestHandler):
 
 class _Sunucu(ThreadingHTTPServer):
     allow_reuse_address = False   # Windows'ta SO_REUSEADDR ikinci bağlanmaya izin verir; port doluysa hata istiyoruz
+    uzak = False                  # internete açılan kapı mı (Telefon.uzak_ac)
 
 
 class Telefon:
@@ -266,6 +283,7 @@ class Telefon:
         self._kilit = threading.Lock()
         self._kod, self._kod_bitis, self._kod_deneme = None, 0, 0
         self._udp = None
+        self._uzak = self.tunel = None
 
     def baslat(self):
         """Sunucuyu açar; hata metni ya da None döner."""
@@ -287,6 +305,24 @@ class Telefon:
         self.acik = True
         return None
 
+    def uzak_ac(self, notu):
+        """Ev dışından erişim: 127.0.0.1'de ayrı kapı + onu internete bağlayan tünel."""
+        if self.tunel:
+            return
+        self._uzak = _Sunucu(("127.0.0.1", 0), _Istek)
+        self._uzak.telefon, self._uzak.uzak = self, True
+        threading.Thread(target=self._uzak.serve_forever, daemon=True).start()
+        self.tunel = Tunel(self._uzak.server_address[1], notu)
+
+    def uzak_kapat(self):
+        tunel, self.tunel = self.tunel, None
+        sunucu, self._uzak = self._uzak, None
+        if tunel:
+            tunel.kapat()
+        if sunucu:
+            sunucu.shutdown()
+            sunucu.server_close()
+
     def _bul(self, udp):
         """Telefon "rgbstudio?" diye seslenirse bilgisayarın adını yanıtlar (adres yazmadan bulma)."""
         while True:
@@ -301,6 +337,7 @@ class Telefon:
                     pass
 
     def durdur(self):
+        self.uzak_kapat()
         sunucu, self._sunucu, self.acik = self._sunucu, None, False
         udp, self._udp = self._udp, None
         with self._kilit:

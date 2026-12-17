@@ -179,7 +179,19 @@ k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat
 k.ayar("phone_power", False); _kp.subprocess.run = _r
 js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js
-d = k.telefon_ac(False)
+# ev dışından (13.23): not bir kez üretilir, telefon onu durum()'dan öğrenir; kumanda kapanınca tünel de kapanır
+from studio import telefon as _tl
+class _T:
+    adres, durum = "", "Bağlanıyor…"
+    def __init__(self, port, notu): self.notu = notu
+    def kapat(self): cagri.append("tunel")
+_tl.Tunel, _T0 = _T, _tl.Tunel
+assert k.telefon()["uzak"] is False and k.durum()["uzak"] is None
+d = k.telefon_uzak(True); json.dumps(d); _n = app.s["phone_note"]
+assert d["uzak"] and d["uzak_durum"] == "Bağlanıyor…" and not d["uzak_hazir"] and k._telefon.tunel.notu == _n == k.durum()["uzak"]
+k.telefon_uzak(False); assert cagri[-1] == "tunel" and k._telefon.tunel is None and k.durum()["uzak"] is None
+k.telefon_uzak(True); assert app.s["phone_note"] == _n
+d = k.telefon_ac(False); assert cagri[-2] == "tunel"; _tl.Tunel = _T0; app.s["phone_tunnel"] = False
 assert d["acik"] is False and cagri[-1] is False and k._telefon.acik is False and app.s["phone_remote"] is False
 r.guvenlik_duvari = lambda ac: False                                # kural eklenemedi: sunucu açık, hata yazılı
 d = k.telefon_ac(True)

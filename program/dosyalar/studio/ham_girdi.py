@@ -109,6 +109,38 @@ def _product_name(path):
         k32.CloseHandle(h)
 
 
+def set_indicators(did, flags):
+    """Klavyenin kilit göstergelerini yazar (1 Scroll, 2 Num, 4 Caps); kilitlerin kendisi değişmez. Başarılıysa True.
+    Sorgulama (IOCTL_KEYBOARD_QUERY_INDICATORS) USB klavyede hep 0 döner, ona güvenilmez."""
+    if not sys.platform.startswith("win"):
+        return False
+    import ctypes
+    from ctypes import wintypes as W
+
+    class RAWINPUTDEVICELIST(ctypes.Structure):
+        _fields_ = [("hDevice", W.HANDLE), ("dwType", W.DWORD)]
+    u32, k32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    u32.GetRawInputDeviceList.argtypes = [W.LPVOID, ctypes.POINTER(W.UINT), W.UINT]
+    u32.GetRawInputDeviceInfoW.argtypes = [W.HANDLE, W.UINT, W.LPVOID, ctypes.POINTER(W.UINT)]
+    k32.CreateFileW.restype = W.HANDLE
+    k32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, W.LPVOID, W.DWORD, W.DWORD, W.HANDLE]
+    k32.DeviceIoControl.argtypes = [W.HANDLE, W.DWORD, W.LPVOID, W.DWORD, W.LPVOID, W.DWORD, ctypes.POINTER(W.DWORD), W.LPVOID]
+    k32.CloseHandle.argtypes = [W.HANDLE]
+    n, size, done = W.UINT(0), ctypes.sizeof(RAWINPUTDEVICELIST), W.DWORD()
+    u32.GetRawInputDeviceList(None, ctypes.byref(n), size)
+    lst = (RAWINPUTDEVICELIST * max(1, n.value))()
+    cnt, ok = u32.GetRawInputDeviceList(lst, ctypes.byref(n), size), False
+    for d in lst[:0 if cnt == 0xFFFFFFFF else cnt]:
+        path = _device_path(u32, d.hDevice) if d.dwType == 1 else ""
+        if not path or path_id(path) != did:
+            continue
+        hnd = k32.CreateFileW(path, 0, 3, None, 3, 0, None)
+        if hnd and hnd != W.HANDLE(-1).value:
+            ok |= bool(k32.DeviceIoControl(hnd, 0xB0008, (W.USHORT * 2)(0, flags), 4, None, 0, ctypes.byref(done), None))
+            k32.CloseHandle(hnd)
+    return ok
+
+
 def input_devices():
     """Takılı klavyeler ve fareler: {"klavye": [(kimlik, ad)], "fare": [...]}. Bir cihazın birden çok HID
     koleksiyonu tek cihaz sayılır; cihaz yalnızca gerçekte olduğu türün listesine girer (`boot_kinds`)."""

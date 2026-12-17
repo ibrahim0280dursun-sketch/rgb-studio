@@ -12,15 +12,15 @@ Ayar ("keys"): {"on", "profiles": [{"name", "apps": ["oyun.exe"], "map": {kimlik
 {kimlik: eylem}}}], "macros": [{"name", "mode": once|hold|toggle, "steps": [{"k": kimlik, "d": basıldı mı,
 "w": önceki adımdan sonra beklenen ms}]}], "extra": [{"k": kimlik, "name", "kind": "klavye"|"fare"}]}
 "dev": yalnızca o cihazda (ham_girdi.path_id) geçerli atamalar; "map"in önüne geçer. Kanca basışın hangi cihazdan
-geldiğini bilmez: böyle bir tuş yutulur, cihaz Raw Input'tan (`raw`) öğrenilir, atama o cihazda yoksa tuş olduğu gibi
-yeniden gönderilir ({"t": "wait"} eylemi, `_do`). "extra": tuş tanılamayla eklenen, çizimde olmayan tuşlar ("dev": hangi cihazın tuşu, "x" / "y": çizimdeki yeri 0–1).
+geldiğini bilmez, yutulan basış da Raw Input'a hiç gelmez: cihaz `owner` ile bulunur, bulunamazsa tuş yutulmaz ve atama
+Raw Input'tan (`raw`) çalışır. "extra": tuş tanılamayla eklenen, çizimde olmayan tuşlar ("dev": hangi cihazın tuşu, "x" / "y": çizimdeki yeri 0–1).
 Kancaya hiç gelmeyen düğme (bazı farelerin yan düğmeleri) Raw Input'tan çalıştırılır ({"t": "raw"}; yutulamaz).
 `trace`: son olaylar (basış, kaynak, gönderilen tuş); Tuşlar sayfasındaki "Olay kaydı" dosyaya yazar.
 Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": yol} | {"t": "off"} | {"t": "dpi"}
 (farenin sıradaki DPI kademesi: `KEYS.dpi`, uygulama bağlar).
 İlk profil varsayılandır; öndeki pencerenin exe adı başka bir profilin "apps" listesindeyse o profil geçerli olur.
 
-Bağlı olduğu modüller: medya (medya tuşu gönderilirken)
+Bağlı olduğu modüller: ham_girdi (takılı cihazlar), medya (medya tuşu gönderilirken)
 """
 import os
 import queue
@@ -30,6 +30,8 @@ import threading
 import time
 from collections import deque
 
+from .ham_girdi import input_devices
+
 KEY_MEDIA = (("vk:B3", "⏯  Oynat / duraklat"), ("vk:B0", "⏭  Sonraki parça"), ("vk:B1", "⏮  Önceki parça"),
          ("vk:B2", "⏹  Durdur"), ("vk:AD", "🔇  Sesi kapat / aç"), ("vk:AE", "🔉  Sesi kıs"), ("vk:AF", "🔊  Sesi aç"))
 MACRO_MODES = (("once", "Bir kez çalışsın"), ("hold", "Basılı tuttukça tekrarlasın"), ("toggle", "Basınca başlasın, yine basınca dursun"))
@@ -38,7 +40,8 @@ _CODE = re.compile(r"^(sc:(E0)?[0-9A-F]{2}|vk:[0-9A-F]{2}|mouse:(left|right|midd
 _SOURCE = re.compile(_CODE.pattern[:-2] + r"|hid:[0-9A-F]{4}:[0-9A-F]{4}:[0-9A-F]{4}:[0-9a-f]{2,16})$")     # atanabilen
 _DEVICE = re.compile(r"^[0-9A-F]{4}:[0-9A-F]{4}$")
 HID_GAP = 0.3                 # cihaz düğmesi (HID) bu süre içinde yeniden tetiklenmez: bas / bırak iki ayrı rapor gönderebilir
-DEVICE_WAIT = 0.04            # basışın cihazı Raw Input'tan en çok bu kadar beklenir (sn); gelmezse genel atama
+DEVICE_WAIT = 0.04            # Raw Input'tan gelen basış, kancanın görüp görmediği belli olsun diye bu kadar bekletilir (sn)
+_EXTRA_KEYS = frozenset({*(f"sc:{n:02X}" for n in range(0x64, 0x6F)), "sc:76"})      # F13–F24: klavyelerde yok, farelerin ek düğmeleri
 _MOUSE_MSG = {0x204: ("mouse:right", True), 0x205: ("mouse:right", False),
               0x207: ("mouse:middle", True), 0x208: ("mouse:middle", False)}
 _MOUSE_SEND = {"mouse:left": (2, 4, 0), "mouse:right": (8, 0x10, 0), "mouse:middle": (0x20, 0x40, 0),
@@ -272,8 +275,8 @@ class KeyMap:
         self.active_dev = {}         # geçerli profilin cihaza özel atamaları: cihaz -> {kimlik: eylem}
         self.dev_keys = frozenset()  # cihaza özel ataması olan kimlikler (bunların cihazı beklenir)
         self.hid_keys = frozenset()  # tanılamayla eklenmiş cihaz düğmeleri (tepkiler._hid_button raporları bunlara eşler)
-        self.recent = deque(maxlen=32)   # Raw Input'tan gelen son basışlar: (kimlik, cihaz, zaman)
-        self.raw_seen = threading.Event()
+        self.devices = input_devices     # takılı klavyeler / fareler (testler değiştirir)
+        self.sole = {}               # türünün takılı tek cihazı: {"klavye": kimlik, "fare": kimlik}
         self.hook_at = {}            # kimlik -> kancada son görüldüğü an (Raw Input'tan çalıştırma çift olmasın)
         self.raw_held = {}           # yalnızca Raw Input'tan görülen basışlar: kimlik -> eylem
         self.hid_at = {}             # cihaz düğmesi -> son tetiklendiği an
@@ -301,6 +304,7 @@ class KeyMap:
         for stop in list(self.playing.values()):          # ayar değişti: çalışan makrolar durur
             stop.set()
         self.pick_profile()
+        self.scan()
         if self.needed():
             self.start()
         return cfg
@@ -337,8 +341,6 @@ class KeyMap:
     def raw(self, dev, kid, down):
         now = time.monotonic()
         if down:
-            self.recent.append((kid, dev, now))
-            self.raw_seen.set()
             if self.detect and not kid.startswith("wheel"):
                 self.seen = (kid, dev)
         # kancaya hiç gelmeyen basış buradan çalıştırılır (iş parçacığı kancanın görmediğinden emin olunca)
@@ -370,16 +372,18 @@ class KeyMap:
             self.q.put((act, True, False))
             self.q.put((act, False, False))
 
-    def _device(self, kid, at):
-        """`at` anında basılan tuşun cihazı; Raw Input iletisi kancadan önce de sonra da gelebilir. Gelmezse None."""
-        while True:
-            self.raw_seen.clear()
-            for k, dev, t in reversed(self.recent):
-                if k == kid and t > at - DEVICE_WAIT:
-                    return dev
-            left = at + DEVICE_WAIT - time.monotonic()
-            if left <= 0 or not self.raw_seen.wait(left):
-                return None
+    def scan(self):
+        self.sole = {tur: l[0][0] for tur, l in self.devices().items() if len(l) == 1} if any(p["dev"] for p in self.profiles) else {}
+
+    def owner(self, kid):
+        """Kancada görülen basışın cihazı; belli değilse None. Raw Input'a sorulamaz: kanca bir basışı yutunca Windows
+        onun Raw Input iletisini hiç göndermez (13.23'te ölçüldü; atama yalnızca kancanın çağrılmadığı, programın
+        penceresi öndeyken çalışıyordu)."""
+        if kid in _EXTRA_KEYS:
+            devs = [d for d, m in self.active_dev.items() if kid in m]
+            return devs[0] if len(devs) == 1 else None
+        dev = self.sole.get("fare" if kid.startswith(("mouse:", "wheel:")) else "klavye")
+        return dev if kid in self.active_dev.get(dev, ()) else None
 
     # ---- kanca (hızlı olmalı; hata olursa tuş olduğu gibi geçer) ----
     def keyboard(self, msg, data):
@@ -434,8 +438,14 @@ class KeyMap:
             self.q.put((self.held[kid], True, True))      # otomatik tekrar
             return True
         act = self.active.get(kid) if self.on else None
-        if self.on and kid in self.dev_keys:              # cihaza göre değişir: yut, cihazı iş parçacığı öğrenir
-            act = {"t": "wait", "k": kid, "at": time.monotonic()}
+        if self.on and kid in self.dev_keys:
+            dev = self.owner(kid)
+            if dev is None:
+                # shortcut: aynı tuş birden çok cihazda varsa tuş yutulmaz (cihazı ancak öyle öğrenilir), atama Raw
+                # Input'tan çalışır ve tuşun kendisi de öndeki programa gider; gerekirse sürücü düzeyinde süzgeç
+                self.hook_at.pop(kid, None)
+                return False
+            act = self.lookup(kid, dev)
         if not act:
             return False
         self.note(f"kanca {kid}: yutuldu")
@@ -449,7 +459,7 @@ class KeyMap:
 
     # ---- iş parçacığı ----
     def _run(self):
-        last = 0.0
+        last = scanned = 0.0
         while True:
             try:
                 item = self.q.get(timeout=0.5)
@@ -461,18 +471,16 @@ class KeyMap:
                 except Exception:
                     pass
                 self.q.task_done()
-            if len(self.profiles) > 1 and time.monotonic() - last > 0.5:
-                last = time.monotonic()
+            now = time.monotonic()
+            if len(self.profiles) > 1 and now - last > 0.5:
+                last = now
                 self.pick_profile()
+            if now - scanned > 5:       # sonradan takılan / çıkarılan klavye ve fare
+                scanned = now
+                self.scan()
 
     def _do(self, act, down, repeat):
         t = act.get("t")
-        if t == "wait":                                   # ilk basışta cihaz öğrenilir; o cihazda atama yoksa tuşun kendisi
-            if "act" not in act:
-                dev = self._device(act["k"], act["at"])
-                act["act"] = self.lookup(act["k"], dev) or {"t": "key", "k": act["k"]}
-                self.note(f"  cihaz {dev or 'öğrenilemedi'}")
-            return self._do(act["act"], down, repeat)
         if t == "raw":                                    # kanca görmediyse (DEVICE_WAIT içinde) atama buradan çalışır
             k = act["k"]
             if not down:

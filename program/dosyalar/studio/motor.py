@@ -25,7 +25,8 @@ except ImportError:
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME
+from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
+from .ham_girdi import path_id
 from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
 from .tema import ACC, ACC_H, hex_to_rgb, PINK
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
@@ -535,6 +536,14 @@ class Motor:
                 # arayüz iş parçacığının okuduğu değer (Tk mesaj işlediği için güncel) varsa o, yoksa burada oku
                 locks = ui_lock[1] if ui_lock and time.time() - ui_lock[0] < 1.0 else read_lock_keys()
                 locks = INPUT.locks(locks)     # kancada görülen basışlar (arka plandayken de doğru)
+            own_leds = {}                      # klavyenin kendi göstergesi bizim rengimizi ezmesin
+            if client is not None and bright > 0 and any(lock_cfg.values()):
+                for tg in targets:
+                    did = path_id(str(getattr(getattr(tg["dev"], "metadata", None), "location", "") or ""))
+                    names = frozenset(n for n in tg.get("lock_leds") or () if lock_cfg.get(n))
+                    if names and did != "0000:0000":
+                        own_leds[did] = own_leds.get(did, frozenset()) | names
+            LOCK_LIGHTS.update(own_leds, kb_life + 0.3)
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
             def alphas(it):
                 tau = intensity_tau(it * 100)
@@ -699,6 +708,7 @@ class Motor:
         if winmm is not None:
             winmm.timeEndPeriod(1)
         AUDIO.stop()
+        LOCK_LIGHTS.restore()
         stop_lanes()
         if client is not None:
             try:

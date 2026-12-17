@@ -256,6 +256,14 @@ assert "#01fa03" not in _erken, _erken
 assert wait_for(lambda: dot_hex(kbz, 7)=="#01fa03"), dot_hex(kbz, 7)
 I.lock_track.clear(); I.lock_flash.clear()
 with app.lock: app.lock_keys={"caps": False, "num": False, "scroll": False}; app.react_time=_rt
+# klavyenin kendi kilit göstergesi rengimizi ezmesin: bizim boyadığımız kilidin biti yazılmaz, bırakınca geri verilir
+L=r.LockLights(); _w=[]; L.write=lambda d, f: _w.append((d, f))
+I.lock_track.update({"caps": (True, 1.0), "num": (True, 1.0), "scroll": (False, 1.0)})
+L.update({"1038:161C": frozenset({"caps"})}, 0); assert wait_for(lambda: _w==[("1038:161C", 2)]), _w
+L.update({"1038:161C": frozenset({"caps"})}, 0); time.sleep(0.1); assert len(_w)==1, _w          # değişmedi: yeniden yazılmaz
+I.lock_track["num"]=(False, 2.0); L.update({"1038:161C": frozenset({"caps"})}, 0); assert wait_for(lambda: _w[1:]==[("1038:161C", 0)]), _w
+L.update({}, 0); assert wait_for(lambda: _w[2:]==[("1038:161C", 4)]), _w
+L.restore(); assert len(_w)==3; I.lock_track.clear()
 ok.append("12.6: kilit tuşu kancadan izleniyor, açma / kapama yanıp sönmesi")
 import importlib, tempfile as _tf
 _kd=_tf.mkdtemp(); os.makedirs(os.path.join(_kd,"program", "dosyalar")); os.makedirs(os.path.join(_kd,"testler")); open(os.path.join(_kd,"README.md"),"w").close()

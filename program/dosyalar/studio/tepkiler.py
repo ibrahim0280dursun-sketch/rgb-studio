@@ -9,9 +9,10 @@ import colorsys
 import time
 import math
 import sys
+import threading
 
 from .temel import mix
-from .ham_girdi import RAW, hid_label
+from .ham_girdi import RAW, hid_label, set_indicators
 from .tuslar import canon_key, key_labels, KEYS, layout_iso
 
 
@@ -479,6 +480,60 @@ def read_lock_keys():
         return {"caps": bool(gks(0x14) & 1), "num": bool(gks(0x90) & 1), "scroll": bool(gks(0x91) & 1)}
     except Exception:
         return {}
+
+
+class LockLights:
+    """Kilit açıkken klavye kendi göstergesini yakar (Apex 5: tuş beyaz olur) ve bizim gönderdiğimiz rengi ezer: uygulamada
+    görünen geçiş rengi klavyede hiç görünmüyordu (13.23). Rengini bizim verdiğimiz kilitlerin göstergesi bu yüzden söndürülür."""
+    BITS = {"scroll": 1, "num": 2, "caps": 4}
+    GAP = 0.03                   # geçiş ışığı boyunca bu aralıkla yazılır: Windows göstergeyi basıştan sonra yeniden yakar
+
+    def __init__(self):
+        self.own = {}                # cihaz kimliği -> göstergesini söndürdüğümüz kilitler
+        self.gone = set()            # artık bizim boyamadığımız cihazlar: göstergesi geri verilir
+        self.last = None
+        self.ev = threading.Event()
+        self.thread = None
+        self.write = set_indicators  # testler değiştirir
+
+    def update(self, own, life):
+        """Motor her karede çağırır; kilide basılınca ya da own değişince göstergeler arka planda life sn boyunca yazılır."""
+        key = (own, tuple(sorted((n, t) for n, (_, t) in list(INPUT.lock_track.items()))))
+        if key == self.last or not (own or self.own):
+            return
+        self.last, self.gone = key, set(self.own) - set(own)
+        self.own, self.life = own, life
+        if self.thread is None:
+            self.thread = threading.Thread(target=self._run, name="kilit-isigi", daemon=True)
+            self.thread.start()
+        self.ev.set()
+
+    def _run(self):
+        while True:
+            self.ev.wait()
+            self.ev.clear()
+            end = time.monotonic() + self.life
+            while True:
+                self.apply()
+                if time.monotonic() > end or self.ev.wait(self.GAP):       # süre doldu ya da yeni basış: baştan
+                    break
+
+    def apply(self):
+        on = INPUT.locks(read_lock_keys())
+        for did in (*self.own, *self.gone):
+            try:
+                self.write(did, sum(b for n, b in self.BITS.items() if on.get(n) and n not in self.own.get(did, ())))
+            except Exception:
+                pass
+
+    def restore(self):
+        """Program kapanıyor: göstergeler klavyeye geri verilir."""
+        if self.own:
+            self.own, self.gone = {}, set(self.own)
+            self.apply()
+
+
+LOCK_LIGHTS = LockLights()
 
 
 def rotate_hue(c, deg):

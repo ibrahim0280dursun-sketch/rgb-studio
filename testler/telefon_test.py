@@ -26,7 +26,7 @@ except ValueError:
 
 class K:
     guc = lambda s, a: bool(a)
-    durum = lambda s: {"guc": True}
+    durum = lambda s, tel=False: {"guc": True}
     mod_uygula = lambda s, k: 1 / 0
     sistem = lambda s: "gizli"
     _cik = lambda s: "gizli"
@@ -175,6 +175,27 @@ _tm.subprocess.run = _run
 # sunulan uygulamanın sürümü: sayfa ile APK aynı numarayı taşır
 _man = open(_os.path.join(_KOK, "android", "AndroidManifest.xml"), encoding="utf-8").read()
 assert re.search(r'versionCode="(\d+)"', _man)[1] == re.search(r"KABUK_SURUM = (\d+)", _oku("telefon.js"))[1]
+
+# --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; tünel o kapıya bağlanır
+import studio.uzak as _uz, hmac as _hm
+class _SahteTunel:
+    adres = durum = ""
+    def __init__(self, port, notu): self.port, self.notu, self.acik = port, notu, True
+    def kapat(self): self.acik = False
+_gercek, _tm.Tunel = _tm.Tunel, _SahteTunel
+t.uzak_ac({"konu": "k", "anahtar": "a"}); t.uzak_ac({}); _tun, _ev = t.tunel, URL
+URL = f"http://127.0.0.1:{_tun.port}"
+assert _tun.port != t.port and _tun.notu["konu"] == "k"
+assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem="GET")[1]["ad"] == _tm.socket.gethostname()
+_kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
+assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
+URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
+_tm.Tunel = _gercek
+# telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı
+_n = _uz.imzala("https://a-b.trycloudflare.com", 1700000000.9, "gizli").split("|")
+assert _n[:2] == ["https://a-b.trycloudflare.com", "1700000000"] and _n[2] == _hm.new(b"gizli", "|".join(_n[:2]).encode(), hashlib.sha256).hexdigest()
+assert _uz._ADRES.search("|  https://x-y-1.trycloudflare.com  |")[0] == "https://x-y-1.trycloudflare.com" and not _uz._ADRES.search("https://api.trycloudflare.com/tunnel")
+_y = _uz.yeni_not(); assert _y != _uz.yeni_not() and len(_y["konu"]) > 32 and len(_y["anahtar"]) == 64
 
 # --- unut
 t.unut("Telefon")
