@@ -154,6 +154,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._start_tray()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
+        FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
         OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),

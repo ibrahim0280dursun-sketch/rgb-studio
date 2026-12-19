@@ -100,6 +100,8 @@ def run(app):
 
     def olay(kind, data):
         """Uygulamada da iş gerektiren olaylar; sayfaya gidecek JS'i döndürür (yoksa None)."""
+        if kind == "status":              # sayfa henüz yüklenmediyse olay kaybolur: açılınca durum() bunu okur
+            app._status_now = data
         if kind == "devices":
             app._on_devices(data)
             return _js("cihazlar")
