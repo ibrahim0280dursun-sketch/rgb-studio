@@ -60,7 +60,8 @@ def packet(dev, levels, sel):
     return bytes(body).ljust(m["rapor"], b"\0")
 
 
-def _path(tag):
+def hid_path(tag):
+    """Yolunda tag geçen ilk HID aygıtının yolu (Raw Input cihaz listesinden); takılı değilse None."""
     u32 = ctypes.WinDLL("user32")      # ayrı kopya: ham_girdi'nin argtypes ayarlarıyla karışmasın
 
     class Dev(ctypes.Structure):
@@ -109,7 +110,7 @@ def _send(dev, packets, save):
     m = MICE[dev]
     if not sys.platform.startswith("win"):
         raise OSError("DPI yalnızca Windows'ta ayarlanır.")
-    path = _path(m["yol"])
+    path = hid_path(m["yol"])
     if not path:
         raise OSError(f"{m['ad']} takılı değil.")
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)

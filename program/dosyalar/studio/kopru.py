@@ -1,10 +1,10 @@
-"""Yeni (HTML) arayüzün Python tarafı: sayfadaki JavaScript'in çağırdığı yöntemler (pywebview js_api). Tk'siz.
+"""Arayüzün Python tarafı: sayfadaki (arayuz/) JavaScript'in çağırdığı yöntemler (pywebview js_api).
 Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizgiyle başlamayan her yöntem sayfaya açıktır.
-Mantık App'tedir (TksizApp: sayfa sınıflarının yöntemleri, çizim yapanlar boş); burada yalnızca durum sözlüğe
+Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
 Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
-tema, telefon, tepkiler, tuslar, uzak, yazitipi, yerlesim
+tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
 import json
@@ -15,7 +15,7 @@ import time
 import webbrowser
 
 from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
-from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
+from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
@@ -26,7 +26,7 @@ from .ses import AUDIO, com_init, FOCUS, THR_STEPS
 from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
 from .sistem import (autostart_enabled, bilgisayari_uyut, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
-from .tema import BUILTIN_THEMES, FONT_RE, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
+from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
 from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_label, MOUSE_REACTIONS,
                        react_life, REACT_MAX, REACT_MIN)
 from .ham_girdi import input_devices
@@ -34,15 +34,13 @@ from . import dpi as _dpi
 from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
+from .uygulama import PAGES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
             "accent2": "--vurgu2", "heading": "--baslik", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
-PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
-         ("tema", "Tema"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
-READY = tuple(i for i, _ in PAGES)        # hepsi taşındı
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
@@ -167,8 +165,8 @@ class Kopru:
         if not telefondan:            # pencerenin yüklendiğini yalnızca kendi sayfası gösterir (pencere.LOAD_TIMEOUT)
             self._loaded = True
         return {"surum": APP_VERSION, **self._gorunum(),
-                "sayfalar": [{"id": i, "ad": ad, "hazir": i in READY} for i, ad in PAGES],
-                "guc": bool(a.power), "sayfa": READY[0], "durum": list(a._status_now),
+                "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in PAGES],
+                "guc": bool(a.power), "sayfa": PAGES[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "kapatma": bool(a.s.get("phone_power")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
@@ -184,7 +182,7 @@ class Kopru:
         self._app.uiq.put(("tray", "quit"))
 
     def _kaydet(self):
-        self._app._schedule_save()
+        self._app._autosave()
 
     def ayar(self, ad, deger):
         """Aç / kapa türündeki basit ayarlar."""
@@ -425,7 +423,7 @@ class Kopru:
         if not path:
             return False
         a.s["openrgb_path"] = path
-        save_settings(a.s)
+        self._kaydet()
         if not server_up(a.s["host"], a.s["port"]):
             if openrgb_processes():
                 a._restart_openrgb()
@@ -654,7 +652,6 @@ class Kopru:
                 self._bolge.update(cfg=json.loads(json.dumps(cfg)), sira=a.color_order.get(zid, "RGB"))
                 if resizable:
                     self._bolge["n"] = int(veri.get("led", z["n"]))
-        a.s["zone_cfg"] = a.zone_cfg
         if uygula and resizable:
             a.cmds.put(("resize", zid, max(int(veri.get("led", z["n"])), z["lo"])))
         a._save_now()
@@ -675,7 +672,6 @@ class Kopru:
                 a.zone_cfg.pop(zid, None)
             a.layout_ver += 1
         self.bolge_sira(zid, b["sira"])
-        a.s["zone_cfg"] = a.zone_cfg
         if z is not None and z["hi"] > z["lo"]:
             a.cmds.put(("resize", zid, max(b["n"], z["lo"])))
         self._bolge = None
@@ -838,7 +834,6 @@ class Kopru:
         while name in used:
             name, k = f"{base} {k}", k + 1
         a.user_themes.append({"name": name, "colors": dict(cols)})
-        a.s["user_themes"] = a.user_themes
         self._kaydet()
         return {"ad": name}
 
@@ -893,7 +888,7 @@ class Kopru:
             if not path:
                 return self.sistem()
         a.s["icon"] = path
-        save_settings(a.s)
+        self._kaydet()
         if a.tray is not None:
             try:
                 a.tray.icon = load_icon_image(path)
@@ -908,7 +903,7 @@ class Kopru:
     def fps(self, n):
         a = self._app
         if int(n) in FPS_CHOICES:
-            a.fps = a.s["fps"] = int(n)
+            a.fps = int(n)
             self._kaydet()
         return self.sistem()
 
@@ -952,7 +947,7 @@ class Kopru:
     def anahtar(self, k):
         a = self._app
         a.s["license_key"] = str(k or "").strip()
-        save_settings(a.s)
+        self._kaydet()
         return self.sistem()
 
     def destek(self):
@@ -961,7 +956,7 @@ class Kopru:
     def reklam_test(self):
         a = self._app
         a.s["dev_ads"] = not a.s.get("dev_ads")
-        save_settings(a.s)
+        self._kaydet()
         return self.sistem()
 
     # ================= Işıklar sayfası =================
@@ -1020,7 +1015,7 @@ class Kopru:
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
             "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), "ipucu": hint, "ses_hata": bool(AUDIO.error),
             "palet": [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette],
-            "hiz": int(a.speed_var.get()), "parlaklik": int(a.bright_var.get()), "yogunluk": int(a.intensity_var.get()),
+            "hiz": a.speed_pct, "parlaklik": a.bright_pct, "yogunluk": int(round(a.intensity * 100)),
             "kaydirici_bilgi": SLIDER_INFO, "yuzde100": dict(SLIDER_MAX), "yuzde100_varsayilan": dict(SLIDER_MAX_DEFAULT),
             "yuzde100_sinir": {k: list(v) for k, v in SLIDER_MAX_LIMITS.items()},
             "akis": a.flow, "akislar": list(FLOWS), "yon": next(iter(dirs)) if len(dirs) == 1 else None,
@@ -1040,7 +1035,7 @@ class Kopru:
             "eylemler": [list(x) for x in HOTKEY_ACTIONS],
             "kilit": {"caps": bool(a.lock_keys.get("caps")), "num": bool(a.lock_keys.get("num")),
                       "scroll": bool(a.lock_keys.get("scroll")), "renk": to_hex(a.lock_color), "yanip": bool(a.lock_flash),
-                      "yanip_renk": to_hex(a.lock_flash_color), "bilgi": a.lock_info.text},
+                      "yanip_renk": to_hex(a.lock_flash_color), "bilgi": a.lock_info},
         }
 
     def _isik(self):
@@ -1050,9 +1045,7 @@ class Kopru:
     # ---- seçim ve modlar ----
     def sec(self, idler):
         a = self._app
-        ids = {z for z in idler if z in a.layout}
-        a.preview_multi = set(ids)
-        a._layout_select(ids)
+        a.layout_multi = {z for z in idler if z in a.layout}
         return self.isiklar()
 
     def mod_uygula(self, k):
@@ -1114,7 +1107,7 @@ class Kopru:
         return self._isik()
 
     def genel_moda(self):
-        self._app._pv_reset_selected()
+        self._app._reset_selected_modes()
         return self._isik()
 
     # ---- palet ve kaydırıcılar ----
@@ -1128,11 +1121,10 @@ class Kopru:
     def kaydirici(self, ad, deger, bitti=False):
         """ad: hiz / parlaklik / yogunluk. Sürüklerken kaydetmez; bırakınca (bitti) kaydeder."""
         a = self._app
-        var = {"hiz": a.speed_var, "parlaklik": a.bright_var, "yogunluk": a.intensity_var}.get(ad)
-        if var is None:
+        ad = {"hiz": "speed", "parlaklik": "bright", "yogunluk": "intensity"}.get(ad)
+        if ad is None:
             return
-        var.set(max(0 if ad == "parlaklik" else 1, min(100, int(deger))))
-        a._on_sliders()
+        a._set_sliders(**{ad: max(0 if ad == "bright" else 1, min(100, int(deger)))})
         if bitti:
             self._kaydet()
 
@@ -1222,8 +1214,6 @@ class Kopru:
     def sema_sil(self, ad):
         a = self._app
         a.layout_presets = [p for p in a.layout_presets if p["name"] != ad]
-        a.preview_presets = [p for p in a.preview_presets if p["name"] != ad]
-        a._save_presets()
         return self._isik()
 
     def sema_ad(self, eski, yeni):
@@ -1236,8 +1226,6 @@ class Kopru:
         for p in a.layout_presets:
             if p["name"] == eski:
                 p["name"] = yeni
-        a.preview_presets = [p for p in a.preview_presets if p["name"] != eski]
-        a._save_presets()
         return self._isik()
 
     def sema_fav(self, ad):
@@ -1256,8 +1244,6 @@ class Kopru:
         c = next((tuple(x["rgb"]) for x in _renkler([{"rgb": renk, "on": True}])), None) if renk else None
         with a.lock:
             a.react_light = {**a.react_light, tur: c}
-        a.s["react_light"] = {k: list(v) if v else None for k, v in a.react_light.items()}
-        self._kaydet()
         return self._isik()
 
     def tepki_sure(self, tur, saniye):
@@ -1276,7 +1262,6 @@ class Kopru:
         cols = [c["rgb"] for c in _renkler(liste)] or [(255, 0, 0)]
         with a.lock:
             a.react_colors = cols
-        a.s["react_colors"] = [list(c) for c in cols]
         self._kaydet()
         return [{"rgb": to_hex(c), "on": True} for c in cols]
 
@@ -1318,11 +1303,9 @@ class Kopru:
         if anahtar in ("caps", "num", "scroll"):
             with a.lock:
                 a.lock_keys[anahtar] = bool(acik)
-            a.s["lock_keys"] = dict(a.lock_keys)
         elif anahtar == "yanip":
             with a.lock:
                 a.lock_flash = bool(acik)
-            a.s["lock_flash"] = a.lock_flash
         a._update_lock_info()
         a.wake.set()
         return self._isik()
@@ -1335,7 +1318,6 @@ class Kopru:
                 a.lock_flash_color = rgb
             else:
                 a.lock_color = rgb
-        a.s["lock_flash_color" if yanip else "lock_color"] = list(rgb)
         a._update_lock_info()
         return self._isik()
 
@@ -1406,7 +1388,7 @@ class Kopru:
         if kaydet:
             box = a.layout.get(zid) or {}
             self._led_eski = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
-            save_settings(a.s)
+            self._kaydet()
         else:
             a._set_custom_pos(zid, getattr(self, "_led_eski", None))
         a.wake.set()

@@ -6,12 +6,6 @@
 sayfalar.gorev = (() => {
   let kok = null, v = null, ilk = null;       // v: Python'daki durum; v.ayar: TranslucentTB'nin settings.json'ı
 
-  function kart(baslik, ...icerik) {
-    const k = el("section", "kart");
-    k.append(el("h2", null, baslik), ...icerik);
-    return k;
-  }
-  const aciklama = t => el("p", "aciklama", t);
   async function yaz() { hataVarsa(await py("gorev_yaz", v.ayar)); }
   async function tazele() { v = await py("gorev"); if (v.ayar && !ilk) ilk = structuredClone(v.ayar); ciz(); }
 

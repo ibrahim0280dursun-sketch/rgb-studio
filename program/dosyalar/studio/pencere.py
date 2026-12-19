@@ -1,5 +1,5 @@
-"""Yeni (HTML) arayüzün penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
-parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir (Tk arayüzündeki Motor._tick'in karşılığı).
+"""Programın penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
+parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir.
 
 Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem, telefon
 """
@@ -50,7 +50,7 @@ def olay_js(kind, data):
 
 def run(app):
     """Pencereyi açar; kapanana kadar döner. Ana iş parçacığından çağrılır."""
-    import webview            # burada: paket yokken modül yine yüklenebilsin (baslat eski arayüze döner)
+    import webview            # burada: paket yokken modül yine yüklenebilsin (baslat kurmayı önerir)
     api = Kopru(app)
     api._win = win = webview.create_window("RGB Studio", url=os.path.join(UI_DIR, "index.html"), js_api=api, width=1400,
                                 height=900, min_size=(980, 660), background_color="#0b0714",
@@ -92,6 +92,8 @@ def run(app):
             win.show()
             win.restore()
             gorunur[0] = True
+            if action != "show":
+                win.evaluate_js("sayfaAc(%s)" % json.dumps(action[5:]))
             return
         app._tray_action(action)          # ışık, sonraki mod, favori mod, parlaklık, OpenRGB'yi yeniden başlat
         win.evaluate_js("window.olay&&" + _js("guc", bool(app.power)) + ";window.olay&&" + _js("yenile"))
@@ -164,11 +166,11 @@ def run(app):
                 if app.running:
                     import traceback
                     from .kayit import write_log
-                    write_log(traceback.format_exc(), "yeni arayüz")
+                    write_log(traceback.format_exc(), "arayüz")
 
     webview.start(loop, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False)
-    if failed:                    # baslat._run_new_ui eski arayüze döner
-        raise RuntimeError(f"Yeni arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
+    if failed:                    # baslat._run hatayı gösterir
+        raise RuntimeError(f"Arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
     if not closing:               # pencere başka yoldan kapandıysa da düzgün çık
         if api._telefon:
             api._telefon.durdur()

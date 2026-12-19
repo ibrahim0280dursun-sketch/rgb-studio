@@ -5,7 +5,6 @@ Bağlı olduğu modüller: ham_girdi, temel, tuslar
 """
 
 from collections import deque
-import colorsys
 import time
 import math
 import sys
@@ -296,16 +295,6 @@ class InputHooks:
     def lock_key_release(self, key):
         self.lock_down.discard(lock_name_of(key))
 
-    def lock_seen(self, state, reliable):
-        """GetKeyState okuması. reliable (program öndeyken) ise izlenen durumu düzeltir; değilse yalnızca
-        henüz basış görülmemiş tuşların başlangıç değeri olur. Basıştan hemen sonra (0,5 sn) dokunulmaz."""
-        now = time.time()
-        for name, on in (state or {}).items():
-            self.lock_base[name] = bool(on)
-            t = self.lock_track.get(name, (None, 0.0))[1]
-            if reliable and now - t > 0.5 and name in self.lock_track:
-                self.lock_track[name] = (bool(on), t)
-
     def locks(self, read):
         """Motorun kullandığı durum: kancada görülen basışlar okunan değerin önüne geçer."""
         out = dict(read or {})
@@ -534,12 +523,6 @@ class LockLights:
 
 
 LOCK_LIGHTS = LockLights()
-
-
-def rotate_hue(c, deg):
-    h, s, v = colorsys.rgb_to_hsv(*(x / 255 for x in c))
-    r, g, b = colorsys.hsv_to_rgb((h + deg / 360) % 1, s, v)
-    return (int(r * 255), int(g * 255), int(b * 255))
 
 
 RIPPLE_SPEED = 450.0     # yerleşim birimi / sn (yerleşim alanı 1000 birim genişliğinde)

@@ -2,7 +2,7 @@
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
 USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Tekil nesne: OUTPUTS.
 
-Bağlı olduğu modüller: ses, kayit
+Bağlı olduğu modüller: dpi, ses, kayit
 """
 
 import ctypes
@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 
+from .dpi import hid_path
 from .ses import AUDIO, com_init
 from .kayit import write_log
 
@@ -33,22 +34,7 @@ def pick_speaker(order, hidden, active, head=None, head_on=True):
 
 def headset_path(tag=None):
     """Alıcının HID yolu (Raw Input cihaz listesinden); takılı değilse None. tag: aranan kanal (varsayılan durum kanalı)."""
-    tag = tag or HEADSET_HID
-    u32 = ctypes.WinDLL("user32")      # ayrı kopya: ham_girdi'nin argtypes ayarlarıyla karışmasın
-
-    class Dev(ctypes.Structure):
-        _fields_ = [("h", ctypes.c_void_p), ("t", ctypes.c_uint)]
-
-    n = ctypes.c_uint()
-    u32.GetRawInputDeviceList(None, ctypes.byref(n), ctypes.sizeof(Dev))
-    lst = (Dev * n.value)()
-    cnt = u32.GetRawInputDeviceList(lst, ctypes.byref(n), ctypes.sizeof(Dev))
-    for d in lst[:max(cnt, 0)]:
-        buf, sz = ctypes.create_unicode_buffer(512), ctypes.c_uint(512)
-        u32.GetRawInputDeviceInfoW(ctypes.c_void_p(d.h), 0x20000007, buf, ctypes.byref(sz))   # RIDI_DEVICENAME
-        if tag in buf.value.lower():
-            return buf.value
-    return None
+    return hid_path(tag or HEADSET_HID)
 
 
 def _com_create(clsid, iid):
@@ -232,7 +218,7 @@ class OutputSwitch:
 OUTPUTS = OutputSwitch()
 
 
-# ---- arayüz için (Tk'siz): eski (sayfa_ses) ve yeni (kopru) arayüz aynı işlevleri kullanır ----
+# ---- arayüz için (kopru) ----
 def audio_rows(s, view):
     """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıranın sonuna,
     adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.

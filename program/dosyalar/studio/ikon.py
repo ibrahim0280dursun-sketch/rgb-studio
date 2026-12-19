@@ -1,4 +1,4 @@
-"""Uygulama ikonu (gömülü ICON_B64), pencere/tepsi ikonu ve masaüstü kısayolu.
+"""Uygulama ikonu (gömülü ICON_B64), tepsi ikonu ve masaüstü kısayolu.
 
 Bağlı olduğu modüller: ayarlar, sistem
 """
@@ -8,11 +8,6 @@ import io
 import os
 import subprocess
 import sys
-
-try:
-    import tkinter as tk
-except ImportError:  # sadece efekt testleri için
-    tk = None
 
 from .ayarlar import APP_DIR
 from .sistem import app_launcher, ensure_launcher_exe, MAIN_SCRIPT, NO_WINDOW
@@ -145,21 +140,6 @@ def load_icon_image(custom=""):
     return Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGBA")
 
 
-def apply_window_icon(root, custom=""):
-    try:
-        if sys.platform == "win32":
-            ico = custom if custom.lower().endswith(".ico") and os.path.isfile(custom) else ICON_ICO
-            if not custom.lower().endswith(".png") and os.path.isfile(ico):
-                root.iconbitmap(default=ico)
-                return
-        img = tk.PhotoImage(file=custom) if custom.lower().endswith(".png") and os.path.isfile(custom) \
-            else tk.PhotoImage(data=ICON_B64)
-        root.iconphoto(True, img)
-        root._icon_ref = img
-    except Exception:
-        pass
-
-
 def icon_for_shortcut(custom=""):
     """Kısayol için .ico yolu (gerekirse PNG'den üretir)."""
     if custom.lower().endswith(".ico") and os.path.isfile(custom):
@@ -185,5 +165,5 @@ def create_shortcut(icon=""):
            f"$s.TargetPath='{q(app_launcher())}';$s.Arguments='\"{q(script)}\"';") +
           f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(icon or ICON_ICO)}';$s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
-                       capture_output=True, text=True, creationflags=NO_WINDOW)
+                       capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
     return r.returncode == 0, (r.stdout + r.stderr).strip()

@@ -1,4 +1,4 @@
-"""Yeni (HTML) arayüz: paket / ayar hazırlığı, Tk'siz App, Kopru, olay çevirisi, açılış seçimi ve geri dönüş."""
+"""Arayüz: paket hazırlığı, App, Kopru, olay çevirisi, eksik paket ve açılamayan pencere."""
 import json, os as _os, sys, tempfile
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
@@ -7,21 +7,20 @@ import rgb_studio as r
 r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")      # hiçbir log gerçek klasöre yazılmasın
 
 # --- 1) paket ve dağıtım
-assert r.DEFAULTS["new_ui"] is True
 assert r.PACKAGES.get("webview") == "pywebview"
 assert "program/dosyalar" in open(_os.path.join(_KOK, ".github", "workflows", "surum.yml"), encoding="utf-8").read()
 
-# --- 3) App Tk'siz kurulur (pencere açmadan), ayarları kaydeder
+# --- 3) App pencere açmadan kurulur, ayarları kaydeder
 r.SETTINGS_FILE = _os.path.join(tempfile.gettempdir(), "rgb_yeni_arayuz.json")
 for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
     if _os.path.exists(f): _os.remove(f)
 def _tk_yok(*a, **k): raise AssertionError("Tk açıldı")
 if r.tk is not None: r.tk.Tk = _tk_yok
-app = r.App.headless()
-assert app.tksiz and app.mode_key and app.fps == 144 and app.running
+app = r.App()
+assert app.mode_key and app.fps == 144 and app.running
 app.s["audio_auto"] = True; app._save_now()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is True
-app.s["audio_auto"] = False; app._schedule_save()          # Tk'siz: ertelemeden yazar
+app.s["audio_auto"] = False; app._autosave()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is False
 
 # --- 4) Kopru: sayfanın çağırdığı yöntemler
@@ -90,7 +89,7 @@ g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, 
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
 c = g["tema"]; assert app.s["theme"] == "Deneme" and c["--vurgu"] == "#11223380" and c["--ustune"] == "2.0" and c["--basinca"] == "0.0"
 assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["font"] == "Segoe UI"
-assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px" and r.ACC == "#112233"           # Tk renklerinde şeffaflık yok
+assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px"
 o = k.tema_onizle({**_mor, "kart_kose": 0, "cubuk": "neon", "surgu": "<x>"}); assert o["cubuk"] == "neon" and o["surgu"] == "klasik"
 assert o["tema"]["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
 assert r.theme_from_text(k.tema_kod("Deneme"))[1] == r.theme_full(app.user_themes[0]["colors"])      # paylaşım kodu her ayarı taşır
@@ -206,23 +205,22 @@ assert js.startswith('olay("durum", ') and json.loads(js[len('olay("durum", '):-
 assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run() içinde işlenir (sürüm notu penceresi)
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
 
-# --- 6) açılışta hangi arayüz: ayar açık VE pywebview kuruluysa yenisi; açılamazsa eski arayüze dönülür
-r.missing_packages = lambda: []
-assert r.use_new_ui({"new_ui": False}) is False and r.use_new_ui({"new_ui": True}) is True
-r.missing_packages = lambda: ["pywebview"]            # ör. güncelleme zip'i paketi kurmaz
-assert r.use_new_ui({"new_ui": True}) is False
-r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")
-s = r.load_settings(); s["new_ui"] = True; r.save_settings(s)
-acilan = []
+# --- 6) açılış: pywebview eksikse (güncelleme zip'i paket kurmaz) sorup kurar, pencere açılamazsa nedenini gösterir
+acilan, sorulan, kurulan = [], [], []
 r.relaunch = lambda extra=(): acilan.append(list(extra))
+r.pip_install = lambda p: (kurulan.append(p), (pip_ok, "ağ yok"))[1]
+r._kutu = lambda tur, yazi: sorulan.append(yazi) or cevap
 r.App._start_background = lambda self: None
-def _bozuk(app): raise RuntimeError("WebView2 açılamadı")
+r.missing_packages = lambda: ["pywebview"]
+for cevap, pip_ok, yeniden in ((False, True, 0), (True, False, 0), (True, True, 1)):
+    acilan.clear(); kurulan.clear(); holder = {}; r._run(holder)
+    assert "app" not in holder and len(kurulan) == int(cevap) and acilan == [["--restarted"]] * yeniden, (cevap, pip_ok, acilan)
+assert any("ağ yok" in y for y in sorulan)
+r.missing_packages = lambda: []; acilan.clear(); sorulan.clear()
+def _bozuk(app): raise RuntimeError("pencere yok")
 r.run = _bozuk
-holder = {}
-r._run_new_ui(holder)
-assert acilan == [["--restarted"]], acilan
-assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["new_ui"] is False
-assert holder["app"].running is False
-assert any("WebView2 açılamadı" in open(_os.path.join(r.LOG_DIR, f), encoding="utf-8").read() for f in _os.listdir(r.LOG_DIR))
+holder = {}; r._run(holder)
+assert holder["app"].running is False and not acilan and "WebView2" in sorulan[0] and "pencere yok" in sorulan[0]
+assert any("pencere yok" in open(_os.path.join(r.LOG_DIR, f), encoding="utf-8").read() for f in _os.listdir(r.LOG_DIR))
 
-print("YENİ ARAYÜZ TESTİ OK")
+print("ARAYÜZ TESTİ OK")

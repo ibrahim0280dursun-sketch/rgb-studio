@@ -1,0 +1,205 @@
+"""App'in mod yönetimi: mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>', favoriler, kendi modların, cihaza özel mod.
+
+Bağlı olduğu modüller: ayarlar, efektler, sahne, sarki_modlari, ses
+"""
+
+import time
+
+from .efektler import EFFECTS
+from .ses import FOCUS
+from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
+from .ayarlar import tr_key
+from .sahne import pct_from_speed
+
+
+class Modlar:
+    def _custom(self, key):
+        if key and key.startswith("c:"):
+            return next((m for m in self.custom_modes if m["id"] == key[2:]), None)
+        return None
+
+    @staticmethod
+    def _split_builtin(key):
+        """'b:Ad|Bas' -> ('Ad', 'Bas');  'b:Ad' -> ('Ad', '')"""
+        body = key[2:]
+        name, _, var = body.partition("|")
+        return name, var
+
+    def _mode_cls(self, key):
+        by_name = {e.name: e for e in ALL_EFFECTS}
+        if key and key.startswith("b:"):
+            name, var = self._split_builtin(key)
+            cls = by_name.get(name)
+            if var and (var not in FOCUS or not getattr(cls, "needs_audio", False)):
+                return None
+            return cls
+        m = self._custom(key)
+        return by_name.get(m["base"]) if m else None
+
+    def _mode_name(self, key):
+        m = self._custom(key)
+        if m:
+            return m["name"]
+        if not key:
+            return ""
+        name, var = self._split_builtin(key)
+        return f"{name} ({var.lower()})" if var else name
+
+    def _mode_audio(self, key):
+        """Şarkı modu ses ayarları: odak (Tümü/Bas/Tiz), duyarlılık, vuruş eşiği."""
+        m = self._custom(key)
+        if m:
+            return {"focus": m.get("focus", "Tümü") if m.get("focus") in FOCUS else "Tümü",
+                    "sens": float(m.get("sens", 1.0)), "thr": float(m.get("thr", 1.5))}
+        var = self._split_builtin(key)[1] if key and key.startswith("b:") else ""
+        return {"focus": var or "Tümü", "sens": 1.0, "thr": 1.5}
+
+    def _mode_sections(self):
+        fav = [k for k in self.favorites if self._mode_cls(k) is not None]
+        light = ["b:" + e.name for e in sorted(EFFECTS, key=lambda e: tr_key(e.name))]
+        mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"]))]
+        music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
+                 for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
+        secs = []
+        if fav:
+            secs.append(("★  FAVORİLER", fav))
+        secs.append(("IŞIK MODLARI", light))
+        if mine:
+            secs.append(("✦  MODLARIM", mine))
+        secs.append(("♪  ŞARKI MODLARI", music))
+        return secs
+
+    def _target_key(self):
+        """Modlar listesinin üzerinde çalıştığı mod. Sahnede cihaz seçiliyse seçililerin ortak modu (hepsi
+        aynı değilse None), değilse genel mod. Favori / Yeni mod / Düzenle / Sil bu modla çalışır."""
+        if self.layout_multi:
+            ks = {self.zone_modes.get(z, self.mode_key) for z in self.layout_multi}
+            return ks.pop() if len(ks) == 1 else None
+        return self.mode_key
+
+    def _apply_mode(self, key):
+        cls = self._mode_cls(key)
+        if cls is None:
+            return
+        if self.layout_multi:                  # sahnede cihaz seçiliyse mod yalnızca seçililere
+            for z in self.layout_multi:
+                if key == self.mode_key:
+                    self.zone_modes.pop(z, None)
+                else:
+                    self.zone_modes[z] = key
+            self._sync_zone_ov()
+            return
+        self.mode_key = key
+        m = self._custom(key)
+        if m:                                   # kendi modun: kendi renkleri, hızı, parlaklığı ve yoğunluğu
+            self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
+            self._sync_palette()
+            self._set_sliders(pct_from_speed(m.get("speed", 1.0)), m.get("brightness"), m.get("intensity", 100))
+        au = self._mode_audio(key)
+        with self.lock:
+            self.effect_cls = cls
+            self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
+            self.instances = {}
+        self.wake.set()
+
+    def _next_mode(self):
+        cur = self._mode_cls(self.mode_key)
+        group = getattr(cur, "needs_audio", False)
+        order = [k for _, keys in self._mode_sections()[1 if self.favorites else 0:] for k in keys]
+        keys = [k for k in order if getattr(self._mode_cls(k), "needs_audio", False) == group]
+        if not keys:
+            return
+        nxt = keys[(keys.index(self.mode_key) + 1) % len(keys)] if self.mode_key in keys else keys[0]
+        self._apply_mode(nxt)
+
+    def _toggle_favorite(self):
+        key = self._target_key()
+        if key is None:
+            return
+        if key in self.favorites:
+            self.favorites.remove(key)
+        else:
+            self.favorites.append(key)
+        self._refresh_tray()                     # tepsi menüsündeki favori modlar
+
+    def _current_settings(self):
+        return {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
+                "speed": round(self.params.speed, 3), "intensity": int(round(self.intensity * 100)),
+                "brightness": int(self.bright_pct)}
+
+    def _unique_mode_name(self, name, skip_id=None):
+        names = {m["name"] for m in self.custom_modes if m["id"] != skip_id} | {e.name for e in ALL_EFFECTS}
+        base, k = name, 2
+        while name in names:
+            name, k = f"{base} {k}", k + 1
+        return name
+
+    def _add_custom_mode(self, name, base, data=None):
+        m = {"id": f"{int(time.time() * 1000):x}", "name": self._unique_mode_name(name), "base": base}
+        m.update(data if isinstance(data, dict) else self._current_settings())
+        self.custom_modes.append(m)
+        self._apply_mode("c:" + m["id"])
+        return m
+
+    def _update_custom_mode(self, mid, name, data):
+        """data: modun yeni ayarları (dict), True = şu anki ayarlar, False/None = sadece ad."""
+        m = next((x for x in self.custom_modes if x["id"] == mid), None)
+        if not m:
+            return
+        if name:
+            m["name"] = self._unique_mode_name(name, skip_id=mid)
+        if isinstance(data, dict):
+            m.update(data)
+        elif data:
+            m.update(self._current_settings())
+        if "c:" + mid in self.zone_modes.values():
+            self._sync_zone_ov()                     # cihaza özel olarak kullanılıyorsa yeni ayarları motora ver
+        if self.mode_key == "c:" + mid and isinstance(data, dict):
+            multi, self.layout_multi = self.layout_multi, set()   # genel mod: seçili cihazlara dokunma
+            self._apply_mode(self.mode_key)          # aktif mod düzenlendiyse hemen uygula
+            self.layout_multi = multi
+
+    def _remove_custom_mode(self, mid):
+        m = next((x for x in self.custom_modes if x["id"] == mid), None)
+        if not m:
+            return
+        self.custom_modes.remove(m)
+        key = "c:" + mid
+        if key in self.favorites:
+            self.favorites.remove(key)
+        self._sync_zone_ov()                     # bu modu kullanan cihazlar genel moda döner
+        if self.mode_key == key:
+            multi, self.layout_multi = self.layout_multi, set()
+            self._apply_mode("b:" + m["base"])
+            self.layout_multi = multi
+
+    def _mode_own(self, key):
+        """Kendi modun renkleri, hızı, parlaklığı ve yoğunluğu (cihaza özel modda motor bunları kullanır);
+        hazır modlarda None (genel ayarlar geçerli)."""
+        m = self._custom(key)
+        if not m:
+            return None
+        on = [tuple(c["rgb"]) for c in m.get("palette") or [] if c.get("on", True)] or \
+            [tuple(c["rgb"]) for c in (m.get("palette") or [])[:1]]
+        return {"colors": on or None, "speed": float(m.get("speed", 1.0)),
+                "brightness": int(m.get("brightness", 100)) / 100, "intensity": max(1, int(m.get("intensity", 100))) / 100}
+
+    def _sync_zone_ov(self):
+        """zone_modes'u motorun okuyacağı biçime çevirir:
+        {bölge: (anahtar, sınıf, odak, duyarlılık, eşik, kendi ayarları ya da None)}."""
+        ov = {}
+        for z, k in list(self.zone_modes.items()):
+            cls = self._mode_cls(k)
+            if cls is None:
+                self.zone_modes.pop(z, None)
+                continue
+            au = self._mode_audio(k)
+            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], self._mode_own(k))
+        with self.lock:
+            self.zone_ov = ov
+        self.wake.set()
+
+    def _reset_selected_modes(self):
+        for z in self.layout_multi:
+            self.zone_modes.pop(z, None)
+        self._sync_zone_ov()
