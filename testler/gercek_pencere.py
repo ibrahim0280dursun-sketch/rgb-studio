@@ -21,6 +21,8 @@ def gez():
         w.events.loaded.wait(30)
         js("window._h=[];addEventListener('error',e=>_h.push(e.message));addEventListener('unhandledrejection',e=>_h.push(String(e.reason)));0")
         bekle("typeof sayfaAc=='function'&&document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü kurulmadı")
+        bekle("document.getElementById('durum').innerText.includes('Bağlı ')", "sayfa yüklenmeden gelen durum kayboldu")
+        assert app._status_now[0].startswith("Bağlı "), app._status_now      # sayfa durum() ile bunu okur; eski kalırsa yazı takılır
         for k, _ in r.PAGES:
             app.uiq.put(("tray", "page:"+k))
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
@@ -31,6 +33,7 @@ def gez():
         sonuc.append(repr(e))
     app.uiq.put(("tray", "quit"))
 threading.Thread(target=gez, daemon=True).start()
+app.uiq.put(("status", ("Bağlı  ·  5 cihaz", "ok")))       # motor sayfadan önce bağlanır: yazı "Bağlanıyor…" kalmamalı
 r.run(app)
 assert sonuc==["tamam"], sonuc
 assert not app.running and not hatalar, hatalar

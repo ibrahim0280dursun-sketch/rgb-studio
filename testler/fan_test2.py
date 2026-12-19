@@ -2,7 +2,7 @@ import os as _os, tempfile as _tf
 _TEST = _os.path.dirname(_os.path.abspath(__file__))
 _PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
 _TMP = _tf.gettempdir()
-import sys, types, time, multiprocessing as mp
+import importlib.machinery, sys, types, time, multiprocessing as mp
 sys.modules['openrgb']=None
 LOGFILE=_os.path.join(_TMP, "fan_ctrl_log.txt"); open(LOGFILE,"w").close()
 class Ctrl:
@@ -25,16 +25,17 @@ class Computer:
     def __init__(s): s.Hardware=[HW("/mb","Motherboard",[],[superio]),cpu,gpu]
     def Open(s): pass
     def Close(s): pass
-hm=types.ModuleType('HardwareMonitor'); hmh=types.ModuleType('HardwareMonitor.Hardware'); hmh.Computer=Computer
+hm=types.ModuleType('HardwareMonitor'); hm.__spec__=importlib.machinery.ModuleSpec('HardwareMonitor',None); hmh=types.ModuleType('HardwareMonitor.Hardware'); hmh.Computer=Computer
 sys.modules['HardwareMonitor']=hm; sys.modules['HardwareMonitor.Hardware']=hmh
 sys.path.insert(0,_PROG)
 import rgb_studio as r
+r.FAN_REWRITE=1.0                       # alt süreçte de geçerli
 r.is_admin=lambda: True                 # Windows'ta yönetici değilken de sahte donanımla dene (alt süreçte de geçerli)
 if __name__=="__main__":
     F=r.FAN
-    F.cfg={"CPU Fan":{"mode":"Sıcaklığa göre","preset":"Sessiz"},"GPU Fan":{"mode":"Sıcaklığa göre","preset":"Dengeli"},
+    acik=[1]; kayitli={"CPU Fan":{"mode":"Sıcaklığa göre","preset":"Sessiz"},"GPU Fan":{"mode":"Sıcaklığa göre","preset":"Dengeli"},
            "System Fan #1":{"mode":"Sabit","pct":5}}
-    t0=time.perf_counter(); F.start(); started=time.perf_counter()-t0
+    t0=time.perf_counter(); F.follow(kayitli, lambda: acik); started=time.perf_counter()-t0
     time.sleep(2.0)
     fans,temps,err=F.snapshot()
     print("başlatma ana programı bekletti mi:", round(started*1000),"ms")
@@ -46,6 +47,16 @@ if __name__=="__main__":
     assert abs(t["GPU Fan"]-70)<0.5 and abs(t["CPU Fan"]-30)<0.5 and t["System Fan #1"]==20, t
     F.set_cfg("GPU Fan", mode="Sabit", pct=10); time.sleep(1.3)
     t={f["name"]:f.get("target") for f in F.snapshot()[0]}; assert t["GPU Fan"]==30, t   # GPU alt sınırı %30
+    # sabit hız değişmese de yeniden yazılır (uyku / BIOS araya girerse fan ayara döner)
+    n=lambda: sum(x in ("GPU Fan=30","GPU Fan=29","GPU Fan=30.0") for x in open(LOGFILE).read().splitlines())
+    once=n(); time.sleep(3.2); assert n()>=once+2, (once, n())
+    # fan süreci ölürse sayfa açılmadan kendiliğinden geri gelir ve ayarı uygular
+    eski=F.proc; eski.terminate(); eski.join(5); F.fans=[]
+    son=time.time()+15
+    while time.time()<son and not F.snapshot()[0]: time.sleep(0.1)
+    t={f["name"]:f.get("target") for f in F.snapshot()[0]}; assert F.proc is not eski and t.get("GPU Fan")==30, t
+    # kapanınca bekçi yeniden açmaz
+    acik.clear()
     F.stop(wait=4)
     log=open(LOGFILE).read().splitlines()
     print("son komutlar:", log[-3:])

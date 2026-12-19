@@ -4,6 +4,7 @@ fan_target: bir fanın hedef yüzdesi (saf fonksiyon). FanManager (tekil: FAN) a
 Bağlı olduğu modüller: ayarlar
 """
 
+import importlib.util
 import sys
 import threading
 import time
@@ -24,6 +25,7 @@ FAN_PRESETS = {                                          # °C -> fan %
     "Sessiz":     [(40, 25), (60, 35), (70, 50), (80, 80), (85, 100)],
 }
 PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
+FAN_REWRITE = 10.0           # sn: hedef değişmese de yeniden yazılır (uyku / BIOS / başka program fanı geri almış olabilir)
 FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
 
 
@@ -183,7 +185,7 @@ def fan_worker(conn):
     except Exception:
         send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
         return
-    computer, touched, applied, cfg, states = None, {}, {}, {}, {}
+    computer, touched, applied, written, cfg, states = None, {}, {}, {}, {}, {}
     try:
         computer = Computer()
         computer.IsMotherboardEnabled = True
@@ -216,8 +218,13 @@ def fan_worker(conn):
                             if applied.get(r["name"]) is not None:
                                 ctrl.SetDefault()
                                 applied[r["name"]] = None
-                        elif applied.get(r["name"]) is None or abs(applied[r["name"]] - target) >= 1:
-                            ctrl.SetSoftware(float(target))
+                        elif applied.get(r["name"]) is None or abs(applied[r["name"]] - target) >= 1 \
+                                or time.time() - written[r["name"]][1] >= FAN_REWRITE:
+                            val = float(target)
+                            if val == written.get(r["name"], (None,))[0]:
+                                val -= 0.5              # kütüphane aynı değeri çipe yeniden yazmaz
+                            ctrl.SetSoftware(val)
+                            written[r["name"]] = (val, time.time())
                             applied[r["name"]] = target
                             touched[r["name"]] = ctrl
                     except Exception as e:
@@ -256,46 +263,69 @@ class FanManager:
 
     def __init__(self):
         self.lock = threading.Lock()
+        self.io = threading.RLock()       # süreci açma ve boruya yazma: sayfa, telefon ve bekçi aynı anda çağırabilir
         self.cfg = {}
         self.fans = []
         self.temps = {}
         self.error = None
         self.proc = None
         self.conn = None
-        self.running = False
 
     def start(self):
-        if self.proc is not None and self.proc.is_alive():
-            return
-        import multiprocessing as mp
-        ctx = mp.get_context("spawn") if sys.platform == "win32" else mp.get_context()
-        parent, child = ctx.Pipe()
-        self.proc = ctx.Process(target=fan_worker, args=(child,), daemon=True)
-        self.proc.start()
-        self.conn, self.running = parent, True
-        self._push()
-        threading.Thread(target=self._reader, daemon=True).start()
+        with self.io:
+            if self.proc is not None and self.proc.is_alive():
+                return
+            import multiprocessing as mp
+            ctx = mp.get_context("spawn") if sys.platform == "win32" else mp.get_context()
+            parent, child = ctx.Pipe()
+            self.proc = ctx.Process(target=fan_worker, args=(child,), daemon=True)
+            self.proc.start()
+            child.close()                  # açık kalırsa süreç ölünce okuyucu bunu fark etmez
+            self.conn = parent
+            self._push()
+            threading.Thread(target=self._reader, args=(parent,), daemon=True).start()
 
-    def _reader(self):
-        while self.running:
+    def follow(self, saved, alive):
+        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar."""
+        with self.lock:
+            self.cfg = {k: dict(v) for k, v in saved.items()}
+
+        def watch():
+            if not is_admin() or importlib.util.find_spec("HardwareMonitor") is None:
+                return                     # süreç zaten çalışamaz; nedenini Fan sayfası gösterir
+            while alive():
+                with self.lock:
+                    need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
+                if need:
+                    self.start()
+                for _ in range(20):
+                    if not alive():
+                        return
+                    time.sleep(0.5)
+
+        threading.Thread(target=watch, daemon=True).start()
+
+    def _reader(self, conn):
+        while True:
             try:
-                msg = self.conn.recv()
-            except (EOFError, OSError):
+                msg = conn.recv()
+            except Exception:              # süreç bitti ya da boru bozuldu: kapatınca süreç de çıkar, yeniden açılır
+                conn.close()
                 break
             with self.lock:
                 if "fans" in msg:
                     self.fans, self.temps = msg["fans"], msg["temps"]
                 self.error = msg.get("error")
-        self.running = False
 
     def _push(self):
-        if self.conn is not None:
-            try:
-                with self.lock:
-                    cfg = {k: dict(v) for k, v in self.cfg.items()}
-                self.conn.send(cfg)
-            except Exception:
-                pass
+        with self.io:
+            if self.conn is not None:
+                try:
+                    with self.lock:
+                        cfg = {k: dict(v) for k, v in self.cfg.items()}
+                    self.conn.send(cfg)
+                except Exception:
+                    pass
 
     def set_cfg(self, name, **kw):
         with self.lock:
@@ -307,7 +337,6 @@ class FanManager:
             return [dict(f) for f in self.fans], dict(self.temps), self.error
 
     def stop(self, wait=3.0):
-        self.running = False
         if self.conn is not None:
             try:
                 self.conn.send("stop")

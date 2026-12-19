@@ -69,7 +69,6 @@ class Kopru:
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
         duvar.OZEL = app.s.get("we_path") or ""
-        self._fan_hazir = set()       # kayıtlı ayarı fan sürecine bildirilmiş fanlar
 
     # ================= Kabuk =================
     def _css(self, t):
@@ -464,9 +463,6 @@ class Kopru:
             if cfg.get("mode") == "Özel eğri":
                 cfg.setdefault("source", "Ekran kartı" if f.get("kind") == "gpu" else "CPU")
                 cfg.setdefault("points", [list(p) for p in CUSTOM_CURVE])
-            if name not in self._fan_hazir:           # kayıtlı ayar fan sürecine bir kez bildirilir
-                self._fan_hazir.add(name)
-                FAN.set_cfg(name, **cfg)
             txt = "– RPM" if f["rpm"] is None else f"{int(f['rpm'])} RPM"
             if f.get("rpm_target") is not None and f.get("target") is not None:
                 txt += f"  →  hedef {int(f['rpm_target'])} RPM  ·  %{int(f['target'])}"

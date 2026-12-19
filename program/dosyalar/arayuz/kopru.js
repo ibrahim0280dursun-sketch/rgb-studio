@@ -420,6 +420,6 @@ window.addEventListener("pywebviewready", async () => {
   if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
-  durumYaz(durumu.durum[0], durumu.durum[1]);
+  if (!document.getElementById("durum").textContent) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
   sayfaAc(durumu.sayfa);
 });

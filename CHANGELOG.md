@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 13.25
+- Fan ayarı artık program açılır açılmaz uygulanır; Fan sayfasını açman gerekmez. Ayar arada bir yeniden yazılır, böylece uykudan sonra ya da BIOS araya girince de fanlar seçtiğin ayarda kalır. Fan bölümü beklenmedik şekilde kapanırsa kendiliğinden yeniden açılır
+- Menünün altındaki durum yazısı bağlantı kurulduğu hâlde "Bağlanıyor…" olarak kalmıyor
+
 ## 13.24
 - 12 yeni ışık modu: Ateş böcekleri, Çarpışan yıldızlar, Elektrik arkı, Fırtına, Havai fişek, İpek, Kar yağışı, Kesişen dalgalar, Kiraz çiçeği, Perde, Renk mozaiği, Yığılan ışıklar
 - 6 yeni şarkı modu: Frekans karışımı, Ritim ateşi, Ritim havai fişeği, Ritim perdesi, Ses nehri, Tepe göstergesi
