@@ -147,7 +147,7 @@ for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
     if os.path.exists(f): os.remove(f)
 r.INPUT.start = lambda: None                                         # gerçek kanca kurulmaz
 r.KEYS.send = lambda *a: None
-app = r.App.headless()
+app = r.App()
 k = r.Kopru(app)
 assert [p["id"] for p in k.durum()["sayfalar"]][1:4] == ["cihazlar", "tuslar", "ses"]
 v = k.tuslar(["sc:1E"]); json.dumps(v)

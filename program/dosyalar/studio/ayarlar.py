@@ -50,8 +50,7 @@ DEFAULTS = {
     "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
     "hide_idle_fans": False,
     "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
-    "menu_dar": False,     # yeni arayüz: sol menü daraltılmış mı
-    "new_ui": True,        # yeni (HTML) arayüz (13.0'dan beri varsayılan); kapalıysa eski Tk arayüzü
+    "menu_dar": False,     # sol menü daraltılmış mı
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
     # kaydırıcıların %100 (en büyük) ve en küçük değeri; kaydırıcı ikisinin arasını yüzdeler
@@ -74,10 +73,7 @@ DEFAULTS = {
     "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
-    "zone_modes": {},      # Önizleme: cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
-    "preview_groups": [],  # Önizleme grupları [{id, name, members}]
-    "preview_presets": [], # Önizleme şemaları [{"name", "mode", "zone_modes", "groups"}]
-    "split_groups": False, # False: Önizleme ve Yerleşim grupları / şemaları ortak (12.5)
+    "zone_modes": {},      # cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
@@ -89,12 +85,11 @@ DEFAULTS = {
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "user_themes": [],         # [{"name", "colors": tema.theme_full biçimi: renkler + bütün görünüm ayarları}]
-    "sidebar_collapsed": False,
     "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (Project Ads hazırlığı)
     "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
-    "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; yeni arayüzde çerçeve sürüklenir
+    "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; çerçeve sürüklenir
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }

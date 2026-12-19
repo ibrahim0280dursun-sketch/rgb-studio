@@ -1,7 +1,7 @@
-"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası), _engine (144 FPS döngü:
-bağlan, hesapla, cihazlara gönder) ve _tick (arayüzü yenileme, uiq kuyruğunu boşaltma).
+"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü: bağlan, hesapla,
+cihazlara gönder).
 
-Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, tema, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -13,12 +13,6 @@ import sys
 import time
 
 try:
-    import tkinter as tk
-    from tkinter import messagebox
-except ImportError:  # sadece efekt testleri için
-    tk = None
-
-try:
     from openrgb import OpenRGBClient
 except ImportError:
     OpenRGBClient = None
@@ -27,8 +21,7 @@ from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
-from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature, to_hex
-from .tema import ACC, ACC_H, hex_to_rgb, PINK
+from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
     led_positions, linear_u, projector, VIRTUAL)
 from .kanal import Lane, rgb_of
@@ -531,11 +524,8 @@ class Motor:
             # Caps / Num / Scroll Lock durumu (sadece açıldıysa, 5 kez/sn)
             if any(lock_cfg.values()) and now >= next_lock:
                 next_lock = now + 0.2
-                with self.lock:
-                    ui_lock = getattr(self, "lock_state", None)
-                # arayüz iş parçacığının okuduğu değer (Tk mesaj işlediği için güncel) varsa o, yoksa burada oku
-                locks = ui_lock[1] if ui_lock and time.time() - ui_lock[0] < 1.0 else read_lock_keys()
-                locks = INPUT.locks(locks)     # kancada görülen basışlar (arka plandayken de doğru)
+                INPUT.lock_base = read_lock_keys()     # program açılırken açık olan kilit: ilk basış onu kapatır
+                locks = INPUT.locks(INPUT.lock_base)     # kancada görülen basışlar (arka plandayken de doğru)
             own_leds = {}                      # klavyenin kendi göstergesi bizim rengimizi ezmesin
             if client is not None and bright > 0 and any(lock_cfg.values()):
                 for tg in targets:
@@ -715,93 +705,3 @@ class Motor:
                 client.disconnect()
             except Exception:
                 pass
-
-    # ================= Ekran yenileme =================
-    def _tick(self):
-        self.ui_beat = time.time()            # arayüz yaşıyor (tek kopya kilidi bunu kontrol eder)
-        while True:
-            try:
-                kind, data = self.uiq.get_nowait()
-            except queue.Empty:
-                break
-            if kind == "status":
-                self._set_status(*data)
-            elif kind == "devices":
-                self._on_devices(data)
-            elif kind == "error":
-                messagebox.showerror("RGB Studio", data)
-            elif kind == "next_mode":
-                self._next_mode()
-            elif kind == "colors":
-                self._render_palette()
-            elif kind == "tray":
-                self._tray_action(data)
-            elif kind == "openrgb_restart?":
-                self._ask_restart_openrgb()
-            elif kind == "openrgb_locate?":
-                self._locate_openrgb()
-            elif kind == "deps_done":
-                self._deps_done(*data)
-            elif kind == "updated":
-                self._updated(data)
-            elif kind == "update_found":
-                self._update_found(*data)
-            elif kind == "update_failed":
-                self._set_status("Güncelleme yapılamadı: " + str(data), "warn")
-            elif kind == "update_check":
-                self._update_checked(data)
-            elif kind == "whats_new":
-                self._show_release_notes(*data)
-            elif kind == "audio":
-                self._render_audio()
-
-        self._tickn += 1
-        if self._tickn % 5 == 0 and any(self.lock_keys.values()):   # kilit tuşları: 0,2 sn'de bir, ana iş parçacığında
-            st = read_lock_keys()
-            if st:
-                with self.lock:
-                    self.lock_state = (time.time(), st)
-                try:                                 # program öndeyse okuma güvenilir: izlenen durumu düzelt
-                    focused = self.root.focus_displayof() is not None
-                except Exception:
-                    focused = False
-                INPUT.lock_seen(st, focused)
-        try:
-            visible = str(self.root.state()) not in ("withdrawn", "iconic")
-        except Exception:
-            visible = True
-        if visible:
-            if self.page in ("preview", "layout"):
-                with self.lock:
-                    scene, preview = list(self.scene_ui), dict(self.preview)
-                if self.page == "preview":                 # Cihazlar sayfasında gizlenenler önizlemede görünmez
-                    hidden = set(self.s.get("hidden_zones") or [])
-                    scene = [t for t in scene if t["id"] not in hidden]
-                (self.preview_view if self.page == "preview" else self.layout_view).draw(scene, preview)
-            if self._tickn % 3 == 0:
-                with self.lock:
-                    first = next(iter(self.preview.values()), [])
-                k = len(self.strip_items)
-                for i, it in enumerate(self.strip_items):
-                    c = first[int(i * len(first) / k)] if first else mix(hex_to_rgb(ACC), hex_to_rgb(PINK), i / k)
-                    hx = to_hex(c)
-                    if self._strip_last.get(i) != hx:
-                        self.strip.itemconfigure(it, fill=hx)
-                        self._strip_last[i] = hx
-            if self.page == "devices" and self._tickn % 25 == 1:      # kare/sn yazıları saniyede bir yenilenir
-                self._render_devices()
-            if self.page == "fan" and self._tickn % 25 == 1:
-                self._update_fan_page()
-            if self.page == "server" and self._tickn % 12 == 1:
-                self._update_server_page()
-            if self._tickn % 10 == 0:
-                cls = self.effect_cls
-                self.react_hint.configure(text=INPUT.error or "")
-                if getattr(cls, "needs_audio", False):
-                    self.hint.configure(text=AUDIO.error or f"♪  Bilgisayarda çalan sesi dinliyor"
-                                        f"{' (' + AUDIO.backend + ')' if AUDIO.backend else ''}. Bir şarkı aç.",
-                                        fg=PINK if AUDIO.error else ACC_H)
-                else:
-                    self.hint.configure(text="")
-        if self.running:
-            self.root.after(40, self._tick)

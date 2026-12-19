@@ -105,7 +105,7 @@ def ekrandan_renk():
     """Damlalık (damlalik.py, ayrı süreç): tıklanan rengi "#rrggbb" verir; vazgeçildi / açılamadı: ""."""
     try:
         r = subprocess.run([windowless_python(), os.path.join(APP_DIR, "studio", "damlalik.py")],
-                           capture_output=True, text=True, timeout=120, creationflags=NO_WINDOW)
+                           capture_output=True, text=True, errors="replace", timeout=120, creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return r.stdout.strip()
@@ -119,7 +119,7 @@ def bilgisayari_uyut():
 
 def pip_install(pkgs):
     r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade", *pkgs],
-                       capture_output=True, text=True, creationflags=NO_WINDOW)
+                       capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
     return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
 
 
@@ -362,7 +362,7 @@ def set_autostart(on):
                 f.write(TASK_XML.format(cmd=_xml(app_launcher()), args=_xml(f'"{MAIN_SCRIPT}" --tray'),
                                         cwd=_xml(APP_DIR)))
             r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/XML", xml_path, "/F"],
-                               capture_output=True, text=True, creationflags=NO_WINDOW)
+                               capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
             task_ok = r.returncode == 0
             msgs.append((r.stdout + r.stderr).strip())
         finally:
@@ -391,7 +391,7 @@ def set_autostart(on):
     except OSError:
         pass
     if _task_exists():
-        r = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True, text=True,
+        r = subprocess.run(["schtasks", "/Delete", "/TN", TASK_NAME, "/F"], capture_output=True, text=True, errors="replace",
                            creationflags=NO_WINDOW)
         if r.returncode != 0:
             return False, (r.stdout + r.stderr).strip()
@@ -534,7 +534,7 @@ def ensure_launcher_exe(force=False):
                  if os.path.isfile(ico)] + [cmd + [src]]
         errors = []
         for c in tries:
-            r = subprocess.run(c, capture_output=True, text=True, creationflags=NO_WINDOW, timeout=60)
+            r = subprocess.run(c, capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW, timeout=60)
             if r.returncode == 0 and os.path.isfile(out):
                 break
             errors.append(((r.stdout or "") + (r.stderr or "")).strip()[-600:])

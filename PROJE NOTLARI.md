@@ -4,7 +4,7 @@ Bu dosya, projeye sonradan dönen birinin (ya da yeni bir Claude sohbetinin) her
 sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı oku / yükle.
 
 ## Ne bu proje
-İbrahim'in kendi RGB ve fan kontrol programı. Python + Tkinter arayüz, ışıklara OpenRGB
+İbrahim'in kendi RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara OpenRGB
 (SDK sunucusu, port 6742) üzerinden ulaşır. Fan hızı ve sıcaklıklar LibreHardwareMonitor
 (`HardwareMonitor` paketi) ile, ayrı bir işlemde okunur/ayarlanır.
 
@@ -21,13 +21,13 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
 
 ## Klasör yapısı
 - `program/` – kullanıcının gördüğü klasör: yalnızca `RGB Studio.exe` (program kendisi derler, git'te yok) ve `dosyalar/` (13.3)
-- `program/dosyalar/` – dağıtılan dosyalar, ayarlar, loglar, runtime: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 25 küçük
+- `program/dosyalar/` – dağıtılan dosyalar, ayarlar, loglar, runtime: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 35 küçük
   dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
-- `program/dosyalar/arayuz/` – yeni HTML / CSS arayüzü (13.0: bütün sayfalar, yeni kurulumda varsayılan). Görünüm `stil.css`'in başındaki
+- `program/dosyalar/arayuz/` – HTML / CSS arayüzü (tek arayüz; eski Tkinter arayüzü 13.23'ten sonra kaldırıldı). Görünüm `stil.css`'in başındaki
   değişkenlerden değişir; pencere `pywebview` ile açılır
-- `testler/` – sahte OpenRGB (`fake_server.py`), sahte ama kuralları sıkı Tk (`stricttk/`),
+- `testler/` – sahte OpenRGB (`fake_server.py`), sahte cihazlar (`sahte.py`),
   testler ve `testleri_calistir.py`
 - Eski sürümler klasörde tutulmaz (git geçmişinde). Güncellemede yalnızca o anki sürüm `dosyalar/yedek/`e alınır, yeni sürüm açılınca silinir
 - Dağıtım zip'i GitHub Releases'ta (`.github/workflows/surum.yml` her birleştirmede hazırlar; `dagitim/` klasörü 12.8'de kaldırıldı)
@@ -49,13 +49,12 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   iş parçacığı (en yeni kare kazanır, OpenRGB kuyruğu birikmez).
 - Yerleşim: sahne 1000×620. `led_positions`, `fan_layout`, `projector` (yön),
   `_build_targets` (cihaz başına yön, gruplar, elle yerleştirilen LED'ler).
-- Arayüz: sayfalar `PAGES`; `FlowFrame` (sarmalanan düğme dizileri), `ScrollFrame`,
-  `ModernScale`, `PaletteEditor`, `ColorPicker`; temalar `apply_theme`.
+- Arayüz: sayfalar `uygulama.PAGES` + `arayuz/sayfalar/`; Python köprüsü `kopru.py`, pencere `pencere.py`.
 - Fan: ayrı işlemde `fan_worker`, modlar BIOS / Özel eğri / Sabit / Sıcaklığa göre.
 - Tek kopya: 127.0.0.1:46769, sürüm devri; takılı kopya kapatılır.
 
 ## Öğrenilen dersler (tekrar düşmeyelim)
-- Tk'de bir yerleşim sırasında `after_idle` ile kendini yeniden sıraya koymak
+- (eski Tk arayüzü) Tk'de bir yerleşim sırasında `after_idle` ile kendini yeniden sıraya koymak
   `update_idletasks` içinde **sonsuz döngü** yapar (v11.2/11.3 donması). Zamanlayıcı kullan.
 - Yeniden çizilen panellerde etikete `<Configure>` bağlantısı eklemek **sızıntı** yapar
   (v11.7: silinmiş etiketlere binlerce hata). `auto_wrap` kapsayıcı başına tek bağlantı kurar.

@@ -232,7 +232,7 @@ class OutputSwitch:
 OUTPUTS = OutputSwitch()
 
 
-# ---- arayüz için (Tk'siz): eski (sayfa_ses) ve yeni (kopru) arayüz aynı işlevleri kullanır ----
+# ---- arayüz için (kopru) ----
 def audio_rows(s, view):
     """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıranın sonuna,
     adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.
