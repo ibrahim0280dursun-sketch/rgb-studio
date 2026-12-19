@@ -929,14 +929,259 @@ class StarDust(Effect):
 EFFECTS += [RainbowComet, BreathWave, StarDust]
 
 
+# ----------------------------------------------------------------------------
+# 13.24 ışık modları
+# ----------------------------------------------------------------------------
+def rise(x):
+    """Yumuşak geçiş (0..1): yavaş başlar, yavaş biter."""
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+class Fireflies(Effect):
+    name = "Ateş böcekleri"
+
+    def setup(self, n):
+        super().setup(n)
+        self.flies = [[random.random() * n, random.random(), i] for i in range(max(2, n // 10))]
+
+    def frame(self, t, dt, p):
+        n, cols = self.n, palette(p)
+        out = [BLACK] * n
+        for f in self.flies:                       # [konum, ömür 0..1, renk sırası]
+            f[0] = (f[0] + math.sin(t * 0.7 * p.speed + f[2] * 2.4) * dt * p.speed * n * 0.05) % n
+            f[1] += dt * p.speed * (0.25 + 0.05 * (f[2] % 4))
+            if f[1] >= 1:
+                f[0], f[1], f[2] = random.random() * n, 0.0, f[2] + 1
+            glow = math.sin(math.pi * f[1]) ** 2
+            for i in range(int(f[0]) - 2, int(f[0]) + 4):
+                k = max(0.0, 1 - abs(i - f[0]) / 2) * glow
+                out[i % n] = add(out[i % n], scale(cols[f[2] % len(cols)], k))
+        return out
+
+
+class Snowfall(Effect):
+    name = "Kar yağışı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.flakes = [[random.random() * n, random.uniform(0.05, 0.16), random.uniform(0.4, 1.0)]
+                       for _ in range(max(2, n // 6))]
+
+    def frame(self, t, dt, p):
+        n = self.n
+        out = [(6, 14, 46)] * n
+        for f in self.flakes:                      # [konum, hız, parlaklık]
+            f[0] = (f[0] + dt * p.speed * n * f[1]) % n
+            for i in (int(f[0]), int(f[0]) + 1):
+                out[i % n] = mix(out[i % n], WHITE, f[2] * max(0.0, 1 - abs(i - f[0])))
+        return out
+
+
+class Fireworks(Effect):
+    name = "Havai fişek"
+
+    def setup(self, n):
+        super().setup(n)
+        self.shells, self.next = [], 0.0
+
+    def frame(self, t, dt, p):
+        n = self.n
+        if t >= self.next:
+            self.next = t + random.uniform(0.4, 1.3) / p.speed
+            self.shells = self.shells[-5:] + [[random.uniform(0.15, 0.85) * n, 0.0, hsv(random.random())]]
+        out = [BLACK] * n
+        for s in self.shells:                      # [merkez, yaş 0..1, renk]
+            s[1] += dt * p.speed * 0.9
+            fade = max(0.0, 1 - s[1]) ** 2
+            reach = max(2.0, n * 0.22) * (1 - fade)
+            for i in range(n):
+                d = abs(i - s[0])
+                k = max(0.0, 1 - abs(d - reach) / 2) + (0.35 if d < reach else 0.0)
+                if k and fade:
+                    out[i] = add(out[i], scale(mix(s[2], WHITE, 0.8 * max(0.0, 1 - s[1] * 6)), min(1.0, k) * fade))
+        return out
+
+
+class CrossWaves(Effect):
+    name = "Kesişen dalgalar"
+
+    def frame(self, t, dt, p):
+        n, s = self.n, t * p.speed * 0.4
+        out = []
+        for i in range(n):
+            a = (math.sin(2 * math.pi * (i / n * 1.5 - s)) + 1) / 2
+            b = (math.sin(2 * math.pi * (i / n * 1.5 + s)) + 1) / 2
+            out.append(add(scale(p.c1, a ** 3), scale(p.c2, b ** 3)))
+        return out
+
+
+class Stacking(Effect):
+    name = "Yığılan ışıklar"
+    BLOCKS = 8
+
+    def setup(self, n):
+        super().setup(n)
+        self.done, self.pos, self.turn = 0, 0.0, 0      # yığılan parça, düşenin yolu 0..1, renk sırası
+
+    def frame(self, t, dt, p):
+        n, cols = self.n, palette(p)
+        blocks = min(self.BLOCKS, n)
+        size = n / blocks
+        self.pos += dt * p.speed * 1.6
+        if self.pos >= 1:
+            self.pos, self.done = 0.0, self.done + 1
+            if self.done > blocks:                 # doldu ve bir süre bekledi: baştan
+                self.done, self.turn = 0, self.turn + blocks
+        out = []
+        head = self.pos ** 2 * (n - self.done * size)     # düşerken hızlanır
+        for i in range(n):
+            k = int((n - 1 - i) / size)                  # sondan kaçıncı parça
+            if k < self.done:
+                out.append(cols[(self.turn + k) % len(cols)])
+            elif self.done < blocks and head - size <= i < max(head, 1):
+                out.append(cols[(self.turn + self.done) % len(cols)])
+            else:
+                out.append(BLACK)
+        return out
+
+
+class Curtain(Effect):
+    name = "Perde"
+
+    def frame(self, t, dt, p):
+        n, cols = self.n, palette(p)
+        x = t * p.speed * 0.5
+        step, part = int(x), rise((x % 1) * 1.25)          # açılır, biraz bekler
+        new, old = cols[(step + 1) % len(cols)], cols[step % len(cols)]
+        if len(cols) == 1:                                 # tek renk: bir açılır bir kapanır
+            new, old = (new, BLACK) if step % 2 else (BLACK, new)
+        c, edge = (n - 1) / 2, part * (n / 2 + 1)
+        return [mix(old, new, edge - abs(i - c)) for i in range(n)]
+
+
+class Collision(Effect):
+    name = "Çarpışan yıldızlar"
+
+    def frame(self, t, dt, p):
+        n = self.n
+        x = (t * p.speed * 0.5) % 1
+        c, tail = (n - 1) / 2, max(2.0, n * 0.25)
+        if x < 0.6:                                        # iki uçtan ortaya
+            pos = (x / 0.6) ** 2 * (c + 1)
+            out = []
+            for i in range(n):
+                a, b = pos - i, pos - (n - 1 - i)
+                ka = max(0.0, 1 - a / tail) ** 2 if a >= 0 else 0.0
+                kb = max(0.0, 1 - b / tail) ** 2 if b >= 0 else 0.0
+                out.append(add(scale(p.c1, ka), scale(p.c2, kb)))
+            return out
+        age = (x - 0.6) / 0.4                              # çarpışma: ortadan yayılan parlama
+        flash = mix(WHITE, mix(p.c1, p.c2, 0.5), age * 3)
+        return [scale(flash, (1 - age) ** 2 * max(0.0, min(1.0, 1 + age * n * 0.7 - abs(i - c)))) for i in range(n)]
+
+
+class Storm(Effect):
+    name = "Fırtına"
+
+    def setup(self, n):
+        super().setup(n)
+        self.k, self.at, self.next = 0.0, 0, 1.0
+
+    def frame(self, t, dt, p):
+        n, s = self.n, t * p.speed
+        self.k *= 0.5 ** (dt * 14)
+        if t >= self.next:                                 # şimşek: rastgele bir yerden, bazen arka arkaya
+            self.k, self.at = 1.0, random.randrange(n)
+            self.next = t + (random.uniform(0.08, 0.2) if random.random() < 0.45 else random.uniform(1.0, 4.0) / p.speed)
+        out = []
+        for i in range(n):
+            cloud = (math.sin(i / n * 7 + s * 0.6) + math.sin(i / n * 13 - s * 0.9)) / 4 + 0.5
+            rain = max(0.0, math.sin(2 * math.pi * (i * 0.21 - s * 1.5))) ** 8
+            c = add(mix((8, 8, 40), (40, 45, 110), cloud), scale((40, 110, 190), rain * 0.7))
+            out.append(mix(c, (225, 225, 255), self.k * max(0.15, 1 - abs(i - self.at) / (n * 0.3))))
+        return out
+
+
+class CherryBlossom(Effect):
+    name = "Kiraz çiçeği"
+    STOPS = [(255, 70, 130), (255, 130, 180), (255, 35, 100)]
+
+    def frame(self, t, dt, p):
+        n, s = self.n, t * p.speed
+        out = []
+        for i in range(n):
+            petal = max(0.0, math.sin(i * 2.3 + s * 0.8) * math.sin(i * 1.1 - s * 0.5)) ** 3
+            base = scale(pal(self.STOPS, i / n + s * 0.04), 0.45 + 0.2 * math.sin(i / n * 6.28 + s * 0.6))
+            out.append(mix(base, (255, 215, 230), petal))
+        return out
+
+
+class Silk(Effect):
+    name = "İpek"
+
+    def frame(self, t, dt, p):
+        n, s, cols = self.n, t * p.speed, palette(p)
+        out = []
+        for i in range(n):
+            x = i / n * 2 * math.pi
+            fold = math.sin(x + s * 0.5) + 0.6 * math.sin(2 * x - s * 0.8) + 0.4 * math.sin(3 * x + s * 0.35)
+            out.append(scale(pal(cols, 0.22 * fold + s * 0.03), 0.3 + 0.7 * ((math.sin(fold * 2.2) + 1) / 2)))
+        return out
+
+
+class ElectricArc(Effect):
+    name = "Elektrik arkı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.k, self.ends, self.next = [0.0] * n, (0, 0), 0.0
+
+    def frame(self, t, dt, p):
+        n = self.n
+        self.k = [x * 0.5 ** (dt * 12) for x in self.k]
+        if t >= self.next:                                 # ark yer değiştirir
+            a = random.randrange(n)
+            self.ends = (a, a + random.randint(max(1, n // 8), max(2, n // 3)))
+            self.next = t + random.uniform(0.15, 0.7) / p.speed
+        for i in range(*self.ends):
+            if random.random() < dt * 25:
+                self.k[i % n] = random.uniform(0.5, 1.0)
+        return [add(scale(p.c1, 0.05), scale(mix(p.c1, WHITE, x ** 2 * 0.8), x)) for x in self.k]
+
+
+class Mosaic(Effect):
+    name = "Renk mozaiği"
+
+    def setup(self, n):
+        super().setup(n)
+        self.ph = [random.random() for _ in range(n)]
+        self.seed = [random.randrange(1000) for _ in range(n)]
+
+    def frame(self, t, dt, p):
+        cols, out = palette(p), []
+        for ph, seed in zip(self.ph, self.seed):
+            x = t * p.speed * 0.35 + ph
+            k, part = int(x) + seed, rise((x % 1) * 2 - 1)          # yarısı bekleme, yarısı geçiş
+            a, b = cols[k % len(cols)], cols[(k + 1) % len(cols)]
+            # tek renkte de hareket olsun: kare kare parlaklık farkı
+            out.append(mix(scale(a, 1 - 0.3 * (k % 3)), scale(b, 1 - 0.3 * ((k + 1) % 3)), part))
+        return out
+
+
+EFFECTS += [Fireflies, Snowfall, Fireworks, CrossWaves, Stacking, Curtain, Collision, Storm, CherryBlossom, Silk,
+            ElectricArc, Mosaic]
+
+
 # Modun kaç renk kullandığı (12.10, Modlar listesindeki işaret): 1 / 2 = p.c1 / p.c2, PALET = paletteki bütün
 # işaretli renkler. Listede olmayan modlar kendi renklerini kullanır ('Renk değiştir' onları değiştirmez).
 PALET = -1
 _COLOR_COUNT = {
-    1: (Static, Breathing, Comet, Larson, Strobe, Heartbeat, Sparkle, Meteor, CPULoad, Neon, Radar, SineWave),
-    2: (DualComet, Lightning, Fill, PulseTrain, Glitch, DualScanner, ShootingStar),
+    1: (Static, Breathing, Comet, Larson, Strobe, Heartbeat, Sparkle, Meteor, CPULoad, Neon, Radar, SineWave,
+        ElectricArc),
+    2: (DualComet, Lightning, Fill, PulseTrain, Glitch, DualScanner, ShootingStar, CrossWaves, Collision),
     PALET: (TwoColorBreathing, Gradient, HalfSpin, TheaterChase, ColorWipe, Twinkle, Ripple, Bounce, Snake,
-            PaletteCycle, PaletteWave, BreathWave, StarDust),
+            PaletteCycle, PaletteWave, BreathWave, StarDust, Fireflies, Stacking, Curtain, Silk, Mosaic),
 }
 for _n, _classes in _COLOR_COUNT.items():
     for _c in _classes:

@@ -5,12 +5,6 @@
 sayfalar.sistem = (() => {
   let guncelYazi = null, guncelMetin = "";
 
-  function kart(baslik, ...icerik) {
-    const k = el("section", "kart");
-    k.append(el("h2", null, baslik), ...icerik);
-    return k;
-  }
-  const aciklama = t => el("p", "aciklama", t);
   const sira = (...d) => { const x = el("div", "dizi ust-bosluk"); x.append(...d); return x; };
   const tazele = async () => ciz(await py("sistem"));
 

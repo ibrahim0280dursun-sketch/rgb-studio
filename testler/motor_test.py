@@ -198,7 +198,7 @@ ok.append("kilit tuşları")
 # --- kısayollar ve Renk değiştir
 K=lambda **kw: NS(**{"name":None,"vk":None,"char":None,**kw})
 assert r.hotkey_name(K(name="ctrl_l"))=="ctrl" and r.hotkey_name(K(vk=0x4D, char="\r"))=="m" and r.hotkey_label(["m","ctrl","shift"])=="Ctrl + Shift + M"
-I.down.clear(); I.drain(); assert app._add_hotkey(["ctrl","m"],"color") and app._add_hotkey(["mouse:x1"],"mode") and app.s["hotkeys"]==app.hotkeys
+I.down.clear(); I.drain(); assert app._add_hotkey(["ctrl","m"],"color") and app._add_hotkey(["mouse:x1"],"mode"); app._autosave(); assert app.s["hotkeys"]==app.hotkeys
 assert I.key_down("m") is None and I.key_down("ctrl")=="color" and I.key_down("ctrl") is None     # tek tuş değil; basılı tutmak tekrarlamaz
 I.key_up("ctrl"); I.key_up("m"); assert I.key_down("mouse:x1")=="mode" and I.key_down("mouse:left") is None; I.key_up("mouse:x1")
 def kisayol(): time.sleep(0.2); I.drain(); I.key_down("ctrl"); I.key_down("m"); I.key_up("m"); I.key_up("ctrl")
@@ -266,6 +266,11 @@ assert "deneme" in open(os.path.join(r.LOG_DIR,kayit[0]),encoding="utf-8").read(
 import kaldirma as k
 kd=tempfile.mkdtemp(); k.ROOT_DIR=os.path.join(kd,"program"); k.APP_DIR=os.path.join(k.ROOT_DIR,"dosyalar"); os.makedirs(k.APP_DIR); os.makedirs(os.path.join(kd,"testler")); open(os.path.join(kd,"README.md"),"w").close()
 assert k.install_root()==kd; c=open(k.cleanup_script([], kd), encoding="utf-8").read(); assert 'cd /d "%TEMP%"' in c and "goto tekrar" in c
+# --- ayarların tek kayıt yeri (_collect_settings): her alan değiştirilir, kaydedilir, yeniden açılınca aynı gelir
+app.react_light={"kb":(1,2,3),"ms":None}; app.react_colors=[(9,8,7),(6,5,4)]; app.lock_color=(1,1,2); app.lock_flash_color=(3,3,4); app.lock_flash=not app.lock_flash
+app.layout_center=(123.0,234.0); app.fps=60; app.flow=r.FLOWS[1]; app.direction=r.DIRECTIONS[2]; app.color_switch="random"; app.favorites=["b:Okyanus"]; app.color_order={"z":"BGR"}
+app.layout_groups=[{"id":"g1","name":"G","members":["x","y"]}]; app.layout_presets=[{"name":"S","fav":True}]; app.user_themes=[{"name":"T","colors":{"bg":"#010203"}}]; app.react_ms=r.MOUSE_REACTIONS[1]
+app._autosave(); a2=r.App(); farkli=[k for k in r.App.FIELDS if getattr(a2,k)!=getattr(app,k)]; assert not farkli, farkli
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
 for x in ok: print("  ✓", x)
 print("MOTOR TESTİ OK"); sys.stdout.flush(); os._exit(0)

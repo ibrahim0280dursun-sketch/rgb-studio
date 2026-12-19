@@ -1,30 +1,24 @@
-"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü: bağlan, hesapla,
-cihazlara gönder).
+"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
+Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
-Bağlı olduğu modüller: ayarlar, kanal, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: ayarlar, baglanti, ham_girdi, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
 import json
 import math
 import random
-import queue
 import sys
 import time
-
-try:
-    from openrgb import OpenRGBClient
-except ImportError:
-    OpenRGBClient = None
 
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
-from .ayarlar import AUTO_FAN_LEDS, PREVIEW_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
-from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout, FPS,
+from .ayarlar import PREVIEW_LEDS
+from .baglanti import Baglanti
+from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout,
     led_positions, linear_u, projector, VIRTUAL)
-from .kanal import Lane, rgb_of
 from .sahne import bright_from_pct, intensity_tau
 
 
@@ -227,21 +221,206 @@ class Motor:
         cols = self._instance(key, cls, tg["m"]).frame(t, dt, p)
         return [cols[k] for k in tg["uidx"]]
 
+    # ---- _engine'in parçaları; c: bu karenin ayar kopyası (_frame_settings) ----
+    def _frame_settings(self, old):
+        """Ortak ayarların bu kareye ait kopyası. Bölge ayarı / yerleşim yalnızca layout_ver değişince kopyalanır (old'dan sürer)."""
+        with self.lock:
+            c = SimpleNamespace(
+                cls=self.effect_cls, p=SimpleNamespace(**vars(self.params)), power=bool(self.power),
+                bright=self.brightness if self.power else 0.0, intensity=self.intensity,
+                sel=set(self.sel), fans=set(self.fans), orders=dict(self.color_order),
+                test=dict(self.test) if self.test else None, probe=self.led_probe,
+                react_kb=self.react_kb, react_ms=self.react_ms, react_cols=list(self.react_colors),
+                light=dict(self.react_light), rand_cols=self.color_switch == "random",
+                kb_life=react_life(self.react_kb, self.react_time.get("kb")),
+                ms_life=react_life(self.react_ms, self.react_time.get("ms")),
+                lock_cfg=dict(self.lock_keys), lock_col=self.lock_color, lock_flash=self.lock_flash,
+                lock_flash_col=self.lock_flash_color, zone_ov=dict(self.zone_ov), color_seq=self.color_seq,
+                flow=self.flow, direction=self.direction, ver=self.layout_ver)
+            if old is not None and old.ver == c.ver:
+                c.zone_cfg, c.layout, c.zone_key = old.zone_cfg, old.layout, old.zone_key
+            else:
+                c.zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
+                c.layout = {k: dict(v) for k, v in self.layout.items()}
+                c.zone_key = json.dumps(c.zone_cfg, sort_keys=True)
+        return c
+
+    @staticmethod
+    def _zone_params(c):
+        """Cihaza özel modların parametreleri: {anahtar: (sınıf, p)} ve {anahtar: kendi ayarları}. Renk / hız ortaktır, şarkı modu
+        ayarı moda özeldir; kendi modunun renk / hız / parlaklık / yoğunluğu varsa o kullanılır."""
+        params, owns = {}, {}
+        for key, cls, focus, sens, thr, own in c.zone_ov.values():
+            if key in params:
+                continue
+            p = SimpleNamespace(**vars(c.p))
+            p.focus, p.sens, p.thr = focus, sens, thr
+            if own:
+                if own["colors"]:
+                    p.colors = list(own["colors"])
+                    if c.color_seq:      # Renk değiştir kendi renkli modları da değiştirir
+                        p.colors = [c.color_seq[j % len(c.color_seq)] for j in range(len(p.colors))]
+                    p.c1, p.c2 = p.colors[0], p.colors[1 if len(p.colors) > 1 else 0]
+                p.speed = own["speed"]
+                owns[key] = own
+            params[key] = (cls, p)
+        return params, owns
+
+    def _change_colors(self, c, targets, scope):
+        """Renk değiştir (12.14): kısayolun cihazı bir gruptaysa yalnızca cihaz + grubu değişir (scope; ton kayar), değilse hepsi.
+        Kendi renklerini kullanan modlarda (Şelale, Galaksi…) liste rengi olmaz, tonları kayar."""
+        step = random.uniform(0.15, 0.85) if c.rand_cols else 1 / 6
+        # 12.16: palet modları listeden renk alır; ama listede tek renk varsa "sıradaki" olmaz (hep o renge,
+        # ör. beyaza geçip kalıyordu): o zaman onların da tonu kayar, paletin rengi korunur
+        use_list = scope is None and (c.rand_cols or len(c.react_cols) > 1)
+        sh = dict(self.hue_shift)
+        for tg in targets:
+            if scope is None or tg["id"] in scope:
+                own, pal = sh.get(tg["id"], (0.0, 0.0))
+                sh[tg["id"]] = ((own + step) % 1.0, pal if use_list else (pal + step) % 1.0)
+        self.hue_shift = sh
+        if not use_list:
+            return
+        # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
+        with self.lock:
+            k = max(1, len(self.params.colors))
+            # 12.11: bütün renkler birden değişsin diye k adım ilerler; cihaza özel (kendi renkli)
+            # modlar da color_seq'ten renk alır (eskiden yalnızca genel mod değişiyordu)
+            self.react_idx += k if len(c.react_cols) > k else 1
+            if c.rand_cols:          # rastgele: birbirinden uzak, canlı tonlar (12.10)
+                h0 = random.random()
+                seq = [tuple(int(v) for v in hsv(h0 + j * 0.382 + random.uniform(-0.05, 0.05))) for j in range(8)]
+            else:
+                seq = [tuple(c.react_cols[(self.react_idx + j) % len(c.react_cols)]) for j in range(8)]
+            self.color_seq = seq
+            on = [seq[j % len(seq)] for j in range(k)]
+            self.params.colors, self.params.c1 = on, on[0]
+            self.params.c2 = on[1] if len(on) > 1 else on[0]
+            c.p = SimpleNamespace(**vars(self.params))
+
+    def _read_inputs(self, now, c, targets, fx):
+        """Basılan tuş / düğme ve kısayolları işler; fx: süren ışıklar (wave: dalga, row: yatay dalga, spot: tek LED / cihaz)."""
+        if c.react_kb != "Kapalı" or c.react_ms != "Kapalı" or any(c.lock_cfg.values()) or INPUT.hotkeys:
+            INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
+        boards = [tg for tg in targets if tg["dtype"] in ("KEYBOARD", "KEYPAD")]
+
+        def key_led(tg, names):
+            return next((tg["keys"][k] for k in names if k in tg["keys"]), None)
+
+        for kind, data in INPUT.drain():    # Raw Input pynput olmadan da olay yazar (12.11)
+            if kind == "hotkey":           # kısayol tuşu: mod ya da renk değiştir (12.9)
+                mode = "Mod değiştir" if data == "mode" else "Renk değiştir"   # renkler: tepki renkleri
+            else:
+                mode = c.react_kb if kind == "key" else c.react_ms
+            if mode == "Mod değiştir" and now - fx.switched > 0.4:
+                fx.switched = now
+                self.uiq.put(("next_mode", None))
+            elif mode == "Renk değiştir" and now - fx.switched > 0.08:
+                fx.switched = now
+                # tepki olarak seçilen Renk değiştir: fare tıklaması fareyi, tuş klavyeyi kaynak sayar
+                self._change_colors(c, targets, self._color_scope(targets, INPUT.hotkey_src if kind == "hotkey" else
+                                                                  frozenset(["mouse:"] if kind == "click" else ())))
+            elif mode in (KB_KEY, KB_ROW) and kind == "key":
+                tg, idx = next(((tg, i) for tg in boards for i in [key_led(tg, data)] if i is not None), (None, None))
+                if tg and mode == KB_ROW:
+                    fx.row.append((now, tg["id"], tg["pos"][idx]))
+                elif tg:
+                    fx.spot.append((now, tg["id"], idx))
+            elif mode in (MS_ALL, MS_KEY) and kind == "click":
+                mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
+                if mode == MS_ALL:
+                    fx.spot.extend((now, tg["id"], None) for tg in mice)
+                else:
+                    hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)] if i is not None), None)
+                    if hit:
+                        fx.spot.append((now, hit[0]["id"], hit[1]))
+                    elif mice:        # LED adları düğmeyi söylemiyorsa: tek LED'li bölgeyi / ilk bölgeyi yak
+                        fx.spot.append((now, min(mice, key=lambda tg: tg["n"])["id"], None))
+            elif mode == KB_WAVE and kind == "key":
+                origin = None
+                for tg in boards:
+                    idx = key_led(tg, data)
+                    if idx is not None:
+                        origin = tg["pos"][idx]
+                        break
+                    x, y, w, h = tg["box4"]
+                    origin = origin or (x + w / 2, y + h / 2)
+                if origin:
+                    fx.wave.append((now, origin))
+        fx.spot = [f for f in fx.spot if now - f[0] < max(c.kb_life, c.ms_life)][-48:]
+        fx.wave = [f for f in fx.wave if now - f[0] < c.kb_life][-24:]
+        fx.row = [f for f in fx.row if now - f[0] < c.kb_life][-24:]
+
+    def _shared_frames(self, t, dt, c, targets, modes):
+        """Tek şerit gibi akan kareler: {mod: kare} (Birleşik akış) ve {mod: {grup: kare}}."""
+        def frame(key, cls, p):
+            try:
+                return self._instance(key, cls, VIRTUAL).frame(t, dt, p)
+            except Exception:
+                return [BLACK] * VIRTUAL
+
+        whole, by_group = {}, {}
+        for mk, (cls, p) in modes.items():
+            sfx = (":" + mk) if mk else ""
+            if c.flow == "Birleşik":
+                whole[mk] = frame("_sahne" + sfx, cls, p)
+            else:
+                gids = {tg["gid"] for tg in targets if tg["gid"] and c.zone_ov.get(tg["id"], ("",))[0] == mk}
+                by_group[mk] = {gid: frame("_grup:" + gid + sfx, cls, p) for gid in gids}
+        return whole, by_group
+
+    @staticmethod
+    def _draw_reactions(tg, cols, now, c, fx, col_wave, col_spot):
+        """Tuş / tıklama ışıkları. Süre seçildiyse (13.20) dalga aynı yolu o sürede alır: yaşı türün kendi süresine ölçeklenir."""
+        if fx.wave:
+            cols = ripple_overlay(cols, tg["pos"], [(now - (now - t0) * RIPPLE_TIME / c.kb_life, o) for t0, o in fx.wave], now, col_wave)
+        mine = [(now - (now - t0) * ROW_TIME / c.kb_life, o) for t0, tid, o in fx.row if tid == tg["id"]]
+        if mine:
+            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, col_wave, tg["mat"][1] if tg["mat"] else 6)
+        life = c.ms_life if tg["dtype"] == "MOUSE" else c.kb_life
+        for t0, tid, idx in fx.spot:
+            if tid == tg["id"]:
+                k = max(0.0, 1 - (now - t0) / life) ** 1.5
+                cols = [mix(col, col_spot, k) if idx is None or idx == j else col for j, col in enumerate(cols)]
+        return cols
+
+    @staticmethod
+    def _draw_locks(tg, cols, c, locks):
+        """Kilit tuşlarının ışığı (LED'i olan her cihazda, klavye türü şart değil): açıkken kalıcı renk, basınca kısa yanıp sönme."""
+        n, lmap, cols = tg["n"], tg["lock_leds"], list(cols)
+
+        def leds(name, use_map):
+            if use_map:
+                return [i for i in lmap.get(name, ()) if i < n]
+            i = lock_led_index(tg["keys"], name)
+            return [] if i is None or i >= n else [i]
+
+        for name, on in locks.items():
+            if not (on and c.lock_cfg.get(name)):
+                continue
+            # kalıcı renk, basışın ışığı (geçiş rengi / tuş tepkisi) sönünce gelir
+            if (c.lock_flash or c.react_kb in (KB_KEY, KB_ROW, KB_WAVE)) and \
+                    time.time() - INPUT.lock_track.get(name, (on, 0.0))[1] < c.kb_life:
+                continue
+            for i in leds(name, lmap is not None):
+                cols[i] = c.lock_col
+        if c.lock_flash:
+            for name, on, t0 in list(INPUT.lock_flash):
+                k = lock_flash_power(time.time() - t0, c.kb_life if on else LOCK_FLASH_TIME)
+                # son basışla tersine dönen yanıp sönme biter (açılıp hemen kapatıldı)
+                if k <= 0 or not c.lock_cfg.get(name) or on != INPUT.lock_track.get(name, (on,))[0]:
+                    continue
+                for i in leds(name, bool(lmap and lmap.get(name))):
+                    cols[i] = mix(cols[i], c.lock_flash_col, k)
+        return cols
+
     def _engine(self):
         start = last = time.perf_counter()
-        client, zones, info, sig = None, {}, [], ()
-        next_try, next_scan = 0.0, 0.0
-        moded, auto_sized = set(), set()
-        lanes, dev_bufs, pushed, push_time = {}, {}, {}, {}
-        next_reassert = 0.0
-        key_fx, click_fx, last_switch = [], [], 0.0
-        spot_fx = []              # [(zaman, hedef id, LED no ya da None = bütün cihaz)]
-        row_fx = []               # yatay dalga: [(zaman, hedef id, (x, y))]
-        targets, tkey = [], None
-        cfg_ver, zone_cfg, layout, zone_key = None, {}, {}, ""   # bölge ayarı / yerleşim kopyası (layout_ver değişince)
+        link = Baglanti(self)
+        fx = SimpleNamespace(wave=[], row=[], spot=[], switched=0.0)
+        c, targets, tkey = None, [], None
         trails = {}                       # yoğunluk: her LED'in bir önceki gösterilen rengi
         locks, next_lock = {}, 0.0        # Caps/Num/Scroll Lock durumu
-        host, port = self.s["host"], int(self.s["port"])
         # Windows'ta bekleme ~15,6 ms'lik adımlarla uyanır (50 FPS isteyen döngü 33'te kalıyordu): 1 ms'ye indir
         winmm = None
         if sys.platform == "win32":
@@ -255,441 +434,112 @@ class Motor:
         fps_t, fps_n, sent_prev = start, 0, {}
         self.engine_fps, self.dev_fps = 0, {}      # gerçekte ulaşılan kare/sn: motor, {cihaz sırası: gönderilen}
 
-        if OpenRGBClient is None:
-            self.uiq.put(("status", ("openrgb-python yüklü değil: Sistem > Eksik paketleri kur", "bad")))
-
-        def stop_lanes():
-            for ln in lanes.values():
-                ln.stop()
-            lanes.clear()
-            dev_bufs.clear()
-            pushed.clear()
-
-        def drop(msg):
-            nonlocal client, next_try, tkey
-            stop_lanes()
-            try:
-                client.disconnect()
-            except Exception:
-                pass
-            client, next_try, tkey = None, time.perf_counter() + 2.0, None
-            self.connected = False
-            self.uiq.put(("status", (msg, "bad")))
-
-        def rescan(force=False):
-            nonlocal zones, info, sig, tkey
-            zones, info = scan_devices(client)
-            for z in info:
-                if (z["fan_ok"] and z["fan_hint"] and z["n"] == 0 and z["hi"] > z["lo"]
-                        and z["zid"] not in auto_sized):
-                    auto_sized.add(z["zid"])
-                    zones[z["zid"]][1].resize(min(AUTO_FAN_LEDS, z["hi"]))
-                    time.sleep(0.3)
-                    client.update()
-                    zones, info = scan_devices(client)
-            new_sig = signature(info)
-            if force or new_sig != sig:
-                sig, tkey = new_sig, None
-                moded.clear()
-                stop_lanes()
-                self.uiq.put(("devices", info))
-                self.uiq.put(("status", (f"Bağlı  ·  {len(client.devices)} cihaz", "ok")))
-            self.dev_count = len(client.devices)
-
         while self.running:
             now = time.perf_counter()
             dt, last, t = min(0.1, now - last), now, now - start
-
-            # --- bağlantı ---
-            if client is None and OpenRGBClient is not None and now >= next_try:
-                try:
-                    client = OpenRGBClient(host, port, "RGB Studio")
-                    self.connected, self.connected_at = True, time.perf_counter()
-                    rescan(force=True)
-                    next_scan = now + RESCAN_EVERY
-                except Exception:
-                    client, next_try = None, now + 3.0
-                    self.connected = False
-                    self.uiq.put(("status", ("OpenRGB bekleniyor…", "wait")))
-
-            # --- komutlar ---
-            while True:
-                try:
-                    cmd = self.cmds.get_nowait()
-                except queue.Empty:
-                    break
-                if cmd[0] == "rescan" and client is not None:       # klavye düzeni değişti: tuşların yerleri yeniden hesaplanır
-                    rescan(force=True)
-                if cmd[0] == "resize" and client is not None and cmd[1] in zones:
-                    try:
-                        z = zones[cmd[1]][1]
-                        if len(z.leds) != cmd[2]:
-                            z.resize(cmd[2])
-                            time.sleep(0.3)
-                            client.update()
-                            rescan()
-                    except Exception as e:
-                        self.uiq.put(("error", f"LED sayısı değiştirilemedi:\n{e}"))
-
-            if client is not None and now >= next_scan:
-                next_scan = now + RESCAN_EVERY
-                try:
-                    client.update()
-                    rescan()
-                except Exception:
-                    drop("Bağlantı koptu, yeniden bağlanıyor…")
-            if any(ln.error for ln in lanes.values()):
-                drop("Bağlantı koptu, yeniden bağlanıyor…")
-
-            # --- ayarların kopyası ---
-            with self.lock:
-                cls = self.effect_cls
-                p = SimpleNamespace(**vars(self.params))
-                bright = self.brightness if self.power else 0.0
-                power = bool(self.power)
-                sel, fans = set(self.sel), set(self.fans)
-                orders = dict(self.color_order)
-                test = dict(self.test) if self.test else None
-                react_kb, react_ms = self.react_kb, self.react_ms
-                flow, direction, lver = self.flow, self.direction, self.layout_ver
-                if lver != cfg_ver:
-                    # bölge ayarları ve yerleşim her değiştiğinde layout_ver artar: kopya sadece o zaman alınır
-                    # (eskiden her karede kopyalanıp JSON'a çevriliyordu)
-                    zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
-                    layout = {k: dict(v) for k, v in self.layout.items()}
-                    zone_key, cfg_ver = json.dumps(zone_cfg, sort_keys=True), lver
-                intensity = self.intensity
-                react_cols = list(self.react_colors)
-                light = dict(getattr(self, "react_light", None) or {})
-                rtime = dict(getattr(self, "react_time", None) or {})
-                rand_cols = getattr(self, "color_switch", "list") == "random"
-                lock_cfg, lock_col = dict(self.lock_keys), tuple(self.lock_color)
-                lock_flash_on = bool(getattr(self, "lock_flash", True))
-                lock_flash_col = tuple(getattr(self, "lock_flash_color", (255, 255, 255)))
-                color_seq = getattr(self, "color_seq", None)   # Renk değiştir'in son renkleri (12.11)
-                zone_ov = dict(getattr(self, "zone_ov", {}))   # cihaza özel mod: {zid: (anahtar, sınıf, odak, duy., eşik)}
-
-            # cihaza özel modların parametreleri (renk / hız ortak, şarkı modu ayarı moda özel)
-            # kendi modunun renk / hız / parlaklık / yoğunluğu varsa o kullanılır
-            ov_p, ov_own = {}, {}
-            for ov in zone_ov.values():
-                ok, ocls, ofocus, osens, othr = ov[:5]
-                own = ov[5] if len(ov) > 5 else None
-                if ok not in ov_p:
-                    op = SimpleNamespace(**vars(p))
-                    op.focus, op.sens, op.thr = ofocus, osens, othr
-                    if own:
-                        if own.get("colors"):
-                            op.colors = list(own["colors"])
-                            if color_seq:      # Renk değiştir kendi renkli modları da değiştirir
-                                op.colors = [color_seq[j % len(color_seq)] for j in range(len(op.colors))]
-                            op.c1 = op.colors[0]
-                            op.c2 = op.colors[1] if len(op.colors) > 1 else op.colors[0]
-                        op.speed = own.get("speed", op.speed)
-                        ov_own[ok] = own
-                    ov_p[ok] = (ocls, op)
-            if getattr(cls, "needs_audio", False) or any(getattr(c, "needs_audio", False) for c, _ in ov_p.values()):
+            link.step(now)
+            c = self._frame_settings(c)
+            ov_p, ov_own = self._zone_params(c)
+            if any(getattr(k, "needs_audio", False) for k in [c.cls] + [k for k, _ in ov_p.values()]):
                 AUDIO.start()
             else:
                 AUDIO.stop()
 
-            key = (sig, client is not None, frozenset(sel), frozenset(fans), lver, flow, direction,
-                   tuple(sorted(orders.items())), zone_key,
-                   test["zid"] if test else None, len(layout))
+            key = (link.ver, link.client is not None, frozenset(c.sel), frozenset(c.fans), c.ver, c.flow, c.direction,
+                   tuple(sorted(c.orders.items())), c.zone_key, c.test["zid"] if c.test else None, len(c.layout))
             if key != tkey:
-                targets = self._build_targets(client, zones, info, sel, fans, orders, test, flow, direction,
-                                              layout, zone_cfg)
+                targets = self._build_targets(link.client, link.zones, link.info, c.sel, c.fans, c.orders, c.test, c.flow,
+                                              c.direction, c.layout, c.zone_cfg)
                 tkey = key
                 with self.lock:
                     self.scene_ui = [{"id": tg["id"], "label": tg["label"], "box4": tg["box4"], "pos": tg["pos"],
                                       "circles": tg["circles"]} for tg in targets]
                 trails = {k: v for k, v in trails.items() if any(tg["id"] == k for tg in targets)}
 
-            # --- klavye / fare tepkileri ---
-            if react_kb != "Kapalı" or react_ms != "Kapalı" or any(lock_cfg.values()) or INPUT.hotkeys:
-                INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
-            for kind, data in INPUT.drain():    # Raw Input pynput olmadan da olay yazar (12.11)
-                if kind == "hotkey":           # kısayol tuşu: mod ya da renk değiştir (12.9)
-                    mode = "Mod değiştir" if data == "mode" else "Renk değiştir"   # renkler: tepki renkleri
-                else:
-                    mode = react_kb if kind == "key" else react_ms
-                if mode == "Mod değiştir" and now - last_switch > 0.4:
-                    last_switch = now
-                    self.uiq.put(("next_mode", None))
-                elif mode == "Renk değiştir" and now - last_switch > 0.08:
-                    last_switch = now
-                    # 12.14: kısayolun cihazı bir gruptaysa yalnızca cihaz + grubu değişir (ton kayar); değilse hepsi.
-                    # Kendi renklerini kullanan modlarda (Şelale, Galaksi…) liste rengi olmaz, tonları kayar.
-                    # tepki olarak seçilen Renk değiştir de aynı kurala uyar: fare tıklaması fareyi, tuş klavyeyi kaynak sayar
-                    scope = self._color_scope(targets, INPUT.hotkey_src if kind == "hotkey" else
-                                              frozenset(["mouse:"] if kind == "click" else ()))
-                    step = random.uniform(0.15, 0.85) if rand_cols else 1 / 6
-                    # 12.16: palet modları listeden renk alır; ama listede tek renk varsa "sıradaki" olmaz (hep o renge,
-                    # ör. beyaza geçip kalıyordu): o zaman onların da tonu kayar, paletin rengi korunur
-                    use_list = scope is None and (rand_cols or len(react_cols) > 1)
-                    sh = dict(self.hue_shift)
-                    for tg in targets:
-                        if scope is None or tg["id"] in scope:
-                            own, pal = sh.get(tg["id"], (0.0, 0.0))
-                            sh[tg["id"]] = ((own + step) % 1.0, pal if use_list else (pal + step) % 1.0)
-                    self.hue_shift = sh
-                    if not use_list:
-                        continue
-                    # tepki renk listesinden sıradakine geç (paletteki işaretli renk sayısı kadar renk kullanılır)
-                    with self.lock:
-                        k = max(1, len(self.params.colors))
-                        # 12.11: bütün renkler birden değişsin diye k adım ilerler; cihaza özel (kendi renkli)
-                        # modlar da color_seq'ten renk alır (eskiden yalnızca genel mod değişiyordu)
-                        self.react_idx += k if len(react_cols) > k else 1
-                        if rand_cols:          # rastgele: birbirinden uzak, canlı tonlar (12.10)
-                            h0 = random.random()
-                            seq = [tuple(int(v) for v in hsv(h0 + j * 0.382 + random.uniform(-0.05, 0.05)))
-                                   for j in range(8)]
-                        else:
-                            seq = [tuple(react_cols[(self.react_idx + j) % len(react_cols)]) for j in range(8)]
-                        self.color_seq = seq
-                        on = [seq[j % len(seq)] for j in range(k)]
-                        self.params.colors, self.params.c1 = on, on[0]
-                        self.params.c2 = on[1] if len(on) > 1 else on[0]
-                        p = SimpleNamespace(**vars(self.params))
-                elif mode in (KB_KEY, KB_ROW) and kind == "key":
-                    for tg in targets:
-                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
-                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
-                            if idx is not None:
-                                if mode == KB_ROW:
-                                    row_fx.append((now, tg["id"], tg["pos"][idx]))
-                                else:
-                                    spot_fx.append((now, tg["id"], idx))
-                                break
-                elif mode in (MS_ALL, MS_KEY) and kind == "click":
-                    mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
-                    if mode == MS_ALL:
-                        spot_fx.extend((now, tg["id"], None) for tg in mice)
-                    else:
-                        hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)]
-                                    if i is not None), None)
-                        if hit:
-                            spot_fx.append((now, hit[0]["id"], hit[1]))
-                        elif mice:        # LED adları düğmeyi söylemiyorsa: tek LED'li bölgeyi / ilk bölgeyi yak
-                            small = min(mice, key=lambda tg: tg["n"])
-                            spot_fx.append((now, small["id"], None))
-                elif mode == KB_WAVE and kind == "key":
-                    origin = None
-                    for tg in targets:
-                        if tg["dtype"] in ("KEYBOARD", "KEYPAD"):
-                            idx = next((tg["keys"][c] for c in data if c in tg["keys"]), None)
-                            if idx is not None:
-                                origin = tg["pos"][idx]
-                                break
-                            x, y, w, h = tg["box4"]
-                            origin = origin or (x + w / 2, y + h / 2)
-                    if origin:
-                        key_fx.append((now, origin))
-            # süre seçildiyse (13.20) dalga aynı yolu o sürede alır: yaşı türün kendi süresine ölçeklenir
-            kb_life, ms_life = react_life(react_kb, rtime.get("kb")), react_life(react_ms, rtime.get("ms"))
-            spot_fx[:] = [f for f in spot_fx if now - f[0] < max(kb_life, ms_life)][-48:]
-            key_fx[:] = [f for f in key_fx if now - f[0] < kb_life][-24:]
-            row_fx[:] = [f for f in row_fx if now - f[0] < kb_life][-24:]
-            click_fx[:] = [f for f in click_fx if now - f[0] < 1.2][-8:]
-            fx = [(now - (now - t0) * RIPPLE_TIME / kb_life, o) for t0, o in key_fx] + click_fx
+            self._read_inputs(now, c, targets, fx)
 
             # --- kareyi hesapla ---
             # genel mod "" anahtarıyla, cihaza özel modlar kendi anahtarlarıyla ayrı hesaplanır
-            used = {""} | {zone_ov[tg["id"]][0] for tg in targets if tg["id"] in zone_ov}
-            modes = {"": (cls, p)}
-            modes.update({k: v for k, v in ov_p.items() if k in used})
-            vframes, gframes_by = {}, {}
-            for mk, (mcls, mp) in modes.items():
-                sfx = (":" + mk) if mk else ""
-                if flow == "Birleşik":
-                    try:
-                        vframes[mk] = self._instance("_sahne" + sfx, mcls, VIRTUAL).frame(t, dt, mp)
-                    except Exception:
-                        vframes[mk] = [BLACK] * VIRTUAL
-                else:
-                    gf = {}
-                    for gid in {tg.get("gid") for tg in targets if tg.get("gid")
-                                and (zone_ov.get(tg["id"], ("",))[0] == mk)}:
-                        try:
-                            gf[gid] = self._instance("_grup:" + gid + sfx, mcls, VIRTUAL).frame(t, dt, mp)
-                        except Exception:
-                            gf[gid] = [BLACK] * VIRTUAL
-                    gframes_by[mk] = gf
-            with self.lock:
-                probe = self.led_probe
-            with self.lock:
-                ri = self.react_idx
-            ripple_col = tuple(react_cols[ri % len(react_cols)]) if react_cols else mix(p.c2, WHITE, 0.3)
+            used = {c.zone_ov[tg["id"]][0] for tg in targets if tg["id"] in c.zone_ov}
+            modes = {"": (c.cls, c.p), **{k: v for k, v in ov_p.items() if k in used}}
+            vframes, gframes = self._shared_frames(t, dt, c, targets, modes)
+            ri = self.react_idx
+            ripple_col = tuple(c.react_cols[ri % len(c.react_cols)]) if c.react_cols else mix(c.p.c2, WHITE, 0.3)
             # Caps / Num / Scroll Lock durumu (sadece açıldıysa, 5 kez/sn)
-            if any(lock_cfg.values()) and now >= next_lock:
+            if any(c.lock_cfg.values()) and now >= next_lock:
                 next_lock = now + 0.2
                 INPUT.lock_base = read_lock_keys()     # program açılırken açık olan kilit: ilk basış onu kapatır
                 locks = INPUT.locks(INPUT.lock_base)     # kancada görülen basışlar (arka plandayken de doğru)
             own_leds = {}                      # klavyenin kendi göstergesi bizim rengimizi ezmesin
-            if client is not None and bright > 0 and any(lock_cfg.values()):
+            if link.client is not None and c.bright > 0 and any(c.lock_cfg.values()):
                 for tg in targets:
                     did = path_id(str(getattr(getattr(tg["dev"], "metadata", None), "location", "") or ""))
-                    names = frozenset(n for n in tg.get("lock_leds") or () if lock_cfg.get(n))
+                    names = frozenset(n for n in tg.get("lock_leds") or () if c.lock_cfg.get(n))
                     if names and did != "0000:0000":
                         own_leds[did] = own_leds.get(did, frozenset()) | names
-            LOCK_LIGHTS.update(own_leds, kb_life + 0.3)
+            LOCK_LIGHTS.update(own_leds, c.kb_life + 0.3)
+
             # yoğunluk: %100 = anında geçiş; azaldıkça LED önce kısmen yanar, eski LED yavaşça söner
             def alphas(it):
                 tau = intensity_tau(it * 100)
                 return ((1.0 - math.exp(-dt / tau)) if tau > 1e-3 else 1.0,
                         (1.0 - math.exp(-dt / (tau * 0.35))) if tau > 1e-3 else 1.0)
-            a_dn0, a_up0 = alphas(intensity)
-            own_a = {k: alphas(o.get("intensity", intensity)) for k, o in ov_own.items()}
+            general = (c.bright, *alphas(c.intensity))
+            own_look = {k: (bright_from_pct(o["brightness"] * 100) if c.power else 0.0, *alphas(o["intensity"]))
+                        for k, o in ov_own.items()}             # kendi modunun parlaklığı ve yoğunluğu
             preview = {}
             hue_sh = self.hue_shift            # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             for tg in targets:
                 n = tg["n"]
-                rc = kc = ripple_col
                 if tg["test"]:
-                    k = max(0, min(n, int(test["leds"])))
-                    cols = [tuple(test.get("rgb") or (255, 0, 0))] * k + [BLACK] * (n - k)
+                    k = max(0, min(n, int(c.test["leds"])))
+                    cols = [tuple(c.test.get("rgb") or (255, 0, 0))] * k + [BLACK] * (n - k)
                 else:
-                    mk = zone_ov[tg["id"]][0] if tg["id"] in zone_ov and zone_ov[tg["id"]][0] in modes else ""
+                    mk = c.zone_ov[tg["id"]][0] if tg["id"] in c.zone_ov else ""
                     mcls, mp = modes[mk]
-                    if react_cols and (fx or row_fx or spot_fx) and getattr(mcls, "colors", 0):
-                        rc = react_color(react_cols, ri, getattr(mp, "colors", None))      # modun renginden ayrışsın
-                    kc = light.get("kb") or rc                # klavye tepkisinin rengi: seçildiyse o
-                    rc = (light.get("ms") or rc) if tg["dtype"] == "MOUSE" else kc      # tek tuş / tüm fare ışığı
                     try:
-                        raw = self._render(tg, mcls, t, dt, mp, flow, vframes.get(mk), gframes_by.get(mk),
+                        raw = self._render(tg, mcls, t, dt, mp, c.flow, vframes.get(mk), gframes.get(mk),
                                            key=tg["id"] + ((":" + mk) if mk else ""))
                     except Exception:
                         raw = [BLACK] * n
                     hs = hue_sh.get(tg["id"])
-                    hs = hs and hs[1 if getattr(mcls, "colors", 0) else 0]   # palet modu / kendi renkli mod
+                    hs = hs and hs[1 if mcls.colors else 0]   # palet modu / kendi renkli mod
                     if hs:
-                        raw = [hue_rotate(c, hs) for c in raw]
-                    own = ov_own.get(mk) if mk else None
-                    if own:                               # kendi modunun parlaklığı ve yoğunluğu
-                        b = (bright_from_pct(own.get("brightness", 1.0) * 100) if power else 0.0) * tg["mul"]
-                        a_dn, a_up = own_a[mk]
-                    else:
-                        b = bright * tg["mul"]
-                        a_dn, a_up = a_dn0, a_up0
+                        raw = [hue_rotate(x, hs) for x in raw]
+                    b, a_dn, a_up = own_look.get(mk, general)
+                    b *= tg["mul"]
                     cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
                     if a_dn < 1.0:
                         prev = trails.get(tg["id"])
-                        if prev is None or len(prev) != n:
-                            prev = cols
-                        else:
-                            prev = [tuple(o + (c - o) * (a_up if c > o else a_dn) for o, c in zip(pc, nc))
+                        if prev is not None and len(prev) == n:
+                            cols = [tuple(o + (x - o) * (a_up if x > o else a_dn) for o, x in zip(pc, nc))
                                     for pc, nc in zip(prev, cols)]
-                        trails[tg["id"]] = prev
-                        cols = prev
-                    if bright > 0 and fx:
-                        cols = ripple_overlay(cols, tg["pos"], fx, now, kc)
-                    if bright > 0 and row_fx:
-                        mine = [(now - (now - t0) * ROW_TIME / kb_life, o) for t0, tid, o in row_fx if tid == tg["id"]]
-                        if mine:
-                            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, kc, tg["mat"][1] if tg.get("mat") else 6)
-                    if bright > 0 and spot_fx:
-                        life = ms_life if tg["dtype"] == "MOUSE" else kb_life
-                        for t0, tid, idx in spot_fx:
-                            if tid != tg["id"]:
-                                continue
-                            k = max(0.0, 1 - (now - t0) / life) ** 1.5
-                            cols = list(cols)
-                            for j in (range(n) if idx is None else (idx,)):
-                                if j < n:
-                                    cols[j] = mix(cols[j], rc, k)
-                    if bright > 0 and locks and tg["keys"]:      # kilit tuşu LED'i olan her cihaz (klavye türü şart değil)
-                        cols = list(cols)
-                        lmap = tg.get("lock_leds")
-                        for name, on in locks.items():
-                            if not (on and lock_cfg.get(name)):
-                                continue
-                            # kalıcı renk, basışın ışığı (geçiş rengi / tuş tepkisi) sönünce gelir
-                            if (lock_flash_on or react_kb in (KB_KEY, KB_ROW, KB_WAVE)) and \
-                                    time.time() - INPUT.lock_track.get(name, (on, 0.0))[1] < kb_life:
-                                continue
-                            if lmap is not None:
-                                idxs = lmap.get(name, ())
-                            else:
-                                i1 = lock_led_index(tg["keys"], name)
-                                idxs = () if i1 is None else (i1,)
-                            for idx in idxs:
-                                if idx < n:
-                                    cols[idx] = lock_col
-                    if bright > 0 and lock_flash_on and tg["keys"] and INPUT.lock_flash:
-                        # açılınca / kapanınca kısa yanıp sönme
-                        lmap = tg.get("lock_leds") or {}
-                        for name, on, t0 in list(INPUT.lock_flash):
-                            k = lock_flash_power(time.time() - t0, kb_life if on else LOCK_FLASH_TIME)
-                            # son basışla tersine dönen yanıp sönme biter (açılıp hemen kapatıldı)
-                            if k <= 0 or not lock_cfg.get(name) or on != INPUT.lock_track.get(name, (on,))[0]:
-                                continue
-                            idxs = lmap.get(name) or [i for i in [lock_led_index(tg["keys"], name)] if i is not None]
-                            cols = list(cols)
-                            for idx in idxs:
-                                if idx < n:
-                                    cols[idx] = mix(cols[idx], lock_flash_col, k)
-                    if probe and probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
-                        cols = [(18, 18, 18)] * n
-                        if 0 <= probe[1] < n:
-                            cols[probe[1]] = (255, 255, 255)
+                        trails[tg["id"]] = cols
+                    if c.bright > 0:
+                        if fx.wave or fx.row or fx.spot:
+                            rc = react_color(c.react_cols, ri, mp.colors) if c.react_cols and mcls.colors else ripple_col     # modun renginden ayrışsın
+                            kc = c.light["kb"] or rc                # klavye tepkisinin rengi: seçildiyse o
+                            cols = self._draw_reactions(tg, cols, now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
+                        if tg["keys"] and (locks or INPUT.lock_flash):
+                            cols = self._draw_locks(tg, cols, c, locks)
+                    if c.probe and c.probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
+                        cols = [WHITE if i == c.probe[1] else (18, 18, 18) for i in range(n)]
                     cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]
                 preview[tg["id"]] = cols
-                if tg["zone"] is not None and client is not None:
-                    di = tg["dev_index"]
-                    if di not in dev_bufs:
-                        dev_bufs[di] = [rgb_of(c) for c in (getattr(tg["dev"], "colors", None) or [])] or \
-                            [BLACK] * len(getattr(tg["dev"], "leds", []) or [0] * (tg["z_start"] + n))
-                    buf = dev_bufs[di]
-                    np_ = tg["n_phys"]
-                    if len(buf) < tg["z_start"] + np_:
-                        buf.extend([BLACK] * (tg["z_start"] + np_ - len(buf)))
-                    phys = cols if tg["pmap"] is None else [cols[k] for k in tg["pmap"]]
-                    order = tg["order"]
-                    buf[tg["z_start"]:tg["z_start"] + np_] = [reorder(c, order) for c in phys]
+                if tg["zone"] is not None and link.client is not None:
+                    link.load(tg, cols)
             with self.lock:
                 self.preview = preview
-
-            # --- cihazlara gönder: her cihaz kendi kanalından, en son kare ---
-            if client is not None:
-                slow_devs = {tg["dev_index"] for tg in targets if tg["slow"]}
-                for tg in targets:
-                    di = tg["dev_index"]
-                    if tg["dev"] is not None and di not in moded:
-                        try:
-                            tg["dev"].set_custom_mode()
-                        except Exception:
-                            try:
-                                tg["dev"].set_mode("direct")
-                            except Exception:
-                                pass
-                        moded.add(di)
-                # öncelik: başka bir ışık programı açıkken cihazları sık sık yeniden bizim moda alır ve
-                # değişmeyen kareyi de 10 kez/sn tekrar yazar -> diğer programın yazdığı renk hemen ezilir
-                fight = bool(self.conflicts) and self.s.get("priority_mode", True)
-                if fight and now >= next_reassert:
-                    next_reassert = now + 3.0
-                    moded.clear()
-                repush = 0.1 if fight else 2.0
-                for di, buf in dev_bufs.items():
-                    tb = tuple(buf)
-                    if tb == pushed.get(di) and now - push_time.get(di, 0.0) < repush:
-                        continue
-                    ln = lanes.get(di)
-                    if ln is None:
-                        ln = Lane(host, port, di, 0.05 if di in slow_devs else 0.0)
-                        ln.start()
-                        lanes[di] = ln
-                    ln.push(list(buf))
-                    pushed[di], push_time[di] = tb, now
+            if link.client is not None:
+                link.send(now, targets, bool(self.conflicts) and self.s.get("priority_mode", True))
 
             # --- bekle: kare süresi dolana kadar ya da bir değişiklik/vuruş olana kadar ---
             fps_n += 1
             if now - fps_t >= 1.0:
-                sent = {di: ln.sent for di, ln in lanes.items()}
+                sent = {di: ln.sent for di, ln in link.lanes.items()}
                 self.dev_fps = {di: round(max(0, n - sent_prev.get(di, 0)) / (now - fps_t)) for di, n in sent.items()}
                 self.engine_fps, fps_t, fps_n, sent_prev = round(fps_n / (now - fps_t)), now, 0, sent
-            next_frame = max(next_frame + 1.0 / getattr(self, "fps", FPS), now)
+            next_frame = max(next_frame + 1.0 / self.fps, now)
             remaining = next_frame - time.perf_counter()
             if remaining > 0 and self.wake.wait(remaining):
                 next_frame = time.perf_counter()        # erken uyandı (mod / renk / vuruş): sayaç buradan
@@ -699,9 +549,4 @@ class Motor:
             winmm.timeEndPeriod(1)
         AUDIO.stop()
         LOCK_LIGHTS.restore()
-        stop_lanes()
-        if client is not None:
-            try:
-                client.disconnect()
-            except Exception:
-                pass
+        link.close()

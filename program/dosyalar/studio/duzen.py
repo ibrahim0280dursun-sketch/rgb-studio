@@ -15,7 +15,6 @@ class Duzen:
         with self.lock:
             self.flow = f
             self.instances = {}
-        self.s["flow"] = f
         self.wake.set()
 
     def _group_of(self, zid):
@@ -40,10 +39,6 @@ class Duzen:
             else:
                 self.direction = d
             self.instances = {}
-        if sel:
-            self.s["layout"], self.s["layout_groups"] = self.layout, self.layout_groups
-        else:
-            self.s["direction"] = d
         self.wake.set()
 
     def _clear_dir_override(self):
@@ -56,7 +51,6 @@ class Duzen:
                     self.layout[zid].pop("dir", None)
             self.layout_ver += 1
             self.instances = {}
-        self.s["layout"], self.s["layout_groups"] = self.layout, self.layout_groups
         self.wake.set()
 
     # ---- gruplar, şemalar, yerleşim ----
@@ -75,7 +69,6 @@ class Duzen:
         for p in list(old_presets) + self.layout_presets:
             names[p["name"]] = dict(names.get(p["name"], {}), **p)
         self.layout_presets = list(names.values())
-        self.s.update({"layout_groups": self.layout_groups, "layout_presets": self.layout_presets})
 
     def _save_groups(self):
         with self.lock:
@@ -83,7 +76,6 @@ class Duzen:
             self.layout_groups = [g for g in self.layout_groups if g["members"]]
             self.layout_ver += 1
             self.instances = {}
-        self.s["layout_groups"] = self.layout_groups
         self.wake.set()
 
     def _make_group(self, name, ids):
@@ -119,11 +111,7 @@ class Duzen:
             else:
                 b.pop("custom_pos", None)
             self.layout_ver += 1
-        self.s["layout"] = self.layout
         self.wake.set()
-
-    def _save_presets(self):
-        self.s["layout_presets"] = self.layout_presets
 
     def _store_preset(self, name):
         with self.lock:
@@ -137,7 +125,6 @@ class Duzen:
         else:
             data["fav"] = False
             self.layout_presets.append(data)
-        self._save_presets()
 
     def _load_preset(self, name):
         p = next((p for p in self.layout_presets if p["name"] == name), None)
@@ -156,8 +143,6 @@ class Duzen:
                 self.layout_groups = json.loads(json.dumps(p.get("groups") or []))
             self.layout_ver += 1
             self.instances = {}
-        self.s.update({"layout": self.layout, "flow": self.flow, "direction": self.direction,
-                       "layout_center": list(self.layout_center), "layout_groups": self.layout_groups})
         if "zone_modes" in p:                  # 12.5 öncesi şemada mod yok
             self.layout_multi = set()          # genel mod değişsin, seçili cihazların modu değil
             self.zone_modes = dict(p["zone_modes"] or {})
@@ -171,7 +156,6 @@ class Duzen:
         for p in self.layout_presets:
             if p["name"] == name:
                 p["fav"] = not p.get("fav")
-        self._save_presets()
 
     def _zone_title(self, zid):
         z = next((z for z in self.zone_info if z["zid"] == zid), None)
@@ -189,7 +173,6 @@ class Duzen:
                     b["x"] += dx
                     b["y"] += dy
                 self.layout_ver += 1
-        self.s["layout"] = self.layout
         self.wake.set()
 
     def _layout_tool(self, action):
@@ -221,7 +204,6 @@ class Duzen:
                     b["x"] = max(0.0, min(SCENE[0] - b["w"], b["x"]))
                     b["y"] = max(0.0, min(SCENE[1] - b["h"], b["y"]))
             self.layout_ver += 1
-        self.s["layout"] = self.layout
         self.wake.set()
 
     def _move_center(self, x, y):
@@ -229,5 +211,4 @@ class Duzen:
             self.layout_center = (max(0.0, min(SCENE[0], x)), max(0.0, min(SCENE[1], y)))
             self.layout_ver += 1
             self.instances = {}
-        self.s["layout_center"] = list(self.layout_center)
         self.wake.set()

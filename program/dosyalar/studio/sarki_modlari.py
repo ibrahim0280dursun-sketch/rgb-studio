@@ -7,7 +7,7 @@ import math
 import random
 
 from .temel import add, BLACK, hsv, mix, scale, WHITE
-from .efektler import Effect, EFFECTS, palette, PALET
+from .efektler import Effect, EFFECTS, Fire, pal, palette, PALET
 from .ses import AUDIO
 
 
@@ -358,13 +358,138 @@ class MusicMirror(MusicEffect):
         return out
 
 
+# ---- 13.24 şarkı modları ----
+class MusicFireworks(MusicEffect):
+    name = "Ritim havai fişeği"
+
+    def setup(self, n):
+        super().setup(n)
+        self.shells, self.seen = [], None                  # [merkez, yaş 0..1, renk]
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        n, cols = self.n, palette(p)
+        if self.seen is not None and a["beats"] != self.seen:
+            self.shells = self.shells[-5:] + [[random.uniform(0.1, 0.9) * n, 0.0, cols[a["beats"] % len(cols)]]]
+        self.seen = a["beats"]
+        out = [BLACK] * n
+        for s in self.shells:
+            s[1] += dt * p.speed * 1.8
+            fade = max(0.0, 1 - s[1]) ** 2
+            reach = max(2.0, n * 0.25) * (1 - fade)
+            for i in range(n):
+                d = abs(i - s[0])
+                k = max(0.0, 1 - abs(d - reach) / 2) + (0.35 if d < reach else 0.0)
+                if k and fade:
+                    out[i] = add(out[i], scale(mix(s[2], WHITE, 0.7 * max(0.0, 1 - s[1] * 5)), min(1.0, k) * fade))
+        return out
+
+
+class MusicCurtain(MusicEffect):
+    name = "Ritim perdesi"
+
+    def setup(self, n):
+        super().setup(n)
+        self.part, self.seen = 1.0, None
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        n, cols, beats = self.n, palette(p), a["beats"]
+        if self.seen is not None and beats != self.seen:
+            self.part = 0.0                                # her vuruşta yeni renk, sırayla iki uçtan
+        self.seen = beats
+        self.part = min(1.0, self.part + dt * p.speed * 5)
+        new, old = cols[beats % len(cols)], cols[(beats - 1) % len(cols)]
+        if len(cols) == 1:
+            old = scale(new, 0.15)
+        edge, k = self.part * (n + 1), 0.25 + 0.75 * max(a["beat"], a["level"]) if audio_on(a) else 0.05
+        return [scale(mix(old, new, edge - (i if beats % 2 else n - 1 - i)), k) for i in range(n)]
+
+
+class MusicMix(MusicEffect):
+    """Bas kırmızı, orta yeşil, tiz mavi: üçü aynı LED'de karışır, şeritte birbirine göre kayar."""
+    name = "Frekans karışımı"
+
+    def setup(self, n):
+        super().setup(n)
+        self.v = [0.0, 0.0, 0.0]
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        fall = dt * 2.5                                    # iniş yumuşak, çıkış anında
+        self.v = [max(a[k], v - fall) for k, v in zip(("bass", "mid", "treble"), self.v)]
+        n, s = self.n, t * p.speed * 0.25
+        return [tuple(255 * max(0.03, v * (0.55 + 0.45 * math.sin(2 * math.pi * (i / n + s * (1 + j) + j / 3))))
+                      for j, v in enumerate(self.v)) for i in range(n)]
+
+
+class MusicRiver(MusicEffect):
+    name = "Ses nehri"
+
+    def setup(self, n):
+        super().setup(n)
+        self.hist, self.acc = [0.0] * n, 0.0
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        n, cols = self.n, palette(p)
+        self.acc += dt * p.speed * n * 0.6
+        while self.acc >= 1:                               # ses ortadan iki yana akar
+            self.acc -= 1
+            self.hist = [max(a["level"], a["beat"] * 0.8)] + self.hist[:-1]
+        c = (n - 1) / 2
+        return [scale(pal(cols, abs(i - c) / n + t * 0.05 * p.speed), 0.03 + 0.97 * self.hist[int(abs(i - c))]) for i in range(n)]
+
+
+class MusicFire(MusicEffect):
+    name = "Ritim ateşi"
+
+    def setup(self, n):
+        super().setup(n)
+        self.h = 0.0
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        self.h = max(a["bass"], a["beat"], self.h - dt * 1.6)      # alevin boyu basla yükselir
+        n, s = self.n, t * p.speed
+        top = 0.12 + 0.88 * self.h if audio_on(a) else 0.06
+        out = []
+        for i in range(n):
+            flick = 0.12 * math.sin(i * 0.9 - s * 9) + 0.08 * math.sin(i * 2.1 - s * 14)
+            out.append(Fire.heat_color((top - i / n) / top * 0.9 + flick * top) if i / n < top else BLACK)
+        return out
+
+
+class MusicPeak(MusicEffect):
+    name = "Tepe göstergesi"
+
+    def setup(self, n):
+        super().setup(n)
+        self.lv = self.peak = self.hold = 0.0
+
+    def frame(self, t, dt, p):
+        a = self.audio(p)
+        self.lv = max(a["level"], self.lv - dt * 2)
+        self.hold -= dt
+        if self.lv >= self.peak:
+            self.peak, self.hold = self.lv, 0.4            # tepe noktası biraz bekler, sonra düşer
+        elif self.hold <= 0:
+            self.peak = max(0.0, self.peak - dt * 0.6)
+        n, lit = self.n, self.lv * self.n
+        out = [scale(p.c1, max(0.03, min(1.0, lit - i))) for i in range(n)]
+        if self.peak > 0.02:
+            out[min(n - 1, int(self.peak * n))] = mix(p.c2, WHITE, 0.3)
+        return out
+
+
 MUSIC_EFFECTS = [MusicPulse, MusicBeatColors, MusicSpectrum, MusicVU, MusicWave, MusicConfetti,
                  MusicBassFlash, MusicCenterVU, MusicBeatComet, MusicSpectrumFlow, MusicTreble,
                  MusicCometSpectrum, MusicBars, MusicBeatRing, MusicScanner, MusicDisco, MusicHeart,
-                 MusicTrebleRain, MusicMirror]
+                 MusicTrebleRain, MusicMirror, MusicFireworks, MusicCurtain, MusicMix, MusicRiver,
+                 MusicFire, MusicPeak]
 
-for _c in (MusicBassFlash, MusicTreble):
+for _c in (MusicBassFlash, MusicTreble, MusicPeak):
     _c.colors = 2
-for _c in (MusicPulse, MusicBeatRing, MusicScanner, MusicHeart):
+for _c in (MusicPulse, MusicBeatRing, MusicScanner, MusicHeart, MusicFireworks, MusicCurtain, MusicRiver):
     _c.colors = PALET
 ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS

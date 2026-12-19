@@ -79,7 +79,7 @@ class IsikAyarlari:
             self.brightness = bright_from_pct(self.bright_pct)
         self.wake.set()
 
-    def _sync_palette(self, save=True):
+    def _sync_palette(self):
         if not self.palette:
             self.palette = [{"rgb": (139, 92, 246), "on": True}]
         if not any(p["on"] for p in self.palette):
@@ -91,14 +91,12 @@ class IsikAyarlari:
             self.params.colors = list(on)
             self.params.c1 = on[0]
             self.params.c2 = on[1] if len(on) > 1 else on[0]
-        if save:
-            self.s["palette"] = [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette]
         self.wake.set()
 
     def _set_slider_max(self, vals):
         """%100 değerlerini değiştirir. Hız kaydırıcısı aynı yüzdede kalır (yeni hız o yüzdeden hesaplanır)."""
         with self.lock:
-            self.s["slider_max"] = set_slider_max(vals)
+            set_slider_max(vals)
         self._set_sliders()
 
     def _set_reaction(self, key, option):
@@ -107,15 +105,12 @@ class IsikAyarlari:
                 self.react_kb = option
             else:
                 self.react_ms = option
-        self.s["react_kb" if key == "kb" else "react_ms"] = option
 
     def _set_color_switch(self, key):
         with self.lock:
             self.color_switch = key
-        self.s["color_switch"] = key
 
     def _store_hotkeys(self):
-        self.s["hotkeys"] = [dict(h) for h in self.hotkeys]
         INPUT.set_hotkeys(self.hotkeys)
         self.wake.set()
 

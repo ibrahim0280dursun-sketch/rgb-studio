@@ -18,6 +18,14 @@ function el(etiket, sinif, yazi) {
   return e;
 }
 
+// Sayfadaki kart (başlık + içerik) ve açıklama yazısı
+function kart(baslik, ...icerik) {
+  const k = el("section", "kart");
+  k.append(el("h2", null, baslik), ...icerik);
+  return k;
+}
+const aciklama = (yazi, sinif) => el("p", "aciklama " + (sinif || ""), yazi);
+
 function dugme(yazi, sinif, tikla) {
   const b = el("button", "dugme " + (sinif || ""), yazi);
   b.addEventListener("click", tikla);

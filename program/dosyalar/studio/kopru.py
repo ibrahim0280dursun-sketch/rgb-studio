@@ -15,7 +15,7 @@ import time
 import webbrowser
 
 from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
-from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, save_settings, TEST_LEDS, to_hex, tr_key
+from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
@@ -423,7 +423,7 @@ class Kopru:
         if not path:
             return False
         a.s["openrgb_path"] = path
-        save_settings(a.s)
+        self._kaydet()
         if not server_up(a.s["host"], a.s["port"]):
             if openrgb_processes():
                 a._restart_openrgb()
@@ -652,7 +652,6 @@ class Kopru:
                 self._bolge.update(cfg=json.loads(json.dumps(cfg)), sira=a.color_order.get(zid, "RGB"))
                 if resizable:
                     self._bolge["n"] = int(veri.get("led", z["n"]))
-        a.s["zone_cfg"] = a.zone_cfg
         if uygula and resizable:
             a.cmds.put(("resize", zid, max(int(veri.get("led", z["n"])), z["lo"])))
         a._save_now()
@@ -673,7 +672,6 @@ class Kopru:
                 a.zone_cfg.pop(zid, None)
             a.layout_ver += 1
         self.bolge_sira(zid, b["sira"])
-        a.s["zone_cfg"] = a.zone_cfg
         if z is not None and z["hi"] > z["lo"]:
             a.cmds.put(("resize", zid, max(b["n"], z["lo"])))
         self._bolge = None
@@ -836,7 +834,6 @@ class Kopru:
         while name in used:
             name, k = f"{base} {k}", k + 1
         a.user_themes.append({"name": name, "colors": dict(cols)})
-        a.s["user_themes"] = a.user_themes
         self._kaydet()
         return {"ad": name}
 
@@ -891,7 +888,7 @@ class Kopru:
             if not path:
                 return self.sistem()
         a.s["icon"] = path
-        save_settings(a.s)
+        self._kaydet()
         if a.tray is not None:
             try:
                 a.tray.icon = load_icon_image(path)
@@ -906,7 +903,7 @@ class Kopru:
     def fps(self, n):
         a = self._app
         if int(n) in FPS_CHOICES:
-            a.fps = a.s["fps"] = int(n)
+            a.fps = int(n)
             self._kaydet()
         return self.sistem()
 
@@ -950,7 +947,7 @@ class Kopru:
     def anahtar(self, k):
         a = self._app
         a.s["license_key"] = str(k or "").strip()
-        save_settings(a.s)
+        self._kaydet()
         return self.sistem()
 
     def destek(self):
@@ -959,7 +956,7 @@ class Kopru:
     def reklam_test(self):
         a = self._app
         a.s["dev_ads"] = not a.s.get("dev_ads")
-        save_settings(a.s)
+        self._kaydet()
         return self.sistem()
 
     # ================= Işıklar sayfası =================
@@ -1217,7 +1214,6 @@ class Kopru:
     def sema_sil(self, ad):
         a = self._app
         a.layout_presets = [p for p in a.layout_presets if p["name"] != ad]
-        a._save_presets()
         return self._isik()
 
     def sema_ad(self, eski, yeni):
@@ -1230,7 +1226,6 @@ class Kopru:
         for p in a.layout_presets:
             if p["name"] == eski:
                 p["name"] = yeni
-        a._save_presets()
         return self._isik()
 
     def sema_fav(self, ad):
@@ -1249,8 +1244,6 @@ class Kopru:
         c = next((tuple(x["rgb"]) for x in _renkler([{"rgb": renk, "on": True}])), None) if renk else None
         with a.lock:
             a.react_light = {**a.react_light, tur: c}
-        a.s["react_light"] = {k: list(v) if v else None for k, v in a.react_light.items()}
-        self._kaydet()
         return self._isik()
 
     def tepki_sure(self, tur, saniye):
@@ -1269,7 +1262,6 @@ class Kopru:
         cols = [c["rgb"] for c in _renkler(liste)] or [(255, 0, 0)]
         with a.lock:
             a.react_colors = cols
-        a.s["react_colors"] = [list(c) for c in cols]
         self._kaydet()
         return [{"rgb": to_hex(c), "on": True} for c in cols]
 
@@ -1311,11 +1303,9 @@ class Kopru:
         if anahtar in ("caps", "num", "scroll"):
             with a.lock:
                 a.lock_keys[anahtar] = bool(acik)
-            a.s["lock_keys"] = dict(a.lock_keys)
         elif anahtar == "yanip":
             with a.lock:
                 a.lock_flash = bool(acik)
-            a.s["lock_flash"] = a.lock_flash
         a._update_lock_info()
         a.wake.set()
         return self._isik()
@@ -1328,7 +1318,6 @@ class Kopru:
                 a.lock_flash_color = rgb
             else:
                 a.lock_color = rgb
-        a.s["lock_flash_color" if yanip else "lock_color"] = list(rgb)
         a._update_lock_info()
         return self._isik()
 
@@ -1399,7 +1388,7 @@ class Kopru:
         if kaydet:
             box = a.layout.get(zid) or {}
             self._led_eski = json.loads(json.dumps(box.get("custom_pos"))) if box.get("custom_pos") else None
-            save_settings(a.s)
+            self._kaydet()
         else:
             a._set_custom_pos(zid, getattr(self, "_led_eski", None))
         a.wake.set()

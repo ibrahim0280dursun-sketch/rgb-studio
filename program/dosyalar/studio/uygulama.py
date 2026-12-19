@@ -8,6 +8,7 @@ sarki_modlari, ses, ses_cikis, sistem, tema, tepkiler, tuslar, yerlesim
 """
 
 from types import SimpleNamespace
+import copy
 import json
 import os
 import queue
@@ -42,6 +43,11 @@ PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar
 
 
 class App(Modlar, IsikAyarlari, Duzen, Motor):
+    # Bellekte aynı adla tutulan ayarlar. Yalnızca _collect_settings self.s'e yazar; değiştiren kod alanı değiştirir, _autosave der.
+    FIELDS = ("color_order", "color_switch", "custom_modes", "direction", "favorites", "flow", "fps", "hotkeys", "layout",
+              "layout_center", "layout_groups", "layout_presets", "lock_color", "lock_flash", "lock_flash_color", "lock_keys",
+              "react_colors", "react_kb", "react_light", "react_ms", "react_time", "user_themes", "zone_cfg", "zone_modes")
+
     def __init__(self):
         """Ayarları okur, motorla paylaşılan alanları kurar. İş parçacıklarını başlatmaz: çağıran _start_background() der."""
         self.s = load_settings()
@@ -140,7 +146,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.instances = {}
         self.lock_info, self._lock_found = "", []      # kilit LED'i bilgisi (_update_lock_info)
         self._status_now = ("Bağlanıyor…", "wait")
-        self._sync_palette(save=False)
+        self._sync_palette()
 
     def _start_background(self):
         """Motor, tepsi, OpenRGB bekçisi, çakışma izleyici, ses çıkışı, güncelleme denetimi."""
@@ -177,7 +183,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
     def _apply_theme_name(self, name):
         self.s["theme"] = name
-        save_settings(self.s)
+        self._autosave()
 
     def _set_status(self, text, state):
         self._status_now = (text, state)
@@ -342,11 +348,9 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 self.s["theme"] = name
         else:
             self.user_themes.append({"name": name, "colors": dict(cols)})
-        self.s["user_themes"] = self.user_themes
 
     def _remove_user_theme(self, name):
         self.user_themes = [t for t in self.user_themes if t["name"] != name]
-        self.s["user_themes"] = self.user_themes
         if self.s.get("theme") == name:
             self._apply_theme_name("Mor")
 
@@ -489,19 +493,9 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
     def _collect_settings(self):
         """Bellekteki bütün ayarları self.s'e yazar."""
         with self.lock:
-            self.s.update({
-                "speed": round(self.params.speed, 3), "brightness": int(self.bright_pct), "slider_max": dict(SLIDER_MAX),
-                "effect": self.effect_cls.name, "mode": self.mode_key, "selected": sorted(self.sel),
-                "fans": sorted(self.fans), "custom_modes": self.custom_modes, "favorites": list(self.favorites),
-                "intensity": int(round(self.intensity * 100)), "react_colors": [list(c) for c in self.react_colors], "color_switch": self.color_switch,
-                "react_time": dict(self.react_time), "lock_keys": dict(self.lock_keys), "lock_color": list(self.lock_color),
-                "lock_flash": self.lock_flash, "hotkeys": [dict(h) for h in self.hotkeys], "lock_flash_color": list(self.lock_flash_color),
-                "layout_presets": self.layout_presets, "zone_modes": dict(self.zone_modes),
-                "color_order": self.color_order, "react_kb": self.react_kb, "react_ms": self.react_ms,
-                "palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],
-                "flow": self.flow, "direction": self.direction, "layout": self.layout, "zone_cfg": self.zone_cfg,
-                "c1": list(self.params.c1), "c2": list(self.params.c2),
-            })
+            self.s.update({k: copy.deepcopy(getattr(self, k)) for k in self.FIELDS})
+            self.s.update(self._current_settings(), slider_max=dict(SLIDER_MAX), effect=self.effect_cls.name, mode=self.mode_key,
+                          selected=sorted(self.sel), fans=sorted(self.fans), c1=list(self.params.c1), c2=list(self.params.c2))
 
     def _save_now(self):
         self._collect_settings()

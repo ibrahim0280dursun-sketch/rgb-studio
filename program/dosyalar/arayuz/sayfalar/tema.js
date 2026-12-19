@@ -13,12 +13,6 @@ sayfalar.tema = (() => {
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili" };
   let liste, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
-  const aciklama = (yazi, sinif) => el("p", "aciklama " + (sinif || ""), yazi);
-  function kart(baslik, ...icerik) {
-    const k = el("section", "kart");
-    k.append(el("h2", null, baslik), ...icerik);
-    return k;
-  }
   function renkKare(renk) {
     const k = el("span", "damali"), i = k.appendChild(el("i"));
     i.style.background = renk;

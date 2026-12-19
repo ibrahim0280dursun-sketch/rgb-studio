@@ -1,6 +1,8 @@
 # Sürüm geçmişi
 
 ## 13.24
+- 12 yeni ışık modu: Ateş böcekleri, Çarpışan yıldızlar, Elektrik arkı, Fırtına, Havai fişek, İpek, Kar yağışı, Kesişen dalgalar, Kiraz çiçeği, Perde, Renk mozaiği, Yığılan ışıklar
+- 6 yeni şarkı modu: Frekans karışımı, Ritim ateşi, Ritim havai fişeği, Ritim perdesi, Ses nehri, Tepe göstergesi
 - Eski arayüz programdan çıkarıldı; program daha küçük. Ayarların, grupların ve şemaların aynen kalır
 - Pencere için gereken paket eksikse program sorup kendisi kurar; pencere açılamazsa nedenini yazar
 - Saatin yanındaki simgede "Sayfa aç" artık seçtiğin sayfayı açar

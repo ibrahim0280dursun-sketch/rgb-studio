@@ -90,8 +90,6 @@ class Modlar:
             self._sync_zone_ov()
             return
         self.mode_key = key
-        self.s["mode"] = key
-        self.s["effect"] = cls.name
         m = self._custom(key)
         if m:                                   # kendi modun: kendi renkleri, hızı, parlaklığı ve yoğunluğu
             self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
@@ -122,7 +120,6 @@ class Modlar:
             self.favorites.remove(key)
         else:
             self.favorites.append(key)
-        self.s["favorites"] = list(self.favorites)
         self._refresh_tray()                     # tepsi menüsündeki favori modlar
 
     def _current_settings(self):
@@ -141,7 +138,6 @@ class Modlar:
         m = {"id": f"{int(time.time() * 1000):x}", "name": self._unique_mode_name(name), "base": base}
         m.update(data if isinstance(data, dict) else self._current_settings())
         self.custom_modes.append(m)
-        self.s["custom_modes"] = self.custom_modes
         self._apply_mode("c:" + m["id"])
         return m
 
@@ -156,7 +152,6 @@ class Modlar:
             m.update(data)
         elif data:
             m.update(self._current_settings())
-        self.s["custom_modes"] = self.custom_modes
         if "c:" + mid in self.zone_modes.values():
             self._sync_zone_ov()                     # cihaza özel olarak kullanılıyorsa yeni ayarları motora ver
         if self.mode_key == "c:" + mid and isinstance(data, dict):
@@ -172,7 +167,6 @@ class Modlar:
         key = "c:" + mid
         if key in self.favorites:
             self.favorites.remove(key)
-        self.s["custom_modes"], self.s["favorites"] = self.custom_modes, list(self.favorites)
         self._sync_zone_ov()                     # bu modu kullanan cihazlar genel moda döner
         if self.mode_key == key:
             multi, self.layout_multi = self.layout_multi, set()
@@ -203,7 +197,6 @@ class Modlar:
             ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], self._mode_own(k))
         with self.lock:
             self.zone_ov = ov
-        self.s["zone_modes"] = dict(self.zone_modes)
         self.wake.set()
 
     def _reset_selected_modes(self):
