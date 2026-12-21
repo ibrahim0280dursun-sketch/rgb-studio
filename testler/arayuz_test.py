@@ -21,6 +21,31 @@ assert app.mode_key and app.fps == 144 and app.running
 app.s["audio_auto"] = True; app._save_now()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is True
 app.s["audio_auto"] = False; app._autosave()
+# 14.0: kapanmakta olan kopya canlı sayılmaz (yeniden başlatılan kopya onu bekler; yoksa ikisi de kapanırdı)
+import time as _t, types as _ty
+from studio import baslat as _b
+_al, _eski = {}, (_b.claim_single_instance, _b.guncelleme.migrate_old_layout, sys.argv)
+_b.claim_single_instance = lambda *a, **k: _al.update(k) or False
+_b.guncelleme.migrate_old_layout = lambda: None
+sys.argv = ["rgb_studio.py", "--elevated"]
+_b.main(); _b.claim_single_instance, _b.guncelleme.migrate_old_layout, sys.argv = _eski
+_sah = r.APP_HOLDER["app"] = _ty.SimpleNamespace(_quitting=False, ui_beat=_t.time())
+assert _al["alive"]() is True
+_sah._quitting = True; assert _al["alive"]() is False
+r.APP_HOLDER.clear()
+# 14.0: tepsi simgesi eklenemezse (görev çubuğu meşgul) eklenene kadar denenir; Windows'un kapanması durdurulmaz
+if sys.platform == "win32":
+    from pystray._util import win32 as _w32
+    class _Simge:
+        _message_handlers, n, visible = {}, 0, False
+        def _show(self): self.n += 1; _w32.Shell_NotifyIcon.errcheck(self.n >= 3, None, ())
+        def _update_title(self): _w32.Shell_NotifyIcon.errcheck(False, None, ())
+        def __setattr__(self, ad, v):
+            object.__setattr__(self, ad, v)
+            if ad == "visible": self._show()
+    _si = _Simge(); r.tepsiyi_goster(_si, lambda: True, 0)
+    assert _si.n == 3 and _si._message_handlers[0x0011](0, 0) == 1
+    assert "2 denemeden sonra" in open(_os.path.join(r.LOG_DIR, "calisma.log"), encoding="utf-8").read()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is False
 
 # --- 4) Kopru: sayfanın çağırdığı yöntemler

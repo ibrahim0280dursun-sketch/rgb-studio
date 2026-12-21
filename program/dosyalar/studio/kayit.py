@@ -132,6 +132,21 @@ def write_log(text, where=""):
     return path
 
 
+def gunluk(yazi):
+    """Programın ne zaman, neden açılıp kapandığı: loglar/calisma.log (son 200 satır)."""
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        yol = os.path.join(LOG_DIR, "calisma.log")
+        eski = []
+        if os.path.isfile(yol):
+            with open(yol, encoding="utf-8", errors="replace") as f:
+                eski = f.readlines()[-199:]
+        with open(yol, "w", encoding="utf-8") as f:
+            f.writelines([*eski, f"{time.strftime('%Y-%m-%d %H:%M:%S')}  {APP_VERSION}  {yazi}\n"])
+    except OSError:
+        pass
+
+
 def report_crash(exc_text):
     try:
         path = write_log(exc_text)
