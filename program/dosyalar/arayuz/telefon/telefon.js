@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 3;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 4;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -105,7 +105,7 @@ function degistiyse(bolum, veri, ciz) {
 }
 
 function tus(yazi, secili, tikla, alt) {
-  const b = el("button", { className: "tus" + (secili ? " secili" : "") }, yazi);
+  const b = el("button", { className: "dugme tus" + (secili ? " secili" : "") }, yazi);
   if (alt) b.append(el("small", { textContent: alt }));
   b.onclick = tikla;
   return b;
@@ -164,7 +164,7 @@ document.querySelectorAll("details").forEach(katlanir);
 function ciz() {
   if (!isik.bolumler) return;
   const guc = gucAcik;
-  $("guc-dugme").className = "tus" + (guc ? " secili" : "");
+  $("guc-dugme").className = "dugme tus" + (guc ? " secili" : "");
   $("guc-dugme").textContent = guc ? "Işıklar açık" : "Işıklar kapalı";
   if (!surukleme) {
     $("parlaklik").value = isik.parlaklik;
@@ -175,7 +175,7 @@ function ciz() {
     const hepsi = isik.bolgeler.map((b) => b.id), secili = new Set(isik.secili);
     const sec = async (idler) => { isik = (await eylem("sec", idler)) || isik; ciz(); };
     const tumu = hepsi.length > 0 && hepsi.every((id) => secili.has(id));
-    $("tumu").className = "tus" + (tumu ? " secili" : "");
+    $("tumu").className = "dugme tus" + (tumu ? " secili" : "");
     $("tumu").onclick = () => sec(tumu ? [] : hepsi);
     const dugmesi = (ad, idler, alt) => {
       const acik = idler.every((id) => secili.has(id));
@@ -318,9 +318,11 @@ async function yokla() {
     if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
     kopuk = 0; geldi = false;
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
-    for (const [k, v] of Object.entries(d.tema || {})) document.documentElement.style.setProperty(k, v);
-    document.body.dataset.surgu = d.surgu || "";       // temadaki kaydırıcı biçimi
-    if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema || {}));      // bilgisayar kapalıyken açılan ekran da aynı temada olsun
+    if (UZAK && d.duvar) d.duvar.dosya = null;         // ev dışında video indirilmez: önizleme resmi
+    degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
+      gorunumYaz(d);
+      if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
+    });
     if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
     gucAcik = d.guc;

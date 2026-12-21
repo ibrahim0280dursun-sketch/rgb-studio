@@ -12,6 +12,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -23,6 +24,7 @@ OZEL = ""            # kullanıcının seçtiği klasör (ayar: we_path); boş: 
 _son = {}            # son tarama: {kimlik: {"ad", "tur", "dosya", "onizleme"}} (sunucu yalnızca bunları verir)
 _sunucu = None
 _kilit = threading.Lock()
+ANAHTAR = secrets.token_urlsafe(16)      # adresin parçası: telefon kumandası dosyayı ağa da açar, adresi yalnızca eşleşmiş telefon öğrenir
 
 
 def steam_klasorleri():
@@ -98,14 +100,19 @@ def liste():
     return cikti
 
 
-class _Istek(BaseHTTPRequestHandler):
-    """GET /<kimlik>/<dosya | onizleme>; video sarılabilsin ve döngüye girsin diye Range destekli."""
+def yol(kimlik, hangi):
+    """Dosyanın sunucu içindeki yolu (hangi: "dosya" | "onizleme")."""
+    return f"/duvar/{ANAHTAR}/{kimlik}/{hangi}"
+
+
+class DosyaIstegi(BaseHTTPRequestHandler):
+    """GET yol(...); video sarılabilsin ve döngüye girsin diye Range destekli. telefon._Istek de bundan türer."""
 
     def log_message(self, *a):
         pass
 
     def do_GET(self):
-        m = re.fullmatch(r"/([^/]+)/(dosya|onizleme)", self.path)
+        m = re.fullmatch(rf"/duvar/{ANAHTAR}/([^/]+)/(dosya|onizleme)", self.path)
         yol = m and (_son.get(m[1]) or {}).get(m[2])
         try:
             boyut = os.path.getsize(yol)
@@ -152,7 +159,7 @@ def adres(kimlik, hangi):
     global _sunucu
     with _kilit:
         if _sunucu is None:
-            _sunucu = ThreadingHTTPServer(("127.0.0.1", 0), _Istek)
+            _sunucu = ThreadingHTTPServer(("127.0.0.1", 0), DosyaIstegi)
             _sunucu.daemon_threads = True
             threading.Thread(target=_sunucu.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{_sunucu.server_address[1]}/{kimlik}/{hangi}"
+    return f"http://127.0.0.1:{_sunucu.server_address[1]}{yol(kimlik, hangi)}"

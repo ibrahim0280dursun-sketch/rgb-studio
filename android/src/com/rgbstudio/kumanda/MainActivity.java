@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Window;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -51,7 +54,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         kayit = getSharedPreferences("kumanda", MODE_PRIVATE);
         web = new WebView(this);
-        web.setBackgroundColor(0xFF0D0817);
+        renkle();
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new Kabuk(), "Kabuk");
@@ -77,6 +80,22 @@ public class MainActivity extends Activity {
         web.setDownloadListener((adres, ua, yer, tur, boy) -> tarayicidaAc(Uri.parse(adres)));    // yeni APK
         setContentView(web);
         web.loadUrl(BAS);
+    }
+
+    /** Sayfanın dışında kalan yerler (durum / gezinme çubuğu, sayfa yüklenirkenki zemin) bilgisayardaki temanın zemin renginde. */
+    private void renkle() {
+        int zemin = 0xFF0D0817;
+        try {
+            zemin = Color.parseColor(new JSONObject(kayit.getString("tema", "")).getString("--zemin").substring(0, 7));
+        } catch (Exception e) {
+            // henüz bağlanılmadı: varsayılan renk
+        }
+        web.setBackgroundColor(zemin);
+        Window w = getWindow();
+        w.setStatusBarColor(zemin);
+        w.setNavigationBarColor(zemin);
+        w.getDecorView().setSystemUiVisibility(Color.luminance(zemin) > 0.4f      // açık temada koyu simgeler
+            ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
     }
 
     @Override
@@ -265,6 +284,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void yaz(String ad, String deger) {
             kayit.edit().putString(ad, deger).apply();
+            if ("tema".equals(ad)) runOnUiThread(MainActivity.this::renkle);
         }
 
         @JavascriptInterface

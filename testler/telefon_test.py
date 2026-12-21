@@ -30,6 +30,7 @@ class K:
     mod_uygula = lambda s, k: 1 / 0
     sistem = lambda s: "gizli"
     _cik = lambda s: "gizli"
+    _gorunum = lambda s, telefondan=False: {"tema": {"--zemin": "#123456"}, "font": "</script>", "duvar": {"dosya": "/duvar/gizli"}}
 
 
 s, olaylar = {}, {"kaydet": 0, "degisti": 0}
@@ -81,13 +82,27 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/telefon.css"):
-    assert ist(yol)[0] == 200, yol
+for yol in ("/telefon.js", "/telefon.css", "/gorunum.js"):
+    assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
 for parca in ("telefon.js", "stil.css", '<meta name="viewport"'):
     assert parca in _oku("index.html"), parca
 assert "innerHTML" not in _oku("telefon.js")
+
+# --- PC teması sayfanın içinde gider (eşleşmeden önce de); duvar kağıdının adresi gitmez, dosyası anahtarsız adresle açılmaz
+_ana = urllib.request.urlopen(URL + "/").read().decode()
+assert '"--zemin": "#123456"' in _ana and "/*GORUNUM*/" not in _ana and '"\\u003c/script>"' in _ana and "/duvar/" not in _ana
+from studio import duvar as _dv, telefon as _tf
+_dv._son = {"11": {"dosya": __file__, "onizleme": None}}
+assert urllib.request.urlopen(URL + _dv.yol("11", "dosya")).read() == open(__file__, "rb").read()
+for yol in ("/duvar/x/11/dosya", "/duvar/11/dosya", _dv.yol("12", "dosya"), _dv.yol("11", "onizleme"), "/fontlar/yok.ttf"):
+    assert ist(yol, yontem="GET")[0] == 404, yol
+_fd = tempfile.mkdtemp(prefix="rgb_font_"); _os.makedirs(_os.path.join(_fd, "arayuz", "fontlar"))
+open(_os.path.join(_fd, "arayuz", "fontlar", "A b.ttf"), "wb").write(b"yazi")
+_eski, _tf.APP_DIR, _tf.eklenenler = (_tf.APP_DIR, _tf.eklenenler), _fd, lambda: {"A b": "fontlar/A%20b.ttf"}
+assert urllib.request.urlopen(URL + "/fontlar/A%20b.ttf").read() == b"yazi"
+_tf.APP_DIR, _tf.eklenenler = _eski
 
 # --- anahtar
 assert ist("/api/guc", [True])[0] == 401
