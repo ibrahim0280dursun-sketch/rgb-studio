@@ -89,6 +89,7 @@ _mor = r.theme_full(r.BUILTIN_THEMES["Mor"])
 for kotu in ("13", "14", "../x"): assert k.tema_kaydet("Duvarlı" if app.user_themes else None, "Duvarlı", {**_mor, "arkaplan": "we", "duvar": kotu})["arkaplan"] == "duz"
 d = k.tema_kaydet("Duvarlı", "Duvarlı", {**_mor, "arkaplan": "we", "duvar": "11"})["duvar"]; assert d["dosya"].startswith("http://127.0.0.1:")
 assert k.durum()["arkaplan"] == "we" and k.durum()["duvar"]["id"] == "11"
+assert k.durum(True)["duvar"]["dosya"] == duvar.yol("11", "dosya") and d["dosya"].endswith(duvar.yol("11", "dosya"))      # telefona göreli adres
 assert urllib.request.urlopen(d["dosya"]).read() == b"0123456789"
 y = urllib.request.urlopen(urllib.request.Request(d["dosya"], headers={"Range": "bytes=2-4"}))
 assert y.status == 206 and y.read() == b"234" and y.headers["Content-Range"] == "bytes 2-4/10"

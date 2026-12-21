@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.1
+- Telefon kumandası artık bilgisayardaki temanın tamamını kullanır: renklerin yanında arka plan (Wallpaper Engine duvar kağıdı dahil), kart ve düğme görünümü, animasyonlar ve eklediğin yazı tipi. Tema sayfa açılırken gelir, bilgisayarda değiştirince telefonda da değişir; tarayıcıdan bağlanınca da aynıdır. Ev dışındayken duvar kağıdının videosu yerine önizleme resmi gelir
+- Telefon uygulaması 2.1 (kumanda sayfasında "Uygulamayı güncelle"): telefonun üst ve alt çubuğu da temanın renginde
+
 ## 14.0
 - Bilgisayar açılırken Windows yoğunsa saatin yanındaki simge eklenemiyor, program gizli açıldığı için hiç başlamamış gibi görünüyordu. Simge artık eklenene kadar denenir
 - Program "Yeniden başlat" dendikten ya da sıfırlandıktan sonra bazen yeniden açılmıyordu; düzeltildi. Pencere beklenmedik şekilde kapanırsa program kendini yeniden açar

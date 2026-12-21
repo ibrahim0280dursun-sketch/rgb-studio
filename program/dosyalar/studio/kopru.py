@@ -87,23 +87,23 @@ class Kopru:
         css["--yazi-tipi"] = f'"{t["font"]}", "Segoe UI", sans-serif'
         return css
 
-    def _gorunum(self, taslak=None):
-        """Temanın sayfaya yazılacak hâli (kopru.js: gorunumYaz): kullanılan tema ya da düzenlenen taslak."""
+    def _gorunum(self, taslak=None, telefondan=False):
+        """Temanın sayfaya yazılacak hâli (gorunum.js: gorunumYaz): kullanılan tema ya da düzenlenen taslak."""
         a = self._app
         t = theme_full(taslak or a._theme_colors(a.s.get("theme", "Mor")))
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
              "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
         if t["arkaplan"] == "we":
-            we = (duvar.son() if taslak else duvar.liste()).get(t["duvar"])
+            we = (duvar.son() if taslak or telefondan else duvar.liste()).get(t["duvar"])
             if we:
-                d["duvar"] = self._duvar(t["duvar"], we)
+                d["duvar"] = self._duvar(t["duvar"], we, duvar.yol if telefondan else duvar.adres)
             else:
                 d["arkaplan"] = "duz"            # duvar kağıdı bu bilgisayarda yok (silinmiş ya da tema paylaşılmış)
         return d
 
-    def _duvar(self, kimlik, d):
-        return {"id": kimlik, "ad": d["ad"], "tur": d["tur"], "onizleme": d["onizleme"] and duvar.adres(kimlik, "onizleme"),
-                "dosya": d["dosya"] and duvar.adres(kimlik, "dosya")}
+    def _duvar(self, kimlik, d, adres=duvar.adres):
+        return {"id": kimlik, "ad": d["ad"], "tur": d["tur"], "onizleme": d["onizleme"] and adres(kimlik, "onizleme"),
+                "dosya": d["dosya"] and adres(kimlik, "dosya")}
 
     def duvar_kagitlari(self):
         """Wallpaper Engine kütüphanesi (Tema > Arka plan > Wallpaper Engine penceresi)."""
@@ -163,7 +163,7 @@ class Kopru:
         a = self._app
         if not telefondan:            # pencerenin yüklendiğini yalnızca kendi sayfası gösterir (pencere.LOAD_TIMEOUT)
             self._loaded = True
-        return {"surum": APP_VERSION, **self._gorunum(),
+        return {"surum": APP_VERSION, **self._gorunum(telefondan=telefondan),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": PAGES[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),

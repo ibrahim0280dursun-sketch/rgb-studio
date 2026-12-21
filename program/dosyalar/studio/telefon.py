@@ -7,7 +7,7 @@ Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. O kapıda eşleşme
 yoktur ve bilgisayarın adı da anahtar ister.
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log), uzak (Tunel)
+Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), uzak (Tunel), yazitipi (eklenenler)
 """
 
 import hashlib
@@ -21,12 +21,14 @@ import subprocess
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlsplit
+from http.server import ThreadingHTTPServer
+from urllib.parse import quote, unquote, urlsplit
 
 from .ayarlar import APP_DIR
+from .duvar import DosyaIstegi
 from .kayit import write_log
 from .uzak import Tunel
+from .yazitipi import eklenenler
 
 # shortcut: ev ağında şifresiz HTTP (dışarısı tünelin HTTPS'i); ağdaki başka cihazlara güvenilmezse TLS
 PORT = 46771
@@ -169,11 +171,8 @@ def _ozet(anahtar):
     return hashlib.sha256(anahtar.encode()).hexdigest()
 
 
-class _Istek(BaseHTTPRequestHandler):
+class _Istek(DosyaIstegi):
     timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
-
-    def log_message(self, *a):
-        pass
 
     def _yanit(self, kod, veri=None, ham=None, tur="application/json; charset=utf-8"):
         if ham is None:
@@ -208,8 +207,10 @@ class _Istek(BaseHTTPRequestHandler):
             if self.server.uzak and not self._anahtarli():
                 return
             return self._yanit(200, {"ad": socket.gethostname(), "mac": mac_adresi()})
-        if yol == "/stil.css":
-            dosya = os.path.join(APP_DIR, "arayuz", "stil.css")
+        if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
+            return super().do_GET()
+        if yol in ("/stil.css", "/gorunum.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
+            dosya = os.path.join(APP_DIR, "arayuz", ad)
         elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
             dosya = os.path.join(SAYFA_DIR, ad)
         if not dosya or not os.path.isfile(dosya):
@@ -218,7 +219,11 @@ class _Istek(BaseHTTPRequestHandler):
                ".png": "image/png", ".apk": "application/vnd.android.package-archive"}.get(
             os.path.splitext(dosya)[1], "application/octet-stream")
         with open(dosya, "rb") as f:
-            self._yanit(200, ham=f.read(), tur=tur)
+            ham = f.read()
+        if ad == "index.html":                       # tema sayfanın içinde gider: ilk karede, eşleşmeden önce de PC teması
+            g = {k: v for k, v in self.server.telefon.kopru._gorunum(telefondan=True).items() if k != "duvar"}
+            ham = ham.replace(b"/*GORUNUM*/null", json.dumps(g).replace("<", "\\u003c").encode())
+        self._yanit(200, ham=ham, tur=tur)
 
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""

@@ -6,51 +6,54 @@
 <title>RGB Studio</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0817">
 <link rel="icon" href="/ikon.png">
 <link rel="apple-touch-icon" href="/ikon.png">
 <link rel="stylesheet" href="/stil.css">
 <link rel="stylesheet" href="/telefon.css">
+<script src="/gorunum.js"></script>
 </head>
 <body>
-<div id="serit" hidden><span id="serit-yazi"></span><button id="bilgisayari-ac" class="tus" hidden>Bilgisayarı aç</button><button id="vazgec" class="tus" hidden>Vazgeç</button></div>
+<script>{ const g = /*GORUNUM*/null; if (g) gorunumYaz(g); }</script>
+<div id="serit" hidden><span id="serit-yazi"></span><button id="bilgisayari-ac" class="dugme tus" hidden>Bilgisayarı aç</button><button id="vazgec" class="dugme tus" hidden>Vazgeç</button></div>
 
-<main id="kod-ekran" hidden>
+<main id="kod-ekran" class="kart" hidden>
   <h1>RGB Studio</h1>
   <p>Bilgisayardaki 6 haneli kodu gir.</p>
   <input id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
   <input id="ad" value="Telefon" maxlength="40" aria-label="Telefonun adı">
-  <button id="esles" class="tus secili">Eşleş</button>
+  <button id="esles" class="dugme tus secili">Eşleş</button>
   <p id="kod-hata" class="hata"></p>
   <p class="ipucu">Bilgisayarda: Sistem &gt; Telefondan kontrol &gt; Telefon ekle</p>
 </main>
 
 <main id="ana" hidden>
-  <div class="satir">
-    <button id="guc-dugme" class="tus">Işıklar</button>
-    <button id="tumu" class="tus">Tüm cihazlar</button>
-  </div>
-  <section>
+  <section class="kart">
+    <div class="satir">
+      <button id="guc-dugme" class="dugme tus">Işıklar</button>
+      <button id="tumu" class="dugme tus">Tüm cihazlar</button>
+    </div>
     <label>Parlaklık <input id="parlaklik" type="range" min="0" max="100"></label>
     <label>Hız <input id="hiz" type="range" min="1" max="100"></label>
   </section>
-  <details data-ad="Cihazlar"><summary>Cihazlar</summary><div id="cihazlar" class="satir"></div>
+  <details class="kart" data-ad="Cihazlar"><summary>Cihazlar</summary><div id="cihazlar" class="satir"></div>
     <p class="ipucu">Mod yalnızca seçili cihazlara uygulanır. Hiçbiri seçili değilse genel mod değişir (kendi modu olan cihaz etkilenmez).</p></details>
-  <details data-ad="Modlar"><summary>Modlar</summary><div id="modlar"></div></details>
-  <details data-ad="Renkler"><summary>Renkler</summary><div id="palet"></div></details>
-  <details data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
-  <details id="fan-bolum" data-ad="Fanlar" hidden><summary>Fanlar</summary>
+  <details class="kart" data-ad="Modlar"><summary>Modlar</summary><div id="modlar"></div></details>
+  <details class="kart" data-ad="Renkler"><summary>Renkler</summary><div id="palet"></div></details>
+  <details class="kart" data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
+  <details class="kart" id="fan-bolum" data-ad="Fanlar" hidden><summary>Fanlar</summary>
     <details data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div><div id="fan-sabit"></div></details>
     <div id="tek-fanlar"></div></details>
-  <details id="pc-bolum" data-ad="Bilgisayar" hidden><summary>Bilgisayar</summary>
-    <div class="satir"><button class="tus" data-pc="uyut">Uyut</button><button class="tus" data-pc="yeniden">Yeniden başlat</button>
-      <button class="tus" data-pc="kapat">Kapat</button></div></details>
-  <details id="uygulama" data-ad="Uygulama" hidden><summary>Uygulama</summary>
-    <a id="apk" class="tus secili" href="/rgb-studio.apk" download>Uygulamayı indir</a>
+  <details class="kart" id="pc-bolum" data-ad="Bilgisayar" hidden><summary>Bilgisayar</summary>
+    <div class="satir"><button class="dugme tus" data-pc="uyut">Uyut</button><button class="dugme tus" data-pc="yeniden">Yeniden başlat</button>
+      <button class="dugme tus" data-pc="kapat">Kapat</button></div></details>
+  <details class="kart" id="uygulama" data-ad="Uygulama" hidden><summary>Uygulama</summary>
+    <a id="apk" class="dugme tus secili" href="/rgb-studio.apk" download>Uygulamayı indir</a>
     <p id="uygulama-yazi" class="ipucu"></p></details>
 </main>
 
 <dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>
-  <div class="satir"><button id="pencere-hayir" class="tus">Vazgeç</button><button id="pencere-evet" class="tus secili">Tamam</button></div></dialog>
+  <div class="satir"><button id="pencere-hayir" class="dugme tus">Vazgeç</button><button id="pencere-evet" class="dugme tus secili">Tamam</button></div></dialog>
 <script src="/telefon.js"></script>
 </body>
 </html>
