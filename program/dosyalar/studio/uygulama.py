@@ -31,7 +31,7 @@ from .ses_cikis import OUTPUTS
 from . import gorev_cubugu, guncelleme
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
-from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
+from .ikon import create_shortcut, icon_for_shortcut, load_icon_image, tepsiyi_goster
 from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W, set_scene_size
 from .modlar import Modlar
 from .isik_ayar import IsikAyarlari
@@ -262,7 +262,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             img = load_icon_image(self.s.get("icon", ""))
 
             self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", self._tray_menu())
-            self.tray.run_detached()
+            self.tray.run_detached(lambda icon: tepsiyi_goster(icon, lambda: self.running))
         except Exception:
             self.tray = None
 

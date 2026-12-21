@@ -1,6 +1,6 @@
 """Uygulama ikonu (gömülü ICON_B64), tepsi ikonu ve masaüstü kısayolu.
 
-Bağlı olduğu modüller: ayarlar, sistem
+Bağlı olduğu modüller: ayarlar, kayit, sistem
 """
 
 import base64
@@ -8,8 +8,11 @@ import io
 import os
 import subprocess
 import sys
+import threading
+import time
 
 from .ayarlar import APP_DIR
+from .kayit import gunluk
 from .sistem import app_launcher, ensure_launcher_exe, MAIN_SCRIPT, NO_WINDOW
 
 
@@ -167,3 +170,35 @@ def create_shortcut(icon=""):
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                        capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
     return r.returncode == 0, (r.stdout + r.stderr).strip()
+
+
+def tepsiyi_goster(icon, suruyor, ara=2.0):
+    """Tepsi simgesini gösterir ve gerçekten eklenene kadar dener (pystray'in kurulum iş parçacığında çalışır).
+    Windows açılırken görev çubuğu meşgulse Shell_NotifyIcon başarısız olur; pystray bunu yok sayar, program da gizli
+    açıldığı için hiç başlamamış gibi görünürdü (14.0)."""
+    from pystray._util import win32
+    son = [True]
+
+    def sonuc(r, _f, _a):
+        son[0] = bool(r)
+        return r
+    win32.Shell_NotifyIcon.errcheck = sonuc
+
+    def dene():
+        n = 0
+        while not son[0] and suruyor():
+            n += 1
+            time.sleep(ara)
+            icon._show()
+            if not son[0]:               # önceki deneme zaman aşımına uğrayıp yine de eklemişse ikinci ekleme reddedilir
+                icon._update_title()
+        if n:
+            gunluk(f"tepsi simgesi {n} denemeden sonra eklendi" if son[0] else "tepsi simgesi eklenemedi")
+
+    def cubuk_yenilendi(_w, _l):         # Gezgin yeniden başladı
+        icon._show()
+        threading.Thread(target=dene, daemon=True).start()
+    icon._message_handlers[win32.WM_TASKBARCREATED] = cubuk_yenilendi
+    icon._message_handlers[0x0011] = lambda _w, _l: 1       # WM_QUERYENDSESSION: pystray'in 0 yanıtı Windows'un kapanmasını durduruyordu
+    icon.visible = True
+    dene()

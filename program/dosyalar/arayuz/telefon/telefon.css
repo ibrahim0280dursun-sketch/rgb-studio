@@ -4,8 +4,6 @@ body { display: block; overflow: auto; user-select: none; -webkit-tap-highlight-
 main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 [hidden] { display: none !important; }
 h1 { text-align: center; margin: 40px 0 0; }
-h2 { margin: 0 0 8px; font-size: 1em; opacity: .7; }
-h3 { margin: 12px 0 6px; font-size: .9em; opacity: .55; font-weight: 600; }
 p { margin: 0; }
 section { display: flex; flex-direction: column; gap: 10px; }
 label { display: flex; flex-direction: column; gap: 6px; }
@@ -36,12 +34,15 @@ a.tus { display: flex; align-items: center; justify-content: center; text-decora
 #pencere-govde:not(:empty) { margin-bottom: 14px; }
 .onizle { height: 56px; border-radius: var(--kose-kucuk); margin-bottom: 14px; }
 #modlar, #tek-fanlar { display: flex; flex-direction: column; gap: 10px; }
+#tek-fanlar { margin-top: 10px; }
 details[open] > summary { margin-bottom: 8px; }
 details > .ipucu { margin-top: 8px; }
 summary {
   display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; cursor: pointer; font-weight: 600;
   background: var(--baslik); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); list-style: none;
 }
+details details { padding-left: 12px; }      /* bölümün içindeki bölüm */
+details details > summary { background: var(--yuzey); font-weight: 400; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: "▸"; }
 details[open] > summary::after { content: "▾"; }

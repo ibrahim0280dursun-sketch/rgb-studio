@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 2;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 3;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -21,6 +21,7 @@ let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: b
 let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
 const UZAK = location.protocol === "https:";      // ev dışından, tünel üzerinden (studio/uzak.py)
+let geldi = false;                   // sayfa yeniden öne geldi: ekrandaki durum eski olabilir, ilk yanıtsız yoklama yeter
 let kopuk = 0, kapanis = null;       // kopuk: art arda yanıtsız yoklama; kapanis: {is, an}: istenen kapatma ve olacağı an
 let isik = {}, fan = null, fanGorunur = false, gucAcik = false;
 const imza = {};                     // bölüm -> son çizilen verinin JSON'u: aynıysa yeniden çizilmez
@@ -30,7 +31,12 @@ function serit(yazi, kopuk) {
   $("bilgisayari-ac").hidden = !(kopuk && KABUK);
   $("serit").hidden = false;
 }
-$("bilgisayari-ac").onclick = () => KABUK.basaDon();
+// uygulamanın açılış ekranına döner; bilgisayar istenerek kapatıldıysa orada hemen "kapandı" yazar
+function basaDon() {
+  KABUK.yaz("kapanis", kapanis && Date.now() > kapanis.an - 1000 ? JSON.stringify(kapanis) : "");
+  KABUK.basaDon();
+}
+$("bilgisayari-ac").onclick = basaDon;
 
 const ULASILMIYOR = "Bilgisayara ulaşılamıyor";
 async function py(ad, ...args) {
@@ -282,7 +288,7 @@ const PC = {
   yeniden: [`Bilgisayar ${SURE} saniye sonra yeniden başlasın mı? Hemen başlamaz; o sürede vazgeçebilirsin.`, "Yeniden başlat", "yeniden başlayacak", "Bilgisayar yeniden başlıyor", "Windows kapanıyor…"],
   kapat: [`Bilgisayar ${SURE} saniye sonra kapansın mı? Hemen kapanmaz; o sürede vazgeçebilirsin.`, "Kapat", "kapanacak", "Bilgisayar kapandı", "Windows kapanıyor…"],
 };
-const UZAK_UYARI = " Ev dışındasın: bilgisayarı buradan yeniden açamazsın.";
+const UZAK_UYARI = " Ev dışındasın: bilgisayarı buradan yeniden açamazsın; modeminin uygulamasında uzaktan uyandırma (WOL) varsa oradan açılır.";
 // kapatma istendi: şeritte geri sayım; Windows da o sırada "1 dakikadan kısa süre içinde kapatılacak" der
 function kapanisCiz() {
   if (!kapanis || kopuk) return;
@@ -310,7 +316,7 @@ async function yokla() {
   try {
     const [d, i] = await Promise.all([py("durum", true), py("isiklar")]);
     if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
-    kopuk = 0;
+    kopuk = 0; geldi = false;
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
     for (const [k, v] of Object.entries(d.tema || {})) document.documentElement.style.setProperty(k, v);
     document.body.dataset.surgu = d.surgu || "";       // temadaki kaydırıcı biçimi
@@ -325,7 +331,7 @@ async function yokla() {
     kopuk++;
     $("vazgec").hidden = true;
     // uygulamada açılış ekranı devralır: evdeyken / dışarıdayken doğru adresi bulur, bilgisayar açılınca bağlanır
-    if (KABUK && kopuk >= (kapanis ? 4 : 3)) KABUK.basaDon();
+    if (KABUK && kopuk >= (geldi ? 1 : !kapanis ? 3 : Date.now() > kapanis.an ? 2 : 4)) basaDon();
   } finally { yoklaniyor = false; }
 }
 
@@ -346,7 +352,7 @@ setInterval(() => {
   yokla();
   if (++tur % 10 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) yokla(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); } });
 
 // ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yalnızca yenisi varsa görünür ----
 const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);

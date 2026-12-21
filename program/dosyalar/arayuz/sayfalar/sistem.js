@@ -78,7 +78,7 @@ sayfalar.sistem = (() => {
           el("div", "baslik-alt", "Ev dışından bağlantı"),
           onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
           ...(v.uzak ? [el("p", "metin", "Durum: " + v.uzak_durum)] : []),
-          aciklama("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir. Kapalı bilgisayar ev dışından açılamaz."),
+          aciklama("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
           el("div", "baslik-alt", "Açma ve kapatma"),
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
           aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."));

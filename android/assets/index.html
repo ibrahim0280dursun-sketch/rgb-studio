@@ -36,6 +36,8 @@ const $ = id => document.getElementById(id);
 const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
 for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
 const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
+const son = json("kapanis", null);     // {is, an}: bilgisayar az önce buradan kapatıldı / uyutuldu (telefon.js basaDon)
+Kabuk.yaz("kapanis", "");
 let bitis = 0, elleIp = "", araniyor = false, sira = 0, tut = 0;      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
 
 function git(b) {                    // uzaktan bağlanınca evdeki IP saklı kalır
@@ -43,6 +45,7 @@ function git(b) {                    // uzaktan bağlanınca evdeki IP saklı ka
   Kabuk.yaz("pc", JSON.stringify({ ad: b.ad, mac: b.mac || eski.mac || "", ip: b.uzak ? eski.ip || "" : b.ip }));
   Kabuk.git(b.ip);
 }
+function kapandi() { return !son ? "kapalı ya da ulaşılamıyor" : son.is === "uyut" ? "uyudu" : "kapandı"; }
 function ara(yazi) {                 // yazi verilmezse sessiz: ekran durumu göstermeyi sürdürür
   clearTimeout(sira);
   if (yazi) $("yazi").textContent = yazi;
@@ -74,15 +77,24 @@ function bulundu(liste) {            // Kabuk.bul'un yanıtı
   if (elleIp || bitis) tut = Date.now() + 10000;
   $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length ? "Bağlanacağın bilgisayarı seç."
     : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı.`
-    : pc ? `${pc.ad} kapalı ya da ulaşılamıyor. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
+    : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
   elleIp = ""; bitis = 0;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ara(); });
 $("ara").onclick = () => ara("Bilgisayar aranıyor…");
-$("ac").onclick = () => { $("ac").disabled = true; Kabuk.uyandir(pc.mac); bitis = Date.now() + 120000; ara(`${pc.ad} açılıyor…`); };
+$("ac").onclick = () => {
+  if (!Kabuk.evde(pc.ip)) {            // uyandırma paketi yalnızca ev ağında yayılır: boşuna "açılıyor" yazılmasın
+    tut = Date.now() + 60000;
+    $("yazi").textContent = "Ev ağında değilsin: uyandırma paketi buradan eve ulaşmaz. Modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) bilgisayarı oradan aç; açılınca burası kendiliğinden bağlanır.";
+    return;
+  }
+  $("ac").disabled = true; Kabuk.uyandir(pc.mac); bitis = Date.now() + 120000; ara(`${pc.ad} açılıyor…`);
+};
 $("elle").onclick = () => { $("form").hidden = !$("form").hidden; if (!$("form").hidden) $("ip").focus(); };
 $("form").onsubmit = e => { e.preventDefault(); elleIp = $("ip").value.trim(); if (elleIp) ara("Bilgisayar aranıyor…"); };
-ara("Bilgisayar aranıyor…");
+if (pc && son && son.is === "yeniden") bitis = Date.now() + 180000;
+else if (pc && son) $("ac").hidden = !pc.mac;
+ara(!pc || !son ? "Bilgisayar aranıyor…" : bitis ? `${pc.ad} yeniden başlıyor…` : `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.`);
 </script>
 </body>
 </html>

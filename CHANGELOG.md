@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 14.0
+- Bilgisayar açılırken Windows yoğunsa saatin yanındaki simge eklenemiyor, program gizli açıldığı için hiç başlamamış gibi görünüyordu. Simge artık eklenene kadar denenir
+- Program "Yeniden başlat" dendikten ya da sıfırlandıktan sonra bazen yeniden açılmıyordu; düzeltildi. Pencere beklenmedik şekilde kapanırsa program kendini yeniden açar
+- Takılı kalan program yeniden açılınca eskisi gerçekten kapatılır, yenisi yerine geçer
+- RGB Studio artık Windows'un kapanmasını ve yeniden başlamasını durdurmaz
+- Programın ne zaman ve neden açılıp kapandığı loglar/calisma.log dosyasına yazılır
+- Telefon uygulaması 2.0 (kumanda sayfasında "Uygulamayı güncelle"): bilgisayar kapanınca, uyuyunca ya da açılınca ekran çok daha çabuk güncellenir ve "kapandı" / "uyudu" / "yeniden başlıyor" yazar; uygulamaya geri dönünce eski durum ekranda kalmaz
+- Telefon: Modlar, Fanlar ve Uygulama başlıkları da dokununca kapanıp açılır, son hâli hatırlanır
+- Telefon mobil internetteyken "Bilgisayarı aç" artık boşuna beklemez; uyandırma paketinin eve ulaşamadığını ve modem uygulamasından nasıl açılacağını yazar
+
 ## 13.25
 - Fan ayarı artık program açılır açılmaz uygulanır; Fan sayfasını açman gerekmez. Ayar arada bir yeniden yazılır, böylece uykudan sonra ya da BIOS araya girince de fanlar seçtiğin ayarda kalır. Fan bölümü beklenmedik şekilde kapanırsa kendiliğinden yeniden açılır
 - Menünün altındaki durum yazısı bağlantı kurulduğu hâlde "Bağlanıyor…" olarak kalmıyor

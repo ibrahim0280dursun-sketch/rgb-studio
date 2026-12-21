@@ -16,8 +16,8 @@ except ImportError:  # sadece efekt testleri için
 
 from . import guncelleme
 from .fan import is_admin
-from .kayit import APP_HOLDER, enable_crash_diagnostics, write_log
-from .sistem import claim_single_instance, missing_packages, pip_install, relaunch, restart_as_admin
+from .kayit import APP_HOLDER, enable_crash_diagnostics, gunluk, write_log
+from .sistem import claim_single_instance, INSTANCE_PORT, missing_packages, pip_install, relaunch, restart_as_admin
 from .ikon import set_app_id
 from .uygulama import App
 from . import pencere
@@ -66,22 +66,21 @@ def _run(holder):
 
 
 def kill_other_instances():
-    """Bu bilgisayarda açık olan diğer RGB Studio kopyalarını kapatır."""
+    """Açık olan öteki RGB Studio kopyasını kapatır."""
     try:
         import psutil
         me = os.getpid()
         procs = []
-        for pr in psutil.process_iter(["pid", "name", "cmdline"]):
-            name = (pr.info.get("name") or "").lower()
-            args = [str(x).lower() for x in (pr.info.get("cmdline") or [])]
-            is_us = name.startswith(("python", "py.exe", "py")) and any(
-                os.path.basename(x).startswith("rgb_studio") and x.endswith((".py", ".pyw")) for x in args)
-            if pr.info["pid"] != me and is_us:
-                try:
+        for c in psutil.net_connections("tcp"):          # tek kopya kapısını tutan süreç: adı "RGB Studio.exe" ya da python olabilir
+            if c.status != psutil.CONN_LISTEN or c.laddr.port != INSTANCE_PORT or c.pid in (None, 0, me):
+                continue
+            try:
+                pr = psutil.Process(c.pid)
+                if pr.name().lower().startswith(("py", "rgb studio")):
                     pr.terminate()
                     procs.append(pr)
-                except Exception:
-                    pass
+            except psutil.Error:
+                pass
         gone, alive = psutil.wait_procs(procs, timeout=5)
         for pr in alive:
             try:
@@ -116,16 +115,22 @@ def main():
 
     def alive():
         app = holder.get("app")
-        return app is None or time.time() - getattr(app, "ui_beat", time.time()) < 20
+        # kapanmakta olan kopya da "canlı değil" sayılır: yeniden başlatılan kopya onu beklesin (yoksa ikisi de kapanıyordu, 14.0)
+        return app is None or not app._quitting and time.time() - getattr(app, "ui_beat", time.time()) < 20
+
+    def replaced():
+        gunluk("kapanıyor: yerine başka bir kopya açıldı")
+        post("quit")
     wait = 8.0 if ("--elevated" in sys.argv or "--restarted" in sys.argv) else 0.0
-    got = claim_single_instance(lambda: post("show"), wait, on_replace=lambda: post("quit"), alive=alive)
+    got = claim_single_instance(lambda: post("show"), wait, on_replace=replaced, alive=alive)
     if got == "stuck":                       # eski kopya takılı kalmış (ör. arayüzü çökmüş): kapat, yerine geç
         kill_other_instances()
-        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"), alive=alive)
+        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=replaced, alive=alive)
     if got == "old" and replace_old_version():
-        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=lambda: post("quit"), alive=alive)
+        got = claim_single_instance(lambda: post("show"), 10.0, on_replace=replaced, alive=alive)
     if got is not True:
         return
+    gunluk("açıldı " + " ".join(sys.argv[1:]))
     set_app_id()
     enable_crash_diagnostics(lambda: getattr(holder.get("app"), "ui_beat", None))
     _run(holder)

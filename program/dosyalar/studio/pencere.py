@@ -12,6 +12,7 @@ import threading
 import time
 
 from .ayarlar import APP_DIR
+from .kayit import gunluk
 from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
 from .telefon import guvenlik_duvari
@@ -56,6 +57,7 @@ def run(app):
                                 height=900, min_size=(980, 660), background_color="#0b0714",
                                 hidden="--tray" in sys.argv and app.tray is not None)
     closing = []
+    windows_kapaniyor = []
     gorunur = [not ("--tray" in sys.argv and app.tray is not None)]     # gizliyken canlı kare gönderilmez
 
     def on_closing():
@@ -77,8 +79,19 @@ def run(app):
 
     win.events.closing += on_closing
 
+    def form_kapaniyor(_form, e):         # pywebview'inkinden sonra çalışır: Windows kapanırken tepsiye gizlenip kapanmayı durdurma (14.0)
+        if str(e.CloseReason) == "WindowsShutDown":
+            windows_kapaniyor.append(1)
+            e.Cancel = False
+
+    def kapanisi_izle():
+        win.native.FormClosing += form_kapaniyor
+
+    win.events.loaded += kapanisi_izle
+
     def tray(action):
         if action == "quit" or action == "restart":
+            gunluk("kapanıyor: " + ("yeniden başlatma" if action == "restart" else "çıkış istendi"))
             if action == "restart":
                 app._save_now()
                 relaunch(["--restarted"])
@@ -174,6 +187,9 @@ def run(app):
     if failed:                    # baslat._run hatayı gösterir
         raise RuntimeError(f"Arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
     if not closing:               # pencere başka yoldan kapandıysa da düzgün çık
+        gunluk("kapanıyor: " + ("Windows kapanıyor" if windows_kapaniyor else "pencere beklenmedik şekilde kapandı"))
+        if not windows_kapaniyor and time.time() - t0 > LOAD_TIMEOUT:      # hemen kapanan pencere sonsuz döngüye girmesin
+            relaunch(["--restarted", "--tray"])
         if api._telefon:
             api._telefon.durdur()
         app._quit()

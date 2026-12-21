@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
     private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
     private static final long NOT_ARA = 15000;
+    private Thread uzakIs;                                 // süren uzak arama: ev ağındaki arama onu beklemez
+    private volatile JSONObject uzakSonuc;                 // bitmiş ama henüz sayfaya verilmemiş uzak yanıt
 
     @Override
     protected void onCreate(Bundle b) {
@@ -104,6 +106,28 @@ public class MainActivity extends Activity {
     private boolean bilgisayarMi(Uri u) {
         if (!uzakAdres.isEmpty() && u.toString().startsWith(uzakAdres + "/")) return true;
         return "http".equals(u.getScheme()) && u.getPort() == PORT && ozelIp(u.getHost());
+    }
+
+    /** Telefon bu adresle aynı ağda mı? (Adres bilinmiyorsa evde sayılır.) */
+    private static boolean ayniAg(String ip) {
+        if (!ozelIp(ip)) return true;
+        try {
+            byte[] hedef = InetAddress.getByName(ip).getAddress();
+            for (NetworkInterface k : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!k.isUp() || k.isLoopback()) continue;
+                for (InterfaceAddress a : k.getInterfaceAddresses()) {
+                    byte[] b = a.getAddress().getAddress();
+                    int uzunluk = a.getNetworkPrefixLength();
+                    if (b.length != 4 || uzunluk < 1) continue;
+                    int fark = 0;
+                    for (int i = 0; i < 4; i++) fark = fark << 8 | (b[i] ^ hedef[i]) & 0xFF;
+                    if (fark >>> 32 - uzunluk == 0) return true;
+                }
+            }
+        } catch (Exception e) {
+            // ağ yok
+        }
+        return false;
     }
 
     /** Bütün ağ kartlarının yayın adresleri. */
@@ -187,6 +211,15 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Uzak aramayı (sürmüyorsa ve bekleyen yanıtı yoksa) başlatır. */
+    private synchronized Thread uzakBaslat() {
+        if (uzakIs == null || !uzakIs.isAlive() && uzakSonuc == null) {
+            uzakIs = new Thread(() -> uzakSonuc = uzakSor());
+            uzakIs.start();
+        }
+        return uzakIs;
+    }
+
     private static Set<String> ara() {
         Set<String> ipler = new LinkedHashSet<>();
         try (DatagramSocket s = new DatagramSocket()) {
@@ -251,9 +284,7 @@ public class MainActivity extends Activity {
         public void bul(String sonIp, String ad) {
             new Thread(() -> {
                 JSONArray l = new JSONArray();
-                JSONObject[] uzakta = {null};
-                Thread u = new Thread(() -> uzakta[0] = uzakSor());
-                u.start();
+                Thread u = uzakBaslat();
                 JSONObject son = ozelIp(sonIp) ? sor(sonIp) : null;
                 if (son != null) l.put(son);
                 if (son == null || !(ad.isEmpty() || ad.equals(son.optString("ad")))) {
@@ -264,14 +295,20 @@ public class MainActivity extends Activity {
                 }
                 if (l.length() == 0) {
                     try {
-                        u.join(20000);
+                        u.join(ayniAg(sonIp) ? 1500 : 20000);      // evdeyken kapalı bilgisayar hemen bildirilir; geç gelen uzak yanıt sonraki turda
                     } catch (InterruptedException e) {
                         // yanıt beklenmeden devam
                     }
-                    if (uzakta[0] != null) l.put(uzakta[0]);
+                    if (uzakSonuc != null) l.put(uzakSonuc);
                 }
+                uzakSonuc = null;
                 runOnUiThread(() -> web.evaluateJavascript("window.bulundu&&bulundu(" + l + ")", null));
             }).start();
+        }
+
+        @JavascriptInterface
+        public boolean evde(String ip) {
+            return ayniAg(ip);
         }
 
         /** Sihirli paket (Wake on LAN): 6 x FF + 16 x MAC, UDP 9. */
