@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, ozellikler, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, ozellikler, pawnio, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -14,7 +14,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, yazitipi
+from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .duvar_studio import Duvar, kutuphane
 from .efektler import color_badge
@@ -75,6 +75,7 @@ class Kopru:
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
         self._ozellik_kilit = threading.Lock()
+        self._pawnio_kilit = threading.Lock()
         self._fare = Fare()
         self._ekranda = ekranda.Ekranda()
         self._kipler = Kipler(app, self._ekranda)
@@ -87,7 +88,7 @@ class Kopru:
 
     def ozellikler(self):
         return {"gruplar": [{"ad": g, "ogeler": [{"k": k, "ad": ad, "acik": self._acik(k)} for k, ad in liste]} for g, liste in ozellikler.OZELLIKLER],
-                "ipucu": self._ipucu(), "we": bool(kutuphane.we_klasoru())}
+                "ipucu": self._ipucu(), "we": bool(kutuphane.we_klasoru()), "pawnio": pawnio.kurulu()}
 
     def ozellik(self, k, acik):
         """Özelliği açar / kapatır; kendi ayarları değişmez, açılınca kaldığı yerden sürer. Dönüş: {"uyari": metin ya da ""}."""
@@ -102,6 +103,9 @@ class Kopru:
             self._kaydet()
             a._refresh_tray()
         return {"uyari": uyari}
+
+    def _ozellik_ram(self, acik):
+        self._app.cmds.put(("rescan",))
 
     def _ozellik_fan(self, acik):
         with FAN.io:                      # süreç tam o sırada açılıyorsa bitsin: sonra kapatılır
@@ -141,6 +145,52 @@ class Kopru:
             if not hata and kural is False:
                 self._telefon_hata = hata = KURAL_YOK
             return hata
+
+    # ---- PawnIO sürücüsü (pawnio.py): yalnızca gerekirse, sorularak kurulur ----
+    def pawnio_sor(self):
+        """Açılışta: "" sorma | "ilk" (sürücü yok, hiç sorulmadı) | "ram" (RAM değişti). Yanıt gelene kadar soru sürer."""
+        s, var, ram = self._app.s, pawnio.kurulu(), pawnio.ram_modeli()
+        eski = s.get("pawnio_ram")
+        if eski is None and not var:
+            return "ilk"
+        if ram is None or ram == eski:                   # okunamadı: değişti sayılmaz
+            return ""
+        if eski and not (var and self._acik("ram")):
+            return "ram"
+        s["pawnio_ram"] = ram
+        self._kaydet()
+        return ""
+
+    def pawnio_yanit(self, ram, anakart=False, fan=None):
+        """Sorunun yanıtı (fan None: yalnızca RAM soruldu). Gerekiyorsa kurar; dönüş pawnio_kur gibi."""
+        s = self._app.s
+        s["pawnio_ram"] = pawnio.ram_modeli() or []
+        for k, v in (("ram", ram), ("fan", fan)):
+            if v is not None and bool(v) != self._acik(k):
+                self.ozellik(k, v)
+        self._kaydet()
+        if (ram or anakart or fan) and not pawnio.kurulu():
+            return self.pawnio_kur()
+        return {"kuruldu": False, "yeniden": False, "hata": ""}
+
+    def pawnio_kur(self):
+        """Kurar, sonra sürücüyü görsünler diye fan sürecini ve OpenRGB'yi yeniden başlatır."""
+        if not self._pawnio_kilit.acquire(blocking=False):
+            return {"kuruldu": False, "yeniden": False, "hata": "Kurulum zaten sürüyor, bitmesini bekle."}
+        try:
+            v = pawnio.kur()
+            if v["kuruldu"] and not v["yeniden"]:
+                if self._acik("fan"):
+                    FAN.stop()
+                    FAN.start()
+                if not self._app.orgb_user_stopped:
+                    self._app._restart_openrgb()
+            return v
+        finally:
+            self._pawnio_kilit.release()
+
+    def pawnio_sayfa(self):
+        webbrowser.open(pawnio.SAYFA)
 
     def _ipucu(self):
         v = self._app.s.get("ipucu")
@@ -583,7 +633,7 @@ class Kopru:
         main = sorted(((k, v) for k, v in temps.items() if not k.startswith("💾")), key=lambda kv: tr_key(kv[0]))
         disks = sorted(((k, v) for k, v in temps.items() if k.startswith("💾")), key=lambda kv: tr_key(kv[0]))
         srcs = sorted(set(temps) | {"CPU", "Ekran kartı", "Anakart"}, key=tr_key)
-        return {"hata": err, "fanlar": shown, "gizli": hid, "bos": not fans,
+        return {"hata": err, "pawnio": pawnio.kurulu(), "fanlar": shown, "gizli": hid, "bos": not fans,
                 "sicaklik": [f"{temp_icon(k)}  {k}   {v:.0f}°C".strip() for k, v in main + disks],
                 "sicak": any(v >= PANIC_TEMP for _, v in main), "modlar": list(FAN_MODES),
                 "hazirlar": sorted(FAN_PRESETS, key=tr_key), "panik": int(PANIC_TEMP),

@@ -6,7 +6,7 @@ Bağlı olduğu modüller: yok
 """
 
 OZELLIKLER = (
-    ("Işıklar", (("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"))),
+    ("Işıklar", (("ram", "RAM ışıkları"), ("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"))),
     ("Donanım", (("fan", "Fan kontrolü"), ("ses", "Ses çıkışı"), ("tuslar", "Tuş atamaları"))),
     ("Masaüstü", (("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"))),
     ("Kumanda", (("modlar", "Modlar"), ("telefon", "Telefondan kontrol"))),
