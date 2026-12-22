@@ -161,17 +161,23 @@ class Kopru:
         self._kaydet()
         return ""
 
+    def pawnio_secili(self):
+        """İlk soruda işaretli gelecekler [RAM, anakart, fan]: zaten kullanılanı "Devam et" yanlışlıkla kapatmasın."""
+        a = self._app
+        return [any(z["dtype"] == "DRAM" for z in a.zone_info), False,
+                self._acik("fan") and any(c.get("mode", "BIOS") != "BIOS" for c in (a.s.get("fan_cfg") or {}).values())]
+
     def pawnio_yanit(self, ram, anakart=False, fan=None):
         """Sorunun yanıtı (fan None: yalnızca RAM soruldu). Gerekiyorsa kurar; dönüş pawnio_kur gibi."""
         s = self._app.s
         s["pawnio_ram"] = pawnio.ram_modeli() or []
+        uyari = ""
         for k, v in (("ram", ram), ("fan", fan)):
             if v is not None and bool(v) != self._acik(k):
-                self.ozellik(k, v)
+                uyari = self.ozellik(k, v)["uyari"] or uyari
         self._kaydet()
-        if (ram or anakart or fan) and not pawnio.kurulu():
-            return self.pawnio_kur()
-        return {"kuruldu": False, "yeniden": False, "hata": ""}
+        v = self.pawnio_kur() if (ram or anakart or fan) and not pawnio.kurulu() else {"kuruldu": False, "yeniden": False, "hata": ""}
+        return {**v, "uyari": uyari}
 
     def pawnio_kur(self):
         """Kurar, sonra sürücüyü görsünler diye fan sürecini ve OpenRGB'yi yeniden başlatır."""

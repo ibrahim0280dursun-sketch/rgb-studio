@@ -31,7 +31,6 @@ sayfalar.sistem = (() => {
           kutu.dataset.k = o.k;
           kutu.querySelector("input").disabled = weYok;
           d.append(kutu);
-          if (["ram", "fan"].includes(o.k) && o.acik && !v.pawnio) d.append(pawnioDugmesi(tumu));
           if (weYok) d.append(dugme("📁  Klasörü seç…", "kucuk", async () => {
             const r = await py("duvar_yolu_sec", false);
             if (!r || hataVarsa(r)) return;
@@ -50,7 +49,9 @@ sayfalar.sistem = (() => {
         secim.replaceChildren(s);
       };
       secimCiz();
-      govde.replaceChildren(izgara, el("div", "baslik-alt", "Görünüm: açıklamalar"),
+      const surucu = el("div", "dizi");
+      if (!v.pawnio) surucu.append(pawnioDugmesi(tumu), el("span", null, "RAM ve anakart ışıkları ile anakarta takılı fanlar için PawnIO sürücüsü gerekir; kurulu değil."));
+      govde.replaceChildren(izgara, surucu, el("div", "baslik-alt", "Görünüm: açıklamalar"),
         ipucu("Ayarları anlatan yazılar nasıl görünsün? Soru işareti: fareyle üzerine gelince açılır. Hata ve uyarılar her zaman görünür."), secim);
     }
     ciz();

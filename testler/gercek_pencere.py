@@ -30,12 +30,16 @@ def gez():
         bekle("typeof sayfaAc=='function'&&document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü kurulmadı")
         bekle("document.getElementById('durum').innerText.includes('Bağlı ')", "sayfa yüklenmeden gelen durum kayboldu")
         assert app._status_now[0].startswith("Bağlı "), app._status_now      # sayfa durum() ile bunu okur; eski kalırsa yazı takılır
-        # PawnIO sorusu: hiçbiri seçili gelmez; Devam deyince seçilmeyen özellik kapanır, kurulum denenmez
+        # PawnIO sorusu: yalnızca kullanılan (sahte RAM) seçili gelir; Devam deyince seçilmeyen özellik kapanır, kurulum denenmez
         bekle("document.querySelectorAll('dialog[open] .onay input').length==3", "PawnIO sorulmadı")
-        assert js("[...document.querySelectorAll('dialog input')].every(i=>!i.checked)")
+        assert js("[...document.querySelectorAll('dialog input')].map(i=>+i.checked).join('')")=="100"
+        js("document.querySelector('dialog input').click()")
+        assert "ram" not in app.s["kapali"]
         js("document.querySelector('dialog .dugme.onay').click()")
         bekle("!document.querySelector('dialog')&&durumu.kapali.includes('ram')&&durumu.kapali.includes('fan')", "yanıt işlenmedi")
         assert not kurulan
+        js("sayfaAc('sistem').then(()=>0)")             # ikisi de kapalıyken (yalnızca anakart ışığı) kurma yolu kalır
+        bekle("document.querySelectorAll('#ozellikler [data-pawnio]').length==1", "kur düğmesi yok")
         for k in ("ram", "fan"): app.s["kapali"].remove(k)
         js("ozellikYenile().then(()=>0)")
         bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
@@ -57,7 +61,7 @@ def gez():
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
             bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==10", "kart yenilenmedi")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası
-        assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==2
+        assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==1
         js("document.querySelector('#ozellikler [data-pawnio]').click()")
         bekle("document.querySelector('dialog[open]')?.textContent.includes('deneme hatası')", "kurulum sonucu gösterilmedi")
         assert len(kurulan)==1

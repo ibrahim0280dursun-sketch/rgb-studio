@@ -1,7 +1,7 @@
 """PawnIO sürücüsü: RAM ışıkları, bazı anakart ışıkları ve anakartın fan çipi için gerekir. Kurulum.bat kurmaz; program ilk
 açılışta, RAM değişince (Kopru.pawnio_sor) ya da Özellikler / Fan sayfasındaki düğmeyle, onay alarak kurar.
 
-Bağlı olduğu modüller: sistem
+Bağlı olduğu modüller: kayit, sistem
 """
 
 import json
@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 
+from .kayit import gunluk
 from .sistem import NO_WINDOW
 
 PAKET, SAYFA = "namazso.PawnIO", "https://pawnio.eu/"
@@ -53,8 +54,11 @@ def kur():
                    "--accept-source-agreements", "--disable-interactivity"], 600)
     kod = c.returncode & 0xFFFFFFFF
     if kurulu():
-        from kurulum import record          # Kaldir.bat yalnızca bizim kurduğumuzu kaldırmayı önerir
-        record("winget", [PAKET])
+        try:
+            from kurulum import record      # Kaldir.bat yalnızca bizim kurduğumuzu kaldırmayı önerir
+            record("winget", [PAKET])
+        except OSError as e:                # kurulum yine başarılı; yalnızca Kaldir.bat önermez
+            gunluk(f"PawnIO kurulum kaydı yazılamadı: {e}")
         return {"kuruldu": True, "yeniden": kod == YENIDEN_BITSIN, "hata": ""}
     return {"kuruldu": False, "yeniden": False, "hata": "Önce bilgisayarı yeniden başlat, sonra tekrar dene." if kod == YENIDEN_BASLASIN
             else f"PawnIO kurulamadı (winget kodu {kod:#x}). İnternet bağlantını denetle ya da kendi sayfasından indirip kur."}

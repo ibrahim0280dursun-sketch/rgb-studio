@@ -427,7 +427,8 @@ async function pawnioKur(is) {
   const p = pencereAc("PawnIO");
   p.govde.append(el("p", "metin", "Kuruluyor… Birkaç dakika sürebilir. Windows izin sorarsa \"Evet\" de."));
   let v;
-  try { v = await is; } finally { p.kapat(); }
+  try { v = await is; } catch (e) { v = { hata: "Kurulum tamamlanamadı: " + (e.message || e) }; }
+  p.kapat();
   if (v.hata) {
     const h = pencereAc("PawnIO");
     h.govde.append(el("p", "metin", v.hata));
@@ -447,10 +448,11 @@ const pawnioDugmesi = sonra => {
 async function pawnioSor() {
   const tur = await py("pawnio_sor");
   if (!tur) return;
+  const secili = tur === "ilk" ? await py("pawnio_secili") : [];
   const p = pencereAc(tur === "ilk" ? "Bilgisayarında hangileri var?" : "RAM'in değişmiş"), sec = [];
   if (tur === "ilk") {
     for (const ad of ["Işıklı RAM", "Anakart ışıkları ya da anakarta takılı ışıklı fanlar", "Fan hızlarını buradan ayarlamak istiyorum"]) {
-      const k = onayKutusu(ad, false, () => {});
+      const k = onayKutusu(ad, secili[sec.length], () => {});
       sec.push(k.querySelector("input"));
       p.govde.append(k);
     }
@@ -463,7 +465,9 @@ async function pawnioSor() {
   const y = await p.bitti;
   if (!y) return;
   const is = py("pawnio_yanit", ...y);
-  if (y.some(Boolean)) await pawnioKur(is); else await is;
+  if (y.some(Boolean)) await pawnioKur(is);
+  const { uyari } = await is.catch(() => ({}));
+  if (uyari) await bilgi(uyari);
   await ozellikYenile();
   if (["sistem", "fan"].includes(acikSayfa)) sayfaAc(acikSayfa);
 }

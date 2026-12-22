@@ -32,6 +32,9 @@ assert dene() == {"kuruldu": True, "yeniden": False, "hata": ""} and "namazso.Pa
 assert dene(0x8A150109) == {"kuruldu": True, "yeniden": True, "hata": ""}
 assert dene(0x8A150109 - 2**32)["yeniden"] and kayit() == ["namazso.PawnIO"]    # Kaldir.bat bunu okur
 
+kurulum.RECORD = tempfile.mkdtemp(prefix="rgb_kayit_")                           # klasör: yazılamaz; kurulum yine başarılıdır
+assert dene() == {"kuruldu": True, "yeniden": False, "hata": ""}
+
 # --- ne zaman sorulur
 k = r.Kopru(app); s = app.s
 def sor(var, eski, ram, acik=True):
@@ -71,6 +74,15 @@ yanit(True, True, True, var=True); assert not kurulan
 yanit(True); s.update(pawnio_ram=["A"], kapali=["ram", "fan"]); k.pawnio_yanit(True); assert s["kapali"] == ["fan"]    # yalnızca RAM soruldu
 s["kapali"] = []; k.pawnio_yanit(False); assert s["kapali"] == ["ram"]
 app.orgb_user_stopped = True; yanit(True); assert "orgb" not in yeniden; app.orgb_user_stopped = False                # kullanıcı durdurdu: açılmaz
+
+r.FAN.stop = lambda wait=3.0: False                                             # fan süreci cevap vermedi: bu yolda da söylenir
+assert "BIOS" in yanit(False, False, False)["uyari"] and yanit(True, False, True)["uyari"] == ""
+r.FAN.stop = lambda wait=3.0: True
+# kullanılan özellik soruda işaretli gelir: "Devam et" onu yanlışlıkla kapatmasın
+s["fan_cfg"] = {}; app.zone_info = [z for z in app.zone_info if z["dtype"] != "DRAM"]; assert k.pawnio_secili() == [False, False, False]
+s["fan_cfg"] = {"GPU": {"mode": "BIOS"}}; assert not k.pawnio_secili()[2]
+s["fan_cfg"] = {"GPU": {"mode": "Sabit"}}; app.zone_info = [{"dtype": "DRAM"}]; assert k.pawnio_secili() == [True, False, True]
+s["fan_cfg"] = {}; app.zone_info = []
 
 # --- aynı anda iki istek: winget bir kez
 bekle_ = threading.Event(); p.kur = lambda: kurulan.append(1) or bekle_.wait(5) and dict(kuruldu=True, yeniden=False, hata="")
