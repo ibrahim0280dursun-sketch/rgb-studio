@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["ogeler", "hava", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA;", c);
+vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.Sahne = Sahne;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -28,6 +28,30 @@ test("arka plan her durumda ekranları ve parallax payını örter", () => {
         const S = c.sablon(ek, true), B = c.saran(S), o = c.ortu(a, w, h, S, 40), p = 39.99;
         assert.ok(o.x <= B.x - p && o.y <= B.y - p && o.x + w * o.olcek >= B.x + B.w + p && o.y + h * o.olcek >= B.y + B.h + p);
       }
+});
+test("netleştirme: ekranda düz görüntüyle aynı parça görünür, kaynağın dışına taşmaz", () => {
+  const ek = [E(0, 0, 2560, 1440, 4.2875), E(344, -1080, 1920, 1080, 3.6446)], S = c.sablon(ek, true), a = c.ortu({}, 3440, 1440, S, 0);
+  ek.forEach((e, i) => {
+    const s = S[i], [x, y, w, h] = c.netKutu(a, s, e.w, e.h);
+    yakin((x * a.olcek + a.x - s.x) * s.k, 0); yakin(((y + h) * a.olcek + a.y - s.y) * s.k, e.h); yakin(w / h, e.w / e.h);
+    assert.ok(x >= -.01 && y >= -.01 && x + w <= 3440.01 && y + h <= 1440.01);
+  });
+});
+test("netleştirme: yalnızca büyüyen görüntüde açılır, ekran kartı yapamazsa düz görüntü kalır", () => {
+  const kur = (ek = {}, olcek = 1.9) => {
+    const e = { style: {}, after() {} }, s = Object.create(c.Sahne.prototype);
+    Object.assign(s, { t: { ekranlar: [E(0, 0, 100, 100)], arka: {}, suzgec: {}, ...ek }, arkaYer: { olcek }, yerler: [{ k: 1 }], arkalar: [{ e, n: 0 }] });
+    return [s, e];
+  };
+  let olmadi = false;
+  c.sahteNet = function (tuval) { if (olmadi) throw new Error(); Object.assign(this, { tuval, boyutla() {}, yukle() {} }); };
+  vm.runInContext("Net = sahteNet; yeniEl = () => ({ style: {} });", c);
+  const acik = (...a) => { const [s, e] = kur(...a); s._netKur(); return e.style.visibility === "hidden"; };
+  assert.equal(acik(), true); assert.equal(acik({}, 1), false); assert.equal(acik({ net: false }), false);
+  assert.equal(acik({ arka: { hareketli: true } }), false); assert.equal(acik({ suzgec: { bulanik: 5 } }), false);
+  const [s, e] = kur(); s._netKur(); s.netYok = true; s._netKur();
+  assert.equal(e.style.visibility, ""); assert.equal(s.arkalar[0].net.tuval.style.display, "none");
+  olmadi = true; assert.equal(acik(), false);
 });
 test("ses: her çubuk sayısında bütün bantlar kullanılır, simetride bas ortada", () => {
   const ses = new Array(128).fill(0); ses[63] = .5; ses[0] = ses[64] = .8;

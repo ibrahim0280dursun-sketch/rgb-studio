@@ -22,7 +22,7 @@ SAYFA = """<!doctype html>
 <html lang="tr"><meta charset="utf-8"><title>RGB Studio</title>
 <style>html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }</style>
 <body><div id="sahne"></div>
-<script src="tasarim.js"></script><script src="ogeler.js"></script><script src="hava.js"></script><script src="cizim.js"></script><script>duvarKagidi();</script>
+<script src="tasarim.js"></script><script src="ogeler.js"></script><script src="hava.js"></script><script src="net.js"></script><script src="cizim.js"></script><script>duvarKagidi();</script>
 """
 
 
@@ -47,6 +47,15 @@ def web_hazirla(kaynak, sayfa, hedef):
 
 def bizim_mi(klasor):
     return os.path.isfile(os.path.join(klasor, "tasarim.js"))
+
+
+def hareketli_mi(yol):
+    """GIF gibi birden çok kareli resim mi? (Netleştirme yalnızca ilk karesini gösterirdi.)"""
+    try:
+        with Image.open(yol) as im:
+            return getattr(im, "is_animated", False)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
 
 
 def resimler(t):
@@ -96,7 +105,7 @@ def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None):
             p["preview"] = "preview.jpg"
         except (OSError, ValueError):
             pass                                            # önizleme olmadan da çalışır
-    for js in ("cizim.js", "hava.js", "ogeler.js"):
+    for js in ("cizim.js", "hava.js", "net.js", "ogeler.js"):
         shutil.copyfile(os.path.join(ARAYUZ, js), os.path.join(klasor, js))
     if web:                                                 # Wallpaper Engine çerçevede yerel sayfa açtırmaz: metni cizim.js yazar
         with open(os.path.join(klasor, t["arka"]["dosya"]), encoding="utf-8", errors="replace") as f:

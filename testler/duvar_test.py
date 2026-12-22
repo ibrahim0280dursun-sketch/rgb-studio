@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -112,6 +113,12 @@ class Testler(unittest.TestCase):
         proje.kaydet(t2, b, k)
         self.assertEqual(sum(d.startswith("arka-") for d in os.listdir(k)), 1)
         self.assertTrue(proje.oku(k)[1].endswith(".jpg"))
+        with open(os.path.join(k, "index.html"), encoding="utf-8") as f:
+            for js in re.findall(r'src="([^"]+)"', f.read()):
+                self.assertTrue(os.path.isfile(os.path.join(k, js)), js)
+        g = os.path.join(self.k, "g.gif")
+        Image.new("RGB", (8, 8), "red").save(g, save_all=True, append_images=[Image.new("RGB", (8, 8), "blue")])
+        self.assertEqual([proje.hareketli_mi(x) for x in (g, a, __file__)], [True, False, False])
 
     def test_ekler(self):
         a, r = os.path.join(self.k, "a.png"), os.path.join(self.k, "r.png")
