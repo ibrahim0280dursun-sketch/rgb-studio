@@ -232,7 +232,7 @@ class _W:
     IsWindow = IsWindowVisible = lambda s, h: h in s.acik
     GetForegroundWindow = lambda s: s.on
 _w, _yr = _W(), []
-_es2 = {n: getattr(_ek, n) for n in ("U", "_asil_pencere", "_surec", "yerlestir", "baslat", "YERLESME_SN")}
+_es2 = {n: getattr(_ek, n) for n in ("U", "_metin", "_asil_pencere", "_surec", "yerlestir", "baslat", "YERLESME_SN")}
 _pe, _fr._pencereler = _fr._pencereler, lambda: sorted(_w.acik); _fr.imlec_goturu = lambda i: None
 _ek.U, _ek._asil_pencere, _ek._surec, _ek.YERLESME_SN = _w, lambda h: h in _w.acik, lambda h: 7, 2
 _ek.yerlestir = lambda h, e, site: _yr.append((h, e))
@@ -243,6 +243,10 @@ def _bas(ac):
 _ek.baslat = _bas; _e = _ek.Ekranda()
 assert _e.ac("Oyun!App", 0, 3) and _yr == [(2, 0)]; _t.sleep(2); assert _yr == [(2, 0), (3, 0)], _yr
 _ek.baslat = lambda ac: 1 / 0; assert _e.ac("Oyun!App", 1, 3) and _yr[-1][0] == 3
+# yeni YouTube araması, sayfası hâlâ yüklenen (başlığı adres olan) önceki pencereyi de kapatır; başka sayfaya geçilmişse dokunmaz
+_yt, _kp = "https://www.youtube.com/results?search_query=", []; _w.PostMessageW, _w.GetWindowTextW = lambda h, *a: _kp.append(h), None
+for _b, _son in (("youtube.com/results?search_query=a - Edge", [3]), ("a - YouTube - Edge", [3]), ("Banka - Edge", [])):
+    _kp.clear(); _ek._metin = lambda f, h: _b; _e._acik = {_yt + "a": (3, 7)}; _e.ac(_yt + "b", 0, .5); assert _kp == _son, (_b, _kp)
 for _n, _v in _es2.items(): setattr(_ek, _n, _v)
 _fr._pencereler = _pe
 k.ayar("phone_mouse", False); _fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN = _es

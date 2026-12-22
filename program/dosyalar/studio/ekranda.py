@@ -191,7 +191,7 @@ class Ekranda:
             if YOUTUBE.match(ac):          # yeni arama: önceki video arkada çalmaya devam etmesin
                 for eski in [k for k in self._acik if YOUTUBE.match(k)]:
                     p = self._onceki(eski)
-                    if p and "YouTube" in _metin(U.GetWindowTextW, p):
+                    if p and "youtube" in _metin(U.GetWindowTextW, p).lower():     # yüklenirken başlık adrestir: youtube.com/…
                         U.PostMessageW(p, 0x10, 0, 0)      # WM_CLOSE
                     self._acik.pop(eski)
             exe = os.path.basename(tarayici()).lower() if site else ""
