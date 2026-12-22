@@ -429,6 +429,12 @@ def build_runtime():
 
 
 # ----------------------------------------------------------------------------- kısayollar
+def simgeleri_tazele():
+    """Windows simgeleri dosya yoluna göre saklar; logo değişince kısayol eski logoyla çizilmesin (SHCNE_ASSOCCHANGED)."""
+    import ctypes
+    ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x1000, None, None)
+
+
 def make_shortcut(lnk, target, args, yer=""):
     """Kısayol oluşturur. yer "Desktop" / "Programs" (Başlat menüsü): lnk yalnızca dosya adıdır, klasör PowerShell içinde bulunur
     (eskiden yol Python'a okunup geri veriliyordu; "Masaüstü" / OneDrive gibi Türkçe karakterli yollar
@@ -447,7 +453,9 @@ def make_shortcut(lnk, target, args, yer=""):
     if r.returncode != 0:
         err = (r.stderr or r.stdout or "").strip().splitlines()
         line("     (" + (err[0][:160] if err else f"kod {r.returncode}") + ")")
-    return r.returncode == 0
+        return False
+    simgeleri_tazele()
+    return True
 
 
 def launcher_exe():
