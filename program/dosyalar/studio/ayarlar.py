@@ -99,6 +99,7 @@ DEFAULTS = {
     "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; çerçeve sürüklenir
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "kapali": [],              # kapatılan özellikler (ozellikler.py)
+    "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)

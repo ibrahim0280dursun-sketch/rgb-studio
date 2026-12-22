@@ -1,4 +1,5 @@
-"""Ortak görünüm: ortak.css ile stil.css çakışmasın; Finans Studio yanındaysa iki programın ortak.css'i birebir aynı olsun."""
+"""Ortak görünüm: ortak.css ile stil.css çakışmasın; Finans Studio yanındaysa iki programın ortak.css ve ortak.js'i birebir aynı olsun;
+aramada yazan her panel sayfalarda gerçekten bulunsun."""
 import os, re
 _KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _UI = os.path.join(_KOK, "program", "dosyalar", "arayuz")
@@ -48,8 +49,28 @@ for sayfa in ("index.html", os.path.join("telefon", "index.html")):
     h = oku(sayfa)
     assert 0 < h.find("ortak.css") < h.find("stil.css"), f"{sayfa}: ortak.css, stil.css'ten önce yüklenmeli"
 
-oteki = os.path.join(_KOK, "..", "finans-studio-main", "app", "arayuz", "ortak.css")
-if os.path.exists(oteki):       # yalnızca iki proje yan yanayken (GitHub'da atlanır)
-    with open(oteki, encoding="utf-8") as f:
-        assert f.read() == oku("ortak.css"), "iki programın ortak.css'i farklı: değişikliği ötekine de kopyala"
+h = oku("index.html")
+assert 0 < h.find("ortak.js") < h.find("kopru.js"), "ortak.js, kopru.js'ten önce yüklenmeli"
+for parca in ("function soruBagla", "function ortakHazirla", "const ipucu"):
+    assert parca in oku("ortak.js") and parca not in oku("kopru.js"), parca
+assert not [k for k in stil if "soru" in k or "data-ipucu" in k], "'?' kuralları ortak.css'te olmalı"
+
+# arama (kopru.js: ARAMA): [sayfa, panel, eş anlamlılar, özellik]; sayfa menüde, panel o sayfanın dosyalarında olmalı
+with open(os.path.join(_KOK, "program", "dosyalar", "studio", "uygulama.py"), encoding="utf-8") as f:
+    sayfalar = re.findall(r'\("(\w+)", "', re.search(r"PAGES = (.*?)\)\)", f.read(), re.S)[1])
+arama = re.findall(r'^  \["(\w+)", "([^"]*)", "([^"]*)"', re.search(r"const ARAMA = \[(.*?)\n\];", oku("kopru.js"), re.S)[1], re.M)
+assert len(sayfalar) == 11 and {s for s, _, _ in arama} == set(sayfalar)
+for sayfa, panel, _ in arama:
+    kaynak = oku(f"sayfalar/{sayfa}.html") + oku(f"sayfalar/{sayfa}.js")
+    assert not panel or f'"{panel}"' in kaynak or f">{panel}<" in kaynak, f"aramadaki panel yok: {sayfa} > {panel}"
+yazilan = {p for _, p, _ in arama}
+for sayfa in sayfalar:          # yeni panel aramaya da yazılsın
+    for ad in re.findall(r"<h2>([^<]+)<", oku(f"sayfalar/{sayfa}.html")) + re.findall(r'(?<![\w.])kart\("([^"]+)"', oku(f"sayfalar/{sayfa}.js")):
+        assert ad in yazilan or ad == "Modlar", f"panel aramada yok: {sayfa} > {ad}"
+
+for ad in ("ortak.css", "ortak.js"):
+    oteki = os.path.join(_KOK, "..", "finans-studio-main", "app", "arayuz", ad)
+    if os.path.exists(oteki):       # yalnızca iki proje yan yanayken (GitHub'da atlanır)
+        with open(oteki, encoding="utf-8") as f:
+            assert f.read() == oku(ad), f"iki programın {ad} dosyası farklı: değişikliği ötekine de kopyala"
 print("ortak test OK")

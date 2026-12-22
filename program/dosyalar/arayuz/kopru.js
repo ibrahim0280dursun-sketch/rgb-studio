@@ -1,4 +1,4 @@
-// Kabuk: Python ile konuşma, menü, sayfa açma, ortak parçalar (pencere, kaydırıcı, renk listesi).
+// Kabuk: Python ile konuşma, menü, sayfa açma, ortak parçalar (pencere, kaydırıcı, renk listesi). "?", kapanan paneller ve arama: ortak.js.
 // Python tarafı: studio/kopru.py (yöntemler), studio/pencere.py (olaylar).
 "use strict";
 
@@ -20,6 +20,57 @@ const IKONLAR = {
   sistem: "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5",
 };
 
+// Aramada (Ctrl+K) çıkanlar: [sayfa, panel, eş anlamlılar, kapatılınca aramadan da çıkan özellik]. Panel "": sayfanın kendisi. Denetleyen: testler/ortak_test.py
+const ARAMA = [
+  ["modlar", "", "oyun sinema kip uygulama aç duvar kağıdı"],
+  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik"],
+  ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
+  ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
+  ["ses", "Uygulama sesleri", "ses düzeyi karıştırıcı sessiz kıs"],
+  ["ses", "", "ses düzeyi"],
+  ["fan", "", "soğutma"],
+  ["fan", "Sıcaklıklar", "derece cpu gpu işlemci ekran kartı"],
+  ["fan", "Bilgi", "hub bios yardım"],
+  ["fan", "Fanlar", "hız devir rpm eğri"],
+  ["cihazlar", "", "klavye fare ram anakart gizle ad led sayısı"],
+  ["tuslar", "", "klavye fare dpi"],
+  ["tuslar", "Tuş atamaları", "makro profil dpi klavye düzeni"],
+  ["sunucu", "", "openrgb bağlantı"],
+  ["sunucu", "Durum", "openrgb bağlantı yeniden başlat"],
+  ["sunucu", "Işık önceliği ve çakışan programlar", "rgb fusion steelseries çakışma"],
+  ["sunucu", "Başlatma", "openrgb görünmez mod"],
+  ["sunucu", "OpenRGB konumu", "klasör yol exe"],
+  ["sunucu", "OpenRGB'nin bulduğu cihazlar", "liste"],
+  ["sunucu", "OpenRGB neden ayrı bir program", "yardım bilgi"],
+  ["duvar", "", "wallpaper engine arka plan masaüstü saat"],
+  ["gorev", "", "taskbar"],
+  ["gorev", "Windows görev çubuğu", "saydam bulanık taskbar translucenttb"],
+  ["gorev", "Duruma göre görünüm", "başlat menüsü büyütülmüş pencere"],
+  ["gorev", "Yok sayılan pencereler", "istisna"],
+  ["gorev", "Lisans", "translucenttb"],
+  ["tema", "", "görünüm"],
+  ["tema", "Temalar", "açık koyu karanlık aydınlık görünüm içe dışa aktar"],
+  ["tema", "Seçili tema", "görünüm"],
+  ["tema", "Renkler", "vurgu zemin"],
+  ["tema", "Yazı tipi", "font"],
+  ["tema", "Köşeler", "yuvarlak çerçeve"],
+  ["tema", "Düğme animasyonları", "hareket parlama"],
+  ["tema", "Kaydırıcılar", "çubuk"],
+  ["tema", "Arka plan", "aurora spektrum wallpaper engine"],
+  ["sistem", "", "ayarlar"],
+  ["sistem", "Özellikler", "kapat aç menü pawnio sürücü ram"],
+  ["sistem", "Görünüm: açıklamalar", "soru işareti yardım yazı ipucu"],
+  ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm"],
+  ["sistem", "Telefondan kontrol", "mobil qr android kumanda uzaktan ev dışı fare klavye uyut", "telefon"],
+  ["sistem", "İkon ve kısayol", "simge masaüstü logo"],
+  ["sistem", "Kare hızı", "fps performans hız"],
+  ["sistem", "Paketler", "python eksik kur"],
+  ["sistem", "Sistem simgesi menüsü", "tepsi sağ tık"],
+  ["sistem", "Sıfırlama", "fabrika ayarları sil kaldır programı kaldır"],
+  ["sistem", "Geliştirici", "reklam test"],
+  ["sistem", "Hesap ve destek", "giriş bağış anahtar"],
+];
+
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
 
@@ -38,57 +89,6 @@ function kart(baslik, ...icerik) {
   return k;
 }
 const aciklama = (yazi, sinif) => el("p", "aciklama " + (sinif || ""), yazi);
-
-// Özelliği anlatan yazı: Sistem > Özellikler'deki seçime göre yazı, "?" ya da gizli (stil.css: body[data-ipucu]).
-// Hata, durum ve alan etiketi buraya girmez: onlar aciklama() ile yazılır ve hep görünür. HTML'de: class="aciklama not".
-const ipucu = yazi => aciklama(yazi, "not");
-
-// "?" yazının üstündeki en yakın başlığa eklenir, ayrı satır kaplamaz; aynı başlığın yazıları tek "?"de toplanır.
-const BASLIK = "h2, h3, .baslik-alt, label.onay";
-function soruBagla(yazi) {
-  yazi.dataset.bagli = "1";
-  let yer = null;
-  for (let o = yazi; o && !yer && o.id !== "sayfa"; o = o.parentElement) {
-    for (let k = o.previousElementSibling; k && !yer; k = k.previousElementSibling) if (k.matches(BASLIK)) yer = k;
-  }
-  let b = yer?.querySelector(":scope > .soru");
-  if (!b) {
-    b = el("button", "soru", "?");
-    b.type = "button"; b.yazilar = [];
-    b.addEventListener("pointerenter", () => soruAc(b));
-    b.addEventListener("focus", () => { if (b.matches(":focus-visible")) soruAc(b); });      // yalnızca klavyeyle: pencereye dönünce kendiliğinden açılmasın
-    b.addEventListener("pointerleave", soruKapat);
-    b.addEventListener("blur", soruKapat);
-    b.addEventListener("click", e => { e.preventDefault(); soruAc(b); });      // kutucuğun içindeyse onu değiştirmesin
-    b.addEventListener("keydown", e => { if (e.key === "Escape" && soruAcik) { e.preventDefault(); e.stopPropagation(); soruKapat(); } });
-    if (!yer) yazi.before(b);
-    else if (yer.querySelector(":scope > .sag")) yer.querySelector(":scope > .sag").before(b);
-    else yer.append(b);
-  }
-  b.yazilar.push(yazi);
-  b.setAttribute("aria-label", "Açıklama: " + soruMetni(b));
-}
-const soruMetni = b => b.yazilar.filter(y => y.isConnected).map(y => y.dataset.soru || y.textContent).join("\n\n");
-let soruAcik = null;
-function soruAc(b) {
-  const k = document.getElementById("soru-kutu");
-  soruKapat();
-  k.textContent = soruMetni(b);
-  k.showPopover();
-  soruAcik = b;
-  const r = b.getBoundingClientRect(), alt = r.bottom + 6;
-  k.style.left = Math.max(8, Math.min(r.left, innerWidth - k.offsetWidth - 8)) + "px";
-  k.style.top = Math.max(8, alt + k.offsetHeight > innerHeight - 8 ? r.top - k.offsetHeight - 6 : alt) + "px";
-}
-function soruKapat() {
-  if (soruAcik) document.getElementById("soru-kutu").hidePopover();
-  soruAcik = null;
-}
-addEventListener("scroll", soruKapat, true);
-new MutationObserver(() => {
-  if (soruAcik && !soruAcik.isConnected) soruKapat();
-  document.querySelectorAll(".not:not([data-bagli])").forEach(soruBagla);
-}).observe(document.body, { childList: true, subtree: true });
 
 function dugme(yazi, sinif, tikla) {
   const b = el("button", "dugme " + (sinif || ""), yazi);
@@ -416,7 +416,10 @@ async function sayfaAc(istenen) {
   acikSayfa = id;
   for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === id);
   const kok = document.getElementById("sayfa");
-  kok.innerHTML = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
+  const html = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
+  if (acikSayfa !== id) return;                                          // bu arada başka sayfa açıldı
+  kok.dataset.sayfa = id;
+  kok.innerHTML = html;
   if (id !== "duvar") kok.prepend(el("h1", null, sayfa.ad));             // editör bütün alanı kullanır
   if (durumu.reklam.length) kok.append(reklamKarti(0));
   if (!sayfalar[id]) {
@@ -509,6 +512,8 @@ window.addEventListener("pywebviewready", async () => {
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));
   document.getElementById("surum").textContent = "Sürüm " + durumu.surum;
   document.body.dataset.ipucu = durumu.ipucu;
+  durumu.katli.forEach(a => katli.add(a));
+  aramaKur(() => durumu.sayfalar.map(p => [p.id, p.ad]), () => ARAMA.filter(p => !durumu.kapali.includes(p[3])), sayfaAc);
   menuKur();
   if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));

@@ -80,6 +80,14 @@ k.ozellik("duvar", True); assert "duvar" in menu(k.durum())
 
 k.ipucu("gizli"); k.ipucu("bozuk"); assert k.durum()["ipucu"] == "gizli"
 
+# kapanan paneller: hatırlanır, iki kez yazılmaz, bozuk ayar açılışı durdurmaz
+assert D["katli_paneller"] == [] and k.durum()["katli"] == []
+k.katla("ses:Uygulama sesleri", True); k.katla("ses:Uygulama sesleri", True); k.katla("fan:Fanlar", True)
+assert k.durum()["katli"] == ["ses:Uygulama sesleri", "fan:Fanlar"] and D["katli_paneller"] == []
+k.katla("fan:Fanlar", False); assert k.durum()["katli"] == ["ses:Uygulama sesleri"]
+for bozuk in (None, 5, "ses", {"a": 1}):
+    app.s["katli_paneller"] = bozuk; assert k.durum()["katli"] == [], bozuk
+
 # Modlar: açık mod geri alınır, sonra bilgisayardan da telefondan da açılamaz
 k.kip_ac("oyun"); assert not app.power and z.renkler
 assert "kipler" in k.durum(True)
