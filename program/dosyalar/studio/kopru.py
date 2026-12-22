@@ -456,7 +456,7 @@ class Kopru:
             self._loaded = True
         return {"surum": APP_VERSION, **self._gorunum(telefondan=telefondan),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in a.sayfalar()],
-                "ipucu": self._ipucu(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
+                "ipucu": self._ipucu(), "katli": self._katli(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
                 "we_sor": not telefondan and self._we_sor(we),
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
@@ -484,6 +484,16 @@ class Kopru:
             self._app.s[ad] = bool(deger)
             self._app.wake.set()
             self._kaydet()
+
+    def _katli(self):
+        v = self._app.s.get("katli_paneller")
+        return [a for a in v if isinstance(a, str)] if isinstance(v, list) else []
+
+    def katla(self, ad, kapali):
+        """Başlığından kapatılan paneli hatırlar ("sayfa:panel")."""
+        ad = str(ad)[:120]
+        self._app.s["katli_paneller"] = [a for a in self._katli() if a != ad] + ([ad] if kapali else [])      # yeni liste: DEFAULTS'taki değişmesin
+        self._kaydet()
 
     def reklam_ac(self, i):
         try:

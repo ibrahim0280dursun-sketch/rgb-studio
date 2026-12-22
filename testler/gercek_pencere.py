@@ -90,9 +90,32 @@ def gez():
             js("document.querySelector('#ozellikler [data-ipucu=%s]').click()" % bicim)
             bekle("document.body.dataset.ipucu==%r" % bicim, bicim)
             assert (js(GOR%".soru")>0, js(GOR%".not")>0)==(soru, yazi), bicim
+        # kapanan paneller: başlığa tıklayınca içi gizlenir, "?" kapatmaz, sayfa yeniden açılınca öyle kalır
+        P="[...document.querySelectorAll('#ss-govde .kart')].find(k=>k.querySelector('h2')?.textContent.includes('Kare hızı'))"
+        js(P+".querySelector('.soru').click()")
+        assert js("!"+P+".classList.contains('katli')"), "'?' paneli kapattı"
+        js(P+".querySelector('h2').click()")
+        bekle(P+".classList.contains('katli')&&"+P+".querySelector('.kat').getAttribute('aria-expanded')=='false'", "panel kapanmadı")
+        assert js("[...%s.children].filter(e=>e.getClientRects().length).length" % P)==1, "kapalı panelde başlıktan başka şey görünüyor"
+        time.sleep(0.3)                            # kayıt ayrı iş parçacığında yazılır
+        assert app.s["katli_paneller"]==["sistem:Kare hızı"]
+        js("sayfaAc('sistem').then(()=>0)")
+        bekle(P+"?.classList.contains('katli')", "kapalı panel unutuldu")
+        # arama: Türkçe harf farkı önemsiz; seçilince sayfaya gider, kapalı paneli açar
+        js("sayfaAc('ses').then(()=>0)")
+        bekle("acikSayfa=='ses'", "Ses açılmadı")
+        js("dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))")
+        bekle("!!document.querySelector('dialog.arama[open]')", "arama açılmadı")
+        js("(()=>{const g=document.querySelector('.arama input');g.value='KARE HIZI';g.dispatchEvent(new Event('input'));g.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))})()")
+        bekle("acikSayfa=='sistem'&&!document.querySelector('dialog')&&!!"+P+"&&!"+P+".classList.contains('katli')", "arama paneli açmadı")
+        js(P+".querySelector('.kat').click()"); js(P+".querySelector('.kat').click()")
+        bekle("!"+P+".classList.contains('katli')", "ok paneli açmadı")
+        time.sleep(0.3)
+        assert app.s["katli_paneller"]==[]
         # renk uyumu: eşit düğmeler, seçim, taslak ezilmez, kapalı özellikte kart yok
         js("sayfaAc('tema').then(()=>0)")
         bekle("document.querySelectorAll('#renk-uyumu .dugme').length==3", "renk uyumu kartı yok")
+        assert js("document.querySelectorAll('#sayfa .kat').length")==0, "Tema panelleri kapanmaz"
         assert js("new Set([...document.querySelectorAll('#renk-uyumu .dugme')].map(b=>Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height))).size")==1
         js("document.querySelectorAll('#renk-uyumu .dugme')[2].click()")
         bekle("document.querySelectorAll('#renk-uyumu .dugme')[2].classList.contains('secili')", "kaynak seçilmedi")

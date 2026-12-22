@@ -12,7 +12,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt"),
     ("kopru_test", "sayfanın çağırdığı işler (Kopru) çalışan motorla"),
     ("arayuz_test", "App, Kopru, olaylar, temalar, eksik paket ve açılamayan pencere"),
-    ("ortak_test", "ortak.css ile stil.css çakışmaz; Finans Studio yanındaysa ortak.css ikisinde aynı"),
+    ("ortak_test", "ortak.css ile stil.css çakışmaz; Finans Studio yanındaysa ortak.css ve ortak.js ikisinde aynı; aramadaki paneller sayfalarda var"),
     ("diag_test", "çökme / donma kaydı"),
     ("stuck_test", "takılı eski kopyayı kapatma"),
     ("beat_test", "şarkı modu vuruş gecikmesi"),
