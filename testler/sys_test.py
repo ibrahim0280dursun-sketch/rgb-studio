@@ -54,6 +54,7 @@ assert not r.claim_single_instance(lambda: None)      # ikinci kopya: ilkini ön
 time.sleep(0.3); assert shown==[1]; print("tek kopya OK")
 
 # 5) yardımcılar
+r.set_layout("tr_q")                     # tuş yerleri Türkçe Q'ya göre; Windows'un klavye dili ne olursa olsun
 assert r.key_candidates(NS(name=None, vk=0x51, char='q'))==['q']
 assert r.key_candidates(NS(name=None, vk=0xBA, char='ş'))==[';']          # Türkçe Q: ş tuşu fiziksel ; konumu
 assert r.key_candidates(NS(name="shift_r", vk=None))==['right shift']
