@@ -34,9 +34,11 @@ from .yazitipi import eklenenler
 PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
-                    "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil"})
-EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
-OKUMA = EVDE | {"durum", "isiklar", "fan", "ekranlar"}      # sonrasında PC sayfası yenilenmez
+                    "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil"})
+EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
+                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
+OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536
@@ -257,7 +259,7 @@ class _Istek(DosyaIstegi):
         if ad not in IZINLI:
             return self._yanit(403, {"hata": "İzin yok"})
         if self.server.uzak and ad in EVDE:
-            return self._yanit(403, {"hata": "Fare ve klavye yalnızca ev ağında çalışır"})
+            return self._yanit(403, {"hata": "Bu işlem yalnızca ev ağında çalışır"})
         try:
             ham, buyuk = self._govde()
             if buyuk:

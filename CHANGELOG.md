@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.5
+- Yeni sayfa: Modlar, hem bilgisayarda hem telefonda, aynı listeyle. Bir mod tek dokunuşla ışıkları (kapalı ya da bir şema), her ekranın duvar kağıdını (siyah ya da seçtiğin renk) ve açılacak uygulamaları / siteleri ayarlar. Açık moda yeniden dokununca önceki ışıklar ve duvar kağıdı döner
+- Oyun modu hazır gelir: ışıklar kapanır, ekranlar siyah olur. Duvar kağıdı ayarın değişmez, Wallpaper Engine açıkken de çalışır
+- Işıklar sayfasındaki ışık efektleri listesinin adı artık Efektler
+
 ## 14.4
 - Telefonda yeni sayfa: Ekran. Önce ekranı seç, sonra bir kısayola dokun: site o ekranda tam ekran, uygulama ekranı kaplayarak açılır, imleç de oraya gider ve Fare sayfası gelir. YouTube'da arama telefondan yazılır, sonuçlar doğrudan o ekranda açılır
 - Kısayollara bilgisayarda yüklü uygulamaları ya da istediğin siteyi ekleyebilirsin. Açık olan yeniden açılmaz, seçtiğin ekrana taşınır. Fareyle aynı izni kullanır, yalnızca evdeki ağda çalışır

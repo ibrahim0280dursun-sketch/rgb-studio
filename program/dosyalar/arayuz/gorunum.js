@@ -51,3 +51,26 @@ document.addEventListener("pointerdown", e => {
   b.classList.add("basildi");
 });
 document.addEventListener("animationend", e => e.target.classList.remove("basildi"));
+
+// ---- Modlar sayfası (bilgisayar ve telefon; Python: kipler.py) ----
+const kucuk = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i");      // "disc" ve "DISC" aynı sonucu bulsun
+// Yazılana uyan uygulamalar ve (adres yazıldıysa) site: {liste: [{ad, ac, alt}], ipucu}. varMi(ac): zaten ekli
+function adayBul(yazi, uygulamalar, varMi) {
+  const y = yazi.trim(), liste = [];
+  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/i.test(y)) {
+    try { const u = new URL(/^https?:/i.test(y) ? y : "https://" + y); liste.push({ ad: u.hostname.replace(/^www\./, ""), ac: u.href.replace(/'/g, "%27"), alt: "Site" }); } catch (e) { /* adres değil */ }
+  }
+  const bulunan = (uygulamalar || []).filter(u => kucuk(u.ad).includes(kucuk(y)) && !varMi(u.ac));
+  liste.push(...bulunan.slice(0, 10));
+  return { liste, ipucu: !uygulamalar ? "Uygulamalar okunuyor…" : bulunan.length > 10 ? `${bulunan.length - 10} uygulama daha var; adını yazarak daralt.` : liste.length ? "" : "Bulunamadı." };
+}
+const kipEkran = (ekranlar, i) => ekranlar[i] || `${i + 1}. ekran (takılı değil)`;
+// Modun ne yaptığı, tek satır: "Işıklar kapalı · Ana ekran siyah · YouTube: 2. ekran"
+function kipOzeti(k, ekranlar) {
+  const s = k.isik === "kapali" ? ["Işıklar kapalı"] : k.isik === "ayni" ? [] : [k.isik.slice(5) + " şeması"];
+  const boyali = k.duvar.map((r, i) => [r, i]).filter(([r, i]) => r && i < ekranlar.length);
+  if (boyali.length > 1 && boyali.length === ekranlar.length && boyali.every(([r]) => r === "#000000")) s.push("Bütün ekranlar siyah");
+  else s.push(...boyali.map(([r, i]) => `${kipEkran(ekranlar, i)} ${r === "#000000" ? "siyah" : "renkli"}`));
+  s.push(...k.ac.map(x => `${x.ad}: ${kipEkran(ekranlar, x.ekran)}`));
+  return s.join("  ·  ") || "Henüz bir şey seçilmedi";
+}

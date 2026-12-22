@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -21,6 +21,7 @@ from .efektler import color_badge
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
+from .kipler import Kipler
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
 from .reklam import ads_enabled, TEST_ADS
 from .ikon import ICON_B64
@@ -73,6 +74,7 @@ class Kopru:
         self._telefon_hata = ""
         self._fare = Fare()
         self._ekranda = ekranda.Ekranda()
+        self._kipler = Kipler(app, self._ekranda)
         duvar.OZEL = app.s.get("we_path") or ""
         self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>
 
@@ -174,6 +176,7 @@ class Kopru:
                 "guc": bool(a.power), "sayfa": PAGES[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
+                **({"kipler": self.kipler()} if telefondan else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -780,6 +783,47 @@ class Kopru:
         self._kaydet()
         return self.ekran_durum()
 
+    # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
+    def kipler(self):
+        a = self._app
+        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power)}
+
+    def _kip(self, is_, *args):
+        is_(*args)
+        self._kaydet()
+        return self.kipler()
+
+    def kip_ac(self, kid):
+        """Modu açar; açıksa kapatır (önceki ışık ve duvar kağıdı döner)."""
+        try:
+            return self._kip(self._kipler.degistir, kid)
+        except ValueError as e:
+            return {"hata": str(e)}
+
+    def kip_kaydet(self, kip):
+        try:
+            return self._kip(self._kipler.kaydet, kip)
+        except ValueError as e:
+            return {"hata": str(e)}
+
+    def kip_sil(self, kid):
+        return self._kip(self._kipler.sil, kid)
+
+    def kip_uygulamalar(self):
+        return ekranda.uygulamalar(yenile=True)
+
+    def tel_kip_ac(self, kid):
+        """Telefondan: uygulama açan mod, fareyle aynı izni ister."""
+        if self._kipler.acacak_mi(kid):
+            self._fare_izni()
+            self._fare.oyunu_hatirla()
+        return self._kip(self._kipler.degistir, kid)
+
+    def tel_kip_kaydet(self, kip):
+        if kip.get("ac"):
+            self._fare_izni()
+        return self._kip(self._kipler.kaydet, kip)
+
     def telefon_ac(self, acik):
         a = self._app
         if acik:
@@ -1281,6 +1325,7 @@ class Kopru:
         for p in a.layout_presets:
             if p["name"] == eski:
                 p["name"] = yeni
+        self._kipler.sema_ad(eski, yeni)
         return self._isik()
 
     def sema_fav(self, ad):

@@ -612,3 +612,19 @@ body[data-surgu=cizgili] input[type=range]:not(.rs-ton)::-webkit-slider-thumb { 
 .telefon-kart > * { margin: 0 !important; }
 .telefon-kart > .satir, .telefon-kart > .baslik-alt { width: 100%; box-sizing: border-box; }
 .telefon-kart .dugme { min-width: 150px; height: var(--dugme-boy); }
+
+/* ---- Modlar sayfası: bütün düğmeler aynı boyda ---- */
+#kip-govde .dugme, .kip-pencere .dugme { height: var(--dugme-boy); padding: 0 10px; font-size: .95em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; overflow: hidden; }
+#kip-govde .gc-izgara > .kart { display: flex; flex-direction: column; }
+#kip-govde .gc-izgara .aciklama { flex: 1; margin-bottom: 12px; }
+#kip-govde .kip-acik { border-color: var(--vurgu); }
+#kip-govde .kart > .aciklama + .dizi { margin-top: 10px; }
+.kip-form { display: grid; gap: 8px; }
+.kip-form .baslik-alt { margin-top: 8px; }
+.kip-form .aciklama, .kip-form .kotu { margin: 0; }
+.kip-form :empty:not(input):not(i) { display: none; }
+.kip-satir { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; }
+.kip-satir > .ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cam-cizgi); }
+.kip-pencere .govde { max-height: 65vh; overflow-y: auto; padding-right: 12px; }
+.kip-pencere .alt .dugme { min-width: 110px; }

@@ -71,6 +71,16 @@
    </section>
   </div>
  </div>
+ <div class="sayfa" data-sayfa="kip" hidden>
+  <p id="kip-uzak" class="kart" hidden>Bu sayfa yalnızca evdeki ağda çalışır.</p>
+  <section id="kip-liste" class="kart">
+   <h2>Modlar</h2>
+   <p class="ipucu">Açık moda yeniden dokununca önceki ışıklar ve duvar kağıdı döner.</p>
+   <div id="kipler"></div>
+   <div class="satir"><button id="kip-yeni" class="dugme tus">Yeni mod</button><button id="kip-duzenle" class="dugme tus" aria-pressed="false">Düzenle</button></div>
+  </section>
+  <div id="kip-form" hidden></div>
+ </div>
  <div class="sayfa" data-sayfa="isik" hidden>
   <section class="kart">
     <div class="satir">
@@ -82,7 +92,7 @@
   </section>
   <details class="kart" data-ad="Cihazlar"><summary>Cihazlar</summary><div id="cihazlar" class="satir"></div>
     <p class="ipucu">Mod yalnızca seçili cihazlara uygulanır. Hiçbiri seçili değilse genel mod değişir (kendi modu olan cihaz etkilenmez).</p></details>
-  <details class="kart" data-ad="Modlar"><summary>Modlar</summary><div id="modlar"></div></details>
+  <details class="kart" data-ad="Efektler"><summary>Efektler</summary><div id="modlar"></div></details>
   <details class="kart" data-ad="Renkler"><summary>Renkler</summary><div id="palet"></div></details>
   <details class="kart" data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
  </div>
@@ -100,7 +110,7 @@
  </div>
 </main>
 <nav id="alt-menu" aria-label="Sayfalar" hidden>
-  <button data-git="fare">Fare</button><button data-git="ekran">Ekran</button><button data-git="isik">Işıklar</button><button data-git="pc">PC</button>
+  <button data-git="fare">Fare</button><button data-git="ekran">Ekran</button><button data-git="kip">Modlar</button><button data-git="isik">Işıklar</button><button data-git="pc">PC</button>
 </nav>
 
 <dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>
