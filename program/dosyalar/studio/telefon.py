@@ -10,6 +10,7 @@ yoktur ve bilgisayarın adı da anahtar ister.
 Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), uzak (Tunel), yazitipi (eklenenler)
 """
 
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -211,6 +212,8 @@ class _Istek(DosyaIstegi):
             if self.server.uzak and not self._anahtarli():
                 return
             return self._yanit(200, {"ad": socket.gethostname(), "mac": mac_adresi()})
+        if yol == "/girdi" and not self.server.uzak and self.headers.get("Sec-WebSocket-Key"):
+            return self._girdi_kanali()
         if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
             return super().do_GET()
         if yol in ("/ortak.css", "/stil.css", "/gorunum.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
@@ -228,6 +231,49 @@ class _Istek(DosyaIstegi):
             g = {k: v for k, v in self.server.telefon.kopru._gorunum(telefondan=True).items() if k != "duvar"}
             ham = ham.replace(b"/*GORUNUM*/null", json.dumps(g).replace("<", "\\u003c").encode())
         self._yanit(200, ham=ham, tur=tur)
+
+    def _ileti(self):
+        """WebSocket'ten sıradaki metin iletisi; kapanış, kopma ya da beklenmeyen çerçevede None."""
+        bas = self.rfile.read(2)
+        if len(bas) < 2 or bas[0] != 0x81 or not bas[1] & 0x80:      # tek parça metin, maskeli: sayfamız başka türlü yollamaz
+            return None
+        n = bas[1] & 0x7F
+        if n == 126:
+            n = int.from_bytes(self.rfile.read(2), "big")
+        elif n == 127:                                 # 64 KB üstü
+            return None
+        maske, veri = self.rfile.read(4), self.rfile.read(n)
+        if len(maske) < 4 or len(veri) < n:
+            return None
+        return json.loads(bytes(b ^ maske[i & 3] for i, b in enumerate(veri)))
+
+    def _girdi_kanali(self):
+        """Fare / klavye olayları açık kalan tek bağlantıdan (WebSocket) akar: her hareket yeni bağlantı ve yanıt beklemez.
+        İlk ileti anahtar, sonrakiler `Kopru.girdi` olay listesi; yalnızca hata yanıtlanır."""
+        self.protocol_version = "HTTP/1.1"
+        self.send_response(101)
+        self.send_header("Upgrade", "websocket")
+        self.send_header("Connection", "Upgrade")
+        ozet = hashlib.sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
+        self.send_header("Sec-WebSocket-Accept", base64.b64encode(ozet).decode())
+        self.end_headers()
+        tel = self.server.telefon
+        try:
+            anahtar = str(self._ileti())
+            self.connection.settimeout(60)             # dokunulmayınca kapanır, telefon gerekince yeniden açar
+            while tel._anahtar_gecerli(anahtar):
+                olaylar = self._ileti()
+                if olaylar is None or not tel.acik or not tel._anahtar_gecerli(anahtar):      # beklerken kapatıldı / unutuldu
+                    return
+                try:
+                    tel.kopru.girdi(olaylar)
+                except Exception as e:
+                    if not isinstance(e, PermissionError) or e.errno:
+                        write_log(f"Telefon girdi: {e!r}")
+                    ham = json.dumps({"hata": str(e)[:100]}, ensure_ascii=False).encode()[:65535]
+                    self.wfile.write(b"\x81" + (bytes([len(ham)]) if len(ham) < 126 else b"\x7e" + len(ham).to_bytes(2, "big")) + ham)
+        except (OSError, ValueError, RecursionError):
+            pass                                       # koptu, sustu ya da bozuk ileti
 
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""

@@ -152,8 +152,38 @@ assert ist("/api/guc", [1, 2, 3], A)[0] == 500
 _n = olaylar["degisti"]; assert ist("/api/girdi", [[["g", 1, 2]]], A) == (200, [["g", 1, 2]]) and olaylar["degisti"] == _n     # fare: PC sayfası yenilenmez
 assert ist("/api/girdi", [[]])[0] == 401
 
+# --- fare kanalı (14.23, WebSocket): ilk ileti anahtar, sonrakiler olay listesi; yalnızca hata yanıtlanır
+import base64, socket, struct
+def cerceve(veri, tur=1):
+    v = json.dumps(veri).encode(); n = len(v)
+    return bytes([0x80 | tur]) + (bytes([0x80 | n]) if n < 126 else b"\xfe" + struct.pack(">H", n)) + b"abcd" + bytes(b ^ b"abcd"[i % 4] for i, b in enumerate(v))
+def kanal(port=None):
+    k = socket.create_connection(("127.0.0.1", port or t.port), timeout=5)
+    k.sendall(b"GET /girdi HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
+    bas = b""
+    while b"\r\n\r\n" not in bas: bas += k.recv(1)
+    return k, bas
+def kapandi(k):
+    try: return k.recv(1) == b""
+    except ConnectionError: return True
+_gelen, _eski_girdi = [], K.girdi
+def _girdi(s, o):
+    if o == "izin": raise PermissionError("izin yok")
+    _gelen.append(o)
+K.girdi = _girdi
+_k, _b = kanal(); assert _b.startswith(b"HTTP/1.1 101") and b"s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" in _b      # RFC 6455 örneği
+_uzun = [["y", "x" * 300]]
+_k.sendall(cerceve(A) + cerceve([["g", 1, 2]]) + cerceve(_uzun) + cerceve("izin"))      # izin hatası bağlantıyı koparmaz
+_y = _k.recv(2); assert _y[0] == 0x81 and json.loads(_k.recv(_y[1])) == {"hata": "izin yok"} and _gelen == [[["g", 1, 2]], _uzun]
+_yedek = s["phone_tokens"]; s["phone_tokens"] = []; _k.sendall(cerceve([["g", 9, 9]])); assert kapandi(_k)      # unutulan telefon açık kanaldan da süremez
+s["phone_tokens"] = _yedek
+_k, _ = kanal(); _k.sendall(cerceve(A)); t.acik = False; _k.sendall(cerceve([["g", 9, 9]])); assert kapandi(_k); t.acik = True      # kumanda kapatıldı
+for _ham in (cerceve("yanlis") + cerceve([["g", 9, 9]]), cerceve(A) + b"\x81\x02[]", cerceve(A) + b"\x81\xff" + b"\xff" * 8, cerceve(A) + cerceve([], 8)):      # yanlış anahtar, maskesiz, aşırı uzun, kapanış
+    _k, _ = kanal(); _k.sendall(_ham); assert kapandi(_k)
+assert len(_gelen) == 2 and ist("/girdi", yontem="GET")[0] == 404
+K.girdi = _eski_girdi
+
 # --- bozuk istekler: yanıt gelir, sunucu ayakta kalır
-import socket
 def ham_ist(yol, baslik, govde=b"", anahtar=None):
     k = socket.create_connection(("127.0.0.1", t.port), timeout=15)
     ek = f"X-Anahtar: {anahtar}\r\n" if anahtar else ""
@@ -209,6 +239,7 @@ assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem
 _kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
 assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
 assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
+_k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
 # telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı

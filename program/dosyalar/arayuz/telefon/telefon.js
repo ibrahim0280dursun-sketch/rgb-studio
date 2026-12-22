@@ -364,24 +364,36 @@ for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => { say
 sayfaAc(["fare", "ekran", "kip", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
-// shortcut: her istek ayrı HTTP bağlantısı, aynı anda tek istek (sıra bozulmasın); imleç takılırsa WebSocket
-let girdiler = [], girdiGidiyor = false, fareAcik = null;
+let girdiler = [], kanal = null, fareAcik = null;      // kanal: olayların aktığı açık bağlantı (telefon.py _girdi_kanali)
 const basili = new Set();            // basılı tutulan Sol / Sağ tık
 function girdi(...olay) {
   const son = girdiler[girdiler.length - 1];
-  if (son && son[0] === olay[0] && (olay[0] === "g" || olay[0] === "t")) for (let i = 1; i < olay.length; i++) son[i] += olay[i];     // yanıt beklenirken biriken hareket tek olay olur
+  if (son && son[0] === olay[0] && (olay[0] === "g" || olay[0] === "t")) for (let i = 1; i < olay.length; i++) son[i] += olay[i];     // bağlantı açılırken biriken hareket tek olay olur
   else girdiler.push(olay);
   girdiYolla();
 }
-async function girdiYolla(zorla) {
-  if (girdiGidiyor || !(girdiler.length || zorla)) return;
-  girdiGidiyor = true;
-  const giden = girdiler;
+function girdiYolla(zorla) {
+  if (!(girdiler.length || zorla)) return;
+  if (!kanal) return kanalAc();
+  if (kanal.readyState !== WebSocket.OPEN) return;     // açılınca gider
+  kanal.send(JSON.stringify(girdiler));
   girdiler = [];
-  try { await py("girdi", giden); }
-  catch (e) { girdiler = []; if (anahtar) uyar(e); }
-  girdiGidiyor = false;
-  girdiYolla();
+}
+function kanalAc() {
+  const k = kanal = new WebSocket(`ws://${location.host}/girdi`);
+  let acildi = false;
+  const sure = setTimeout(() => { if (!acildi) kanalKapat(k); }, 3000);
+  k.onopen = () => { acildi = true; k.send(JSON.stringify(anahtar)); girdiYolla(); };
+  k.onmessage = (o) => uyar(new Error(JSON.parse(o.data).hata));
+  k.onclose = () => { clearTimeout(sure); kanalKapat(k, !acildi); };
+}
+// bekleyen olaylar atılır: eski tıklama sonradan gitmesin
+function kanalKapat(k, hata = true) {
+  if (!k || k !== kanal) return;
+  kanal = null;
+  girdiler = [];
+  k.close();
+  if (hata && anahtar) uyar(new Error(ULASILMIYOR));
 }
 function uyar(e) { hataBitis = Date.now() + 4000; serit(e.message, e.message === ULASILMIYOR); }
 setInterval(() => { if (basili.size) girdiYolla(true); }, 1000);     // "hâlâ basılı": susarsak bilgisayar düğmeyi bırakır
@@ -637,7 +649,7 @@ function kipFormu(eski) {
 // ---- yoklama ----
 let yoklaniyor = false;
 async function yokla() {
-  if (!anahtar || document.hidden || surukleme || bekleyen || yoklaniyor) return;
+  if (!anahtar || document.hidden || surukleme || bekleyen || yoklaniyor || parmak.size) return;      // parmak yüzeydeyken çizim imleci takmasın
   const basla = performance.now();
   yoklaniyor = true;
   try {
@@ -662,6 +674,7 @@ async function yokla() {
     ciz();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
     if (e.message !== ULASILMIYOR) return;
+    kanalKapat(kanal, false);        // ağ değişmiş olabilir: ölü bağlantıya yazmayı sürdürmesin
     kopuk++;
     $("vazgec").hidden = true;
     // uygulamada açılış ekranı devralır: evdeyken / dışarıdayken doğru adresi bulur, bilgisayar açılınca bağlanır
