@@ -56,7 +56,7 @@ assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"]
 assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
 assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
-assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "duvar", "gorev", "sistem"]
+assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "modlar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "duvar", "gorev", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}

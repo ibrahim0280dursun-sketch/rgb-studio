@@ -316,7 +316,7 @@ function sayfaAc(ad) {
   scrollTo(0, 0);
 }
 for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => sayfaAc(b.dataset.git);
-sayfaAc(["fare", "ekran", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
+sayfaAc(["fare", "ekran", "kip", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
 // shortcut: her istek ayrı HTTP bağlantısı, aynı anda tek istek (sıra bozulmasın); imleç takılırsa WebSocket
@@ -490,22 +490,99 @@ $("kisayol-ekle").onclick = async () => {
   uygulamalar = await eylem("uygulamalar") || [];
   adayCiz();
 };
-const kucuk = (s) => s.toLocaleLowerCase("tr").replace(/ı/g, "i");      // "disc" ve "DISC" aynı sonucu bulsun
 function adayCiz() {
-  const y = $("ekle-yazi").value.trim(), ara = kucuk(y), l = [];
-  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/i.test(y)) {
-    try { const u = new URL(/^https?:/i.test(y) ? y : "https://" + y); l.push({ ad: u.hostname.replace(/^www\./, ""), ac: u.href.replace(/'/g, "%27"), alt: "Site" }); } catch (e) { /* adres değil */ }
-  }
-  const bulunan = (uygulamalar || []).filter((u) => kucuk(u.ad).includes(ara) && !kisayollar.some((k) => k.ac === u.ac));
-  l.push(...bulunan.slice(0, 10));
+  const b = adayBul($("ekle-yazi").value, uygulamalar, (ac) => kisayollar.some((k) => k.ac === ac)), l = b.liste;
   $("adaylar").replaceChildren(...l.map((u) => tus(u.ad, false, async () => {
     const d = await eylem("ekran_ekle", u.ad, u.ac);
     if (!d) return;
     ekranYaz(d); $("ekle-yazi").value = ""; $("kisayol-ekle").click();
   }, u.alt)));
-  $("ekle-ipucu").textContent = !uygulamalar ? "Uygulamalar okunuyor…" : bulunan.length > 10 ? `${bulunan.length - 10} uygulama daha var; adını yazarak daralt.` : l.length ? "" : "Bulunamadı.";
+  $("ekle-ipucu").textContent = b.ipucu;
 }
 $("ekle-yazi").oninput = adayCiz;
+
+// ---- Modlar sayfası (studio/kipler.py; kodda "kip": "mod" ışık efektidir) ----
+let kipler = null, kipDuzen = false;      // kipler: {liste, acik, ekranlar, semalar}; kipDuzen: dokununca düzenlensin
+$("kip-uzak").hidden = !UZAK;
+$("kip-liste").hidden = UZAK;
+function kipYaz(d) {
+  if (!d) return;
+  kipler = d; gucAcik = d.guc;
+  degistiyse("kipler", [d.liste, d.acik, d.ekranlar], kipCiz);
+}
+function kipCiz() {
+  $("kipler").replaceChildren(...kipler.liste.map((k) => {
+    const acik = k.id === kipler.acik;
+    const b = tus((kipDuzen ? "✎  " : "") + k.ad, acik && !kipDuzen, async () => {
+      if (kipDuzen) return kipFormu(k);
+      b.disabled = true;
+      kipYaz(await eylem("tel_kip_ac", k.id)); ciz();
+      b.disabled = false;
+    }, kipOzeti(k, kipler.ekranlar));
+    b.setAttribute("aria-pressed", acik);
+    return b;
+  }));
+  $("kip-duzenle").classList.toggle("secili", kipDuzen);
+  $("kip-duzenle").setAttribute("aria-pressed", kipDuzen);
+}
+$("kip-duzenle").onclick = () => { kipDuzen = !kipDuzen; if (kipler) kipCiz(); };
+$("kip-yeni").onclick = () => { if (kipler) kipFormu(null); };
+function kipFormu(eski) {
+  const k = eski ? structuredClone(eski) : { ad: "", isik: "ayni", duvar: [], ac: [] }, { ekranlar, semalar } = kipler;
+  const kart = (ad, ...ic) => el("section", { className: "kart" }, el("h2", { textContent: ad }), ...ic);
+  const sira = (l, secili, sec) => el("div", { className: "satir uc" }, ...l.map(([d, ad]) => { const b = tus(ad, d === secili, () => sec(d)); b.setAttribute("aria-pressed", d === secili); return b; }));
+  const kapat = () => { $("kip-form").hidden = true; $("kip-form").replaceChildren(); $("kip-liste").hidden = false; kipDuzen = false; kipCiz(); scrollTo(0, 0); };
+  const ad = el("input", { type: "text", maxLength: 40, value: k.ad, placeholder: "Modun adı", ariaLabel: "Modun adı", autocomplete: "off" });
+
+  const isik = el("div", { className: "kip-bolum" }), isikCiz = () => {
+    const tur = k.isik.startsWith("sema:") ? "sema" : k.isik, sema = k.isik.slice(5);
+    isik.replaceChildren(sira([["ayni", "Olduğu gibi"], ["kapali", "Kapalı"], ...(semalar.length || tur === "sema" ? [["sema", "Şema"]] : [])], tur, (t) => { k.isik = t === "sema" ? "sema:" + (semalar[0] ?? sema) : t; isikCiz(); }));
+    if (tur === "sema") isik.append(el("div", { className: "satir" }, ...[...new Set([...semalar, sema])].map((s) => tus(s, s === sema, () => { k.isik = "sema:" + s; isikCiz(); }))));
+  };
+  const duvar = el("div", { className: "kip-bolum" }), duvarCiz = () => duvar.replaceChildren(...ekranlar.flatMap((e, i) => {
+    const r = k.duvar[i] || null, yaz = (x) => { while (k.duvar.length < i) k.duvar.push(null); k.duvar[i] = x; duvarCiz(); };
+    const d = sira([["ayni", "Olduğu gibi"], ["siyah", "Siyah"], ["renk", "Renk seç"]], !r ? "ayni" : r === "#000000" ? "siyah" : "renk", async (t) => {
+      if (t !== "renk") return yaz(t === "siyah" ? "#000000" : null);
+      const yeni = await renkSec(r || "#1a1030");
+      if (yeni) yaz(yeni);
+    });
+    if (r && r !== "#000000") { const kare = el("i", { className: "kip-renk" }); kare.style.background = r; d.lastChild.prepend(kare); }
+    return [el("b", { textContent: e }), d];
+  }));
+
+  const acilacak = el("div", { className: "kip-bolum" }), acCiz = () => acilacak.replaceChildren(...k.ac.flatMap((x, i) => [el("b", { textContent: x.ad }),
+    sira([...ekranlar.map((e, j) => [j, e]), ["cikar", "Çıkar"]], x.ekran, (e) => { if (e === "cikar") k.ac.splice(i, 1); else x.ekran = e; acCiz(); adayYaz(); })]));
+  const ara = el("input", { type: "text", placeholder: "Uygulama adı ya da site (netflix.com)", ariaLabel: "Uygulama adı ya da site adresi", autocomplete: "off", autocapitalize: "off", spellcheck: false });
+  const adaylar = el("div", { className: "satir" }), ipucu = el("p", { className: "ipucu" });
+  let liste = null;
+  const adayYaz = () => {
+    if (!ara.value.trim()) { adaylar.replaceChildren(); ipucu.textContent = ""; return; }
+    const b = adayBul(ara.value, liste, (ac) => k.ac.some((x) => x.ac === ac));
+    adaylar.replaceChildren(...b.liste.map((u) => tus(u.ad, false, () => { k.ac.push({ ad: u.ad, ac: u.ac, ekran: Math.min(hedef, ekranlar.length - 1) }); ara.value = ""; acCiz(); adayYaz(); }, u.alt)));
+    ipucu.textContent = b.ipucu;
+  };
+  ara.oninput = adayYaz;
+  if (fareAcik) eylem("uygulamalar").then((l) => { liste = l || []; adayYaz(); });
+
+  isikCiz(); duvarCiz(); acCiz();
+  const kaydet = tus("Kaydet", true, async () => {
+    k.ad = ad.value.trim();
+    if (!k.ad) { scrollTo(0, 0); return ad.focus(); }
+    const d = await eylem("tel_kip_kaydet", k);
+    if (d) { kipYaz(d); kapat(); }
+  });
+  const sil = tus("Modu sil", false, async () => {
+    if (!(await pencere(`"${eski.ad}" modu silinsin mi?`, "Sil"))) return;
+    const d = await eylem("kip_sil", eski.id);
+    if (d) { kipYaz(d); kapat(); }
+  });
+  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar),
+    kart("Açılacaklar", ...(fareAcik ? [el("p", { className: "ipucu", textContent: "Sırayla açılır, sonuncusu önde kalır." }), acilacak, ara, adaylar, ipucu]
+      : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Sistem > Telefondan kontrol." }), acilacak])),
+    el("div", { className: "satir" }, tus("Vazgeç", false, kapat), kaydet, ...(eski ? [sil] : [])));
+  $("kip-liste").hidden = true; $("kip-form").hidden = false;
+  scrollTo(0, 0);
+}
 
 // ---- yoklama ----
 let yoklaniyor = false;
@@ -528,6 +605,7 @@ async function yokla() {
     $("pc-izin").hidden = !!d.kapatma;
     fareIzni(!!d.fare);
     gucAcik = d.guc;
+    kipYaz(d.kipler);
     isik = i;
     ciz();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı

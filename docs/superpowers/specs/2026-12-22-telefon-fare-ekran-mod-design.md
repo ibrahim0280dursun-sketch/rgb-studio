@@ -1,6 +1,6 @@
 # Telefondan fare, ekran ve modlar: tasarım
 
-Tarih: 2026-12-22 · Durum: İbrahim onayladı; 1. adım 14.2'de yayınlandı, 2. adım yazıldı
+Tarih: 2026-12-22 · Durum: İbrahim onayladı; 1. adım 14.2'de yayınlandı, 2. adım 14.4'te yayınlandı, 3. adım yazıldı
 
 ## Amaç
 Yataktan kalkmadan: bilgisayarı aç, oyunu başlat, ışıkları kapat, ikinci ekranda YouTube videosu seç ve tam ekran yap. Hepsi telefondan.
@@ -27,6 +27,6 @@ Yataktan kalkmadan: bilgisayarı aç, oyunu başlat, ışıkları kapat, ikinci 
 | Hazır uzaktan masaüstü | Ayrı uygulama ister, tema ve modlarla birleşmez |
 
 ## Bilinenler
-- Ekranlar: 2560×1440 ana, üstünde 1920×1080. Wallpaper Engine Windows duvar kağıdını örter (3. adımda onunla çözülür).
+- Ekranlar: 2560×1440 ana, üstünde 1920×1080. Wallpaper Engine Windows duvar kağıdını örter (3. adım: `zemin.py`, WE'nin de çizdiği kabuk penceresine düz renkli pencere koyar; WE ayarına dokunulmaz).
 - Tek imleç / tek odak: ikinci ekrana tıklayınca oyun arka plana düşer; oyun kenarlıksız pencerede olmalı.
 - Denenmedi: hile koruması telefondan gelen fareyi kabul ediyor mu. UAC penceresi (güvenli masaüstü) telefondan tıklanamaz.

@@ -92,3 +92,14 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #yt, #ekleme { display: flex; flex-direction: column; gap: 10px; }
 #yt-yazi, #ekle-yazi { width: 100%; text-align: left; }
 #kisayollar:empty, #adaylar:empty, #ekle-ipucu:empty { display: none; }
+/* ---- modlar ---- */
+#kip-uzak { text-align: center; }
+#kipler, .kip-bolum { display: flex; flex-direction: column; gap: 8px; }
+#kip-form { display: flex; flex-direction: column; gap: var(--bosluk); }
+#kip-form input[type=text] { width: 100%; text-align: left; }
+#kip-form .satir.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#kip-form .satir.uc > :last-child:nth-child(odd) { grid-column: auto; }
+#kip-form .satir.uc > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+#kip-form :empty:not(input):not(i) { display: none; }
+#kip-form .tus { flex-direction: row; gap: 6px; text-align: center; }
+.kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cizgi); }

@@ -36,6 +36,8 @@ DEFAULTS = {
     "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
     "phone_mouse": False,    # telefon fareyi ve klavyeyi kullanabilsin (fare.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
+    "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000", "#000000"], "ac": []}],      # Modlar sayfası (kipler.py)
+    "kip_onceki": None,      # şemalı mod açıkken önceki ışıklar (kipler.py)
     "phone_tunnel": False,   # ev dışından erişim (uzak.py)
     "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]

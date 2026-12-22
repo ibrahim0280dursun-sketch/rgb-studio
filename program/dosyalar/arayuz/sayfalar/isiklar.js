@@ -3,7 +3,7 @@
 "use strict";
 
 sayfalar.isiklar = (() => {
-  const SEKMELER = [["mod", "Modlar"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
+  const SEKMELER = [["mod", "Efektler"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
   let v = null;                 // py("isiklar") cevabı
   let sekme = "mod", arac = "sec";
   let geo = null, renk = {};    // sahne ve çizim renkleri
@@ -275,7 +275,7 @@ sayfalar.isiklar = (() => {
     dugmeler.append(dugme("Tümünü seç", "kucuk", () => sec(gorunenler().map(k => k.id))), dugme("Seçimi kaldır", "kucuk", () => sec([])),
       dugme("▣  Grupla", "kucuk onay", () => uygula("grupla")), dugme("Gruptan çıkar", "kucuk tehlike", () => uygula("gruptan_cikar")));
     const cikti = [baslik("Seçili cihazlar"),
-      not(n ? `${n} cihaz seçili. Modlar sekmesinde bir moda tıklarsan yalnızca seçili cihazlara uygulanır.` : "Sahnede cihaza tıkla, fareyle alan çiz ya da Ctrl+A ile hepsini seç."),
+      not(n ? `${n} cihaz seçili. Efektler sekmesinde bir moda tıklarsan yalnızca seçili cihazlara uygulanır.` : "Sahnede cihaza tıkla, fareyle alan çiz ya da Ctrl+A ile hepsini seç."),
       dugmeler, baslik("Gruplar")];
     if (!v.gruplar.length) cikti.push(not("Henüz grup yok. Sahnede birden fazla cihaz seçip 'Grupla'ya bas. Gruptaki cihazlar birlikte seçilir, aynı modu alır ve efekt onlarda tek şerit gibi, grubun başlangıç ve yönüyle akar."));
     for (const g of v.gruplar) {

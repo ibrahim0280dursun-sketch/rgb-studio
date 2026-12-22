@@ -113,12 +113,16 @@ class Duzen:
             self.layout_ver += 1
         self.wake.set()
 
-    def _store_preset(self, name):
+    def _preset_data(self):
+        """Şu anki yerleşim, akış, yön, gruplar ve modlar (şemanın içeriği)."""
         with self.lock:
-            data = {"name": name, "layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
+            return {"layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
                     "direction": self.direction, "center": list(self.layout_center),
                     "groups": json.loads(json.dumps(self.layout_groups)), "mode": self.mode_key,
                     "zone_modes": dict(self.zone_modes)}
+
+    def _store_preset(self, name):
+        data = {"name": name, **self._preset_data()}
         old = next((p for p in self.layout_presets if p["name"] == name), None)
         if old:
             old.update(data)
@@ -130,6 +134,10 @@ class Duzen:
         p = next((p for p in self.layout_presets if p["name"] == name), None)
         if not p:
             return
+        self._apply_preset(p)
+        self._set_status(f"'{name}' şeması yüklendi", "ok")
+
+    def _apply_preset(self, p):
         with self.lock:
             if "layout" in p:                  # eski Önizleme sayfasında kaydedilmiş şemada yerleşim yok
                 self.layout = json.loads(json.dumps(p.get("layout") or {}))
@@ -149,7 +157,6 @@ class Duzen:
             if self._mode_cls(p.get("mode")):
                 self._apply_mode(p["mode"])
             self._sync_zone_ov()
-        self._set_status(f"'{name}' şeması yüklendi", "ok")
         self.wake.set()
 
     def _fav_preset(self, name):

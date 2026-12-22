@@ -38,7 +38,7 @@ from .isik_ayar import IsikAyarlari
 from .duzen import Duzen
 from .motor import Motor
 
-PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
+PAGES = (("isiklar", "Işıklar"), ("modlar", "Modlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
          ("tema", "Tema"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
 
 

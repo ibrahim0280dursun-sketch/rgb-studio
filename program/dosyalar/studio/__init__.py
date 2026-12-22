@@ -1,3 +1,3 @@
 """RGB Studio'nun parçaları. Giriş noktası program/dosyalar/rgb_studio.py; modül haritası için CLAUDE.md."""
 
-MODULES = ("temel", "efektler", "ses", "sarki_modlari", "ham_girdi", "dpi", "tuslar", "tepkiler", "ayarlar", "tema", "fan", "kayit", "ses_cikis", "guncelleme", "sistem", "ikon", "yerlesim", "kanal", "sahne", "modlar", "isik_ayar", "duzen", "reklam", "baglanti", "motor", "uygulama", "uzak", "telefon", "duvar", "fare", "ekranda", "kopru", "pencere", "baslat")
+MODULES = ("temel", "efektler", "ses", "sarki_modlari", "ham_girdi", "dpi", "tuslar", "tepkiler", "ayarlar", "tema", "fan", "kayit", "ses_cikis", "guncelleme", "sistem", "ikon", "yerlesim", "kanal", "sahne", "modlar", "isik_ayar", "duzen", "reklam", "baglanti", "motor", "uygulama", "uzak", "telefon", "duvar", "fare", "ekranda", "zemin", "kipler", "kopru", "pencere", "baslat")
