@@ -67,6 +67,9 @@ DEFAULTS = {
     "lock_keys": {"caps": False, "num": False, "scroll": False},
     "lock_color": [0, 255, 140],
     "ttb_auto": False,       # görev çubuğu görünümü açık: TranslucentTB RGB Studio ile açılıp kapanır (gorev_cubugu.py)
+    "renk_kaynak": "",       # renk uyumu: "" kapalı | "duvar" | "tema" (Kopru._renk_uygula)
+    "renk_son": None,        # duvar kağıdında bulunan son [birinci, ikinci] renk; açılışta tema hemen o renkte gelsin
+    "renk_gorev": None,      # görev çubuğunun boyanmadan önceki renkleri; None = boyalı değil
     "we_path": "",           # Wallpaper Engine klasörü (Tema sayfası); boş = Steam'den bulunur
     "dpi": {},               # fare DPI kademeleri (dpi.py)
     "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)
@@ -280,4 +283,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "14.8"
+APP_VERSION = "14.9"

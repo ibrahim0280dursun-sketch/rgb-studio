@@ -25,8 +25,8 @@ def _yogunluk(aygit, w, h):
     return round(math.hypot(w, h) / mm, 4) if mm else 0
 
 
-def ekranlar():
-    """[{x, y, w, h, yogunluk, birincil}]; birincil ekran ilk sırada."""
+def _hepsi():
+    """Ekranlar Windows'un saydığı sırada."""
     user = ctypes.WinDLL("user32")
     cikti = []
     tur = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
@@ -50,4 +50,14 @@ def ekranlar():
     finally:
         if eski:
             user.SetThreadDpiAwarenessContext(eski)
-    return sorted(cikti, key=lambda e: (not e["birincil"], e["x"], e["y"]))
+    return cikti
+
+
+def ekranlar():
+    """[{x, y, w, h, yogunluk, birincil}]; birincil ekran ilk sırada."""
+    return sorted(_hepsi(), key=lambda e: (not e["birincil"], e["x"], e["y"]))
+
+
+def ana_sira():
+    """Ana ekranın Windows sırası (Wallpaper Engine'in "MonitorN"i)."""
+    return next((i for i, e in enumerate(_hepsi()) if e["birincil"]), 0)

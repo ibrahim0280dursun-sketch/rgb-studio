@@ -8,7 +8,7 @@ Bağlı olduğu modüller: yok
 OZELLIKLER = (
     ("Işıklar", (("ram", "RAM ışıkları"), ("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"))),
     ("Donanım", (("fan", "Fan kontrolü"), ("ses", "Ses çıkışı"), ("tuslar", "Tuş atamaları"))),
-    ("Masaüstü", (("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"))),
+    ("Masaüstü", (("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("renk", "Renk uyumu"))),
     ("Kumanda", (("modlar", "Modlar"), ("telefon", "Telefondan kontrol"))),
 )
 _ANAHTARLAR = frozenset(k for _, liste in OZELLIKLER for k, _ in liste)

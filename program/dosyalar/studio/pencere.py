@@ -47,6 +47,8 @@ def olay_js(kind, data):
         return _js("surum_notu", {"surum": data[0], "notlar": data[1], "yeni": False})
     if kind == "telefon":             # telefondan gelen değişiklik: güç düğmesi ve sayfa yenilenir (tepsi eylemiyle aynı)
         return _js("guc", bool(data)) + ";window.olay&&" + _js("yenile")
+    if kind == "gorunum":             # renk uyumu: duvar kağıdı değişti
+        return _js("gorunum")
     if kind == "openrgb_locate?":
         return _js("konum_sor")
     return None
@@ -148,6 +150,7 @@ def run(app):
                        else f"En güncel sürümü kullanıyorsun ({APP_VERSION}) ✓")
         return olay_js(kind, data)
 
+    threading.Thread(target=api._renk_izle, daemon=True).start()
     failed = []
     t0 = time.time()
     son_kare = [0.0]

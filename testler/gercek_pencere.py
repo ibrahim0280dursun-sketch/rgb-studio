@@ -54,12 +54,12 @@ def gez():
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
             assert js("!document.querySelector('.dugme .soru')"), k+": soru işareti düğmenin içinde"
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
-        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==10", "Özellikler kartı yok")
+        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==11", "Özellikler kartı yok")
         for n in (1, 0):
             js("document.querySelector('#ozellikler [data-k=ses] input').click()")
             bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
-            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==10", "kart yenilenmedi")
+            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==11", "kart yenilenmedi")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası
         assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==1
         js("document.querySelector('#ozellikler [data-pawnio]').click()")
@@ -68,7 +68,7 @@ def gez():
         js("document.querySelector('dialog .dugme').click()")
         pawnio_var[0]=True
         js("sayfaAc('sistem').then(()=>0)")
-        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==10&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
+        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==11&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
         # açıklamalar: gizli / soru işareti (üzerine gelince açılır, Esc kapatır) / yazı
         GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
         bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")
@@ -82,6 +82,33 @@ def gez():
             js("document.querySelector('#ozellikler [data-ipucu=%s]').click()" % bicim)
             bekle("document.body.dataset.ipucu==%r" % bicim, bicim)
             assert (js(GOR%".soru")>0, js(GOR%".not")>0)==(soru, yazi), bicim
+        # renk uyumu: eşit düğmeler, seçim, taslak ezilmez, kapalı özellikte kart yok
+        js("sayfaAc('tema').then(()=>0)")
+        bekle("document.querySelectorAll('#renk-uyumu .dugme').length==3", "renk uyumu kartı yok")
+        assert js("new Set([...document.querySelectorAll('#renk-uyumu .dugme')].map(b=>Math.round(b.getBoundingClientRect().width)+'x'+Math.round(b.getBoundingClientRect().height))).size")==1
+        js("document.querySelectorAll('#renk-uyumu .dugme')[2].click()")
+        bekle("document.querySelectorAll('#renk-uyumu .dugme')[2].classList.contains('secili')", "kaynak seçilmedi")
+        assert app.s["renk_kaynak"]=="tema"
+        V="getComputedStyle(document.documentElement).getPropertyValue('--vurgu').trim()"
+        from studio import kopru, renk_uyumu
+        kopru.we_ayari=lambda we: {}
+        renk_uyumu.duvar_rengi=lambda k: ("#ff0000", None)
+        eski=js(V); js("document.querySelectorAll('#renk-uyumu .dugme')[1].click()")
+        bekle(V+"!='"+eski+"'&&[...document.querySelectorAll('.tema-sayfa .aciklama')].some(e=>!e.hidden&&e.textContent.includes('duvar kağıdından geliyor'))", "vurgu duvar kağıdına uymadı")
+        kirmizi=js(V)
+        js("document.querySelector('.tema-sayfa input[type=range]').value=50;document.querySelector('.tema-sayfa input[type=range]').dispatchEvent(new Event('input',{bubbles:true}))")
+        bekle("sayfalar.tema.taslak()&&"+V+"=='"+eski+"'", "taslak kendi renginde değil")
+        renk_uyumu.duvar_rengi=lambda k: ("#0000ff", None); app.s["renk_son"]=["#0000ff", None]
+        js("olay('gorunum',null).then(()=>{window._bitti=1})"); bekle("window._bitti", "olay işlenmedi")
+        assert js(V)==eski, "taslak ezildi"
+        js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Vazgeç').click()")
+        bekle("!sayfalar.tema.taslak()&&"+V+"!='"+eski+"'&&"+V+"!='"+kirmizi+"'", "vazgeçince uyum geri gelmedi")
+        js("sayfaAc('sistem').then(()=>0)")            # Özellikler'den kapatınca programın rengi de hemen döner
+        bekle("document.querySelector('#ozellikler [data-k=renk] input')", "renk uyumu kutucuğu yok")
+        js("document.querySelector('#ozellikler [data-k=renk] input').click()")
+        bekle(V+"=='"+eski+"'", "özellik kapanınca vurgu dönmedi")
+        js("sayfaAc('tema').then(()=>0)")
+        bekle(V+"=='"+eski+"'&&document.getElementById('renk-uyumu')&&!document.querySelector('#renk-uyumu .dugme')", "kapalı özellikte kart duruyor")
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
