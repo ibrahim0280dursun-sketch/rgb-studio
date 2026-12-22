@@ -31,7 +31,7 @@ trap 'kill $SAHTE' EXIT
 CIHAZ=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for k, l in json.load(sys.stdin)["devices"].items() if "iOS" in k for d in l if "iPhone" in d["name"]))')
 xcrun simctl bootstatus "$CIHAZ" -b >/dev/null
 xcrun simctl install "$CIHAZ" "$T/RGBStudio.app"
-bekle() { for _ in $(seq 60); do grep -q "$1" "$CIKTI/sahte.log" && return; sleep 1; done; echo "Gelmedi: $1"; cat "$CIKTI/sahte.log"; xcrun simctl io "$CIHAZ" screenshot "$CIKTI/hata.png"; exit 1; }
+bekle() { for _ in $(seq 120); do grep -q "$1" "$CIKTI/sahte.log" && return; sleep 1; done; echo "Gelmedi: $1"; cat "$CIKTI/sahte.log"; xcrun simctl io "$CIHAZ" screenshot "$CIKTI/hata.png"; exit 1; }
 xcrun simctl launch "$CIHAZ" com.rgbstudio.kumanda
 bekle "UDP b'rgbstudio?'"; bekle "GET /adres"; sleep 5
 xcrun simctl io "$CIHAZ" screenshot "$CIKTI/1-arama.png"

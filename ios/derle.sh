@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=$1 CIKTI=$2
-HEDEF=arm64-apple-ios16.0; [ "$SDK" = iphonesimulator ] && HEDEF=$HEDEF-simulator
+HEDEF=arm64-apple-ios16.0; [ "$SDK" = iphonesimulator ] && HEDEF=$(uname -m)-apple-ios16.0-simulator   # benzetici Mac'in işlemcisiyle çalışır
 T=$(mktemp -d) APP=$T/Payload/RGBStudio.app
 mkdir -p "$APP"
 xcrun -sdk "$SDK" swiftc -O -swift-version 5 -parse-as-library -target "$HEDEF" Uygulama.swift -o "$APP/RGBStudio"

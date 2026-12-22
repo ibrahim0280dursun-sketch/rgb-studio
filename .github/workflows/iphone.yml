@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   derle:
-    runs-on: macos-latest
-    timeout-minutes: 25
+    runs-on: macos-26-intel   # macos-latest (arm64) sırasında boş makine bulunamayıp iş iptal oluyordu
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Derle
