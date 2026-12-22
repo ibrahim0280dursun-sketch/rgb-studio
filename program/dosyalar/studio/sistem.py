@@ -416,11 +416,30 @@ def _launcher_stamp():
     return ver, f"{ver}|{windowless_python()}|dosyalar"
 
 
+def kaldirma_kaydi(anahtar=r"Software\Microsoft\Windows\CurrentVersion\Uninstall\RGB Studio"):
+    """Windows Ayarlar > Uygulamalar'da "RGB Studio" (sürümüyle) görünür, Kaldır düğmesi Kaldir.bat'ı açar.
+    Her açılışta yazılır: güncellemede sürüm, klasör taşınınca yol yenilenir. kaldirma.py siler."""
+    if sys.platform != "win32":
+        return
+    import winreg
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, anahtar) as k:
+            for ad, deger in (("DisplayName", "RGB Studio"), ("DisplayVersion", APP_VERSION), ("Publisher", "RGB Studio"),
+                              ("DisplayIcon", os.path.join(APP_DIR, "rgb_studio.ico")), ("InstallLocation", ROOT_DIR),
+                              ("UninstallString", f'"{os.path.join(APP_DIR, "Kaldir.bat")}"')):
+                winreg.SetValueEx(k, ad, 0, winreg.REG_SZ, deger)
+            for ad in ("NoModify", "NoRepair"):
+                winreg.SetValueEx(k, ad, 0, winreg.REG_DWORD, 1)
+    except OSError:
+        pass
+
+
 def startup_setup():
-    """Açılışta arka planda: RGB Studio.exe'yi hazırla, otomatik başlatmayı yeni biçime çevir, 13.3 öncesi
+    """Açılışta arka planda: RGB Studio.exe'yi hazırla, otomatik başlatmayı yeni biçime çevir, Uygulamalar kaydını yaz, 13.3 öncesi
     klasör düzeninden kalanları sil. Dönüş: eski düzen temizlendiyse True (masaüstü kısayolu yenilenmeli)."""
     ensure_launcher_exe()
     migrate_autostart()
+    kaldirma_kaydi()
     try:        # eski exe / görev hâlâ üst klasördeki rgb_studio.py'yi açıyorsa o dosya kalır
         with open(os.path.join(APP_DIR, "runtime", "launcher.txt"), encoding="utf-8") as f:
             ready = f.read() == _launcher_stamp()[1] and not _task_moved()

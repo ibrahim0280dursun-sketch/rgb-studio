@@ -216,9 +216,9 @@ sayfalar.sistem = (() => {
         sira(dugme("⟲  Bütün ayarları sıfırla", "tehlike", async () => {
           if (await onayla("Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden başlayacak. Bu geri alınamaz.", "Sıfırla", true)) hataVarsa(await py("sifirla"));
         })),
-        aciklama("Programı kaldır: RGB Studio kapanır ve kaldırma penceresi açılır. Kurulumun yüklediği her şey (kısayollar, Windows açılışında başlatma, RGB Studio.exe, istersen OpenRGB, PawnIO, Python paketleri ve program klasörü) kurulumun tersi sırayla kaldırılır."),
+        aciklama("Programı kaldır: RGB Studio kapanır ve kaldırma penceresi açılır. Kurulumun yüklediği her şey (kısayollar, Windows açılışında başlatma, RGB Studio.exe, istersen OpenRGB, PawnIO, Python paketleri ve program klasörü) kurulumun tersi sırayla kaldırılır. Windows Ayarlar > Uygulamalar'dan da kaldırabilirsin."),
         sira(dugme("🗑  Programı kaldır", "tehlike", async () => {
-          if (!(await onayla("RGB Studio kaldırılsın mı? Program kapanacak ve kaldırma penceresi açılacak; orada her adımı tek tek sorar.", "Kaldır", true))) return;
+          if (!(await onayla("RGB Studio kaldırılsın mı? Program kapanacak ve kaldırma penceresi açılacak; neyin silineceğini başta sorar.", "Kaldır", true))) return;
           const hata = await py("kaldir");
           if (hata) bilgi(hata);
         }))),

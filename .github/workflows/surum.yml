@@ -50,7 +50,8 @@ jobs:
           # program ilk açılışta RGB Studio.exe'yi koyar, yönlendirmeleri siler (guncelleme.clean_old_layout).
           cp -r program/dosyalar "$D/"
           cp program/dosyalar/eski_duzen.py "$D/rgb_studio.py"
-          printf '@"%%~dp0dosyalar\\Kurulum.bat"\r\n' > "$D/Kurulum.bat"
+          # (zip'in içinden çalıştırılırsa Windows yalnızca bu dosyayı çıkarır: söyle ve bekle)
+          printf '@if not exist "%%~dp0dosyalar\\Kurulum.bat" ( echo. & echo  Once zip dosyasini bir klasore cikar: sag tikla, Tumunu ayikla. Sonra oradaki Kurulum.bat dosyasini ac. & echo. & pause & exit /b 1 )\r\n@"%%~dp0dosyalar\\Kurulum.bat"\r\n' > "$D/Kurulum.bat"
           find out -name __pycache__ -prune -exec rm -rf {} +
           (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
 

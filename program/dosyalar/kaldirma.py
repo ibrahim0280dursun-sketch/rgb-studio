@@ -1,14 +1,14 @@
 # -*- coding: utf-8 -*-
-"""RGB Studio'yu kaldırır (Kaldir.bat çalıştırır; Sistem > Programı kaldır da bunu açar).
+"""RGB Studio'yu kaldırır (Kaldir.bat çalıştırır; Sistem > Programı kaldır ve Windows Ayarlar > Uygulamalar da bunu açar).
 
-Kurulumun TERSİ sırayla:
+Sorular başta sorulur (sorular), sonra kurulumun TERSİ sırayla:
   0) Açık RGB Studio'yu kapatır (fanlar BIOS'a döner).
-  4) Kısayolları siler (masaüstü, program klasörü, Başlat menüsü).
+  4) Ayarlar > Uygulamalar kaydını ve kısayolları siler (masaüstü, program klasörü, Başlat menüsü).
      Windows açılışında başlatma kaydını (HKCU Run "RGB Studio") ve yönetici görevini siler.
   3) RGB Studio.exe'leri siler (program klasöründeki başlatıcı ve runtime klasörü).
-  2) OpenRGB ve PawnIO: kurulum yüklediyse sorar ve winget ile kaldırır.
-  1) Python paketleri: kurulum yüklediyse sorar ve pip ile kaldırır.
-  Sonra (sorarak) ayarlar ve program klasörü, en son da kurulumun yüklediği Python.
+  2) OpenRGB ve PawnIO: kurulum yüklediyse ve istendiyse winget ile kaldırır.
+  1) Python paketleri: kurulum yüklediyse ve istendiyse pip ile kaldırır.
+  Sonra (istendiyse) ayarlar ve program klasörü, en son da kurulumun yüklediği Python.
 Neyi kurulumun yüklediği kurulum_kaydi.json'da yazar. Kayıtta olmayan (senin önceden kurduğun) şeylere dokunmaz.
 """
 import json
@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+
+from kurulum import programi_kapat
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 # 13.3: program dosyaları "dosyalar" klasöründe, RGB Studio.exe bir üstte
@@ -89,6 +91,7 @@ def remove(path):
 # ---------------------------------------------------------------------------------------------- adımlar
 def close_app():
     head("1/6  Açık RGB Studio kapatılıyor")
+    programi_kapat()                 # önce düzgünce: fan süreci zorla ölürse fanlar son hızında kalır
     me = os.getpid()
     q = ROOT_DIR.replace("'", "''")
     r = powershell(
@@ -97,7 +100,7 @@ def close_app():
         " -or ($_.ExecutablePath -like '" + q + "*TranslucentTB.exe')) } | "
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }")
     pids = [p for p in (r.stdout or "").split() if p.isdigit()]
-    line(f"  {len(pids)} işlem kapatıldı." if pids else "  Açık RGB Studio yok.")
+    line(f"  {len(pids)} takılı işlem zorla kapatıldı." if pids else "  Kapalı.")
 
 
 def remove_shortcuts_and_autostart():
@@ -112,6 +115,7 @@ def remove_shortcuts_and_autostart():
         line("  Kısayol bulunamadı.")
     r = run(["reg", "delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "/v", NAME, "/f"])
     line("  Başlangıç kaydı silindi." if r.returncode == 0 else "  Başlangıç kaydı yok.")
+    run(["reg", "delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall" + "\\" + NAME, "/f"])      # Ayarlar > Uygulamalar
     run(["reg", "delete", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run",
          "/v", NAME, "/f"])
     r = run(["schtasks", "/Delete", "/TN", NAME, "/F"])
@@ -136,44 +140,46 @@ def remove_exes():
         line("  Silinecek exe yok.")
 
 
-def remove_programs(rec):
+def remove_programs(ids):
     head("4/6  OpenRGB ve PawnIO")
-    ids = [i for i in rec.get("winget", []) if i in NAMES]
     if not ids:
-        line("  Kurulum bunları yüklememiş (ya da kayıt yok); dokunulmadı.")
-        line("  İstersen Ayarlar > Uygulamalar'dan elle kaldırabilirsin.")
-        return
+        line("  Dokunulmadı.")
     for pkg in reversed(ids):          # ters sıra: önce PawnIO, sonra OpenRGB
-        if not ask(f"{NAMES[pkg]} kaldırılsın mı? (başka bir program da kullanıyorsa 'h' de)"):
-            continue
         line(f"  •  {NAMES[pkg]} kaldırılıyor (Windows izin sorarsa 'Evet' de) ...")
         r = subprocess.run(["winget", "uninstall", "-e", "--id", pkg, "--silent", "--accept-source-agreements"])
         line("     tamam" if r.returncode == 0 else f"     kaldırılamadı (winget kodu {r.returncode})")
 
 
-def remove_packages(rec):
+def remove_packages(pkgs):
     head("5/6  Python paketleri")
-    pkgs = list(rec.get("packages", []))
     if not pkgs:
-        line("  Kurulum yeni paket yüklememiş (ya da kayıt yok); dokunulmadı.")
-        return
-    line("  Kurulumun yüklediği paketler: " + ", ".join(pkgs))
-    if not ask("Bunlar kaldırılsın mı? (başka Python programların kullanıyorsa 'h' de)"):
+        line("  Dokunulmadı.")
         return
     r = run([sys.executable, "-m", "pip", "uninstall", "-y", *reversed(pkgs)])
     line("  Paketler kaldırıldı." if r.returncode == 0 else "  Bazı paketler kaldırılamadı: " +
          ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:160])
 
 
+# Silinecek klasörde bunlardan başka bir şey varsa klasör kullanıcınındır: yalnızca içindeki "dosyalar" silinir
+KOK_BIZIM = {"dosyalar", "rgb studio.exe", "kurulum.bat", "rgb_studio.py", "rgb studio.lnk", "__pycache__", "desktop.ini"}
+DEPO_BIZIM = {"program", "testler", "docs", "android", ".github", ".claude", ".gitignore", "readme.md", "changelog.md", "claude.md",
+              "proje notlari.md", "desktop.ini"}
+
+
 def install_root():
-    """Silinecek en üst klasör. Program GitHub'dan indirilen zip'ten açıldıysa (rgb-studio-main gibi) program
-    klasörünün yanında testler / .github / README.md vb. de durur: o zaman bütün klasör silinir (12.6)."""
-    parent = os.path.dirname(ROOT_DIR)
-    if os.path.basename(ROOT_DIR).lower() != "program":
-        return ROOT_DIR
-    markers = ("testler", ".github", "docs", "dagitim", "README.md", "CHANGELOG.md", "CLAUDE.md")
-    if sum(os.path.exists(os.path.join(parent, m)) for m in markers) >= 2:
-        return parent
+    """Silinecek klasör; None: hiçbiri. En üstteki yalnızca bize ait klasör seçilir: zip'in içi İndirilenler gibi bir yere
+    çıkarıldıysa oradaki başka dosyalara dokunulmaz. GitHub'dan indirilen kaynak zip'inde (rgb-studio-main) bütün klasör
+    silinir (12.6); .git varsa geliştirme klasörüdür, silinmez."""
+    if ROOT_DIR == APP_DIR:                       # klasörün adı değişmiş: neyin bizim olduğu bilinmiyor
+        return None
+    icinde = lambda d: {x.lower() for x in os.listdir(d)}
+    ust = os.path.dirname(ROOT_DIR)
+    if ".git" in icinde(ROOT_DIR) | icinde(ust):
+        return None
+    if not icinde(ROOT_DIR) <= KOK_BIZIM:
+        return APP_DIR
+    if os.path.basename(ROOT_DIR).lower() == "program" and len(icinde(ust)) > 1 and icinde(ust) <= DEPO_BIZIM:
+        return ust
     return ROOT_DIR
 
 
@@ -183,6 +189,7 @@ def cleanup_script(steps, folder):
     lines = ["@echo off", "chcp 65001 >nul", 'cd /d "%TEMP%"', "timeout /t 2 /nobreak >nul"]
     lines += steps
     if folder:
+        folder = folder.replace("%", "%%")          # komut dosyasında % değişken sayılır
         lines += ["set /a n=0",
                   ":tekrar",
                   f'if exist "{folder}" rmdir /s /q "{folder}" >nul 2>&1',
@@ -196,23 +203,40 @@ def cleanup_script(steps, folder):
     return cmd
 
 
-def final_cleanup(rec):
-    """Program klasörü ve Python bu betik çalışırken silinemez: kapanınca çalışacak bir komut dosyası bırakılır."""
-    head("6/6  Ayarlar, program klasörü ve Python")
-    steps, folder = [], None
-    root = install_root()
-    what = "program klasörü" if root == ROOT_DIR else f"indirdiğin klasörün tamamı ({os.path.basename(root)})"
-    if ask(f"Ayarların, loglar ve {what} de silinsin mi? (geri alınamaz)"):
-        folder = root
-        line(f"  Silinecek: {root}")
+def sorular(rec):
+    """Bütün sorular başta: sonrası kendi başına biter. None: vazgeçildi."""
+    if not ask("RGB Studio kaldırılsın mı?"):
+        return None
+    ids = [i for i in rec.get("winget", []) if i in NAMES]
+    c = {"winget": [i for i in ids if ask(f"{NAMES[i]} da kaldırılsın mı? (başka bir program da kullanıyorsa 'h' de)")],
+         "paket": [], "klasor": None, "python": None}
+    pkgs = list(rec.get("packages", []))
+    if pkgs:
+        line("  Kurulumun yüklediği Python paketleri: " + ", ".join(pkgs))
+        if ask("Bunlar da kaldırılsın mı? (başka Python programların kullanıyorsa 'h' de)"):
+            c["paket"] = pkgs
+    kok = install_root()
+    if kok is None:
+        line(f"  Program klasörü silinmeyecek, istersen elle sil: {ROOT_DIR}")
+    elif ask(f"Ayarların, loglar ve program klasörü de silinsin mi? (geri alınamaz)\n     {kok}\n "):
+        c["klasor"] = kok
     py = rec.get("python")
     if py and ask(f"Kurulum Python'u da yüklemişti ({py}). O da kaldırılsın mı? "
                   "(başka Python programın varsa 'h' de)", default=False):
-        steps.append(f"winget uninstall -e --id {py} --silent --accept-source-agreements")
-    if not steps and not folder:
+        c["python"] = py
+    return c
+
+
+def final_cleanup(c):
+    """Program klasörü ve Python bu betik çalışırken silinemez: kapanınca çalışacak bir komut dosyası bırakılır."""
+    head("6/6  Ayarlar, program klasörü ve Python")
+    steps = [f"winget uninstall -e --id {c['python']} --silent --accept-source-agreements"] if c["python"] else []
+    if c["klasor"]:
+        line(f"  Silinecek: {c['klasor']}")
+    if not steps and not c["klasor"]:
         line("  Program klasörü yerinde bırakıldı.")
         return None
-    return cleanup_script(steps, folder)
+    return cleanup_script(steps, c["klasor"])
 
 
 def main():
@@ -221,16 +245,16 @@ def main():
     if sys.platform != "win32":
         line("  Bu araç yalnızca Windows'ta çalışır.")
         return 1
-    if not AUTO and not ask("RGB Studio ve kurulumun yüklediği her şey kaldırılsın mı?"):
-        line("  Vazgeçildi.")
+    c = sorular(load_record())
+    if c is None:
+        line("  Vazgeçildi, hiçbir şey değişmedi.")
         return 0
-    rec = load_record()
     close_app()
     remove_shortcuts_and_autostart()
     remove_exes()
-    remove_programs(rec)
-    remove_packages(rec)
-    cmd = final_cleanup(rec)
+    remove_programs(c["winget"])
+    remove_packages(c["paket"])
+    cmd = final_cleanup(c)
     head("Bitti")
     line("  Fanlar BIOS ayarına döndü. Işıklar OpenRGB kaldırıldıysa cihazın kendi moduna döner.")
     if cmd:

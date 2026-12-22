@@ -1,0 +1,74 @@
+"""Kurulum ve kaldırma: yalnızca bize ait klasör silinir, açık program düzgünce kapatılır, sorular başta, Uygulamalar kaydı."""
+import os, shutil, socket, subprocess, sys, tempfile, threading, time
+_PROG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar")
+sys.modules['openrgb'] = None
+sys.path.insert(0, _PROG)
+import kaldirma as k, kurulum
+k.line = k.head = lambda *a: None
+td = tempfile.mkdtemp(prefix="rgb_kurulum_test_")
+
+
+def kok(*yollar, kok_adi="RGB Studio", app="dosyalar"):
+    """Sahte kurulum; yollar: kökün (.. ile üstünün) yanındaki başka dosyalar. Dönüş: (en üst, kök, dosyalar)."""
+    ust = tempfile.mkdtemp(dir=td); k.ROOT_DIR = os.path.join(ust, kok_adi); k.APP_DIR = os.path.join(k.ROOT_DIR, app) if app else k.ROOT_DIR
+    os.makedirs(k.APP_DIR); open(os.path.join(k.ROOT_DIR, "RGB Studio.exe"), "w").close()
+    for y in yollar:
+        p = os.path.normpath(os.path.join(k.ROOT_DIR, y))
+        os.makedirs(p) if "." not in os.path.basename(p)[1:] else open(p, "w").close()
+    return ust, k.ROOT_DIR, k.APP_DIR
+
+
+# --- silinecek klasör
+u, r, a = kok(); assert k.install_root() == r
+u, r, a = kok("../foto.jpg"); assert k.install_root() == r                                   # yanındaki dosyalar bizi ilgilendirmez
+u, r, a = kok("foto.jpg"); assert k.install_root() == a                                      # zip'in içi İndirilenler'e çıkarılmış
+u, r, a = kok("foto.jpg", "../testler", "../README.md", kok_adi="program"); assert k.install_root() == a
+u, r, a = kok("../testler", "../README.md", "../CLAUDE.md", kok_adi="program"); assert k.install_root() == u      # kaynak zip'i
+u, r, a = kok("../testler", "../README.md", "../ödev.docx", kok_adi="program"); assert k.install_root() == r
+u, r, a = kok(kok_adi="program"); assert k.install_root() == r
+u, r, a = kok("../testler", "../README.md", "../.git", kok_adi="program"); assert k.install_root() is None        # geliştirme klasörü
+u, r, a = kok(".git"); assert k.install_root() is None
+u, r, a = kok(app=""); assert k.install_root() is None                                       # "dosyalar" adı değişmiş
+
+# --- sorular başta; vazgeçince ve "h" deyince dokunulmaz
+cevap = []
+k.input = lambda s: (sorulan.append(s), cevap.pop(0))[1]
+rec = {"winget": ["OpenRGB.OpenRGB", "namazso.PawnIO", "baska.program"], "packages": ["numpy"], "python": "Python.Python.3.15"}
+u, r, a = kok()
+sorulan, cevap = [], ["h"]; assert k.sorular(rec) is None and len(sorulan) == 1
+sorulan, cevap = [], ["", "h", "e", "h", "", ""]
+assert k.sorular(rec) == {"winget": ["namazso.PawnIO"], "paket": [], "klasor": r, "python": None} and r in sorulan[4]      # Python sorusunda Enter: kalır
+sorulan, cevap = [], ["e", "h"]; assert k.sorular({}) == {"winget": [], "paket": [], "klasor": None, "python": None} and not cevap
+assert k.final_cleanup({"klasor": None, "python": None}) is None
+
+# --- kalan dosyaları silen komut: yolda % ve boşluk varken de doğru klasör gider, komşusu kalır
+if sys.platform == "win32":
+    u, r, a = kok("../komsu", kok_adi="%TEMP% 100% RGB Şğ")
+    cmd = k.cleanup_script([], r); subprocess.run(["cmd", "/c", cmd], cwd=tempfile.gettempdir(), creationflags=0x08000000, capture_output=True, timeout=60)
+    assert os.listdir(u) == ["komsu"] and os.path.isdir(tempfile.gettempdir()) and not os.path.exists(cmd), os.listdir(u)
+
+# --- açık programa "kapan" denir ve kapanması beklenir
+s = socket.create_server(("127.0.0.1", 0)); port = s.getsockname()[1]; gelen = []
+def program():
+    for _ in range(2):
+        c, _a = s.accept(); gelen.append(c.recv(32)); c.sendall(b"replace"); c.close()
+    s.close()
+threading.Thread(target=program, daemon=True).start()
+assert kurulum.programi_kapat(port, 10) is True and gelen == [b"show:kapat"] * 2
+assert kurulum.programi_kapat(port) is True                                                  # açık değil
+s = socket.create_server(("127.0.0.1", 0)); assert kurulum.programi_kapat(s.getsockname()[1], 0.3) is False; s.close()      # cevap vermiyor
+from studio import sistem
+assert kurulum.programi_kapat.__defaults__[0] == sistem.INSTANCE_PORT
+
+# --- Ayarlar > Uygulamalar kaydı (deneme anahtarına)
+if sys.platform == "win32":
+    import winreg
+    A = r"Software\RGB Studio Test"
+    sistem.kaldirma_kaydi(A)
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, A) as h:
+        oku = lambda ad: winreg.QueryValueEx(h, ad)[0]
+        assert oku("DisplayName") == k.NAME and oku("DisplayVersion") == sistem.APP_VERSION and oku("NoModify") == 1
+        assert os.path.isfile(oku("UninstallString").strip('"')) and os.path.isfile(oku("DisplayIcon"))
+    winreg.DeleteKey(winreg.HKEY_CURRENT_USER, A)
+shutil.rmtree(td, ignore_errors=True)
+print("KURULUM TESTİ OK")

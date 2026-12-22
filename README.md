@@ -5,7 +5,7 @@ fan hızlarını da ayarlayan Windows programı (Python + HTML arayüz, ışıkl
 
 ## Kullanmak isteyenler
 GitHub'daki **Releases** sayfasından en yeni `RGB-Studio-v*.zip` dosyasını indirip aç, içindeki **Kurulum.bat**'a çift tıkla.
-Kaldırmak için `dosyalar` klasöründeki **Kaldir.bat** (ya da programda Sistem > Programı kaldır).
+Kaldırmak için Windows Ayarlar > Uygulamalar > RGB Studio (ya da programda Sistem > Programı kaldır, `dosyalar` klasöründeki **Kaldir.bat**).
 Ayrıntılar: `program/dosyalar/KURULUM REHBERİ.txt`.
 
 ## Geliştirenler

@@ -5,7 +5,8 @@ cd /d "%~dp0"
 rem Yonetici gorevi ve surucu kaldirmak icin yonetici izni gerekir
 net session >nul 2>&1
 if errorlevel 1 (
-    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    set "BAT=%~f0"
+    powershell -NoProfile -Command "Start-Process -FilePath $env:BAT -Verb RunAs"
     goto :eof
 )
 
