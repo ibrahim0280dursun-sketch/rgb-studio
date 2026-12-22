@@ -67,18 +67,18 @@ sayfalar.gorev = (() => {
     return d;
   }
 
-  function durumKarti([anahtar, ad]) {
-    const g = v.ayar[anahtar], govde = el("div"), k = kart(ad);
-    const icerik = () => {
-      govde.replaceChildren();
-      if (anahtar !== "desktop_appearance" && !g.enabled) return;
-      govde.append(form(g, yaz));
-      if (v.kuralli.includes(anahtar)) govde.append(el("div", "baslik-alt", "Programa özel kurallar"), kurallar(anahtar));
-    };
-    if (anahtar !== "desktop_appearance") k.append(onayKutusu("Bu durumda görünüm değişsin", g.enabled, a => { g.enabled = a; icerik(); yaz(); }));
-    k.append(govde);
-    icerik();
-    return k;
+  const icerik = anahtar => [form(v.ayar[anahtar], yaz),
+    ...(v.kuralli.includes(anahtar) ? [el("div", "baslik-alt", "Programa özel kurallar"), kurallar(anahtar)] : [])];
+  // Masaüstü dışındaki durumlar tek listede; işaretlenenin ayarları satırın altında açılır
+  function durumSatiri([anahtar, ad]) {
+    const g = v.ayar[anahtar], s = el("div", "satir dik gc-durum"), bas = el("label", "bas"), bilgi = el("span", "bilgi"), t = el("input"), govde = el("div");
+    const ciz = () => { bilgi.textContent = g.enabled ? "" : "Masaüstü ile aynı"; govde.replaceChildren(...(g.enabled ? icerik(anahtar) : [])); };
+    t.type = "checkbox"; t.className = "kutu-buyuk"; t.checked = g.enabled;
+    t.addEventListener("change", () => { g.enabled = t.checked; ciz(); yaz(); });
+    bas.append(el("span", "ad", ad), bilgi, t);
+    s.append(bas, govde);
+    ciz();
+    return s;
   }
 
   function yoksayilanlar() {
@@ -109,7 +109,9 @@ sayfalar.gorev = (() => {
     const parca = [bas];
     if (v.ayar) {
       const izgara = el("div", "gc-izgara");
-      izgara.append(...v.durumlar.map(durumKarti));
+      const [masaustu, ...durumlar] = v.durumlar;
+      izgara.append(kart(masaustu[1], ...icerik(masaustu[0])), kart("Duruma göre görünüm",
+        ipucu("İşaretlediğin durumda görev çubuğu başka görünür; ayarları satırın altında açılır."), ...durumlar.map(durumSatiri)));
       parca.push(izgara, kart("Yok sayılan pencereler", ipucu("Bu pencereler açıkken ya da ekranı kaplarken görev çubuğu değişmez. Her satıra bir tane yaz."), yoksayilanlar()));
     }
     const belge = el("div", "dizi gc-ust");

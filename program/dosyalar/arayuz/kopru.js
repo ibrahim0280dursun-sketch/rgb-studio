@@ -5,7 +5,20 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-const IKONLAR = { isiklar: "💡", modlar: "🎮", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", duvar: "🖼", gorev: "🪟", sistem: "⚙" };
+// Menü simgeleri: 24×24 çizgi (SVG yolu), rengi yazıdan gelir (stil.css: .ikon svg)
+const IKONLAR = {
+  isiklar: "M9 18h6M10 21h4M8.5 15c0-2-2.5-3-2.5-6.5a6 6 0 0 1 12 0c0 3.5-2.5 4.5-2.5 6.5z",
+  modlar: "M7 7h10a5 5 0 0 1 5 5.5c0 3-1 5.5-3 5.5-1.7 0-2.3-2.5-4-2.5H9C7.3 15.5 6.7 18 5 18c-2 0-3-2.5-3-5.5A5 5 0 0 1 7 7M8 9.5v4M6 11.5h4M15.5 10h.01M18 12.5h.01",
+  cihazlar: "M3 4h18v12H3zM8 20h8M12 16v4",
+  tuslar: "M2.5 6h19v12h-19zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10",
+  ses: "M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11",
+  fan: "M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M12 10.5C9.5 8 9.5 3 13 3s4 4.5-.2 7.700M13.3 12.700c3.4-.9 7.7 1.6 6 4.600s-5.9 1.2-6.6-3.800M10.7 12.700c-.9 3.4-5.2 5.9-7 2.900s2-5.7 6.8-3.8",
+  sunucu: "M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01M12 7.5h4M12 16.5h4",
+  tema: "M12 3a9 9 0 0 0 0 18c1.6 0 2-1 1.6-2.1-.5-1.4.3-2.4 1.7-2.400H17a4 4 0 0 0 4-4C21 7 17 3 12 3M7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01",
+  duvar: "M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M15.5 9h.01",
+  gorev: "M3 4h18v16H3zM3 16h18M6.5 18h.01M9.5 18h.01",
+  sistem: "M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M8 14.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5",
+};
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
@@ -182,7 +195,7 @@ function renkSec(ilk, baslik) {
   return p.bitti;
 }
 
-// Renk listesi: tik (kullanılsın mı), renk, sil, ekle; sürükleyip bırakarak sıralanır. Her değişiklikte degis(liste).
+// Renk listesi: her renk tek kutu; ✓ (kullanılsın mı), üzerine gelince ✕, ekle; sürükleyip bırakarak sıralanır. Her değişiklikte degis(liste).
 function renkListesi(renkler, degis, sec = {}) {
   const kok = el("div", "renkler");
   let suruklenen = null;
@@ -202,7 +215,7 @@ function renkListesi(renkler, degis, sec = {}) {
       });
       if (sec.tik !== false) {
         const t = el("input");
-        t.type = "checkbox"; t.checked = r.on;
+        t.type = "checkbox"; t.checked = r.on; t.className = "renk-tik"; t.title = "Bu renk kullanılsın";
         t.addEventListener("change", () => {
           r.on = t.checked;
           if (!renkler.some(x => x.on)) { renkler[0].on = true; ciz(); }      // en az bir renk açık kalır
@@ -211,7 +224,12 @@ function renkListesi(renkler, degis, sec = {}) {
         k.append(t);
       }
       k.append(renkGirisi(r.rgb, v => { r.rgb = v; degis(renkler); }));
-      if (renkler.length > 1) k.append(dugme("✕", "kucuk", () => { renkler.splice(i, 1); ciz(); degis(renkler); }));
+      if (renkler.length > 1) {
+        const sil = el("button", "renk-sil", "✕");
+        sil.title = "Rengi sil";
+        sil.addEventListener("click", () => { renkler.splice(i, 1); ciz(); degis(renkler); });
+        k.append(sil);
+      }
       kok.append(k);
     });
     kok.append(dugme(sec.ekle || "＋  Renk ekle", "kucuk", () => { renkler.push({ rgb: "#8b5cf6", on: true }); ciz(); degis(renkler); }));
@@ -282,7 +300,7 @@ function bilgi(metin, baslik) {
 async function onayla(metin, evet, tehlikeli, hayir) {
   const p = pencereAc("RGB Studio");
   p.govde.append(el("p", "metin", metin));
-  p.alt.append(dugme(hayir || "Vazgeç", "", () => p.kapat(false)), dugme(evet || "Evet", tehlikeli ? "tehlike" : "onay", () => p.kapat(true)));
+  p.alt.append(dugme(hayir || "Vazgeç", "", () => p.kapat(false)), dugme(evet || "Evet", tehlikeli ? "tehlike dolu" : "onay", () => p.kapat(true)));
   return !!(await p.bitti);
 }
 
@@ -407,9 +425,10 @@ async function sayfaAc(id) {
 // Sol menü; özellik açılıp kapanınca yeniden kurulur
 function menuKur() {
   document.getElementById("menu-liste").replaceChildren(...durumu.sayfalar.map(p => {
-    const b = el("button", "menu-oge" + (p.id === acikSayfa ? " secili" : ""));
+    const b = el("button", "menu-oge" + (p.id === acikSayfa ? " secili" : "")), ikon = el("span", "ikon");
+    ikon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IKONLAR[p.id]}"/></svg>`;
     b.title = p.ad;
-    b.append(el("span", "ikon", IKONLAR[p.id] || "•"), el("span", "ad", p.ad));
+    b.append(ikon, el("span", "ad", p.ad));
     b.dataset.id = p.id;
     b.addEventListener("click", () => sayfaAc(p.id));
     return b;

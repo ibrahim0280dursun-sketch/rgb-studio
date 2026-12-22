@@ -203,7 +203,7 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      hesapKarti(v), ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
+      ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
         sira(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
           dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),
@@ -223,7 +223,8 @@ sayfalar.sistem = (() => {
           if (hata) bilgi(hata);
         }))),
       kart("Geliştirici", ipucu("Reklam alanlarını test etmek için: açınca örnek reklam kartları görünür (kenar menüde ve sayfanın altında; gerçek reklam yok, internete bağlanmaz)."),
-        sira(dugme(v.reklam_test ? "🛠  Reklam alanlarını gizle" : "🛠  Reklam alanlarını göster", v.reklam_test ? "secili" : "", async () => { await py("reklam_test"); location.reload(); }))));
+        sira(dugme(v.reklam_test ? "🛠  Reklam alanlarını gizle" : "🛠  Reklam alanlarını göster", v.reklam_test ? "secili" : "", async () => { await py("reklam_test"); location.reload(); }))),
+      hesapKarti(v));
   }
 
   return {

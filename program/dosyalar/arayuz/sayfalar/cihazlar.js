@@ -31,7 +31,7 @@ sayfalar.cihazlar = (() => {
         ad.append(el("div", null, b.baslik), el("div", "alt-yazi", b.alt));
         bilgiler[b.id] = bl;
         s.append(t, ad, bl, dugme("Ayarla", "kucuk", () => bolgePenceresi(b.id)),
-          dugme("Gizle", "kucuk tehlike", async () => ciz(await py("cihaz_gizle", b.id, true))));
+          dugme("Gizle", "kucuk", async () => ciz(await py("cihaz_gizle", b.id, true))));
         k.append(s);
       }
       liste.append(k);

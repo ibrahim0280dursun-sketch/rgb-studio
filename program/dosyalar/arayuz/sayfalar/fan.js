@@ -79,7 +79,7 @@ sayfalar.fan = (() => {
         const yeni = await sor(`${f.ad} için yeni ad (ör. Asiahorse hub, Ön fanlar)`, f.baslik);
         if (yeni !== null) ciz(await py("fan_ad", f.ad, yeni));
       }),
-      dugme("Gizle", "kucuk tehlike", async () => ciz(await py("fan_gizle", f.ad, true))));
+      dugme("Gizle", "kucuk", async () => ciz(await py("fan_gizle", f.ad, true))));
     s.append(bas);
     if (!f.kontrol) { s.append(el("div", "aciklama", "Bu fan sadece okunabiliyor")); return s; }
     s.append(secenekler(v.modlar, f.cfg.mode, m => ayar(f.ad, { mode: m }), "kucuk"));

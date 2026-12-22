@@ -42,7 +42,7 @@ details[open] > summary { margin-bottom: 8px; }
 details > .ipucu { margin-top: 8px; }
 summary {
   display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; cursor: pointer; font-weight: 600;
-  background: var(--baslik); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); list-style: none;
+  background: color-mix(in srgb, var(--vurgu) 20%, transparent); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); list-style: none;
 }
 details details { padding-left: 12px; }      /* bölümün içindeki bölüm */
 details details > summary { background: var(--yuzey); font-weight: 400; }

@@ -5,7 +5,7 @@
 sayfalar.isiklar = (() => {
   const SEKMELER = [["mod", "Efektler"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
   let v = null;                 // py("isiklar") cevabı
-  let sekme = "mod", arac = "sec";
+  let sekme = "mod", arac = "sec", arama = "";
   let geo = null, renk = {};    // sahne ve çizim renkleri
   let onceki = null, sonraki = null, tSon = 0, aralik = 16;     // son iki kare: aradaki kareler buradan üretilir
   let surukle = null;           // {tur: "kutu" | "bant" | "merkez", ...}
@@ -54,8 +54,10 @@ sayfalar.isiklar = (() => {
       ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da alan çiz  ·  Ctrl+A: hepsi  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır")
       : "Cihazları sürükle  ·  çerçevenin sağ / alt kenarını sürükle: alanı büyüt  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
     ipucuYaz();
+    const aranirken = document.activeElement?.id === "is-ara";
     govde.replaceChildren(...{ mod: modlar, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
     govde.scrollTop = ust;
+    if (aranirken) govde.querySelector("#is-ara")?.focus();
     const yeniListe = govde.querySelector(".modlar");
     if (yeniListe) {
       if (kayma !== null) yeniListe.scrollTop = kayma;
@@ -82,6 +84,24 @@ sayfalar.isiklar = (() => {
         liste.append(d);
       }
     }
+    const ara = el("input", "mod-ara"), yok = el("div", "bolum", "Bu adda efekt yok.");
+    ara.type = "search"; ara.id = "is-ara"; ara.value = arama; ara.placeholder = "Efekt ara…";
+    ara.setAttribute("aria-label", "Efekt ara");
+    liste.append(yok);
+    const suz = () => {
+      const a = ara.value.trim().toLocaleLowerCase("tr");
+      let bolum = null;
+      arama = ara.value; yok.hidden = true;
+      for (const o of liste.children) {
+        if (o === yok) continue;
+        if (!o.matches(".mod")) { bolum = o; o.hidden = true; continue; }
+        o.hidden = !o.querySelector(".ad").textContent.toLocaleLowerCase("tr").includes(a);
+        if (!o.hidden) bolum.hidden = false;
+      }
+      yok.hidden = !!liste.querySelector(".mod:not([hidden])");
+    };
+    ara.addEventListener("input", suz);
+    suz();
     const fav = v.bolumler.some(b => b.modlar.some(m => m.k === v.hedef && m.fav));
     const araclar = el("div", "dizi iki ust-bosluk");
     araclar.append(dugme(fav ? "★  Favori" : "☆  Favori", "kucuk" + (fav ? " secili" : ""), () => uygula("mod_favori")),
@@ -103,7 +123,7 @@ sayfalar.isiklar = (() => {
     return [
       el("p", "aciklama", (n ? `${n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır.` : "Seçili cihaz yok: mod bütün cihazlara uygulanır.")
         + (v.ozel ? `  Kendi modu olan cihaz: ${v.ozel}.` : "")),
-      liste, yeni, araclar,
+      ara, liste, yeni, araclar,
       baslik("Renk paleti"),
       ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
       renkListesi(v.palet, l => py("palet", l)),

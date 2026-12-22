@@ -10,6 +10,7 @@ import re
 # ----------------------------------------------------------------------------
 # Temalar
 # ----------------------------------------------------------------------------
+# "heading" artık çizilmez ve düzenleyicide görünmez; eski sürümler onsuz temayı 13.19 öncesi sayıp bozduğu için kodda kalır
 THEME_KEYS = (("bg", "Arka plan"), ("card", "Kart"), ("surface", "Yüzey"), ("line", "Çizgi"),
               ("accent", "Vurgu"), ("accent2", "İkinci vurgu"), ("heading", "Başlık zemini"), ("text", "Yazı"),
               ("danger", "Sil / vazgeç"), ("success", "Kaydet / onay"))

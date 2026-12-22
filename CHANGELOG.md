@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 14.14
+- Ses sayfasında artık her uygulamanın sesi ayrı ayrı kısılıp açılabiliyor ya da sessize alınabiliyor (telefondaki gibi).
+- Işıklar sayfasında efekt arama kutusu var.
+- Görev çubuğu sayfası sadeleşti: Masaüstü dışındaki durumlar tek listede; işaretlediğinin ayarları satırın altında açılıyor.
+- Renk paletinde her renk tek kutu: köşesindeki ✓ rengin kullanıldığını gösterir, silme düğmesi üzerine gelince çıkar.
+- Başlıklar renkli şerit yerine sade yazı; menü simgeleri tek renk çizgi. Temadaki "Başlık zemini" rengi kalktı.
+- "Sil" düğmeleri kırmızı çerçeveli; dolu kırmızı yalnızca silme onayında. "Gizle" düğmeleri artık kırmızı değil.
+- Tema sayfasındaki sıkışık "Wallpaper Engine klasörü" bölümü düzeldi; Sistem sayfasında "Hesap ve destek" en alta indi.
+
 ## 14.13
 - Yeni logo: mavi zeminde çerçeveli beyaz pervane. Programın içinde, kısayollarda, saatin yanındaki simgede ve telefonda
 - Görev çubuğundaki pencere simgesi eski kaldıysa `dosyalar` klasöründeki Kurulum.bat'ı bir kez daha çalıştır; ayarların silinmez

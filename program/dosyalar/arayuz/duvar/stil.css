@@ -20,7 +20,7 @@ p { margin: 0; }
 .dugme:hover { filter: brightness(var(--ustune)); }
 .dugme:active { filter: brightness(var(--basinca)); }
 .dugme.ana { background: linear-gradient(135deg, var(--vurgu), color-mix(in srgb, var(--vurgu) 70%, var(--vurgu2))); border-color: transparent; }
-.dugme.tehlike { background: color-mix(in srgb, var(--tehlike) 55%, transparent); border-color: transparent; }
+.dugme.tehlike { color: color-mix(in srgb, var(--tehlike) 70%, var(--yazi)); border-color: color-mix(in srgb, var(--tehlike) 55%, transparent); }
 .dugme:disabled { opacity: .4; pointer-events: none; }
 :focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 .satir { display: flex; align-items: center; gap: 8px; min-height: 28px; }
