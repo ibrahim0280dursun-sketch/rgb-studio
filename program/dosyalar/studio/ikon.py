@@ -111,6 +111,12 @@ def load_icon_image():
         return Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGBA")
 
 
+def simgeleri_tazele():
+    """Windows simgeleri dosya yoluna göre saklar; logo değişince kısayol eski logoyla çizilmesin (SHCNE_ASSOCCHANGED)."""
+    import ctypes
+    ctypes.windll.shell32.SHChangeNotify(0x08000000, 0x1000, None, None)
+
+
 def create_shortcut():
     """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
     q = lambda p: str(p).replace("'", "''")
@@ -123,6 +129,8 @@ def create_shortcut():
           f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(ICON_ICO)}';$s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                        capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
+    if r.returncode == 0:
+        simgeleri_tazele()
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 

@@ -70,5 +70,13 @@ if sys.platform == "win32":
         assert oku("DisplayName") == k.NAME and oku("DisplayVersion") == sistem.APP_VERSION and oku("NoModify") == 1
         assert os.path.isfile(oku("UninstallString").strip('"')) and os.path.isfile(oku("DisplayIcon"))
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, A)
+# --- kısayol konunca Windows'un sakladığı eski simge de tazelenir (yoksa kısayol eski logoyla çizilir)
+from unittest import mock
+from studio import ikon
+for modul, koy in ((kurulum, lambda: kurulum.make_shortcut("x.lnk", "x.exe", "")), (ikon, lambda: ikon.create_shortcut()[0])):
+    for kod in (0, 1):
+        with mock.patch.object(modul.subprocess, "run", return_value=subprocess.CompletedProcess([], kod, "", "")), \
+             mock.patch.object(ikon, "ensure_launcher_exe", return_value="x.exe"), mock.patch.object(modul, "simgeleri_tazele") as t:
+            assert koy() is (kod == 0) and t.called is (kod == 0)
 shutil.rmtree(td, ignore_errors=True)
 print("KURULUM TESTİ OK")

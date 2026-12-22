@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.19
+- "Masaüstüne kısayol oluştur" artık eski logoyla kısayol koymuyor: Windows'un sakladığı eski simge de yenileniyor.
+
 ## 14.18
 - Pencere başlığında ve görev çubuğunda kalan eski logo düzeldi; Kurulum.bat'ı yeniden çalıştırmak gerekmez.
 - Sistem sayfasından "kendi ikonunu seçme" kalktı; program her yerde kendi logosunu kullanır. Masaüstüne kısayol düğmesi "Kısayol" panelinde.
