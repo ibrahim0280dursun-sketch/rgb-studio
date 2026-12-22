@@ -113,6 +113,14 @@ assert "hata" in k.gorev_calistir(True) and k.telefon_ac(True)["hata"] and k._te
 for ad in ("gorev", "telefon", "tuslar"): assert k.ozellik(ad, True)["uyari"] == ""
 assert cagri[3:] == ["ttb+", "kural+", "tel+"] and r.KEYS.on
 assert once == json.dumps([app.s[x] for x in ("ttb_auto", "phone_remote", "phone_tokens", "keys")])
+r.guvenlik_duvari = lambda ac: False                                            # kural geri eklenemedi: sessiz kalmaz
+k.ozellik("telefon", False); assert "duvar" in k.ozellik("telefon", True)["uyari"]
+r.guvenlik_duvari = lambda ac: True
+
+# Farenin ek düğme haritası: kapalıyken açılışta yazılmaz, açılınca yeniden yazılır
+yazilan = []; r.restore_buttons = lambda keys: yazilan.append(keys)
+k.ozellik("tuslar", False); app._restore_buttons(); time.sleep(0.1); assert yazilan == []
+k.ozellik("tuslar", True); assert bekle(app, lambda: yazilan == [app.s["keys"]])
 app.s.update(ttb_auto=False, phone_remote=False); cagri.clear()
 for ad in ("gorev", "telefon"): k.ozellik(ad, False); k.ozellik(ad, True)
 assert cagri == [], cagri                                                       # kullanılmayan özellik için iş yapılmaz

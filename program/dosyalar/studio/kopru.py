@@ -47,6 +47,7 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
+KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
@@ -115,6 +116,7 @@ class Kopru:
         KEYS.izin = acik
         KEYS.configure(self._app.s["keys"])
         self._tus_kancalari()
+        self._app._restore_buttons()
 
     def _ozellik_ses(self, acik):
         if acik:
@@ -133,9 +135,12 @@ class Kopru:
             return
         if not acik and self._telefon:
             self._telefon.durdur()
-        guvenlik_duvari(acik)
+        kural = guvenlik_duvari(acik)
         if acik:
-            return self._telefon_kur()
+            hata = self._telefon_kur()
+            if not hata and kural is False:
+                self._telefon_hata = hata = KURAL_YOK
+            return hata
 
     def _ipucu(self):
         v = self._app.s.get("ipucu")
@@ -936,7 +941,7 @@ class Kopru:
                 a.s["phone_remote"] = False
                 guvenlik_duvari(False)
             elif duvar is False:                 # sunucu açık ama telefon ağdan ulaşamayabilir
-                self._telefon_hata = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
+                self._telefon_hata = KURAL_YOK
         else:
             a.s["phone_remote"], self._telefon_hata = False, ""
             if self._telefon:

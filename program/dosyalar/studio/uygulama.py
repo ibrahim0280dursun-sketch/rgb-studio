@@ -150,6 +150,11 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._status_now = ("Bağlanıyor…", "wait")
         self._sync_palette()
 
+    def _restore_buttons(self):
+        """Farenin ek düğme haritası (dpi.py); tuş atamaları kapalıysa fareye hiç yazılmaz."""
+        if ozellikler.acik(self.s, "tuslar"):
+            threading.Thread(target=restore_buttons, args=(self.s.get("keys"),), daemon=True).start()
+
     def _start_background(self):
         """Motor, tepsi, OpenRGB bekçisi, çakışma izleyici, ses çıkışı, güncelleme denetimi."""
         threading.Thread(target=self._engine, daemon=True).start()
@@ -164,7 +169,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=guncelleme.drop_backup, daemon=True).start()   # açıldık: güncelleme yedeği gerekmez
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             threading.Thread(target=gorev_cubugu.baslat, daemon=True).start()
-        threading.Thread(target=restore_buttons, args=(self.s.get("keys"),), daemon=True).start()
+        self._restore_buttons()
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
             threading.Thread(target=self._startup_setup, daemon=True).start()
         if self.s.get("seen_version") != APP_VERSION and not guncelleme.is_dev_copy():
