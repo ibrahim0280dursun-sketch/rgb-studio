@@ -214,7 +214,7 @@ sayfalar.sistem = (() => {
       kart("Sistem simgesi menüsü", ipucu("Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):"), sira(tepsi)),
       kart("Sıfırlama", aciklama("Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline döner ve program yeniden başlar."),
         sira(dugme("⟲  Bütün ayarları sıfırla", "tehlike", async () => {
-          if (await onayla("Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden başlayacak. Bu geri alınamaz.", "Sıfırla", true)) py("sifirla");
+          if (await onayla("Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden başlayacak. Bu geri alınamaz.", "Sıfırla", true)) hataVarsa(await py("sifirla"));
         })),
         aciklama("Programı kaldır: RGB Studio kapanır ve kaldırma penceresi açılır. Kurulumun yüklediği her şey (kısayollar, Windows açılışında başlatma, RGB Studio.exe, istersen OpenRGB, PawnIO, Python paketleri ve program klasörü) kurulumun tersi sırayla kaldırılır."),
         sira(dugme("🗑  Programı kaldır", "tehlike", async () => {

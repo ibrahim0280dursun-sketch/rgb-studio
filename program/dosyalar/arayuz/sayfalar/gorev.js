@@ -104,7 +104,7 @@ sayfalar.gorev = (() => {
     const bas = kart("Windows görev çubuğu",
       ipucu("Görev çubuğunu saydam, bulanık ya da istediğin renkte yapar. RGB Studio ile birlikte açılıp kapanır; ayrıca bir şey kurman gerekmez. Değişiklikler hemen uygulanır."),
       el("p", v.acik ? "iyi" : "uyari", v.acik ? "● Açık" : "● Kapalı: ayarlar açılınca uygulanır."), ust);
-    if (v.uyum) bas.append(aciklama("Renkler şu an renk uyumundan geliyor (Tema sayfası). Burada seçtiğin renk, uyum kapanınca kullanılır; saydamlık şimdi de geçerlidir."));
+    if (v.uyum) bas.append(aciklama("Renkler şu an renk uyumundan geliyor (Tema sayfası). Burada seçtiğin renk, uyum kapanınca kullanılır. Saydamlık şimdi de geçerlidir; tam saydamsa uyum açıkken hafif renk verilir."));
     if (v.hata) bas.append(el("p", "kotu", v.hata));
     const parca = [bas];
     if (v.ayar) {

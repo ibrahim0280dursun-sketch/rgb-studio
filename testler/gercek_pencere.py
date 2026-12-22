@@ -103,7 +103,11 @@ def gez():
         assert js(V)==eski, "taslak ezildi"
         js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Vazgeç').click()")
         bekle("!sayfalar.tema.taslak()&&"+V+"!='"+eski+"'&&"+V+"!='"+kirmizi+"'", "vazgeçince uyum geri gelmedi")
-        js("py('renk_kaynak','').then(r=>{gorunumYaz(r.gorunum);return py('ozellik','renk',false)}).then(()=>sayfaAc('tema')).then(()=>0)")
+        js("sayfaAc('sistem').then(()=>0)")            # Özellikler'den kapatınca programın rengi de hemen döner
+        bekle("document.querySelector('#ozellikler [data-k=renk] input')", "renk uyumu kutucuğu yok")
+        js("document.querySelector('#ozellikler [data-k=renk] input').click()")
+        bekle(V+"=='"+eski+"'", "özellik kapanınca vurgu dönmedi")
+        js("sayfaAc('tema').then(()=>0)")
         bekle(V+"=='"+eski+"'&&document.getElementById('renk-uyumu')&&!document.querySelector('#renk-uyumu .dugme')", "kapalı özellikte kart duruyor")
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir

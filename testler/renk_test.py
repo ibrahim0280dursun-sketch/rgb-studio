@@ -121,6 +121,21 @@ v = k.renk_kaynak("tema"); gc._dosyaya = patla; assert "hata" in k.renk_kaynak("
 k.renk_kaynak("duvar"); assert k.ozellik("renk", False) == {"uyari": ""} and vurgu() == MOR and gc.oku(ttb) == ILK and s["renk_kaynak"] == "duvar" and not k.renk_uyumu()["acik"]
 k.ozellik("renk", True); assert yakin(vurgu(), 0) and renkli() != "#00000000"
 
+# özellik açılıp kapanınca ve başka bir iş duvar kağıdı değişikliğini önce görünce de sayfa yenilenir
+def olaylar_(): return [app.uiq.get() for _ in range(app.uiq.qsize())]
+for ac in (False, True): olaylar_(); k.ozellik("renk", ac); assert ("gorunum", None) in olaylar_(), ac
+duvar_sec(mavi); k.ozellik("gorev", True); assert ("gorunum", None) in olaylar_(); duvar_sec(kirmizi); k._renk_uygula()
+# boyalıyken dosyaya eklenen durumun rengi de saklanır
+ek = gc.oku(ttb); ek["start_opened_appearance"] = {"accent": "clear", "color": "#112233FF"}; sakla(ek)
+duvar_sec(mavi); k._renk_uygula(); k.renk_kaynak(""); assert gc.oku(ttb)["start_opened_appearance"]["color"] == "#112233FF" and gc.oku(ttb)["desktop_appearance"] == ILK["desktop_appearance"]
+# asıl renkler diske yazılamıyorsa (disk dolu, program kapanıyor) boyanmaz; yazılınca boyanır
+sakla(ILK); app._quitting = True; assert "hata" in k.renk_kaynak("tema") and gc.oku(ttb) == ILK and s["renk_gorev"] is None
+assert "hata" in k.renk_kaynak("tema") and gc.oku(ttb) == ILK
+os.rename(r.SETTINGS_FILE, r.SETTINGS_FILE + ".x")                              # ayar dosyası hiç yok
+assert all("hata" in k.renk_kaynak("tema") for _ in range(2)) and gc.oku(ttb) == ILK and s["renk_gorev"] is None; os.rename(r.SETTINGS_FILE + ".x", r.SETTINGS_FILE)
+app._quitting = False; assert "hata" not in k.renk_kaynak("tema") and gc.oku(ttb) != ILK
+duvar_sec(kirmizi); k.renk_kaynak("duvar")
+
 # izleme: dosya değişince sayfaya haber gider, değişmeyince iş yapılmaz
 while not app.uiq.empty(): app.uiq.get()
 k._renk_bak(); duvar_sec(mavi); os.utime(os.path.join(we, "config.json"), (1, 1)); k._renk_bak()
@@ -132,7 +147,9 @@ assert not {"renk_uyumu", "renk_kaynak"} & set(r.IZINLI)
 
 # sıfırlama: ayar (ve asıl renkler) silinmeden önce görev çubuğu geri alınır
 km.relaunch = lambda *a: None; k._cik = lambda: None
-k.sifirla(); assert gc.oku(ttb) == ILK
+basladi = []; km.relaunch = lambda *a: basladi.append(1)
+gc._dosyaya = patla; v = k.sifirla(); assert "dolu" in v["hata"] and not basladi and os.path.exists(r.SETTINGS_FILE) and s["renk_kaynak"] == "duvar"      # geri alınamadı: ayar silinmez
+gc._dosyaya = gercek; assert not k.sifirla() and basladi and gc.oku(ttb) == ILK
 app._quit(); time.sleep(0.3)
 assert not hatalar, hatalar
 print("RENK TESTİ OK")
