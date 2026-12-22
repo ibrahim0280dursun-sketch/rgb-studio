@@ -46,7 +46,7 @@ from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOIC
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
-            "accent2": "--vurgu2", "heading": "--baslik", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
+            "accent2": "--vurgu2", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
@@ -660,7 +660,7 @@ class Kopru:
         self._kaydet()
         return self.ses()
 
-    # ---- telefondaki Ses bölümü (ses_duzey.py) ----
+    # ---- ses düzeyleri: Ses sayfası ve telefondaki Ses bölümü (ses_duzey.py) ----
     def _ses_izni(self):
         if not self._acik("ses"):
             raise PermissionError(KAPALI)
@@ -1207,7 +1207,7 @@ class Kopru:
     def temalar(self):
         a = self._app
         tile = lambda n, c, mine: {"ad": n, "t": theme_full(c), "benim": mine}
-        return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS],
+        return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS if k[0] != "heading"],
                 "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
                            [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
                 "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler()}

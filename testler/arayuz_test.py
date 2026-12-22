@@ -112,7 +112,7 @@ k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
 
 # --- 4a2) Tema sayfası: kaydetme, doğrulama, eski ayarlardan geçiş, yazı tipi dosyası
 v = k.temalar(); json.dumps(v)
-assert len(v["anahtarlar"]) == 10 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
+assert len(v["anahtarlar"]) == 9 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
 assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(None, " ", _mor)
 g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})

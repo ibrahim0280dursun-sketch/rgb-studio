@@ -1,5 +1,5 @@
 """Ses düzeyleri: ana ses ve çalışan her uygulamanın sesi / sessizi (Windows'un ses karıştırıcısındaki değerler).
-Telefon sayfası kullanır (`Kopru.ses_durum` / `ses_ayar`). Uygulama exe adıyla tanınır: bir programın bütün
+Ses sayfası ve telefon kullanır (`Kopru.ses_durum` / `ses_ayar`). Uygulama exe adıyla tanınır: bir programın bütün
 süreçleri ve ses çıkışları tek satırdır, ayar hepsine yazılır.
 
 Bağlı olduğu modüller: ayarlar, ses, ses_cikis
@@ -81,7 +81,7 @@ def _oturumlar(al):
 
 
 def grupla(oturumlar):
-    """[(exe, etkin, düzey 0-1, sessiz)] -> telefon satırları. Düzey: çalan oturumunki, yoksa ilkininki."""
+    """[(exe, etkin, düzey 0-1, sessiz)] -> satırlar. Düzey: çalan oturumunki, yoksa ilkininki."""
     prog = {}
     for exe, etkin, duzey, sessiz in oturumlar:
         prog.setdefault(exe, []).append((not etkin, duzey, sessiz))

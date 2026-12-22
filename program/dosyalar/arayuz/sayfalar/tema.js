@@ -229,14 +229,14 @@ sayfalar.tema = (() => {
     const dugmeler = el("div", "tema-dugmeler");
     kaydetDugme = dugme("Kaydet", "onay", kaydet);
     vazgecDugme = dugme("Vazgeç", "tehlike", vazgec);
-    const we = el("div", "tema-dugmeler");
+    const we = el("div", "tema-dugmeler tek");
     dugmeler.append(kaydetDugme, vazgecDugme,
       dugme("＋  Yeni tema", "", async () => { if (await ayril()) yeniTema("Temam", v.temalar.find(x => x.ad === "Mor").t); }),
       dugme("✎  Kopyala", "", () => yeniTema(ad + " kopya", t)),
       dugme("⇩  İçe aktar", "", iceAktar), dugme("⇪  Dışa aktar", "", async () => { if (await ayril()) disaAktar(); }));
     if (durumu.we_tema) weYolu(we);
     uyumKutu = el("div"); uyumKutu.id = "renk-uyumu";
-    uyumNot = aciklama("Vurgu, İkinci vurgu ve Başlık zemini şu an duvar kağıdından geliyor (Renk uyumu). Burada seçtiklerin renk uyumu kapanınca görünür.");
+    uyumNot = aciklama("Vurgu ve İkinci vurgu şu an duvar kağıdından geliyor (Renk uyumu). Burada seçtiklerin renk uyumu kapanınca görünür.");
     uyumNot.hidden = true;
     py("renk_uyumu").then(u => uyumCiz(uyumKutu, u));
 
@@ -266,7 +266,7 @@ sayfalar.tema = (() => {
       el("div", "baslik-alt", "Renkler"), uyumNot, renkler(),
       el("div", "baslik-alt", "Yazı tipi"), yaziTipi(),
       el("div", "baslik-alt", "Köşeler"),
-      ayar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ayar("Kartlar ve başlıklar", "kart_kose", 0, 100, kose),
+      ayar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ayar("Kartlar", "kart_kose", 0, 100, kose),
       ayar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
       el("div", "baslik-alt", "Düğme animasyonları"),
       aciklama("Üzerine gelince", "etiket"), ustune, ayar("Parlama", "hover", 0, 100, yuzde),
