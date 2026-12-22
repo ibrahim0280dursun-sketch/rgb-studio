@@ -6,13 +6,14 @@
    kopyası; adı, açıklaması ve simgesi RGB Studio olur. Görev Yöneticisi'nde "Python" yerine
    "RGB Studio" görünür. Hazırlanamazsa program normal Python ile çalışır, hiçbir şey bozulmaz.
    (Önce 2. adım: OpenRGB yoksa winget ile kurulur; PawnIO sürücüsünü gerekirse program sorar.)
-3) Program klasörüne "RGB Studio.exe" (csc.exe ile), klasöre ve masaüstüne "RGB Studio" kısayolu koyar,
-   programı açar. Kurduklarını kurulum_kaydi.json'a yazar; Kaldir.bat (kaldirma.py) bunları ters sırayla kaldırır.
+3) Program klasörüne "RGB Studio.exe" (csc.exe ile), klasöre, Başlat menüsüne ve masaüstüne "RGB Studio" kısayolu
+   koyar, programı açar (Ayarlar > Uygulamalar kaydını program açılınca kendisi yazar: sistem.kaldirma_kaydi). Kurduklarını kurulum_kaydi.json'a yazar; Kaldir.bat (kaldirma.py) bunları ters sırayla kaldırır.
 """
 import ctypes
 import os
 import shutil
 import site
+import socket
 import struct
 import subprocess
 import sys
@@ -64,6 +65,26 @@ def record(key, value):
         data[key] = value
     with open(RECORD, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
+
+
+def programi_kapat(port=46769, sure=12.0):
+    """Açık RGB Studio'dan düzgünce kapanmasını ister (tek kopya kapısına "başka sürüm açılıyor" der): fanlar BIOS'a,
+    görev çubuğu eski hâline döner. Açık değilse ya da kapandıysa True. port: sistem.INSTANCE_PORT."""
+    son = time.time() + sure
+    while time.time() < son:
+        try:
+            c = socket.create_connection(("127.0.0.1", port), 1)
+        except OSError:
+            return True
+        with c:
+            try:
+                c.settimeout(2)
+                c.sendall(b"show:kapat")
+                c.recv(16)
+            except OSError:
+                pass
+        time.sleep(0.5)
+    return False
 
 
 def _pip_has(pkg):
@@ -408,12 +429,12 @@ def build_runtime():
 
 
 # ----------------------------------------------------------------------------- kısayollar
-def make_shortcut(lnk, target, args, desktop=False):
-    """Kısayol oluşturur. desktop=True: lnk yalnızca dosya adıdır, masaüstü klasörü PowerShell içinde bulunur
+def make_shortcut(lnk, target, args, yer=""):
+    """Kısayol oluşturur. yer "Desktop" / "Programs" (Başlat menüsü): lnk yalnızca dosya adıdır, klasör PowerShell içinde bulunur
     (eskiden yol Python'a okunup geri veriliyordu; "Masaüstü" / OneDrive gibi Türkçe karakterli yollar
     konsol kod sayfasında bozulup kısayol konamıyordu)."""
     q = lambda p: str(p).replace("'", "''")
-    where = (f"(Join-Path ([Environment]::GetFolderPath('Desktop')) '{q(lnk)}')" if desktop else f"'{q(lnk)}'")
+    where = (f"(Join-Path ([Environment]::GetFolderPath('{yer}')) '{q(lnk)}')" if yer else f"'{q(lnk)}'")
     ps = ("$ErrorActionPreference='Stop';$s=(New-Object -ComObject WScript.Shell).CreateShortcut(" + where + ");"
           f"$s.TargetPath='{q(target)}';$s.Arguments='{q(args)}';$s.WorkingDirectory='{q(APP_DIR)}';"
           f"$s.IconLocation='{q(ICON)}';$s.Description='RGB Studio';$s.Save()")
@@ -452,12 +473,14 @@ def shortcuts(exe):
         target, args = exe or os.path.join(BASE, "pythonw.exe"), f'"{SCRIPT}"'
     ok = make_shortcut(os.path.join(APP_DIR, "RGB Studio.lnk"), target, args)
     line("  Klasöre 'RGB Studio' kısayolu " + ("kondu." if ok else "KONAMADI."))
+    ok = make_shortcut("RGB Studio.lnk", target, args, yer="Programs")
+    line("  Başlat menüsüne kısayol " + ("kondu." if ok else "KONAMADI."))
     try:
         ans = input("  Masaüstüne de kısayol koyayım mı? (E/h): ").strip().lower()
     except EOFError:
         ans = "e"
     if ans in ("", "e", "evet", "y"):
-        ok = make_shortcut("RGB Studio.lnk", target, args, desktop=True)
+        ok = make_shortcut("RGB Studio.lnk", target, args, yer="Desktop")
         line("  Masaüstüne kısayol " + ("kondu." if ok else "KONAMADI."))
     return exe or os.path.join(BASE, "pythonw.exe")
 
@@ -479,6 +502,9 @@ def main():
         i = sys.argv.index("--python")
         if i + 1 < len(sys.argv):
             record("python", sys.argv[i + 1])
+    if not programi_kapat():
+        line("\n  RGB Studio açık ve kapanmadı. Saatin yanındaki simgesine sağ tıkla > Çıkış, sonra Kurulum.bat'ı tekrar çalıştır.")
+        return 1
     failed = install_packages()
     if "openrgb-python" in failed:
         line("\n  openrgb-python kurulamadı; internet bağlantısını kontrol edip Kurulum.bat'ı tekrar çalıştır.")
@@ -494,7 +520,7 @@ def main():
         line("  Elle kurman gerekenler: " + ", ".join(missing) + " (indirme sayfaları açıldı).")
         line("  Kurduktan sonra programı açman yeterli; Kurulum.bat'ı tekrar çalıştırmana gerek yok.")
     line("  Bundan sonra programı 'RGB Studio' kısayolu ile aç.")
-    line("  Kaldırmak istersen: dosyalar klasöründeki Kaldir.bat (ya da Sistem > Programı kaldır).")
+    line("  Kaldırmak istersen: Windows Ayarlar > Uygulamalar > RGB Studio (ya da programda Sistem > Programı kaldır).")
     line("  İlk açılışta Windows yönetici izni sorar: 'Evet' de (fanlar ve RAM ışıkları için gerekli).")
     try:
         input("\n  Programı şimdi açmak için Enter'a bas...")

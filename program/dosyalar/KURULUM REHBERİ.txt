@@ -31,7 +31,7 @@ Işıklara OpenRGB üzerinden ulaşır.
        - OpenRGB yoksa kurar (Windows izin sorarsa "Evet" de)
        - Klasöre "RGB Studio.exe" koyar (çift tıklayınca program açılır;
          Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
-       - İstersen masaüstüne "RGB Studio" kısayolu koyar
+       - Başlat menüsüne, istersen masaüstüne de "RGB Studio" kısayolu koyar
        - En sonunda programı açar
   4. Program ilk açılışta yönetici izni ister: "Evet" de.
      (Fan kontrolü, RAM ışıkları ve OpenRGB için gerekli.)
@@ -41,6 +41,11 @@ Işıklara OpenRGB üzerinden ulaşır.
   geri kalan her şey (ayarların, loglar, kurulum ve kaldırma) "dosyalar" içindedir.
   Windows açılınca kendiliğinden başlasın istersen:
   Sistem sayfası > "Windows açılınca otomatik başlat".
+
+  KALDIRMAK İÇİN: Windows Ayarlar > Uygulamalar > RGB Studio > Kaldır
+  (ya da programda Sistem > Programı kaldır, "dosyalar" klasöründeki Kaldir.bat).
+  Neyin silineceğini başta sorar. Klasörde sana ait başka dosyalar varsa
+  onlara dokunmaz, yalnızca programın dosyalarını siler.
 
 
 3) KURULUM.BAT ÇALIŞMAZSA: ELLE KURULUM (CMD KOMUTLARI)

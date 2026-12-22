@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.12
+- RGB Studio artık Windows Ayarlar > Uygulamalar listesinde; oradan da kaldırabilirsin. Kurulum, Başlat menüsüne de kısayol koyar
+- Kaldırırken bütün sorular başta sorulur, sonrası kendi başına biter
+- Düzeltildi: program başka dosyalarının olduğu bir klasöre (ör. İndirilenler) çıkarıldıysa kaldırma o klasörün tamamını silebiliyordu. Artık yalnızca programın dosyaları silinir
+- Düzeltildi: program açıkken kaldırınca fanlar son hızında kalabiliyordu. Artık önce düzgünce kapanır, fanlar BIOS ayarına döner
+- Düzeltildi: program açıkken Kurulum.bat yeniden çalıştırılınca kurulum yarım kalabiliyordu
+- Kurulum.bat zip'in içinden açılırsa pencere hemen kapanmak yerine önce zip'i çıkarmanı söyler
+
 ## 14.11
 - Telefonda PC sayfasında yeni bölüm: Ses. Bilgisayarda sesi olan her uygulamanın sesini ayrı ayrı kısıp açar ya da sessize alırsın; en üstte bilgisayarın ana sesi durur
 - Aynı bölümden bilgisayarın ses çıkışını seçersin (kulaklık, hoparlör, monitör). Bilgisayardaki Ses sayfasında gizlediklerin burada da çıkmaz

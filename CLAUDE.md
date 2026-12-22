@@ -44,7 +44,8 @@
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz
   `self.uiq` kuyruğu (`pencere.run` boşaltır). `self.wake` (Event) motoru hemen uyandırır.
 - Kurulum / kaldırma: `program/dosyalar/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar
-  (`record`: python, winget, packages); `program/dosyalar/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır) tersi sırayla kaldırır.
+  (`record`: python, winget, packages); `program/dosyalar/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır, Ayarlar > Uygulamalar: `sistem.kaldirma_kaydi` her açılışta yazar) tersi sırayla kaldırır.
+  `install_root` yalnızca bize ait klasörü seçer (yabancı dosya varsa yalnızca `dosyalar/`; `.git` varsa hiçbiri): depo köküne ya da ana klasöre yeni ad eklenirse `DEPO_BIZIM` / `KOK_BIZIM` güncellenir.
   `rgb_studio_exe.ico` BMP biçimli ikondur: csc.exe PNG'li `rgb_studio.ico`'yu okuyamaz (`ensure_launcher_exe`).
   Zip: `RGB Studio/dosyalar/` (= `program/dosyalar/`) + ana klasörde `Kurulum.bat` (dosyalar'dakini çağırır) ve `rgb_studio.py`
   (= `eski_duzen.py`: 13.3 öncesi kurulumun güncelleyicisi / exe'si / görevi onu açar; ayarları taşır, asıl programı açar).
