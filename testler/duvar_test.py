@@ -43,6 +43,27 @@ def lz4_tekrar(oruntu, boyut):
     return c + bytes([5 << 4]) + (oruntu * 3)[(boyut - 5) % len(oruntu):][:5]
 
 
+EDGE = next((p for p in (os.path.join(os.environ.get(k, ""), r"Microsoft\Edge\Application\msedge.exe")
+                         for k in ("ProgramFiles(x86)", "ProgramFiles")) if os.path.exists(p)), None)
+# Gökyüzü 60 (solda dağa doğru kararır), dağ 20 (arada yumuşak geçiş), bir yıldız, sağda bir ton açık gökyüzü. [önceki adım, son adım] karşılaştırılır.
+NET_DENE = r"""
+let c; try {
+  const k = document.createElement("canvas"); k.width = 240; k.height = 120; const x = k.getContext("2d"), kutu = (r, ...a) => { x.fillStyle = `rgb(${r},${r},${r})`; x.fillRect(...a); };
+  kutu(60, 0, 0, 240, 120); kutu(62, 160, 0, 80, 80); for (let i = 0; i < 8; i++) kutu(88 - i * 4, 0, 72 + i, 150, 1);
+  kutu(47, 0, 80, 240, 1); kutu(33, 0, 81, 240, 1); kutu(20, 0, 82, 240, 38); kutu(200, 50, 30, 1, 1);
+  const n = new Net(document.createElement("canvas"), () => {}), g = n.g, en = 480, boy = 240;
+  n.boyutla(en, boy); n.yukle(k); n.ciz([0, 0, 240, 120]);
+  const al = c => { g.bindFramebuffer(g.FRAMEBUFFER, c); const p = new Uint8Array(en * boy * 4); g.readPixels(0, 0, en, boy, g.RGBA, g.UNSIGNED_BYTE, p); return (x, y) => p[((boy - 1 - y) * en + x) * 4]; };
+  const iki = [al(n.aralar[1].cerceve), al(null)], son = iki[1], say = (a, b, f) => Array.from({ length: b - a }, (_, i) => f(a + i));
+  const ort = (p, a, b) => { let t = 0; for (let y = 20; y < 120; y++) for (let x = a; x < b; x++) t += p(x, y); return t / 100 / (b - a); };
+  c = JSON.stringify({ kenar: iki.map(p => Math.max(...say(150, 175, y => p(200, y - 1) - p(200, y)))), yildiz: iki.map(p => Math.max(...say(96, 107, x => Math.max(...say(56, 67, y => p(x, y)))))),
+hale: Math.max(...say(148, 159, y => Math.max(...say(180, 280, x => son(x, y) - iki[0](x, y))))), enKoyu: Math.min(...say(0, 240, y => Math.min(...say(0, 480, x => son(x, y))))),
+    basamak: iki.map(p => ort(p, 322, 328) - ort(p, 312, 318)) });
+} catch (e) { c = e.message; }
+document.body.innerHTML = "<pre>" + c + "</pre>";
+"""
+
+
 class Testler(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
@@ -191,6 +212,27 @@ class Testler(unittest.TestCase):
             with open(os.path.join(self.k, "config.json"), "w") as f:
                 f.write(yazi)
             self.assertEqual(proje.duzen(self.k), beklenen)
+
+    @unittest.skipUnless(EDGE, "Edge yok")
+    def test_netlestirme_gercek(self):
+        """Gerçek WebGL: dağ kenarı keskinleşir; yıldız silinmez, kenarda hale ve kara nokta olmaz, renk basamağı yayılır."""
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as k:
+            with open(os.path.join(TEST, "..", "program", "dosyalar", "arayuz", "duvar", "net.js"), encoding="utf-8") as f:
+                kod = f.read()
+            with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
+                f.write(f"<!doctype html><meta charset=utf-8><body><script>{kod}</script><script>{NET_DENE}</script>")
+            r = subprocess.run([EDGE, "--headless=new", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"),
+                                "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
+        m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"))
+        self.assertTrue(m, r.stderr[-500:])
+        if m[1] == "WebGL2 yok":
+            self.skipTest(m[1])
+        s = json.loads(m[1])
+        self.assertGreater(s["kenar"][1], s["kenar"][0] * 1.15, s)
+        self.assertGreaterEqual(s["yildiz"][1], s["yildiz"][0] - 3, s)
+        self.assertLessEqual(s["hale"], 3, s)
+        self.assertGreaterEqual(s["enKoyu"], 17, s)
+        self.assertLess(s["basamak"][1], s["basamak"][0] * .6, s)
 
     @unittest.skipUnless(shutil.which("node"), "Node yok")
     def test_js(self):

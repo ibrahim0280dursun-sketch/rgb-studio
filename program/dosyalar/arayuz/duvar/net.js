@@ -1,5 +1,5 @@
-// Netleştirme: ekranı örtsün diye büyütülen arka planı ekran kartında kenarları koruyarak büyütür ve keskinleştirir.
-// AMD FidelityFX FSR 1'in iki adımı (EASU + RCAS, MIT lisansı) WebGL2'ye uyarlandı. Her ekranın kendi tuvali vardır.
+// Netleştirme: ekranı örtsün diye büyütülen arka planı ekran kartında kenarları koruyarak büyütür, keskinleştirir ve lekelerini temizler.
+// AMD FidelityFX FSR 1'in iki adımı (EASU + RCAS, MIT lisansı) WebGL2'ye uyarlandı; son adım bizim. Her ekranın kendi tuvali vardır.
 /* FSR 1: Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal
 in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
@@ -52,6 +52,32 @@ void main() {
   float l = max(-.1875, min(max(q.r, max(q.g, q.b)), 0.)) * gurultu * smoothstep(.02, .1, fark);
   c = vec4((l * (b + d + h + f) + e) / (4. * l + 1.), 1);
 }`;
+// Son dokunuş. Kenar: koyu ve açık tarafı bulunur, aradaki yumuşak geçiş daraltılır; piksel kaydırılmaz (küçük yıldızlar silinmesin) ve kenarın
+// yanındaki düz alana dokunulmaz (hale olmasın). Düz alan: sıkıştırmanın bıraktığı renk basamakları yayılır, 1/255'lik sabit gren kalanını gizler.
+const NET_SON = NET_BAS + `float L(vec3 a) { return dot(a, vec3(.299, .587, .114)); }
+float R(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy); vec2 P = vec2(p); vec3 e = T(p), koyu = e, acik = e;
+  float el = L(e), az = el, cok = el, yaz = el, ycok = el;
+  for (int y = -3; y <= 3; y++) for (int x = -3; x <= 3; x++) {
+    int u = x * x + y * y; if (u > 10) continue;
+    vec3 k = T(p + ivec2(x, y)); float l = L(k);
+    if (l < az) { az = l; koyu = k; } if (l > cok) { cok = l; acik = k; } if (u < 3) { yaz = min(yaz, l); ycok = max(ycok, l); }
+  }
+  float fark = cok - az;
+  if (fark > .02) {
+    float t = clamp((el - az) / fark, 0., 1.), u = 1. - t, yeni = t < .5 ? 4. * t * t * t : 1. - 4. * u * u * u;
+    e = clamp(e + (yeni - t) * (acik - koyu) * smoothstep(.02, .06, fark) * smoothstep(.15, .45, (ycok - yaz) / fark), 0., 1.);
+  }
+  vec3 top = e; float W = 1.;
+  for (int i = 0; i < 4; i++) {
+    float a = 6.2832 * R(P + float(i) * 17. + 3.), r = 6. + 34. * R(P.yx + float(i) * 31. + 3.); ivec2 o = ivec2(vec2(cos(a), sin(a)) * r);
+    vec3 m = T(p + o), n = T(p - o), f = max(abs(m - e), abs(n - e)); float w = 1. - smoothstep(.015, .03, max(f.r, max(f.g, f.b)));
+    top += (m + n) * .5 * w; W += w;
+  }
+  if (W >= 1.5) e = top / W;
+  c = vec4(e + (R(P + 5.1) + R(P + 98.6) - 1.) / 255., 1);
+}`;
 
 // Ekranda (px x py piksel) kaynağın hangi parçası görünür. a: arka planın yeri, s: ekranın yeri (ikisi de şablon biriminde).
 function netKutu(a, s, px, py) { return [(s.x - a.x) / a.olcek, (s.y - a.y) / a.olcek, px / s.k / a.olcek, py / s.k / a.olcek]; }
@@ -75,9 +101,9 @@ class Net {
       for (const [ad, v] of [["MIN_FILTER", g.NEAREST], ["MAG_FILTER", g.NEAREST], ["WRAP_S", g.CLAMP_TO_EDGE], ["WRAP_T", g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, g["TEXTURE_" + ad], v);
       return d;
     };
-    this.buyut = program(NET_BUYUT); this.keskin = program(NET_KESKIN);
+    this.buyut = program(NET_BUYUT); this.keskin = program(NET_KESKIN); this.son = program(NET_SON);
     this.yerKutu = g.getUniformLocation(this.buyut, "kutu"); this.yerCikti = g.getUniformLocation(this.buyut, "cikti");
-    this.kaynak = doku(); this.ara = doku(); this.cerceve = g.createFramebuffer();
+    this.kaynak = doku(); this.aralar = [0, 1].map(() => ({ doku: doku(), cerceve: g.createFramebuffer() }));
     g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);      // şeffaf resim siyah zemine oturur
   }
   yukle(kaynak) {
@@ -89,15 +115,19 @@ class Net {
     const g = this.g, t = this.tuval;
     if (this.en === en && this.boy === boy) return;
     this.en = t.width = en; this.boy = t.height = boy;
-    g.bindTexture(g.TEXTURE_2D, this.ara); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, en, boy, 0, g.RGBA, g.UNSIGNED_BYTE, null);
-    g.bindFramebuffer(g.FRAMEBUFFER, this.cerceve); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, this.ara, 0);
+    for (const { doku, cerceve } of this.aralar) {
+      g.bindTexture(g.TEXTURE_2D, doku); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, en, boy, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+      g.bindFramebuffer(g.FRAMEBUFFER, cerceve); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, doku, 0);
+    }
     g.viewport(0, 0, en, boy);
   }
   ciz(kutu = this.kutu) {
     const g = this.g; this.kutu = kutu;
-    g.bindFramebuffer(g.FRAMEBUFFER, this.cerceve); g.useProgram(this.buyut); g.bindTexture(g.TEXTURE_2D, this.kaynak);
+    const [bir, iki] = this.aralar, adim = (hedef, program, doku) => { g.bindFramebuffer(g.FRAMEBUFFER, hedef); g.useProgram(program); g.bindTexture(g.TEXTURE_2D, doku); };
+    adim(bir.cerceve, this.buyut, this.kaynak);
     g.uniform4f(this.yerKutu, ...kutu); g.uniform2f(this.yerCikti, this.en, this.boy); g.drawArrays(g.TRIANGLES, 0, 3);
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.useProgram(this.keskin); g.bindTexture(g.TEXTURE_2D, this.ara); g.drawArrays(g.TRIANGLES, 0, 3);
+    adim(iki.cerceve, this.keskin, bir.doku); g.drawArrays(g.TRIANGLES, 0, 3);
+    adim(null, this.son, iki.doku); g.drawArrays(g.TRIANGLES, 0, 3);
   }
   birak() { this.g.getExtension("WEBGL_lose_context")?.loseContext(); }
 }

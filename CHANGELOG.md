@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.22
+- Duvar kağıdı: "Büyüyen görüntüyü netleştir" artık kenarları (dağ, bina, ağaç silueti) belirgin biçimde keskinleştiriyor ve sıkıştırılmış videolarda gökyüzündeki lekeleri, renk basamaklarını yok ediyor.
+- Eskiden kaydettiğin duvar kağıdında açılması için onu kütüphaneden açıp yeniden "Masaüstüne uygula"ya tıkla.
+
 ## 14.21
 - Duvar kağıdı: ekranları örtsün diye büyütülen fotoğraf ve videolar artık daha net. Kadraj değişmez; ekran kartı kenarları koruyarak büyütür (AMD FSR). Arka plan ayarlarındaki "Büyüyen görüntüyü netleştir" kutucuğuyla kapanır.
 - Eskiden kaydettiğin duvar kağıdında açılması için onu kütüphaneden açıp yeniden "Masaüstüne uygula"ya tıkla.
