@@ -8,7 +8,7 @@ RGB Studio başkasının bilgisayarında da o kişinin donanımına göre sade g
 ## Adımlar (her biri ayrı güncelleme)
 1. **Özellikler kartı, açıklamalar, Wallpaper Engine yoksa gizleme.** Planı: `../plans/2026-12-22-ozellikler-1.md`
 2. **PawnIO gerekince.** Planı: `../plans/2026-12-22-ozellikler-2.md`. RAM ışıkları kutucuğu da bu adımda gelir.
-3. **Renk uyumu.** Kutucuğu da bu adımda gelir.
+3. **Renk uyumu.** Planı: `../plans/2026-12-22-ozellikler-3.md`. Kutucuğu da bu adımda gelir.
 
 ## 1. Özellikler (Sistem sayfası)
 | Kategori | Kutucuklar |
@@ -47,7 +47,7 @@ Sonradan kurulursa bir kez sorulur. Temaların geri kalanı ve Modlar'daki ekran
 - Duvar kağıdının rengi: `project.json` > `schemecolor`, yoksa önizleme resmindeki baskın renk.
 - İki ekranda farklı duvar kağıdı varsa ana ekranınki geçerlidir.
 - Yalnızca `accent`, `accent2` ve `heading` değişir; yazı ve zemin rengine dokunulmaz, vurgu okunur parlaklığa çekilir.
-- Tema dosyasına yazılmaz, gösterilirken üstüne bindirilir. Görev çubuğunun eski renkleri saklanır, kapatınca geri yazılır; saydamlık ve tür korunur.
+- Tema dosyasına yazılmaz, gösterilirken üstüne bindirilir. Görev çubuğunun eski renkleri saklanır, kapatınca geri yazılır; saydamlık ve tür korunur (tam saydamsa uyum açıkken %25 renk verilir).
 - RGB ışıklar kapsam dışıdır.
 
 ## Yaklaşımlar
