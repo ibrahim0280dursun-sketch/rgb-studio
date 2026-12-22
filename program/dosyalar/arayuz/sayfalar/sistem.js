@@ -6,7 +6,6 @@ sayfalar.sistem = (() => {
   let guncelYazi = null, guncelMetin = "";
 
   const sira = (...d) => { const x = el("div", "dizi ust-bosluk"); x.append(...d); return x; };
-  const esit = (...d) => { const x = sira(...d); x.classList.add("esit"); x.style.setProperty("--n", d.length); return x; };
   const tazele = async () => ciz(await py("sistem"));
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
@@ -203,11 +202,14 @@ sayfalar.sistem = (() => {
     const tepsi = el("div", "dizi");
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
+    const ikonlar = esit(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
+          dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur"))));
+    ikonlar.classList.add("ust-bosluk");
+
     kok.replaceChildren(
       ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
-        esit(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
-          dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),
+        ikonlar,
         ipucu("İkon tepsi simgesinde ve kısayolda kullanılır.")),
       kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),
         secenekler(v.fpsler.map(n => ({ k: n, ad: n + " FPS" })), v.fps, async n => ciz(await py("fps", n)))),

@@ -5,7 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-// Menü simgeleri: 24×24 çizgi (SVG yolu), rengi yazıdan gelir (stil.css: .ikon svg)
+// Menü simgeleri: 24×24 çizgi (SVG yolu), rengi yazıdan gelir (ortak.css: .ikon svg)
 const IKONLAR = {
   isiklar: "M9 18h6M10 21h4M8.5 15c0-2-2.5-3-2.5-6.5a6 6 0 0 1 12 0c0 3.5-2.5 4.5-2.5 6.5z",
   modlar: "M7 7h10a5 5 0 0 1 5 5.5c0 3-1 5.5-3 5.5-1.7 0-2.3-2.5-4-2.5H9C7.3 15.5 6.7 18 5 18c-2 0-3-2.5-3-5.5A5 5 0 0 1 7 7M8 9.5v4M6 11.5h4M15.5 10h.01M18 12.5h.01",
@@ -97,7 +97,7 @@ function dugme(yazi, sinif, tikla) {
 }
 
 // Yan yana seçenek düğmeleri. liste: ["a", "b"] ya da [{k, ad}]; seçili olan vurgulu.
-// Düğmeler satırı eşit paylaşır (stil.css: .dizi.esit); 6'dan çoksa dörderli satırlara bölünür.
+// Düğmeler satırı eşit paylaşır (ortak.css: .dizi.esit); 6'dan çoksa dörderli satırlara bölünür.
 function secenekler(liste, secili, tikla, sinif) {
   const d = el("div", "dizi esit");
   d.style.setProperty("--n", liste.length <= 6 ? liste.length : 4);
@@ -130,7 +130,7 @@ function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
   return s;
 }
 
-// Kaydırıcının dolu kısmı (stil.css: --dolu)
+// Kaydırıcının dolu kısmı (ortak.css: --dolu)
 function dolu(i) {
   const oran = (i.value - i.min) / ((i.max - i.min) || 1);
   i.style.setProperty("--dolu", oran * 100 + "%"); i.style.setProperty("--oran", oran);
@@ -238,6 +238,14 @@ function renkListesi(renkler, degis, sec = {}) {
   return kok;
 }
 
+// Eylem düğmeleri satırı eşit paylaşır; 5'ten çoksa son satırda tek düğme kalmayacak sayıya bölünür.
+function esit(...dugmeler) {
+  const d = el("div", "dizi esit"), n = dugmeler.length;
+  d.style.setProperty("--n", n <= 5 ? n : [4, 3, 5].find(x => n % x !== 1) || 4);
+  d.append(...dugmeler);
+  return d;
+}
+
 // Gizlenenler paneli (Cihazlar, Ses, Fan): başlığa basınca açılır / kapanır; satırlar onay kutulu,
 // "Gizlemeyi kaldır" işaretlileri geri getirir. ogeler: [{id, ad, sag (isteğe bağlı öğe)}]; goster(idler).
 const gizliDurum = {};      // panel anahtarı -> {acik, secili: Set}
@@ -253,8 +261,7 @@ function gizliPanel(kok, anahtar, baslik, ogeler, goster, bosYazi) {
     kok.classList.toggle("acik", d.acik);
     if (!d.acik) return;
     if (!ogeler.length) { kok.append(el("div", "bos", bosYazi || "Gizlenen yok.")); return; }
-    const ust = el("div", "dizi");
-    ust.append(dugme("Tümünü seç", "kucuk", () => { idler.forEach(i => d.secili.add(i)); ciz(); }),
+    const ust = esit(dugme("Tümünü seç", "kucuk", () => { idler.forEach(i => d.secili.add(i)); ciz(); }),
       dugme("Hiçbiri", "kucuk", () => { d.secili.clear(); ciz(); }),
       dugme(`👁  Gizlemeyi kaldır (${d.secili.size})`, "kucuk onay" + (d.secili.size ? "" : " soluk"), () => {
         const l = [...d.secili];

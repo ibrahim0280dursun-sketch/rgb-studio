@@ -33,6 +33,8 @@ class Istek(SimpleHTTPRequestHandler):
             self._yaz(f.read().replace(b"</body>", KOPRU), "text/html")
 
     def do_POST(self):
+        if self.headers.get("Origin") not in (None, *(f"http://{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost"))):
+            return self.send_error(403)            # açık başka bir site Kopru'yu çağıramasın
         ad, arg = self.path.removeprefix("/api/"), json.loads(self.rfile.read(int(self.headers["Content-Length"])) or "[]")
         sonuc = None
         try:
