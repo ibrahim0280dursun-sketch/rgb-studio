@@ -217,6 +217,11 @@ assert _n[:2] == ["https://a-b.trycloudflare.com", "1700000000"] and _n[2] == _h
 assert _uz._ADRES.search("|  https://x-y-1.trycloudflare.com  |")[0] == "https://x-y-1.trycloudflare.com" and not _uz._ADRES.search("https://api.trycloudflare.com/tunnel")
 _y = _uz.yeni_not(); assert _y != _uz.yeni_not() and len(_y["konu"]) > 32 and len(_y["anahtar"]) == 64
 
+# --- kapatılan özellik (Sistem > Özellikler): nedeni telefona yazıyla döner
+def _kapali(kid): raise PermissionError("Bu özellik kapalı: Sistem > Özellikler")
+K.tel_kip_ac = lambda s, kid: _kapali(kid)
+assert ist("/api/tel_kip_ac", ["oyun"], A) == (500, {"hata": "Bu özellik kapalı: Sistem > Özellikler"})
+
 # --- unut
 t.unut("Telefon")
 assert ist("/api/durum", [], A)[0] == 401 and t.telefonlar() == []

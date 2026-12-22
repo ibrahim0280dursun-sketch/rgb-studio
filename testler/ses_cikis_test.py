@@ -32,6 +32,9 @@ o.head_on = False; o.step()
 assert calls == ["kulak", "hop"]
 s["audio_hidden"] = ["hop"]; o.step(forced=True)        # arayüzden gizlendi
 assert calls == ["kulak", "hop", "mon"]
+s["audio_hidden"] = []; s["kapali"] = ["ses"]; o.step(forced=True)      # özellik kapalı: ayar açık olsa da geçmez
+assert calls == ["kulak", "hop", "mon"] and s["audio_auto"]
+s["kapali"] = []
 s["audio_auto"] = False; o.head_on = True; o.step()
 assert calls == ["kulak", "hop", "mon"] and len(changes) >= 4
 

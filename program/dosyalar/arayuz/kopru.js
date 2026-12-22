@@ -26,6 +26,57 @@ function kart(baslik, ...icerik) {
 }
 const aciklama = (yazi, sinif) => el("p", "aciklama " + (sinif || ""), yazi);
 
+// Özelliği anlatan yazı: Sistem > Özellikler'deki seçime göre yazı, "?" ya da gizli (stil.css: body[data-ipucu]).
+// Hata, durum ve alan etiketi buraya girmez: onlar aciklama() ile yazılır ve hep görünür. HTML'de: class="aciklama not".
+const ipucu = yazi => aciklama(yazi, "not");
+
+// "?" yazının üstündeki en yakın başlığa eklenir, ayrı satır kaplamaz; aynı başlığın yazıları tek "?"de toplanır.
+const BASLIK = "h2, h3, .baslik-alt, label.onay";
+function soruBagla(yazi) {
+  yazi.dataset.bagli = "1";
+  let yer = null;
+  for (let o = yazi; o && !yer && o.id !== "sayfa"; o = o.parentElement) {
+    for (let k = o.previousElementSibling; k && !yer; k = k.previousElementSibling) if (k.matches(BASLIK)) yer = k;
+  }
+  let b = yer?.querySelector(":scope > .soru");
+  if (!b) {
+    b = el("button", "soru", "?");
+    b.type = "button"; b.yazilar = [];
+    b.addEventListener("pointerenter", () => soruAc(b));
+    b.addEventListener("focus", () => { if (b.matches(":focus-visible")) soruAc(b); });      // yalnızca klavyeyle: pencereye dönünce kendiliğinden açılmasın
+    b.addEventListener("pointerleave", soruKapat);
+    b.addEventListener("blur", soruKapat);
+    b.addEventListener("click", e => { e.preventDefault(); soruAc(b); });      // kutucuğun içindeyse onu değiştirmesin
+    b.addEventListener("keydown", e => { if (e.key === "Escape" && soruAcik) { e.preventDefault(); e.stopPropagation(); soruKapat(); } });
+    if (!yer) yazi.before(b);
+    else if (yer.querySelector(":scope > .sag")) yer.querySelector(":scope > .sag").before(b);
+    else yer.append(b);
+  }
+  b.yazilar.push(yazi);
+  b.setAttribute("aria-label", "Açıklama: " + soruMetni(b));
+}
+const soruMetni = b => b.yazilar.filter(y => y.isConnected).map(y => y.dataset.soru || y.textContent).join("\n\n");
+let soruAcik = null;
+function soruAc(b) {
+  const k = document.getElementById("soru-kutu");
+  soruKapat();
+  k.textContent = soruMetni(b);
+  k.showPopover();
+  soruAcik = b;
+  const r = b.getBoundingClientRect(), alt = r.bottom + 6;
+  k.style.left = Math.max(8, Math.min(r.left, innerWidth - k.offsetWidth - 8)) + "px";
+  k.style.top = Math.max(8, alt + k.offsetHeight > innerHeight - 8 ? r.top - k.offsetHeight - 6 : alt) + "px";
+}
+function soruKapat() {
+  if (soruAcik) document.getElementById("soru-kutu").hidePopover();
+  soruAcik = null;
+}
+addEventListener("scroll", soruKapat, true);
+new MutationObserver(() => {
+  if (soruAcik && !soruAcik.isConnected) soruKapat();
+  document.querySelectorAll(".not:not([data-bagli])").forEach(soruBagla);
+}).observe(document.body, { childList: true, subtree: true });
+
 function dugme(yazi, sinif, tikla) {
   const b = el("button", "dugme " + (sinif || ""), yazi);
   b.addEventListener("click", tikla);
@@ -228,10 +279,10 @@ function bilgi(metin, baslik) {
   return p.bitti;
 }
 
-async function onayla(metin, evet, tehlikeli) {
+async function onayla(metin, evet, tehlikeli, hayir) {
   const p = pencereAc("RGB Studio");
   p.govde.append(el("p", "metin", metin));
-  p.alt.append(dugme("Vazgeç", "", () => p.kapat(false)), dugme(evet || "Evet", tehlikeli ? "tehlike" : "onay", () => p.kapat(true)));
+  p.alt.append(dugme(hayir || "Vazgeç", "", () => p.kapat(false)), dugme(evet || "Evet", tehlikeli ? "tehlike" : "onay", () => p.kapat(true)));
   return !!(await p.bitti);
 }
 
@@ -352,6 +403,24 @@ async function sayfaAc(id) {
   if (acikSayfa === id) sayfalar[id].ac(kok);
 }
 
+// Sol menü; özellik açılıp kapanınca yeniden kurulur
+function menuKur() {
+  document.getElementById("menu-liste").replaceChildren(...durumu.sayfalar.map(p => {
+    const b = el("button", "menu-oge" + (p.id === acikSayfa ? " secili" : ""));
+    b.title = p.ad;
+    b.append(el("span", "ikon", IKONLAR[p.id] || "•"), el("span", "ad", p.ad));
+    b.dataset.id = p.id;
+    b.addEventListener("click", () => sayfaAc(p.id));
+    return b;
+  }));
+}
+// Kapatılan özellikler, menü ve Wallpaper Engine bilgisi Python'dan yeniden okunur
+async function ozellikYenile() {
+  const { sayfalar: s, kapali, we, we_tema } = await py("durum");
+  Object.assign(durumu, { sayfalar: s, kapali, we, we_tema });
+  menuKur();
+}
+
 window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
   gorunumYaz(durumu);
@@ -359,18 +428,15 @@ window.addEventListener("pywebviewready", async () => {
   document.body.classList.toggle("dar", durumu.menu_dar);
   document.getElementById("menu-dar").addEventListener("click", () => py("ayar", "menu_dar", document.body.classList.toggle("dar")));
   document.getElementById("surum").textContent = "Sürüm " + durumu.surum;
-  const liste = document.getElementById("menu-liste");
-  for (const p of durumu.sayfalar) {
-    const b = el("button", "menu-oge");
-    b.title = p.ad;
-    b.append(el("span", "ikon", IKONLAR[p.id] || "•"), el("span", "ad", p.ad));
-    b.dataset.id = p.id;
-    b.addEventListener("click", () => sayfaAc(p.id));
-    liste.append(b);
-  }
+  document.body.dataset.ipucu = durumu.ipucu;
+  menuKur();
   if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
   if (!document.getElementById("durum").textContent) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
-  sayfaAc(durumu.sayfa);
+  await sayfaAc(durumu.sayfa);
+  if (durumu.we_sor) {                              // Wallpaper Engine sonradan kuruldu
+    await py("we_yanit", await onayla("Wallpaper Engine bulundu. Duvar kağıdı sayfası menüde görünsün mü?\n\nSonradan Sistem > Özellikler'den değiştirebilirsin.", "Görünsün", false, "Görünmesin"));
+    ozellikYenile();
+  }
 });

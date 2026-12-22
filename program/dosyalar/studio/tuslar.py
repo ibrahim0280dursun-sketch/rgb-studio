@@ -297,6 +297,7 @@ class KeyMap:
         self.playing = {}            # çalışan makro -> durdurma işareti
         self.q = queue.Queue()
         self.send = send_key             # testler değiştirir
+        self.izin = True                 # özellik kapatıldıysa False (ozellikler.py): atamalar durur, ayar değişmez
         self.app = foreground_exe
         self.launch = getattr(os, "startfile", None)
         self.dpi = None                  # "DPI değiştir" eylemi (uygulama bağlar: dpi.next_level)
@@ -306,7 +307,7 @@ class KeyMap:
         cfg = clean_keys(cfg)
         self.profiles, self.macros = cfg["profiles"], {m["name"]: m for m in cfg["macros"]}
         self.hid_keys = frozenset(x["k"] for x in cfg["extra"] if x["k"].startswith("hid:"))
-        self.on = cfg["on"]
+        self.on = cfg["on"] and self.izin
         for stop in list(self.playing.values()):          # ayar değişti: çalışan makrolar durur
             stop.set()
         self.pick_profile()

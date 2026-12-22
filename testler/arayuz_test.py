@@ -4,6 +4,8 @@ _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
+from studio.duvar_studio import kutuphane
+kutuphane.we_klasoru = lambda: "C:\\we"      # menü bilgisayarda Wallpaper Engine olup olmamasına bağlı kalmasın
 r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")      # hiçbir log gerçek klasöre yazılmasın
 
 # --- 1) paket ve dağıtım

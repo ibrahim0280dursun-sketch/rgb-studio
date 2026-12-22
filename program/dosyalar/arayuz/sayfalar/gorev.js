@@ -102,18 +102,18 @@ sayfalar.gorev = (() => {
     if (v.ayar) ust.append(dugme("⟲  İlk hâline dön", "", async () => { v.ayar = structuredClone(ilk); await yaz(); ciz(); }));
     else ust.append(dugme("⟳  Yenile", "", tazele));
     const bas = kart("Windows görev çubuğu",
-      aciklama("Görev çubuğunu saydam, bulanık ya da istediğin renkte yapar. RGB Studio ile birlikte açılıp kapanır; ayrıca bir şey kurman gerekmez. Değişiklikler hemen uygulanır."),
+      ipucu("Görev çubuğunu saydam, bulanık ya da istediğin renkte yapar. RGB Studio ile birlikte açılıp kapanır; ayrıca bir şey kurman gerekmez. Değişiklikler hemen uygulanır."),
       el("p", v.acik ? "iyi" : "uyari", v.acik ? "● Açık" : "● Kapalı: ayarlar açılınca uygulanır."), ust);
     if (v.hata) bas.append(el("p", "kotu", v.hata));
     const parca = [bas];
     if (v.ayar) {
       const izgara = el("div", "gc-izgara");
       izgara.append(...v.durumlar.map(durumKarti));
-      parca.push(izgara, kart("Yok sayılan pencereler", aciklama("Bu pencereler açıkken ya da ekranı kaplarken görev çubuğu değişmez. Her satıra bir tane yaz."), yoksayilanlar()));
+      parca.push(izgara, kart("Yok sayılan pencereler", ipucu("Bu pencereler açıkken ya da ekranı kaplarken görev çubuğu değişmez. Her satıra bir tane yaz."), yoksayilanlar()));
     }
     const belge = el("div", "dizi gc-ust");
     belge.append(dugme("Lisans metni", "", () => py("gorev_belge", "lisans")), dugme("Kaynak kodu", "", () => py("gorev_belge", "kaynak")));
-    parca.push(kart("Lisans", aciklama(`Görev çubuğunu TranslucentTB ${v.surum} değiştirir: ayrı, açık kaynaklı bir programdır, RGB Studio ile değiştirilmeden dağıtılır (GNU GPL v3).`), belge));
+    parca.push(kart("Lisans", ipucu(`Görev çubuğunu TranslucentTB ${v.surum} değiştirir: ayrı, açık kaynaklı bir programdır, RGB Studio ile değiştirilmeden dağıtılır (GNU GPL v3).`), belge));
     kok.replaceChildren(...parca);
   }
 

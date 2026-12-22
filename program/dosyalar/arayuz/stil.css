@@ -105,6 +105,26 @@ body:has(> #duvar-cerceve.acik) > #sayfa { visibility: hidden; }
 }
 .aciklama { opacity: .65; margin: 8px 0 0; max-width: 90ch; }
 .bos { opacity: .6; }
+/* Açıklamalar (kopru.js ipucu; Sistem > Özellikler): body[data-ipucu] = yazi | soru | gizli */
+body:not([data-ipucu=yazi]) .not, body:not([data-ipucu=soru]) .soru { display: none; }
+body[data-ipucu=gizli] .kart:not(:has(> :not(h2, .not))) { display: none; }      /* yalnızca açıklamadan oluşan kart */
+.soru {
+  all: unset; box-sizing: border-box; flex: none; cursor: help; width: 20px; height: 20px; border-radius: 50%; margin: -2px 0 -2px 8px;
+  display: inline-grid; place-items: center; font-size: 12px; font-weight: 700; letter-spacing: 0; background: var(--cam); border: 1px solid var(--cam-cizgi);
+}
+.soru:hover, .soru:focus-visible { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 35%, transparent); }
+.soru:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+#soru-kutu {
+  position: fixed; inset: auto; margin: 0; width: max-content; max-width: min(460px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden;
+  padding: 10px 13px; white-space: pre-line; pointer-events: none; color: var(--yazi); background: var(--kart-dolu);
+  border: 1px solid var(--vurgu); border-radius: var(--kose-kucuk); box-shadow: 0 8px 26px rgba(0, 0, 0, .45);
+}
+.ozellik-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 var(--bosluk); }
+#ozellikler .not + div { margin-top: 10px; }
+.ozellik-izgara .baslik-alt { margin-top: 0; }
+.ozellik-izgara .onay { margin-bottom: 8px; }
+.ozellik-izgara .onay:has(input:disabled) { opacity: .6; cursor: default; }
+#ozellikler .ozellik-izgara .dugme { margin-bottom: 8px; }
 
 /* ---- Düğmeler ---- */
 .dugme {

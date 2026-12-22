@@ -1,0 +1,135 @@
+"""Özellikler (ozellikler.py): liste, kapatınca gerçekten durma, ayarların korunması, Wallpaper Engine yokken gizleme."""
+import json, os, sys, time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sahte import bekle, hatalar, kur
+r, app, srv = kur("ozellik")
+from studio import ozellikler as o
+from studio.duvar_studio import kutuphane
+kutuphane.we_klasoru = lambda: "C:\\we"
+
+# --- liste
+D = r.DEFAULTS
+assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
+s = {"kapali": []}
+assert all(o.acik(s, k) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 9
+o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
+assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
+o.ayarla(s, "fan", True); assert s["kapali"] == []
+ortak = dict(D); o.ayarla(ortak, "fan", False); assert D["kapali"] == []       # ortak varsayılan liste değişmedi
+for bozuk in ({}, {"kapali": None}, {"kapali": "fan"}, {"kapali": ["eski", 3, ["fan"]]}):
+    assert o.acik(bozuk, "fan"), bozuk
+try:
+    o.ayarla(s, "yok", False); assert False
+except KeyError:
+    pass
+
+# --- tuş tepkileri: yalnızca motorun kopyası değişir, kilit tuşları kalır
+app.react_kb = r.KB_KEY; app.lock_keys = {"caps": True}
+assert app._frame_settings(None).react_kb == r.KB_KEY
+o.ayarla(app.s, "tepki", False); c = app._frame_settings(None)
+assert c.react_kb == c.react_ms == "Kapalı" and c.lock_cfg["caps"] and app.react_kb == r.KB_KEY
+o.ayarla(app.s, "tepki", True)
+
+# --- şarkı modları: seçili mod silinmez, ışık Gökkuşağı dalgasına geçer
+ses = lambda k: getattr(app._mode_cls(k), "needs_audio", False)
+sarki = "b:" + r.MUSIC_EFFECTS[0].name; zid = app.zone_info[0]["zid"]
+app._apply_mode(sarki); app.zone_modes[zid] = sarki; app._sync_zone_ov(); app.favorites = [sarki]
+assert app._frame_settings(None).cls is r.MUSIC_EFFECTS[0]
+o.ayarla(app.s, "sarki", False); c = app._frame_settings(None)
+assert c.cls is r.RainbowWave and zid not in c.zone_ov and zid in app.zone_ov and app.mode_key == sarki
+assert not any(ses(k) for _, l in app._mode_sections() for k in l)
+app._next_mode(); assert app.mode_key != sarki and not ses(app.mode_key)          # tek favori şarkı moduyken de sıra bulunur
+o.ayarla(app.s, "sarki", True); assert any(ses(k) for _, l in app._mode_sections() for k in l)
+app.favorites = []; app.zone_modes.clear(); app._sync_zone_ov()
+
+# --- sayfalar
+assert app.sayfalar() == list(r.PAGES); app.s["we_var"] = None; r.Kopru(app).durum()
+o.ayarla(app.s, "fan", False); assert "fan" not in dict(app.sayfalar()) and "sistem" in dict(app.sayfalar())
+o.ayarla(app.s, "fan", True)
+
+# --- köprü: aç / kapat. Gerçek görev çubuğu, güvenlik duvarı ve masaüstü kullanılmaz
+import studio.kopru as km
+cagri = []
+km.gorev_cubugu.baslat = lambda: cagri.append("ttb+")
+km.gorev_cubugu.kapat = lambda: cagri.append("ttb-")
+r.guvenlik_duvari = lambda ac: cagri.append("kural+" if ac else "kural-") or True
+class SahteTelefon:
+    acik = False; port = 1; tunel = None
+    def __init__(self, *a, **k): pass
+    def baslat(self): self.acik = True; cagri.append("tel+")
+    def durdur(self): self.acik = False; cagri.append("tel-")
+r.Telefon = SahteTelefon
+r.ekranlar = lambda: [(0, 0, 1920, 1080)]
+class SahteZemin:
+    renkler = []
+    def goster(self, renkler): self.renkler = list(renkler)
+k = r.Kopru(app); k._kipler._zemin = z = SahteZemin(); k._ekranda.ac = lambda *a: True
+json.dumps(k.ozellikler()); json.dumps(k.durum())
+assert [x["k"] for g in k.ozellikler()["gruplar"] for x in g["ogeler"] if x["acik"]] == [x for _, l in o.OZELLIKLER for x, _ in l]
+
+# Wallpaper Engine: ilk açılışta varsa soru yok; yokken gizli; sonradan kurulunca cevap verilene kadar sorulur
+menu = lambda d: [p["id"] for p in d["sayfalar"]]
+assert app.s["we_var"] is True and not k.durum()["we_sor"]
+kutuphane.we_klasoru = lambda: ""
+d = k.durum(); assert "duvar" not in menu(d) and not d["we"] and not d["we_sor"] and app.s["we_var"] is False
+kutuphane.we_klasoru = lambda: "C:\\we"
+d = k.durum(True); assert not d["we_sor"] and app.s["we_var"] is False       # telefon sormaz, bilgiyi harcamaz
+d = k.durum(); assert d["we"] and d["we_sor"] and k.durum()["we_sor"] and "duvar" in menu(d)
+k.we_yanit(False); d = k.durum(); assert not d["we_sor"] and "duvar" in d["kapali"] and "duvar" not in menu(d)
+k.ozellik("duvar", True); assert "duvar" in menu(k.durum())
+
+k.ipucu("gizli"); k.ipucu("bozuk"); assert k.durum()["ipucu"] == "gizli"
+
+# Modlar: açık mod geri alınır, sonra bilgisayardan da telefondan da açılamaz
+k.kip_ac("oyun"); assert not app.power and z.renkler
+assert "kipler" in k.durum(True)
+k.ozellik("modlar", False)
+assert k.kipler()["acik"] is None and app.power and z.renkler == [] and "kipler" not in k.durum(True)
+assert "hata" in k.kip_ac("oyun") and app.power
+for is_ in (lambda: k.tel_kip_ac("oyun"), lambda: k.tel_kip_kaydet({"ad": "x"})):
+    try:
+        is_(); assert False
+    except PermissionError:
+        pass
+k.ozellik("modlar", True); assert "hata" not in k.kip_ac("oyun") and k.kip_ac("oyun")["acik"] is None
+
+# Fan: süreç durur; cevap vermediyse uyarılır; kapalıyken telefon da yeniden açamaz
+basla = []; r.FAN.start = lambda: basla.append(1); r.FAN.stop = lambda wait=3.0: False
+assert "BIOS" in k.ozellik("fan", False)["uyari"] and not r.FAN.izin
+assert "hata" in k.fan() and "hata" in k.fan_ayar("CPU Fan", {"mode": "Sabit"}) and not basla and "CPU Fan" not in app.s["fan_cfg"]
+r.FAN.stop = lambda wait=3.0: True
+app.s["fan_cfg"]["CPU Fan"] = {"mode": "Sabit", "pct": 50}
+assert k.ozellik("fan", True)["uyari"] == "" and r.FAN.izin and basla           # ayarlı fan hemen sürer
+assert k.ozellik("fan", False)["uyari"] == "" and app.s["fan_cfg"]["CPU Fan"]["pct"] == 50; k.ozellik("fan", True)
+
+# Görev çubuğu, telefon, tuşlar: durur, açılınca kaldığı yerden sürer; ayarları aynı kalır
+app.s.update(ttb_auto=True, phone_remote=True, phone_tokens=[{"ad": "T", "ozet": "x"}])
+app.s["keys"] = r.KEYS.configure({"on": True, "profiles": [{"name": "V", "apps": [], "map": {"sc:1E": {"t": "key", "k": "sc:30"}}}]})
+once = json.dumps([app.s[x] for x in ("ttb_auto", "phone_remote", "phone_tokens", "keys")])
+k._telefon_kur(); cagri.clear()
+for ad in ("gorev", "telefon", "tuslar"): assert k.ozellik(ad, False)["uyari"] == ""
+assert cagri == ["ttb-", "tel-", "kural-"] and not r.KEYS.on
+assert "hata" in k.gorev_calistir(True) and k.telefon_ac(True)["hata"] and k._telefon_kur() is None and len(cagri) == 3
+for ad in ("gorev", "telefon", "tuslar"): assert k.ozellik(ad, True)["uyari"] == ""
+assert cagri[3:] == ["ttb+", "kural+", "tel+"] and r.KEYS.on
+assert once == json.dumps([app.s[x] for x in ("ttb_auto", "phone_remote", "phone_tokens", "keys")])
+r.guvenlik_duvari = lambda ac: False                                            # kural geri eklenemedi: sessiz kalmaz
+k.ozellik("telefon", False); assert "duvar" in k.ozellik("telefon", True)["uyari"]
+r.guvenlik_duvari = lambda ac: True
+
+# Farenin ek düğme haritası: kapalıyken açılışta yazılmaz, açılınca yeniden yazılır
+yazilan = []; r.restore_buttons = lambda keys: yazilan.append(keys)
+k.ozellik("tuslar", False); app._restore_buttons(); time.sleep(0.1); assert yazilan == []
+k.ozellik("tuslar", True); assert bekle(app, lambda: yazilan == [app.s["keys"]])
+app.s.update(ttb_auto=False, phone_remote=False); cagri.clear()
+for ad in ("gorev", "telefon"): k.ozellik(ad, False); k.ozellik(ad, True)
+assert cagri == [], cagri                                                       # kullanılmayan özellik için iş yapılmaz
+def patla(): raise OSError("dolu")
+km.gorev_cubugu.kapat = patla; app.s["ttb_auto"] = True
+assert "dolu" in k.ozellik("gorev", False)["uyari"] and "gorev" in app.s["kapali"]
+app.s["ttb_auto"] = False
+
+app._quit(); time.sleep(0.3)
+assert not hatalar, hatalar
+print("ÖZELLİK TESTİ OK"); sys.stdout.flush()
+os._exit(0)

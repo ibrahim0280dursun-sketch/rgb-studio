@@ -2,7 +2,7 @@
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
 USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Tekil nesne: OUTPUTS.
 
-Bağlı olduğu modüller: dpi, ses, kayit
+Bağlı olduğu modüller: dpi, kayit, ozellikler, ses
 """
 
 import ctypes
@@ -10,6 +10,7 @@ import sys
 import threading
 import time
 
+from . import ozellikler
 from .dpi import hid_path
 from .ses import AUDIO, com_init
 from .kayit import write_log
@@ -22,6 +23,10 @@ HEADSET_ON, HEADSET_OFF = b"\xb9\x03", b"\xb9\x02"   # rapor[1:3]: kulaklık ba�
 HEADSET_REPORT = 65
 HEADSET_ASK_HID = "vid_1038&pid_12f2&mi_03"        # durum sorgusu kanalı
 HEADSET_ASK = b"\x00\xb0"                          # cevap rapor[1:3]: b0 03 açık / b0 02 kapalı (denenerek bulundu)
+
+
+def otomatik(s):
+    return bool(s.get("audio_auto")) and ozellikler.acik(s, "ses")
 
 
 def pick_speaker(order, hidden, active, head=None, head_on=True):
@@ -138,7 +143,7 @@ class OutputSwitch:
         head_on = self.head_on if self.head_on is not None else cur == head
         avail = (tuple(sorted(active)), self.head_on)
         # yalnızca kullanılabilir cihazlar değişince geç: kullanıcının Windows'tan elle seçtiği cihaza dokunma
-        if (forced or avail != self.avail) and s.get("audio_auto"):
+        if (forced or avail != self.avail) and otomatik(s):
             order = list(s.get("audio_order") or [])
             order += [i for i in active if i not in order]
             target = pick_speaker(order, s.get("audio_hidden") or [], active, head, head_on)
@@ -195,7 +200,7 @@ class OutputSwitch:
         k32.CloseHandle.argtypes = [ctypes.c_void_p]
         buf, got = ctypes.create_string_buffer(HEADSET_REPORT), ctypes.c_uint()
         while True:
-            if not self.get_s().get("audio_auto"):     # ayar kapalıyken alıcıya hiç dokunma
+            if not otomatik(self.get_s()):     # ayar kapalıyken alıcıya hiç dokunma
                 time.sleep(2)
                 continue
             path = headset_path()

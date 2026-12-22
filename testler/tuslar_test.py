@@ -214,6 +214,10 @@ def sutunlar():                                # ABD matrisi + matriste olmayan 
 assert sutunlar() == [0, 2, 4, 0, 2, 3, 1]     # ISO: # Enter'ın yerinde, Enter bir sağda
 assert k.klavye_duzeni("us")["iso"] is False and key_candidates(None, 0x2B)[0] == "\\ (ansi)" and sutunlar()[2] == 3
 assert k.klavye_duzeni("uydurma")["duzen"] == "" and app.s["kb_layout"] == ""
+# özellik kapalı (ozellikler.py): atamalar çalışmaz, kullanıcının ayarı "açık" kalır
+_a = {"on": True, "profiles": [{"name": "V", "apps": [], "map": {A: {"t": "key", "k": B}}}]}
+r.KEYS.izin = False; _c = r.KEYS.configure(_a); assert _c["on"] and not r.KEYS.on and not r.KEYS.needed() and not r.KEYS.need_raw()
+r.KEYS.izin = True; r.KEYS.configure(_c); assert r.KEYS.on and r.KEYS.needed()
 r.KEYS.configure(None)
 app._quit() if hasattr(app, "_quit") else None
 print("TUŞLAR TESTİ OK", flush=True)

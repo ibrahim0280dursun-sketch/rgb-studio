@@ -8,12 +8,60 @@ sayfalar.sistem = (() => {
   const sira = (...d) => { const x = el("div", "dizi ust-bosluk"); x.append(...d); return x; };
   const tazele = async () => ciz(await py("sistem"));
 
+  // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
+  function ozellikKarti(tumu) {
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer."));
+    const govde = el("div");
+    k.id = "ozellikler";
+    k.append(govde);
+    async function ciz() {
+      const v = await py("ozellikler"), izgara = el("div", "ozellik-izgara");
+      for (const g of v.gruplar) {
+        const d = el("div");
+        d.append(el("div", "baslik-alt", g.ad));
+        for (const o of g.ogeler) {
+          const weYok = o.k === "duvar" && !v.we;
+          const kutu = onayKutusu(o.ad + (weYok ? " (Wallpaper Engine bulunamadı)" : ""), o.acik && !weYok, async a => {
+            izgara.querySelectorAll("input").forEach(i => { i.disabled = true; });
+            const r = await py("ozellik", o.k, a);
+            await ozellikYenile();
+            tumu();                                   // Telefondan kontrol kartı da değişebilir
+            if (r.uyari) bilgi(r.uyari);
+          });
+          kutu.dataset.k = o.k;
+          kutu.querySelector("input").disabled = weYok;
+          d.append(kutu);
+          if (weYok) d.append(dugme("📁  Klasörü seç…", "kucuk", async () => {
+            const r = await py("duvar_yolu_sec", false);
+            if (!r || hataVarsa(r)) return;
+            gorunumYaz(r.gorunum);
+            await ozellikYenile();
+            tumu();
+            if (!durumu.we) bilgi("Duvar kağıtların bulundu, Tema sayfasında kullanabilirsin. Duvar kağıdı sayfası için Wallpaper Engine'in kendisi de kurulu olmalı.");
+          }));
+        }
+        izgara.append(d);
+      }
+      const bicim = b => { document.body.dataset.ipucu = b; py("ipucu", b); secimCiz(); }, secim = el("div");
+      const secimCiz = () => {
+        const s = secenekler([{ k: "yazi", ad: "Yazı" }, { k: "soru", ad: "Soru işareti" }, { k: "gizli", ad: "Gizli" }], document.body.dataset.ipucu, bicim);
+        [...s.children].forEach((b, i) => { b.dataset.ipucu = ["yazi", "soru", "gizli"][i]; });
+        secim.replaceChildren(s);
+      };
+      secimCiz();
+      govde.replaceChildren(izgara, el("div", "baslik-alt", "Görünüm: açıklamalar"),
+        ipucu("Ayarları anlatan yazılar nasıl görünsün? Soru işareti: fareyle üzerine gelince açılır. Hata ve uyarılar her zaman görünür."), secim);
+    }
+    ciz();
+    return k;
+  }
+
   // ---- Project Ads taslağı: hesap / destek ekranı (henüz çalışmıyor, yalnızca görünüm) ----
   function hesapKarti(v) {
     const k = kart("Hesap ve destek"), h = k.querySelector("h2"), r = el("span", "rozet sag", "PROJECT ADS TASLAĞI · YAKINDA");
     h.append(r);
     const ust = el("div", "hesap"), yazi = el("div");
-    yazi.append(el("div", "buyuk", "Misafir"), aciklama("Giriş yapınca ayarların, modların ve temaların bütün bilgisayarlarında aynı olur. Destekçiler reklam görmez."));
+    yazi.append(el("div", "buyuk", "Misafir"), ipucu("Giriş yapınca ayarların, modların ve temaların bütün bilgisayarlarında aynı olur. Destekçiler reklam görmez."));
     ust.append(el("div", "avatar", "M"), yazi);
     const sayilar = el("div", "sayilar");
     for (const [buyuk, kucuk] of [[v.hesap.modlar, "kendi modun"], [v.hesap.temalar, "kendi teman"], ["Ücretsiz", "sürüm"]]) {
@@ -41,7 +89,7 @@ sayfalar.sistem = (() => {
 
   // ---- Telefondan kontrol: aç / kapat, eşleşme kodu, eşleşmiş telefonlar (Python: telefon, telefon_ac / _kod / _unut) ----
   function telefonKarti() {
-    const k = kart("Telefondan kontrol", aciklama("Telefondan ışıkları ve fanları yönet: evde aynı Wi-Fi'dan, istersen ev dışından da. Kapalıyken program ağa açılmaz."));
+    const k = kart("Telefondan kontrol", ipucu("Telefondan ışıkları ve fanları yönet: evde aynı Wi-Fi'dan, istersen ev dışından da. Kapalıyken program ağa açılmaz."));
     const govde = el("div", "telefon-kart");
     k.append(govde);
     let kod = null, kodQr = null, bitis = 0, yoklama = null, uzakBekle = null;
@@ -74,14 +122,15 @@ sayfalar.sistem = (() => {
         secim.addEventListener("change", async () => { kod = null; ciz(await py("telefon_adres", secim.value)); });
         parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres),
           el("div", "baslik-alt", "Bağlantı adresi"), secim,
-          aciklama("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."),
+          ipucu("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."),
           el("div", "baslik-alt", "Ev dışından bağlantı"),
           onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
           ...(v.uzak ? [el("p", "metin", "Durum: " + v.uzak_durum)] : []),
-          aciklama("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
+          aciklama("Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir."),
+          ipucu("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
           el("div", "baslik-alt", "Açma ve kapatma"),
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
-          aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
+          ipucu("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
           el("div", "baslik-alt", "Fare ve klavye"),
           onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
           aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
@@ -152,15 +201,15 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      hesapKarti(v), baslangic, telefonKarti(),
+      hesapKarti(v), ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
         sira(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
           dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),
-        aciklama("İkon tepsi simgesinde ve kısayolda kullanılır.")),
-      kart("Kare hızı", aciklama("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),
+        ipucu("İkon tepsi simgesinde ve kısayolda kullanılır.")),
+      kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),
         sira(secenekler(v.fpsler.map(n => ({ k: n, ad: n + " FPS" })), v.fps, async n => ciz(await py("fps", n))))),
       paket,
-      kart("Sistem simgesi menüsü", aciklama("Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):"), sira(tepsi)),
+      kart("Sistem simgesi menüsü", ipucu("Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):"), sira(tepsi)),
       kart("Sıfırlama", aciklama("Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline döner ve program yeniden başlar."),
         sira(dugme("⟲  Bütün ayarları sıfırla", "tehlike", async () => {
           if (await onayla("Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden başlayacak. Bu geri alınamaz.", "Sıfırla", true)) py("sifirla");
@@ -171,7 +220,7 @@ sayfalar.sistem = (() => {
           const hata = await py("kaldir");
           if (hata) bilgi(hata);
         }))),
-      kart("Geliştirici", aciklama("Reklam alanlarını test etmek için: açınca örnek reklam kartları görünür (kenar menüde ve sayfanın altında; gerçek reklam yok, internete bağlanmaz)."),
+      kart("Geliştirici", ipucu("Reklam alanlarını test etmek için: açınca örnek reklam kartları görünür (kenar menüde ve sayfanın altında; gerçek reklam yok, internete bağlanmaz)."),
         sira(dugme(v.reklam_test ? "🛠  Reklam alanlarını gizle" : "🛠  Reklam alanlarını göster", v.reklam_test ? "secili" : "", async () => { await py("reklam_test"); location.reload(); }))));
   }
 

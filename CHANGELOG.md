@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.7
+- Sistem sayfasında yeni kart: Özellikler. Kullanmadığın özelliği kapat: tuş tepkileri, şarkı modları, fan kontrolü, ses çıkışı, tuş atamaları, duvar kağıdı, görev çubuğu, modlar, telefondan kontrol. Kapanan özellik gerçekten durur ve menüden kalkar; ayarların silinmez, açınca kaldığı yerden sürer
+- Ayarları anlatan yazılar artık başlıktaki soru işaretinin üzerine gelince açılıyor. İstersen eskisi gibi yazı olarak göster ya da tümden gizle (Sistem > Özellikler). Hata ve uyarılar her zaman görünür
+- Wallpaper Engine kurulu değilse Duvar kağıdı sayfası ve Tema'daki Wallpaper Engine seçeneği görünmez. Sonradan kurarsan sayfa isteyip istemediğin bir kez sorulur
+
 ## 14.5
 - Yeni sayfa: Modlar, hem bilgisayarda hem telefonda, aynı listeyle. Bir mod tek dokunuşla ışıkları (kapalı ya da bir şema), her ekranın duvar kağıdını (siyah ya da seçtiğin renk) ve açılacak uygulamaları / siteleri ayarlar. Açık moda yeniden dokununca önceki ışıklar ve duvar kağıdı döner
 - Oyun modu hazır gelir: ışıklar kapanır, ekranlar siyah olur. Duvar kağıdı ayarın değişmez, Wallpaper Engine açıkken de çalışır
