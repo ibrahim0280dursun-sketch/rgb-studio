@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.24
+- Telefondaki farede imleç artık sıçramadan kayıyor: her hareket bilgisayarda küçük adımlara yayılıyor. İmleç yavaş gelirse telefondaki "İmleç hızı"nı artır.
+
 ## 14.23
 - Telefondaki fare artık akıcı: hareketler her seferinde yeni bağlantı açıp yanıt beklemek yerine açık kalan tek bağlantıdan akıyor.
 

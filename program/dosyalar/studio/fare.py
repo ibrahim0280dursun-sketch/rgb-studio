@@ -9,6 +9,7 @@ Bağlı olduğu modüller: tuslar (send_key, girdi_turleri)
 import ctypes
 import sys
 import threading
+import time
 
 from .tuslar import girdi_turleri, send_key
 
@@ -16,6 +17,7 @@ TUSLAR = {"esc": "sc:01", "sil": "sc:0E", "tab": "sc:0F", "enter": "sc:1C", "win
           "yukari": "sc:E048", "asagi": "sc:E050", "sol": "sc:E04B", "sag": "sc:E04D"}
 DUGMELER = ("mouse:left", "mouse:right")
 BIRAK_SN = 3                  # basılı düğme varken telefon bu kadar susarsa (bağlantı koptu) düğme bırakılır
+ADIM_SN, ADIMLAR = .004, 8     # telefondan ~16 ms'de bir, düzensiz gelen hareket bu kadar küçük adıma yayılır (yoksa imleç sıçrar)
 KATMAN = 0x80 | 0x20 | 0x08000000       # araç penceresi, tıklamayı geçiren, öne gelmeyen: üst üste binen katmanlar oyun değildir
 
 
@@ -123,14 +125,21 @@ class Fare:
     def __init__(self):
         self._basili, self._sayac, self._oyun = set(), None, None
         self._kilit = threading.Lock()
+        self._yol = []                         # imlecin gidecek yolu: [dx, dy, kalan adım]
+        self._geziyor = False                  # _gezdir iş parçacığı çalışıyor mu
 
     def isle(self, olaylar):
         sinir = lambda v, n: max(-n, min(n, int(v)))
         with self._kilit:
             for tur, *d in olaylar[:200]:
                 if tur == "g":
-                    fare_yolla(sinir(d[0], 5000), sinir(d[1], 5000))
-                elif tur == "t":
+                    self._yol.append([sinir(d[0], 5000), sinir(d[1], 5000), ADIMLAR])
+                    if not self._geziyor:
+                        self._geziyor = True
+                        threading.Thread(target=self._gezdir, daemon=True).start()
+                    continue
+                self._ilerle(hepsi=True)       # tıklama imlecin varacağı yere düşsün
+                if tur == "t":
                     fare_yolla(0, 0, sinir(d[0], 5000))
                 elif tur == "b" and d[0] in DUGMELER:
                     if d[1]:
@@ -150,6 +159,27 @@ class Fare:
                 self._sayac = threading.Timer(BIRAK_SN, self.birak)
                 self._sayac.daemon = True
                 self._sayac.start()
+
+    def _ilerle(self, hepsi=False):
+        """Yolun sıradaki adımını (ya da kalanın hepsini) atar; kilit altında çağrılır."""
+        x = y = 0
+        for p in self._yol:
+            n = 1 if hepsi else p[2]
+            dx, dy = int(p[0] / n), int(p[1] / n)
+            p[:] = p[0] - dx, p[1] - dy, n - 1
+            x, y = x + dx, y + dy
+        self._yol = [p for p in self._yol if p[2]]
+        if x or y:
+            fare_yolla(x, y)
+
+    def _gezdir(self):
+        while True:
+            with self._kilit:
+                self._ilerle()
+                if not self._yol:
+                    self._geziyor = False
+                    return
+            time.sleep(ADIM_SN)
 
     def oyunu_hatirla(self):
         """Tıklama ya da açılan pencere oyunu küçültebilir: "Oyuna dön" için önceden çağrılır."""
