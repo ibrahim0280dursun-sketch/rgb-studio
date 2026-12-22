@@ -7,6 +7,7 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -39,7 +40,7 @@ import org.json.JSONObject;
  * yapamadığını yapar: bilgisayarı ağda (UDP) ya da ev dışındayken tünel adresinden bulur, kapalıyken uyandırır (Wake on LAN). Açılış ekranı: assets/index.html.
  */
 public class MainActivity extends Activity {
-    private static final int PORT = 46771;                 // studio/telefon.py PORT
+    static final int PORT = 46771;                 // studio/telefon.py PORT
     private static final String BAS = "file:///android_asset/index.html";
     private WebView web;
     private SharedPreferences kayit;
@@ -110,6 +111,18 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    /** İstenirse (PC > Ses) ses tuşları bilgisayarın sesini değiştirir: yalnızca kumanda açıkken ve ev ağında. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        String adres = web.getUrl();
+        if ((k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) || !"1".equals(kayit.getString("ses_tusu", ""))
+            || adres == null || !adres.startsWith("http://")) return super.dispatchKeyEvent(e);
+        if (e.getAction() == KeyEvent.ACTION_DOWN)
+            web.evaluateJavascript("window.sesTusu&&sesTusu(" + (k == KeyEvent.KEYCODE_VOLUME_UP) + ")", null);
+        return true;
+    }
+
     private void tarayicidaAc(Uri u) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
@@ -118,7 +131,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static boolean ozelIp(String ip) {
+    static boolean ozelIp(String ip) {
         return ip != null && ip.matches("(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}");
     }
 
@@ -176,18 +189,24 @@ public class MainActivity extends Activity {
         c.setReadTimeout(okuMs);
         c.setInstanceFollowRedirects(false);               // anahtar başka adrese taşınmasın
         if (!anahtar.isEmpty()) c.setRequestProperty("X-Anahtar", anahtar);
-        try (InputStream i = c.getInputStream()) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] t = new byte[1024];
-            for (int n; (n = i.read(t)) > 0 && o.size() < sinir; ) o.write(t, 0, n);
-            return o.toString("UTF-8");
+        try {
+            return metin(c.getInputStream(), sinir);
         } finally {
             c.disconnect();
         }
     }
 
+    static String metin(InputStream giris, int sinir) throws Exception {
+        try (InputStream i = giris) {
+            ByteArrayOutputStream o = new ByteArrayOutputStream();
+            byte[] t = new byte[1024];
+            for (int n; (n = i.read(t)) > 0 && o.size() < sinir; ) o.write(t, 0, n);
+            return o.toString("UTF-8");
+        }
+    }
+
     /** RGB Studio'nun GET /adres yanıtı: {"ad", "mac", "ip"}; yanıt yoksa null. */
-    private static JSONObject sor(String ip) {
+    static JSONObject sor(String ip) {
         try {
             return new JSONObject(oku("http://" + ip + ":" + PORT + "/adres", "", 800, 2000, 4096)).put("ip", ip);
         } catch (Exception e) {
@@ -239,7 +258,7 @@ public class MainActivity extends Activity {
         return uzakIs;
     }
 
-    private static Set<String> ara() {
+    static Set<String> ara() {
         Set<String> ipler = new LinkedHashSet<>();
         try (DatagramSocket s = new DatagramSocket()) {
             s.setBroadcast(true);

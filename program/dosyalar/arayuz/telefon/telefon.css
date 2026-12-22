@@ -40,6 +40,8 @@ input:not([type=range]):not([type=color]) {
 #tek-fanlar { margin-top: 10px; }
 details[open] > summary { margin-bottom: 8px; }
 details > .ipucu { margin-top: 8px; }
+.satir + details { margin-top: 8px; }
+.ipucu + .satir { margin-top: 8px; }
 summary {
   display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; cursor: pointer; font-weight: 600;
   background: color-mix(in srgb, var(--vurgu) 20%, transparent); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); list-style: none;
@@ -96,7 +98,9 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #yt, #ekleme { display: flex; flex-direction: column; gap: 10px; }
 #yt-yazi, #ekle-yazi { width: 100%; text-align: left; }
 #kisayollar:empty, #adaylar:empty, #ekle-ipucu:empty { display: none; }
+#isi.sicak { color: var(--tehlike); opacity: 1; font-weight: 700; }
 /* ---- ses ---- */
+#ses-tusu { width: 100%; margin-top: 12px; }
 #sesler { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .ses-satir { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: center; }
 .ses-satir label { padding: 0; }
@@ -109,9 +113,9 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #kipler, .kip-bolum { display: flex; flex-direction: column; gap: 8px; }
 #kip-form { display: flex; flex-direction: column; gap: var(--bosluk); }
 #kip-form input[type=text] { width: 100%; text-align: left; }
-#kip-form .satir.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-#kip-form .satir.uc > :last-child:nth-child(odd) { grid-column: auto; }
-#kip-form .satir.uc > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+.satir.uc { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.satir.uc > :last-child:nth-child(odd) { grid-column: auto; }
+.satir.uc > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 #kip-form :empty:not(input):not(i) { display: none; }
 #kip-form .tus { flex-direction: row; gap: 6px; }
 .kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cizgi); }

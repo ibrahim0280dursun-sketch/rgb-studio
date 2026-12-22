@@ -208,7 +208,23 @@ _kp.subprocess.run = lambda c, **a: _km.append(c) or _kp.subprocess.CompletedPro
 try: k.bilgisayar("kapat"); assert False
 except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
 k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
-k.ayar("phone_power", False); _kp.subprocess.run = _r
+# uyku zamanlayıcısı (14.26): süresi dolunca kapatır, iptal edilince / izin kalkınca / bilgisayar uykudan geç uyanınca bir şey yapmaz
+_km.clear()
+assert k.zamanla("kapat", 30) == {"is": "kapat", "dk": 30} == k.durum(True)["zaman"] and "zaman" not in k.durum() and "ikon" not in k.durum(True)
+_ilk = k._zamanli[2]; assert k.zamanla("uyut", 15)["is"] == "uyut" and _ilk.finished.is_set() and k.zamanla("") is None and k.durum(True)["zaman"] is None
+for _z in (("format", 5), ("kapat", 0), ("kapat", 9999)):
+    try: k.zamanla(*_z); assert False
+    except ValueError: pass
+def _dol(kayma=0):
+    k.zamanla("kapat", 30); e, an, t_ = k._zamanli; t_.cancel(); k._zamanli = (e, _t.time() - kayma, t_); k._zaman_doldu()
+_dol(); assert _km == [["shutdown", "/s", "/t", "30"]] and k._zamanli is None
+_dol(600); assert len(_km) == 1
+k.zamanla("kapat", 30); _zt = k._zamanli[2]; k.ayar("phone_power", False); k._zaman_doldu(); _zt.cancel(); assert len(_km) == 1
+try: k.zamanla("uyut", 15); assert False
+except PermissionError: pass
+_mt, _sk = [], _kp.send_key; _kp.send_key = lambda *a: _mt.append(a)
+assert k.medya("oynat") and k.medya("sonraki") and k.medya("ses_kis") and _mt == [("vk:B3", True), ("vk:B0", True), ("vk:AE", True)]; _kp.send_key = _sk
+_kp.subprocess.run = _r
 # telefondan fare ve klavye (14.2): izin yoksa hiçbir şey gitmez; basılı düğme telefon susunca bırakılır
 from studio import fare as _fr
 _gy, _es = [], (_fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN)

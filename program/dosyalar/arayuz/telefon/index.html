@@ -100,15 +100,28 @@
   <details class="kart" data-ad="Şemalar"><summary>Şemalar</summary><div id="semalar" class="satir"></div></details>
  </div>
  <div class="sayfa" data-sayfa="pc" hidden>
-  <details class="kart" id="pc-bolum" data-ad="Bilgisayar" hidden><summary>Bilgisayar</summary>
+  <section class="kart" id="medya" hidden>
+    <h2>Medya</h2>
+    <div class="satir uc"><button class="dugme tus" data-medya="onceki">Önceki</button><button class="dugme tus" data-medya="oynat">Oynat / Duraklat</button>
+      <button class="dugme tus" data-medya="sonraki">Sonraki</button></div>
+  </section>
+  <details class="kart" id="pc-bolum" data-ad="Bilgisayar" hidden><summary>Bilgisayar<small id="pc-zaman"></small></summary>
     <div class="satir"><button class="dugme tus" data-pc="uyut">Uyut</button><button class="dugme tus" data-pc="yeniden">Yeniden başlat</button>
-      <button class="dugme tus" data-pc="kapat">Kapat</button></div></details>
+      <button class="dugme tus" data-pc="kapat">Kapat</button></div>
+    <details data-ad="Zamanlayıcı"><summary>Zamanlayıcı</summary>
+      <div class="satir"><button class="dugme tus secili" data-zaman-is="uyut" aria-pressed="true">Uyut</button><button class="dugme tus" data-zaman-is="kapat" aria-pressed="false">Kapat</button></div>
+      <p class="ipucu">Ne kadar sonra?</p>
+      <div class="satir"><button class="dugme tus" data-dk="15">15 dakika</button><button class="dugme tus" data-dk="30">30 dakika</button>
+        <button class="dugme tus" data-dk="60">1 saat</button><button class="dugme tus" data-dk="120">2 saat</button>
+        <button id="zaman-iptal" class="dugme tus" hidden>Zamanlayıcıyı iptal et<small id="zaman-yazi"></small></button></div></details></details>
   <p id="pc-izin" class="ipucu" hidden>Bilgisayarı buradan uyutmak ve kapatmak için bilgisayarda izin ver: Sistem &gt; Telefondan kontrol.</p>
   <details class="kart" id="ses-bolum" data-ad="Ses" hidden><summary>Ses</summary>
     <details data-ad="Ses çıkışı"><summary>Ses çıkışı<small id="cikis-adi"></small></summary><div id="cikislar" class="satir"></div></details>
-    <div id="sesler"></div></details>
-  <details class="kart" id="fan-bolum" data-ad="Fanlar" hidden><summary>Fanlar</summary>
-    <details data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div><div id="fan-sabit"></div></details>
+    <div id="sesler"></div>
+    <button id="ses-tusu" class="dugme tus" hidden>Yan tuşlar bilgisayarın sesini değiştirsin<small id="ses-tusu-durum"></small></button></details>
+  <details class="kart" id="fan-bolum" data-ad="Fanlar" hidden><summary>Fanlar<small id="isi"></small></summary>
+    <p id="fan-yok" class="ipucu" hidden>Bu bilgisayarda ayarlanabilen fan bulunamadı.</p>
+    <details id="fan-on" data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div><div id="fan-sabit"></div></details>
     <div id="tek-fanlar"></div></details>
   <details class="kart" id="uygulama" data-ad="Uygulama" hidden><summary>Uygulama</summary>
     <a id="apk" class="dugme tus secili" href="/rgb-studio.apk" download>Uygulamayı indir</a>

@@ -7,8 +7,8 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
   return e;
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
-const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 6;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
+const KABUK_SURUM = 7;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -38,13 +38,14 @@ function basaDon() {
 }
 $("bilgisayari-ac").onclick = basaDon;
 
+const sonYanit = {};                 // yoklama -> [imza, yanıt metni]: değişmediyse bilgisayar boş yanıt (204) yollar
 const ULASILMIYOR = "Bilgisayara ulaşılamıyor";
 async function py(ad, ...args) {
   let yanit;
   try {
     // yoklama kısa sürer: kapanan bilgisayar hiç yanıt vermez, uzun beklemek kapandığını geç gösteriyordu
     const sure = !["durum", "isiklar", "girdi"].includes(ad) || UZAK ? 8000 : kapanis ? 1500 : 3000;
-    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(sure) });
+    yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "", ...(sonYanit[ad] && { "X-Imza": sonYanit[ad][0] }) }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(sure) });
     if (yanit.status >= 502) throw new Error();          // tünel ayakta, bilgisayar değil
   } catch (e) {
     serit(kapanis && Date.now() > kapanis.an - 1000 ? PC[kapanis.is][3] : ULASILMIYOR, true);
@@ -55,6 +56,12 @@ async function py(ad, ...args) {
     anahtarYaz(null);
     kodEkrani();
     throw new Error("Eşleşme geçersiz");
+  }
+  if (yanit.status === 204) return JSON.parse(sonYanit[ad][1]);      // her seferinde taze nesne: sayfa eldekini değiştirebiliyor
+  if (yanit.ok && ["durum", "isiklar", "fan", "ses_durum"].includes(ad)) {
+    const metin = await yanit.text(), veri = JSON.parse(metin);
+    sonYanit[ad] = [yanit.headers.get("X-Imza"), metin];
+    return veri;
   }
   const veri = await yanit.json().catch(() => ({}));
   if (!yanit.ok) throw new Error(veri.hata || "İşlem başarısız");
@@ -222,7 +229,11 @@ function ciz() {
 function fanCiz() {
   const kontrol = fan && !fan.hata ? (fan.fanlar || []).filter((f) => f.kontrol) : [];
   fanGorunur = kontrol.length > 0 && (fan.hazirlar || []).length > 0;
-  $("fan-bolum").hidden = !fanGorunur;
+  const isi = fan && !fan.hata ? (fan.kaynaklar || []).filter((k) => ["CPU", "Ekran kartı"].includes(k.ad) && k.derece != null) : [];
+  $("isi").textContent = isi.map((k) => `${k.ad === "CPU" ? "İşlemci" : k.ad} ${Math.round(k.derece)}°`).join(" · ");
+  $("isi").classList.toggle("sicak", !!fan?.sicak);
+  $("fan-bolum").hidden = !fanGorunur && !isi.length;
+  $("fan-on").hidden = !fanGorunur; $("fan-yok").hidden = fanGorunur;
   if (!fanGorunur) return;
   degistiyse("fan", [kontrol.map((f) => [f.ad, f.baslik, f.cfg]), fan.hazirlar], () => {
     const hepsiSabit = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_SABIT);
@@ -304,6 +315,41 @@ for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => 
   if (!(await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1]))) return;
   if (await eylem("bilgisayar", is)) { kapanis = { is, an: Date.now() + (is === "uyut" ? 0 : SURE * 1000) }; kapanisCiz(); }
 };
+
+// ---- uyku zamanlayıcısı (kopru.zamanla) ----
+let zamanIs = "uyut";
+function zamanCiz(z) {
+  const yazi = z ? `${z.dk} dk sonra ${z.is === "uyut" ? "uyuyacak" : "kapanacak"}` : "";
+  $("pc-zaman").textContent = yazi;
+  $("zaman-iptal").hidden = !z;
+  $("zaman-yazi").textContent = yazi;
+}
+for (const b of document.querySelectorAll("[data-zaman-is]")) b.onclick = () => {
+  zamanIs = b.dataset.zamanIs;
+  for (const x of document.querySelectorAll("[data-zaman-is]")) { x.classList.toggle("secili", x === b); x.setAttribute("aria-pressed", x === b); }
+};
+for (const b of document.querySelectorAll("[data-dk]")) b.onclick = async () => { const z = await eylem("zamanla", zamanIs, +b.dataset.dk); if (z) zamanCiz(z); };
+$("zaman-iptal").onclick = async () => { await eylem("zamanla", ""); yokla(); };
+
+for (const b of document.querySelectorAll("[data-medya]")) b.onclick = () => eylem("medya", b.dataset.medya);
+
+// yan (ses) tuşları: isteğe bağlı, kapalı gelir; tuşu Android uygulaması yakalar (2.4)
+const sesTuslu = KABUK && !KABUK.ios && KABUK.surum() >= 7;
+let sesTusuGidiyor = false;
+window.sesTusu = async (ac) => {
+  if (sesTusuGidiyor) return;          // basılı tutulunca istekler birikmesin
+  sesTusuGidiyor = true;
+  await eylem("medya", ac ? "ses_ac" : "ses_kis");
+  sesTusuGidiyor = false;
+  sesYokla();
+};
+function sesTusuCiz() {
+  const acik = KABUK.oku("ses_tusu") === "1";
+  $("ses-tusu").classList.toggle("secili", acik); $("ses-tusu").setAttribute("aria-pressed", acik);
+  $("ses-tusu-durum").textContent = acik ? "Açık" : "Kapalı";
+}
+$("ses-tusu").hidden = !sesTuslu;
+if (sesTuslu) { sesTusuCiz(); $("ses-tusu").onclick = () => { KABUK.yaz("ses_tusu", KABUK.oku("ses_tusu") === "1" ? "" : "1"); sesTusuCiz(); }; }
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
@@ -578,7 +624,9 @@ function kipCiz() {
     const b = tus((kipDuzen ? "✎  " : "") + k.ad, acik && !kipDuzen, async () => {
       if (kipDuzen) return kipFormu(k);
       b.disabled = true;
-      kipYaz(await eylem("tel_kip_ac", k.id)); ciz();
+      const d = await eylem("tel_kip_ac", k.id);
+      if (d && KABUK) KABUK.yaz("son_kip", JSON.stringify({ id: k.id, ad: k.ad }));      // bildirim panelindeki "Mod" düğmesi (Karo.java)
+      kipYaz(d); ciz();
       b.disabled = false;
     }, kipOzeti(k, kipler.ekranlar));
     b.setAttribute("aria-pressed", acik);
@@ -665,7 +713,8 @@ async function yokla() {
     if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
     $("pc-izin").hidden = !!d.kapatma;
-    $("ses-bolum").hidden = !d.ses || UZAK;             // evde; bilgisayarda Sistem > Özellikler'den kapatılabilir
+    zamanCiz(d.zaman);
+    $("medya").hidden = $("ses-bolum").hidden = !d.ses || UZAK;             // evde; bilgisayarda Sistem > Özellikler'den kapatılabilir
     fareIzni(!!d.fare);
     gucAcik = d.guc;
     kipYaz(d.kipler);
@@ -698,13 +747,13 @@ setInterval(() => {
   if (!anahtar) return;
   yokla();
   sesYokla();
-  if (++tur % 10 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+  if (++tur % ($("fan-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden ? 3 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); } });
 
 // ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yenisi varsa her sayfanın üstünde düğme ----
 const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-$("yeni-surum").hidden = !(KABUK && KABUK.surum() < KABUK_SURUM);
+$("yeni-surum").hidden = !(KABUK && !KABUK.ios && KABUK.surum() < KABUK_SURUM);
 $("uygulama").hidden = !(!KABUK && (android || (iphone && !navigator.standalone)));
 $("apk").hidden = iphone;
 $("uygulama-yazi").textContent = iphone

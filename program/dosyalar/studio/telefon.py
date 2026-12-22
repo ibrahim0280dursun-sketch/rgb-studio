@@ -11,6 +11,7 @@ Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_
 """
 
 import base64
+import gzip
 import hashlib
 import hmac
 import ipaddress
@@ -36,9 +37,9 @@ PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz"})
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "zamanla"})
 EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
+                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
 OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120
 KOD_DENEME = 5
@@ -176,17 +177,29 @@ def _ozet(anahtar):
     return hashlib.sha256(anahtar.encode()).hexdigest()
 
 
+def _imza(ham):
+    return hashlib.sha256(ham).hexdigest()[:16]
+
+
 class _Istek(DosyaIstegi):
     timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
 
-    def _yanit(self, kod, veri=None, ham=None, tur="application/json; charset=utf-8"):
+    def _yanit(self, kod, veri=None, ham=None, tur="application/json; charset=utf-8", etag="", imza=""):
         if ham is None:
             ham = json.dumps(veri, ensure_ascii=False).encode("utf-8")
         self.send_response(kod)
         self.send_header("Content-Type", tur)
+        if len(ham) > 1024 and "charset" in tur and "gzip" in self.headers.get("Accept-Encoding", ""):      # yalnızca yazı: APK ve resim zaten sıkışık
+            ham = gzip.compress(ham, 6)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(ham)))
-        if self.server.uzak:
-            self.send_header("Cache-Control", "no-store")      # Cloudflare sayfayı saklamasın
+        if imza:
+            self.send_header("X-Imza", imza)
+        if etag:
+            self.send_header("ETag", f'"{etag}"')
+            self.send_header("Cache-Control", "private, no-cache")      # telefon saklar ama her açılışta sorar; Cloudflare saklamaz
+        elif self.server.uzak:
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(ham)
 
@@ -230,7 +243,9 @@ class _Istek(DosyaIstegi):
         if ad == "index.html":                       # tema sayfanın içinde gider: ilk karede, eşleşmeden önce de PC teması
             g = {k: v for k, v in self.server.telefon.kopru._gorunum(telefondan=True).items() if k != "duvar"}
             ham = ham.replace(b"/*GORUNUM*/null", json.dumps(g).replace("<", "\\u003c").encode())
-        self._yanit(200, ham=ham, tur=tur)
+        etag = _imza(ham)
+        ayni = etag in self.headers.get("If-None-Match", "")      # içerir: Cloudflare başına W/ ekleyebilir
+        self._yanit(304 if ayni else 200, ham=b"" if ayni else ham, tur=tur, etag=etag)
 
     def _ileti(self):
         """WebSocket'ten sıradaki metin iletisi; kapanış, kopma ya da beklenmeyen çerçevede None."""
@@ -322,7 +337,11 @@ class _Istek(DosyaIstegi):
             if not isinstance(e, PermissionError) or e.errno:      # "izin verilmedi" yanıtı hata değil: her parmak hareketinde yazılmasın
                 write_log(f"Telefon /api/{ad}: {e!r}")
             return self._yanit(500, {"hata": str(e)})
-        self._yanit(200, ham=ham)
+        imza = _imza(ham)                              # telefon elindeki yanıtın imzasını yollar: aynıysa gövde gitmez
+        if self.headers.get("X-Imza") == imza:
+            self._yanit(204, ham=b"")
+        else:
+            self._yanit(200, ham=ham, imza=imza)
         if ad not in OKUMA:
             tel.degisti()
 
