@@ -29,6 +29,7 @@ class K:
     durum = lambda s, tel=False: {"guc": True}
     mod_uygula = lambda s, k: 1 / 0
     sistem = lambda s: "gizli"
+    girdi = lambda s, o: o
     _cik = lambda s: "gizli"
     _gorunum = lambda s, telefondan=False: {"tema": {"--zemin": "#123456"}, "font": "</script>", "duvar": {"dosya": "/duvar/gizli"}}
 
@@ -148,6 +149,9 @@ assert ist("/api/guc", {"a": 1}, A)[0] == 400
 assert ist("/api/guc", b"x" * 70000, A)[0] == 413
 assert ist("/api/guc", [1, 2, 3], A)[0] == 500
 
+_n = olaylar["degisti"]; assert ist("/api/girdi", [[["g", 1, 2]]], A) == (200, [["g", 1, 2]]) and olaylar["degisti"] == _n     # fare: PC sayfası yenilenmez
+assert ist("/api/girdi", [[]])[0] == 401
+
 # --- bozuk istekler: yanıt gelir, sunucu ayakta kalır
 import socket
 def ham_ist(yol, baslik, govde=b"", anahtar=None):
@@ -204,6 +208,7 @@ assert _tun.port != t.port and _tun.notu["konu"] == "k"
 assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem="GET")[1]["ad"] == _tm.socket.gethostname()
 _kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
 assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
+assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
 # telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı

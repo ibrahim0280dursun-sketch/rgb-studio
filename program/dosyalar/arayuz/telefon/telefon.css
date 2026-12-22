@@ -56,3 +56,33 @@ details[open] > summary::after { content: "▾"; }
 .ipucu { opacity: .7; color: var(--yazi); text-align: center; font-size: .9em; }
 #serit { position: sticky; top: 0; z-index: 9; margin: 0 calc(var(--bosluk) * -1); padding: 10px; text-align: center; background: var(--tehlike); color: #fff; }
 #serit .tus { display: flex; width: 100%; height: 48px; margin-top: 8px; }
+/* ---- alt menü ve sayfalar ---- */
+body { --menu-boy: 60px; padding-bottom: calc(var(--menu-boy) + 24px + env(safe-area-inset-bottom)); }
+.sayfa { display: flex; flex-direction: column; gap: var(--bosluk); }
+#alt-menu {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  padding-bottom: env(safe-area-inset-bottom); background: var(--kart-dolu); border-top: 1px solid var(--cizgi);
+}
+#alt-menu button { height: var(--menu-boy); padding: 0; font: inherit; color: var(--yazi); background: none; border: 0; border-top: 3px solid transparent; opacity: .7; cursor: pointer; }
+#alt-menu button[aria-current] { opacity: 1; font-weight: 700; border-top-color: var(--vurgu); }
+#alt-menu button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -4px; }
+/* ---- fare ---- */
+body.sabit { overscroll-behavior: none; }
+#fare-izin { text-align: center; }
+#fare-kutu {
+  display: flex; flex-direction: column; gap: 8px; min-height: 420px;
+  height: calc(100vh - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
+  height: calc(100dvh - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
+}
+body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-bottom)); }
+#yuzey {
+  flex: 1; min-height: 120px; display: grid; place-items: center; text-align: center; touch-action: none;
+  background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose);
+}
+#yuzey span { opacity: .6; pointer-events: none; }
+[data-fare] { touch-action: none; }
+#klavye { display: flex; flex-direction: column; gap: 8px; }
+#yazi { width: 100%; text-align: left; }
+#tuslar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#fare-kutu .tus, #yazi { height: 52px; }
+.imlec { padding: 0; }

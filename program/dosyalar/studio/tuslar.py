@@ -134,17 +134,10 @@ def _media(code, native):
         ctypes.windll.user32.PostMessageW(shell, 0x319, shell, _APPCMD[code] << 16)      # WM_APPCOMMAND
 
 
-def send_key(code, down, native=False):
-    """Tuşu / fare düğmesini Windows'a gönderir (SendInput). Tarama koduyla gönderilir: oyunlar da görür.
-    native: basılan düğme aynı medya komutunu kendisi de gönderiyor (medya.send)."""
+def girdi_turleri():
+    """SendInput yapıları (KEYBDINPUT, MOUSEINPUT, birleşim, INPUT); ilk çağrıda kurulur."""
     global _types
-    if not sys.platform.startswith("win"):
-        return
     import ctypes
-    if code in _APPCMD:
-        if down:                     # ayrı iş parçacığı: uygulamanın cevabı beklenirken öteki tuşlar durmasın
-            threading.Thread(target=_media, args=(code, native), name="medya", daemon=True).start()
-        return
     if _types is None:
         from ctypes import wintypes as W
 
@@ -161,7 +154,20 @@ def send_key(code, down, native=False):
         class IN(ctypes.Structure):
             _fields_ = [("type", W.DWORD), ("u", U)]
         _types = (KI, MI, U, IN)
-    KI, MI, U, IN = _types
+    return _types
+
+
+def send_key(code, down, native=False):
+    """Tuşu / fare düğmesini Windows'a gönderir (SendInput). Tarama koduyla gönderilir: oyunlar da görür.
+    native: basılan düğme aynı medya komutunu kendisi de gönderiyor (medya.send)."""
+    if not sys.platform.startswith("win"):
+        return
+    import ctypes
+    if code in _APPCMD:
+        if down:                     # ayrı iş parçacığı: uygulamanın cevabı beklenirken öteki tuşlar durmasın
+            threading.Thread(target=_media, args=(code, native), name="medya", daemon=True).start()
+        return
+    KI, MI, U, IN = girdi_turleri()
     code = {"sc:45": "vk:13", "sc:E045": "vk:90"}.get(code, code)      # Pause / Num Lock: tarama kodları karışık, sanal tuşla
     kind, _, val = str(code).partition(":")
     if kind == "sc":

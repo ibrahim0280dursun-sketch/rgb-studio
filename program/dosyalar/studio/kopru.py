@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, efektler, fan, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, efektler, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -18,6 +18,7 @@ from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
+from .fare import ekranlar, Fare
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
 from .reklam import ads_enabled, TEST_ADS
 from .ikon import ICON_B64
@@ -45,7 +46,7 @@ TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
-                   "phone_power")
+                   "phone_power", "phone_mouse")
 
 
 def _rgb(h):
@@ -68,6 +69,7 @@ class Kopru:
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
+        self._fare = Fare()
         duvar.OZEL = app.s.get("we_path") or ""
 
     # ================= Kabuk =================
@@ -167,7 +169,7 @@ class Kopru:
                 "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in PAGES],
                 "guc": bool(a.power), "sayfa": PAGES[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
-                "kapatma": bool(a.s.get("phone_power")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
+                "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -708,7 +710,8 @@ class Kopru:
         adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
                 "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
-                "kapatma": bool(self._app.s.get("phone_power")), "uzak": bool(self._app.s.get("phone_tunnel")),
+                "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")),
+                "uzak": bool(self._app.s.get("phone_tunnel")),
                 "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
 
     def bilgisayar(self, eylem):
@@ -720,6 +723,25 @@ class Kopru:
             return True
         komut = {"kapat": ["/s", "/t", "30"], "yeniden": ["/r", "/t", "30"], "iptal": ["/a"]}[eylem]     # /f yok: kaydedilmemiş belge korunur
         return subprocess.run(["shutdown", *komut], capture_output=True, creationflags=0x08000000).returncode == 0
+
+    def _fare_izni(self):
+        if not self._app.s.get("phone_mouse"):
+            self._fare.birak()
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+
+    def girdi(self, olaylar):
+        """Telefondan fare / klavye olayları (fare.py). Yalnızca Sistem kartında izin verildiyse."""
+        self._fare_izni()
+        self._fare.isle(olaylar)
+        return True
+
+    def oyuna_don(self):
+        self._fare_izni()
+        return self._fare.oyuna_don()
+
+    def ekranlar(self):
+        """Bağlı ekranların adları: önce ana ekran."""
+        return ["Ana ekran", *(f"{i}. ekran" for i in range(2, len(ekranlar()) + 1))]
 
     def telefon_ac(self, acik):
         a = self._app
