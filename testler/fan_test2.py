@@ -57,8 +57,15 @@ if __name__=="__main__":
     t={f["name"]:f.get("target") for f in F.snapshot()[0]}; assert F.proc is not eski and t.get("GPU Fan")==30, t
     # kapanınca bekçi yeniden açmaz
     acik.clear()
-    F.stop(wait=4)
+    assert F.stop(wait=4) is True
     log=open(LOGFILE).read().splitlines()
     print("son komutlar:", log[-3:])
     assert all(x.endswith("=default") for x in log[-3:]) and not F.proc.is_alive()
+    # Fan kontrolü kapatıldı: süreç açılmaz; cevap vermeyen süreç zorla kapanırsa haber verilir
+    F.izin=False; F.start(); assert not F.proc.is_alive()
+    class Takili:
+        def join(s,w): pass
+        def is_alive(s): return True
+        def terminate(s): s.bitti=True
+    F.proc=Takili(); assert F.stop(wait=0.1) is False and F.proc.bitti
     print("FAN SÜRECİ TESTİ OK")

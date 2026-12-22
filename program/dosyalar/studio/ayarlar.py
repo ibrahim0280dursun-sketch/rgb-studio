@@ -95,6 +95,9 @@ DEFAULTS = {
     "layout_center": [500.0, 310.0],
     "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; çerçeve sürüklenir
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
+    "kapali": [],              # kapatılan özellikler (ozellikler.py)
+    "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
+    "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36

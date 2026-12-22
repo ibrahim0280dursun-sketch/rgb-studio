@@ -8,6 +8,7 @@ import time
 from .efektler import EFFECTS
 from .ses import FOCUS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
+from . import ozellikler
 from .ayarlar import tr_key
 from .sahne import pct_from_speed
 
@@ -54,10 +55,15 @@ class Modlar:
         var = self._split_builtin(key)[1] if key and key.startswith("b:") else ""
         return {"focus": var or "Tümü", "sens": 1.0, "thr": 1.5}
 
+    def _mode_acik(self, key):
+        """Mod var mı ve kullanılabilir mi (Şarkı modları kapatılmışsa ses isteyenler kullanılmaz)?"""
+        cls = self._mode_cls(key)
+        return cls is not None and (not getattr(cls, "needs_audio", False) or ozellikler.acik(self.s, "sarki"))
+
     def _mode_sections(self):
-        fav = [k for k in self.favorites if self._mode_cls(k) is not None]
+        fav = [k for k in self.favorites if self._mode_acik(k)]
         light = ["b:" + e.name for e in sorted(EFFECTS, key=lambda e: tr_key(e.name))]
-        mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"]))]
+        mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"])) if self._mode_acik("c:" + m["id"])]
         music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
                  for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
         secs = []
@@ -66,7 +72,8 @@ class Modlar:
         secs.append(("IŞIK MODLARI", light))
         if mine:
             secs.append(("✦  MODLARIM", mine))
-        secs.append(("♪  ŞARKI MODLARI", music))
+        if ozellikler.acik(self.s, "sarki"):
+            secs.append(("♪  ŞARKI MODLARI", music))
         return secs
 
     def _target_key(self):
@@ -104,8 +111,8 @@ class Modlar:
 
     def _next_mode(self):
         cur = self._mode_cls(self.mode_key)
-        group = getattr(cur, "needs_audio", False)
-        order = [k for _, keys in self._mode_sections()[1 if self.favorites else 0:] for k in keys]
+        group = getattr(cur, "needs_audio", False) and ozellikler.acik(self.s, "sarki")
+        order = [k for ad, keys in self._mode_sections() if not ad.startswith("★") for k in keys]
         keys = [k for k in order if getattr(self._mode_cls(k), "needs_audio", False) == group]
         if not keys:
             return

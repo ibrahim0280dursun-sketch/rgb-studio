@@ -3,7 +3,7 @@ tepsiyi, OpenRGB bekçisini, çakışma izleyiciyi, cihaz listesini, temaları v
 sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gider, motor ve arka plan iş parçacıkları
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
-Bağlı olduğu modüller: ayarlar, dpi, duzen, efektler, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, sahne,
+Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
 sarki_modlari, ses, ses_cikis, sistem, tema, tepkiler, tuslar, yerlesim
 """
 
@@ -28,7 +28,8 @@ from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
 from .fan import FAN
 from .kayit import write_log
 from .ses_cikis import OUTPUTS
-from . import gorev_cubugu, guncelleme
+from . import gorev_cubugu, guncelleme, ozellikler
+from .duvar_studio import kutuphane
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image, tepsiyi_goster
@@ -118,6 +119,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.hotkeys = [dict(h) for h in (self.s.get("hotkeys") or []) if h.get("keys")]
         INPUT.set_hotkeys(self.hotkeys)
         self.s["kb_layout"] = set_layout(self.s.get("kb_layout"))
+        KEYS.izin, FAN.izin = ozellikler.acik(self.s, "tuslar"), ozellikler.acik(self.s, "fan")
         self.s["keys"] = KEYS.configure(self.s.get("keys"))      # tuş atamaları (13.5)
         self.s["dpi"] = clean_dpi(self.s.get("dpi"))
         KEYS.dpi = lambda: next_level(self.s)                    # "DPI değiştir" tuş eylemi (13.8)
@@ -160,7 +162,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
                              daemon=True).start()
         threading.Thread(target=guncelleme.drop_backup, daemon=True).start()   # açıldık: güncelleme yedeği gerekmez
-        if self.s.get("ttb_auto"):
+        if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             threading.Thread(target=gorev_cubugu.baslat, daemon=True).start()
         threading.Thread(target=restore_buttons, args=(self.s.get("keys"),), daemon=True).start()
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
@@ -252,6 +254,10 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                   ("restart", "RGB Studio'yu yeniden başlat"))
     TRAY_DEFAULT = ["power", "next_mode", "favorites"]
 
+    def sayfalar(self):
+        """Menüde görünen sayfalar: PAGES'ten kapatılan özelliklerinki çıkar. Wallpaper Engine yoksa Duvar kağıdı da görünmez."""
+        return [(k, ad) for k, ad in PAGES if ozellikler.acik(self.s, k) and (k != "duvar" or kutuphane.we_klasoru())]
+
     def _start_tray(self):
         try:
             import pystray
@@ -278,15 +284,16 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             items.append(pystray.MenuItem("Işıkları aç / kapat", post("power")))
         if "next_mode" in on:
             items.append(pystray.MenuItem("Sonraki mod", post("next")))
-        if "favorites" in on and self.favorites:
+        favoriler = [k for k in self.favorites if self._mode_acik(k)]
+        if "favorites" in on and favoriler:
             items.append(pystray.MenuItem("Favori modlar", pystray.Menu(
-                *[pystray.MenuItem(self._mode_name(k), post("mode:" + k)) for k in self.favorites])))
+                *[pystray.MenuItem(self._mode_name(k), post("mode:" + k)) for k in favoriler])))
         if "bright" in on:
             items.append(pystray.MenuItem("Parlaklık", pystray.Menu(
                 *[pystray.MenuItem(f"%{v}", post(f"bright:{v}")) for v in (100, 75, 50, 25, 10)])))
         if "page" in on:
             items.append(pystray.MenuItem("Sayfa aç", pystray.Menu(
-                *[pystray.MenuItem(t, post("page:" + k)) for k, t in PAGES])))
+                *[pystray.MenuItem(t, post("page:" + k)) for k, t in self.sayfalar()])))
         if "restart_orgb" in on:
             items.append(pystray.MenuItem("OpenRGB'yi yeniden başlat", post("orgb")))
         if "restart" in on:
@@ -482,7 +489,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.wake.set()
         if not getattr(self, "_settings_reset", False):     # "Bütün ayarları sıfırla" sonrası yazılmaz
             self._save_now()
-        if self.s.get("ttb_auto"):
+        if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             gorev_cubugu.kapat()               # görev çubuğu RGB Studio ile açılıp kapanır
         FAN.stop(wait=3.0)
         if self.tray is not None:

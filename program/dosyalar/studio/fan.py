@@ -270,10 +270,11 @@ class FanManager:
         self.error = None
         self.proc = None
         self.conn = None
+        self.izin = True                  # Fan kontrolü kapatıldıysa False (ozellikler.py): süreç açılmaz
 
     def start(self):
         with self.io:
-            if self.proc is not None and self.proc.is_alive():
+            if not self.izin or (self.proc is not None and self.proc.is_alive()):
                 return
             import multiprocessing as mp
             ctx = mp.get_context("spawn") if sys.platform == "win32" else mp.get_context()
@@ -337,6 +338,7 @@ class FanManager:
             return [dict(f) for f in self.fans], dict(self.temps), self.error
 
     def stop(self, wait=3.0):
+        """Süreci kapatır; o da fanları BIOS'a verir. False: süreç cevap vermedi, zorla sonlandırıldı."""
         if self.conn is not None:
             try:
                 self.conn.send("stop")
@@ -346,6 +348,8 @@ class FanManager:
             self.proc.join(wait)
             if self.proc.is_alive():
                 self.proc.terminate()
+                return False
+        return True
 
 
 FAN = FanManager()

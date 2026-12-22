@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
-Bağlı olduğu modüller: ayarlar, baglanti, ham_girdi, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: ayarlar, baglanti, efektler, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -11,6 +11,8 @@ import random
 import sys
 import time
 
+from . import ozellikler
+from .efektler import RainbowWave
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
@@ -243,6 +245,13 @@ class Motor:
                 c.zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
                 c.layout = {k: dict(v) for k, v in self.layout.items()}
                 c.zone_key = json.dumps(c.zone_cfg, sort_keys=True)
+        # kapatılan özellikler: yalnızca bu karenin kopyası değişir, kullanıcının seçimi durur
+        if not ozellikler.acik(self.s, "tepki"):
+            c.react_kb = c.react_ms = "Kapalı"
+        if not ozellikler.acik(self.s, "sarki"):
+            if getattr(c.cls, "needs_audio", False):
+                c.cls = RainbowWave
+            c.zone_ov = {z: o for z, o in c.zone_ov.items() if not getattr(o[1], "needs_audio", False)}
         return c
 
     @staticmethod
