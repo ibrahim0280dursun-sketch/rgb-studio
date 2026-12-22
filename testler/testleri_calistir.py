@@ -19,7 +19,7 @@ TESTS = [  # (dosya, ne test ediyor)
     ("watchdog_test", "OpenRGB bekçisi"),
     ("fan_test2", "fan kontrolü"),
     ("instance_old_test", "tek kopya devri"),
-    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı"),
+    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları"),
     ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu"),
     ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, telefon izni"),
     ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir"),

@@ -144,7 +144,7 @@ async function renkSec(hex) {
 }
 
 // başlığa dokununca kapanan bölümler: kullanıcının seçimi hatırlanır; seçmediyse yalnızca bunlar açık gelir (uzun listeler kapalı)
-const ACIK_GELEN = ["Cihazlar", "Efektler", "Favoriler", "Renkler", "Şemalar", "Fan ön ayarları", "Bilgisayar", "Uygulama"];
+const ACIK_GELEN = ["Cihazlar", "Efektler", "Favoriler", "Renkler", "Şemalar", "Fan ön ayarları", "Bilgisayar", "Ses", "Uygulama"];
 const bolumler = JSON.parse(localStorage.getItem("bolumler")) || Object.fromEntries(JSON.parse(localStorage.getItem("kapali") || "[]").map((ad) => [ad, false]));      // "kapali": 14.8'e kadarki kayıt
 function katlanir(d) {
   d.open = bolumler[d.dataset.ad] ?? ACIK_GELEN.includes(d.dataset.ad);
@@ -263,10 +263,9 @@ function yuzde(deger, bitti) {
 }
 
 // ---- kaydırıcılar: sürerken en çok 100 ms'de bir, bırakınca son değer ----
-function kaydirici(id, ad) {
-  const g = $(id);
+function kaydirici(g, gonder) {
   let son = 0, bekle = null;
-  const yolla = (bitti) => { son = performance.now(); eylem("kaydirici", ad, +g.value, bitti).catch(() => {}); };
+  const yolla = (bitti) => { son = performance.now(); gonder(+g.value, bitti); };
   g.oninput = () => {
     dolu(g);
     surukleme = true;
@@ -278,8 +277,7 @@ function kaydirici(id, ad) {
   const bitir = () => { if (!surukleme) return; clearTimeout(bekle); bekle = null; surukleme = false; yolla(true); };
   for (const o of ["change", "pointerup", "pointercancel", "touchend"]) g.addEventListener(o, bitir);
 }
-kaydirici("parlaklik", "parlaklik");
-kaydirici("hiz", "hiz");
+for (const ad of ["parlaklik", "hiz"]) kaydirici($(ad), (deger, bitti) => eylem("kaydirici", ad, deger, bitti));
 $("efekt-ara").oninput = ciz;
 
 // ---- bilgisayarı uyut / kapat (bilgisayarda izin verildiyse) ----
@@ -309,6 +307,51 @@ for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => 
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
+// ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
+const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz
+function sesSatiri(k) {
+  const ad = el("span"), yuz = el("b"), g = el("input", { type: "range", min: 0, max: 100 });
+  const kis = tus("Sessiz", false, async () => { await eylem("ses_ayar", k, null, !s.sessiz); sesYokla(); });
+  const s = { sessiz: false, dugum: el("div", { className: "ses-satir" }, el("label", {}, el("span", {}, ad, yuz), g), kis) };
+  s.yaz = (v) => {
+    s.sessiz = v.sessiz;
+    ad.textContent = v.ad; kis.ariaLabel = v.ad + " sessiz";
+    kis.classList.toggle("secili", v.sessiz); kis.setAttribute("aria-pressed", v.sessiz);
+    s.dugum.classList.toggle("kisik", v.sessiz);
+    if (!surukleme) { g.value = v.duzey; yuz.textContent = "%" + v.duzey; dolu(g); }
+  };
+  g.addEventListener("input", () => { yuz.textContent = "%" + g.value; });
+  kaydirici(g, (deger) => eylem("ses_ayar", k, deger, false));      // kısık uygulamanın sesi ayarlanınca açılır
+  return s;
+}
+function sesCiz(d) {
+  if (!d) return;
+  $("cikis-adi").textContent = d.cihazlar.find((c) => c.secili)?.ad || "";
+  degistiyse("cikislar", d.cihazlar, () => $("cikislar").replaceChildren(...d.cihazlar.map((c) => {
+    const b = tus(c.ad, c.secili, async () => sesCiz(await eylem("ses_cihaz", c.id)));
+    b.setAttribute("aria-pressed", c.secili);
+    return b;
+  })));
+  const liste = [...(d.ana ? [{ k: "ana", ad: "Ana ses", ...d.ana }] : []), ...d.uygulamalar];
+  for (const v of liste) {
+    if (!sesSatirlari.has(v.k)) sesSatirlari.set(v.k, sesSatiri(v.k));
+    sesSatirlari.get(v.k).yaz(v);
+  }
+  degistiyse("sesler", liste.map((v) => v.k), () => $("sesler").replaceChildren(...(liste.length ? liste.map((v) => sesSatirlari.get(v.k).dugum)
+    : [el("p", { className: "ipucu", textContent: "Ses çıkışı bulunamadı." })])));
+}
+let sesOkunuyor = false;
+async function sesYokla() {
+  if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden || !$("ses-bolum").open || document.querySelector('[data-sayfa="pc"]').hidden) return;
+  const basla = performance.now();
+  sesOkunuyor = true;
+  try {
+    const d = await py("ses_durum");
+    if (!surukleme && !bekleyen && basla >= sonEylem) sesCiz(d);      // bu arada dokunulduysa eski veri
+  } catch (e) { /* şeridi py / yokla gösterir */ } finally { sesOkunuyor = false; }
+}
+$("ses-bolum").addEventListener("toggle", sesYokla);
+
 // ---- alt menü: sayfalar ----
 function sayfaAc(ad) {
   for (const s of document.querySelectorAll(".sayfa")) s.hidden = s.dataset.sayfa !== ad;
@@ -317,7 +360,7 @@ function sayfaAc(ad) {
   localStorage.setItem("sayfa", ad);
   scrollTo(0, 0);
 }
-for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => sayfaAc(b.dataset.git);
+for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => { sayfaAc(b.dataset.git); sesYokla(); };
 sayfaAc(["fare", "ekran", "kip", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
@@ -610,6 +653,7 @@ async function yokla() {
     if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
     $("pc-izin").hidden = !!d.kapatma;
+    $("ses-bolum").hidden = !d.ses || UZAK;             // evde; bilgisayarda Sistem > Özellikler'den kapatılabilir
     fareIzni(!!d.fare);
     gucAcik = d.guc;
     kipYaz(d.kipler);
@@ -633,13 +677,14 @@ async function fanYokla() {
 function baslat() {
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
-  yokla().then(fanYokla);
+  yokla().then(() => { sesYokla(); fanYokla(); });
 }
 
 // shortcut: yoklama, gecikme rahatsız ederse WebSocket
 setInterval(() => {
   if (!anahtar) return;
   yokla();
+  sesYokla();
   if (++tur % 10 === 0) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); } });
