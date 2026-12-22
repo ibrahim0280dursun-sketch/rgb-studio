@@ -117,6 +117,13 @@ def gez():
         bekle(V+"=='"+eski+"'", "özellik kapanınca vurgu dönmedi")
         js("sayfaAc('tema').then(()=>0)")
         bekle(V+"=='"+eski+"'&&document.getElementById('renk-uyumu')&&!document.querySelector('#renk-uyumu .dugme')", "kapalı özellikte kart duruyor")
+        w.resize(980, 660)                         # en küçük pencerede de menü sığar: taşarsa Işıklar açılınca bütün sayfa yukarı kayıyordu
+        bekle("innerHeight<670", "pencere küçülmedi")
+        js("sayfaAc('isiklar').then(()=>0)")
+        bekle("acikSayfa=='isiklar'&&!!document.querySelector('.modlar .etkin')", "Işıklar açılmadı")
+        kok="document.documentElement"
+        assert js(kok+".scrollTop")==0 and js(kok+".scrollHeight<="+kok+".clientHeight"), "küçük pencerede sayfa kayıyor"
+        assert js("document.getElementById('guc').getBoundingClientRect().bottom<=innerHeight"), "ışık düğmesi ekranın dışında"
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
