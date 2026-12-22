@@ -46,6 +46,31 @@
     <label class="imlec">İmleç hızı <input id="imlec-hizi" type="range" min="5" max="50"></label>
   </div>
  </div>
+ <div class="sayfa" data-sayfa="ekran" hidden>
+  <p id="ekran-izin" class="kart" hidden></p>
+  <div id="ekran-kutu">
+   <section class="kart">
+    <h2>Nerede açılsın?</h2>
+    <div id="hedefler" class="satir"></div>
+    <p id="ekran-yazi" class="ipucu" role="status" hidden></p>
+   </section>
+   <form id="yt" class="kart" action="#">
+    <h2>YouTube'da ara</h2>
+    <input id="yt-yazi" type="search" enterkeyhint="search" autocomplete="off" placeholder="Ne izleyelim?" aria-label="YouTube'da ara">
+    <button class="dugme tus secili">Ara ve aç</button>
+   </form>
+   <section class="kart">
+    <h2>Kısayollar</h2>
+    <div id="kisayollar" class="satir"></div>
+    <div class="satir"><button id="kisayol-ekle" class="dugme tus" aria-expanded="false">Ekle</button><button id="kisayol-sil" class="dugme tus" aria-pressed="false">Kaldır</button></div>
+    <div id="ekleme" hidden>
+     <input id="ekle-yazi" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Uygulama adı ya da site (netflix.com)" aria-label="Uygulama adı ya da site adresi">
+     <div id="adaylar" class="satir"></div>
+     <p id="ekle-ipucu" class="ipucu"></p>
+    </div>
+   </section>
+  </div>
+ </div>
  <div class="sayfa" data-sayfa="isik" hidden>
   <section class="kart">
     <div class="satir">
@@ -75,7 +100,7 @@
  </div>
 </main>
 <nav id="alt-menu" aria-label="Sayfalar" hidden>
-  <button data-git="fare">Fare</button><button data-git="isik">Işıklar</button><button data-git="pc">PC</button>
+  <button data-git="fare">Fare</button><button data-git="ekran">Ekran</button><button data-git="isik">Işıklar</button><button data-git="pc">PC</button>
 </nav>
 
 <dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>

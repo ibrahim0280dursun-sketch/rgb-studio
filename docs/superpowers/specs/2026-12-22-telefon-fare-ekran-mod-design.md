@@ -1,6 +1,6 @@
 # Telefondan fare, ekran ve modlar: tasarım
 
-Tarih: 2026-12-22 · Durum: İbrahim onayladı; 1. adım yapılıyor
+Tarih: 2026-12-22 · Durum: İbrahim onayladı; 1. adım 14.2'de yayınlandı, 2. adım yazıldı
 
 ## Amaç
 Yataktan kalkmadan: bilgisayarı aç, oyunu başlat, ışıkları kapat, ikinci ekranda YouTube videosu seç ve tam ekran yap. Hepsi telefondan.

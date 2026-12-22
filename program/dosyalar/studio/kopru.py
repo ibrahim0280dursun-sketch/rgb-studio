@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -18,6 +18,7 @@ from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .duvar_studio import Duvar
 from .efektler import color_badge
+from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
@@ -71,6 +72,7 @@ class Kopru:
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
         self._fare = Fare()
+        self._ekranda = ekranda.Ekranda()
         duvar.OZEL = app.s.get("we_path") or ""
         self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>
 
@@ -744,6 +746,39 @@ class Kopru:
     def ekranlar(self):
         """Bağlı ekranların adları: önce ana ekran."""
         return ["Ana ekran", *(f"{i}. ekran" for i in range(2, len(ekranlar()) + 1))]
+
+    # ---- seçilen ekranda aç (ekranda.py) ----
+    def ekran_durum(self):
+        self._fare_izni()
+        return {"ekranlar": self.ekranlar(), "kisayollar": self._app.s["screen_items"]}
+
+    def uygulamalar(self):
+        """Başlat menüsündeki uygulamalar (telefonda kısayol eklerken)."""
+        self._fare_izni()
+        return ekranda.uygulamalar(yenile=True)
+
+    def ekranda_ac(self, ac, ekran):
+        """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer)."""
+        self._fare_izni()
+        if not ekranda.ADRES.fullmatch(str(ac)) and all(k["ac"] != ac for k in self._app.s["screen_items"]):
+            raise ValueError("Bu uygulama kısayollarda yok")
+        self._fare.oyunu_hatirla()
+        return self._ekranda.ac(ac, int(ekran))
+
+    def ekran_ekle(self, ad, ac):
+        self._fare_izni()
+        s, ad = self._app.s, str(ad).strip()[:40]
+        if not ad or not (ekranda.ADRES.fullmatch(str(ac)) or any(u["ac"] == ac for u in ekranda.uygulamalar())):
+            raise ValueError("Bu adres ya da uygulama eklenemez")
+        s["screen_items"] = [*(k for k in s["screen_items"] if k["ac"] != ac), {"ad": ad, "ac": ac}]
+        self._kaydet()
+        return self.ekran_durum()
+
+    def ekran_sil(self, ac):
+        self._fare_izni()
+        self._app.s["screen_items"] = [k for k in self._app.s["screen_items"] if k["ac"] != ac]
+        self._kaydet()
+        return self.ekran_durum()
 
     def telefon_ac(self, acik):
         a = self._app
