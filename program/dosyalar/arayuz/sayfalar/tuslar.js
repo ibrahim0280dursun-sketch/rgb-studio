@@ -201,7 +201,7 @@ sayfalar.tuslar = (() => {
     }));
     ust.replaceChildren(el("h2", null, "Tuş atamaları"),
       onayKutusu("Tuş atamaları ve makrolar açık", v.acik, a => { v.acik = a; kaydet(); }),
-      el("p", "aciklama", "Bir tuşa ya da fare düğmesine başka bir tuş, medya tuşu, makro ya da program atarsın; istersen tuşu tümden kapatırsın. RGB Studio açıkken (tepside de) çalışır. ● şu an geçerli profili gösterir."),
+      ipucu("Bir tuşa ya da fare düğmesine başka bir tuş, medya tuşu, makro ya da program atarsın; istersen tuşu tümden kapatırsın. RGB Studio açıkken (tepside de) çalışır. ● şu an geçerli profili gösterir."),
       el("div", "baslik-alt", "Profil"), profiller);
     if (pi > 0) {
       const u = el("div", "dizi ust-bosluk");
@@ -257,19 +257,19 @@ sayfalar.tuslar = (() => {
     };
     const ozel = cihaz[sekme] ? `  Yalnızca "${cihazAdi(cihaz[sekme]) || cihaz[sekme]}" için atamalar: "${HEPSI_AD[sekme]}" atamalarının önüne geçer.` : "";
     if (sekme === "klavye") {
-      ic.push(el("p", "aciklama", "Değiştirmek istediğin tuşa tıkla. Vurgulu tuşlar atanmış, soluk kırmızılar kapatılmış tuşlardır. Çizimde olmayan bir tuş için \"Tuş tanıla\"ya basıp o tuşa bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel),
+      ic.push(ipucu("Değiştirmek istediğin tuşa tıkla. Vurgulu tuşlar atanmış, soluk kırmızılar kapatılmış tuşlardır. Çizimde olmayan bir tuş için \"Tuş tanıla\"ya basıp o tuşa bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel),
         el("div", "baslik-alt", "Klavye düzeni"),
         secenekler(v.duzenler, v.duzen, async k => { const r = await py("klavye_duzeni", k, HARFLER); if (!hataVarsa(r)) { v = r; ciz(); } }),
-        el("p", "aciklama", "Çizimdeki tuşlar, yazıları ve klavyedeki ışıkların yerleri seçtiğin düzene göre değişir. Windows'un yazma dilini değiştirmez; atamaların aynı tuşlarda kalır."),
+        ipucu("Çizimdeki tuşlar, yazıları ve klavyedeki ışıkların yerleri seçtiğin düzene göre değişir. Windows'un yazma dilini değiştirmez; atamaların aynı tuşlarda kalır."),
         klavye(ata, m, null, ekTuslar), tani(), ...ekler);
     } else if (sekme === "fare") {
       const duzen = el("div", "fare-duzen"), liste = el("div");
       liste.append(...FARE.map(([k, ad]) => satir(k, ad)), ...ekler,
-        el("p", "aciklama", "Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel), tani());
+        ipucu("Sol tık atanamaz (kapatılırsa program fareyle düzeltilemez). Listede olmayan bir düğme için (DPI, ek yan düğmeler) \"Tuş tanıla\"ya basıp o düğmeye bas: listeye eklenir; çizimde beliren karesini sürükleyip istediğin yere koyabilirsin." + ozel), tani());
       duzen.append(fareResmi(m, ata, ekTuslar), liste);
       ic.push(duzen);
     } else if (sekme === "dpi") {
-      ic.push(el("p", "aciklama", "Farenin DPI kademeleri (imleç hızı). \"Fareye yaz\" kademeleri farenin kendi belleğine kaydeder; farenin DPI düğmesi ve \"DPI değiştir\" atanmış tuşlar bu kademeler arasında gezer. ● etkin kademedir."));
+      ic.push(ipucu("Farenin DPI kademeleri (imleç hızı). \"Fareye yaz\" kademeleri farenin kendi belleğine kaydeder; farenin DPI düğmesi ve \"DPI değiştir\" atanmış tuşlar bu kademeler arasında gezer. ● etkin kademedir."));
       if (!v.dpi.length) ic.push(el("div", "bos", "Takılı farelerden DPI'ı ayarlanabilen yok. Şimdilik desteklenen: SteelSeries Rival 5."));
       for (const f of v.dpi) {
         const kart = el("div", "satir dik"), liste = el("div");
@@ -307,7 +307,7 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
         ic.push(kart);
       }
     } else {
-      ic.push(el("p", "aciklama", "Makro: sırayla basılan tuşlar ve aralarındaki beklemeler. Oluşturduktan sonra Klavye ya da Fare sekmesinden bir tuşa ata."));
+      ic.push(ipucu("Makro: sırayla basılan tuşlar ve aralarındaki beklemeler. Oluşturduktan sonra Klavye ya da Fare sekmesinden bir tuşa ata."));
       v.makrolar.forEach((m, i) => {
         const s = el("div", "satir");
         s.append(el("span", "ad", m.name), el("span", "bilgi", `${m.steps.length} adım  ·  ${(v.modlar.find(x => x.k === m.mode) || {}).ad || ""}`),
@@ -363,7 +363,7 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
     const buCihaz = dugme("", "", () => w.kapat("cihaz")), hepsi = dugme("Bu tuşa ata", "onay", () => s ? w.kapat("hepsi") : bilgi("Önce bir tuşa bas."));
     let s = null;
     buCihaz.hidden = true;
-    w.govde.append(el("p", "aciklama", "Tanımak istediğin tuşa ya da fare düğmesine bas. Hangi tuş olduğu ve hangi cihazdan geldiği burada görünür; çizimde olmayan tuş listeye eklenir. Bu sırada bastığın tuşlar Windows'a gitmez; seçimi fareyle yap."), kutu, not);
+    w.govde.append(ipucu("Tanımak istediğin tuşa ya da fare düğmesine bas. Hangi tuş olduğu ve hangi cihazdan geldiği burada görünür; çizimde olmayan tuş listeye eklenir. Bu sırada bastığın tuşlar Windows'a gitmez; seçimi fareyle yap."), kutu, not);
     w.alt.append(dugme("Vazgeç", "tehlike", () => w.kapat(null)), buCihaz, hepsi);
     const zaman = setInterval(async () => {
       const r = await py("tus_tani_durum");

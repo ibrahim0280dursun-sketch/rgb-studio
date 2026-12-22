@@ -7,6 +7,8 @@ if sys.platform!="win32" or importlib.util.find_spec("webview") is None:
 from sahte import hatalar, kur
 r, app, srv=kur("pencere")
 import webview
+from studio.duvar_studio import kutuphane
+kutuphane.we_klasoru=lambda: "C:\\we"      # Wallpaper Engine'siz bilgisayarda da editör denensin
 sonuc=[]
 def gez():
     try:
@@ -32,6 +34,25 @@ def gez():
                 continue
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
+            assert js("!document.querySelector('.dugme .soru')"), k+": soru işareti düğmenin içinde"
+        # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
+        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==9", "Özellikler kartı yok")
+        for n in (1, 0):
+            js("document.querySelector('#ozellikler [data-k=ses] input').click()")
+            bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
+        # açıklamalar: gizli / soru işareti (üzerine gelince açılır, Esc kapatır) / yazı
+        GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
+        bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")
+        assert js(GOR%".not")==0
+        js("document.querySelector('#ss-govde .soru').dispatchEvent(new PointerEvent('pointerenter'))")
+        bekle("document.getElementById('soru-kutu').matches(':popover-open')&&document.getElementById('soru-kutu').textContent.length>20", "soru işareti açılmadı")
+        assert js("(()=>{const k=document.getElementById('soru-kutu').getBoundingClientRect();return k.left>=0&&k.top>=0&&k.right<=innerWidth&&k.bottom<=innerHeight})()"), "açıklama pencereden taşıyor"
+        js("document.querySelector('#ss-govde .soru').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
+        bekle("!document.getElementById('soru-kutu').matches(':popover-open')", "Esc kapatmadı")
+        for bicim, soru, yazi in (("gizli", False, False), ("yazi", False, True), ("soru", True, False)):
+            js("document.querySelector('#ozellikler [data-ipucu=%s]').click()" % bicim)
+            bekle("document.body.dataset.ipucu==%r" % bicim, bicim)
+            assert (js(GOR%".soru")>0, js(GOR%".not")>0)==(soru, yazi), bicim
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"

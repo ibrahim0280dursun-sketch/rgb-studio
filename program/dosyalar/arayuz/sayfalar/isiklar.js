@@ -92,7 +92,9 @@ sayfalar.isiklar = (() => {
       }));
     if (n) araclar.append(dugme("⟲  Genel moda dönsün", "kucuk", () => uygula("genel_moda")));
     const yeni = dugme("＋  Yeni mod olarak kaydet", "onay tam ust-bosluk", () => modPenceresi(false));
-    const bilgiYazi = el("p", "aciklama sabit", v.kaydirici_bilgi.speed);
+    const bilgiYazi = ipucu(v.kaydirici_bilgi.speed);      // yazıyken üzerine gelinen kaydırıcıyı, "?"de üçünü anlatır
+    bilgiYazi.classList.add("sabit");
+    bilgiYazi.dataset.soru = Object.values(v.kaydirici_bilgi).join("\n\n");
     const kay = (ad, anahtar, etiket, enAz) => {
       const s = kaydirici(etiket, enAz, 100, v[ad], x => "%" + x, x => { v[ad] = x; py("kaydirici", ad, x, false); }, x => py("kaydirici", ad, x, true));
       s.addEventListener("mouseenter", () => { bilgiYazi.textContent = v.kaydirici_bilgi[anahtar]; });
@@ -102,8 +104,8 @@ sayfalar.isiklar = (() => {
       el("p", "aciklama", (n ? `${n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır.` : "Seçili cihaz yok: mod bütün cihazlara uygulanır.")
         + (v.ozel ? `  Kendi modu olan cihaz: ${v.ozel}.` : "")),
       liste, yeni, araclar,
-      not("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini aşağıdaki paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
       baslik("Renk paleti"),
+      ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
       renkListesi(v.palet, l => py("palet", l)),
       baslik("Hız, parlaklık ve yoğunluk"),
       kay("hiz", "speed", "Hız", 1), kay("parlaklik", "bright", "Parlaklık", 0), kay("yogunluk", "intensity", "Yoğunluk", 1),
@@ -152,7 +154,7 @@ sayfalar.isiklar = (() => {
       ["bright_min", "bright", "Parlaklık", "%", "LED'lerin gerçek gücünün yüzde kaçı. Işıklar çok parlaksa %100'deki değeri düşür; kaydırıcı en alttayken de hafif yansın istersen %0'daki değeri yükselt."],
       ["intensity_min_ms", "intensity_ms", "Yoğunluk", "ms", "LED'in sönme süresi (iz). 0 = anında geçiş; %1'deki sayı en uzun iz, %100'deki en kısa izdir."]];
     const p = pencereAc("Kaydırıcı sınırları", true), giris = {};
-    p.govde.append(not("Her kaydırıcının en küçük ve en büyük ucunda kullanılacak değeri gir; kaydırıcı ikisinin arasını yüzde olarak verir."));
+    p.govde.append(ipucu("Her kaydırıcının en küçük ve en büyük ucunda kullanılacak değeri gir; kaydırıcı ikisinin arasını yüzde olarak verir."));
     const kutu = (k, etiket) => {
       const d = el("label", "sinir"), g = el("input"), [enAz, enCok] = v.yuzde100_sinir[k];
       g.type = "number"; g.min = enAz; g.max = enCok; g.value = v.yuzde100[k];
@@ -183,7 +185,7 @@ sayfalar.isiklar = (() => {
     yonler.classList.add("iki");
     cikti.push(yonler);
     if (v.yon_ozel) cikti.push(dugme("⟲  Seçililer genel yöne dönsün", "kucuk tam ust-bosluk", () => uygula("yon_sifirla")));
-    cikti.push(not("Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde merkez = LED sayısının yarısı). Cihaz seçiliyken başlangıç ve yön sadece seçili cihazlara (ya da gruplarına) uygulanır.\nBirleşik: bütün cihazlar tek şerit gibidir; merkez, sahnedeki MERKEZ noktasıdır (Taşı açıkken sürükleyebilirsin; ışık merkeze en yakın LED'den başlar)."));
+    cikti.push(ipucu("Ayrı ayrı: her cihaz efekti kendi içinde, seçtiğin yönde oynatır (tek sıra LED'lerde merkez = LED sayısının yarısı). Cihaz seçiliyken başlangıç ve yön sadece seçili cihazlara (ya da gruplarına) uygulanır.\nBirleşik: bütün cihazlar tek şerit gibidir; merkez, sahnedeki MERKEZ noktasıdır (Taşı açıkken sürükleyebilirsin; ışık merkeze en yakın LED'den başlar)."));
     const araclar = el("div", "dizi iki");
     const gerek = fn => () => v.secili.length ? fn() : bilgi("Önce sahnede bir cihaz seç.");
     for (const [yazi, eylem] of [["↕  Döndür", "rotate"], ["⇄  Ters çevir", "reverse"], ["＋  Büyüt", "grow"], ["－  Küçült", "shrink"]])
@@ -193,7 +195,7 @@ sayfalar.isiklar = (() => {
         if (await onayla("Bütün cihazlar varsayılan yerlerine dönsün mü?", "Döndür", true)) uygula("arac", "reset");
       }));
     cikti.push(baslik(v.secili.length ? `Seçili ${v.secili.length} cihaz` : "Seçili cihazlar"), araclar,
-      not("Sahnenin üstünde Taşı açıkken cihazları sürükleyebilirsin; seçili birden fazla cihaz birlikte taşınır. Bir cihaza tıklamak onu (grubuyla birlikte) seçer."));
+      ipucu("Sahnenin üstünde Taşı açıkken cihazları sürükleyebilirsin; seçili birden fazla cihaz birlikte taşınır. Bir cihaza tıklamak onu (grubuyla birlikte) seçer."));
     return cikti;
   }
 
@@ -262,7 +264,7 @@ sayfalar.isiklar = (() => {
     duzen.append(t, yan);
     sablonlar.append(el("span", "aciklama", "Şablon:"), dugme(b.daire.length ? "Fan ayarına göre (varsayılan)" : "Tek sıra (varsayılan)", "kucuk", () => sablon("line")),
       dugme("Fare: üst · sağ · alt · sol", "kucuk", () => sablon("mouse")), dugme("Halka", "kucuk", () => sablon("ring")));
-    p.govde.append(not("Noktaları cihazdaki gerçek yerlerine sürükle. Bir LED'e tıklayınca cihazda o LED beyaz yanar (hangisi olduğunu görürsün), diğerleri söner."), duzen, sablonlar);
+    p.govde.append(ipucu("Noktaları cihazdaki gerçek yerlerine sürükle. Bir LED'e tıklayınca cihazda o LED beyaz yanar (hangisi olduğunu görürsün), diğerleri söner."), duzen, sablonlar);
     p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", () => p.kapat(true)));
     ciz();
     await py("led_bitir", id, !!(await p.bitti));
@@ -318,10 +320,10 @@ sayfalar.isiklar = (() => {
       if (ozel) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_sure", tur, 0)), { title: "Varsayılan süre" }));
       return s;
     };
-    const cikti = [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"), sure("kb"),
+    const cikti = durumu.kapali.includes("tepki") ? [] : [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"), sure("kb"),
       baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))), isik("ms"), sure("ms")];
     if (t.hata) cikti.push(el("p", "kotu", t.hata));
-    cikti.push(baslik("Kısayol tuşları"), not("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."));
+    cikti.push(baslik("Kısayol tuşları"), ipucu("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."));
     if (!v.kisayollar.length) cikti.push(not("Henüz kısayol yok."));
     v.kisayollar.forEach((h, i) => {
       const s = el("div", "satir"), ad = el("span", "ad");
@@ -333,14 +335,14 @@ sayfalar.isiklar = (() => {
       baslik("'Renk değiştir' şu renklere geçsin"),
       ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
       baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
-      not("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay dalga): dalga yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
+      ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay dalga): dalga yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
     const tuslar = el("div", "dizi uc kilit-tuslar"), renkler = el("div", "kilit-renkler");
     for (const [a, ad] of [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]]) tuslar.append(onayKutusu(ad, k[a], x => uygula("kilit", a, x)));
     const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };
     renkler.append(satir(el("span", "ad", "Açıkken yanacağı renk"), renkGirisi(k.renk, x => uygula("kilit_renk", x, false))),
       satir(Object.assign(onayKutusu("Açılıp kapanınca yanıp sönsün", k.yanip, x => uygula("kilit", "yanip", x)), { className: "onay ad" }),
         renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true))));
-    cikti.push(baslik("Kilit tuşları (klavye)"), not("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
+    cikti.push(baslik("Kilit tuşları (klavye)"), ipucu("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
       el("p", "aciklama metin", k.bilgi),
       dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
     return cikti;
@@ -354,7 +356,7 @@ sayfalar.isiklar = (() => {
     const eylemCiz = () => eylemler.replaceChildren(secenekler(v.eylemler.map(([k, ad]) => ({ k, ad })), eylem, k => { eylem = k; eylemCiz(); }, "kucuk"));
     eylemCiz();
     g.append(el("div", "aciklama", "Ne yapsın?"), eylemler, el("div", "aciklama ust-bosluk", "Tuşlara aynı anda bas ve bırak (klavye ya da fare düğmesi; sol tık olmaz):"), kutu, hata,
-      not("Farenin yan / ek tuşları burada görünmüyorsa: farenin DPI tuşu gibi bazı tuşları Windows'a hiç ulaşmaz, fare kendi içinde işler. Farenin yazılımında (ör. SteelSeries GG > fare > Düğmeler) o tuşa kullanmadığın bir klavye tuşu ya da birleşimi ata (ör. F13 ya da Ctrl + Alt + F12), sonra burada o tuşa bas."),
+      ipucu("Farenin yan / ek tuşları burada görünmüyorsa: farenin DPI tuşu gibi bazı tuşları Windows'a hiç ulaşmaz, fare kendi içinde işler. Farenin yazılımında (ör. SteelSeries GG > fare > Düğmeler) o tuşa kullanmadığın bir klavye tuşu ya da birleşimi ata (ör. F13 ya da Ctrl + Alt + F12), sonra burada o tuşa bas."),
       el("div", "aciklama", "Gelen olaylar (tuşa basınca hiçbir şey çıkmıyorsa o tuş Windows'a ulaşmıyor):"), tani);
     await py("kisayol_basla");
     const yokla = setInterval(async () => {

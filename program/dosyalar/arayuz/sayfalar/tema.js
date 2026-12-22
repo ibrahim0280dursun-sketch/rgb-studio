@@ -7,7 +7,7 @@
 sayfalar.tema = (() => {
   const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", yok: "Yok" };
   const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", yok: "Yok" };
-  const ARKA = { duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", we: "Wallpaper Engine…" };
+  const arka = () => ({ duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", ...(durumu.we_tema ? { we: "Wallpaper Engine…" } : {}) });
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili" };
@@ -117,7 +117,7 @@ sayfalar.tema = (() => {
   async function disaAktar() {
     const kod = await py("tema_kod", ad), p = pencereAc(`“${ad}” temasını dışa aktar`, true), y = el("textarea");
     y.value = kod; y.readOnly = true;
-    p.govde.append(aciklama("Paylaşım kodu. Arkadaşın Tema > İçe aktar ile ekleyebilir. Duvar kağıdı ve eklediğin yazı tipi dosyası koda girmez: onda yoksa düz arka plan ve Segoe UI kullanılır."), y);
+    p.govde.append(ipucu("Paylaşım kodu. Arkadaşın Tema > İçe aktar ile ekleyebilir. Duvar kağıdı ve eklediğin yazı tipi dosyası koda girmez: onda yoksa düz arka plan ve Segoe UI kullanılır."), y);
     p.alt.append(dugme("Dosyaya kaydet…", "sol", async () => { const r = await py("tema_dosyaya", ad); if (!hataVarsa(r) && r) bilgi("Kaydedildi: " + r.yol); }),
       dugme("Kodu kopyala", "onay", () => { y.select(); document.execCommand("copy"); }), dugme("Kapat", "", () => p.kapat(null)));
   }
@@ -144,7 +144,7 @@ sayfalar.tema = (() => {
       kutular.append(k);
     }
     p.govde.append(kagitlar.length ? kutular : aciklama("Wallpaper Engine bulunamadı ya da kütüphanende kullanılabilir duvar kağıdı yok."),
-      aciklama("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine çizebildiği için durağan önizleme resmi kullanılır; web türündekiler listelenmez."));
+      ipucu("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine çizebildiği için durağan önizleme resmi kullanılır; web türündekiler listelenmez."));
     p.alt.append(dugme("Kapat", "", () => p.kapat(null)));
     await p.bitti;
     bitince();
@@ -191,7 +191,7 @@ sayfalar.tema = (() => {
     return d;
   }
   function arkaPlan() {
-    const d = el("div"), s = secim(ARKA, "arkaplan", k => { if (k === "we") return duvarSec(goster); degis("arkaplan", k); goster(); });
+    const d = el("div"), s = secim(arka(), "arkaplan", k => { if (k === "we") return duvarSec(goster); degis("arkaplan", k); goster(); });
     const gorunurluk = ayar("Duvar kağıdı görünürlüğü", "gorunurluk", 10, 100, x => "%" + x);
     const goster = () => { s.goster(); gorunurluk.hidden = t.arkaplan !== "we"; };
     goster();
@@ -213,7 +213,7 @@ sayfalar.tema = (() => {
       dugme("＋  Yeni tema", "", async () => { if (await ayril()) yeniTema("Temam", v.temalar.find(x => x.ad === "Mor").t); }),
       dugme("✎  Kopyala", "", () => yeniTema(ad + " kopya", t)),
       dugme("⇩  İçe aktar", "", iceAktar), dugme("⇪  Dışa aktar", "", async () => { if (await ayril()) disaAktar(); }));
-    weYolu(we);
+    if (durumu.we_tema) weYolu(we);
 
     adGirisi = el("input");
     adGirisi.type = "text"; adGirisi.maxLength = 40; adGirisi.value = ad; adGirisi.disabled = !benim;

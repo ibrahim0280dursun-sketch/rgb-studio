@@ -47,7 +47,7 @@ sayfalar.cihazlar = (() => {
     if (!b) return;
     const p = pencereAc("Bölge ayarı", true), g = p.govde;
     const st = { fan: b.fan, ters: b.ters, parlaklik: b.parlaklik, led: b.led, gorunen: b.gorunen }, h = b.halka;
-    const baslik = t => g.append(el("div", "baslik-alt", t)), not = t => g.append(el("p", "aciklama", t));
+    const baslik = t => g.append(el("div", "baslik-alt", t)), not = t => g.append(ipucu(t));
     const toplam = () => Math.max(1, b.boyutlanir ? st.led : (b.matris ? b.sabit : st.gorunen));
     let halkaYenile = () => {};
     g.append(el("div", "buyuk", b.baslik), el("div", "aciklama", b.cihaz));

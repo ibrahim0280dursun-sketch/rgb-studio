@@ -59,7 +59,7 @@ sayfalar.modlar = (() => {
     isikCiz(); duvarCiz(); acCiz();
     govde.append(el("div", "baslik-alt", "Adı"), ad, el("div", "baslik-alt", "Işıklar"), isik,
       el("div", "baslik-alt", "Duvar kağıdı"), duvar,
-      el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar."), acilacak, ara, adaylar, ipucu, hata);
+      el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu, hata);
     p.govde.append(govde);
     if (eski) {
       const sil = dugme("Sil", "tehlike sol", async () => { if (await onayla(`"${eski.ad}" modu silinsin mi?`, "Sil", true)) { p.kapat(null); yaz(await py("kip_sil", eski.id)); } });
@@ -91,7 +91,7 @@ sayfalar.modlar = (() => {
     const yeni = el("div", "dizi esit");
     yeni.append(dugme("＋  Yeni mod", "onay", () => duzenle(null)));
     yeni.style.setProperty("--n", 1);
-    kok.replaceChildren(kart("Modlar", aciklama("Işıkları, ekranların duvar kağıdını ve açılacak uygulamaları tek tıkla ayarlar. Açık moda yeniden basınca önceki ışıklar ve duvar kağıdı döner. Aynı modlar telefondaki Modlar sayfasında da var."), yeni), izgara);
+    kok.replaceChildren(kart("Modlar", ipucu("Işıkları, ekranların duvar kağıdını ve açılacak uygulamaları tek tıkla ayarlar. Açık moda yeniden basınca önceki ışıklar ve duvar kağıdı döner. Aynı modlar telefondaki Modlar sayfasında da var."), yeni), izgara);
   }
 
   async function tazele() { v = await py("kipler"); ciz(); }
