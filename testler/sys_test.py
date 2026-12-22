@@ -41,7 +41,7 @@ except RuntimeError as e: print("hiç yol yoksa:", e)
 print("hata çevirisi:", r.friendly_audio_error(RuntimeError("soundcard yüklü değil | PyAudioWPatch yüklü değil")))
 
 # 3) OpenRGB.exe bulma (Downloads altında 3 seviye derin)
-home=tempfile.mkdtemp(); os.environ["HOME"]=home
+home=tempfile.mkdtemp(); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
 p=os.path.join(home,"Downloads","OpenRGB_1.0rc2_Windows_64","OpenRGB Windows 64-bit"); os.makedirs(p)
 open(os.path.join(p,"OpenRGB.exe"),"w").close()
 found=r.find_openrgb(""); print("bulundu:", found); assert found and found.endswith("OpenRGB.exe")
@@ -54,6 +54,7 @@ assert not r.claim_single_instance(lambda: None)      # ikinci kopya: ilkini ön
 time.sleep(0.3); assert shown==[1]; print("tek kopya OK")
 
 # 5) yardımcılar
+r.set_layout("tr_q")                     # tuş yerleri Türkçe Q'ya göre; Windows'un klavye dili ne olursa olsun
 assert r.key_candidates(NS(name=None, vk=0x51, char='q'))==['q']
 assert r.key_candidates(NS(name=None, vk=0xBA, char='ş'))==[';']          # Türkçe Q: ş tuşu fiziksel ; konumu
 assert r.key_candidates(NS(name="shift_r", vk=None))==['right shift']
