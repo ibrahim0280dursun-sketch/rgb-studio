@@ -143,14 +143,14 @@ async function renkSec(hex) {
   return (await pencere("Renk seç", "Tamam", onizle, l1, l2, l3)) ? renk() : null;
 }
 
-// başlığa dokununca kapanan bölümler: kapalılar hatırlanır
-const kapali = new Set(JSON.parse(localStorage.getItem("kapali") || "[]"));
+// başlığa dokununca kapanan bölümler: kullanıcının seçimi hatırlanır; seçmediyse yalnızca bunlar açık gelir (uzun listeler kapalı)
+const ACIK_GELEN = ["Cihazlar", "Efektler", "Favoriler", "Renkler", "Şemalar", "Fan ön ayarları", "Bilgisayar", "Uygulama"];
+const bolumler = JSON.parse(localStorage.getItem("bolumler")) || Object.fromEntries(JSON.parse(localStorage.getItem("kapali") || "[]").map((ad) => [ad, false]));      // "kapali": 14.8'e kadarki kayıt
 function katlanir(d) {
-  d.open = !kapali.has(d.dataset.ad);
-  d.addEventListener("toggle", () => {
-    if (!d.isConnected) return;
-    kapali[d.open ? "delete" : "add"](d.dataset.ad);
-    localStorage.setItem("kapali", JSON.stringify([...kapali]));
+  d.open = bolumler[d.dataset.ad] ?? ACIK_GELEN.includes(d.dataset.ad);
+  d.querySelector("summary").addEventListener("click", () => {      // tıklama anında d.open henüz eski durum
+    bolumler[d.dataset.ad] = !d.open;
+    localStorage.setItem("bolumler", JSON.stringify(bolumler));
   });
   return d;
 }
@@ -187,15 +187,16 @@ function ciz() {
     $("cihazlar").replaceChildren(...gruplar.map((g) => dugmesi(g.ad, g.uyeler, g.adlar.join(", "))),
       ...isik.bolgeler.filter((b) => !gruplu.has(b.id)).map((b) => dugmesi(b.ad, [b.id])));
   });
-  degistiyse("modlar", [isik.hedef ?? isik.mod, isik.bolumler], () => {
-    const kap = $("modlar");
-    kap.replaceChildren();
-    const favler = isik.bolumler.flatMap((b) => b.modlar.filter((m) => m.fav));
-    const gruplar = [{ ad: "Favoriler", modlar: favler }, ...isik.bolumler];
-    for (const b of gruplar) {
-      if (!b.modlar.length) continue;
-      kap.append(bolum(b.ad, ...b.modlar.map((m) => tus(m.ad, m.k === (isik.hedef ?? isik.mod), async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }))));
+  const simdiki = isik.hedef ?? isik.mod, aranan = $("efekt-ara").value.trim().toLocaleLowerCase("tr");
+  degistiyse("modlar", [simdiki, isik.bolumler, aranan], () => {
+    const kap = $("modlar"), hepsi = isik.bolumler.flatMap((b) => b.modlar);
+    const dugmeler = (l) => l.map((m) => tus(m.ad, m.k === simdiki, async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }));
+    $("simdiki").textContent = hepsi.find((m) => m.k === simdiki)?.ad || "";
+    if (aranan) {
+      const bulunan = hepsi.filter((m) => m.ad.toLocaleLowerCase("tr").includes(aranan));
+      return kap.replaceChildren(bulunan.length ? el("div", { className: "satir" }, ...dugmeler(bulunan)) : el("p", { className: "ipucu", textContent: "Bu adda efekt yok." }));
     }
+    kap.replaceChildren(...[{ ad: "Favoriler", modlar: hepsi.filter((m) => m.fav) }, ...isik.bolumler].filter((b) => b.modlar.length).map((b) => bolum(b.ad, ...dugmeler(b.modlar))));
   });
   degistiyse("palet", isik.palet, () => {
     $("palet").replaceChildren(...isik.palet.map((r, i) => {
@@ -279,6 +280,7 @@ function kaydirici(id, ad) {
 }
 kaydirici("parlaklik", "parlaklik");
 kaydirici("hiz", "hiz");
+$("efekt-ara").oninput = ciz;
 
 // ---- bilgisayarı uyut / kapat (bilgisayarda izin verildiyse) ----
 // [soru, düğme, geri sayım yazısı, bağlantı kopunca, süre dolunca]
