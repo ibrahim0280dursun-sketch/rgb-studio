@@ -40,6 +40,8 @@ def gez():
         for n in (1, 0):
             js("document.querySelector('#ozellikler [data-k=ses] input').click()")
             bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
+            # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
+            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==9", "kart yenilenmedi")
         # açıklamalar: gizli / soru işareti (üzerine gelince açılır, Esc kapatır) / yazı
         GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
         bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")
