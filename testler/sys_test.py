@@ -41,7 +41,7 @@ except RuntimeError as e: print("hiç yol yoksa:", e)
 print("hata çevirisi:", r.friendly_audio_error(RuntimeError("soundcard yüklü değil | PyAudioWPatch yüklü değil")))
 
 # 3) OpenRGB.exe bulma (Downloads altında 3 seviye derin)
-home=tempfile.mkdtemp(); os.environ["HOME"]=home
+home=tempfile.mkdtemp(); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
 p=os.path.join(home,"Downloads","OpenRGB_1.0rc2_Windows_64","OpenRGB Windows 64-bit"); os.makedirs(p)
 open(os.path.join(p,"OpenRGB.exe"),"w").close()
 found=r.find_openrgb(""); print("bulundu:", found); assert found and found.endswith("OpenRGB.exe")
