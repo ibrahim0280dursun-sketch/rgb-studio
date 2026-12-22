@@ -135,7 +135,8 @@ sayfalar.sistem = (() => {
           ipucu("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
           el("div", "baslik-alt", "Fare ve klavye"),
           onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
-          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
+          onayKutusu("Yönetici izni ekranında da çalışsın", v.uac, a => py("ayar", "phone_uac", a)),
+          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yönetici izni ekranı da açıksa Windows'un izin sorularını o telefon da onaylayabilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
         parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);

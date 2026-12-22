@@ -22,6 +22,7 @@ from .efektler import color_badge
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
+from . import izin_ekrani
 from .kipler import Kipler
 from .ikon import create_shortcut, ICON_B64
 from .kayit import gunluk
@@ -53,7 +54,7 @@ KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
-                   "phone_power", "phone_mouse")
+                   "phone_power", "phone_mouse", "phone_uac")
 
 
 def _rgb(h):
@@ -83,6 +84,7 @@ class Kopru:
         self._renk_iz = self._renk_klasor = None  # _renk_bak: son bakılan dosya tarihleri, açık duvar kağıdının klasörü
         self._renk_hata = ""
         self._fare = Fare()
+        self._izin_ekrani = izin_ekrani.IzinEkrani()
         self._ekranda = ekranda.Ekranda()
         self._kipler = Kipler(app, self._ekranda)
         duvar.OZEL = app.s.get("we_path") or ""
@@ -1046,7 +1048,7 @@ class Kopru:
         adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
                 "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
-                "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")),
+                "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")), "uac": bool(self._app.s.get("phone_uac")),
                 "uzak": bool(self._app.s.get("phone_tunnel")),
                 "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
 
@@ -1068,7 +1070,12 @@ class Kopru:
     def girdi(self, olaylar):
         """Telefondan fare / klavye olayları (fare.py). Yalnızca Sistem kartında izin verildiyse."""
         self._fare_izni()
-        self._fare.isle(olaylar)
+        if not izin_ekrani.acik():
+            self._fare.isle(olaylar)
+        elif self._app.s.get("phone_uac"):
+            self._izin_ekrani.yolla(olaylar)
+        else:
+            raise PermissionError("Bilgisayar yönetici izni soruyor. Telefondan yanıtlamak için: Sistem > Telefondan kontrol")
         return True
 
     def oyuna_don(self):
