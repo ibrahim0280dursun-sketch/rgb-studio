@@ -1,0 +1,151 @@
+"""Duvar kağıdını Wallpaper Engine projesi olarak yazar, geri okur ve masaüstüne uygular."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import uuid
+
+from PIL import Image
+
+from ..ayarlar import APP_DIR
+from .kutuphane import _icindeki, _proje, we_klasoru
+
+ARAYUZ = os.path.join(APP_DIR, "arayuz", "duvar")
+RESIM = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif")
+VIDEO = (".webm",)
+CEVRILEN = (".mp4", ".m4v", ".mov")          # açılırken arayuz/duvar/video.js WebM'e çevirir
+BAS = "window.TASARIM = "
+SAYFA = """<!doctype html>
+<html lang="tr"><meta charset="utf-8"><title>RGB Studio</title>
+<style>html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }</style>
+<body><div id="sahne"></div>
+<script src="tasarim.js"></script><script src="ogeler.js"></script><script src="hava.js"></script><script src="cizim.js"></script><script>duvarKagidi();</script>
+"""
+
+
+def _yaz(yol, metin):
+    """Yarım dosya kalmasın: önce yanına yazılır, sonra yerine geçer."""
+    with open(yol + ".yeni", "w", encoding="utf-8") as f:
+        f.write(metin)
+    os.replace(yol + ".yeni", yol)
+
+
+def web_hazirla(kaynak, sayfa, hedef):
+    """İndirilen web duvar kağıdını hedef klasöre kopyalar ve sayfasına kopru.js'i ekler (aslına dokunulmaz)."""
+    shutil.copytree(kaynak, hedef)
+    yol = os.path.join(hedef, sayfa)
+    with open(yol, "rb") as f:
+        d = f.read()
+    m = (re.search(rb"<head(\s[^>]*)?>", d, re.I) or re.search(rb"<html(\s[^>]*)?>", d, re.I) or re.search(rb"<!doctype[^>]*>", d, re.I))
+    i = m.end() if m else 0
+    with open(yol, "wb") as f:
+        f.write(d[:i] + b'<script src="' + b"../" * sayfa.count("/") + b'ds-kopru.js"></script>' + d[i:])
+
+
+def bizim_mi(klasor):
+    return os.path.isfile(os.path.join(klasor, "tasarim.js"))
+
+
+def resimler(t):
+    """Tasarımın kendi dosyası olan parçaları: resim öğeleri ve öndeki katman."""
+    return [o for o in t["ogeler"] if o.get("tur") == "resim"] + ([t["on"]] if t.get("on") else [])
+
+
+def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None):
+    """tasarim + arka plan (dosya; web ise web_hazirla'nın klasörü) -> proje klasörü. klasor verilmezse yeni klasör açılır; verilirse yalnızca bizimkinin üstüne yazar.
+    ekler: {kimlik: dosya}, resim öğelerinin ve öndeki katmanın dosyaları."""
+    if klasor is None or not os.path.isdir(klasor):         # açıkken Wallpaper Engine'den silinmiş olabilir
+        kok = kok or os.path.join(we_klasoru(), "projects", "myprojects")
+        klasor = os.path.join(kok, "duvar-studio-" + uuid.uuid4().hex[:8])
+        os.makedirs(klasor)
+    elif not bizim_mi(klasor):
+        raise ValueError("Bu klasör Duvar Kağıdı sayfasının değil; üstüne yazılmadı.")
+    uz = os.path.splitext(arka)[1].lower()
+    if os.path.normcase(os.path.dirname(os.path.abspath(arka))) == os.path.normcase(os.path.abspath(klasor)):
+        ad = os.path.basename(arka)
+    else:                                                   # her görsel yeni adla: eskisi masaüstünde açık (kilitli) olabilir
+        ad = "arka-" + uuid.uuid4().hex[:8] + uz
+        (shutil.copytree if os.path.isdir(arka) else shutil.copyfile)(arka, os.path.join(klasor, ad))
+    web = os.path.isdir(arka)
+    t = json.loads(json.dumps(tasarim))
+    t["arka"]["dosya"] = ad + "/" + t["arka"]["sayfa"] if web else ad
+    t["arka"]["tur"] = "web" if web else "video" if uz in VIDEO else "resim"
+    for r in resimler(t):
+        r.pop("adres", None)
+        kaynak = (ekler or {})[r.pop("kimlik")]
+        with open(kaynak, "rb") as f:                       # adı içeriğinden: aynı resim bir kez durur, değişmeyen yeniden yazılmaz
+            r["dosya"] = "ek-" + hashlib.sha1(f.read()).hexdigest()[:12] + os.path.splitext(kaynak)[1].lower()
+        if not os.path.isfile(os.path.join(klasor, r["dosya"])):
+            shutil.copyfile(kaynak, os.path.join(klasor, r["dosya"]))
+    kalan = {ad, *(r["dosya"] for r in resimler(t))}
+    p = {"file": "index.html", "title": str(t.get("ad") or "Duvar kağıdım"), "type": "web",
+         "general": {"supportsaudioprocessing": True, "properties": {}}}
+    gorsel = os.path.join(klasor, ad) if uz in RESIM else ""
+    if web:
+        shutil.copyfile(os.path.join(ARAYUZ, "kopru.js"), os.path.join(klasor, ad, "ds-kopru.js"))
+        gorsel = _icindeki(os.path.join(klasor, ad), _proje(os.path.join(klasor, ad)).get("preview"))
+    if gorsel:
+        try:
+            with Image.open(gorsel) as im:
+                im = im.convert("RGB")
+                im.thumbnail((512, 512))
+                im.save(os.path.join(klasor, "preview.jpg"), quality=88)
+            p["preview"] = "preview.jpg"
+        except (OSError, ValueError):
+            pass                                            # önizleme olmadan da çalışır
+    for js in ("cizim.js", "hava.js", "ogeler.js"):
+        shutil.copyfile(os.path.join(ARAYUZ, js), os.path.join(klasor, js))
+    if web:                                                 # Wallpaper Engine çerçevede yerel sayfa açtırmaz: metni cizim.js yazar
+        with open(os.path.join(klasor, t["arka"]["dosya"]), encoding="utf-8", errors="replace") as f:
+            _yaz(os.path.join(klasor, "web.js"), "window.WEB_SAYFA = " + json.dumps(f.read(), ensure_ascii=False) + ";\n")
+    _yaz(os.path.join(klasor, "index.html"), SAYFA.replace("<script", '<script src="web.js"></script><script', 1) if web else SAYFA)
+    _yaz(os.path.join(klasor, "project.json"), json.dumps(p, ensure_ascii=False, indent=1))
+    _yaz(os.path.join(klasor, "tasarim.js"), BAS + json.dumps(t, ensure_ascii=False) + ";\n")
+    for eski in os.listdir(klasor):
+        if eski.startswith(("arka-", "ek-")) and eski not in kalan:
+            eski = os.path.join(klasor, eski)
+            try:
+                (shutil.rmtree if os.path.isdir(eski) else os.remove)(eski)
+            except OSError:
+                pass                                        # masaüstünde açık: sonraki kayıtta silinir
+    return klasor
+
+
+def oku(klasor):
+    """(tasarim, arka plan dosyasının yolu; web ise klasörünün yolu)."""
+    try:
+        with open(os.path.join(klasor, "tasarim.js"), encoding="utf-8") as f:
+            t = json.loads(f.read().removeprefix(BAS).rstrip().rstrip(";"))
+        web = t["arka"].get("tur") == "web"
+        arka = os.path.join(klasor, os.path.basename(t["arka"]["dosya"].split("/")[0]))
+        t["ogeler"], t["ekranlar"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise ValueError("Bu duvar kağıdının tasarım dosyası bozuk.") from e
+    if not (os.path.isdir(arka) if web else os.path.isfile(arka)):
+        raise ValueError("Bu duvar kağıdının arka plan dosyası silinmiş.")
+    return t, arka
+
+
+def duzen(we=None):
+    """Wallpaper Engine'in ekran düzeni: 0 ekran başına, 1 tek duvar kağıdını uzat, 2 kopyala; okunamazsa None."""
+    try:
+        with open(os.path.join(we or we_klasoru(), "config.json"), encoding="utf-8-sig") as f:
+            c = json.load(f)
+        c = c.get(os.environ.get("USERNAME", "")) or next(v for v in c.values() if isinstance(v, dict) and "general" in v)
+        return c["general"]["wallpaperconfig"]["layout"] or 0
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
+        return None
+
+
+def acik_mi():
+    c = subprocess.run(["tasklist", "/FI", "IMAGENAME eq wallpaper64.exe", "/NH"], capture_output=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    return b"wallpaper64.exe" in c.stdout.lower()
+
+
+def uygula(klasor):
+    subprocess.Popen([os.path.join(we_klasoru(), "wallpaper64.exe"), "-control", "openWallpaper", "-file",
+                      os.path.join(klasor, "project.json")])

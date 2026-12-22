@@ -27,8 +27,8 @@ _kilit = threading.Lock()
 ANAHTAR = secrets.token_urlsafe(16)      # adresin parçası: telefon kumandası dosyayı ağa da açar, adresi yalnızca eşleşmiş telefon öğrenir
 
 
-def steam_klasorleri():
-    """Bütün Steam kütüphanelerindeki Wallpaper Engine atölye klasörleri (Steam yoksa boş)."""
+def steam_kutuphaneleri():
+    """Steam kütüphane klasörleri (Steam yoksa boş)."""
     try:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
@@ -41,12 +41,12 @@ def steam_klasorleri():
             yollar += [y.replace("\\\\", "\\") for y in re.findall(r'"path"\s+"([^"]+)"', f.read())]
     except OSError:
         pass
-    cikti = []
-    for y in yollar:
-        k = os.path.normpath(os.path.join(y, "steamapps", "workshop", "content", WE_APP))
-        if os.path.isdir(k) and os.path.normcase(k) not in map(os.path.normcase, cikti):
-            cikti.append(k)
-    return cikti
+    return list({os.path.normcase(os.path.normpath(y)): os.path.normpath(y) for y in yollar}.values())
+
+
+def steam_klasorleri():
+    """Bütün Steam kütüphanelerindeki Wallpaper Engine atölye klasörleri."""
+    return [k for y in steam_kutuphaneleri() if os.path.isdir(k := os.path.join(y, "steamapps", "workshop", "content", WE_APP))]
 
 
 def coz(yol):

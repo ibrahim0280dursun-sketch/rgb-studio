@@ -39,7 +39,7 @@ from .duzen import Duzen
 from .motor import Motor
 
 PAGES = (("isiklar", "Işıklar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
-         ("tema", "Tema"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
+         ("tema", "Tema"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
 
 
 class App(Modlar, IsikAyarlari, Duzen, Motor):
@@ -291,7 +291,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             items.append(pystray.MenuItem("OpenRGB'yi yeniden başlat", post("orgb")))
         if "restart" in on:
             items.append(pystray.MenuItem("RGB Studio'yu yeniden başlat", post("restart")))
-        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Çıkış", post("quit"))]
+        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Çıkış", post("quit?"))]
         return pystray.Menu(*items)
 
     def _refresh_tray(self):

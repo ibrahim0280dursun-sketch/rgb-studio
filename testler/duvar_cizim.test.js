@@ -1,0 +1,64 @@
+// Çalıştır: node --test testler/duvar_cizim.test.js
+const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
+const c = vm.createContext({});
+vm.runInContext(["ogeler", "hava", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA;", c);
+const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
+const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
+
+test("üç aynı ekran yan yana: hizalama hiçbir şeyi değiştirmez", () => {
+  const u = [E(1920, 0, 1920, 1080), E(0, 0, 1920, 1080), E(3840, 0, 1920, 1080)];
+  c.sablon(u, true).forEach((s, i) => assert.deepEqual([s.x, s.y, s.w, s.h, s.k], [u[i].x, 0, 1920, 1080, 1]));
+  assert.deepEqual({ ...c.saran(u) }, { x: 0, y: 0, w: 5760, h: 1080 });
+});
+test("farklı yoğunluk: ekranlar değmeye devam eder, gerçek boyut oranı tutar", () => {
+  const [a, b] = c.sablon([E(0, 0, 2560, 1440, 4), E(344, -1080, 1920, 1080, 3)], true);
+  yakin(b.y + b.h, a.y); yakin(b.w, 2560); yakin(b.k, .75); yakin((b.x + b.w / 2) / 2560, 1304 / 2560);
+});
+test("zincir: ortadaki üzerinden bağlanan ekran da değer", () => {
+  const [, b, d] = c.sablon([E(0, 0, 1000, 1000, 4), E(1000, 0, 1000, 1000, 2), E(2000, 0, 1000, 1000, 4)], true);
+  yakin(b.x, 1000); yakin(b.w, 2000); yakin(d.x, 3000);
+});
+test("yoğunluğu bilinmeyen ekran varsa piksel düzeni", () => {
+  assert.equal(c.sablon([E(0, 0, 100, 100), E(100, 0, 100, 100, 0)], true)[1].x, 100);
+});
+test("arka plan her durumda ekranları ve parallax payını örter", () => {
+  for (const ek of [[E(0, 0, 1920, 1080)], [E(0, 0, 5760, 1080)], [E(0, 0, 2560, 1440), E(344, -1080, 1920, 1080, 3)]])
+    for (const [w, h] of [[1920, 1080], [500, 3000], [8000, 400]])
+      for (const a of [{}, { x: 9999, y: -9999, olcek: .01 }, { x: -9999, y: 9999, olcek: 7 }]) {
+        const S = c.sablon(ek, true), B = c.saran(S), o = c.ortu(a, w, h, S, 40), p = 39.99;
+        assert.ok(o.x <= B.x - p && o.y <= B.y - p && o.x + w * o.olcek >= B.x + B.w + p && o.y + h * o.olcek >= B.y + B.h + p);
+      }
+});
+test("ses: her çubuk sayısında bütün bantlar kullanılır, simetride bas ortada", () => {
+  const ses = new Array(128).fill(0); ses[63] = .5; ses[0] = ses[64] = .8;
+  for (const sayi of [8, 32, 50, 96]) {
+    const v = c.sesBol(ses, { ...c.OGE_ILK.cubuk, sayi });
+    assert.equal(v.length, sayi); assert.equal(v[0], .8); assert.equal(v[sayi - 1], .5);
+    const s = c.sesBol(ses, { ...c.OGE_ILK.cubuk, sayi, simetri: true });
+    assert.deepEqual([s[sayi / 2 - 1], s[sayi / 2], s[0], s[sayi - 1]], [.8, .8, .5, 0]);
+  }
+  assert.equal(c.sesBol(ses, { ...c.OGE_ILK.cubuk, duyar: 300 })[0], 1);
+});
+test("öndeki katman: aynı orandaki kesim arka planın tam üstüne oturur, kaydıkça kenarı açılmaz", () => {
+  const R = { x: -100, y: -50, w: 1920, h: 1080 }, on = { buyuk: 100, sx: 0, sy: 0 };
+  assert.deepEqual({ ...c.onYer(on, 3840, 2160, R, 0) }, { x: -100, y: -50, olcek: .5 });
+  const g = 40, y = c.onYer(on, 3840, 2160, R, g);
+  assert.ok(y.x <= R.x - g && y.x + 3840 * y.olcek >= R.x + R.w + g && y.y + 2160 * y.olcek >= R.y + R.h + g);
+});
+test("palet: baskın renk, ikinci renk ve renksiz resim", () => {
+  const resim = (...r) => Uint8ClampedArray.from(r.flatMap(([n, ...p]) => Array(n).fill([...p, 255]).flat())), ton = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const [a, b] = c.palet(resim([60, 20, 40, 200], [30, 220, 60, 20], [10, 128, 128, 128])).map(ton);
+  assert.ok(a[2] > a[0] && a[2] > a[1]); assert.ok(b[0] > b[1] && b[0] > b[2]);
+  const [az] = c.palet(resim([97, 20, 20, 20], [3, 200, 20, 30])).map(ton); assert.ok(az[0] > az[1] && az[0] > az[2]);     // karanlıkta küçük kırmızı
+  assert.deepEqual([...c.palet(resim([100, 90, 90, 90]))], ["#ffffff", "#c9ced6"]);
+});
+test("hava: her tane alanın içinde kalır, geri sarılmaz", () => {
+  const B = { x: 344, y: -1080, w: 2560, h: 2520 };
+  for (const tur of Object.keys(c.HAVA).filter(k => k !== "yok")) for (const T of [0, 3.7, 9e5]) for (let i = 0; i < 300; i++) {
+    const p = c.havaTane(tur, i, T, B, 1), m = 1301;
+    assert.ok(p.x >= B.x - m && p.x <= B.x + B.w + m && p.y >= B.y - m && p.y <= B.y + B.h + m && p.r > 0 && p.a >= 0 && p.a <= 1, tur);
+  }
+  assert.equal(c.havaAdet({ tur: "yagmur", yogunluk: 200 }, { w: 1e5, h: 1e5 }, 1), 4000);
+});
+test("selamlama saate göre", () => assert.deepEqual([4, 5, 11, 17, 22].map(c.selam), ["İyi geceler", "Günaydın", "İyi günler", "İyi akşamlar", "İyi geceler"]));
+test("saat yazıyla", () => assert.deepEqual([0, 5, 10, 21, 45].map(c.yaziyla), ["sıfır", "beş", "on", "yirmi bir", "kırk beş"]));

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Duvar Kağıdı</title>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<aside id="sol">
+  <h2>Duvar kağıdı</h2>
+  <div class="dugmeler">
+    <button class="dugme" id="yeni">Yeni</button>
+    <button class="dugme" id="dosya">Fotoğraf / video seç</button>
+    <button class="dugme" id="kutuphane">Kütüphaneden aç</button>
+  </div>
+  <h2>Düzenle</h2>
+  <div class="dugmeler">
+    <button class="dugme" id="geri" title="Ctrl+Z" disabled>Geri al</button>
+    <button class="dugme" id="ileri" title="Ctrl+Y" disabled>İleri al</button>
+  </div>
+  <h2>Ekle</h2>
+  <div class="dugmeler" id="ekle"></div>
+  <h2>Ekranlar</h2>
+  <p id="ekran-bilgi" class="soluk"></p>
+  <label class="satir"><input type="checkbox" id="hizala" disabled> <span>Gerçek boyuta göre hizala</span></label>
+  <div class="dugmeler"><button class="dugme" id="ekran-oku">Ekranları yeniden oku</button></div>
+</aside>
+<main id="alan" tabindex="0" aria-label="Önizleme: öğeleri ve arka planı sürükle, tekerlekle büyüt">
+  <div id="sahne"></div>
+  <div id="cerceveler"></div>
+  <div id="bos"><b>Bir fotoğraf seçerek başla</b><span>ya da indirdiğin duvar kağıtlarından birini aç</span></div>
+</main>
+<aside id="sag">
+  <h2 id="ayar-baslik">Arka plan</h2>
+  <div id="ayarlar"></div>
+  <div id="alt">
+    <div id="cevirme" hidden><span></span><progress max="1" value="0"></progress></div>
+    <p id="mesaj" role="status"></p>
+    <label class="alan-ad">Ad <input id="ad" type="text" maxlength="120" value="Duvar kağıdım"></label>
+    <div class="dugmeler">
+      <button class="dugme" id="kaydet">Kaydet</button>
+      <button class="dugme ana" id="uygula">Masaüstüne uygula</button>
+    </div>
+  </div>
+</aside>
+<dialog id="pencere"><h2></h2><div class="govde"></div><div class="dugmeler"><button class="dugme" id="kapat">Kapat</button></div></dialog>
+<script src="../gorunum.js"></script>
+<script src="ogeler.js"></script>
+<script src="hava.js"></script>
+<script src="cizim.js"></script>
+<script src="video.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
