@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.21
+- Duvar kağıdı: ekranları örtsün diye büyütülen fotoğraf ve videolar artık daha net. Kadraj değişmez; ekran kartı kenarları koruyarak büyütür (AMD FSR). Arka plan ayarlarındaki "Büyüyen görüntüyü netleştir" kutucuğuyla kapanır.
+- Eskiden kaydettiğin duvar kağıdında açılması için onu kütüphaneden açıp yeniden "Masaüstüne uygula"ya tıkla.
+
 ## 14.20
 - Telefondaki Ekran sayfası artık YouTube'u ve siteleri gerçekten seçili olan varsayılan tarayıcıda açıyor (Firefox seçiliyken Edge açılabiliyordu).
 - Telefonun faresi ve klavyesi yönetici izni ekranında da çalışabiliyor: Sistem > Telefondan kontrol > "Yönetici izni ekranında da çalışsın" (kapalı gelir).

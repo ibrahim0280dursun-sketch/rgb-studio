@@ -86,7 +86,7 @@ function resimPaleti(kaynak) {
 const BICIM = `
 .ds-ekran { position: absolute; overflow: hidden; transform-origin: 0 0; background: #000; }
 .ds-arka { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; border: 0; pointer-events: none; will-change: transform; }
-.ds-karart, .ds-hava { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ds-net, .ds-karart, .ds-hava { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ds-on { position: absolute; left: 0; top: 0; z-index: 3; transform-origin: 0 0; max-width: none; pointer-events: none; will-change: transform; }` + OGE_BICIM;
 
 class Sahne {
@@ -115,7 +115,7 @@ class Sahne {
       kaynak.src = adres;
     });
     this.kaynak?.pause?.();
-    this.kaynak = kaynak; this.video = video; this.web = web; this.t = tasarim;
+    this.kaynak = kaynak; this.video = video; this.web = web; this.t = tasarim; this.netYok = false;
     tasarim.suzgec = { ...SUZGEC_ILK, ...tasarim.suzgec }; tasarim.hava = { ...HAVA_ILK, ...tasarim.hava };
     tasarim.ogeler = tasarim.ogeler.map(o => ({ ...OGE_ILK[o.tur], ...o }));       // eski kayıtta olmayan ayarlar
     this.en = kaynak.videoWidth || kaynak.naturalWidth; this.boy = kaynak.videoHeight || kaynak.naturalHeight;
@@ -126,8 +126,40 @@ class Sahne {
   // Tek video çözülür, her ekranın tuvaline kopyalanır (ekranlar aynı karede kalsın).
   _kare(v) {
     if (v !== this.kaynak) return;
-    for (const { e } of this.arkalar) e.getContext("2d").drawImage(v, 0, 0);
+    this._kareYaz();
     v.requestVideoFrameCallback(() => this._kare(v));
+  }
+
+  _kareYaz() {
+    for (const { e, net } of this.arkalar)
+      if (net?.acik) { net.yukle(this.kaynak); net.ciz(); } else if (this.video) e.getContext("2d").drawImage(this.kaynak, 0, 0);
+  }
+
+  // Büyütülen arka planın yerine netleştirilmiş tuvali koyar. Bulanıklaştırılan, hareketli (GIF) ya da küçültülen görüntüde ve
+  // ekran kartı yapamıyorsa düz görüntü kalır.
+  _netKur() {
+    const t = this.t, uygun = t.net !== false && !this.web && !t.arka.hareketli && !t.suzgec.bulanik && !this.netYok;
+    let yeni = false;
+    for (const a of this.arkalar) {
+      if (a.n < 0) continue;
+      const acik = uygun && this.arkaYer.olcek * this.yerler[a.n].k > 1.02;
+      try {
+        if (acik && !a.net) {
+          const c = yeniEl("canvas", "ds-net");
+          a.net = new Net(c, () => { if (a.net) { this.netYok = true; this._netKur(); } });      // sürücü sıfırlandı: masaüstü siyah kalmasın
+          a.e.after(c);
+        }
+        if (acik) { const e = t.ekranlar[a.n]; a.net.boyutla(e.w, e.h); }
+        if (acik && !a.net.acik) a.net.yukle(this.kaynak);
+      } catch { this.netYok = true; return this._netKur(); }
+      if (a.net) {
+        yeni ||= a.net.acik && !acik;
+        a.net.acik = acik; a.net.tuval.style.display = acik ? "" : "none";
+        a.net.tuval.style.filter = suzgecRenk(t.suzgec);
+      }
+      a.e.style.visibility = acik ? "hidden" : "";
+    }
+    if (yeni && this.video) for (const { e, net } of this.arkalar) if (!net?.acik) e.getContext("2d").drawImage(this.kaynak, 0, 0);
   }
 
   // n: ekran sırası; -1: editörde ekranların dışında kalan soluk bölüm.
@@ -150,6 +182,7 @@ class Sahne {
   kur() {
     const ekran = this.t.ekranlar.length;
     if (this._kurulu !== this.kaynak || this.ekranlar.length !== ekran) {
+      for (const a of this.arkalar) { const n = a.net; a.net = null; n?.birak(); }
       this.kok.replaceChildren(); this.arkalar = []; this._kurulu = this.kaynak;
       if (this.editor && !this.web) { const e = this._arka(-1); e.classList.add("ds-tasan"); this.kok.append(e); }
       this.ekranlar = this.t.ekranlar.map((_, n) => {
@@ -207,13 +240,15 @@ class Sahne {
     for (const e of this.onler) e.style.filter = renk;
     for (const d of this.ekranlar) d.querySelector(".ds-karart").style.background = z.karart ? `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${z.karart / 100}) 110%)` : "";
     this.hava.kur(t.hava, this.ekranlar, S, t.ekranlar);
+    this._netKur();
     this._arkaYaz(); this._saat(); this._yaz(o => o.tur === "muzik");
   }
 
   _arkaYaz() {
     const a = this.arkaYer, x = a.x + this.par.x, y = a.y + this.par.y, pay = this.pay;
-    for (const { e, n } of this.arkalar) {
+    for (const { e, n, net } of this.arkalar) {
       const s = n < 0 ? { x: 0, y: 0, k: 1 } : this.yerler[n];
+      if (net?.acik) net.ciz(netKutu({ x, y, olcek: a.olcek }, s, this.t.ekranlar[n].w, this.t.ekranlar[n].h));
       e.style.transform = this.web && !this.t.arka.yay                                   // web: her ekranda kendi başına, tam ekran
         ? `translate(${(this.par.x - pay) * s.k}px, ${(this.par.y - pay) * s.k}px)`
         : `translate(${(x - s.x) * s.k}px, ${(y - s.y) * s.k}px) scale(${a.olcek * s.k})`;

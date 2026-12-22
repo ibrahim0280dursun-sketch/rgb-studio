@@ -128,6 +128,7 @@ class Duvar:
             raise ValueError("Bu dosya türü desteklenmiyor. Fotoğraf ya da MP4, MOV, WebM video seç.")
         kimlik = self._ver(yol)
         return {"kimlik": kimlik, "adres": self._adres + kimlik, "ad": ad, "boyut": os.path.getsize(yol),
+                "hareketli": uz in proje.RESIM and proje.hareketli_mi(yol),
                 "tur": "cevir" if uz in proje.CEVRILEN else "video" if uz in proje.VIDEO else "resim"}
 
     def _ek(self, yol):

@@ -13,7 +13,7 @@ const alan = $("alan"), sahne = new Sahne($("sahne"), true);
 const oran = v => Math.max(0, Math.min(1, v));
 const ornekSes = an => Array.from({ length: 128 }, (_, i) => Math.abs(Math.sin(an / 500 + (i % 64) / 5)) * (1 - (i % 64) / 90));
 const bosArka = tur => ({ tur, x: null, y: null, olcek: 0 });
-const bosTasarim = ekranlar => ({ surum: 1, ekranlar, hizala: true, parallaxAcik: true, parallax: 30, ogeler: [], arka: null, on: null });
+const bosTasarim = ekranlar => ({ surum: 1, ekranlar, hizala: true, parallaxAcik: true, parallax: 30, net: true, ogeler: [], arka: null, on: null });
 let t = bosTasarim([]), arkaKimlik = null, secili = -1, gor = { x: 0, y: 0, o: 1 }, kirli = false, surukle = null, cevirme = null, kaydediyor = false, gizli = false;
 
 function mesaj(metin, hata) { $("mesaj").textContent = metin; $("mesaj").className = hata ? "hata" : ""; }
@@ -231,6 +231,7 @@ function arkaAyar() {
     ...(web ? [kutucuk("Tek parça olarak bütün ekranlara yay", t.arka, "yay", yaz2)] : []),
     ...(!web || t.arka.yay ? [kaydirici("Büyütme", yakin, "v", 100, 400, 1, "%", () => buyut(sahne.arkaYer.enAz * yakin.v / 100)),
       dugme("Ortala", "", () => { t.arka.x = t.arka.y = null; kirlet(); yenile(); })] : []),
+    ...(web || t.arka.hareketli ? [] : [kutucuk("Büyüyen görüntüyü netleştir", t, "net")]),
     ...gorunumAyar(yaz2), ...havaAyar(yaz2), ...onAyar(yaz2),
     baslik("Fare"), kutucuk("Fareyle kaysın (parallax)", t, "parallaxAcik", () => { sahne.fare(0, 0); yaz2(); }),
     ...(t.parallaxAcik ? [kaydirici("Kayma miktarı", t, "parallax", 5, PARALLAX_EN_COK, 5, "")] : []),
@@ -420,10 +421,10 @@ function cevirmeBaslat(arka) {
 }
 async function arkaKoy(arka, tasarim) {
   const cevir = arka.tur === "cevir";
-  tasarim.arka.tur = cevir ? "video" : arka.tur;
+  tasarim.arka.tur = cevir ? "video" : arka.tur; tasarim.arka.hareketli = !!arka.hareketli;
   if (arka.tur === "web") Object.assign(tasarim.arka, { sayfa: arka.sayfa, tanim: arka.tanim, ozellik: tasarim.arka.ozellik || {}, yay: !!tasarim.arka.yay });
   await sahne.yukle(tasarim, arka.adres);                   // açılamazsa eldeki tasarım bozulmaz
-  t = tasarim; t.parallaxAcik ??= true; arkaKimlik = arka.kimlik;
+  t = tasarim; t.parallaxAcik ??= true; t.net ??= true; arkaKimlik = arka.kimlik;
   secili = -1;
   if (sahne.video) await new Promise(r => { sahne.kaynak.requestVideoFrameCallback(r); setTimeout(r, 1500); });      // ilk kare gösterilmeden okunursa siyah gelir
   try { t.arkaRenk = arka.tur === "web" ? null : resimPaleti(sahne.kaynak); } catch { t.arkaRenk = null; }
