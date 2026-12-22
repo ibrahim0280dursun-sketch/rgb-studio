@@ -49,16 +49,10 @@ def uygulamalar(yenile=False):
 
 def tarayici():
     """Varsayılan tarayıcının exe yolu; bulunamazsa ""."""
-    import winreg
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
-            kimlik = winreg.QueryValueEx(k, "ProgId")[0]
-        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, kimlik + r"\shell\open\command") as k:
-            m = re.match(r'"([^"]+\.exe)"|(\S+\.exe)', winreg.QueryValueEx(k, None)[0], re.I)
-    except OSError:
-        return ""
-    yol = m and (m[1] or m[2]) or ""
-    return yol if os.path.isfile(yol) else ""
+    # Windows'a sorulur: kayıt defterindeki UserChoice eski seçimde (Edge) kalabiliyor, yenisi UserChoiceLatest'te
+    yol, boy = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+    hata = ctypes.windll.shlwapi.AssocQueryStringW(0x1000, 2, "https", "open", yol, ctypes.byref(boy))     # ASSOCF_IS_PROTOCOL, ASSOCSTR_EXECUTABLE
+    return yol.value if not hata and os.path.isfile(yol.value) else ""
 
 
 def baslat(ac):

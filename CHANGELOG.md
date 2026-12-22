@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.20
+- Telefondaki Ekran sayfası artık YouTube'u ve siteleri gerçekten seçili olan varsayılan tarayıcıda açıyor (Firefox seçiliyken Edge açılabiliyordu).
+- Telefonun faresi ve klavyesi yönetici izni ekranında da çalışabiliyor: Sistem > Telefondan kontrol > "Yönetici izni ekranında da çalışsın" (kapalı gelir).
+
 ## 14.19
 - "Masaüstüne kısayol oluştur" artık eski logoyla kısayol koymuyor: Windows'un sakladığı eski simge de yenileniyor.
 

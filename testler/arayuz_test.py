@@ -24,7 +24,7 @@ app.s["audio_auto"] = True; app._save_now()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is True
 app.s["audio_auto"] = False; app._autosave()
 # 14.0: kapanmakta olan kopya canlı sayılmaz (yeniden başlatılan kopya onu bekler; yoksa ikisi de kapanırdı)
-import time as _t, types as _ty
+import threading as _th, time as _t, types as _ty
 from studio import baslat as _b
 _al, _eski = {}, (_b.claim_single_instance, _b.guncelleme.migrate_old_layout, sys.argv)
 _b.claim_single_instance = lambda *a, **k: _al.update(k) or False
@@ -232,6 +232,12 @@ for _f in (lambda: k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 0), lambda: k.ekran_ekle
 assert [x["ad"] for x in k.ekran_ekle("Oyun", "C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube", "Oyun"]
 assert k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 1) and k.ekranda_ac("https://a.b/c?d=1", 0) and len(_ac) == 2
 assert [x["ad"] for x in k.ekran_sil("C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube"] == [x["ad"] for x in r.DEFAULTS["screen_items"]]
+# varsayılan tarayıcıyı Windows söyler (UserChoice kaydı eski kalabiliyor); dosyası yoksa ""
+_sh = _ek.ctypes.windll.shlwapi; _asil = _sh.AssocQueryStringW
+for _yol, _bek in ((sys.executable, sys.executable), ("C:\\yok\\firefox.exe", "")):
+    _sh.AssocQueryStringW = lambda bayrak, tur, ad, eylem, b, n: setattr(b, "value", _yol) or 0
+    assert _ek.tarayici() == _bek
+_sh.AssocQueryStringW = _asil
 # açılışta beliren pencere bulunur ve yerleşir; açılış resmi kapanırsa asıl pencere beklenir; aynı şey yeniden açılınca pencere geri gelir
 class _W:
     acik, on = {1}, 1
@@ -255,6 +261,27 @@ for _b, _son in (("youtube.com/results?search_query=a - Edge", [3]), ("a - YouTu
     _kp.clear(); _ek._metin = lambda f, h: _b; _e._acik = {_yt + "a": (3, 7)}; _e.ac(_yt + "b", 0, .5); assert _kp == _son, (_b, _kp)
 for _n, _v in _es2.items(): setattr(_ek, _n, _v)
 _fr._pencereler = _pe
+# yönetici izni ekranı: ayar kapalıyken telefona söylenir, açıkken olaylar yardımcıya gider; kilit ekranı izin ekranı sayılmaz
+from studio import izin_ekrani as _ie
+_ms, _sr, _yg = _ie._masaustu, _ie._surecler, []; k._izin_ekrani.yolla = _yg.append; _gy.clear()
+for _m, _p, _bek in (("Default", {"consent.exe"}, False), ("", {"consent.exe"}, True), ("Winlogon", {"consent.exe", "logonui.exe"}, False), ("", {"logonui.exe"}, False)):
+    _ie._masaustu, _ie._surecler, _ie._son = lambda: _m, lambda: _p, (0, False); assert _ie.acik() is _bek, (_m, _p)
+_ie._masaustu, _ie._surecler, _ie._son = lambda: "", lambda: {"consent.exe"}, (0, False)
+try: k.girdi([["g", 1, 1]]); assert False
+except PermissionError: assert not _yg and not _gy and k.telefon()["uac"] is False
+k.ayar("phone_uac", True); assert k.girdi([["g", 1, 1]]) and _yg == [[["g", 1, 1]]] and not _gy and k.telefon()["uac"]
+k.ayar("phone_uac", False); _ie._masaustu, _ie._surecler = _ms, _sr
+# kanal: SYSTEM olmayan bağlanamaz; bağlanan olayları sırayla alır, kanal kapanınca basılı düğmeyi bırakıp biter
+import _winapi as _wa
+_h = _ie._kanal_ac(r"\\.\pipe\rgb-test-" + _os.urandom(8).hex()); _wa.CloseHandle(_h)
+_ad = r"\\.\pipe\rgb-test-" + _os.urandom(8).hex(); _h = _ie._kanal_ac(_ad)
+try: open(_ad, "rb"); assert False
+except PermissionError: _wa.CloseHandle(_h)
+_kim, _ie.KIMLER = _ie.KIMLER, "D:P(A;;GA;;;WD)"; _h = _ie._kanal_ac(_ad); _ie.KIMLER = _kim
+_ov, _al = _wa.ConnectNamedPipe(_h, overlapped=True), []
+_dn = _th.Thread(target=_ie.dinle, args=(_ad, _ty.SimpleNamespace(isle=_al.append, birak=lambda: _al.append("bırak")))); _dn.start(); _ie._bekle(_ov, 5)
+_izn = _ie.IzinEkrani(); _izn._kanal = _h; _izn.yolla([["y", "ığ"]]); _izn.yolla([["g", 1, 2]]); _izn._kapat(); _dn.join(5)
+assert _al == [[["y", "ığ"]], [["g", 1, 2]], "bırak"], _al
 k.ayar("phone_mouse", False); _fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN = _es
 js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js

@@ -345,31 +345,35 @@ def _task_moved():
     return bool(x) and _xml(MAIN_SCRIPT).lower() not in x.lower()
 
 
+def gorev_yaz(ad, xml):
+    """Zamanlanmış görevi XML'den oluşturur (varsa üstüne yazar)."""
+    import tempfile
+    fd, yol = tempfile.mkstemp(suffix=".xml")
+    os.close(fd)
+    try:
+        with open(yol, "w", encoding="utf-16") as f:
+            f.write(xml)
+        return subprocess.run(["schtasks", "/Create", "/TN", ad, "/XML", yol, "/F"],
+                              capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
+    finally:
+        try:
+            os.remove(yol)
+        except OSError:
+            pass
+
+
 def set_autostart(on):
     """Windows açılışında başlat: Başlangıç uygulamalarında 'RGB Studio' olarak görünür, yönetici olarak ve
     onay sormadan açılır (RGB Studio.exe yoksa Run kaydı doğrudan Python'u çalıştırır)."""
     if sys.platform != "win32":
         return False, "Yalnızca Windows'ta"
-    import tempfile
     import winreg
     msgs = []
     if on:
         ensure_launcher_exe()
-        fd, xml_path = tempfile.mkstemp(suffix=".xml")
-        os.close(fd)
-        try:
-            with open(xml_path, "w", encoding="utf-16") as f:
-                f.write(TASK_XML.format(cmd=_xml(app_launcher()), args=_xml(f'"{MAIN_SCRIPT}" --tray'),
-                                        cwd=_xml(APP_DIR)))
-            r = subprocess.run(["schtasks", "/Create", "/TN", TASK_NAME, "/XML", xml_path, "/F"],
-                               capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
-            task_ok = r.returncode == 0
-            msgs.append((r.stdout + r.stderr).strip())
-        finally:
-            try:
-                os.remove(xml_path)
-            except OSError:
-                pass
+        r = gorev_yaz(TASK_NAME, TASK_XML.format(cmd=_xml(app_launcher()), args=_xml(f'"{MAIN_SCRIPT}" --tray'), cwd=_xml(APP_DIR)))
+        task_ok = r.returncode == 0
+        msgs.append((r.stdout + r.stderr).strip())
         if os.path.isfile(LAUNCHER_EXE):
             cmd = f'"{LAUNCHER_EXE}" --autostart'
         else:

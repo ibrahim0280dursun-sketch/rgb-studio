@@ -273,7 +273,8 @@ class _Istek(DosyaIstegi):
             sonuc = getattr(tel.kopru, ad)(*args)
             ham = json.dumps(sonuc, ensure_ascii=False).encode("utf-8")
         except Exception as e:
-            write_log(f"Telefon /api/{ad}: {e!r}")
+            if not isinstance(e, PermissionError) or e.errno:      # "izin verilmedi" yanıtı hata değil: her parmak hareketinde yazılmasın
+                write_log(f"Telefon /api/{ad}: {e!r}")
             return self._yanit(500, {"hata": str(e)})
         self._yanit(200, ham=ham)
         if ad not in OKUMA:
