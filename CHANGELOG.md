@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.4
+- Telefonda yeni sayfa: Ekran. Önce ekranı seç, sonra bir kısayola dokun: site o ekranda tam ekran, uygulama ekranı kaplayarak açılır, imleç de oraya gider ve Fare sayfası gelir. YouTube'da arama telefondan yazılır, sonuçlar doğrudan o ekranda açılır
+- Kısayollara bilgisayarda yüklü uygulamaları ya da istediğin siteyi ekleyebilirsin. Açık olan yeniden açılmaz, seçtiğin ekrana taşınır. Fareyle aynı izni kullanır, yalnızca evdeki ağda çalışır
+
 ## 14.3
 - Yeni sayfa: Duvar kağıdı. Wallpaper Engine için kendi duvar kağıdını hazırla: fotoğraf ya da video seç (MP4 de olur), bütün ekranlarını tek şablonda gör, tek parça olarak kaydet ya da masaüstüne uygula. Ekranların sayısı, boyutu ve dizilişi kendiliğinden okunur
 - Saat, tarih, müzik kartı, ses çubukları, yazı ve resim ekle; tutup büyüt, uzat, döndür. Hazır modeller, parlama ve ışıltı efektleri, rengi duvar kağıdından ya da çalan şarkının kapağından alma

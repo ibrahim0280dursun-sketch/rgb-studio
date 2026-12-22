@@ -1,0 +1,234 @@
+"""Uygulamayı ya da siteyi seçilen ekranda açar (14.4): Başlat menüsündeki uygulamalar listelenir, açılan pencere bulunur,
+o ekrana taşınır ve büyütülür (site: ayrı tarayıcı penceresi, F11 ile tam ekran). İzin denetimi köprüdedir (`phone_mouse`).
+
+Açılacak şey ("ac"): "https://…" ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
+olarak çalışır, açtığı uygulamaya bu hak geçmemeli.
+
+Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), fare (ekranlar, pencereler), kayit (write_log), tuslar (send_key)
+"""
+import ctypes
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+
+from . import fare
+from .ayarlar import APP_DIR, tr_key
+from .kayit import write_log
+from .tuslar import send_key
+
+ADRES = re.compile(r"https?://[^\s\"'<>`]{3,900}")      # kısayolun seçenek alanı ~1000 karakter
+YOUTUBE = re.compile(r"https://(www\.)?youtube\.com/")
+SITE_SN, UYGULAMA_SN = 20, 60          # pencere bu kadar beklenir
+YERLESME_SN = 10                       # açılış resmi (splash) kapanıp asıl pencere gelebilir: bu kadar izlenir
+_KABUK = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow"}
+_ELE = re.compile(r"\.(chm|html?|txt|url|pdf)$|^https?:|uninstall|unins\d+|kaldır", re.I)        # yardım dosyası, bağlantı, kaldırıcı
+_NO_WINDOW = 0x08000000
+_liste = None
+
+
+def _powershell(komut, sure=30):
+    return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
+                           "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + komut],
+                          capture_output=True, encoding="utf-8", errors="replace", timeout=sure, creationflags=_NO_WINDOW).stdout
+
+
+def uygulamalar(yenile=False):
+    """Başlat menüsündeki uygulamalar [{"ad", "ac"}], Türkçe sıralı."""
+    global _liste
+    if _liste is None or yenile:
+        ham = json.loads(_powershell("ConvertTo-Json @(Get-StartApps | Select-Object Name,AppID)") or "[]")
+        _liste = sorted(({"ad": u["Name"], "ac": u["AppID"]} for u in ham
+                         if u["Name"] and '"' not in u["AppID"] and not _ELE.search(u["AppID"]) and not _ELE.search(u["Name"])),
+                        key=lambda u: tr_key(u["ad"]))
+    return _liste
+
+
+def tarayici():
+    """Varsayılan tarayıcının exe yolu; bulunamazsa ""."""
+    import winreg
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice") as k:
+            kimlik = winreg.QueryValueEx(k, "ProgId")[0]
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, kimlik + r"\shell\open\command") as k:
+            m = re.match(r'"([^"]+\.exe)"|(\S+\.exe)', winreg.QueryValueEx(k, None)[0], re.I)
+    except OSError:
+        return ""
+    yol = m and (m[1] or m[2]) or ""
+    return yol if os.path.isfile(yol) else ""
+
+
+def baslat(ac):
+    """Uygulamayı ya da siteyi (ayrı pencerede) açar; taşımaz."""
+    if not ADRES.fullmatch(ac):
+        return subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + ac])
+    exe = tarayici()
+    if not exe:
+        return subprocess.Popen(["explorer.exe", ac])
+    # explorer.exe programa seçenek geçiremez: seçenekler bir kısayolun içine yazılır, explorer onu açar
+    lnk = os.path.join(APP_DIR, "runtime", "ekranda.lnk")
+    os.makedirs(os.path.dirname(lnk), exist_ok=True)
+    q = lambda s: s.replace("'", "''")
+    secenek = "-new-window" if os.path.basename(exe).lower() == "firefox.exe" else "--new-window"
+    _powershell(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(lnk)}');$s.TargetPath='{q(exe)}';"
+                f"$s.Arguments='{secenek} \"{ac}\"';$s.Save()")
+    return subprocess.Popen(["explorer.exe", lnk])
+
+
+# ---- pencereler ----
+def _user32():
+    from ctypes import wintypes as W
+    u = ctypes.WinDLL("user32")
+    for ad in ("GetWindowTextLengthW", "IsWindow", "IsWindowVisible", "IsIconic", "IsZoomed"):
+        getattr(u, ad).argtypes = [W.HWND]
+    u.GetForegroundWindow.restype = u.GetWindow.restype = W.HWND
+    u.GetWindow.argtypes = [W.HWND, W.UINT]
+    u.GetWindowTextW.argtypes = u.GetClassNameW.argtypes = [W.HWND, W.LPWSTR, ctypes.c_int]
+    u.GetWindowLongW.argtypes = u.ShowWindowAsync.argtypes = [W.HWND, ctypes.c_int]
+    u.GetWindowRect.argtypes = [W.HWND, ctypes.POINTER(W.RECT)]
+    u.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.c_void_p]
+    u.SetWindowPos.argtypes = [W.HWND, W.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, W.UINT]
+    u.PostMessageW.argtypes = [W.HWND, W.UINT, W.WPARAM, W.LPARAM]
+    return u
+
+
+U = _user32() if sys.platform == "win32" else None
+
+
+def _metin(islev, h):
+    b = ctypes.create_unicode_buffer(512)
+    islev(h, b, 512)
+    return b.value
+
+
+def _yer(h):
+    from ctypes import wintypes as W
+    r = W.RECT()
+    U.GetWindowRect(h, ctypes.byref(r))
+    return r.left, r.top, r.right, r.bottom
+
+
+def _surec(h):
+    p = ctypes.c_ulong()
+    U.GetWindowThreadProcessId(h, ctypes.byref(p))
+    return p.value
+
+
+def _exe(h):
+    import psutil
+    try:
+        return psutil.Process(_surec(h)).name().lower()
+    except psutil.Error:
+        return ""
+
+
+def _asil_pencere(h):
+    """Kullanıcının uygulama diye gördüğü pencere mi (katman, araç penceresi, kabuk, bizim pencerelerimiz değil)?"""
+    if not h or not U.IsWindowVisible(h) or U.GetWindow(h, 4) or not U.GetWindowTextLengthW(h):       # 4: sahibi olan pencere (ileti kutusu)
+        return False
+    if U.GetWindowLongW(h, -20) & fare.KATMAN or _metin(U.GetClassNameW, h) in _KABUK or fare.gizli_mi(h):
+        return False
+    sol, ust, sag, alt = _yer(h)
+    return _surec(h) != os.getpid() and (U.IsIconic(h) or sag - sol >= 300 and alt - ust >= 200)
+
+
+def yerlestir(h, sira, site):
+    """Pencereyi ekrana taşır, öne getirir ve büyütür. Kendisi tam ekran olan (oyun) yerinde kalır."""
+    tum = fare.ekranlar()
+    hedef = tum[sira]
+    onde = fare.one_getir(h)
+    tam = _yer(h) in tum
+    if tam and (not site or _yer(h) == hedef):
+        return
+    if tam:                                # F11'deki tarayıcı başka ekranda: önce çık
+        if not onde:
+            return
+        _f11()
+    if U.IsZoomed(h):
+        U.ShowWindowAsync(h, 9)
+        time.sleep(.2)
+    sol, ust, en, boy = hedef[0], hedef[1], hedef[2] - hedef[0], hedef[3] - hedef[1]
+    boyut = 0 if U.GetWindowLongW(h, -16) & 0x40000 else 1       # WS_THICKFRAME yoksa boyu değişmez (SWP_NOSIZE)
+    U.SetWindowPos(h, None, sol + en // 8, ust + boy // 8, en * 3 // 4, boy * 3 // 4, 0x4000 | 0x10 | 4 | boyut)
+    time.sleep(.3)
+    if not site:
+        if not boyut:
+            U.ShowWindowAsync(h, 3)
+    elif U.GetForegroundWindow() == h:     # tuş başka pencereye gitmesin
+        _f11()
+
+
+def _f11():
+    send_key("sc:57", True)
+    send_key("sc:57", False)
+    time.sleep(.6)
+
+
+class Ekranda:
+    def __init__(self):
+        self._acik = {}                    # ac -> (pencere, süreç): yeniden açılınca aynı pencere gelir
+        self._sira = 0                     # son istek; yenisi gelince eskisi pencere aramayı bırakır
+
+    def ac(self, ac, ekran, bekle=6):
+        """Açar ve ekrana yerleştirir. Pencere `bekle` saniyede yerleştiyse True; yoksa arkada sürer, False."""
+        ekran = ekran if 0 <= ekran < len(fare.ekranlar()) else 0
+        self._sira += 1
+        bitti = threading.Event()
+        threading.Thread(target=self._is, args=(ac, ekran, self._sira, bitti), name="ekranda", daemon=True).start()
+        return bitti.wait(bekle)
+
+    def _is(self, ac, ekran, sira, bitti):
+        try:
+            site = bool(ADRES.fullmatch(ac))
+            h = self._onceki(ac)
+            if h:
+                yerlestir(h, ekran, site)
+                fare.imlec_goturu(ekran)
+                return bitti.set()
+            if YOUTUBE.match(ac):          # yeni arama: önceki video arkada çalmaya devam etmesin
+                for eski in [k for k in self._acik if YOUTUBE.match(k)]:
+                    p = self._onceki(eski)
+                    if p and "YouTube" in _metin(U.GetWindowTextW, p):
+                        U.PostMessageW(p, 0x10, 0, 0)      # WM_CLOSE
+                    self._acik.pop(eski)
+            exe = os.path.basename(tarayici()).lower() if site else ""
+            once, on = set(fare._pencereler()), U.GetForegroundWindow()
+            baslat(ac)
+            son = time.time() + (SITE_SN if site else UYGULAMA_SN)
+            while time.time() < son and sira == self._sira:
+                time.sleep(.2)
+                h = self._bul(once, on, exe)
+                if not h:
+                    continue
+                time.sleep(.5)             # pencere kendi yerini ayarlasın, sonra taşınsın
+                yerlestir(h, ekran, site)
+                self._acik[ac] = h, _surec(h)
+                fare.imlec_goturu(ekran)
+                bitti.set()
+                izle = time.time() + YERLESME_SN
+                while not site and time.time() < izle and sira == self._sira and U.IsWindow(h):
+                    time.sleep(.2)
+                if site or U.IsWindow(h):
+                    return
+                once.discard(h)            # açılış resmiymiş: asıl pencereyi aramayı sürdür
+            if not bitti.is_set():
+                write_log(f"Ekranda aç: pencere bulunamadı ({ac})")
+        except Exception as e:
+            write_log(f"Ekranda aç ({ac}): {e!r}")
+
+    @staticmethod
+    def _bul(once, on, exe):
+        """Açılıştan sonra beliren pencere; yoksa zaten açıkken öne gelen (tek kopya çalışan uygulama)."""
+        uygun = lambda h: _asil_pencere(h) and (not exe or _exe(h) == exe)
+        yeni = next((h for h in fare._pencereler() if h not in once and uygun(h)), None)
+        if yeni or exe:
+            return yeni
+        h = U.GetForegroundWindow()
+        return h if h and h != on and uygun(h) else None
+
+    def _onceki(self, ac):
+        h, surec = self._acik.get(ac, (None, 0))
+        return h if h and U.IsWindow(h) and U.IsWindowVisible(h) and _surec(h) == surec else None

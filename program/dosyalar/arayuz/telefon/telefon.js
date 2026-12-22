@@ -316,7 +316,7 @@ function sayfaAc(ad) {
   scrollTo(0, 0);
 }
 for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => sayfaAc(b.dataset.git);
-sayfaAc(["fare", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
+sayfaAc(["fare", "ekran", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
 // shortcut: her istek ayrı HTTP bağlantısı, aynı anda tek istek (sıra bozulmasın); imleç takılırsa WebSocket
@@ -347,7 +347,11 @@ function fareIzni(acik) {
   fareAcik = acik;
   $("fare-kutu").hidden = !acik;
   $("fare-izin").hidden = acik;
-  $("fare-izin").textContent = UZAK ? "Fare ve klavye yalnızca evdeki ağda çalışır." : "Fareyi ve klavyeyi kullanmak için bilgisayarda izin ver: Sistem > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin\".";
+  $("ekran-kutu").hidden = !acik;
+  $("ekran-izin").hidden = acik;
+  $("fare-izin").textContent = $("ekran-izin").textContent = UZAK ? "Bu sayfa yalnızca evdeki ağda çalışır."
+    : "Bu sayfa için bilgisayarda izin ver: Sistem > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
+  if (acik) ekranOku();
   if (acik) py("ekranlar").then((l) => {
     $("ekranlar").hidden = l.length < 2;
     $("ekranlar").replaceChildren(...l.map((ad, i) => tus(ad, false, () => girdi("e", i))));
@@ -431,6 +435,77 @@ $("yazi").onkeydown = (o) => {
   if (o.key === "Enter") { o.preventDefault(); girdi("k", "enter"); yaziSil(); }
   else if (o.key === "Backspace" && !$("yazi").value) girdi("k", "sil");
 };
+
+// ---- Ekran sayfası: seçilen ekranda uygulama / site aç (studio/ekranda.py) ----
+let ekranlar = [], kisayollar = [], hedef = +(localStorage.getItem("hedef") ?? 1), silme = false, uygulamalar = null;
+async function ekranOku() {
+  try { ekranYaz(await py("ekran_durum")); } catch (e) { fareAcik = null; }      // sonraki yoklamada yeniden denenir
+}
+function ekranYaz(d) {
+  if (!d) return;
+  ekranlar = d.ekranlar; kisayollar = d.kisayollar;
+  ekranCiz();
+}
+function ekranCiz() {
+  const secili = hedef < ekranlar.length ? hedef : 0;
+  $("hedefler").replaceChildren(...ekranlar.map((ad, i) => {
+    const b = tus(ad, i === secili, () => { hedef = i; localStorage.setItem("hedef", i); ekranCiz(); });
+    b.setAttribute("aria-pressed", i === secili);
+    return b;
+  }));
+  $("kisayollar").replaceChildren(...kisayollar.map((k) => tus(silme ? "✕  " + k.ad : k.ad, false, async () => {
+    if (!silme) return ekrandaAc(k.ad, k.ac);
+    if (await pencere(`"${k.ad}" kısayollardan kaldırılsın mı? Uygulamanın kendisi silinmez.`, "Kaldır")) ekranYaz(await eylem("ekran_sil", k.ac));
+  })));
+  $("kisayol-sil").classList.toggle("secili", silme);
+  $("kisayol-sil").setAttribute("aria-pressed", silme);
+}
+let aciliyor = false;
+async function ekrandaAc(ad, ac) {
+  if (aciliyor) return;                  // çift dokunuş iki pencere açmasın
+  aciliyor = true;
+  const yaz = (y) => { $("ekran-yazi").textContent = y; $("ekran-yazi").hidden = !y; };
+  yaz(`${ad} açılıyor…`);
+  const r = await eylem("ekranda_ac", ac, hedef < ekranlar.length ? hedef : 0);
+  aciliyor = false;
+  yaz(r === false ? `${ad} hâlâ açılıyor; penceresi gelince seçtiğin ekrana geçer.` : "");
+  if (r) sayfaAc("fare");                // açıldı: imleç o ekranda, sıradaki iş fareyle
+}
+$("yt").onsubmit = (o) => {
+  o.preventDefault();
+  const y = $("yt-yazi").value.trim();
+  if (!y) return $("yt-yazi").focus();
+  $("yt-yazi").blur();
+  ekrandaAc("YouTube", "https://www.youtube.com/results?search_query=" + encodeURIComponent(y).replace(/'/g, "%27"));
+};
+$("kisayol-sil").onclick = () => { silme = !silme; ekranCiz(); };
+$("kisayol-ekle").onclick = async () => {
+  const ac = $("ekleme").hidden;
+  $("ekleme").hidden = !ac;
+  $("kisayol-ekle").classList.toggle("secili", ac);
+  $("kisayol-ekle").setAttribute("aria-expanded", ac);
+  if (!ac) return;
+  $("ekle-yazi").focus();
+  uygulamalar = null; adayCiz();
+  uygulamalar = await eylem("uygulamalar") || [];
+  adayCiz();
+};
+const kucuk = (s) => s.toLocaleLowerCase("tr").replace(/ı/g, "i");      // "disc" ve "DISC" aynı sonucu bulsun
+function adayCiz() {
+  const y = $("ekle-yazi").value.trim(), ara = kucuk(y), l = [];
+  if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/i.test(y)) {
+    try { const u = new URL(/^https?:/i.test(y) ? y : "https://" + y); l.push({ ad: u.hostname.replace(/^www\./, ""), ac: u.href.replace(/'/g, "%27"), alt: "Site" }); } catch (e) { /* adres değil */ }
+  }
+  const bulunan = (uygulamalar || []).filter((u) => kucuk(u.ad).includes(ara) && !kisayollar.some((k) => k.ac === u.ac));
+  l.push(...bulunan.slice(0, 10));
+  $("adaylar").replaceChildren(...l.map((u) => tus(u.ad, false, async () => {
+    const d = await eylem("ekran_ekle", u.ad, u.ac);
+    if (!d) return;
+    ekranYaz(d); $("ekle-yazi").value = ""; $("kisayol-ekle").click();
+  }, u.alt)));
+  $("ekle-ipucu").textContent = !uygulamalar ? "Uygulamalar okunuyor…" : bulunan.length > 10 ? `${bulunan.length - 10} uygulama daha var; adını yazarak daralt.` : l.length ? "" : "Bulunamadı.";
+}
+$("ekle-yazi").oninput = adayCiz;
 
 // ---- yoklama ----
 let yoklaniyor = false;

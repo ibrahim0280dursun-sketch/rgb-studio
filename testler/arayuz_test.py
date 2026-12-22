@@ -216,6 +216,35 @@ k.girdi([["g", 3, -4], ["t", -120], ["y", "ığ"], ["e", 1], ["k", "enter"], ["k
 assert _gy == [(3, -4), (0, 0, -120), "ığ", 1, ("sc:1C", True), ("sc:1C", False)], _gy
 _gy.clear(); k.girdi([["b", "mouse:left", True]]); _t.sleep(.5); assert _gy == [("mouse:left", True), ("mouse:left", False)], _gy
 _gy.clear(); k.girdi([["b", "mouse:right", True], ["b", "mouse:right", False]]); _t.sleep(.4); assert len(_gy) == 2
+# seçilen ekranda aç (14.4): yalnızca site ya da kısayollardaki uygulama; listede olmayan kimlik eklenemez
+from studio import ekranda as _ek
+_ek._liste = [{"ad": "Oyun", "ac": "C:\\Oyun Yeri\\o.exe"}]; _ac, k._ekranda.ac = [], lambda *a: _ac.append(a) or True
+assert [x["ad"] for x in k.ekran_durum()["kisayollar"]] == ["YouTube"]
+for _f in (lambda: k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 0), lambda: k.ekran_ekle("x", "calc.exe"), lambda: k.ekran_ekle("x", 'https://a.b/" --x')):
+    try: _f(); assert False
+    except ValueError: assert not _ac
+assert [x["ad"] for x in k.ekran_ekle("Oyun", "C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube", "Oyun"]
+assert k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 1) and k.ekranda_ac("https://a.b/c?d=1", 0) and len(_ac) == 2
+assert [x["ad"] for x in k.ekran_sil("C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube"] == [x["ad"] for x in r.DEFAULTS["screen_items"]]
+# açılışta beliren pencere bulunur ve yerleşir; açılış resmi kapanırsa asıl pencere beklenir; aynı şey yeniden açılınca pencere geri gelir
+class _W:
+    acik, on = {1}, 1
+    IsWindow = IsWindowVisible = lambda s, h: h in s.acik
+    GetForegroundWindow = lambda s: s.on
+_w, _yr = _W(), []
+_es2 = {n: getattr(_ek, n) for n in ("U", "_asil_pencere", "_surec", "yerlestir", "baslat", "YERLESME_SN")}
+_pe, _fr._pencereler = _fr._pencereler, lambda: sorted(_w.acik); _fr.imlec_goturu = lambda i: None
+_ek.U, _ek._asil_pencere, _ek._surec, _ek.YERLESME_SN = _w, lambda h: h in _w.acik, lambda h: 7, 2
+_ek.yerlestir = lambda h, e, site: _yr.append((h, e))
+def _bas(ac):
+    _w.acik.add(2)
+    def splash(): _t.sleep(1.2); _w.acik.discard(2); _w.acik.add(3)
+    __import__("threading").Thread(target=splash, daemon=True).start()
+_ek.baslat = _bas; _e = _ek.Ekranda()
+assert _e.ac("Oyun!App", 0, 3) and _yr == [(2, 0)]; _t.sleep(2); assert _yr == [(2, 0), (3, 0)], _yr
+_ek.baslat = lambda ac: 1 / 0; assert _e.ac("Oyun!App", 1, 3) and _yr[-1][0] == 3
+for _n, _v in _es2.items(): setattr(_ek, _n, _v)
+_fr._pencereler = _pe
 k.ayar("phone_mouse", False); _fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN = _es
 js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js

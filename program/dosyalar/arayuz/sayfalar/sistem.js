@@ -83,7 +83,7 @@ sayfalar.sistem = (() => {
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
           aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
           el("div", "baslik-alt", "Fare ve klavye"),
-          onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
+          onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
           aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
         parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");

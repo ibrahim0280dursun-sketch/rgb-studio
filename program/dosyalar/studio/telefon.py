@@ -33,9 +33,10 @@ from .yazitipi import eklenenler
 # shortcut: ev ağında şifresiz HTTP (dışarısı tünelin HTTPS'i); ağdaki başka cihazlara güvenilmezse TLS
 PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
-                    "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don"})
-OKUMA = frozenset({"durum", "isiklar", "fan", "girdi", "ekranlar", "oyuna_don"})      # sonrasında PC sayfası yenilenmez
-EVDE = frozenset({"girdi", "oyuna_don"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
+                    "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
+                    "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil"})
+EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
+OKUMA = EVDE | {"durum", "isiklar", "fan", "ekranlar"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536

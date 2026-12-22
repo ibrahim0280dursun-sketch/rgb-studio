@@ -86,3 +86,9 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #tuslar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 #fare-kutu .tus, #yazi { height: 52px; }
 .imlec { padding: 0; }
+/* ---- ekran ---- */
+.kart > h2 { margin: 0; }
+#ekran-kutu { display: flex; flex-direction: column; gap: var(--bosluk); }
+#yt, #ekleme { display: flex; flex-direction: column; gap: 10px; }
+#yt-yazi, #ekle-yazi { width: 100%; text-align: left; }
+#kisayollar:empty, #adaylar:empty, #ekle-ipucu:empty { display: none; }

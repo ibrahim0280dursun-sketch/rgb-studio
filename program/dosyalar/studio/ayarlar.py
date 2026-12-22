@@ -35,6 +35,7 @@ DEFAULTS = {
     "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
     "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
     "phone_mouse": False,    # telefon fareyi ve klavyeyi kullanabilsin (fare.py)
+    "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "phone_tunnel": False,   # ev dışından erişim (uzak.py)
     "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]

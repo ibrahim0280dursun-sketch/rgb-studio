@@ -16,7 +16,7 @@ TUSLAR = {"esc": "sc:01", "sil": "sc:0E", "tab": "sc:0F", "enter": "sc:1C", "win
           "yukari": "sc:E048", "asagi": "sc:E050", "sol": "sc:E04B", "sag": "sc:E04D"}
 DUGMELER = ("mouse:left", "mouse:right")
 BIRAK_SN = 3                  # basılı düğme varken telefon bu kadar susarsa (bağlantı koptu) düğme bırakılır
-_GECERSIZ = 0x80 | 0x20 | 0x08000000       # araç penceresi, tıklamayı geçiren, öne gelmeyen: üst üste binen katmanlar oyun değildir
+KATMAN = 0x80 | 0x20 | 0x08000000       # araç penceresi, tıklamayı geçiren, öne gelmeyen: üst üste binen katmanlar oyun değildir
 
 
 def _user32():
@@ -50,20 +50,26 @@ def ekranlar():
     return sorted(cikti, key=lambda e: (e[:2] != (0, 0), e))         # ana ekranın köşesi her zaman 0, 0
 
 
+def gizli_mi(h):
+    """Başka masaüstünde ya da askıdaki Store uygulaması: Windows "görünür" der ama ekranda değildir."""
+    from ctypes import wintypes as W
+    g = W.DWORD()
+    ctypes.windll.dwmapi.DwmGetWindowAttribute(W.HWND(h), 14, ctypes.byref(g), 4)
+    return bool(g.value)
+
+
 def tam_ekran_mi(h):
     """Pencere ana ekranı tam kaplıyor mu (oyun)? Masaüstü ve üst üste binen katmanlar sayılmaz."""
     from ctypes import wintypes as W
-    if not h or not U.IsWindowVisible(h) or U.IsIconic(h) or U.GetWindowLongW(h, -20) & _GECERSIZ:
+    if not h or not U.IsWindowVisible(h) or U.IsIconic(h) or U.GetWindowLongW(h, -20) & KATMAN:
         return False
     ad = ctypes.create_unicode_buffer(64)
     U.GetClassNameW(h, ad, 64)
     if ad.value in ("Progman", "WorkerW"):
         return False
-    gizli = W.DWORD()                      # başka masaüstünde ya da askıdaki Store uygulaması: "görünür" der ama ekranda değildir
-    ctypes.windll.dwmapi.DwmGetWindowAttribute(W.HWND(h), 14, ctypes.byref(gizli), 4)
     r = W.RECT()
     U.GetWindowRect(h, ctypes.byref(r))
-    return not gizli.value and (r.left, r.top, r.right, r.bottom) == ekranlar()[0]
+    return not gizli_mi(h) and (r.left, r.top, r.right, r.bottom) == ekranlar()[0]
 
 
 def _pencereler():
@@ -127,9 +133,8 @@ class Fare:
                 elif tur == "t":
                     fare_yolla(0, 0, sinir(d[0], 5000))
                 elif tur == "b" and d[0] in DUGMELER:
-                    if d[1]:               # tıklama oyunu küçültebilir: "Oyuna dön" için önceden hatırlanır
-                        h = U.GetForegroundWindow() if U else None
-                        self._oyun = h if h and tam_ekran_mi(h) else self._oyun
+                    if d[1]:
+                        self.oyunu_hatirla()
                     self._dugme(d[0], bool(d[1]))
                 elif tur == "k" and d[0] in TUSLAR:
                     send_key(TUSLAR[d[0]], True)
@@ -145,6 +150,12 @@ class Fare:
                 self._sayac = threading.Timer(BIRAK_SN, self.birak)
                 self._sayac.daemon = True
                 self._sayac.start()
+
+    def oyunu_hatirla(self):
+        """Tıklama ya da açılan pencere oyunu küçültebilir: "Oyuna dön" için önceden çağrılır."""
+        h = U.GetForegroundWindow() if U else None
+        if h and tam_ekran_mi(h):
+            self._oyun = h
 
     def _dugme(self, k, bas):
         send_key(k, bas)
