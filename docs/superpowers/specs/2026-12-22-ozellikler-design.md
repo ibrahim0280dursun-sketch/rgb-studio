@@ -7,7 +7,7 @@ RGB Studio başkasının bilgisayarında da o kişinin donanımına göre sade g
 
 ## Adımlar (her biri ayrı güncelleme)
 1. **Özellikler kartı, açıklamalar, Wallpaper Engine yoksa gizleme.** Planı: `../plans/2026-12-22-ozellikler-1.md`
-2. **PawnIO gerekince.** RAM ışıkları kutucuğu da bu adımda gelir.
+2. **PawnIO gerekince.** Planı: `../plans/2026-12-22-ozellikler-2.md`. RAM ışıkları kutucuğu da bu adımda gelir.
 3. **Renk uyumu.** Kutucuğu da bu adımda gelir.
 
 ## 1. Özellikler (Sistem sayfası)
