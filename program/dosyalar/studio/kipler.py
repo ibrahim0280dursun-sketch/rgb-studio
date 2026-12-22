@@ -49,6 +49,11 @@ class Kipler:
         if k["ac"]:
             threading.Thread(target=self._ac, args=(k,), name="kip", daemon=True).start()
 
+    def kapat(self):
+        """Açık kip varsa kapatır (Modlar özelliği kapatılıyor)."""
+        with self._kilit:
+            self._kapat()
+
     def _sema(self, k):
         if not k["isik"].startswith("sema:"):
             return None

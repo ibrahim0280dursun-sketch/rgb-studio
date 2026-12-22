@@ -510,6 +510,11 @@ function kipYaz(d) {
   kipler = d; gucAcik = d.guc;
   degistiyse("kipler", [d.liste, d.acik, d.ekranlar], kipCiz);
 }
+// Modlar bilgisayarda kapatıldıysa (Sistem > Özellikler) alt menüden de kalkar
+function kipGoster(var_) {
+  document.querySelector('[data-git="kip"]').hidden = !var_;
+  if (!var_ && !document.querySelector('[data-sayfa="kip"]').hidden) sayfaAc("isik");
+}
 function kipCiz() {
   $("kipler").replaceChildren(...kipler.liste.map((k) => {
     const acik = k.id === kipler.acik;
@@ -606,6 +611,7 @@ async function yokla() {
     fareIzni(!!d.fare);
     gucAcik = d.guc;
     kipYaz(d.kipler);
+    kipGoster(!!d.kipler);
     isik = i;
     ciz();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı

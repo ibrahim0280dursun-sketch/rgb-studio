@@ -1,7 +1,7 @@
 """Programın penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
 parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir.
 
-Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem, telefon
+Bağlı olduğu modüller: ayarlar, kayit, kopru, ozellikler, sistem, telefon
 """
 
 import ctypes
@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 
+from . import ozellikler
 from .ayarlar import APP_DIR
 from .kayit import gunluk
 from .kopru import Kopru
@@ -153,7 +154,7 @@ def run(app):
 
     def loop():
         hata = api._telefon_kur()             # sayfanın yüklenmesi beklenmez: telefon bilgisayarın açıldığını hemen görsün (13.23)
-        if app.s.get("phone_remote"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
+        if app.s.get("phone_remote") and ozellikler.acik(app.s, "telefon"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
             threading.Thread(target=guvenlik_duvari, args=(True,), daemon=True).start()
         if hata:
             from .kayit import write_log

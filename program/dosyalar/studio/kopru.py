@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, ozellikler, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -14,9 +14,9 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
+from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
-from .duvar_studio import Duvar
+from .duvar_studio import Duvar, kutuphane
 from .efektler import color_badge
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
@@ -38,7 +38,6 @@ from . import dpi as _dpi
 from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
-from .uygulama import PAGES
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
 
@@ -47,6 +46,8 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
             "accent2": "--vurgu2", "heading": "--baslik", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
+KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
+IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
                    "phone_power", "phone_mouse")
@@ -72,11 +73,92 @@ class Kopru:
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
+        self._ozellik_kilit = threading.Lock()
         self._fare = Fare()
         self._ekranda = ekranda.Ekranda()
         self._kipler = Kipler(app, self._ekranda)
         duvar.OZEL = app.s.get("we_path") or ""
         self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>
+
+    # ================= Özellikler (Sistem sayfası; ozellikler.py) =================
+    def _acik(self, k):
+        return ozellikler.acik(self._app.s, k)
+
+    def ozellikler(self):
+        return {"gruplar": [{"ad": g, "ogeler": [{"k": k, "ad": ad, "acik": self._acik(k)} for k, ad in liste]} for g, liste in ozellikler.OZELLIKLER],
+                "ipucu": self._ipucu(), "we": bool(kutuphane.we_klasoru())}
+
+    def ozellik(self, k, acik):
+        """Özelliği açar / kapatır; kendi ayarları değişmez, açılınca kaldığı yerden sürer. Dönüş: {"uyari": metin ya da ""}."""
+        a, acik, uyari = self._app, bool(acik), ""
+        with self._ozellik_kilit:
+            ozellikler.ayarla(a.s, k, acik)
+            try:
+                uyari = getattr(self, "_ozellik_" + k, lambda _: None)(acik) or ""
+            except Exception as e:
+                uyari = f"Ayar kaydedildi ama işlem tamamlanamadı: {e}"
+            a.wake.set()
+            self._kaydet()
+            a._refresh_tray()
+        return {"uyari": uyari}
+
+    def _ozellik_fan(self, acik):
+        with FAN.io:                      # süreç tam o sırada açılıyorsa bitsin: sonra kapatılır
+            FAN.izin = acik
+        if acik:
+            if any(c.get("mode", "BIOS") != "BIOS" for c in (self._app.s.get("fan_cfg") or {}).values()):
+                FAN.start()
+        elif not FAN.stop():
+            return "Fanlar BIOS'a dönmemiş olabilir. Bilgisayarı yeniden başlat."
+
+    def _ozellik_tuslar(self, acik):
+        KEYS.izin = acik
+        KEYS.configure(self._app.s["keys"])
+        self._tus_kancalari()
+
+    def _ozellik_ses(self, acik):
+        if acik:
+            OUTPUTS.refresh()
+
+    def _ozellik_gorev(self, acik):
+        if self._app.s.get("ttb_auto"):
+            (gorev_cubugu.baslat if acik else gorev_cubugu.kapat)()
+
+    def _ozellik_modlar(self, acik):
+        if not acik:
+            self._kipler.kapat()
+
+    def _ozellik_telefon(self, acik):
+        if not self._app.s.get("phone_remote"):
+            return
+        if not acik and self._telefon:
+            self._telefon.durdur()
+        guvenlik_duvari(acik)
+        if acik:
+            return self._telefon_kur()
+
+    def _ipucu(self):
+        v = self._app.s.get("ipucu")
+        return v if v in IPUCU else "soru"
+
+    def ipucu(self, bicim):
+        if bicim in IPUCU:
+            self._app.s["ipucu"] = bicim
+            self._kaydet()
+
+    def _we_sor(self, var):
+        """Wallpaper Engine sonradan mı kuruldu (sayfası bir kez sorulur)? Cevap gelene kadar True."""
+        s = self._app.s
+        if var and s.get("we_var") is False and self._acik("duvar"):
+            return True
+        if s.get("we_var") is not var:
+            s["we_var"] = var
+            self._kaydet()
+        return False
+
+    def we_yanit(self, acik):
+        self._app.s["we_var"] = True
+        self.ozellik("duvar", acik)
 
     # ================= Kabuk =================
     def _css(self, t):
@@ -129,6 +211,8 @@ class Kopru:
         return {}
 
     def gorev_calistir(self, ac):
+        if not self._acik("gorev"):
+            return {"hata": KAPALI}
         try:
             (gorev_cubugu.baslat if ac else gorev_cubugu.kapat)()
         except Exception as e:
@@ -168,15 +252,17 @@ class Kopru:
         return {**self.duvar_yolu(), "gorunum": self._gorunum()}
 
     def durum(self, telefondan=False):
-        a = self._app
+        a, we = self._app, bool(kutuphane.we_klasoru())
         if not telefondan:            # pencerenin yüklendiğini yalnızca kendi sayfası gösterir (pencere.LOAD_TIMEOUT)
             self._loaded = True
         return {"surum": APP_VERSION, **self._gorunum(telefondan=telefondan),
-                "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in PAGES],
-                "guc": bool(a.power), "sayfa": PAGES[0][0], "durum": list(a._status_now),
+                "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in a.sayfalar()],
+                "ipucu": self._ipucu(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
+                "we_sor": not telefondan and self._we_sor(we),
+                "guc": bool(a.power), "sayfa": a.sayfalar()[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
-                **({"kipler": self.kipler()} if telefondan else {}),
+                **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
     def guc(self, acik):
@@ -243,12 +329,16 @@ class Kopru:
         a = self._app
         a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar"),
                                      "extra": veri.get("ekler")})
+        self._tus_kancalari()
+        self._kaydet()
+        return self.tuslar(veri.get("harfler"))
+
+    @staticmethod
+    def _tus_kancalari():
         if KEYS.needed():
             INPUT.start()
         if KEYS.need_raw():
             INPUT.start_raw()
-        self._kaydet()
-        return self.tuslar(veri.get("harfler"))
 
     def klavye_duzeni(self, k, harfler=()):
         """Klavye düzenini seçer: çizim, tuş yazıları ve klavyedeki ışıkların yerleri buna göre değişir."""
@@ -458,6 +548,8 @@ class Kopru:
 
     def fan(self):
         a = self._app
+        if not self._acik("fan"):
+            return {"hata": KAPALI}
         FAN.start()
         fans, temps, err = FAN.snapshot()
         a._last_fans = list(fans)
@@ -495,6 +587,8 @@ class Kopru:
 
     def fan_ayar(self, ad, veri):
         """veri: mode / pct / preset / source / points alanlarından verilenler."""
+        if not self._acik("fan"):
+            return {"hata": KAPALI}
         cfg = self._app.s.setdefault("fan_cfg", {}).setdefault(ad, {"mode": "BIOS", "pct": 60, "preset": "Dengeli"})
         kw = {}
         if veri.get("mode") in FAN_MODES:
@@ -686,7 +780,7 @@ class Kopru:
     def _telefon_kur(self):
         """Ayar açıksa ve sunucu çalışmıyorsa başlatır; hata metni ya da None."""
         a = self._app
-        if not a.s.get("phone_remote"):
+        if not a.s.get("phone_remote") or not self._acik("telefon"):
             return None
         if self._telefon is None:
             self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
@@ -789,21 +883,26 @@ class Kopru:
         return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power)}
 
     def _kip(self, is_, *args):
+        self._kip_izni()
         is_(*args)
         self._kaydet()
         return self.kipler()
+
+    def _kip_izni(self):
+        if not self._acik("modlar"):
+            raise PermissionError(KAPALI)
 
     def kip_ac(self, kid):
         """Modu açar; açıksa kapatır (önceki ışık ve duvar kağıdı döner)."""
         try:
             return self._kip(self._kipler.degistir, kid)
-        except ValueError as e:
+        except (ValueError, PermissionError) as e:
             return {"hata": str(e)}
 
     def kip_kaydet(self, kip):
         try:
             return self._kip(self._kipler.kaydet, kip)
-        except ValueError as e:
+        except (ValueError, PermissionError) as e:
             return {"hata": str(e)}
 
     def kip_sil(self, kid):
@@ -814,6 +913,7 @@ class Kopru:
 
     def tel_kip_ac(self, kid):
         """Telefondan: uygulama açan mod, fareyle aynı izni ister."""
+        self._kip_izni()
         if self._kipler.acacak_mi(kid):
             self._fare_izni()
             self._fare.oyunu_hatirla()
@@ -826,6 +926,8 @@ class Kopru:
 
     def telefon_ac(self, acik):
         a = self._app
+        if not self._acik("telefon"):
+            return {**self.telefon(), "hata": KAPALI}
         if acik:
             a.s["phone_remote"] = True
             duvar = guvenlik_duvari(True)
@@ -1103,7 +1205,7 @@ class Kopru:
         with a.lock:
             scene = a.scene_ui
         hidden = set(a.s.get("hidden_zones") or [])
-        if getattr(cls, "needs_audio", False):
+        if getattr(cls, "needs_audio", False) and self._acik("sarki"):
             hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
                                    (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
         return {
