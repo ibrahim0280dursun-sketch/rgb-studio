@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 4;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 5;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
