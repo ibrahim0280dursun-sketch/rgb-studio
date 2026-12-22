@@ -1,6 +1,6 @@
 """App'in mod yönetimi: mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>', favoriler, kendi modların, cihaza özel mod.
 
-Bağlı olduğu modüller: ayarlar, efektler, sahne, sarki_modlari, ses
+Bağlı olduğu modüller: ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
 """
 
 import time

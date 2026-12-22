@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/dosyalar/studio/` içinde 40 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/dosyalar/studio/` içinde 41 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -26,7 +26,7 @@
   (`HardwareMonitor` paketi) ile **ayrı bir süreçte** yönetiliyor.
 - `program/dosyalar/rgb_studio.py` yalnızca **giriş noktası** (kurulum, kısayol ve otomatik başlatma bu dosyayı çalıştırır).
 - **Arayüz:** `program/dosyalar/arayuz/`: `index.html`, `stil.css` (en üstte kullanıcının değiştirdiği değişkenler), `gorunum.js` (temayı sayfaya uygular: `gorunumYaz`; telefon sayfası da kullanır), `kopru.js` (kabuk ve
-  ortak parçalar: `el`, `kart`, `aciklama`, `dugme`, `secenekler` (eşit genişlikte), `pencereAc`, `kaydirici`, `renkListesi`, `renkGirisi` (renk karesi) / `renkSec` (onaylı renk seçici penceresi; başlık verilirse şeffaflık da), `gizliPanel` (gizlenenler)...), `sayfalar/<ad>.html` + `.js`.
+  ortak parçalar: `el`, `kart`, `aciklama` (hep görünür: hata, durum, alan etiketi), `ipucu` (özelliği anlatan yazı: ayar `ipucu`ya göre yazı / "?" / gizli; "?" en yakın başlığa kendiliğinden eklenir; HTML'de `class="aciklama not"`), `dugme`, `secenekler` (eşit genişlikte), `pencereAc`, `kaydirici`, `renkListesi`, `renkGirisi` (renk karesi) / `renkSec` (onaylı renk seçici penceresi; başlık verilirse şeffaflık da), `gizliPanel` (gizlenenler)...), `sayfalar/<ad>.html` + `.js`.
   Sayfa → `Kopru` (kopru.py) → `App` (uygulama.py; pencereyi bilmez) → motor. Olaylar `uiq` → `pencere.run` → sayfadaki `olay(ad, veri)`.
   Eski Tkinter arayüzü kaldırıldı (git geçmişinde: v13.23 ve öncesi). tkinter yalnızca pencere açılmadan önceki soru / hata kutularında
   (`baslat._kutu`, `kayit.report_crash`) ve `damlalik.py`'de kalır; `kurulum.py`'deki Tcl ayarı bu yüzden gerekli.
@@ -57,6 +57,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | Dosya | Satır | İçerik | Önemli adlar |
 |---|---|---|---|
 | `temel.py` | 41 | Renk yardımcıları | `clamp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
+| `ozellikler.py` | 30 | Kapatılabilen özellikler (14.7; bağımlılığı yok): ayar `kapali` | `OZELLIKLER` (Sistem kartının listesi), `acik(s, k)` (özelliğin çalıştığı her yerde sorulur), `kapalilar`, `ayarla`; açıp kapatma işi `Kopru.ozellik` → `_ozellik_<ad>(acik)`; `FAN.izin` / `KEYS.izin`; menü `App.sayfalar()` (Wallpaper Engine yoksa Duvar kağıdı da çıkar; ayar `we_var`: sonradan kurulunca bir kez sorulur) |
 | `efektler.py` | 1200 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b); `colors` = kaç renk: 0 / 1 / 2 / `PALET`), `palette`, `pal`, `EFFECTS`, `color_badge` (Modlar listesindeki işaret) |
 | `ses.py` | 342 | Ses yakalama ve analiz | `open_capture`, `AudioAnalyzer` (FFT, bas/tiz vuruşu), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |
 | `sarki_modlari.py` | 495 | Şarkı modları | `MusicEffect` (`self.audio(p)`), `MUSIC_EFFECTS`, `ALL_EFFECTS` |
@@ -107,6 +108,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - **Yeni ayar:** `ayarlar.py` `DEFAULTS` → App alanında tutulacaksa `uygulama.py` `__init__`'te oku ve adını `App.FIELDS`'e ekle
   (değiştiren kod yalnızca alanı değiştirir, `_autosave` yazar); tutulmayacaksa `Kopru` yönteminde `self.s`'e yaz. Motor okuyacaksa `motor.py` `_frame_settings`'e ekle.
 - **Bir sayfaya kart / düğme:** `arayuz/sayfalar/<ad>.html` + `.js`; düğme `dugme()`, eşit düğme dizisi `secenekler()`; Python işi gerekiyorsa `Kopru`'ya yöntem.
+- **Kapatılabilen yeni özellik:** `ozellikler.OZELLIKLER`'e satır, çalıştığı yerde `ozellikler.acik(s, "<ad>")`, durdurulacak iş varsa `Kopru._ozellik_<ad>(acik)`; anahtar sayfa kimliğiyle aynıysa menüden kendiliğinden kalkar. `ozellik_test` ve `gercek_pencere`'deki sayıyı artır.
 - **Yeni sayfa:** `uygulama.PAGES`'e satır + `sayfalar/<ad>.html` ve `.js` (`sayfalar.<ad> = { ac(kok), olay(ad, veri), kapat() }`).
 - **Renk değiştir (12.14):** `motor.py` `_color_scope(targets, INPUT.hotkey_src)` (tuşun cihazı + grubu, yoksa None = hepsi) ve
   `self.hue_shift` {bölge: (kendi renkli modda, palet modunda)}; çıkan kare `temel.hue_rotate` ile döndürülür. Kapsam yokken palet modları eskisi gibi tepki renk listesinden renk alır.
@@ -131,7 +133,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
 - Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`). Renk değiştir `color_seq`'i (8 renk) yazar; cihaza özel kendi renkli modlar da onu kullanır, `_sync_palette` sıfırlar. Fare düğmeleri hem pynput hem Raw Input'tan gelir; `down` kümesi çifti engeller. Raw Input yalnızca kısayol penceresinde ya da kısayolda fare / HID tuşu varken açılır (fare hareketi başına ileti).
 
-## Test durumu (2026-12-19: Windows'ta 18 testin hepsi geçiyor, ~1,5 dk)
+## Test durumu (2026-12-22: Windows'ta 20 testin hepsi geçiyor, ~1,5 dk)
 - `sahte.py` korumaları: gerçek Başlangıç kaydı / görev / exe, tepsi simgesi ve fan süreci devre dışı, hata olunca süreç hemen kapanır, ayar ve loglar geçici klasörde.
   Yeni test App'i başka yoldan başlatıyorsa `_startup_setup`'ı kapat: yoksa test kopyası kendini Windows başlangıcına yazar.
 - `motor_test` içinde basışları art arda doğrudan `INPUT.key_down` ile veriyorsan motorun işlemesini bekle (yoksa sayaçlar bir adım kayar).
