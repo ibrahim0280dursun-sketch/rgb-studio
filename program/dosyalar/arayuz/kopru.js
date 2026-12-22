@@ -421,6 +421,57 @@ async function ozellikYenile() {
   menuKur();
 }
 
+// ---- PawnIO sürücüsü (Python: pawnio_*; pawnio.py) ----
+// is: kurulumu başlatan söz (pawnio_kur ya da pawnio_yanit)
+async function pawnioKur(is) {
+  const p = pencereAc("PawnIO");
+  p.govde.append(el("p", "metin", "Kuruluyor… Birkaç dakika sürebilir. Windows izin sorarsa \"Evet\" de."));
+  let v;
+  try { v = await is; } catch (e) { v = { hata: "Kurulum tamamlanamadı: " + (e.message || e) }; }
+  p.kapat();
+  if (v.hata) {
+    const h = pencereAc("PawnIO");
+    h.govde.append(el("p", "metin", v.hata));
+    h.alt.append(dugme("Kapat", "", () => h.kapat()), dugme("İndirme sayfasını aç", "onay", () => { py("pawnio_sayfa"); h.kapat(); }));
+    await h.bitti;
+  } else if (v.kuruldu) {
+    await bilgi(v.yeniden ? "PawnIO kuruldu. Çalışması için bilgisayarı yeniden başlat."
+      : "PawnIO kuruldu. Işıklar ya da fanlar birazdan görünmezse bilgisayarı yeniden başlat.", "PawnIO");
+  }
+}
+const pawnioDugmesi = sonra => {
+  const b = dugme("⬇  PawnIO'yu kur", "kucuk", async () => { await pawnioKur(py("pawnio_kur")); sonra(); });
+  b.dataset.pawnio = "";
+  return b;
+};
+// Açılışta: sürücü yoksa bir kez, sonra yalnızca RAM değişince. "Sonra sor" / Esc: sonraki açılışta yeniden sorulur
+async function pawnioSor() {
+  const tur = await py("pawnio_sor");
+  if (!tur) return;
+  const secili = tur === "ilk" ? await py("pawnio_secili") : [];
+  const p = pencereAc(tur === "ilk" ? "Bilgisayarında hangileri var?" : "RAM'in değişmiş"), sec = [];
+  if (tur === "ilk") {
+    for (const ad of ["Işıklı RAM", "Anakart ışıkları ya da anakarta takılı ışıklı fanlar", "Fan hızlarını buradan ayarlamak istiyorum"]) {
+      const k = onayKutusu(ad, secili[sec.length], () => {});
+      sec.push(k.querySelector("input"));
+      p.govde.append(k);
+    }
+    p.govde.append(aciklama("Bunlar için PawnIO adlı küçük, ücretsiz bir sürücü kurulur. Hiçbirini seçmezsen kurulmaz. Seçmediğin RAM ve fan özellikleri kapalı başlar; hepsini sonradan Sistem > Özellikler'den açabilirsin."));
+    p.alt.append(dugme("Sonra sor", "", () => p.kapat(null)), dugme("Devam et", "onay", () => p.kapat(sec.map(i => i.checked))));
+  } else {
+    p.govde.append(el("p", "metin", "Yeni RAM'in ışıklı mı? Işıklıysa ve kurulu değilse PawnIO sürücüsü kurulur."));
+    p.alt.append(dugme("Sonra sor", "", () => p.kapat(null)), dugme("Işıksız", "", () => p.kapat([false])), dugme("Işıklı", "onay", () => p.kapat([true])));
+  }
+  const y = await p.bitti;
+  if (!y) return;
+  const is = py("pawnio_yanit", ...y);
+  if (y.some(Boolean)) await pawnioKur(is);
+  const { uyari } = await is.catch(() => ({}));
+  if (uyari) await bilgi(uyari);
+  await ozellikYenile();
+  if (["sistem", "fan"].includes(acikSayfa)) sayfaAc(acikSayfa);
+}
+
 window.addEventListener("pywebviewready", async () => {
   durumu = await py("durum");
   gorunumYaz(durumu);
@@ -435,6 +486,7 @@ window.addEventListener("pywebviewready", async () => {
   gucYaz(durumu.guc);
   if (!document.getElementById("durum").textContent) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
   await sayfaAc(durumu.sayfa);
+  await pawnioSor();
   if (durumu.we_sor) {                              // Wallpaper Engine sonradan kuruldu
     await py("we_yanit", await onayla("Wallpaper Engine bulundu. Duvar kağıdı sayfası menüde görünsün mü?\n\nSonradan Sistem > Özellikler'den değiştirebilirsin.", "Görünsün", false, "Görünmesin"));
     ozellikYenile();

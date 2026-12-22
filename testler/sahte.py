@@ -71,6 +71,14 @@ def kur(ad, delays=None):
     r.App._start_tray=lambda self: None          # gerçek tepsi simgesi çıkmasın
     r.FAN.start=lambda: None                     # fan süreci test dosyasını yeniden çalıştırmasın
     r.OUTPUTS.start=lambda *a, **k: None
+    try:
+        from studio import pawnio                # gerçek sürücü, winget ve PowerShell kullanılmasın; soru çıkmasın
+        r.GERCEK_RAM=pawnio.ram_modeli
+        pawnio.kurulu=lambda: True
+        pawnio.ram_modeli=lambda: ["RAM"]
+        def winget_yok(*a): raise AssertionError("gerçek komut")
+        pawnio._calistir=winget_yok
+    except ImportError: pass
     app=r.App(); app._start_background()
     assert bekle(app, lambda: len({z["dev_index"] for z in app.zone_info})==len(DEVS) and app.scene_ui), "motor cihazları taramadı"
     return r, app, srv

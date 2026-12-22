@@ -5,7 +5,7 @@
 2) runtime klasörüne "RGB Studio.exe" hazırlar: Python'un kendi pencere açmayan çalıştırıcısının
    kopyası; adı, açıklaması ve simgesi RGB Studio olur. Görev Yöneticisi'nde "Python" yerine
    "RGB Studio" görünür. Hazırlanamazsa program normal Python ile çalışır, hiçbir şey bozulmaz.
-   (Önce 2. adım: OpenRGB ve PawnIO sürücüsü yoksa winget ile kurulur.)
+   (Önce 2. adım: OpenRGB yoksa winget ile kurulur; PawnIO sürücüsünü gerekirse program sorar.)
 3) Program klasörüne "RGB Studio.exe" (csc.exe ile), klasöre ve masaüstüne "RGB Studio" kısayolu koyar,
    programı açar. Kurduklarını kurulum_kaydi.json'a yazar; Kaldir.bat (kaldirma.py) bunları ters sırayla kaldırır.
 """
@@ -107,7 +107,7 @@ def install_packages():
     return failed
 
 
-# ----------------------------------------------------------------------------- OpenRGB ve PawnIO
+# ----------------------------------------------------------------------------- OpenRGB
 def _winget():
     return shutil.which("winget")
 
@@ -125,16 +125,6 @@ def _openrgb_path():
         return None
 
 
-def _pawnio_installed():
-    """PawnIO sürücüsü Windows'a hizmet olarak kaydolur."""
-    try:
-        import winreg
-        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\PawnIO"))
-        return True
-    except OSError:
-        return os.path.isdir(os.path.join(os.environ.get("ProgramFiles", ""), "PawnIO"))
-
-
 def _winget_install(pkg_id, name):
     line(f"  •  {name} kuruluyor (Windows izin sorarsa 'Evet' de) ...")
     r = subprocess.run(["winget", "install", "-e", "--id", pkg_id, "--silent",
@@ -146,19 +136,14 @@ def _winget_install(pkg_id, name):
     return ok
 
 
-def install_openrgb_pawnio():
-    """OpenRGB (ışıklar) ve PawnIO (RAM / anakart ışıkları ve fan çipi için sürücü) yoksa kurar."""
-    head("2/4  OpenRGB ve PawnIO sürücüsü")
+def install_openrgb():
+    """OpenRGB (ışıklar) yoksa kurar. PawnIO sürücüsünü gerekirse program sorup kurar (studio/pawnio.py)."""
+    head("2/4  OpenRGB")
     need = []
     path = _openrgb_path()
     line(f"  •  OpenRGB: {path}" if path else "  •  OpenRGB: bulunamadı")
     if not path:
         need.append(("OpenRGB.OpenRGB", "OpenRGB", "https://openrgb.org/releases.html"))
-    if _pawnio_installed():
-        line("  •  PawnIO: kurulu")
-    else:
-        line("  •  PawnIO: bulunamadı")
-        need.append(("namazso.PawnIO", "PawnIO", "https://pawnio.eu/"))
     if not need:
         return []
     if not _winget():
@@ -498,7 +483,7 @@ def main():
     if "openrgb-python" in failed:
         line("\n  openrgb-python kurulamadı; internet bağlantısını kontrol edip Kurulum.bat'ı tekrar çalıştır.")
         return 1
-    missing = install_openrgb_pawnio()
+    missing = install_openrgb()
     exe = build_runtime()
     target = shortcuts(exe)
     head("Kurulum bitti")

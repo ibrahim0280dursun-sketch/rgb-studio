@@ -1,7 +1,7 @@
 """Motorun OpenRGB bağlantısı: bağlanma, cihaz taraması, LED sayısı komutu, kopunca yeniden deneme ve kareleri cihaz
 kanallarına (Lane) yazma. Yalnızca motor iş parçacığı kullanır; durum iletilerini app.uiq'ya yazar.
 
-Bağlı olduğu modüller: ayarlar, kanal, temel
+Bağlı olduğu modüller: ayarlar, kanal, ozellikler, temel
 """
 
 import queue
@@ -12,6 +12,7 @@ try:
 except ImportError:
     OpenRGBClient = None
 
+from . import ozellikler
 from .temel import BLACK
 from .ayarlar import AUTO_FAN_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
 from .kanal import Lane, rgb_of
@@ -52,13 +53,18 @@ class Baglanti:
         self.app.connected = False
         self.say("Bağlantı koptu, yeniden bağlanıyor…", "bad")
 
-    def rescan(self, force=False):
+    def scan(self):
         self.zones, self.info = scan_devices(self.client)
+        if not ozellikler.acik(self.app.s, "ram"):         # RAM ışıkları kapalı: RAM hiç yokmuş gibi, yazılmaz
+            self.info = [z for z in self.info if z["dtype"] != "DRAM"]
+
+    def rescan(self, force=False):
+        self.scan()
         for z in self.info:
             if z["fan_ok"] and z["fan_hint"] and z["n"] == 0 and z["hi"] > z["lo"] and z["zid"] not in self.auto_sized:
                 self.auto_sized.add(z["zid"])
                 self.resize(z["zid"], min(AUTO_FAN_LEDS, z["hi"]))
-                self.zones, self.info = scan_devices(self.client)
+                self.scan()
         new_sig = signature(self.info)
         if force or new_sig != self.sig:
             self.sig, self.ver = new_sig, self.ver + 1

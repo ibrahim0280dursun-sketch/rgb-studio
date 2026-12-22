@@ -11,7 +11,7 @@ kutuphane.we_klasoru = lambda: "C:\\we"
 D = r.DEFAULTS
 assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
 s = {"kapali": []}
-assert all(o.acik(s, k) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 9
+assert all(o.acik(s, k) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 10
 o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
 assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
 o.ayarla(s, "fan", True); assert s["kapali"] == []
@@ -128,6 +128,18 @@ def patla(): raise OSError("dolu")
 km.gorev_cubugu.kapat = patla; app.s["ttb_auto"] = True
 assert "dolu" in k.ozellik("gorev", False)["uyari"] and "gorev" in app.s["kapali"]
 app.s["ttb_auto"] = False
+
+# RAM ışıkları: RAM'e yazılmaz, sahneden kalkar; seçimi, yeri, grubu ve modu durur
+dram = lambda: any(z["dtype"] == "DRAM" for z in app.zone_info)
+ramz = next(z["zid"] for z in app.zone_info if z["dtype"] == "DRAM"); app.zone_modes[ramz] = app.mode_key
+hal = lambda: json.dumps([sorted(app.sel), sorted(app.layout.items()), app.zone_modes, app.layout_groups], default=str)
+def yazma():
+    with srv.lock: return sum(e[1] == 3 for e in srv.log)
+once = hal(); k.ozellik("ram", False)
+assert bekle(app, lambda: not dram()) and app.zone_info
+time.sleep(0.3); n = yazma(); time.sleep(2.5); assert yazma() == n              # değişmeyen kare de 2 sn'de bir yazılırdı
+k.ozellik("ram", True); assert bekle(app, dram) and hal() == once
+assert bekle(app, lambda: yazma() > n)
 
 app._quit(); time.sleep(0.3)
 assert not hatalar, hatalar

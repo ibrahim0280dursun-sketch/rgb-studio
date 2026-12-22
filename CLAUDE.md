@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/dosyalar/studio/` içinde 41 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/dosyalar/studio/` içinde 42 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -84,6 +84,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `ses_cikis.py` | 275 | Ses çıkışı önceliği: varsayılan Windows ses çıkışını sıradaki ilk kullanılabilir cihaza alır | tekil `OUTPUTS` (`start(get_s, on_change)`, `refresh`, `step`, `view` = arayüz için son durum, `head_on`), arayüz için `audio_rows(s, view)` / `audio_move` / `audio_hide`, `pick_speaker`, `list_speakers` (kayıt defteri), `default_speaker_id`, `set_default_speaker` (IPolicyConfig), `headset_path`, `HEADSET_ON` / `HEADSET_OFF` (Arctis Nova 4 alıcısı dinlenir; açılışta `_ask` tek bir `HEADSET_ASK` durum sorgusu yazar); ayarlar `audio_auto`, `audio_order`, `audio_hidden`, `audio_names`; iş parçacıkları ayarları yalnızca okur, geçişten sonra `AUDIO.rebind` |
 | `guncelleme.py` | 247 | Otomatik güncelleme | `check_latest` → (sürüm, zip, notlar), `find` (bulunca `update_found`, App notları gösterir), `install_async`, `whats_new` (güncellemeden sonra notlar), `install`, `is_dev_copy` (rgb_studio.py ile açılmadıysa, ör. testlerde, güncellemez); `install` o anki sürümü `yedek/`e alır, `drop_backup` açılışta siler (yüklenemezse `rgb_studio.py` yedeği geri koyar); `migrate_old_layout` / `clean_old_layout` (13.3 öncesi düzenden taşıma, `OLD_STATE` / `OLD_CODE` / `STUBS`) |
 | `sistem.py` | 647 | Sistem otomasyonu | `missing_packages`, `pip_install`, `relaunch`, `MAIN_SCRIPT`, `server_up`, `find_openrgb`, `launch_openrgb`, `stop_openrgb`, `CONFLICT_APPS`, `find_conflicts`, `close_processes`, `raise_priority`, `set_autostart` (HKCU Run "RGB Studio" + tetikleyicisiz yönetici görevi), `migrate_autostart`, `ensure_launcher_exe` (csc.exe ile `ROOT_DIR`'e `RGB Studio.exe`; `dosyalar/rgb_studio.py`'yi açar), `startup_setup`, `restart_as_admin`, `claim_single_instance` |
+| `pawnio.py` | 65 | PawnIO sürücüsü (14.8; `kayit`, `sistem`e bağlı): RAM / anakart ışıkları ve fan çipi için; `kurulum.py` kurmaz | `kurulu`, `kur` (winget; sonucu kod değil sürücünün varlığı belirler, `kurulum.record`), `ram_modeli` (okunamadıysa None); köprüde `pawnio_sor` ("" / "ilk" / "ram"), `pawnio_secili`, `pawnio_yanit`, `pawnio_kur`; ayar `pawnio_ram`; sayfada `kopru.js` `pawnioSor` / `pawnioDugmesi`. RAM ışıkları kapalıysa `Baglanti.scan` DRAM'i eler. Testlerde `sahte.kur` sahteler |
 | `ikon.py` | 205 | İkon ve kısayol | `ICON_B64`, `set_app_id`, `load_icon_image`, `tepsiyi_goster` (14.0: simge eklenene kadar dener; pystray hatayı yok sayar), `create_shortcut` |
 | `yerlesim.py` | 250 | Yerleşim hesapları (sahne en az 1000×620; `SCENE` = şu anki boyut, `set_scene_size`, ayar `scene_size`, `Kopru.alan`) | `FPS`, `FLOWS`, `DIRECTIONS`, `default_layout`, `linear_u`, `fan_layout`, `custom_positions`, `led_positions`, `projector` |
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
@@ -133,7 +134,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
 - Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`). Renk değiştir `color_seq`'i (8 renk) yazar; cihaza özel kendi renkli modlar da onu kullanır, `_sync_palette` sıfırlar. Fare düğmeleri hem pynput hem Raw Input'tan gelir; `down` kümesi çifti engeller. Raw Input yalnızca kısayol penceresinde ya da kısayolda fare / HID tuşu varken açılır (fare hareketi başına ileti).
 
-## Test durumu (2026-12-22: Windows'ta 20 testin hepsi geçiyor, ~1,5 dk)
+## Test durumu (2026-12-22: Windows'ta 21 testin hepsi geçiyor, ~1,5 dk)
 - `sahte.py` korumaları: gerçek Başlangıç kaydı / görev / exe, tepsi simgesi ve fan süreci devre dışı, hata olunca süreç hemen kapanır, ayar ve loglar geçici klasörde.
   Yeni test App'i başka yoldan başlatıyorsa `_startup_setup`'ı kapat: yoksa test kopyası kendini Windows başlangıcına yazar.
 - `motor_test` içinde basışları art arda doğrudan `INPUT.key_down` ile veriyorsan motorun işlemesini bekle (yoksa sayaçlar bir adım kayar).

@@ -10,7 +10,7 @@ sayfalar.sistem = (() => {
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
   function ozellikKarti(tumu) {
-    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer."));
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır."));
     const govde = el("div");
     k.id = "ozellikler";
     k.append(govde);
@@ -49,7 +49,9 @@ sayfalar.sistem = (() => {
         secim.replaceChildren(s);
       };
       secimCiz();
-      govde.replaceChildren(izgara, el("div", "baslik-alt", "Görünüm: açıklamalar"),
+      const surucu = el("div", "dizi");
+      if (!v.pawnio) surucu.append(pawnioDugmesi(tumu), el("span", null, "RAM ve anakart ışıkları ile anakarta takılı fanlar için PawnIO sürücüsü gerekir; kurulu değil."));
+      govde.replaceChildren(izgara, surucu, el("div", "baslik-alt", "Görünüm: açıklamalar"),
         ipucu("Ayarları anlatan yazılar nasıl görünsün? Soru işareti: fareyle üzerine gelince açılır. Hata ve uyarılar her zaman görünür."), secim);
     }
     ciz();
