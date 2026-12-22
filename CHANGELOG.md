@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.23
+- Telefondaki fare artık akıcı: hareketler her seferinde yeni bağlantı açıp yanıt beklemek yerine açık kalan tek bağlantıdan akıyor.
+
 ## 14.22
 - Duvar kağıdı: "Büyüyen görüntüyü netleştir" artık kenarları (dağ, bina, ağaç silueti) belirgin biçimde keskinleştiriyor ve sıkıştırılmış videolarda gökyüzündeki lekeleri, renk basamaklarını yok ediyor.
 - Eskiden kaydettiğin duvar kağıdında açılması için onu kütüphaneden açıp yeniden "Masaüstüne uygula"ya tıkla.
