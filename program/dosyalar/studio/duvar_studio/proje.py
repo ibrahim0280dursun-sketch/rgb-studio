@@ -129,15 +129,22 @@ def oku(klasor):
     return t, arka
 
 
-def duzen(we=None):
-    """Wallpaper Engine'in ekran düzeni: 0 ekran başına, 1 tek duvar kağıdını uzat, 2 kopyala; okunamazsa None."""
+def we_ayari(we=None):
+    """Wallpaper Engine'in masaüstü ayarı (layout, selectedwallpapers); okunamazsa None."""
     try:
         with open(os.path.join(we or we_klasoru(), "config.json"), encoding="utf-8-sig") as f:
             c = json.load(f)
         c = c.get(os.environ.get("USERNAME", "")) or next(v for v in c.values() if isinstance(v, dict) and "general" in v)
-        return c["general"]["wallpaperconfig"]["layout"] or 0
+        c = c["general"]["wallpaperconfig"]
+        return c if isinstance(c, dict) else None
     except (OSError, ValueError, KeyError, TypeError, AttributeError, StopIteration):
         return None
+
+
+def duzen(we=None):
+    """Wallpaper Engine'in ekran düzeni: 0 ekran başına, 1 tek duvar kağıdını uzat, 2 kopyala; okunamazsa None."""
+    c = we_ayari(we)
+    return c["layout"] or 0 if c and "layout" in c else None
 
 
 def acik_mi():

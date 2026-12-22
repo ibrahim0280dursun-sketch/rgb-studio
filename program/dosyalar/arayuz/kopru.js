@@ -346,6 +346,7 @@ window.olay = async (ad, veri) => {
   if (ad === "durum") durumYaz(veri.metin, veri.durum);
   else if (ad === "guc") gucYaz(veri);
   else if (ad === "hata") bilgi(veri);
+  else if (ad === "gorunum") { if (!sayfalar.tema?.taslak()) gorunumYaz(await py("tema_onizle", null)); }      // renk uyumu: duvar kağıdı değişti
   else if (ad === "surum_notu") surumNotu(veri);
   else if (ad === "konum_sor") {
     await bilgi("OpenRGB.exe bulunamadı. Sunucu sayfasındaki 'Konumu değiştir' ile OpenRGB.exe dosyasını seç; konumu kaydedilir ve bir daha sorulmaz.");

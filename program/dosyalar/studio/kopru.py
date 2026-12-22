@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kipler, ozellikler, pawnio, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -14,15 +14,17 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, yazitipi
+from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .duvar_studio import Duvar, kutuphane
+from .duvar_studio.proje import we_ayari
 from .efektler import color_badge
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
 from .kipler import Kipler
 from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
+from .kayit import gunluk
 from .reklam import ads_enabled, TEST_ADS
 from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
@@ -76,6 +78,9 @@ class Kopru:
         self._telefon_hata = ""
         self._ozellik_kilit = threading.Lock()
         self._pawnio_kilit = threading.Lock()
+        self._renk_kilit = threading.RLock()      # görev çubuğunun dosyasına ve renk_* ayarlarına aynı anda tek iş yazar
+        self._renk_iz = self._renk_klasor = None  # _renk_bak: son bakılan dosya tarihleri, açık duvar kağıdının klasörü
+        self._renk_hata = ""
         self._fare = Fare()
         self._ekranda = ekranda.Ekranda()
         self._kipler = Kipler(app, self._ekranda)
@@ -129,6 +134,11 @@ class Kopru:
     def _ozellik_gorev(self, acik):
         if self._app.s.get("ttb_auto"):
             (gorev_cubugu.baslat if acik else gorev_cubugu.kapat)()
+        self._renk_uygula()
+
+    def _ozellik_renk(self, acik):
+        self._renk_uygula()
+        return self._renk_hata
 
     def _ozellik_modlar(self, acik):
         if not acik:
@@ -242,6 +252,8 @@ class Kopru:
         """Temanın sayfaya yazılacak hâli (gorunum.js: gorunumYaz): kullanılan tema ya da düzenlenen taslak."""
         a = self._app
         t = theme_full(taslak or a._theme_colors(a.s.get("theme", "Mor")))
+        if not taslak and self._renk_kaynagi() == "duvar":
+            t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
              "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
         if t["arkaplan"] == "we":
@@ -262,11 +274,24 @@ class Kopru:
 
     # ================= Görev çubuğu sayfası (gorev_cubugu.py) =================
     def gorev(self):
-        return gorev_cubugu.durum()
+        """Renk uyumu boyadıysa sayfa yine kullanıcının kendi renklerini gösterir ("uyum": True)."""
+        with self._renk_kilit:
+            d, asil = gorev_cubugu.durum(), self._app.s.get("renk_gorev")
+        if d["ayar"] and asil:
+            d["ayar"] = gorev_cubugu.boya(d["ayar"], None, asil)
+        return {**d, "uyum": bool(asil)}
 
     def gorev_yaz(self, ayar):
+        s = self._app.s
         try:
-            gorev_cubugu.yaz(ayar)
+            with self._renk_kilit:
+                if s.get("renk_gorev") is None:
+                    gorev_cubugu.yaz(ayar)
+                else:
+                    yeni = gorev_cubugu.temizle(ayar, gorev_cubugu.boya(gorev_cubugu.oku(), None, s["renk_gorev"]))
+                    s["renk_gorev"] = gorev_cubugu.renkler(yeni)
+                    self._kaydet()
+                    gorev_cubugu.degistir(gorev_cubugu.boya(yeni, self._renk_vurgu(), s["renk_gorev"]))
         except (OSError, ValueError) as e:
             return {"hata": f"Görev çubuğu ayarı yazılamadı: {e}"}
         return {}
@@ -280,6 +305,7 @@ class Kopru:
             return {"hata": f"TranslucentTB {'açılamadı' if ac else 'kapatılamadı'}: {e}"}
         self._app.s["ttb_auto"] = bool(ac)
         self._kaydet()
+        self._renk_uygula()
         for _ in range(50):                     # sayfa yeni durumu görsün (en çok 5 sn)
             if gorev_cubugu.durum()["acik"] == bool(ac):
                 return {}
@@ -293,6 +319,104 @@ class Kopru:
             subprocess.Popen(["notepad.exe", gorev_cubugu.LISANS])
         else:
             webbrowser.open(gorev_cubugu.KAYNAK)
+
+    # ================= Renk uyumu (Tema sayfası; renk_uyumu.py) =================
+    def _renk_kaynagi(self):
+        return self._app.s.get("renk_kaynak") if self._acik("renk") else ""
+
+    def _renk_vurgu(self):
+        """Görev çubuğunun boyanacağı renk; uyum kapalıysa ya da duvar kağıdı renksizse None."""
+        s, kaynak = self._app.s, self._renk_kaynagi()
+        if not kaynak or kaynak == "duvar" and not s.get("renk_son"):
+            return None
+        t = theme_full(self._app._theme_colors(s.get("theme", "Mor")))
+        return (renk_uyumu.uyarla(t, s["renk_son"]) if kaynak == "duvar" else t)["accent"][:7]
+
+    def renk_uyumu(self):
+        s, kaynak = self._app.s, self._app.s.get("renk_kaynak") or ""
+        return {"kaynak": kaynak, "acik": self._acik("renk"), "we": bool(kutuphane.we_klasoru()),
+                "renk": (self._renk_vurgu() or "") if kaynak == "duvar" else "", "gorev": bool(s.get("ttb_auto")) and self._acik("gorev")}
+
+    def renk_kaynak(self, k):
+        if k not in ("", "duvar", "tema"):
+            return {"hata": "Bilinmeyen renk kaynağı."}
+        self._app.s["renk_kaynak"] = k
+        self._kaydet()
+        self._renk_uygula()
+        return {"gorunum": self._gorunum(), **self.renk_uyumu(), **({"hata": self._renk_hata} if self._renk_hata else {})}
+
+    def _renk_uygula(self):
+        """Duvar kağıdının rengini okur, görev çubuğunu boyar ya da geri alır. Dönüş: programın vurgu rengi değişti mi.
+        Okunamazsa (Wallpaper Engine o an yazıyor) son renk kalır, _renk_izle yeniden dener."""
+        s, onceki, okundu = self._app.s, self._app.s.get("renk_son"), True
+        with self._renk_kilit:
+            duvardan = self._renk_kaynagi() == "duvar"
+            if duvardan:
+                we = kutuphane.we_klasoru()
+                ayar = we_ayari(we) if we else {}
+                okundu = ayar is not None
+                if okundu:
+                    self._renk_klasor = renk_uyumu.acik_duvar(ayar, renk_uyumu.ana_sira())
+                    renk = renk_uyumu.duvar_rengi(self._renk_klasor)
+                    s["renk_son"] = list(renk) if renk else None
+            degisti = duvardan and s.get("renk_son") != onceki
+            try:
+                self._renk_boya(self._renk_vurgu())
+                self._renk_hata = ""
+            except (OSError, ValueError) as e:
+                self._renk_hata = f"Görev çubuğunun rengi değiştirilemedi: {e}"
+            if degisti:
+                self._kaydet()
+            if not okundu or self._renk_hata:
+                self._renk_iz = None
+        return degisti
+
+    def _renk_boya(self, renk):
+        s = self._app.s
+        if not os.path.isfile(gorev_cubugu.yol()) or renk is None and s.get("renk_gorev") is None:
+            return
+        ayar = gorev_cubugu.oku()
+        if s.get("renk_gorev") is None:
+            s["renk_gorev"] = gorev_cubugu.renkler(ayar)
+            self._kaydet()                       # boyamadan önce: program tam o anda kapansa da asıl renkler kaybolmaz
+        gorev_cubugu.degistir(gorev_cubugu.boya(ayar, renk, s["renk_gorev"]))
+        if renk is None:
+            s["renk_gorev"] = None
+            self._kaydet()
+
+    def _renk_izi(self):
+        """Duvar kağıdı değişince değişen şey: kaynak ve ilgili dosyaların tarihi."""
+        def tarih(*yol):
+            try:
+                return os.stat(os.path.join(*yol)).st_mtime_ns
+            except OSError:
+                return 0
+        kaynak = self._renk_kaynagi()
+        if kaynak != "duvar":
+            return kaynak, 0
+        return (kaynak, tarih(kutuphane.we_klasoru(), "config.json"),
+                *(tarih(self._renk_klasor or "", ad) for ad in ("project.json", "tasarim.js")))
+
+    def _renk_bak(self):
+        iz = self._renk_izi()
+        if iz == self._renk_iz:
+            return
+        self._renk_iz = iz
+        if self._renk_uygula():
+            self._app.uiq.put(("gorunum", None))
+        if self._renk_iz and (yeni := self._renk_izi())[:2] == iz[:2]:       # duvar kağıdı değiştiyse artık onun dosyaları izlenir
+            self._renk_iz = yeni
+
+    def _renk_izle(self):
+        son = ""
+        while self._app.running:
+            try:
+                self._renk_bak()
+            except Exception as e:
+                if str(e) != son:                # aynı hata üç saniyede bir yazılmasın
+                    son = str(e)
+                    gunluk(f"Renk uyumu: {e}")
+            time.sleep(3)
 
     def duvar_yolu(self):
         """Wallpaper Engine klasörü: {"yol", "ozel": kullanıcı mı seçti}."""
@@ -310,6 +434,7 @@ class Kopru:
                 return {"hata": "Bu klasörde Wallpaper Engine duvar kağıdı bulunamadı. Steam klasörünü, wallpaper_engine klasörünü ya da steamapps\\workshop\\content\\431960 klasörünü seç."}
         duvar.OZEL = self._app.s["we_path"] = yol
         self._kaydet()
+        self._renk_uygula()
         return {**self.duvar_yolu(), "gorunum": self._gorunum()}
 
     def durum(self, telefondan=False):
@@ -1049,6 +1174,7 @@ class Kopru:
 
     def tema_uygula(self, ad):
         self._app._apply_theme_name(ad)
+        self._renk_uygula()
         return self._gorunum()
 
     def tema_onizle(self, tema):
@@ -1069,6 +1195,7 @@ class Kopru:
     def tema_sil(self, ad):
         self._app._remove_user_theme(ad)
         self._kaydet()
+        self._renk_uygula()
         return self._gorunum()
 
     def font_ekle(self):
@@ -1184,6 +1311,8 @@ class Kopru:
     def sifirla(self):
         """Bütün ayarları siler, programı yeniden başlatır (onayı sayfa alır)."""
         a = self._app
+        a.s["renk_kaynak"] = ""
+        self._renk_uygula()               # görev çubuğunun asıl renkleri de siliniyor: önce geri alınır
         a._settings_reset = True          # kapanışta eski ayarlar yeniden yazılmasın
         for p in (ayarlar.SETTINGS_FILE, ayarlar.SETTINGS_FILE + ".yedek", ayarlar.SETTINGS_FILE + ".tmp"):
             try:
