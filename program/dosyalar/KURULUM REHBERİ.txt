@@ -10,11 +10,12 @@ Işıklara OpenRGB üzerinden ulaşır.
 -------------
   • Windows 10 ya da 11 (64 bit)
   • İnternet bağlantısı
-  • Python, OpenRGB ve PawnIO sürücüsünü Kurulum.bat KENDİSİ kurar (Windows'un
+  • Python ve OpenRGB'yi Kurulum.bat KENDİSİ kurar (Windows'un
     "winget" aracıyla). Hiçbirini önceden indirmene gerek yok.
       Python        programın çalıştığı dil; en yeni sürümü bulunur (sadece senin kullanıcın için kurulur)
       OpenRGB       ışıklara ulaşan program; RGB Studio onu arka planda kendisi başlatır
-      PawnIO        RAM / anakart ışıkları ve fan çipi için gereken küçük sürücü
+      PawnIO        RAM / anakart ışıkları ve fan çipi için gereken küçük sürücü. Kurulum.bat kurmaz: program ilk
+                    açılışta bunların sende olup olmadığını sorar, gerekirse kendisi kurar
     Bunlar zaten kuruluysa atlanır.
 
 
@@ -27,7 +28,7 @@ Işıklara OpenRGB üzerinden ulaşır.
   3. Kurulum şunları kendisi yapar:
        - Python yoksa kurar
        - Gerekli Python paketlerini indirir
-       - OpenRGB ve PawnIO yoksa kurar (Windows izin sorarsa "Evet" de)
+       - OpenRGB yoksa kurar (Windows izin sorarsa "Evet" de)
        - Klasöre "RGB Studio.exe" koyar (çift tıklayınca program açılır;
          Görev Yöneticisi'nde "Python" değil "RGB Studio" yazar)
        - İstersen masaüstüne "RGB Studio" kısayolu koyar
@@ -49,7 +50,7 @@ Işıklara OpenRGB üzerinden ulaşır.
     Python   https://www.python.org/downloads/windows/
              (ilk ekranda "Add python.exe to PATH" kutusunu MUTLAKA işaretle)
     OpenRGB  https://openrgb.org/releases.html
-    PawnIO   https://pawnio.eu/
+    PawnIO   https://pawnio.eu/   (yalnızca ışıklı RAM, anakart ışığı ya da fan ayarı için)
 
   winget varsa tek tek de kurabilirsin:
         winget search --id Python.Python.3.        (en büyük numaralıyı seç, ör. 3.15)

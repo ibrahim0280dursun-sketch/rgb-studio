@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.8
+- PawnIO sürücüsü artık yalnızca gerekirse kuruluyor. İlk açılışta ışıklı RAM, anakart ışığı ve fan ayarı isteyip istemediğin sorulur; hiçbirini seçmezsen kurulmaz. Zaten kuruluysa soru çıkmaz
+- RAM'ini değiştirirsen program fark eder ve yeni RAM'in ışıklı olup olmadığını bir kez sorar
+- Sistem > Özellikler'de yeni kutucuk: RAM ışıkları. PawnIO'yu sonradan oradan ya da Fan sayfasından kurabilirsin
+
 ## 14.7
 - Sistem sayfasında yeni kart: Özellikler. Kullanmadığın özelliği kapat: tuş tepkileri, şarkı modları, fan kontrolü, ses çıkışı, tuş atamaları, duvar kağıdı, görev çubuğu, modlar, telefondan kontrol. Kapanan özellik gerçekten durur ve menüden kalkar; ayarların silinmez, açınca kaldığı yerden sürer
 - Ayarları anlatan yazılar artık başlıktaki soru işaretinin üzerine gelince açılıyor. İstersen eskisi gibi yazı olarak göster ya da tümden gizle (Sistem > Özellikler). Hata ve uyarılar her zaman görünür

@@ -10,7 +10,7 @@ sayfalar.sistem = (() => {
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
   function ozellikKarti(tumu) {
-    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer."));
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır."));
     const govde = el("div");
     k.id = "ozellikler";
     k.append(govde);
@@ -31,6 +31,7 @@ sayfalar.sistem = (() => {
           kutu.dataset.k = o.k;
           kutu.querySelector("input").disabled = weYok;
           d.append(kutu);
+          if (["ram", "fan"].includes(o.k) && o.acik && !v.pawnio) d.append(pawnioDugmesi(tumu));
           if (weYok) d.append(dugme("📁  Klasörü seç…", "kucuk", async () => {
             const r = await py("duvar_yolu_sec", false);
             if (!r || hataVarsa(r)) return;
