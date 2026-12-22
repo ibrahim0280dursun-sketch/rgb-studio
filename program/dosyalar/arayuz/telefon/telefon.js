@@ -43,7 +43,7 @@ async function py(ad, ...args) {
   let yanit;
   try {
     // yoklama kısa sürer: kapanan bilgisayar hiç yanıt vermez, uzun beklemek kapandığını geç gösteriyordu
-    const sure = ad !== "durum" && ad !== "isiklar" || UZAK ? 8000 : kapanis ? 1500 : 3000;
+    const sure = !["durum", "isiklar", "girdi"].includes(ad) || UZAK ? 8000 : kapanis ? 1500 : 3000;
     yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "" }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(sure) });
     if (yanit.status >= 502) throw new Error();          // tünel ayakta, bilgisayar değil
   } catch (e) {
@@ -79,7 +79,7 @@ async function eylem(ad, ...args) {
 }
 
 function kodEkrani() {
-  $("ana").hidden = true;
+  $("ana").hidden = $("alt-menu").hidden = true;
   $("kod-ekran").hidden = false;
 }
 
@@ -307,6 +307,131 @@ for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => 
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
+// ---- alt menü: sayfalar ----
+function sayfaAc(ad) {
+  for (const s of document.querySelectorAll(".sayfa")) s.hidden = s.dataset.sayfa !== ad;
+  for (const b of document.querySelectorAll("[data-git]")) b.toggleAttribute("aria-current", b.dataset.git === ad);
+  document.body.classList.toggle("sabit", ad === "fare");      // Fare sayfası ekranı doldurur, kaymaz
+  localStorage.setItem("sayfa", ad);
+  scrollTo(0, 0);
+}
+for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => sayfaAc(b.dataset.git);
+sayfaAc(["fare", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
+
+// ---- fare ve klavye (studio/fare.py) ----
+// shortcut: her istek ayrı HTTP bağlantısı, aynı anda tek istek (sıra bozulmasın); imleç takılırsa WebSocket
+let girdiler = [], girdiGidiyor = false, fareAcik = null;
+const basili = new Set();            // basılı tutulan Sol / Sağ tık
+function girdi(...olay) {
+  const son = girdiler[girdiler.length - 1];
+  if (son && son[0] === olay[0] && (olay[0] === "g" || olay[0] === "t")) for (let i = 1; i < olay.length; i++) son[i] += olay[i];     // yanıt beklenirken biriken hareket tek olay olur
+  else girdiler.push(olay);
+  girdiYolla();
+}
+async function girdiYolla(zorla) {
+  if (girdiGidiyor || !(girdiler.length || zorla)) return;
+  girdiGidiyor = true;
+  const giden = girdiler;
+  girdiler = [];
+  try { await py("girdi", giden); }
+  catch (e) { girdiler = []; if (anahtar) uyar(e); }
+  girdiGidiyor = false;
+  girdiYolla();
+}
+function uyar(e) { hataBitis = Date.now() + 4000; serit(e.message, e.message === ULASILMIYOR); }
+setInterval(() => { if (basili.size) girdiYolla(true); }, 1000);     // "hâlâ basılı": susarsak bilgisayar düğmeyi bırakır
+
+function fareIzni(acik) {
+  acik = acik && !UZAK;
+  if (acik === fareAcik) return;
+  fareAcik = acik;
+  $("fare-kutu").hidden = !acik;
+  $("fare-izin").hidden = acik;
+  $("fare-izin").textContent = UZAK ? "Fare ve klavye yalnızca evdeki ağda çalışır." : "Fareyi ve klavyeyi kullanmak için bilgisayarda izin ver: Sistem > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin\".";
+  if (acik) py("ekranlar").then((l) => {
+    $("ekranlar").hidden = l.length < 2;
+    $("ekranlar").replaceChildren(...l.map((ad, i) => tus(ad, false, () => girdi("e", i))));
+  }).catch(() => { fareAcik = null; });      // sonraki yoklamada yeniden denenir
+}
+
+const hiz = $("imlec-hizi");
+hiz.value = localStorage.getItem("imlec") || 20;
+dolu(hiz);
+hiz.oninput = () => { dolu(hiz); localStorage.setItem("imlec", hiz.value); };
+
+const DOKUNMA_MS = 250, DOKUNMA_PX = 10;      // bundan kısa ve kıpırtısız dokunuş tıklamadır
+const parmak = new Map();            // yüzeydeki parmaklar: pointerId -> [x, y]
+let hareket = null;                  // süren dokunuş: {an, yol, cok: en çok kaç parmak, kx, ky, kt: gönderilmeyen küsurat}
+const yuzey = $("yuzey");
+yuzey.onpointerdown = (o) => {
+  yuzey.setPointerCapture(o.pointerId);
+  if (!parmak.size) hareket = { an: performance.now(), yol: 0, cok: 0, kx: 0, ky: 0, kt: 0 };
+  parmak.set(o.pointerId, [o.clientX, o.clientY]);
+  hareket.cok = Math.max(hareket.cok, parmak.size);
+};
+yuzey.onpointermove = (o) => {
+  const p = parmak.get(o.pointerId);
+  if (!p) return;
+  const dx = o.clientX - p[0], dy = o.clientY - p[1], h = hareket;
+  parmak.set(o.pointerId, [o.clientX, o.clientY]);
+  h.yol += Math.hypot(dx, dy);
+  if (h.yol < DOKUNMA_PX) return;                      // parmağın titremesi imleci kaydırmasın
+  if (h.cok > 1) {
+    h.kt += dy * 4 / parmak.size;                      // içerik parmağı izler
+    const t = Math.trunc(h.kt);
+    if (t) { h.kt -= t; girdi("t", t); }
+    return;
+  }
+  h.kx += dx * hiz.value / 10; h.ky += dy * hiz.value / 10;
+  const x = Math.trunc(h.kx), y = Math.trunc(h.ky);
+  if (x || y) { h.kx -= x; h.ky -= y; girdi("g", x, y); }
+};
+yuzey.onpointerup = yuzey.onpointercancel = (o) => {
+  if (!parmak.delete(o.pointerId) || parmak.size) return;
+  if (o.type === "pointerup" && hareket.yol < DOKUNMA_PX && performance.now() - hareket.an < DOKUNMA_MS) tikla(hareket.cok > 1 ? "mouse:right" : "mouse:left");
+};
+function tikla(d) { girdi("b", d, true); girdi("b", d, false); }
+
+for (const b of document.querySelectorAll("[data-fare]")) {
+  const d = b.dataset.fare;
+  const birak = () => { if (basili.delete(d)) { b.classList.remove("secili"); girdi("b", d, false); } };
+  b.onpointerdown = (o) => { b.setPointerCapture(o.pointerId); basili.add(d); b.classList.add("secili"); girdi("b", d, true); };
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = birak;
+  b.oncontextmenu = (o) => o.preventDefault();         // uzun basınca telefonun menüsü açılmasın
+  b.onclick = (o) => { if (!o.detail) tikla(d); };     // ekran okuyucu / klavye: işaretçi olayı gelmez
+}
+
+$("klavye-ac").onclick = () => {
+  const ac = $("klavye").hidden;
+  $("klavye").hidden = !ac;
+  $("klavye-ac").classList.toggle("secili", ac);
+  $("klavye-ac").setAttribute("aria-expanded", ac);
+  if (ac) $("yazi").focus();
+};
+$("oyuna-don").onclick = async () => {
+  if (await eylem("oyuna_don") === false) uyar(new Error("Ana ekranda tam ekran bir oyun bulunamadı"));
+};
+$("tuslar").append(...[["Esc", "esc"], ["↑", "yukari"], ["Sil", "sil"], ["←", "sol"], ["Enter", "enter"], ["→", "sag"], ["Tab", "tab"], ["↓", "asagi"], ["Windows", "win"]].map(([ad, k]) => {
+  const b = tus(ad, false, () => { girdi("k", k); if (k !== "sil") yaziSil(); else if ($("yazi").value) yaziSil([...$("yazi").value].slice(0, -1).join("")); });
+  b.onpointerdown = (o) => o.preventDefault();         // telefonun klavyesi kapanmasın
+  return b;
+}));
+let yazilan = "";                    // kutuda bilgisayara yollanmış yazı
+function yaziSil(kalan = "") { $("yazi").value = yazilan = kalan; }
+// telefon klavyesi sözcüğü sonradan düzeltebilir: ortak baş kalır, fazlası silinir, yenisi yazılır
+$("yazi").oninput = () => {
+  const eski = [...yazilan], yeni = [...$("yazi").value];
+  let n = 0;
+  while (n < eski.length && eski[n] === yeni[n]) n++;
+  for (let i = n; i < eski.length; i++) girdi("k", "sil");
+  if (n < yeni.length) girdi("y", yeni.slice(n).join(""));
+  yazilan = $("yazi").value;
+};
+$("yazi").onkeydown = (o) => {
+  if (o.key === "Enter") { o.preventDefault(); girdi("k", "enter"); yaziSil(); }
+  else if (o.key === "Backspace" && !$("yazi").value) girdi("k", "sil");
+};
+
 // ---- yoklama ----
 let yoklaniyor = false;
 async function yokla() {
@@ -325,6 +450,8 @@ async function yokla() {
     });
     if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
+    $("pc-izin").hidden = !!d.kapatma;
+    fareIzni(!!d.fare);
     gucAcik = d.guc;
     isik = i;
     ciz();
@@ -344,7 +471,7 @@ async function fanYokla() {
 
 function baslat() {
   $("kod-ekran").hidden = true;
-  $("ana").hidden = false;
+  $("ana").hidden = $("alt-menu").hidden = false;
   yokla().then(fanYokla);
 }
 

@@ -202,6 +202,20 @@ try: k.bilgisayar("kapat"); assert False
 except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
 k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
 k.ayar("phone_power", False); _kp.subprocess.run = _r
+# telefondan fare ve klavye (14.2): izin yoksa hiçbir şey gitmez; basılı düğme telefon susunca bırakılır
+from studio import fare as _fr
+_gy, _es = [], (_fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN)
+_fr.send_key = lambda c, b: _gy.append((c, b)); _fr.fare_yolla = lambda *a: _gy.append(a)
+_fr.yazi_yolla = lambda y: _gy.append(y); _fr.imlec_goturu = lambda i: _gy.append(i); _fr.BIRAK_SN = .2
+for _f in (lambda: k.girdi([["g", 1, 1]]), k.oyuna_don):
+    try: _f(); assert False
+    except PermissionError: assert not _gy and k.telefon()["fare"] is k.durum()["fare"] is False
+k.ayar("phone_mouse", True); assert k.durum()["fare"] and k.ekranlar()[0] == "Ana ekran"
+k.girdi([["g", 3, -4], ["t", -120], ["y", "ığ"], ["e", 1], ["k", "enter"], ["k", "yok"], ["b", "mouse:x1", True]])
+assert _gy == [(3, -4), (0, 0, -120), "ığ", 1, ("sc:1C", True), ("sc:1C", False)], _gy
+_gy.clear(); k.girdi([["b", "mouse:left", True]]); _t.sleep(.5); assert _gy == [("mouse:left", True), ("mouse:left", False)], _gy
+_gy.clear(); k.girdi([["b", "mouse:right", True], ["b", "mouse:right", False]]); _t.sleep(.4); assert len(_gy) == 2
+k.ayar("phone_mouse", False); _fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN = _es
 js = r.olay_js("telefon", False)
 assert "guc" in js and "yenile" in js
 # ev dışından (13.23): not bir kez üretilir, telefon onu durum()'dan öğrenir; kumanda kapanınca tünel de kapanır

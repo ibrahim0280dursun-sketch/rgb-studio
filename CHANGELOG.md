@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.2
+- Telefon artık bilgisayarın faresi ve klavyesi olur: parmağını gezdir, dokununca tıklar; iki parmak kaydırır, iki parmakla dokunmak sağ tıktır. "Sol tık"ı basılı tutup gezdirince sürükler. Ekran düğmeleri imleci o ekrana götürür, "Klavye" telefonda yazdığını bilgisayara yazar, "Oyuna dön" tam ekran oyunu yeniden öne getirir. İzin Sistem > Telefondan kontrol'dedir, varsayılan kapalıdır ve yalnızca evdeki ağda çalışır
+- Telefon kumandası tek uzun sayfa yerine alttaki menüyle geçilen sayfalara ayrıldı: Fare, Işıklar, PC (fanlar, uyutma / kapatma, uygulama)
+
 ## 14.1
 - Telefon kumandası artık bilgisayardaki temanın tamamını kullanır: renklerin yanında arka plan (Wallpaper Engine duvar kağıdı dahil), kart ve düğme görünümü, animasyonlar ve eklediğin yazı tipi. Tema sayfa açılırken gelir, bilgisayarda değiştirince telefonda da değişir; tarayıcıdan bağlanınca da aynıdır. Ev dışındayken duvar kağıdının videosu yerine önizleme resmi gelir
 - Telefon uygulaması 2.1 (kumanda sayfasında "Uygulamayı güncelle"): telefonun üst ve alt çubuğu da temanın renginde

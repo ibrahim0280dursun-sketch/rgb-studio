@@ -33,8 +33,9 @@ from .yazitipi import eklenenler
 # shortcut: ev ağında şifresiz HTTP (dışarısı tünelin HTTPS'i); ağdaki başka cihazlara güvenilmezse TLS
 PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
-                    "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar"})
-OKUMA = frozenset({"durum", "isiklar", "fan"})
+                    "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don"})
+OKUMA = frozenset({"durum", "isiklar", "fan", "girdi", "ekranlar", "oyuna_don"})      # sonrasında PC sayfası yenilenmez
+EVDE = frozenset({"girdi", "oyuna_don"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536
@@ -254,6 +255,8 @@ class _Istek(DosyaIstegi):
             return
         if ad not in IZINLI:
             return self._yanit(403, {"hata": "İzin yok"})
+        if self.server.uzak and ad in EVDE:
+            return self._yanit(403, {"hata": "Fare ve klavye yalnızca ev ağında çalışır"})
         try:
             ham, buyuk = self._govde()
             if buyuk:

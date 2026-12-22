@@ -81,7 +81,10 @@ sayfalar.sistem = (() => {
           aciklama("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
           el("div", "baslik-alt", "Açma ve kapatma"),
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
-          aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."));
+          aciklama("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
+          el("div", "baslik-alt", "Fare ve klavye"),
+          onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
+          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
         parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);
