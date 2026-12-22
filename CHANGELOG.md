@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.13
+- Yeni logo: mavi zeminde çerçeveli beyaz pervane. Programın içinde, kısayollarda, saatin yanındaki simgede ve telefonda
+- Görev çubuğundaki pencere simgesi eski kaldıysa `dosyalar` klasöründeki Kurulum.bat'ı bir kez daha çalıştır; ayarların silinmez
+- Telefon uygulaması 2.2: yalnızca simgesi yenilendi. Telefonda PC sayfasındaki "Uygulamayı güncelle" ile alırsın
+
 ## 14.12
 - RGB Studio artık Windows Ayarlar > Uygulamalar listesinde; oradan da kaldırabilirsin. Kurulum, Başlat menüsüne de kısayol koyar
 - Kaldırırken bütün sorular başta sorulur, sonrası kendi başına biter
