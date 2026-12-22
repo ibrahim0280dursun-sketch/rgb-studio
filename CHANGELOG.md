@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.25
+- Sistem > Telefondan kontrol daha toplu: solda QR kod ve bağlantı adresi, sağda telefonun izinleri, altta eşleşmiş telefonlar. Uzun açıklamalar "?" içinde.
+- Aynı panelde ev dışı bağlantısı kurulurken adres listesi kendiliğinden kapanmıyor.
+- Telefon uygulaması 2.3: yeni logo telefonun simge biçimini tam dolduruyor. Yeni sürüm çıkınca "Uygulamayı güncelle" düğmesi artık her sayfanın üstünde.
+
 ## 14.24
 - Telefondaki farede imleç artık sıçramadan kayıyor: her hareket bilgisayarda küçük adımlara yayılıyor. İmleç yavaş gelirse telefondaki "İmleç hızı"nı artır.
 

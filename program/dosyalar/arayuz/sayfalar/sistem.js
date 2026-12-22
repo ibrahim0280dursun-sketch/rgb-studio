@@ -94,7 +94,7 @@ sayfalar.sistem = (() => {
     const k = kart("Telefondan kontrol", ipucu("Telefondan ışıkları ve fanları yönet: evde aynı Wi-Fi'dan, istersen ev dışından da. Kapalıyken program ağa açılmaz."));
     const govde = el("div", "telefon-kart");
     k.append(govde);
-    let kod = null, kodQr = null, bitis = 0, yoklama = null, uzakBekle = null;
+    let kod = null, kodQr = null, cizili = "", bitis = 0, yoklama = null, uzakBekle = null;
     function qrCiz(satirlar) {       // Python: telefon.qr; 4 modül beyaz kenar, modül başına 5 px
       const n = satirlar.length + 8, c = el("canvas");
       c.width = c.height = n;
@@ -102,12 +102,23 @@ sayfalar.sistem = (() => {
       g.fillStyle = "#fff"; g.fillRect(0, 0, n, n);
       g.fillStyle = "#000";
       satirlar.forEach((s, y) => [...s].forEach((h, x) => { if (h === "1") g.fillRect(x + 4, y + 4, 1, 1); }));
-      c.style.cssText = `width:${n * 5}px;height:${n * 5}px;image-rendering:pixelated;display:block;border-radius:6px`;
+      c.style.cssText = `width:${n * 5}px;height:${n * 5}px`;
       return c;
     }
     const durdur = () => { clearInterval(yoklama); yoklama = null; };
 
+    const imza = v => JSON.stringify([v, kod]);
+    async function yenile() {        // değişmediyse yeniden çizilmez: açık adres listesi kapanmasın
+      const v = await py("telefon");
+      if (imza(v) !== cizili) ciz(v); else uzakBekleKur(v);
+    }
+    function uzakBekleKur(v) {
+      clearTimeout(uzakBekle);
+      if (v.acik && v.uzak && !v.uzak_hazir) uzakBekle = setTimeout(() => { if (k.isConnected) yenile(); }, 2000);
+    }
+
     function ciz(v) {
+      cizili = imza(v);
       const parca = [onayKutusu("Telefondan kontrole izin ver", v.acik, async a => {
         kod = null;
         const r = await py("telefon_ac", a);
@@ -122,22 +133,7 @@ sayfalar.sistem = (() => {
         }
         secim.value = v.secili_adres; secim.setAttribute("aria-label", "Telefonun bağlanacağı adres");
         secim.addEventListener("change", async () => { kod = null; ciz(await py("telefon_adres", secim.value)); });
-        parca.push(qrCiz(kod && kodQr || v.qr), el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz: " + v.adres),
-          el("div", "baslik-alt", "Bağlantı adresi"), secim,
-          ipucu("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."),
-          el("div", "baslik-alt", "Ev dışından bağlantı"),
-          onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
-          ...(v.uzak ? [el("p", "metin", "Durum: " + v.uzak_durum)] : []),
-          aciklama("Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir. İlk açılışta 56 MB indirilir."),
-          ipucu("Android uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
-          el("div", "baslik-alt", "Açma ve kapatma"),
-          onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
-          ipucu("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
-          el("div", "baslik-alt", "Fare ve klavye"),
-          onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
-          onayKutusu("Yönetici izni ekranında da çalışsın", v.uac, a => py("ayar", "phone_uac", a)),
-          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yönetici izni ekranı da açıksa Windows'un izin sorularını o telefon da onaylayabilir. Yalnızca evdeki ağda çalışır, ev dışından çalışmaz."));
-        parca.push(el("div", "baslik-alt", "Telefonlar"), sira(dugme("＋  Telefon ekle", "ana", async () => {
+        const ekle = dugme("＋  Telefon ekle", "ana", async () => {
           const r = await py("telefon_kod");
           if (r.hata) return bilgi(r.hata);
           kod = r.kod; kodQr = r.qr;
@@ -145,12 +141,26 @@ sayfalar.sistem = (() => {
           durdur();
           yoklama = setInterval(yokla, 2000);       // yeni eşleşen telefon listeye düşsün
           ciz(await py("telefon"));
-        })));
-        if (kod) {
-          const b = el("div", "metin", kod);
-          b.style.cssText = "font-size:32px;letter-spacing:6px;font-weight:700;margin:0";
-          parca.push(b, aciklama("2 dakika geçerli. QR kodu şimdi okutursan kod kendiliğinden girilir; ya da telefonda bu kodu elle gir."));
-        }
+        });
+        const bagla = el("div", "telefon-bagla"), yan = el("div"), izinler = el("div"), izgara = el("div", "telefon-izgara");
+        yan.append(...(kod ? [el("div", "telefon-kod", kod), aciklama("2 dakika geçerli. QR kodu şimdi okutursan kod kendiliğinden girilir; ya da telefonda bu kodu elle gir.")]
+            : [el("p", "metin", "Telefonun kamerasıyla QR kodu okut ya da tarayıcıya yaz:"), el("p", "metin buyuk", v.adres)]),
+          el("div", "baslik-alt", "Bağlantı adresi"), secim,
+          ipucu("Modem bu adresi değiştirirse tarayıcıda QR kodu yeniden okutman gerekir. Telefon uygulaması bilgisayarı kendisi bulur; istersen modeminde bu bilgisayara sabit IP ver."), ekle);
+        bagla.append(qrCiz(kod && kodQr || v.qr), yan);
+        izinler.append(
+          onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
+          aciklama(v.uzak ? "Durum: " + v.uzak_durum : "Cloudflare ve ntfy.sh üzerinden geçer; ilk açılışta 56 MB indirilir."),
+          ipucu("Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir.\n\nAndroid uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
+          onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
+          ipucu("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
+          onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
+          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır."),
+          onayKutusu("Yönetici izni ekranında da çalışsın", v.uac, a => py("ayar", "phone_uac", a)),
+          aciklama("Windows'un izin sorularını da o telefon onaylayabilir."));
+        izgara.append(bagla, izinler);
+        parca.push(izgara, el("div", "baslik-alt", "Telefonlar"));
+        if (!v.telefonlar.length) parca.push(aciklama("Henüz eşleşmiş telefon yok."));
         for (const ad of v.telefonlar) {
           const satir = el("div", "satir");
           satir.append(el("span", "ad", ad), dugme("✎  Ad değiştir", "", async () => {
@@ -166,13 +176,12 @@ sayfalar.sistem = (() => {
         }
       }
       govde.replaceChildren(...parca);
-      clearTimeout(uzakBekle);
-      if (v.acik && v.uzak && !v.uzak_hazir) uzakBekle = setTimeout(async () => { if (k.isConnected) ciz(await py("telefon")); }, 2000);
+      uzakBekleKur(v);
     }
 
     async function yokla() {
       if (!k.isConnected || Date.now() > bitis) { durdur(); kod = null; }       // süre doldu: kod kaybolur
-      if (k.isConnected) ciz(await py("telefon"));
+      if (k.isConnected) await yenile();
     }
 
     py("telefon").then(ciz);

@@ -302,11 +302,21 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .gc-ust { margin: 10px 0; }
 .gc-uc { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--bosluk); margin-top: 10px; }
 
-/* ---- Sistem > Telefondan kontrol: eşit aralık, eşit düğme ---- */
+/* ---- Sistem > Telefondan kontrol: solda bağlanma, sağda izinler, altta telefonlar; düğmeler eşit ---- */
 .telefon-kart { display: grid; gap: 12px; justify-items: start; }
 .telefon-kart > * { margin: 0 !important; }
 .telefon-kart > .satir, .telefon-kart > .baslik-alt { width: 100%; box-sizing: border-box; }
-.telefon-kart .dugme { min-width: 150px; height: var(--dugme-boy); }
+.telefon-kart .dugme { width: 150px; height: var(--dugme-boy); padding: 0 10px; }
+.telefon-izgara { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: var(--bosluk); width: 100%; }
+.telefon-izgara > div { padding: 16px; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 55%, transparent); }
+.telefon-bagla { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.telefon-bagla > canvas { flex: none; image-rendering: pixelated; border-radius: var(--kose-kucuk); }
+.telefon-bagla > div { flex: 1 1 200px; min-width: 0; }
+.telefon-bagla select { display: block; width: 100%; max-width: 320px; }
+.telefon-bagla .dugme { display: block; margin-top: 12px; }
+.telefon-kod { font-size: 32px; font-weight: 700; letter-spacing: 6px; user-select: text; }
+.telefon-izgara .onay ~ .onay { margin-top: 14px; }
+.telefon-izgara .onay + .aciklama { margin: 2px 0 0 35px; }      /* kutucuğun yazısıyla aynı hizada */
 
 /* ---- Modlar sayfası: bütün düğmeler aynı boyda ---- */
 #kip-govde .dugme, .kip-pencere .dugme { height: var(--dugme-boy); padding: 0 10px; font-size: .95em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; overflow: hidden; }

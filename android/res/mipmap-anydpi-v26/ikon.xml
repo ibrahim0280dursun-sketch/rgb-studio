@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uyarlanabilir simge: biçimi (daire, yuvarlak kare) telefon verir; düz PNG küçültülüp beyaz zemine konuyordu -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/zemin" />
+    <foreground android:drawable="@drawable/pervane" />
+</adaptive-icon>

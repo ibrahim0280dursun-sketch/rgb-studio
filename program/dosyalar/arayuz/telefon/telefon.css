@@ -71,10 +71,11 @@ body { --menu-boy: 60px; padding-bottom: calc(var(--menu-boy) + 24px + env(safe-
 /* ---- fare ---- */
 body.sabit { overscroll-behavior: none; }
 #fare-izin { text-align: center; }
+body:has(#yeni-surum:not([hidden])) { --ust: calc(60px + var(--bosluk)); }      /* üstteki güncelleme düğmesi */
 #fare-kutu {
   display: flex; flex-direction: column; gap: 8px;      /* sığmazsa uzar, sayfa kayar: menünün altında kalmasın */
-  min-height: calc(100vh - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
-  min-height: calc(100dvh - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
+  min-height: calc(100vh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
+  min-height: calc(100dvh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
 }
 body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-bottom)); }
 #yuzey {

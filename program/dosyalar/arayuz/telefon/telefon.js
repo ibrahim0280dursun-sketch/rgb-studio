@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // Android uygulamasının içindeysek (android/…/MainActivity.java)
-const KABUK_SURUM = 5;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 6;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -702,12 +702,11 @@ setInterval(() => {
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); } });
 
-// ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yalnızca yenisi varsa görünür ----
+// ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yenisi varsa her sayfanın üstünde düğme ----
 const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-const eskiKabuk = KABUK && KABUK.surum() < KABUK_SURUM;
-$("uygulama").hidden = !(eskiKabuk || (!KABUK && (android || (iphone && !navigator.standalone))));
+$("yeni-surum").hidden = !(KABUK && KABUK.surum() < KABUK_SURUM);
+$("uygulama").hidden = !(!KABUK && (android || (iphone && !navigator.standalone)));
 $("apk").hidden = iphone;
-if (eskiKabuk) $("apk").textContent = "Uygulamayı güncelle";
 $("uygulama-yazi").textContent = iphone
   ? "iPhone'da: Safari'de Paylaş > Ana Ekrana Ekle. Simgeden açınca bir kez yeniden kod istenir. Kapalı bilgisayarı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan."
   : "Bilgisayarı kendisi bulur ve kapalıyken açabilir. İlk kurulumda telefon \"bilinmeyen kaynak\" izni ister.";
