@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.9
+- Telefonda Işıklar sayfası kısaldı: efekt listeleri kapalı gelir, başlıkta o anki efekt yazar, yeni arama kutusuyla efekt adından bulunur. Açıp kapattığın bölümler hatırlanır
+- Telefonda PC sayfası: Uyut / Yeniden başlat / Kapat en üstte, fanlar altta ve kapalı gelir
+- Düzeltildi: küçük telefonlarda Fare sayfasında klavye açılınca alttaki ayar menünün altında kalıyordu
+
 ## 14.8
 - PawnIO sürücüsü artık yalnızca gerekirse kuruluyor. İlk açılışta ışıklı RAM, anakart ışığı ve fan ayarı isteyip istemediğin sorulur; hiçbirini seçmezsen kurulmaz. Zaten kuruluysa soru çıkmaz
 - RAM'ini değiştirirsen program fark eder ve yeni RAM'in ışıklı olup olmadığını bir kez sorar
