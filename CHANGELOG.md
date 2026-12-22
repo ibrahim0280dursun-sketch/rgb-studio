@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.18
+- Pencere başlığında ve görev çubuğunda kalan eski logo düzeldi; Kurulum.bat'ı yeniden çalıştırmak gerekmez.
+- Sistem sayfasından "kendi ikonunu seçme" kalktı; program her yerde kendi logosunu kullanır. Masaüstüne kısayol düğmesi "Kısayol" panelinde.
+
 ## 14.17
 - Paneller artık başlığına tıklanınca kapanıp açılıyor; kapattığın panel programı yeniden açınca da kapalı kalır.
 - Menüde "Ara" düğmesi var (Ctrl+K): sayfa ya da ayar adını yaz, seçince oraya gider ve paneli gösterir.

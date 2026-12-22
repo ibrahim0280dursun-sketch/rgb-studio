@@ -102,33 +102,16 @@ def set_app_id():
             pass
 
 
-def load_icon_image(custom=""):
-    """Tepsi için PIL resmi: özel ikon > rgb_studio.ico > gömülü ikon."""
+def load_icon_image():
+    """Tepsi için PIL resmi: rgb_studio.ico, okunamazsa gömülü ikon."""
     from PIL import Image
-    for path in (custom, ICON_ICO):
-        if path and os.path.isfile(path):
-            try:
-                return Image.open(path).convert("RGBA")
-            except Exception:
-                pass
-    return Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGBA")
+    try:
+        return Image.open(ICON_ICO).convert("RGBA")
+    except Exception:
+        return Image.open(io.BytesIO(base64.b64decode(ICON_B64))).convert("RGBA")
 
 
-def icon_for_shortcut(custom=""):
-    """Kısayol için .ico yolu (gerekirse PNG'den üretir)."""
-    if custom.lower().endswith(".ico") and os.path.isfile(custom):
-        return custom
-    target = os.path.join(APP_DIR, "rgb_studio_custom.ico") if custom else ICON_ICO
-    if custom or not os.path.isfile(ICON_ICO):
-        try:
-            img = load_icon_image(custom)
-            img.save(target, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-        except Exception:
-            return ""
-    return target
-
-
-def create_shortcut(icon=""):
+def create_shortcut():
     """Masaüstüne 'RGB Studio' kısayolu (tıklayınca konsolsuz açılır)."""
     q = lambda p: str(p).replace("'", "''")
     script = MAIN_SCRIPT
@@ -137,7 +120,7 @@ def create_shortcut(icon=""):
           "$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'RGB Studio.lnk'));" +
           (f"$s.TargetPath='{q(exe)}';$s.Arguments='';" if exe else
            f"$s.TargetPath='{q(app_launcher())}';$s.Arguments='\"{q(script)}\"';") +
-          f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(icon or ICON_ICO)}';$s.Save()")
+          f"$s.WorkingDirectory='{q(APP_DIR)}';$s.IconLocation='{q(ICON_ICO)}';$s.Save()")
     r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
                        capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
     return r.returncode == 0, (r.stdout + r.stderr).strip()

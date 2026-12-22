@@ -53,7 +53,6 @@ DEFAULTS = {
     "zone_cfg": {},        # {bölge: {"bright": 0-100}}
     "fan_names": {},       # {fan adı: kullanıcının verdiği ad}
     "hide_idle_fans": False,
-    "icon": "",            # özel ikon dosyası (boşsa yerleşik ikon)
     "menu_dar": False,     # sol menü daraltılmış mı
     "fps": 144,            # motorun kare hızı (yerlesim.FPS_CHOICES)
     "intensity": 100,      # yoğunluk: LED'den LED'e geçişin sertliği (%100 = anında)
