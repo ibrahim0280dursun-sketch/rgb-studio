@@ -1,6 +1,6 @@
 # RGB Studio ve Finans Studio ortak geliştirme: tasarım
 
-Tarih: 2026-12-22 · Durum: İbrahim yolu ve sırayı seçti, bu belgeyi henüz onaylamadı
+Tarih: 2026-12-22 · Durum: İbrahim onayladı. Onaydan sonra düzeltilen yerler **(düzeltme)** diye işaretli
 
 İki projeyi birden kapsar; tek kopyası buradadır. **(öneri)** işaretli kararlar Claude'undur, İbrahim ayrıca söylemedi.
 
@@ -19,11 +19,13 @@ Arayüz düzeltmelerinde "bu diğerlerinden farklıymış" denecek parça çıkm
 | Ayrı üçüncü depo / paket | Güncelleme ve kurulum yolları karmaşıklaşır; iki program için fazla |
 
 ## Adımlar (her biri ayrı güncelleme, her depoda ayrı PR)
-1. Ortak görünüm dosyası
+1. Ortak görünüm dosyası. Planı: `../plans/2026-12-22-ortak-gelistirme-1.md`
 2. Menü, sayfa adları, Tema ve kısayol
 3. Finans Studio içerik düzeni
 4. Kapanan paneller ve "?"
 5. Ek fikirler: ayar arama, geri al, yol gösteren boş sayfalar
+
+**Başlama koşulu (düzeltme):** iki depodaki `claude/arayuz-onerileri` dalı (İbrahim'in ayrı oturumda onayladığı 15 arayüz önerisi) önce birleşir. Aynı dosyaları değiştiriyor; sonraki adımlar da onun getirdiği hâle göre planlanır.
 
 ## 1. Ortak görünüm dosyası
 **Bugün:** iki `stil.css`'te 137 kural birebir aynı, 34 kural aynı adla farklı.
@@ -32,13 +34,13 @@ Arayüz düzeltmelerinde "bu diğerlerinden farklıymış" denecek parça çıkm
 - `stil.css`: yalnızca o programa özgü parçalar (RGB: sahne; Finans: tablo, takvim, grafik).
 - `ortak.js`: bu adımda yoktur, 4. adımda gelir.
 - Yer: RGB `program/dosyalar/arayuz/`, Finans `app/arayuz/`. İkisi de güncellemeyle kendiliğinden dağıtılır.
-- Telefon sayfası ve duvar kağıdı editörü kendi stilini korur.
+- **(düzeltme)** Telefon sayfası da `stil.css`'i yükler, bu yüzden `ortak.css`'i de yükler; kendine özgü görünümü `telefon.css`'te kalır. Duvar kağıdı editörünün ayrı bir `stil.css`'i vardır, ona dokunulmaz.
 
-**Farklı 34 kural (öneri):** ekranda bugün geçerli olan RGB değeri esas alınır. İki istisna: "Sil" ve "Kaydet" düğmeleri Finans'taki daha okunur hâlini alır (beyaz yazı, %75 dolgu). Programın yerleşimine bağlı kurallar (`#menu`, `#sayfa` gibi) kendi `stil.css`'inde kalır.
+**Farklı 34 kural (düzeltme):** başlıklar ve "Sil" düğmesi, onaylanan 15 önerideki yeni hâlini alır: zeminsiz sade başlık, çerçeveli "Sil"; dolu kırmızı yalnızca silme onayında. "Kaydet" Finans'taki okunur hâlini alır. Kalanlarda ekranda geçerli olan RGB değeri esas alınır; tek tek kararlar plandadır. Programın yerleşimine bağlı kurallar (`#menu`, `#sayfa` gibi) kendi `stil.css`'inde kalır.
 
 **Tasarım kuralları** (`ortak.css`'in başına yazılır):
 - Bir satırdaki düğmeler aynı yükseklik ve genişliktedir; dar ekranda satırında tek kalan düğme satırı doldurur.
-- Satırda en çok bir ana düğme olur. Silen ve kaldıran düğme kırmızı, kaydeden yeşildir.
+- Satırda en çok bir ana düğme olur. Silen ve kaldıran düğme kırmızı çerçeveli, silme onayındaki dolu kırmızı, kaydeden yeşildir.
 - Her panelin başlığı vardır. Alt bölüm başlığı `baslik-alt`'tır.
 - Özelliği anlatan yazı "?" altındadır; hata, durum ve alan etiketi hep görünür.
 - Renk ve köşe her zaman tema değişkeninden gelir.
@@ -47,7 +49,7 @@ Arayüz düzeltmelerinde "bu diğerlerinden farklıymış" denecek parça çıkm
 - Her depoda: `stil.css`, `ortak.css`'teki bir seçiciyi yeniden tanımlayamaz. İzinli istisnalar testte adıyla yazılır.
 - Yan klasörde öteki proje varsa ortak dosyalar byte byte aynı mı bakılır; yoksa test atlanır. **GitHub'da öteki depo olmadığı için bu denetim yalnızca İbrahim'in bilgisayarında çalışır.** Satır sonu farkı sayılmaz.
 
-**Değişmesi gereken yerler:** iki `index.html`; RGB `testler/arayuz_test.py` (tema seçeneklerini `stil.css`'te arıyor); Finans `tools/web_prototip.py` (dosya listesi); iki `CLAUDE.md`.
+**Değişmesi gereken yerler:** iki `index.html`; RGB telefon sayfası ve `studio/telefon.py` (dosya izin listesi); RGB `testler/arayuz_test.py` (tema seçeneklerini `stil.css`'te arıyor); Finans `tools/web_prototip.py` (dosya listesi); iki `CLAUDE.md`.
 
 ## 2. Menü, sayfa adları, Tema ve kısayol
 **RGB Studio, PC menüsü:** Modlar, Işıklar, Ses, Fanlar, Cihazlar, Tuşlar, Sunucu, Duvar kağıdı, Görev çubuğu, Tema, Sistem.
