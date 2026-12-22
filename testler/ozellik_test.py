@@ -11,7 +11,7 @@ kutuphane.we_klasoru = lambda: "C:\\we"
 D = r.DEFAULTS
 assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
 s = {"kapali": []}
-assert all(o.acik(s, k) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 10
+assert all(o.acik(s, k) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 11
 o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
 assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
 o.ayarla(s, "fan", True); assert s["kapali"] == []

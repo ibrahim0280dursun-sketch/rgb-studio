@@ -129,6 +129,33 @@ def yaz(yeni, p=None):
     return d
 
 
+def renkler(ayar):
+    """{durum: rengi}: renk uyumu boyamadan önce saklanır."""
+    return {k: ayar[k].get("color") or VARSAYILAN["color"] for k, _ in DURUMLAR if isinstance(ayar.get(k), dict)}
+
+
+def boya(ayar, renk, asil):
+    """Durumların rengi değişmiş yeni ayar; saydamlık asıl renkten gelir, tam saydamsa hafif boyanır (40 = %25), yoksa renk
+    görünmez. "Normal" durumlara ve programa özel kurallara dokunulmaz. renk None: asıl renkler geri gelir."""
+    out = copy.deepcopy(ayar)
+    for k, eski in renkler(ayar).items():
+        eski = asil.get(k, eski)
+        if renk is None:
+            out[k].update({"color": eski} if "color" in out[k] or eski != VARSAYILAN["color"] else {})
+        elif out[k].get("accent", "normal") != "normal":
+            saydam = eski[7:] or "FF"
+            out[k]["color"] = (renk[:7] + ("40" if saydam == "00" else saydam)).upper()
+    return out
+
+
+def degistir(ayar):
+    """Hazır ayarı başlık yorumunu koruyarak yazar; içerik aynıysa dosyaya dokunmaz (TranslucentTB izliyor)."""
+    with open(yol(), encoding="utf-8-sig") as f:
+        bas, eski = _ayir(f.read())
+    if ayar != eski:
+        _dosyaya(yol(), bas, ayar)
+
+
 def durum():
     """Sayfanın durumu. ayar None: dosya okunamadı (nedeni hata'da)."""
     p, d = yol(), None

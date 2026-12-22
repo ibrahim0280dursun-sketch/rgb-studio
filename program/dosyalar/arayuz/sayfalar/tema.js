@@ -11,7 +11,7 @@ sayfalar.tema = (() => {
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili" };
-  let liste, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
+  let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
   function renkKare(renk) {
     const k = el("span", "damali"), i = k.appendChild(el("i"));
@@ -45,7 +45,7 @@ sayfalar.tema = (() => {
   async function vazgec() {
     kirli = false;                              // ciz() kayıtlı değerleri geri yükler
     ciz();
-    await onizle();
+    gorunumYaz(await py("tema_onizle", null));      // kayıtlı görünüm; renk uyumu açıksa onunla birlikte
   }
   function kirlet(k = true) {
     kirli = k;
@@ -85,6 +85,27 @@ sayfalar.tema = (() => {
     if (anahtarlar.length > 6) d.style.setProperty("--n", 5);
     d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === t[k]));
     return d;
+  }
+
+  // ---- sol: renk uyumu (Python: renk_uyumu, renk_kaynak; renk_uyumu.py). Taslaktan ayrıdır, hemen uygulanır ----
+  function uyumCiz(kutu, u) {
+    const d = [];
+    if (u.acik) {
+      const sec = secenekler([{ k: "", ad: "Kapalı" }, ...(u.we ? [{ k: "duvar", ad: "Duvar kağıdı" }] : []), { k: "tema", ad: "Tema" }], u.kaynak, async k => {
+        const r = await py("renk_kaynak", k);
+        if (!kirli) gorunumYaz(r.gorunum);
+        uyumCiz(kutu, r);
+        hataVarsa(r);
+      });
+      sec.style.setProperty("--n", 1);                // dar sütun: alt alta, eşit
+      d.push(el("div", "baslik-alt", "Renk uyumu"),
+        ipucu("Duvar kağıdı: programın vurgu renkleri ve görev çubuğu, Wallpaper Engine duvar kağıdına uyar. Tema: görev çubuğu temanın vurgu rengine uyar. Temaların ve görev çubuğu ayarların silinmez, kapatınca geri gelir."),
+        sec);
+      if (u.kaynak === "duvar" && !u.renk) d.push(el("p", "uyari", u.we ? "Bu duvar kağıdında belirgin bir renk yok; temanın ve görev çubuğunun kendi renkleri kullanılıyor." : "Wallpaper Engine bulunamadı; temanın ve görev çubuğunun kendi renkleri kullanılıyor."));
+      if (u.kaynak && !u.gorev) d.push(aciklama(durumu.kapali.includes("gorev") ? "Görev çubuğunun da uyması için Sistem > Özellikler'den Görev çubuğu'nu aç." : "Görev çubuğunun da uyması için Görev çubuğu sayfasından aç."));
+    }
+    kutu.replaceChildren(...d);
+    uyumNot.hidden = !(u.acik && u.renk);
   }
 
   // ---- sol: temalar ----
@@ -214,6 +235,10 @@ sayfalar.tema = (() => {
       dugme("✎  Kopyala", "", () => yeniTema(ad + " kopya", t)),
       dugme("⇩  İçe aktar", "", iceAktar), dugme("⇪  Dışa aktar", "", async () => { if (await ayril()) disaAktar(); }));
     if (durumu.we_tema) weYolu(we);
+    uyumKutu = el("div"); uyumKutu.id = "renk-uyumu";
+    uyumNot = aciklama("Vurgu, İkinci vurgu ve Başlık zemini şu an duvar kağıdından geliyor (Renk uyumu). Burada seçtiklerin renk uyumu kapanınca görünür.");
+    uyumNot.hidden = true;
+    py("renk_uyumu").then(u => uyumCiz(uyumKutu, u));
 
     adGirisi = el("input");
     adGirisi.type = "text"; adGirisi.maxLength = 40; adGirisi.value = ad; adGirisi.disabled = !benim;
@@ -237,8 +262,8 @@ sayfalar.tema = (() => {
     dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
     const duzen = el("div", "tema-sayfa");
-    duzen.append(kart("Temalar", liste, dugmeler, we), kart("Seçili tema", adSatiri, not,
-      el("div", "baslik-alt", "Renkler"), renkler(),
+    duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), kart("Seçili tema", adSatiri, not,
+      el("div", "baslik-alt", "Renkler"), uyumNot, renkler(),
       el("div", "baslik-alt", "Yazı tipi"), yaziTipi(),
       el("div", "baslik-alt", "Köşeler"),
       ayar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ayar("Kartlar ve başlıklar", "kart_kose", 0, 100, kose),
@@ -257,5 +282,5 @@ sayfalar.tema = (() => {
   }
   const tazele = async () => { v = await py("temalar"); ciz(); };
 
-  return { ayril, ac(sayfa) { kok = sayfa.querySelector("#tm-govde"); tazele(); } };
+  return { ayril, taslak: () => kirli && kok.isConnected, olay(ad) { if (ad === "gorunum" && uyumKutu) py("renk_uyumu").then(u => uyumCiz(uyumKutu, u)); }, ac(sayfa) { kok = sayfa.querySelector("#tm-govde"); tazele(); } };
 })();
