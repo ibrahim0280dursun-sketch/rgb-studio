@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.15
+- RGB Studio ve Finans Studio artık aynı görünüm dosyasını kullanıyor: düğmeler, girişler, kartlar ve kaydırıcılar iki programda aynı.
+- Yan yana duran düğmeler her sayfada aynı boyda (Cihazlar, Ses, Fan, Sunucu, Tuşlar, Tema, Sistem).
+- "Kaydet" ve mavi / mor ana düğmelerin yazısı açık temada da rahat okunuyor.
+
 ## 14.14
 - Ses sayfasında artık her uygulamanın sesi ayrı ayrı kısılıp açılabiliyor ya da sessize alınabiliyor (telefondaki gibi).
 - Işıklar sayfasında efekt arama kutusu var.

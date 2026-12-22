@@ -5,7 +5,7 @@
 // Temanın görünümü (Python: Kopru._gorunum): CSS değerleri, animasyon türleri, yazı tipi dosyası, arka plan.
 function gorunumYaz(g) {
   temaYaz(g.tema);
-  for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = g[k];      // görünümleri stil.css sonunda: body[data-ustune=...] ...
+  for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = g[k];      // görünümleri ortak.css sonunda: body[data-ustune=...] ...
   if (g.font_dosya) fontYukle(g.font, g.font_dosya);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
@@ -25,7 +25,7 @@ function fontYukle(ad, adres) {
   f.load().catch(() => {});
 }
 
-// Hareketli arka plan (Tema sayfası): görünümü stil.css sonunda, body[data-arkaplan=...]
+// Hareketli arka plan (Tema sayfası): görünümü ortak.css sonunda, body[data-arkaplan=...]
 // "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: _duvar); video oynar, scene'in yalnızca önizleme resmi var.
 function arkaplanYaz(ad, duvar) {
   document.body.dataset.arkaplan = ad;

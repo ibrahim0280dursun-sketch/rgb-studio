@@ -190,9 +190,8 @@ sayfalar.tuslar = (() => {
     if (!ust || !v) return;
     pi = Math.min(pi, v.profiller.length - 1);
     const p = v.profiller[pi];
-    const profiller = secenekler(v.profiller.map((x, i) => ({ k: i, ad: x.name + (v.acik && x.name === v.etkin ? "  ●" : "") })), pi, i => { pi = i; ciz(); });
-    profiller.classList.remove("esit");
-    profiller.append(dugme("＋  Yeni profil", "", async () => {
+    const profiller = esit(...v.profiller.map((x, i) => dugme(x.name + (v.acik && x.name === v.etkin ? "  ●" : ""), i === pi ? "secili" : "", () => { pi = i; ciz(); })),
+      dugme("＋  Yeni profil", "", async () => {
       const ad = await sor("Profilin adı (ör. oyunun adı)");
       if (!ad) return;
       v.profiller.push({ name: ad, apps: [], map: {} });
@@ -204,8 +203,7 @@ sayfalar.tuslar = (() => {
       ipucu("Bir tuşa ya da fare düğmesine başka bir tuş, medya tuşu, makro ya da program atarsın; istersen tuşu tümden kapatırsın. RGB Studio açıkken (tepside de) çalışır. ● şu an geçerli profili gösterir."),
       el("div", "baslik-alt", "Profil"), profiller);
     if (pi > 0) {
-      const u = el("div", "dizi ust-bosluk");
-      u.append(el("span", "bilgi", "Bu programlar öndeyken geçerli:"),
+      ust.append(el("div", "baslik-alt", "Bu programlar öndeyken geçerli"), esit(
         ...p.apps.map(a => Object.assign(dugme(a + "  ✕", "kucuk", () => { p.apps = p.apps.filter(x => x !== a); kaydet(); }), { title: "Listeden çıkar" })),
         dugme("＋  Program ekle", "kucuk onay", async () => {
           const yol = await py("program_sec");
@@ -216,8 +214,7 @@ sayfalar.tuslar = (() => {
         dugme("✎  Ad", "kucuk", async () => { const ad = await sor("Profilin adı", p.name); if (ad) { p.name = ad; kaydet(); } }),
         dugme("🗑  Profili sil", "kucuk tehlike", async () => {
           if (await onayla(`"${p.name}" profili silinsin mi?`, "Sil", true)) { v.profiller.splice(pi, 1); pi = 0; kaydet(); }
-        }));
-      ust.append(u);
+        })));
       if (!p.apps.length) ust.append(el("p", "aciklama uyari", "Program eklenmedikçe bu profil devreye girmez."));
     } else if (v.profiller.length > 1) ust.append(el("p", "aciklama", "Varsayılan profil: öteki profillerin programlarından hiçbiri önde değilken geçerlidir."));
     if (v.hata) ust.append(el("p", "kotu", v.hata));
@@ -442,8 +439,8 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
       m.steps.push({ k, d: true, w: m.steps.length ? 50 : 0 }, { k, d: false, w: 30 });
       adimCiz();
     };
-    const ust = el("div", "dizi ust-bosluk");
-    ust.append(kayitDugme, dugme("＋  Tuş ekle", "", ekle), dugme("🗑  Adımları temizle", "kucuk", () => { m.steps = []; adimCiz(); }));
+    const ust = esit(kayitDugme, dugme("＋  Tuş ekle", "", ekle), dugme("🗑  Adımları temizle", "", () => { m.steps = []; adimCiz(); }));
+    ust.classList.add("ust-bosluk");
     w.govde.append(ad, el("div", "baslik-alt", "Nasıl çalışsın?"), mod, el("div", "baslik-alt", "Adımlar"), durum, ust, adimlar);
     modCiz(); adimCiz(); kayitYaz();
     w.alt.append(dugme("Vazgeç", "tehlike", () => w.kapat(false)), dugme("Kaydet", "onay", () => {

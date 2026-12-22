@@ -25,7 +25,7 @@ sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı o
   dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
-- `program/dosyalar/arayuz/` – HTML / CSS arayüzü (tek arayüz; eski Tkinter arayüzü 13.23'ten sonra kaldırıldı). Görünüm `stil.css`'in başındaki
+- `program/dosyalar/arayuz/` – HTML / CSS arayüzü (tek arayüz; eski Tkinter arayüzü 13.23'ten sonra kaldırıldı). Görünüm `ortak.css`'in başındaki
   değişkenlerden değişir; pencere `pywebview` ile açılır
 - `testler/` – sahte OpenRGB (`fake_server.py`), sahte cihazlar (`sahte.py`),
   testler ve `testleri_calistir.py`
