@@ -6,6 +6,7 @@ sayfalar.sistem = (() => {
   let guncelYazi = null, guncelMetin = "";
 
   const sira = (...d) => { const x = el("div", "dizi ust-bosluk"); x.append(...d); return x; };
+  const esit = (...d) => { const x = sira(...d); x.classList.add("esit"); x.style.setProperty("--n", d.length); return x; };
   const tazele = async () => ciz(await py("sistem"));
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
@@ -205,11 +206,11 @@ sayfalar.sistem = (() => {
     kok.replaceChildren(
       ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
       kart("İkon ve kısayol", el("p", "metin", v.ikon ? "Özel ikon: " + v.ikon : "Yerleşik RGB Studio ikonu"),
-        sira(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
+        esit(dugme("İkonu değiştir", "", async () => ciz(await py("ikon", true))), dugme("Varsayılan ikon", "", async () => ciz(await py("ikon", false))),
           dugme("Masaüstüne kısayol oluştur", "", async () => bilgi(await py("kisayol_olustur")))),
         ipucu("İkon tepsi simgesinde ve kısayolda kullanılır.")),
       kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),
-        sira(secenekler(v.fpsler.map(n => ({ k: n, ad: n + " FPS" })), v.fps, async n => ciz(await py("fps", n))))),
+        secenekler(v.fpsler.map(n => ({ k: n, ad: n + " FPS" })), v.fps, async n => ciz(await py("fps", n)))),
       paket,
       kart("Sistem simgesi menüsü", ipucu("Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):"), sira(tepsi)),
       kart("Sıfırlama", aciklama("Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline döner ve program yeniden başlar."),

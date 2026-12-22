@@ -133,7 +133,8 @@ son = json.dumps(s); r.upgrade_settings(s); assert json.dumps(s) == son and r.th
 s = {"theme": "Mor", "ui_shape": "hafif", "ui_bg": "duz", "ui_bg_alpha": 40, "ui_blur": 14}
 r.upgrade_settings(s); assert s["theme"] == "Mor" and s["user_themes"] == []                     # hiç değiştirilmemiş: kopya yok
 _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
-_css, _js = open(_os.path.join(_ui, "stil.css"), encoding="utf-8").read(), open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
+_css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css"))
+_js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
     for x in secenek: assert f" {x}: " in _js and (x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
 assert [len(x) for _, x in r.UI_CHOICES[:2]] == [10, 10]

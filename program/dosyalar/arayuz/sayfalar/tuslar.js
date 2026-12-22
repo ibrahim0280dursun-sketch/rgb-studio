@@ -191,7 +191,7 @@ sayfalar.tuslar = (() => {
     pi = Math.min(pi, v.profiller.length - 1);
     const p = v.profiller[pi];
     const profiller = secenekler(v.profiller.map((x, i) => ({ k: i, ad: x.name + (v.acik && x.name === v.etkin ? "  ●" : "") })), pi, i => { pi = i; ciz(); });
-    profiller.classList.remove("esit");
+    profiller.style.setProperty("--n", 5);
     profiller.append(dugme("＋  Yeni profil", "", async () => {
       const ad = await sor("Profilin adı (ör. oyunun adı)");
       if (!ad) return;

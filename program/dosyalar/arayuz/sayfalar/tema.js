@@ -258,7 +258,8 @@ sayfalar.tema = (() => {
     const basinca = secim(BASINCA, "basinca", k => { degis("basinca", k); basinca.goster(); });
     const cubuk = secim(SURGU, "cubuk", k => { degis("cubuk", k); cubuk.goster(); });
     const surgu = secim(SURGU, "surgu", k => { degis("surgu", k); surgu.goster(); });
-    const dene = el("div", "dizi"), satir = el("div", "satir"), bos = () => {};
+    const dene = el("div", "dizi esit"), satir = el("div", "satir"), bos = () => {};
+    dene.style.setProperty("--n", 5);
     dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
     const duzen = el("div", "tema-sayfa");

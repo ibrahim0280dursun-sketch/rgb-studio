@@ -34,7 +34,7 @@ def edge(*secenek, bekle=None):
         if bekle:
             bekle.wait(40)
         else:
-            p.wait(50)
+            p.wait(20)
     finally:
         p.kill()
         p.wait()
@@ -84,8 +84,14 @@ def main(program, port, klasor):
     def cek(is_):
         sayfa, boy = is_
         png = os.path.join(os.path.abspath(klasor), f"{sayfa}_{boy.split(',')[0]}.png")
-        edge(f"--window-size={boy}", "--virtual-time-budget=4000", f"--screenshot={png}", f"{adres}s={sayfa}")
-        return os.path.exists(png) or png
+        for _ in range(2):          # Edge ara sıra takılır: bir kez daha dene
+            try:
+                edge(f"--window-size={boy}", "--virtual-time-budget=4000", f"--screenshot={png}", f"{adres}s={sayfa}")
+            except subprocess.TimeoutExpired:
+                pass
+            if os.path.exists(png):
+                return True
+        return png
     with ThreadPoolExecutor(4) as p:
         eksik = [x for x in p.map(cek, [(k, b) for k in sonuc["sayfalar"] for b in ("1320,860", "1000,640")]) if x is not True]
     print(f"{2 * len(sonuc['sayfalar']) - len(eksik)} görüntü", *eksik)
