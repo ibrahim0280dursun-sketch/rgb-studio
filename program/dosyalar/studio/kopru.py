@@ -458,7 +458,7 @@ class Kopru:
                 "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in a.sayfalar()],
                 "ipucu": self._ipucu(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
                 "we_sor": not telefondan and self._we_sor(we),
-                "guc": bool(a.power), "sayfa": a.sayfalar()[0][0], "durum": list(a._status_now),
+                "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
                 **({"ses": self._acik("ses")} if telefondan else {}),

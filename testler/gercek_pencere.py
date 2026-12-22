@@ -43,7 +43,7 @@ def gez():
         for k in ("ram", "fan"): app.s["kapali"].remove(k)
         js("ozellikYenile().then(()=>0)")
         bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
-        for k, _ in r.PAGES:
+        for k, ad in r.PAGES:
             app.uiq.put(("tray", "page:"+k))
             if k=="duvar":                         # editör kendi çerçevesinde
                 C="document.querySelector('#duvar-cerceve.acik')?.contentWindow"
@@ -53,6 +53,14 @@ def gez():
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
             assert js("!document.querySelector('.dugme .soru')"), k+": soru işareti düğmenin içinde"
+            assert js("[...document.querySelectorAll('#sayfa > h1')].map(h=>h.textContent).join('|')")==ad, k+": sayfa başlığı"
+        # kapatılan özelliğin sayfası istenirse (pawnioSor açık sayfayı yeniden açar) Sistem açılır
+        app.s["kapali"].append("fan")
+        js("ozellikYenile().then(()=>sayfaAc('fan')).then(()=>0)")
+        bekle("acikSayfa=='sistem'&&document.querySelector('#sayfa > h1')?.textContent=='Sistem'", "kapalı sayfa istenince Sistem açılmadı")
+        app.s["kapali"].remove("fan")
+        js("ozellikYenile().then(()=>0)")
+        bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
         bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==11", "Özellikler kartı yok")
         for n in (1, 0):
@@ -109,6 +117,13 @@ def gez():
         bekle(V+"=='"+eski+"'", "özellik kapanınca vurgu dönmedi")
         js("sayfaAc('tema').then(()=>0)")
         bekle(V+"=='"+eski+"'&&document.getElementById('renk-uyumu')&&!document.querySelector('#renk-uyumu .dugme')", "kapalı özellikte kart duruyor")
+        w.resize(980, 660)                         # en küçük pencerede de menü sığar: taşarsa Işıklar açılınca bütün sayfa yukarı kayıyordu
+        bekle("innerHeight<670", "pencere küçülmedi")
+        js("sayfaAc('isiklar').then(()=>0)")
+        bekle("acikSayfa=='isiklar'&&!!document.querySelector('.modlar .etkin')", "Işıklar açılmadı")
+        kok="document.documentElement"
+        assert js(kok+".scrollTop")==0 and js(kok+".scrollHeight<="+kok+".clientHeight"), "küçük pencerede sayfa kayıyor"
+        assert js("document.getElementById('guc').getBoundingClientRect().bottom<=innerHeight"), "ışık düğmesi ekranın dışında"
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"

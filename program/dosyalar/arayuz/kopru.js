@@ -408,7 +408,8 @@ function reklamKarti(i) {
   return k;
 }
 
-async function sayfaAc(id) {
+async function sayfaAc(istenen) {
+  const sayfa = durumu.sayfalar.find(p => p.id === istenen) || durumu.sayfalar.find(p => p.id === "sistem"), id = sayfa.id;      // kapatılan özelliğin sayfası menüde yoktur
   const eski = sayfalar[acikSayfa];
   if (eski && eski.ayril && !(await eski.ayril())) return;        // kaydedilmemiş değişiklik: kullanıcı sayfada kaldı
   if (eski && eski.kapat) eski.kapat();
@@ -416,6 +417,7 @@ async function sayfaAc(id) {
   for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === id);
   const kok = document.getElementById("sayfa");
   kok.innerHTML = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
+  if (id !== "duvar") kok.prepend(el("h1", null, sayfa.ad));             // editör bütün alanı kullanır
   if (durumu.reklam.length) kok.append(reklamKarti(0));
   if (!sayfalar[id]) {
     await new Promise((tamam, hata) => {

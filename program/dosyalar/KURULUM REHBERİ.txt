@@ -104,7 +104,7 @@ Işıklara OpenRGB üzerinden ulaşır.
     Kutudaki ⚙ simgesi o cihazın LED'lerini tek tek yerleştirme penceresini açar
     (ör. farede üstte, yanlarda ve altta duran LED'ler için).
   • Ayarlar sayfası: renk paleti, hız, parlaklık, klavye / fare tepkileri.
-  • Fan sayfası: fan hızları ve sıcaklıklar (yönetici izni gerekir).
+  • Fanlar sayfası: fan hızları ve sıcaklıklar (yönetici izni gerekir).
   • Sistem sayfası: tema, otomatik başlatma, masaüstü kısayolu.
 
 

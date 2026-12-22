@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.16
+- Menü telefondakiyle aynı sırada: Modlar, Işıklar, Ses, Fanlar... Program yine Işıklar'da açılır.
+- "Fan" sayfasının adı "Fanlar" oldu; her sayfanın üstünde artık adı yazıyor.
+- Küçük pencerede menü taşmıyor: yalnızca sayfa listesi kayar, ışıkları açma düğmesi hep görünür.
+
 ## 14.15
 - RGB Studio ve Finans Studio artık aynı görünüm dosyasını kullanıyor: düğmeler, girişler, kartlar ve kaydırıcılar iki programda aynı.
 - Yan yana duran düğmeler her sayfada aynı boyda (Cihazlar, Ses, Fan, Sunucu, Tuşlar, Tema, Sistem).

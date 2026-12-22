@@ -20,7 +20,7 @@ Arayüz düzeltmelerinde "bu diğerlerinden farklıymış" denecek parça çıkm
 
 ## Adımlar (her biri ayrı güncelleme, her depoda ayrı PR)
 1. Ortak görünüm dosyası. Planı: `../plans/2026-12-22-ortak-gelistirme-1.md`
-2. Menü, sayfa adları, Tema ve kısayol
+2. Menü, sayfa adları, Tema ve kısayol. Planı: `../plans/2026-12-22-ortak-gelistirme-2.md`
 3. Finans Studio içerik düzeni
 4. Kapanan paneller ve "?"
 5. Ek fikirler: ayar arama, geri al, yol gösteren boş sayfalar

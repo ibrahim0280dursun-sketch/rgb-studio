@@ -39,8 +39,8 @@ from .isik_ayar import IsikAyarlari
 from .duzen import Duzen
 from .motor import Motor
 
-PAGES = (("isiklar", "Işıklar"), ("modlar", "Modlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("ses", "Ses"), ("fan", "Fan"), ("sunucu", "Sunucu"),
-         ("tema", "Tema"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("sistem", "Sistem"))
+PAGES = (("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"),
+         ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("tema", "Tema"), ("sistem", "Sistem"))      # telefondaki sırayla
 
 
 class App(Modlar, IsikAyarlari, Duzen, Motor):

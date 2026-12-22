@@ -114,7 +114,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
   (değiştiren kod yalnızca alanı değiştirir, `_autosave` yazar); tutulmayacaksa `Kopru` yönteminde `self.s`'e yaz. Motor okuyacaksa `motor.py` `_frame_settings`'e ekle.
 - **Bir sayfaya kart / düğme:** `arayuz/sayfalar/<ad>.html` + `.js`; düğme `dugme()`, eşit düğme dizisi `secenekler()`; Python işi gerekiyorsa `Kopru`'ya yöntem.
 - **Kapatılabilen yeni özellik:** `ozellikler.OZELLIKLER`'e satır, çalıştığı yerde `ozellikler.acik(s, "<ad>")`, durdurulacak iş varsa `Kopru._ozellik_<ad>(acik)`; anahtar sayfa kimliğiyle aynıysa menüden kendiliğinden kalkar. `ozellik_test` ve `gercek_pencere`'deki sayıyı artır.
-- **Yeni sayfa:** `uygulama.PAGES`'e satır + `sayfalar/<ad>.html` ve `.js` (`sayfalar.<ad> = { ac(kok), olay(ad, veri), kapat() }`).
+- **Yeni sayfa:** `uygulama.PAGES`'e satır + `sayfalar/<ad>.html` ve `.js` (`sayfalar.<ad> = { ac(kok), olay(ad, veri), kapat() }`). Başlığı (`h1`) `kopru.js` `sayfaAc` menüdeki addan yazar. `PAGES` sırası telefonunkiyle aynıdır; program her zaman Işıklar'da açılır (`Kopru.durum` > `sayfa`).
 - **Renk değiştir (12.14):** `motor.py` `_color_scope(targets, INPUT.hotkey_src)` (tuşun cihazı + grubu, yoksa None = hepsi) ve
   `self.hue_shift` {bölge: (kendi renkli modda, palet modunda)}; çıkan kare `temel.hue_rotate` ile döndürülür. Kapsam yokken palet modları eskisi gibi tepki renk listesinden renk alır.
 - **Cihaza özel mod:** `zone_ov[z] = (anahtar, sınıf, odak, duy., eşik, kendi ayarları)`; kendi modunun renk/hız/parlaklık/yoğunluğu motorda `ov_own`.
