@@ -19,7 +19,7 @@
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
    (`studio/ayarlar.py`) gerekirse bir artırır, zip'i hazırlayıp GitHub Releases'a koyar; program açılışta oradan
-   kendini günceller (`guncelleme.py`). `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `program/dosyalar/`ın tamamı girer.
+   kendini günceller (`guncelleme.py`). Önce `testler.yml` çalışır (PR'da da): test geçmezse sürüm çıkmaz. `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `program/dosyalar/`ın tamamı girer.
 
 ## Genel yapı
 - Python + HTML arayüz (pywebview / WebView2), Windows hedefli. Işıklar OpenRGB SDK (TCP 6742) ile, fanlar LibreHardwareMonitor

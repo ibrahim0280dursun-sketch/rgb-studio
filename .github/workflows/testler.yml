@@ -1,0 +1,23 @@
+# Testler: her PR'da kendi başına, main'e birleştirmede surum.yml'nin içinden çalışır (geçmezse sürüm yayınlanmaz).
+name: Testler
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15"   # testler Türkçe yazar; 3.15'ten önce Windows'ta varsayılan kodlama UTF-8 değil
+      - name: Paketleri kur
+        run: python -m pip install openrgb-python psutil numpy soundcard PyAudioWPatch HardwareMonitor pynput pystray pillow pywebview
+      - name: Testler
+        run: python testler/testleri_calistir.py

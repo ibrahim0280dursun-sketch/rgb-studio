@@ -15,7 +15,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/testler.yml
+
   yayinla:
+    needs: test   # test geçmezse sürüm çıkmaz
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
