@@ -32,7 +32,7 @@ from . import gorev_cubugu, guncelleme, ozellikler
 from .duvar_studio import kutuphane
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
-from .ikon import create_shortcut, icon_for_shortcut, load_icon_image, tepsiyi_goster
+from .ikon import create_shortcut, load_icon_image, tepsiyi_goster
 from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W, set_scene_size
 from .modlar import Modlar
 from .isik_ayar import IsikAyarlari
@@ -180,7 +180,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
     def _startup_setup(self):
         if startup_setup():          # 13.3 öncesi klasör düzeni temizlendi: masaüstü kısayolunun ikonu da taşındı
-            create_shortcut(icon_for_shortcut(self.s.get("icon", "")))
+            create_shortcut()
 
     # ---- temalar ----
     def _theme_colors(self, name):
@@ -270,7 +270,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         except Exception:
             return
         try:
-            img = load_icon_image(self.s.get("icon", ""))
+            img = load_icon_image()
 
             self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", self._tray_menu())
             self.tray.run_detached(lambda icon: tepsiyi_goster(icon, lambda: self.running))

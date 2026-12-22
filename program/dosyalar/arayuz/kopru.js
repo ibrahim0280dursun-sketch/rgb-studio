@@ -62,7 +62,7 @@ const ARAMA = [
   ["sistem", "Görünüm: açıklamalar", "soru işareti yardım yazı ipucu"],
   ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm"],
   ["sistem", "Telefondan kontrol", "mobil qr android kumanda uzaktan ev dışı fare klavye uyut", "telefon"],
-  ["sistem", "İkon ve kısayol", "simge masaüstü logo"],
+  ["sistem", "Kısayol", "ikon simge masaüstü"],
   ["sistem", "Kare hızı", "fps performans hız"],
   ["sistem", "Paketler", "python eksik kur"],
   ["sistem", "Sistem simgesi menüsü", "tepsi sağ tık"],

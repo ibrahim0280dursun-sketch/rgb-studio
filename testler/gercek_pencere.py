@@ -150,6 +150,9 @@ def gez():
         assert js("_h.length")==0, js("_h")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
+        from System.Drawing import Icon            # 14.18: başlık simgesi rgb_studio.ico'dan gelir, eski kalabilen exe'den değil
+        piksel=lambda i: [i.ToBitmap().GetPixel(x, y).ToArgb() for x in range(0, 32, 5) for y in range(0, 32, 5)]
+        assert piksel(w.native.Icon)==piksel(Icon(r.ICON_ICO)), "pencere simgesi rgb_studio.ico değil"
         sonuc.append("tamam")
     except BaseException as e:
         sonuc.append(repr(e))

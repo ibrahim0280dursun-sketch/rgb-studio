@@ -1,7 +1,7 @@
 """Programın penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
 parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir.
 
-Bağlı olduğu modüller: ayarlar, kayit, kopru, ozellikler, sistem, telefon
+Bağlı olduğu modüller: ayarlar, ikon, kayit, kopru, ozellikler, sistem, telefon
 """
 
 import ctypes
@@ -15,6 +15,7 @@ import time
 
 from . import ozellikler
 from .ayarlar import APP_DIR
+from .ikon import ICON_ICO
 from .kayit import gunluk
 from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
@@ -74,7 +75,7 @@ def run(app):
             if not app.s.get("tray_told"):
                 app.s["tray_told"] = True
                 try:
-                    app.tray.notify("Arka planda çalışmaya devam ediyor. Saatin yanındaki mor simgeden açabilirsin.",
+                    app.tray.notify("Arka planda çalışmaya devam ediyor. Saatin yanındaki simgeden açabilirsin.",
                                     "RGB Studio")
                 except Exception:
                     pass
@@ -202,7 +203,8 @@ def run(app):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    webview.start(loop, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False)
+    webview.start(loop, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False,
+                  icon=ICON_ICO)       # verilmezse simge kurulumda hazırlanan exe'den alınır; güncelleme o exe'yi yenilemez
     api.duvar._kapat()
     if failed:                    # baslat._run hatayı gösterir
         raise RuntimeError(f"Arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")

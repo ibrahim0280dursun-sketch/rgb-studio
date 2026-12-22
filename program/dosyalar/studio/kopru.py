@@ -23,10 +23,9 @@ from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
 from .kipler import Kipler
-from .ikon import create_shortcut, icon_for_shortcut, load_icon_image
+from .ikon import create_shortcut, ICON_B64
 from .kayit import gunluk
 from .reklam import ads_enabled, TEST_ADS
-from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, com_init, FOCUS, THR_STEPS
 from . import ses_duzey
@@ -1207,7 +1206,7 @@ class Kopru:
         on = a.s.get("tray_items", a.TRAY_DEFAULT)
         return {"otomatik": bool(autostart_enabled()), "tepside": bool(a.s.get("keep_in_tray", True)),
                 "guncelle": bool(a.s.get("auto_update", True)), "surum": APP_VERSION, "tepsi_var": a.tray is not None,
-                "ikon": a.s.get("icon") or "", "fps": a.fps, "fpsler": list(FPS_CHOICES), "eksik": missing_packages(),
+                "fps": a.fps, "fpsler": list(FPS_CHOICES), "eksik": missing_packages(),
                 "tepsi": [{"k": k, "ad": ad, "acik": k in on} for k, ad in a.TRAY_ITEMS],
                 "hesap": {"modlar": len(a.custom_modes), "temalar": len(a.user_themes),
                           "anahtar": a.s.get("license_key", "")},
@@ -1318,25 +1317,8 @@ class Kopru:
                          args=(ver, url, lambda v: a.uiq.put(("updated", v)),
                                lambda e: a.uiq.put(("update_failed", e))), daemon=True).start()
 
-    def ikon(self, degistir):
-        """degistir True: dosya seçtirir; False: yerleşik ikona döner."""
-        a = self._app
-        path = ""
-        if degistir:
-            path = self._dosya(turler=("Resim / ikon (*.png;*.ico)", "Hepsi (*.*)"))
-            if not path:
-                return self.sistem()
-        a.s["icon"] = path
-        self._kaydet()
-        if a.tray is not None:
-            try:
-                a.tray.icon = load_icon_image(path)
-            except Exception:
-                pass
-        return self.sistem()
-
     def kisayol_olustur(self):
-        ok, msg = create_shortcut(icon_for_shortcut(self._app.s.get("icon", "")))
+        ok, msg = create_shortcut()
         return "Masaüstüne 'RGB Studio' kısayolu oluşturuldu." if ok else f"Kısayol oluşturulamadı: {msg}"
 
     def fps(self, n):

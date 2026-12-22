@@ -94,7 +94,7 @@ def kill_other_instances():
 
 def replace_old_version():
     """Devri bilmeyen eski bir sürüm (ör. v8) tepside açıksa sorup kapatır."""
-    if not _kutu(messagebox.askyesno, "RGB Studio'nun eski bir sürümü arka planda açık (saatin yanındaki mor simge).\n\n"
+    if not _kutu(messagebox.askyesno, "RGB Studio'nun eski bir sürümü arka planda açık (saatin yanındaki simge).\n\n"
                                       "Onu kapatıp yeni sürümü açayım mı?"):
         return False
     return kill_other_instances()
