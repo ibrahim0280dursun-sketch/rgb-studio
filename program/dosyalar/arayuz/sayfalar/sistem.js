@@ -1,4 +1,4 @@
-// Sistem sayfası: hesap (Project Ads taslağı), başlangıç, ikon, kare hızı, paketler, tepsi, sıfırlama.
+// Sistem sayfası: hesap (Project Ads taslağı), başlangıç, kısayol, kare hızı, paketler, tepsi, sıfırlama.
 // Python: Kopru.sistem, otomatik_baslat / fps / ...
 "use strict";
 
