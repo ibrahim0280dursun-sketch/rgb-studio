@@ -152,6 +152,22 @@ assert ist("/api/guc", [1, 2, 3], A)[0] == 500
 _n = olaylar["degisti"]; assert ist("/api/girdi", [[["g", 1, 2]]], A) == (200, [["g", 1, 2]]) and olaylar["degisti"] == _n     # fare: PC sayfası yenilenmez
 assert ist("/api/girdi", [[]])[0] == 401
 
+# --- değişmeyen veri yeniden gitmez, yazı sıkışık gider (14.26)
+import gzip
+def _bas(yol, govde=None, **b):
+    q = urllib.request.Request(URL + yol, data=govde, headers={k.replace("_", "-"): v for k, v in b.items()})
+    try: a = urllib.request.urlopen(q)
+    except urllib.error.HTTPError as e: a = e
+    return a.status, a.headers, a.read()
+_c, _h, _v = _bas("/api/durum", b"[]", X_Anahtar=A); assert _c == 200 and json.loads(_v) == {"guc": True}
+assert _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza=_h["X-Imza"])[::2] == (204, b"") and _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza="eski")[0] == 200
+assert _bas("/api/durum", b"[]", X_Imza=_h["X-Imza"])[0] == 401
+for yol in ("/telefon.js", "/", "/stil.css"):
+    _c, _h, _duz = _bas(yol); _c2, _h2, _sik = _bas(yol, Accept_Encoding="gzip")
+    assert "Content-Encoding" not in _h and _h2["Content-Encoding"] == "gzip" and gzip.decompress(_sik) == _duz and len(_sik) < len(_duz)
+    assert "no-cache" in _h["Cache-Control"] and _bas(yol, If_None_Match="W/" + _h["ETag"])[::2] == (304, b"") and _bas(yol, If_None_Match='"eski"')[0] == 200
+assert "Content-Encoding" not in _bas("/rgb-studio.apk", Accept_Encoding="gzip")[1]
+
 # --- fare kanalı (14.23, WebSocket): ilk ileti anahtar, sonrakiler olay listesi; yalnızca hata yanıtlanır
 import base64, socket, struct
 def cerceve(veri, tur=1):
@@ -238,7 +254,7 @@ assert _tun.port != t.port and _tun.notu["konu"] == "k"
 assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem="GET")[1]["ad"] == _tm.socket.gethostname()
 _kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
 assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
-assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
+assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == ist("/api/medya", ["oynat"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
 _k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek

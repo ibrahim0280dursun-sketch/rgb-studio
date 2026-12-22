@@ -40,7 +40,7 @@ from .ham_girdi import input_devices
 from . import dpi as _dpi
 from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
-from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
+from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, send_key, set_layout
 from .yerlesim import (box4, DIRECTIONS, fan_layout, FAN_RINGS, FLOWS, FPS_CHOICES, led_positions, mouse_template,
                        ring_template, SCENE, set_scene_size)
 
@@ -70,6 +70,7 @@ class Kopru:
     def __init__(self, app):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
+        self._zamanli = None          # telefondan uyku zamanlayıcısı: (eylem, dolacağı an, Timer)
         self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
         self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir
         self._son_sahne = None
@@ -460,9 +461,10 @@ class Kopru:
                 "ipucu": self._ipucu(), "katli": self._katli(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
                 "we_sor": not telefondan and self._we_sor(we),
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
-                "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
+                "menu_dar": bool(a.s.get("menu_dar")),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
-                **({"ses": self._acik("ses")} if telefondan else {}),
+                **({"ses": self._acik("ses"), "zaman": self._zaman()} if telefondan
+                   else {"ikon": "data:image/png;base64," + "".join(ICON_B64.split())}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
@@ -696,6 +698,12 @@ class Kopru:
         set_default_speaker(dev)
         AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
         return self.ses_durum()
+
+    def medya(self, is_):
+        """Telefondan: o an çalan uygulamaya komut (tuşlardaki medya eylemiyle aynı yol)."""
+        self._ses_izni()
+        send_key({"onceki": "vk:B1", "oynat": "vk:B3", "sonraki": "vk:B0", "ses_ac": "vk:AF", "ses_kis": "vk:AE"}[is_], True)
+        return True
 
     # ================= Sunucu sayfası =================
     def sunucu(self):
@@ -1061,6 +1069,34 @@ class Kopru:
             return True
         komut = {"kapat": ["/s", "/t", "30"], "yeniden": ["/r", "/t", "30"], "iptal": ["/a"]}[eylem]     # /f yok: kaydedilmemiş belge korunur
         return subprocess.run(["shutdown", *komut], capture_output=True, creationflags=0x08000000).returncode == 0
+
+    def zamanla(self, eylem, dakika=0):
+        """Telefondan uyku zamanlayıcısı: dakika sonra uyut / kapat; eylem "" ise iptal. RGB Studio kapanırsa zamanlayıcı da biter."""
+        if eylem and not self._app.s.get("phone_power"):      # iptal izinsiz de olur: izin sonradan kapatılmış olabilir
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+        if eylem not in ("", "uyut", "kapat") or eylem and not 1 <= dakika <= 720:
+            raise ValueError("Geçersiz zamanlayıcı")
+        eski, self._zamanli = self._zamanli, None
+        if eski:
+            eski[2].cancel()
+        if eylem:
+            t = threading.Timer(dakika * 60, self._zaman_doldu)
+            t.daemon = True
+            self._zamanli = (eylem, time.time() + dakika * 60, t)
+            t.start()
+        return self._zaman()
+
+    def _zaman(self):
+        """Kurulu zamanlayıcı {is, dk: kalan} ya da None. Dakikayla: saniye olsaydı telefona her yoklamada yeni veri giderdi."""
+        z = self._zamanli
+        kalan = z[1] - time.time() if z else 0
+        return {"is": z[0], "dk": int(kalan // 60) + 1} if kalan > 0 else None
+
+    def _zaman_doldu(self):
+        z, self._zamanli = self._zamanli, None
+        # bilgisayar o arada uyuyup geç uyandıysa süre çoktan geçmiştir: başına oturan kişinin elinde yeniden uyumasın
+        if z and time.time() < z[1] + 60 and self._app.s.get("phone_power"):
+            self.bilgisayar(z[0])
 
     def _fare_izni(self):
         if not self._app.s.get("phone_mouse"):

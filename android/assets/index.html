@@ -32,6 +32,7 @@ small { display: block; opacity: .7; }
 <form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button style="margin-top:8px">Bağlan</button></form>
 <script>
 "use strict";
+const IOS = Kabuk.ios;               // iPhone uygulaması da bu sayfayı kullanır (ios/derle.sh)
 const $ = id => document.getElementById(id);
 const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
 for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
@@ -76,7 +77,7 @@ function bulundu(liste) {            // Kabuk.bul'un yanıtı
   if (Date.now() < tut) return;
   if (elleIp || bitis) tut = Date.now() + 10000;
   $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length ? "Bağlanacağın bilgisayarı seç."
-    : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı.`
+    : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; ${IOS ? "iPhone uygulamaları yalnızca uyuyan bilgisayarı uyandırabiliyor; kapalıyı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan." : "BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."}`
     : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
   elleIp = ""; bitis = 0;
 }

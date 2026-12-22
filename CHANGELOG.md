@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.26
+- Telefon kumandası çok daha az veri kullanıyor: yalnızca değişen bilgi gidiyor, sayfa dosyaları sıkıştırılıyor ve telefonda saklanıyor. En çok ev dışında, mobil internette fark eder.
+- Telefonda PC sayfasında medya düğmeleri: önceki, oynat / duraklat, sonraki (evdeki ağda).
+- Telefonda uyku zamanlayıcısı: PC > Bilgisayar > Zamanlayıcı ile bilgisayar 15 dakika - 2 saat sonra kendiliğinden uyur ya da kapanır.
+- Telefonda işlemci ve ekran kartı sıcaklığı: PC > Fanlar başlığında, bölüm kapalıyken de görünür.
+- Telefon uygulaması 2.4 (Android): bildirim paneline eklenebilen iki düğme (ışıklar ve telefondan son açtığın mod) ve isteğe bağlı olarak telefonun yan tuşlarıyla bilgisayarın sesi (PC > Ses, kapalı gelir).
+
 ## 14.25
 - Sistem > Telefondan kontrol daha toplu: solda QR kod ve bağlantı adresi, sağda telefonun izinleri, altta eşleşmiş telefonlar. Uzun açıklamalar "?" içinde.
 - Aynı panelde ev dışı bağlantısı kurulurken adres listesi kendiliğinden kapanmıyor.
