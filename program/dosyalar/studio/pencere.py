@@ -4,9 +4,11 @@ parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir.
 Bağlı olduğu modüller: ayarlar, kayit, kopru, sistem, telefon
 """
 
+import ctypes
 import json
 import os
 import queue
+import socket
 import sys
 import threading
 import time
@@ -74,7 +76,7 @@ def run(app):
                 except Exception:
                     pass
         else:
-            app.uiq.put(("tray", "quit"))
+            app.uiq.put(("tray", "quit?"))
         return False
 
     win.events.closing += on_closing
@@ -89,8 +91,17 @@ def run(app):
 
     win.events.loaded += kapanisi_izle
 
+    def duvar_sor(action):                # ayrı iş parçacığında: kutu açıkken olay döngüsü durmasın. 0x40134: evet / hayır, soru, üstte
+        if ctypes.windll.user32.MessageBoxW(None, "Duvar kağıdı sayfasında kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?",
+                                            "RGB Studio", 0x40134) == 6:
+            api.duvar._kirli = False
+            app.uiq.put(("tray", action))
+
     def tray(action):
-        if action == "quit" or action == "restart":
+        if action in ("quit?", "restart") and api.duvar._kirli:       # "quit?": kullanıcı kapatıyor; "quit": program kendi kapanıyor, sorulmaz
+            threading.Thread(target=duvar_sor, args=(action,), daemon=True).start()
+            return
+        if action in ("quit", "quit?", "restart"):
             gunluk("kapanıyor: " + ("yeniden başlatma" if action == "restart" else "çıkış istendi"))
             if action == "restart":
                 app._save_now()
@@ -183,7 +194,12 @@ def run(app):
                     from .kayit import write_log
                     write_log(traceback.format_exc(), "arayüz")
 
-    webview.start(loop, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False)
+    # Sabit adreste (pywebview: 42001) WebView2 eski stil.css / kopru.js'i önbellekten açıyordu: her açılışta boş bir port
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    webview.start(loop, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False)
+    api.duvar._kapat()
     if failed:                    # baslat._run hatayı gösterir
         raise RuntimeError(f"Arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
     if not closing:               # pencere başka yoldan kapandıysa da düzgün çık

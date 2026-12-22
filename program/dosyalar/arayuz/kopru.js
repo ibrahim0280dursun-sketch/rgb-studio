@@ -5,7 +5,7 @@
 const sayfalar = {};        // her sayfa kendini buraya yazar: sayfalar.ses = { ac(kok), olay(ad, veri), kapat() }
 let durumu = null;          // py("durum") cevabı
 let acikSayfa = null;
-const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", gorev: "🪟", sistem: "⚙" };
+const IKONLAR = { isiklar: "💡", cihazlar: "🖥", tuslar: "⌨", ses: "🔊", fan: "🌀", sunucu: "🔌", tema: "🎨", duvar: "🖼", gorev: "🪟", sistem: "⚙" };
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
 function py(ad, ...args) { return window.pywebview.api[ad](...args); }
@@ -287,7 +287,7 @@ async function surumNotu(v) {
   p.govde.append(el("p", "metin", satirlar.join("\n").trim()));
   if (v.yeni) p.alt.append(dugme("Sonra", "tehlike", () => p.kapat(false)), dugme("Güncelle ve yeniden başlat", "onay", () => p.kapat(true)));
   else p.alt.append(dugme("Tamam", "onay", () => p.kapat(false)));
-  if (await p.bitti) py("guncelle");
+  if (await p.bitti && (!sayfalar.duvar?.kirli() || await onayla("Duvar kağıdı sayfasında kaydedilmemiş değişiklikler var, güncelleyince kaybolur. Devam edilsin mi?", "Güncelle", true))) py("guncelle");
 }
 
 // Python'dan gelen olaylar (pencere.py çağırır)

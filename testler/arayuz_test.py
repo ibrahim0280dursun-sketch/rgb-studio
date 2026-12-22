@@ -56,7 +56,7 @@ assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"]
 assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
 assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
-assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "gorev", "sistem"]
+assert [p["id"] for p in d["sayfalar"]] == ["isiklar", "cihazlar", "tuslar", "ses", "fan", "sunucu", "tema", "duvar", "gorev", "sistem"]
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
 r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}
@@ -67,7 +67,8 @@ v = k.ses_gizle("a", True); assert v["hidden"] == [{"id": "a", "name": "Hoparlö
 assert k.ses_otomatik(True)["otomatik"] is True
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a"]      # değişiklik diske yazıldı
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False
-assert not [n for n in dir(k) if not n.startswith("_") and not callable(getattr(k, n))]  # sayfaya yalnızca yöntemler açılır
+_acik = lambda o: [n for n in dir(o) if not n.startswith("_") and not callable(getattr(o, n))]
+assert _acik(k) == ["duvar"] and not _acik(k.duvar)  # sayfaya yalnızca yöntemler açılır (duvar: Duvar kağıdı sayfasınınkiler)
 
 # --- 4a) Wallpaper Engine arka planı: tarama (video + scene; web ve klasör dışına çıkan ad yok), köprü, dosya sunucusu
 import urllib.request, urllib.error

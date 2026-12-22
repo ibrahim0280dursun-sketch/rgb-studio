@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, efektler, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, fan, fare, guncelleme, ikon, reklam, sahne, sarki_modlari, ses, ses_cikis, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -16,6 +16,7 @@ import webbrowser
 
 from . import ayarlar, duvar, gorev_cubugu, guncelleme, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
+from .duvar_studio import Duvar
 from .efektler import color_badge
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
@@ -71,6 +72,7 @@ class Kopru:
         self._telefon_hata = ""
         self._fare = Fare()
         duvar.OZEL = app.s.get("we_path") or ""
+        self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>
 
     # ================= Kabuk =================
     def _css(self, t):

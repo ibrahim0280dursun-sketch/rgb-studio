@@ -25,6 +25,11 @@ def gez():
         assert app._status_now[0].startswith("Bağlı "), app._status_now      # sayfa durum() ile bunu okur; eski kalırsa yazı takılır
         for k, _ in r.PAGES:
             app.uiq.put(("tray", "page:"+k))
+            if k=="duvar":                         # editör kendi çerçevesinde
+                C="document.querySelector('#duvar-cerceve.acik')?.contentWindow"
+                bekle(C+"?.document.getElementById('ekran-bilgi').textContent.startsWith('Ekran 1')&&document.getElementById('duvar-cerceve').offsetWidth>500", "duvar kağıdı editörü açılmadı")
+                assert js(C+".document.getElementById('mesaj').textContent")=="", js(C+".document.getElementById('mesaj').textContent")
+                continue
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
         assert js("_h.length")==0, js("_h")

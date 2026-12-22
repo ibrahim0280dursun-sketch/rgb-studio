@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.3
+- Yeni sayfa: Duvar kağıdı. Wallpaper Engine için kendi duvar kağıdını hazırla: fotoğraf ya da video seç (MP4 de olur), bütün ekranlarını tek şablonda gör, tek parça olarak kaydet ya da masaüstüne uygula. Ekranların sayısı, boyutu ve dizilişi kendiliğinden okunur
+- Saat, tarih, müzik kartı, ses çubukları, yazı ve resim ekle; tutup büyüt, uzat, döndür. Hazır modeller, parlama ve ışıltı efektleri, rengi duvar kağıdından ya da çalan şarkının kapağından alma
+- Kar, yağmur, ateş böcekleri, yıldızlar, sis; renk ve bulanıklık ayarları; fareyle kayma; saatin önünde duran katman (derinlik)
+- Wallpaper Engine'den indirdiğin duvar kağıtları da açılıp düzenlenir; aslına dokunulmaz, sonuç yeni bir duvar kağıdı olur
+- Başka sayfaya geçince tasarım açık kalır; kaydetmeden programdan çıkarken sorulur
+- Düzeltildi: güncellemeden sonra pencere bir süre eski görünümü açabiliyordu
+
 ## 14.2
 - Telefon artık bilgisayarın faresi ve klavyesi olur: parmağını gezdir, dokununca tıklar; iki parmak kaydırır, iki parmakla dokunmak sağ tıktır. "Sol tık"ı basılı tutup gezdirince sürükler. Ekran düğmeleri imleci o ekrana götürür, "Klavye" telefonda yazdığını bilgisayara yazar, "Oyuna dön" tam ekran oyunu yeniden öne getirir. İzin Sistem > Telefondan kontrol'dedir, varsayılan kapalıdır ve yalnızca evdeki ağda çalışır
 - Telefon kumandası tek uzun sayfa yerine alttaki menüyle geçilen sayfalara ayrıldı: Fare, Işıklar, PC (fanlar, uyutma / kapatma, uygulama)

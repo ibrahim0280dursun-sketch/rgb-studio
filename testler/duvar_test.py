@@ -1,0 +1,196 @@
+"""Duvar Kağıdı sayfası: ekranlar, kütüphane, scene.pkg, kaydet / aç, dosya sunucusu; Node varsa çizim ve video testleri de çalışır."""
+
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TEST = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(TEST), "program", "dosyalar"))
+from PIL import Image
+from studio import duvar, duvar_studio
+from studio.duvar_studio import ekran, kutuphane, proje
+
+
+def _s(b):
+    return struct.pack("<I", len(b)) + b
+
+
+def paket(dosyalar):
+    bas, govde = _s(b"PKGV0001") + struct.pack("<I", len(dosyalar)), b""
+    for ad, d in dosyalar.items():
+        bas += _s(ad.encode()) + struct.pack("<II", len(govde), len(d))
+        govde += d
+    return bas + govde
+
+
+def doku(w, h, tw, th, veri, acik):
+    return (b"TEXV0005\0TEXI0001\0" + struct.pack("<7i", 0, 2, tw, th, w, h, 0) + b"TEXB0002\0"
+            + struct.pack("<iiiiiII", 1, 1, tw, th, 1, acik, len(veri)) + veri)
+
+
+def lz4_tekrar(oruntu, boyut):
+    """oruntu'yu boyut kadar tekrarlayan LZ4 bloğu (sonu 5 düz bayt)."""
+    n = boyut - len(oruntu) - 5 - 4
+    c = bytes([len(oruntu) << 4 | 15]) + oruntu + struct.pack("<H", len(oruntu))
+    n -= 15
+    c += b"\xff" * (n // 255) + bytes([n % 255])
+    return c + bytes([5 << 4]) + (oruntu * 3)[(boyut - 5) % len(oruntu):][:5]
+
+
+class Testler(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.k = self._t.name
+
+    def test_ekranlar_okunur(self):
+        e = ekran.ekranlar()
+        self.assertTrue(e and e[0]["birincil"] and all(x["w"] > 0 and x["h"] > 0 for x in e))
+
+    def test_kutuphane(self):
+        """Elle seçilen klasörden de Wallpaper Engine ve indirilenler bulunur."""
+        we, atolye = os.path.join(self.k, "steamapps", "common", "wallpaper_engine"), os.path.join(self.k, "steamapps", "workshop", "content", "431960")
+        for klasor, tur in ((os.path.join(we, "projects", "myprojects", "duvar-studio-1"), "web"), (os.path.join(atolye, "11"), "scene"), (os.path.join(atolye, "12"), "application")):
+            os.makedirs(klasor)
+            with open(os.path.join(klasor, "project.json"), "w") as f:
+                json.dump({"type": tur, "title": tur}, f)
+        for yol in (os.path.join(we, "wallpaper64.exe"), os.path.join(we, "projects", "myprojects", "duvar-studio-1", "tasarim.js")):
+            open(yol, "w").close()
+        eski, duvar.OZEL = duvar.OZEL, atolye
+        self.addCleanup(setattr, duvar, "OZEL", eski)
+        self.assertEqual(kutuphane.we_klasoru(), we)
+        self.assertEqual([(d["ad"], d["tur"]) for d in kutuphane.liste()], [("web", "bizim"), ("scene", "scene")])
+
+    def test_kapaninca_temizlik(self):
+        k = duvar_studio.Duvar(None)
+        k._kapat()                                                    # hiç kullanılmadıysa klasör kurulmaz
+        self.assertNotIn("_gecici", vars(k))
+        yol = k._gecici.name
+        k._kapat()
+        self.assertFalse(os.path.exists(yol))
+
+    def _sahne(self, tex):
+        yol = os.path.join(self.k, "scene.pkg")
+        with open(yol, "wb") as f:
+            f.write(paket({"scene.json": json.dumps({"objects": [{"text": "x"}, {"image": "models/a.json"}]}).encode(),
+                           "models/a.json": b'{"material": "materials/a.json"}',
+                           "materials/a.json": b'{"passes": [{"textures": ["a"]}]}', "materials/a.tex": tex}))
+        return yol
+
+    def test_sahne_gorseli(self):
+        renk = bytes((10, 20, 30, 255))
+        boy = 1024 * 512 * 4
+        yol = kutuphane.sahne_gorseli(self._sahne(doku(1000, 500, 1024, 512, lz4_tekrar(renk, boy), boy)), os.path.join(self.k, "g"))
+        with Image.open(yol) as im:
+            self.assertEqual((im.size, im.getpixel((999, 499))), ((1000, 500), (10, 20, 30, 255)))
+
+    def test_bozuk_sahne(self):
+        for icerik in (b"", b"abc", b"\xff" * 64, paket({"scene.json": b"[]"}), paket({"scene.json": b"{}"})):
+            yol = os.path.join(self.k, "b.pkg")
+            with open(yol, "wb") as f:
+                f.write(icerik)
+            with self.assertRaises(ValueError):
+                kutuphane.sahne_gorseli(yol, os.path.join(self.k, "b"))
+        with self.assertRaises(ValueError):
+            kutuphane.sahne_gorseli(self._sahne(doku(1000, 500, 1024, 512, b"\x1f\x00\x05\x00", 1024 * 512 * 4)), os.path.join(self.k, "c"))
+
+    def test_kaydet_oku(self):
+        a, b = os.path.join(self.k, "a.png"), os.path.join(self.k, "b.jpg")
+        Image.new("RGB", (64, 32), "red").save(a)
+        Image.new("RGB", (64, 32), "blue").save(b)
+        t = {"ad": "Deneme ı", "ekranlar": [], "ogeler": [], "arka": {"x": 1}}
+        k = proje.kaydet(t, a, kok=self.k)
+        t2, arka = proje.oku(k)
+        self.assertEqual((t2["ad"], t2["arka"]["x"], t2["arka"]["tur"]), ("Deneme ı", 1, "resim"))
+        self.assertEqual(proje.kaydet(t2, arka, k), k)                # aynı görselle yeniden kayıt
+        self.assertTrue(os.path.isfile(arka))
+        proje.kaydet(t2, b, k)
+        self.assertEqual(sum(d.startswith("arka-") for d in os.listdir(k)), 1)
+        self.assertTrue(proje.oku(k)[1].endswith(".jpg"))
+
+    def test_ekler(self):
+        a, r = os.path.join(self.k, "a.png"), os.path.join(self.k, "r.png")
+        Image.new("RGB", (8, 8), "red").save(a)
+        Image.new("RGBA", (8, 8), (0, 255, 0, 90)).save(r)
+        k = duvar_studio.Duvar(None)
+        self.addCleanup(k._kapat)
+        e, f = k._ek(r), k._ek(a)
+        os.remove(r)                                                  # asıl dosya silinse de kayıt çalışır
+        t = {"ekranlar": [], "arka": {}, "on": {**f, "buyuk": 90}, "ogeler": [{"tur": "saat"}, {"tur": "resim", **e}, {"tur": "resim", **e}]}
+        p = proje.kaydet(t, a, kok=self.k, ekler=k._dosyalar)
+        ekler = lambda: sorted(d for d in os.listdir(p) if d.startswith("ek-"))
+        self.assertEqual(len(ekler()), 2)                             # aynı resim bir kez
+        t2 = proje.oku(p)[0]
+        self.assertEqual([set(x) for x in proje.resimler(t2)], [{"tur", "dosya"}, {"tur", "dosya"}, {"dosya", "buyuk"}])
+        k._liste = {"x": {"tur": "bizim", "klasor": p, "ad": "d"}}
+        s = k.ac("x")
+        self.assertEqual((len(s["tasarim"]["ogeler"]), s["eksik"]), (3, False))
+        proje.kaydet({**t, "on": None, "ogeler": []}, a, p, ekler=k._dosyalar)
+        self.assertEqual(ekler(), [])
+        proje.kaydet(s["tasarim"], a, p, ekler=k._dosyalar)            # silip kaydettikten sonra geri alma
+        self.assertEqual(len(ekler()), 2)
+        os.remove(os.path.join(p, t2["on"]["dosya"]))
+        s = k.ac("x")
+        self.assertEqual((s["tasarim"]["on"], s["eksik"], len(s["tasarim"]["ogeler"])), (None, True, 3))
+        with self.assertRaises(ValueError):
+            k._ek(__file__)
+
+    def test_web(self):
+        w = os.path.join(self.k, "indirilen")
+        os.makedirs(os.path.join(w, "alt"))
+        for ad, d in (("project.json", b'{"type": "web", "file": "alt/index.html", "general": {"properties": {"a": {"type": "bool", "value": true}}}}'),
+                      ("alt/index.html", b"<!DOCTYPE html><html><head lang='x'><title>a</title>"), ("gizli.txt", b"x")):
+            with open(os.path.join(w, ad), "wb") as f:
+                f.write(d)
+        sayfa, ayar = kutuphane.web_sayfasi(w)
+        self.assertEqual((sayfa, ayar["a"]["value"]), ("alt/index.html", True))
+        g = os.path.join(self.k, "gecici")
+        proje.web_hazirla(w, sayfa, g)
+        k = proje.kaydet({"ekranlar": [], "ogeler": [], "arka": {"sayfa": sayfa}}, g, kok=self.k)
+        t, arka = proje.oku(k)
+        self.assertEqual((t["arka"]["tur"], os.path.isfile(os.path.join(k, t["arka"]["dosya"]))), ("web", True))
+        with open(os.path.join(arka, sayfa), "rb") as f:
+            self.assertIn(b"<head lang='x'><script src=\"../ds-kopru.js\"></script><title>", f.read())
+        self.assertTrue(os.path.isfile(os.path.join(arka, "ds-kopru.js")))
+        self.assertTrue(os.path.isfile(os.path.join(k, "web.js")))
+        proje.kaydet(t, arka, k)                                      # aynı sayfayla yeniden kayıt
+        self.assertEqual(sum(d.startswith("arka-") for d in os.listdir(k)), 1)
+        self.assertFalse(os.path.exists(os.path.join(w, "ds-kopru.js")))
+        yol = lambda a: duvar_studio._dosya_yolu({"k": arka}, a)
+        self.assertTrue(yol("/k/alt/index.html?a=1").endswith("index.html"))
+        for kotu in ("/k/../tasarim.js", "/k/..%2ftasarim.js", "/k/%2e%2e/project.json", "/k/C:/Windows/win.ini", "/x/alt/index.html"):
+            self.assertEqual(yol(kotu), "", kotu)
+        for kotu in ("../x.html", "yok.html", "C:/Windows/win.ini"):
+            with open(os.path.join(w, "project.json"), "w") as f:
+                json.dump({"file": kotu}, f)
+            with self.assertRaises(ValueError):
+                kutuphane.web_sayfasi(w)
+
+    def test_baskasinin_klasorune_yazmaz(self):
+        a = os.path.join(self.k, "a.png")
+        Image.new("RGB", (4, 4)).save(a)
+        with self.assertRaises(ValueError):
+            proje.kaydet({"ogeler": [], "ekranlar": [], "arka": {}}, a, self.k)
+        self.assertEqual(os.listdir(self.k), ["a.png"])
+
+    def test_duzen(self):
+        for yazi, beklenen in (('{"u": {"general": {"wallpaperconfig": {"layout": 1}}}}', 1),
+                               ('{"u": {"general": {"wallpaperconfig": {"layout": null}}}}', 0), ("{", None)):
+            with open(os.path.join(self.k, "config.json"), "w") as f:
+                f.write(yazi)
+            self.assertEqual(proje.duzen(self.k), beklenen)
+
+    @unittest.skipUnless(shutil.which("node"), "Node yok")
+    def test_js(self):
+        r = subprocess.run(["node", "--test", os.path.join(TEST, "duvar_cizim.test.js"), os.path.join(TEST, "duvar_video.test.js")],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1000:])
+
+
+if __name__ == "__main__":
+    unittest.main()
