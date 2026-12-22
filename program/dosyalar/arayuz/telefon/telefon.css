@@ -95,6 +95,14 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #yt, #ekleme { display: flex; flex-direction: column; gap: 10px; }
 #yt-yazi, #ekle-yazi { width: 100%; text-align: left; }
 #kisayollar:empty, #adaylar:empty, #ekle-ipucu:empty { display: none; }
+/* ---- ses ---- */
+#sesler { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.ses-satir { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: center; }
+.ses-satir label { padding: 0; }
+.ses-satir label span { display: flex; justify-content: space-between; gap: 8px; }
+.ses-satir label span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ses-satir .tus { height: 48px; }
+.ses-satir.kisik input { opacity: .45; }
 /* ---- modlar ---- */
 #kip-uzak { text-align: center; }
 #kipler, .kip-bolum { display: flex; flex-direction: column; gap: 8px; }

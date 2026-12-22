@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, sistem,
+Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
 tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -29,7 +29,8 @@ from .reklam import ads_enabled, TEST_ADS
 from .ikon import ICON_B64
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, com_init, FOCUS, THR_STEPS
-from .ses_cikis import audio_hide, audio_move, audio_rows, OUTPUTS
+from . import ses_duzey
+from .ses_cikis import audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
 from .sistem import (autostart_enabled, bilgisayari_uyut, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
@@ -460,6 +461,7 @@ class Kopru:
                 "guc": bool(a.power), "sayfa": a.sayfalar()[0][0], "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")), "ikon": "data:image/png;base64," + "".join(ICON_B64.split()),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
+                **({"ses": self._acik("ses")} if telefondan else {}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
 
@@ -657,6 +659,32 @@ class Kopru:
     def _kaydet_ses(self):
         self._kaydet()
         return self.ses()
+
+    # ---- telefondaki Ses bölümü (ses_duzey.py) ----
+    def _ses_izni(self):
+        if not self._acik("ses"):
+            raise PermissionError(KAPALI)
+        com_init()
+
+    def ses_durum(self):
+        """Ses çıkışları (Ses sayfasında gizlenenler hariç), ana ses ve uygulamaların sesi."""
+        self._ses_izni()
+        gizli, simdiki = self._app.s.get("audio_hidden") or [], default_speaker_id()
+        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items() if i not in gizli or i == simdiki],
+                **ses_duzey.durum()}
+
+    def ses_ayar(self, k, duzey=None, sessiz=None):
+        self._ses_izni()
+        return ses_duzey.ayarla(k, duzey, sessiz)
+
+    def ses_cihaz(self, dev):
+        """Ses çıkışını elle seçer; otomatik geçiş açıksa cihazlar değişene kadar bu seçim kalır (OutputSwitch.step)."""
+        self._ses_izni()
+        if dev not in list_speakers():
+            raise ValueError("Bu ses çıkışı artık bağlı değil")
+        set_default_speaker(dev)
+        AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
+        return self.ses_durum()
 
     # ================= Sunucu sayfası =================
     def sunucu(self):

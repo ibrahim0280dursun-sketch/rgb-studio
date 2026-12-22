@@ -59,4 +59,10 @@ assert [x["id"] for x in r.audio_rows(s3, v3)["shown"]] == ["hop", "yeni"] and "
 s3 = {"audio_order": ["eski", "hop"], "audio_hidden": ["eski"], "audio_names": {"eski": "Kulaklık"}}
 w3 = r.audio_rows(s3, v3); assert s3["audio_order"] == ["yeni", "hop"] and w3["hidden"] == [{"id": "yeni", "name": "Kulaklık"}]
 v3["active"]["iki"] = "Kulaklık"; assert len(r.audio_rows({}, v3)["shown"]) == 3
+# --- ses düzeyleri (telefon): bir programın bütün oturumları tek satır, çalanınki gösterilir, sistem sesleri en sonda
+from studio import ses_duzey as sd
+g = sd.grupla([("", False, 1.0, False), ("spotify.exe", False, 0.2, True), ("çizim.exe", False, 0.333, False), ("discord.exe", True, 1.0, False),
+               ("spotify.exe", True, 0.55, False)])
+assert [x["ad"] for x in g] == ["Çizim", "Discord", "Spotify", "Sistem sesleri"], g
+assert g[2] == {"k": "spotify.exe", "ad": "Spotify", "duzey": 55, "sessiz": False} and g[0]["duzey"] == 33 and sd.grupla([]) == []
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")

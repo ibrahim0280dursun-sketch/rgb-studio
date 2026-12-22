@@ -93,6 +93,32 @@ for is_ in (lambda: k.tel_kip_ac("oyun"), lambda: k.tel_kip_kaydet({"ad": "x"}))
         pass
 k.ozellik("modlar", True); assert "hata" not in k.kip_ac("oyun") and k.kip_ac("oyun")["acik"] is None
 
+# Ses: telefondan düzey ve çıkış cihazı; gizlenen cihaz listelenmez (o an kullanılan hariç), özellik kapalıyken hiçbiri çalışmaz
+class SahteDuzey:
+    yazilan = []
+    durum = staticmethod(lambda: {"ana": {"duzey": 40, "sessiz": False}, "uygulamalar": []})
+    ayarla = staticmethod(lambda *a: SahteDuzey.yazilan.append(a) or True)
+secili = ["hop"]
+km.ses_duzey, km.list_speakers = SahteDuzey, lambda: {"hop": "Hoparlör", "kulak": "Kulaklık", "mon": "Monitör"}
+km.default_speaker_id, km.set_default_speaker = lambda: secili[0], lambda i: secili.__setitem__(0, i)
+app.s["audio_hidden"] = ["mon"]
+ids = lambda d: [(c["id"], c["secili"]) for c in d["cihazlar"]]
+assert k.durum(True)["ses"] and "ses" not in k.durum() and ids(k.ses_durum()) == [("hop", True), ("kulak", False)] and k.ses_durum()["ana"]["duzey"] == 40
+r.AUDIO.rebind = False; assert ids(k.ses_cihaz("kulak")) == [("hop", False), ("kulak", True)]
+secili[0] = "mon"; assert ids(k.ses_durum())[-1] == ("mon", True)
+try:
+    k.ses_cihaz("yok"); assert False
+except ValueError:
+    assert secili == ["mon"]
+assert k.ses_ayar("spotify.exe", 30, False) and SahteDuzey.yazilan == [("spotify.exe", 30, False)]
+k.ozellik("ses", False); assert not k.durum(True)["ses"]
+for is_ in (k.ses_durum, lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
+    try:
+        is_(); assert False
+    except PermissionError:
+        pass
+assert secili == ["mon"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); app.s["audio_hidden"] = []
+
 # Fan: süreç durur; cevap vermediyse uyarılır; kapalıyken telefon da yeniden açamaz
 basla = []; r.FAN.start = lambda: basla.append(1); r.FAN.stop = lambda wait=3.0: False
 assert "BIOS" in k.ozellik("fan", False)["uyari"] and not r.FAN.izin

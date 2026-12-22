@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.11
+- Telefonda PC sayfasında yeni bölüm: Ses. Bilgisayarda sesi olan her uygulamanın sesini ayrı ayrı kısıp açar ya da sessize alırsın; en üstte bilgisayarın ana sesi durur
+- Aynı bölümden bilgisayarın ses çıkışını seçersin (kulaklık, hoparlör, monitör). Bilgisayardaki Ses sayfasında gizlediklerin burada da çıkmaz
+- Yalnızca evdeki ağda çalışır. İstemezsen Sistem > Özellikler'den ses çıkışını kapatınca telefondan da kalkar
+
 ## 14.10
 - Telefonda Işıklar sayfası kısaldı: efekt listeleri kapalı gelir, başlıkta o anki efekt yazar, yeni arama kutusuyla efekt adından bulunur. Açıp kapattığın bölümler hatırlanır
 - Telefonda PC sayfası: Uyut / Yeniden başlat / Kapat en üstte, fanlar altta ve kapalı gelir
