@@ -1,6 +1,6 @@
 // Eklentiyi audiodg olmadan sınar: COM birleştirme, biçim, kilit ve sesin aynen geçmesi. Ses aygıtına dokunmaz.
-#include <mmreg.h>
 #include "eklenti.h"
+#include <mmreg.h>
 #include <audioenginebaseapo.h>
 #include <cstdio>
 #include <cstring>
