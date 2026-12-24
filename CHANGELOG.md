@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.38
+- Sol menü daha yumuşak daralıp genişliyor: simgeler artık ortaya zıplamıyor, yazılar iki satıra bölünmüyor, alttaki durum satırı ve düğme yerinden oynamıyor.
+
 ## 14.37
 - Test düzeni: gerçek pencere testi artık tek başına çalışıyor, yük altında takılıp sürümü geciktirmiyor. Kullanımda değişen bir şey yok.
 
