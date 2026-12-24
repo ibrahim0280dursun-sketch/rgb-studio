@@ -139,6 +139,16 @@ for is_ in ("step", "geri_al"):                                                 
     getattr(o, is_)(); o.step()
     assert state["cur"] == "kulak" and s["eq"]["hedef"] is None, (is_, state, s["eq"])
     r.default_speaker_id = lambda: state["cur"]
+for ekolu in (False, True):                                                                            # USB çıkışı iki okumanın arasında takıldı, Windows onu varsayılan yaptı: ses kulaklığa döner
+    s, o, q, etkin, isler = kur("kulak", {"acik": ekolu}, oto=True); o.head_on = True; o.step()
+    def tak():
+        okunan = state["cur"]
+        if "usb" not in etkin: etkin["usb"] = "USB"; state["cur"] = "usb"
+        return okunan
+    r.default_speaker_id = tak
+    o.step(); o.step()
+    assert state["cur"] == ("mon" if ekolu else "kulak") and o.view["cur"] == "kulak" and s["eq"]["hedef"] == ("kulak" if ekolu else None), (ekolu, state, o.view["cur"])
+    r.default_speaker_id = lambda: state["cur"]
 s, o, q, etkin, isler = acik_kur(); s["kapali"] = ["ses"]; o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and s["eq"]["acik"] and q.durdu
 s, o, q, etkin, isler = acik_kur(); eski_kaydet = o.kaydet; q.hazirlar = {"hop"}; state["cur"] = "hop"; o.kaydet = lambda: False
 gunluk = []; r.write_log = lambda *a: gunluk.append(a)

@@ -514,20 +514,22 @@ class Ekolayzir:
             if calisiyor:
                 self._haber()
         kuyruk.put(None)
+        with self._kilit:
+            olum = p is self._surec             # değilse durdur ile kapandı: ölüm sayılmaz
+            if olum:
+                self._surec = self._calisan = None
+                neden = neden or "Ses işleyen süreç " + ("yanıt vermiyor" if p is self._takilan else "beklenmedik şekilde kapandı")
+                simdi = time.monotonic()
+                if self._olum is not None and simdi - self._olum < OLUM_ARASI:
+                    self.hata = neden
+                self._olum = simdi
+        if olum:
+            self._haber()                       # önce ses geri gelsin, sonra günlükler (yavaş disk sessizliği uzatmasın)
         if basla is not None:
             dk, sn = divmod(int(time.monotonic() - basla), 60)
             gunluk(f"ekolayzır: {dk} dk {sn} sn çaldı, {toplam} takılma")
-        with self._kilit:
-            if p is not self._surec:            # durdur ile kapandı: ölüm sayılmaz
-                return
-            self._surec = self._calisan = None
-            neden = neden or "Ses işleyen süreç " + ("yanıt vermiyor" if p is self._takilan else "beklenmedik şekilde kapandı")
-            simdi = time.monotonic()
-            if self._olum is not None and simdi - self._olum < OLUM_ARASI:
-                self.hata = neden
-            self._olum = simdi
-        self._haber()                           # önce ses geri gelsin, sonra günlük
-        write_log(neden, "ekolayzır")
+        if olum:
+            write_log(neden, "ekolayzır")
 
     def _bekci(self, p):
         """Nabzı kesilen yardımcıyı bitirir; gerisini _oku ölüm olarak yürütür. Saat değil nabız arası sayılır: bilgisayar uyuyunca

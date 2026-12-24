@@ -219,6 +219,8 @@ class OutputSwitch:
         s = self.get_s()
         eq = s.get("eq") or {}
         win, active, bos = default_speaker_id(), list_speakers(), eq.get("bos")      # önce varsayılan (geri_al'daki gibi)
+        if default_speaker_id() != win:      # iki okuma arasında değişti: ikisi aynı ana ait olsun
+            win, active = default_speaker_id(), list_speakers()
         cur = self._istenen(eq, win, active)
         ekolu = eq_acik(s) or bool(eq.get("hedef"))        # boş çıkış seçilemez, ses orada kalamaz
         head, head_on = self._kulaklik(active, cur)

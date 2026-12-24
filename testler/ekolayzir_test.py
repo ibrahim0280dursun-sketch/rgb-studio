@@ -278,8 +278,9 @@ def takil(n): SahteSurec.son.soyle({"takilma": n}); bekle(lambda: q.takilma == n
 q.calistir("bos", "kulak", e.DUZ); calisiyor(); bekle(lambda: q.hazir("kulak")); takil(1); takil(2)
 q.calistir("bos", "hop", e.DUZ); calisiyor(); bekle(lambda: q.hazir("hop")); takil(1); takil(2)       # yeni yol: yardımcı yeniden sayar
 q.durdur(); bekle(lambda: satirlar); assert len(satirlar) == 1 and "4 takılma" in satirlar[0] and "0 dk" in satirlar[0], satirlar
+once = []; q.degisti = lambda: once.append(len(satirlar))
 satirlar.clear(); q.calistir("bos", "kulak", e.DUZ); calisiyor(); bekle(lambda: q.hazir("kulak")); SahteSurec.son.ol(); bekle(lambda: satirlar)      # ölünce de
-assert len(satirlar) == 1 and "0 takılma" in satirlar[0]
+assert len(satirlar) == 1 and "0 takılma" in satirlar[0] and once == [0, 0], once      # önce ses geri verilir, sonra günlük: yavaş disk sessizliği uzatmasın
 
 # gerçek süreç, var olmayan cihazla: hiçbir akış açılmaz, varsayılan değişmez; neden geri bildirilir
 if sys.platform == "win32":
