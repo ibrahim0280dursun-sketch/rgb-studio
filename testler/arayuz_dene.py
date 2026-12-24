@@ -15,7 +15,7 @@ addEventListener("load", () => dispatchEvent(new Event("pywebviewready")));</scr
 
 
 class Istek(SimpleHTTPRequestHandler):
-    kopru = None
+    kopru = eklenti = None
 
     def log_message(self, *a): pass
 
@@ -35,6 +35,9 @@ class Istek(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Origin") not in (None, *(f"http://{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost"))):
             return self.send_error(403)            # açık başka bir site Kopru'yu çağıramasın
+        if self.path.startswith("/eklenti/"):      # /eklenti/takili: kartın o hâline bakmak için
+            self.eklenti["v"] = self.path.rsplit("/", 1)[-1]
+            return self._yaz(b"null", "application/json")
         ad, arg = self.path.removeprefix("/api/"), json.loads(self.rfile.read(int(self.headers["Content-Length"])) or "[]")
         sonuc = None
         try:
@@ -45,11 +48,28 @@ class Istek(SimpleHTTPRequestHandler):
         self._yaz(json.dumps(sonuc, ensure_ascii=False, default=str).encode(), "application/json")
 
 
+def sahte_ses(r, app):
+    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve eklenti sahte."""
+    import studio.kopru as km, studio.ses_cikis as sc
+    from studio import ses_eklenti as se
+    varsayilan, hal = ["b"], {"v": "yok"}
+    for m in (km, sc):
+        m.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}
+        m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], lambda dev: varsayilan.__setitem__(0, dev)
+    def calistir(adim, cikislar=()):
+        time.sleep(2); hal["v"] = {"kur": "bekliyor", "onar": "yok"}[adim]; return ""
+    se.calistir, se.kurulu, se.durum = calistir, lambda: hal["v"] != "yok", lambda dev: hal["v"]
+    se.isliyor, se.engel = lambda: True, lambda: ""
+    Istek.eklenti = hal
+    o = r.OUTPUTS
+    o.refresh, o.get_s, o.on_change = o.step, lambda: app.s, lambda: None
+    o.step()
+
+
 if __name__ == "__main__":
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
-    r.OUTPUTS.refresh = lambda: None               # gerçek ses cihazlarına dokunma
-    r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}, "cur": "b", "head": None, "head_on": True}
+    sahte_ses(r, app)
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
     Istek.kopru = r.Kopru(app)

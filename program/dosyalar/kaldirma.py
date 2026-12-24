@@ -2,7 +2,7 @@
 """RGB Studio'yu kaldırır (Kaldir.bat çalıştırır; Sistem > Programı kaldır ve Windows Ayarlar > Uygulamalar da bunu açar).
 
 Sorular başta sorulur (sorular), sonra kurulumun TERSİ sırayla:
-  0) Açık RGB Studio'yu kapatır (fanlar BIOS'a döner).
+  0) Açık RGB Studio'yu kapatır (fanlar BIOS'a döner); ekolayzır eklentisini Windows'un ses motorundan çıkarır.
   4) Ayarlar > Uygulamalar kaydını ve kısayolları siler (masaüstü, program klasörü, Başlat menüsü).
      Windows açılışında başlatma kaydını (HKCU Run "RGB Studio") ve yönetici görevini siler.
   3) RGB Studio.exe'leri siler (program klasöründeki başlatıcı ve runtime klasörü).
@@ -101,6 +101,21 @@ def close_app():
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }")
     pids = [p for p in (r.stdout or "").split() if p.isdigit()]
     line(f"  {len(pids)} takılı işlem zorla kapatıldı." if pids else "  Kapalı.")
+    ses_eklentisini_kaldir()
+
+
+def ses_eklentisini_kaldir():
+    """Ekolayzır kurulduysa ses ayarlarını ilk hâline döndürür. Program silinmeden önce: betik onun klasöründe."""
+    try:
+        from studio import ses_eklenti
+        if not ses_eklenti.kurulu():
+            return
+        hata = ses_eklenti.calistir("onar")
+    except Exception as e:
+        hata = str(e)
+    line(f"  Ekolayzır eklentisi kaldırılamadı ({hata}). Şu dosyayı çalıştır: "
+         + os.path.join(os.environ.get("ProgramFiles", ""), "RGB Studio Ses Onarim", "Sesi onar.bat") if hata
+         else "  Ekolayzır eklentisi kaldırıldı; Windows'un ses koruması bilgisayar yeniden başlayınca açılır.")
 
 
 def remove_shortcuts_and_autostart():
@@ -162,7 +177,7 @@ def remove_packages(pkgs):
 
 # Silinecek klasörde bunlardan başka bir şey varsa klasör kullanıcınındır: yalnızca içindeki "dosyalar" silinir
 KOK_BIZIM = {"dosyalar", "rgb studio.exe", "kurulum.bat", "rgb_studio.py", "rgb studio.lnk", "__pycache__", "desktop.ini"}
-DEPO_BIZIM = {"program", "testler", "docs", "android", ".github", ".claude", ".gitignore", "readme.md", "changelog.md", "claude.md",
+DEPO_BIZIM = {"program", "testler", "docs", "android", "ses-eklentisi", ".github", ".claude", ".gitignore", "readme.md", "changelog.md", "claude.md",
               "proje notlari.md", "desktop.ini"}
 
 

@@ -105,6 +105,7 @@ DEFAULTS = {
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
+    "eq": {},                  # ekolayzır (ekolayzir.eq_temizle)
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36
@@ -148,7 +149,8 @@ def load_settings():
 
 def save_settings(s):
     """Güvenli yazma: önce geçici dosyaya yazılır, diske işlenir, sonra tek adımda yerine konur. Elektrik kesilir /
-    bilgisayar kapanırsa ayar dosyası yarım kalıp sıfırlanmaz; bir önceki sağlam dosya .yedek olarak durur."""
+    bilgisayar kapanırsa ayar dosyası yarım kalıp sıfırlanmaz; bir önceki sağlam dosya .yedek olarak durur.
+    Dönüş: yazıldı mı."""
     tmp = SETTINGS_FILE + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
@@ -162,11 +164,13 @@ def save_settings(s):
             except (OSError, ValueError):
                 pass
         os.replace(tmp, SETTINGS_FILE)
+        return True
     except (OSError, TypeError, ValueError):
         try:
             os.remove(tmp)
         except OSError:
             pass
+        return False
 
 
 TR_ALPHA = "abcçdefgğhıijklmnoöprsştuüvyz"

@@ -80,6 +80,12 @@ def kur(ad, delays=None):
         pawnio._calistir=winget_yok
     except ImportError: pass
     try:
+        from studio import ses_eklenti           # gerçek ses eklentisine ve ses hizmetine dokunulmasın
+        def ses_yok(*a): raise AssertionError("gerçek ses eklentisi")
+        ses_eklenti.VERI=tempfile.mkdtemp(prefix="rgb_ses_"); ses_eklenti.izle=lambda *a: None
+        ses_eklenti.kurulu=lambda: False; ses_eklenti.calistir=ses_yok
+    except ImportError: pass
+    try:
         from studio import gorev_cubugu          # gerçek görev çubuğunun ayarına yazılmasın
         gorev_cubugu.KLASOR=tempfile.mkdtemp(prefix="rgb_ttb_"); gorev_cubugu.MAGAZA_AYARI=""
     except ImportError: pass

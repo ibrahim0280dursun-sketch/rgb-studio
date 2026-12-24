@@ -1,6 +1,6 @@
 """App + motor uçtan uca: gecikme, akış ve yön, gruplar, cihaza özel mod, tepkiler, kilit tuşları, kısayollar, fan halkası,
 şemalar, kayıt. Pencere yok; motor sahte OpenRGB'ye gerçekten yazar, sonuç app.preview'dan ve sunucudan okunur."""
-import json, math, os, shutil, re, sys, tempfile, time, types
+import json, math, os, shutil, re, sys, tempfile, threading, time, types
 from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sahte import bekle as _bekle, Client, hatalar, keys, kur, listeners, pompala
@@ -271,6 +271,10 @@ app.react_light={"kb":(1,2,3),"ms":None}; app.react_colors=[(9,8,7),(6,5,4)]; ap
 app.layout_center=(123.0,234.0); app.fps=60; app.flow=r.FLOWS[1]; app.direction=r.DIRECTIONS[2]; app.color_switch="random"; app.favorites=["b:Okyanus"]; app.color_order={"z":"BGR"}
 app.layout_groups=[{"id":"g1","name":"G","members":["x","y"]}]; app.layout_presets=[{"name":"S","fav":True}]; app.user_themes=[{"name":"T","colors":{"bg":"#010203"}}]; app.react_ms=r.MOUSE_REACTIONS[1]
 app._autosave(); a2=r.App(); farkli=[k for k in r.App.FIELDS if getattr(a2,k)!=getattr(app,k)]; assert not farkli, farkli
+# --- ekolayzır: bozuk ayar temizlenir; yazılamayan kayıt yazılmış sayılmaz
+assert app.s["eq"]==r.eq_temizle(None) and r.DEFAULTS["eq"]=={}
+yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["yukselt"]=True; app._save_now(); assert app._autosave() is False
+r.SETTINGS_FILE=yol; assert app._autosave() is True and r.load_settings()["eq"]["yukselt"] is True
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
 for x in ok: print("  ✓", x)
 print("MOTOR TESTİ OK"); sys.stdout.flush(); os._exit(0)

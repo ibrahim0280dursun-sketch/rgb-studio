@@ -78,5 +78,16 @@ for modul, koy in ((kurulum, lambda: kurulum.make_shortcut("x.lnk", "x.exe", "")
         with mock.patch.object(modul.subprocess, "run", return_value=subprocess.CompletedProcess([], kod, "", "")), \
              mock.patch.object(ikon, "ensure_launcher_exe", return_value="x.exe"), mock.patch.object(modul, "simgeleri_tazele") as t:
             assert koy() is (kod == 0) and t.called is (kod == 0)
+# --- ekolayzır eklentisi: kuruluysa kaldırılır; olmazsa onarma dosyasının yeri yazılır, kaldırma sürer
+from studio import ses_eklenti
+for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True, "izin yok", "Sesi onar.bat")):
+    cagri, yazi = [], []
+    with mock.patch.object(ses_eklenti, "kurulu", lambda: var), mock.patch.object(ses_eklenti, "calistir", lambda a: cagri.append(a) or hata), \
+         mock.patch.object(k, "line", lambda s="": yazi.append(s)):
+        k.ses_eklentisini_kaldir()
+    assert cagri == ["onar"] * var and len(yazi) == var and beklenen in "".join(yazi), (var, hata)
+with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
+     mock.patch.object(k, "ses_eklentisini_kaldir") as g:
+    k.close_app(); assert g.called
 shutil.rmtree(td, ignore_errors=True)
 print("KURULUM TESTİ OK")

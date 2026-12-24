@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: atolye, ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, modlar, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
+Bağlı olduğu modüller: atolye, ayarlar, duvar_studio, efektler, ekolayzir, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, modlar, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, ses_eklenti, sistem,
 tarif, tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -19,6 +19,7 @@ from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_
 from .duvar_studio import Duvar, kutuphane
 from .duvar_studio.proje import we_ayari
 from .efektler import color_badge
+from .ekolayzir import bant_temizle, BANTLAR, DUZ, HAZIR
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
@@ -30,7 +31,7 @@ from .kayit import gunluk
 from .reklam import ads_enabled, TEST_ADS
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, com_init, FOCUS, THR_STEPS
-from . import ses_duzey
+from . import ses_duzey, ses_eklenti
 from .ses_cikis import audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
 from .sistem import (autostart_enabled, bilgisayari_uyut, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
@@ -51,6 +52,13 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
+# eklentinin durumu (ses_eklenti.durum): (yazı, sorun mu, düğme)
+EQ_DURUM = {
+    "bekliyor": ("Kuruldu. Bilgisayarı yeniden başlatınca çalışmaya başlar.", False, ""),
+    "kapandi": ("Eklenti, Windows'un ses motoru çöktüğü için devreden çıkarıldı. Sesin olduğu gibi çalar.", True, "Yeniden dene"),
+    "takisiz": ("Ekolayzır bu ses çıkışına takılı değil.", True, "Çıkışa tak"),
+    "eski": ("Eklentinin yeni sürümü var. Yenileyene kadar eskisi çalışır.", False, "Yenile"),
+}
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
@@ -133,6 +141,7 @@ class Kopru:
         self._app._restore_buttons()
 
     def _ozellik_ses(self, acik):
+        ses_eklenti.yaz(self._app.s)        # kapanınca ekolayzır sesi olduğu gibi geçirir
         if acik:
             OUTPUTS.refresh()
 
@@ -643,7 +652,10 @@ class Kopru:
     # ================= Ses sayfası =================
     def ses(self):
         a = self._app
+        eq = a.s["eq"]["cihaz"]
         rows = audio_rows(a.s, OUTPUTS.view)
+        if a.s["eq"]["cihaz"] is not eq:
+            ses_eklenti.yaz(a.s)
         if rows is not None:
             rows["otomatik"] = bool(a.s.get("audio_auto"))
         return rows
@@ -673,6 +685,106 @@ class Kopru:
     def _kaydet_ses(self):
         self._kaydet()
         return self.ses()
+
+    # ---- ekolayzır: Ses sayfasındaki kart (ekolayzir.py). Ayardaki listeler değiştirilmez, yenisi atanır ----
+    def _eq_hedef(self):
+        """Windows'un varsayılan ses çıkışı, son adımın gördüğü (cihaz taraması yapmaz); yoksa None."""
+        return (OUTPUTS.view or {}).get("cur")
+
+    def eq(self, hata=""):
+        s, eq, hedef = self._app.s, self._app.s["eq"], self._eq_hedef()
+        ad = (OUTPUTS.view or {}).get("active", {}).get(hedef) or (s.get("audio_names") or {}).get(hedef, hedef)
+        durum = ses_eklenti.durum(hedef)
+        acik = eq["acik"] and durum != "yok"         # eklenti dışarıdan kaldırılmış olabilir (Sesi onar)
+        yazi, sorun, dugme = EQ_DURUM.get(durum, ("", False, "")) if acik else ("", False, "")
+        if acik and durum == "takili" and not hata and not ses_eklenti.isliyor():
+            try:
+                if ses_duzey.caliyor():
+                    yazi, sorun = "Ses çalıyor ama ekolayzırdan geçmiyor. Bilgisayarı yeniden başlat; düzelmezse eklentiyi kaldır.", True
+            except OSError:
+                pass                                # çıkış o an değişiyor
+        return {"acik": acik, "yukselt": eq["yukselt"], "kurulu": durum != "yok", "takili": durum in ("takili", "eski", "bekliyor"),
+                "yazi": hata or yazi, "sorun": bool(hata) or sorun, "dugme": dugme,
+                "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
+                "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"]}
+
+    def _eq_yaz(self, bitti=True):
+        """Değişen ayarı eklentiye, bitti ise diske de yazar; dönüş: eq()."""
+        if bitti:
+            self._kaydet()
+        return self.eq(ses_eklenti.yaz(self._app.s, self._eq_hedef()))
+
+    def eq_kur(self):
+        """Eklentiyi kurar ya da yeniler, bağlı ve gizli olmayan çıkışlara takar, ekolayzırı açar. Onayı sayfa sorar."""
+        s, hedef = self._app.s, self._eq_hedef()
+        if not self._acik("ses"):
+            return {"hata": KAPALI}
+        if not hedef:
+            return {"hata": "Ses çıkışı bulunamadı"}
+        gizli = s.get("audio_hidden") or []
+        hata = ses_eklenti.engel() or ses_eklenti.calistir("kur", [hedef, *(i for i in OUTPUTS.view["active"] if i != hedef and i not in gizli)])
+        if hata:
+            return {"hata": hata}
+        s["eq"]["acik"] = True
+        return self._eq_yaz()
+
+    def eq_kaldir(self):
+        if hata := ses_eklenti.calistir("onar"):
+            return {"hata": hata}
+        self._app.s["eq"]["acik"] = False
+        return self._eq_yaz()
+
+    def eq_ac(self, acik):
+        if acik and not self._acik("ses"):
+            return {"hata": KAPALI}
+        if acik and not ses_eklenti.kurulu():
+            return {"hata": "Ekolayzır eklentisi kurulu değil"}
+        self._app.s["eq"]["acik"] = bool(acik)
+        return self._eq_yaz()
+
+    def eq_bant(self, bant, bitti=True, hedef=None):
+        """O anki çıkışın ayarı. Sürüklerken bitti=False: ayar dosyasına yazılmaz.
+        hedef: sayfanın gösterdiği çıkış; ses bu arada başkasına geçtiyse hiçbir şey değişmez, güncel durum döner."""
+        b, eq, simdiki = bant_temizle(bant), self._app.s["eq"], self._eq_hedef()
+        if b is None or hedef is not None and not (isinstance(hedef, str) and hedef):
+            return {"hata": "Ekolayzır ayarı geçersiz"}
+        if hedef and hedef != simdiki:
+            return self.eq()
+        if not simdiki:
+            return {"hata": "Ses çıkışı bulunamadı"}
+        eq["cihaz"] = {**eq["cihaz"], simdiki: b}
+        return self._eq_yaz(bitti)
+
+    def eq_yukselt(self, acik):
+        """"Sesi yükselt": açıkken bantlar ön kısma olmadan yükseltir (bütün çıkışlar için tek seçenek)."""
+        self._app.s["eq"]["yukselt"] = bool(acik)
+        return self._eq_yaz()
+
+    def eq_kaydet(self, ad, bant=None):
+        """Ayarı adıyla saklar; aynı ad kendi ayarının üstüne yazar.
+        bant: düğmeye basıldığında ekranda duran bantlar (ad sorulurken çıkış değişebilir); yoksa o anki hedefinki."""
+        ad, eq, hedef = ad.strip() if isinstance(ad, str) else "", self._app.s["eq"], self._eq_hedef()
+        if not 1 <= len(ad) <= 30:
+            return {"hata": "Ayara 1-30 harflik bir ad ver"}
+        b = bant_temizle(bant)
+        if bant is not None and b is None:
+            return {"hata": "Ekolayzır ayarı geçersiz"}
+        anahtar = tr_key(ad)                        # Türkçe büyük / küçük harf ayrımı yok
+        if any(tr_key(h) == anahtar for h in HAZIR):
+            return {"hata": "Bu ad hazır ayarlarda var."}
+        if not hedef:
+            return {"hata": "Ses çıkışı bulunamadı"}
+        yeni, benim = {"ad": ad, "bant": b if b is not None else list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
+        eq["benim"] = ([yeni if tr_key(k["ad"]) == anahtar else k for k in benim] if any(tr_key(k["ad"]) == anahtar for k in benim)
+                       else [*benim, yeni])
+        self._kaydet()
+        return self.eq()
+
+    def eq_sil(self, ad):
+        eq = self._app.s["eq"]
+        eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
+        self._kaydet()
+        return self.eq()
 
     # ---- ses düzeyleri: Ses sayfası ve telefondaki Ses bölümü (ses_duzey.py) ----
     def _ses_izni(self):

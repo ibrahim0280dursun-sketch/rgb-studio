@@ -244,6 +244,10 @@ def audio_rows(s, view):
             order[order.index(old)] = dev
             hidden = [dev if i == old else i for i in hidden]
     drop = {i for i in names if i not in active and names[i] in active.values()}
+    eq = s.get("eq") or {}
+    if tasinan := {i: b for i, b in eq.get("cihaz", {}).items() if i in drop}:      # ekolayzır ayarı da
+        kalan = {i: b for i, b in eq["cihaz"].items() if i not in drop}
+        eq["cihaz"] = {**{next(i for i in active if active[i] == names[old]): b for old, b in tasinan.items()}, **kalan}
     names = {i: n for i, n in names.items() if i not in drop}
     order, hidden = [i for i in order if i not in drop], [i for i in hidden if i not in drop]
     s["audio_names"], s["audio_order"], s["audio_hidden"] = names, order, hidden

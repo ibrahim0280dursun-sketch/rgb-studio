@@ -1,8 +1,19 @@
-// Ses sayfası: ses çıkışlarının öncelik sırası, gizleme, otomatik geçiş, uygulama sesleri. Python tarafı: Kopru.ses*
+// Ses sayfası: ses çıkışlarının öncelik sırası, gizleme, otomatik geçiş, ekolayzır, uygulama sesleri. Python tarafı: Kopru.ses*, eq*
 "use strict";
 
 sayfalar.ses = (() => {
   const HAL = { current: "●  Şu an kullanılan", missing: "Bağlı değil", off: "Kapalı", ready: "Hazır" };
+
+  function tekTek(gonder) {                               // sürüklerken aynı anda tek istek; son değer kaçmaz
+    let bekleyen = null, suren = null;
+    return x => {
+      bekleyen = x;
+      return suren ??= (async () => {
+        while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
+        suren = null;
+      })();
+    };
+  }
 
   function ciz(v) {
     const liste = document.getElementById("ses-liste"), gizli = document.getElementById("ses-gizli");
@@ -13,6 +24,7 @@ sayfalar.ses = (() => {
       return;
     }
     document.getElementById("ses-otomatik").checked = v.otomatik;
+    eqIs("eq");
     v.shown.forEach((d, i) => {
       const s = el("div", "satir");
       s.append(el("span", "sira", (i + 1) + "."),
@@ -29,6 +41,142 @@ sayfalar.ses = (() => {
       "Gizlenen cihaz yok. Gizlenen cihaza otomatik geçilmez.");
   }
 
+  // ---- ekolayzır: kart bir kez kurulur, sonra yerinde yazılır (odak kaybolmaz) ----
+  let eqBekle = "", eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve();      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
+  const EQ_YANITSIZ = "Ekolayzır yanıt vermedi";
+  async function eqCagir(...a) {
+    try { return await py(...a); } catch (e) { console.error(e); return { hata: EQ_YANITSIZ + ": " + (e.message || e) }; }
+  }
+  // Köprü her çağrıyı ayrı iş parçacığında çalıştırır: eq* çağrıları sırayla gider; arkasından yenisi istendiyse yanıt yazılmaz
+  function eqIs(ad, ...a) {
+    const no = ++eqNo;
+    return eqSira = eqSira.then(async () => {
+      let v = await eqCagir(ad, ...a);
+      if (v?.acik === undefined && ad !== "eq") { hataVarsa(v); v = await eqCagir("eq"); }      // işlem olmadı: gerçek duruma dön
+      const okundu = v?.acik !== undefined;
+      if (okundu) eqSon = v;
+      if (no !== eqNo) return;
+      if (okundu || eqSon) eqYaz(okundu ? v : { ...eqSon, yazi: v?.hata || EQ_YANITSIZ, sorun: true });      // okunamadı: son bilinen durum ve nedeni
+      else document.getElementById("ses-eq")?.replaceChildren(el("div", "kotu", v?.hata || EQ_YANITSIZ));
+    }).catch(e => console.error(e));                      // bir hata sonraki çağrıları durdurmasın
+  }
+  // hedef: bantları ekranda duran çıkış; ses bu arada başkasına geçtiyse (kulaklık açıldı) köprü yazmaz, güncel durumu verir
+  const eqGonder = tekTek(a => eqIs("eq_bant", ...a));
+  const eqBant = () => eqKart.bantlar.map(k => +k.giris.value);
+  function eqYolla(bitti) { eqNo++; eqIsaret(); eqGonder([eqBant(), bitti, eqKart.hedef]); }
+  function eqBantYaz(bant) { eqKart.bantlar.forEach((k, i) => k.giris.value = bant[i]); eqCiz(eqKart); }
+  function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
+  const isaretli = x => (x > 0 ? "+" : "") + x;
+
+  // Dikey bantlar: gerçek kaydırıcılar, arkalarında tutamakları birleştiren çizgi ve altındaki alan (yalnızca değer değişince çizilir)
+  const EQ_CIZIM = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <linearGradient id="ses-eq-gecis" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
+    <line x1="0" x2="100" y1="50" y2="50"/><polygon fill="url(#ses-eq-gecis)"/><polyline/></svg>`;
+  function eqBantKur(f) {
+    const kutu = el("div", "ses-eq-bant"), giris = el("input"), ad = el("span", "ses-eq-ad"), deger = el("span", "deger"), hz = f < 1000 ? f : f / 1000 + "k";
+    giris.type = "range"; giris.min = -12; giris.max = 12; giris.value = 0;
+    giris.setAttribute("aria-label", (f < 1000 ? f + " Hz" : f / 1000 + " kHz") + " (dB)");
+    giris.addEventListener("input", () => { eqCiz(eqKart); eqYolla(false); });
+    giris.addEventListener("change", () => eqYolla(true));
+    giris.addEventListener("dblclick", () => { giris.value = 0; eqCiz(eqKart); eqYolla(true); });
+    ad.append(el("span", "hz", hz), deger);
+    kutu.append(giris, ad);
+    return { kutu, giris, deger };
+  }
+  function eqCiz({ bantlar, alan }) {
+    const nokta = bantlar.map(({ giris, deger }, i) => {
+      const x = +giris.value;
+      deger.textContent = isaretli(x);
+      giris.setAttribute("aria-valuetext", isaretli(x) + " dB");
+      return `${(i + .5) * 100 / bantlar.length},${(12 - x) / .24}`;
+    });
+    alan.querySelector("polyline").setAttribute("points", nokta.join(" "));
+    alan.querySelector("polygon").setAttribute("points", `${nokta.join(" ")} ${100 - 50 / bantlar.length},100 ${50 / bantlar.length},100`);
+  }
+  const eqSecili = () => {
+    const b = eqBant(), uyan = [...eqSon.hazir, ...eqSon.benim].filter(h => h.bant.every((x, i) => x === b[i]));
+    return uyan.find(h => h.ad === eqSecim) || uyan[0];
+  };
+  function eqIsaret() {
+    const { ayarlar, kaydet, sil } = eqKart, s = eqSecili();
+    for (const b of ayarlar.children) { b.classList.toggle("secili", b.title === s?.ad); b.setAttribute("aria-pressed", b.title === s?.ad); }
+    const silinir = !!eqSon.hedef && eqSon.benim.includes(s);
+    if (!silinir && document.activeElement === sil) kaydet.focus();      // etkin olmayan düğmede klavye odağı kaybolur
+    sil.disabled = !silinir;
+  }
+
+  // Windows'un ses motoruna eklenti kurulur: neyin değişeceği önce yazılır
+  const EQ_ONAY = `Ekolayzır için Windows'un ses motoruna küçük bir RGB Studio eklentisi kurulacak.
+
+•  Eklenti bağlı ses çıkışlarına takılır. Sürücünün kendi ses ayarları (Realtek ekolayzırı gibi) çalışmayı sürdürür.
+•  Windows'un imzasız ses eklentilerini engelleyen koruması kapanır. Bundan sonra başka imzasız ses eklentileri de yüklenebilir, telif korumalı bazı yayınlar ses vermeyebilir.
+•  Hile koruması olan oyunların buna ne diyeceği bilinmiyor.
+•  Bilgisayarı bir kez yeniden başlatman gerekir.
+
+"Eklentiyi kaldır" düğmesi hepsini eski hâline döndürür.`;
+  const EQ_YENIDEN = "Eklenti yeniden takılacak. Bu sırada bütün sesler birkaç saniye kesilir.";
+  async function eqKurSor(yeniden = eqSon.kurulu) {
+    if (await onayla(yeniden ? EQ_YENIDEN : EQ_ONAY, yeniden ? "Tak" : "Kur")) return eqMesgul("Eklenti takılıyor…", "eq_kur");
+    eqYaz(eqSon);                                         // vazgeçildi: kutu eski hâline döner
+  }
+  async function eqKaldir() {
+    if (!await onayla("Ekolayzır eklentisi kaldırılsın mı? Ses birkaç saniye kesilir. Bant ayarların saklanır.", "Kaldır", true)) return;
+    await eqMesgul("Eklenti kaldırılıyor…", "eq_kaldir");
+    if (!eqSon.kurulu) bilgi("Eklenti kaldırıldı. Windows'un ses koruması bilgisayarı yeniden başlatınca açılır.");
+  }
+  async function eqMesgul(yazi, ad) {                     // yönetici izni ve ses hizmeti beklenirken kart kilitlenir
+    eqBekle = yazi;
+    eqYaz(eqSon);
+    const v = eqIs(ad);
+    v.then(() => { eqBekle = ""; if (eqSon) eqYaz(eqSon); });
+    return v;
+  }
+
+  function eqKur(kok, v) {
+    const ac = onayKutusu("Açık", v.acik, a => a && !eqSon.takili ? eqKurSor() : eqIs("eq_ac", a)), durum = el("p"), ayarlar = el("div", "ses-eq-izgara"), alt = el("div", "ses-eq-izgara");
+    const bantlar = v.bantlar.map(eqBantKur), eksen = el("div", "ses-eq-eksen"), alan = el("div", "ses-eq-alan");
+    eksen.setAttribute("aria-hidden", "true");
+    eksen.append(...["+12", "0", "-12"].map(x => el("span", null, x)));
+    alan.innerHTML = EQ_CIZIM;                            // sabit çizim; kullanıcı verisi yok
+    alan.append(...bantlar.map(k => k.kutu));
+    const kaydet = dugme("Kaydet", "onay", async () => { const bant = eqBant(), ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; eqIs("eq_kaydet", ad, bant); } });      // bantlar sormadan önce: pencere açıkken çıkış değişebilir
+    const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
+    const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
+    const yukselt = onayKutusu("Sesi yükselt", v.yukselt, a => eqIs("eq_yukselt", a));
+    const tak = dugme("", "onay", () => eqKurSor(true)), kaldir = dugme("Eklentiyi kaldır", "tehlike", eqKaldir);
+    const sur = el("div", "ses-eq-bantlar");
+    ac.querySelector("input").setAttribute("aria-label", "Ekolayzır açık");
+    durum.setAttribute("role", "status");
+    alt.append(kaydet, sil, sifirla);
+    sur.append(eksen, alan);
+    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt);
+    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, tak, kaldir, yukselt: yukselt.querySelector("input") };
+  }
+
+  function eqYaz(v) {
+    const kok = document.getElementById("ses-eq");
+    if (!kok) return;                                     // sayfa değişmiş
+    if (eqKart?.kok !== kok) eqKur(kok, v);
+    const k = eqKart, yazi = eqBekle || (v.yazi && v.hedef ? `${v.hedef.ad}: ${v.yazi}` : v.yazi) || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı.");
+    k.ac.checked = v.acik;
+    k.yukselt.checked = v.yukselt;
+    k.durum.className = v.sorun && !eqBekle ? "kotu" : "aciklama";
+    k.tak.textContent = v.dugme;
+    if (k.tak.isConnected !== !!v.dugme) v.dugme ? k.sifirla.after(k.tak) : k.tak.remove();      // gizlenmez, çıkarılır: tek kalan düğme satırı doldursun
+    if (k.kaldir.isConnected !== v.kurulu) v.kurulu ? k.sifirla.parentElement.append(k.kaldir) : k.kaldir.remove();
+    if (k.durum.textContent !== yazi) k.durum.textContent = yazi;
+    const ayarlar = [...v.hazir, ...v.benim], ayarOzu = JSON.stringify(ayarlar);
+    if (k.ayarOzu !== ayarOzu) {
+      k.ayarOzu = ayarOzu;
+      k.ayarlar.replaceChildren(...ayarlar.map(h => Object.assign(dugme(h.ad, "", () => eqUygula(h.ad, h.bant)), { title: h.ad })));
+    }
+    if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
+    for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, k.yukselt, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
+    for (const b of [k.ac, k.tak, k.kaldir]) b.disabled = !!eqBekle;
+    k.sur.classList.toggle("kapali", !v.hedef);
+    eqIsaret();
+  }
+
   // ---- uygulama sesleri: 2 saniyede bir okunur; dokunulan satırın üstüne eski değer yazılmaz ----
   let satirlar = {}, zaman = null, okunuyor = false, giden = 0, sonIs = 0;
   async function ayarla(...a) {
@@ -37,14 +185,8 @@ sayfalar.ses = (() => {
   }
   function duzeySatiri(k) {
     const s = el("div", "satir ses-duzey"), ad = el("span", "ad");
-    let bekleyen = null, gidiyor = false, sessiz = false;
-    const yolla = async x => {                            // sürüklerken aynı anda tek istek; son değer kaçmaz
-      bekleyen = x;
-      if (gidiyor) return;
-      gidiyor = true;
-      while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await ayarla(k, d, false); }      // sessizdeki uygulama, sesi ayarlanınca açılır
-      gidiyor = false;
-    };
+    let sessiz = false;
+    const yolla = tekTek(d => ayarla(k, d, false));       // sessizdeki uygulama, sesi ayarlanınca açılır
     const kay = kaydirici("", 0, 100, 0, x => "%" + x, yolla), kis = dugme("Sessiz", "kucuk", async () => { await ayarla(k, null, !sessiz); duzeyOku(); });
     s.append(ad, kay, kis);
     s.yaz = v => {
@@ -74,7 +216,7 @@ sayfalar.ses = (() => {
     async ac() {
       satirlar = {};
       clearInterval(zaman);
-      zaman = setInterval(duzeyOku, 2000);
+      zaman = setInterval(() => { duzeyOku(); eqIs("eq"); }, 2000);      // ekolayzır kendisi kapanınca "ses" olayı gelmeyebilir
       duzeyOku();
       document.getElementById("ses-otomatik").addEventListener("change", async e => ciz(await py("ses_otomatik", e.target.checked)));
       document.getElementById("ses-tara").addEventListener("click", async e => {

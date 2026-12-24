@@ -55,6 +55,16 @@ def _ana(al):
     return al(cihaz, 3, _guid("{5CDF2C82-841E-4546-9722-0CF74078229A}"), ctypes.c_uint(23), ctypes.c_void_p())
 
 
+def caliyor():
+    """Varsayılan çıkıştan şu an ses çıkıyor mu (IAudioMeterInformation)."""
+    with _nesneler() as al:
+        try:
+            cihaz = al(al.kok, 4, ctypes.c_int(0), ctypes.c_int(0))
+        except OSError:
+            return False
+        return _oku(al(cihaz, 3, _guid("{C02216F6-8C67-4B5B-9D00-D008E73E0064}"), ctypes.c_uint(23), ctypes.c_void_p()), 3, ctypes.c_float) > .001
+
+
 def _oturumlar(al):
     """Bütün etkin çıkışlardaki ses oturumları: (exe adı, ses çalıyor mu, ISimpleAudioVolume)."""
     import psutil

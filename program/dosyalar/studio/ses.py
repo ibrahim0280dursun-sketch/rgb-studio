@@ -87,7 +87,7 @@ class SoundcardCapture:
         import soundcard as sc
         warnings.filterwarnings("ignore", category=getattr(sc, "SoundcardRuntimeWarning", RuntimeWarning))
         spk = sc.default_speaker()
-        mic = sc.get_microphone(id=str(spk.name), include_loopback=True)
+        mic = sc.get_microphone(id=spk.id, include_loopback=True)      # adla değil: aynı adlı iki çıkış olabilir
         self.rate = 48000
         self._ctx = mic.recorder(samplerate=self.rate, blocksize=BLOCK)
         self._rec = self._ctx.__enter__()
@@ -253,8 +253,8 @@ class AudioAnalyzer:
                 continue
             cap = None
             try:
+                self.rebind = False                     # ses_cikis.py: varsayılan cihaz değişti, yeniden aç; açmadan önce: açılırken gelen değişiklik kaybolmasın
                 cap = open_capture(self.bad)
-                self.rebind = False                     # ses_cikis.py: varsayılan cihaz değişti, yeniden aç
                 self.backend = cap.name
                 band_idx, masks, smask, tmask = analyser(cap.rate)
                 self.error = None
