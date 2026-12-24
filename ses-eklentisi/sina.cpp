@@ -100,7 +100,7 @@ template <class T> static T* esle(const wchar_t* yol) {
     CloseHandle(d);
     return static_cast<T*>(MapViewOfFile(e, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, sizeof(T)));
 }
-static void ayar_yaz(const float* bant, bool yukselt, bool acik = true) {
+static void ayar_yaz(const float* bant, bool yukselt, bool acik = true, const float* ara = nullptr) {
     InterlockedIncrement(&g_a->sira);
     g_a->imza = AYAR_IMZA; g_a->adet = 2;
     g_a->cikislar[0] = {};                  // aranan ikinci sırada
@@ -108,6 +108,8 @@ static void ayar_yaz(const float* bant, bool yukselt, bool acik = true) {
     g_a->cikislar[1].cikis = CIKIS;
     memcpy(g_a->cikislar[1].bant, bant, sizeof g_a->cikislar[1].bant);
     g_a->cikislar[1].yukselt = yukselt; g_a->cikislar[1].acik = acik;
+    g_a->ara = ara != nullptr;
+    for (int i = 0; i < 9; i++) { g_a->araBant[0][i] = 7; g_a->araBant[1][i] = ara ? ara[i] : 9; }      // ara 0 ise okunmamalı
     InterlockedIncrement(&g_a->sira);
 }
 static std::vector<float> ton(double hz, double genlik, int kare, DWORD kanal = 2, double hiz = 48000) {
@@ -126,7 +128,7 @@ static void ses_sina(IClassFactory* fab) {
     // Eğri: çok küçük bir darbenin yanıtı, Python'daki değerlerle
     double fark = 0;
     for (const Ornek& o : ORNEK) for (int yuk = 0; yuk < 2; yuk++) {
-        ayar_yaz(o.bant, yuk);
+        ayar_yaz(o.bant, yuk, true, o.ara[0] || o.ara[1] ? o.ara : nullptr);
         Akis a(fab);
         std::vector<float> x(32768 * 2);
         x[0] = x[1] = .01f;
@@ -206,6 +208,10 @@ static void ses_sina(IClassFactory* fab) {
     const auto x = ton(440, .9, 48000);
     ayar_yaz(sifir, false);
     { Akis a(fab); BAK(a.isle(x) == x); }
+    ayar_yaz(sifir, true, true, full);
+    { Akis a(fab); BAK(a.isle(x) != x); }
+    ayar_yaz(full, true, false, full);
+    { Akis a(fab); BAK(a.isle(x) == x); }
     ayar_yaz(full, true, false);
     { Akis a(fab); BAK(a.isle(x) == x); }
     ayar_yaz(full, true);
@@ -237,7 +243,7 @@ static void ses_sina(IClassFactory* fab) {
         a.isle(ton(100, .05, 48000));
         std::vector<float> y;
         auto cal = [&](int kac) { while (kac--) { const auto p = a.isle(t); y.insert(y.end(), p.begin(), p.end()); } };
-        cal(1); ayar_yaz(full, true); cal(5);
+        cal(1); ayar_yaz(full, true, true, bas); cal(5);
         InterlockedIncrement(&g_a->sira);       // yarıda kalmış yazma: eski ayar sürer
         g_a->cikislar[1].acik = 0;
         cal(1);
@@ -252,7 +258,7 @@ static void ses_sina(IClassFactory* fab) {
     }
     // Hız: 8 kanalda bile gerçek zamanın küçük bir parçası
     {
-        ayar_yaz(full, true);
+        ayar_yaz(full, true, true, full);
         Akis a(fab, 8);
         const auto b = ton(1000, .5, 48000 * 5, 8);
         LARGE_INTEGER f, t0, t1;

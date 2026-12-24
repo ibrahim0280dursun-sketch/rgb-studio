@@ -30,11 +30,13 @@ struct Durum {
 constexpr LONG AYAR_IMZA = 0x31455352;      // "RSE1"
 struct AyarCikis {
     GUID cikis;         // çıkışın kimliğindeki ikinci {…}
-    float bant[10];     // dB, -12..12
+    float bant[10];     // ana bantlar, dB, -12..12
     LONG yukselt, acik;
 };
 struct Ayar {
-    LONG imza, sira, adet, bos;
+    LONG imza, sira, adet;
+    LONG ara;           // 1: araBant dolu (14.29 ve öncesi RGB Studio 0 yazar)
     AyarCikis cikislar[16];
+    float araBant[16][9];       // aynı sıradaki çıkışın ara bantları; 14.29'un eklentisi yalnızca buraya kadarını okur
 };
-static_assert(sizeof(AyarCikis) == 64 && sizeof(Ayar) == 1040);
+static_assert(sizeof(AyarCikis) == 64 && sizeof(Ayar) == 1040 + 576);
