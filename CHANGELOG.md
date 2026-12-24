@@ -1,8 +1,11 @@
 # Sürüm geçmişi
 
-## 14.35
+## 14.36
 - Fare tıklamasına iki yeni ışık: Tuş ışığı (altıgen) tıkladığın düğmenin ışığını yakınındakilerle birlikte yakar, Tuş ışığı (dikey satır) ışığı o düğmenin sütununda öne ve arkaya yayar. Işıklar > Tepkiler'den seçilir.
 - Klavyedeki "yatay dalga"nın adı "yatay satır" oldu: "dalga" bütün cihazlara yayılır, bu yalnızca basılan tuşun satırında kalır. Seçimin korunur.
+
+## 14.35
+- Düzeltme: Ses > Ekolayzır'da bütün bantları +12'ye çekince arkadaki çizgi aşağıda ve dalgalı duruyordu, ayar olmamış gibi görünüyordu. Çizgi artık kaydırıcıların sınırında kalıyor: hepsi +12 ise o da +12'de düz. Ses değişmedi.
 
 ## 14.34
 - Düzeltme: kilit tuşuna (Caps / Num / Scroll) art arda basınca ışık her basışta sıfırdan başlayıp titriyordu. Artık o anki parlaklığından devam eder.
