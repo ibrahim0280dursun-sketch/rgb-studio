@@ -236,7 +236,9 @@ def kazanc_oku(db, donanim=0):
     with mock.patch.object(sd, "_nesneler", lambda: contextlib.nullcontext(mock.Mock())), mock.patch.object(sd, "_duzey_nesnesi", lambda *a: None), \
             mock.patch.object(sd, "_oku", lambda v, sira, tur: {8: db, 19: donanim}[sira]):
         return sd.cihaz_kazanci("bos")
-assert kazanc_oku(0.0) == 1 and abs(kazanc_oku(-20.0) - 10) < 1e-9 and kazanc_oku(3.0) == 1 and kazanc_oku(-20.0, 2) == 1 and abs(kazanc_oku(-20.0, 5) - 10) < 1e-9
+assert kazanc_oku(0.0) == 1 and abs(kazanc_oku(-20.0) - 10) < 1e-9 and kazanc_oku(3.0) == 1
+for bit in (0, 2, 4): assert abs(kazanc_oku(-20.0, bit) - 10) < 1e-9, bit      # yalnız sessiz / ölçer donanımda: düzey yazılımda
+for bit in (1, 3): assert kazanc_oku(-20.0, bit) == 1, bit
 
 def dinlet(*parcalar):
     """_dinle'yi iş parçacığı açmadan, verilen (kazanç, blok) parçalarıyla koşturur."""
