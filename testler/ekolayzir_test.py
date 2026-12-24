@@ -318,7 +318,10 @@ an = {}
 class AnAkis:
     kazanc = property(lambda s: 10.0, lambda s, g: an.update(kazanc=time.perf_counter()))
 e._duzey_esitle("bos", "kulak", ((.1, False), (.1, False)), {"bos": (.5, False), "kulak": (.1, False)}.get, lambda d, *v: an.update(yaz=time.perf_counter()), AnAkis(), lambda d: 2.0)
-assert an["yaz"] - an["kazanc"] >= .079, an
+assert an["yaz"] - an["kazanc"] >= .149, an
+t0 = time.perf_counter(); an.clear()                    # kazanç aynı (yalnız sessiz değişti): beklemeden yazılır
+e._duzey_esitle("bos", "kulak", ((.5, False), (.5, False)), {"bos": (.5, True), "kulak": (.5, False)}.get, lambda d, *v: an.update(yaz=time.perf_counter()), AnAkis(), lambda d: 10.0)
+assert an["yaz"] - t0 < .05, an
 
 # kapanışta akışın bitmesi beklenmez: _son_care / ana süreç süreci bitirmeden boş çıkışın düzeyi yazılır
 class Takilan(IzAkis):

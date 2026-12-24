@@ -289,8 +289,10 @@ def _duzey_esitle(bos, hedef, eski, oku, yaz, akis, kazanc):
         if g <= akis.kazanc:                    # boş çıkış yükseldi: önce kazanç düşer
             # shortcut: yoklama görene kadar (en çok 0.1 sn) eski kazanç yeni sese uygulanır, kırpılabilir (hedefin eski düzeyiyle sınırlı);
             # duyulursa IAudioEndpointVolumeCallback
+            dustu = g < akis.kazanc             # eşitse (yalnız sessiz değişti) beklenecek yükseltilmiş ses yok
             akis.kazanc = g
-            time.sleep(.08)                     # kuyruktaki yükseltilmiş ses çalınsın: tampon + çalıcı tamponu + geçiş bloğu ~50 ms
+            if dustu:
+                time.sleep(.15)                 # kuyruktaki yükseltilmiş ses çalınsın: ölçülen yol ~80 ms + kablosuz kulaklığın kendi gecikmesi
             yaz(hedef, *b)
         else:
             yaz(hedef, *b)
