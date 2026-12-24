@@ -378,6 +378,17 @@ function sesCiz(d) {
     b.setAttribute("aria-pressed", c.secili);
     return b;
   })));
+  $("tel-eq").hidden = !d.eq;
+  if (d.eq) degistiyse("eq", d.eq, () => {
+    const { acik, secili, ayarlar, yazi } = d.eq;
+    $("eq-adi").textContent = acik ? secili || "Kendi ayarın" : "Kapalı";
+    $("eqler").replaceChildren(...[null, ...ayarlar].map((ad) => {
+      const b = tus(ad ?? "Kapalı", ad === secili, async () => sesCiz(await eylem("tel_eq", ad)));
+      b.setAttribute("aria-pressed", ad === secili);
+      return b;
+    }));
+    $("eq-yazi").textContent = yazi; $("eq-yazi").hidden = !yazi;
+  });
   const liste = [...(d.ana ? [{ k: "ana", ad: "Ana ses", ...d.ana }] : []), ...d.uygulamalar];
   for (const v of liste) {
     if (!sesSatirlari.has(v.k)) sesSatirlari.set(v.k, sesSatiri(v.k));
@@ -611,7 +622,7 @@ $("kip-liste").hidden = UZAK;
 function kipYaz(d) {
   if (!d) return;
   kipler = d; gucAcik = d.guc;
-  degistiyse("kipler", [d.liste, d.acik, d.ekranlar, d.oto], kipCiz);
+  degistiyse("kipler", [d.liste, d.acik, d.ekranlar, d.oto, d.eqler], kipCiz);
 }
 // Modlar bilgisayarda kapatıldıysa (Sistem > Özellikler) alt menüden de kalkar
 function kipGoster(var_) {
@@ -660,6 +671,9 @@ function kipFormu(eski) {
     return [el("b", { textContent: e }), d];
   }));
 
+  const eqler = [...new Set([...kipler.eqler, ...(k.eq ? [k.eq] : [])])];
+  const eq = el("div", { className: "kip-bolum" }), eqCiz = () => eq.replaceChildren(sira([["", "Olduğu gibi"], ...eqler.map((a) => [a, a])], k.eq || "", (a) => { k.eq = a; eqCiz(); }));
+
   const acilacak = el("div", { className: "kip-bolum" }), acCiz = () => acilacak.replaceChildren(...k.ac.flatMap((x, i) => [el("b", { textContent: x.ad }),
     sira([...ekranlar.map((e, j) => [j, e]), ["cikar", "Çıkar"]], x.ekran, (e) => { if (e === "cikar") k.ac.splice(i, 1); else x.ekran = e; acCiz(); adayYaz(); })]));
   const ara = el("input", { type: "text", placeholder: "Uygulama adı ya da site (netflix.com)", ariaLabel: "Uygulama adı ya da site adresi", autocomplete: "off", autocapitalize: "off", spellcheck: false });
@@ -674,7 +688,7 @@ function kipFormu(eski) {
   ara.oninput = adayYaz;
   if (fareAcik) eylem("uygulamalar").then((l) => { liste = l || []; adayYaz(); });
 
-  isikCiz(); duvarCiz(); acCiz();
+  isikCiz(); duvarCiz(); eqCiz(); acCiz();
   const kaydet = tus("Kaydet", true, async () => {
     k.ad = ad.value.trim();
     if (!k.ad) { scrollTo(0, 0); return ad.focus(); }
@@ -686,7 +700,7 @@ function kipFormu(eski) {
     const d = await eylem("kip_sil", eski.id);
     if (d) { kipYaz(d); kapat(); }
   });
-  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar),
+  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
     kart("Açılacaklar", ...(fareAcik ? [el("p", { className: "ipucu", textContent: "Sırayla açılır, sonuncusu önde kalır." }), acilacak, ara, adaylar, ipucu]
       : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Sistem > Telefondan kontrol." }), acilacak])),
     el("div", { className: "satir" }, tus("Vazgeç", false, kapat), kaydet, ...(eski ? [sil] : [])));

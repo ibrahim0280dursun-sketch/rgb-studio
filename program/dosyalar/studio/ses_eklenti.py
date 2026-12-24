@@ -109,18 +109,19 @@ def yaz(s, once=None):
     """Bütün çıkışların ekolayzır ayarını (s["eq"]) eklentinin okuduğu dosyaya yazar (kurallar: ses-eklentisi/eklenti.h). once: sığmazsa kalması
     gereken çıkış. Dönüş: hata metni ya da ""; eklenti kurulu değilse bir şey yapmaz."""
     with _yazma:                # hazırlık da içeride: çakışan iki yazımdan eski olan sona kalmasın
-        eq, kayit = s["eq"], []
+        eq, kayit, ara = s["eq"], [], []
         cihaz, acik = eq["cihaz"], eq["acik"] and ozellikler.acik(s, "ses")
         for dev in sorted(cihaz, key=lambda d: d != once):
             try:
-                kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *cihaz[dev], eq["yukselt"], acik))
+                kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *cihaz[dev][::2], eq["yukselt"], acik))
             except ValueError:                      # ses çıkışı kimliği değil
                 continue
-        kayit = kayit[:EN_COK]
+            ara.append(struct.pack("<9f", *cihaz[dev][1::2]))
+        kayit, ara = kayit[:EN_COK], ara[:EN_COK]
         try:
             with open(os.path.join(VERI, "ayar.bin"), "r+b", buffering=0) as f:
                 sira = (struct.unpack("<4xI", f.read(8))[0] | 1) & 0xFFFFFFFF       # tek: yazılıyor
-                for yer, veri in ((4, struct.pack("<I", sira)), (0, struct.pack("<I", IMZA)), (8, struct.pack("<2i", len(kayit), 0) + b"".join(kayit)),
+                for yer, veri in ((4, struct.pack("<I", sira)), (0, struct.pack("<I", IMZA)), (8, struct.pack("<2i", len(kayit), 1) + b"".join(kayit).ljust(EN_COK * 64, b"\0") + b"".join(ara)),
                                   (4, struct.pack("<I", (sira + 1) & 0xFFFFFFFF))):
                     f.seek(yer)
                     f.write(veri)

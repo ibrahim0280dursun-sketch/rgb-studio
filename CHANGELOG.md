@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.30
+- Ekolayzıra 9 ara bant geldi (44 Hz - 11 kHz, küçük kaydırıcılar): iki ana bandın arasını da ayarlarsın. Kayıtlı ayarların sesi değişmez. Çizgi artık bantların birlikte verdiği eğrinin biçimini gösteriyor.
+- Yeni hazır ayar: Dolgun bas. SteelSeries Sonar'da bütün bantlar açıkkenki sese yakındır; ses de yükselsin istersen "Sesi yükselt"i aç.
+- Ara bantlar için Ses > Ekolayzır'da "Yenile"ye bir kez bas (yönetici izni ister, sesler birkaç saniye kesilir). Basana kadar ana bantlar eskisi gibi çalışır.
+- Modlara ekolayzır eklendi: Modlar > Düzenle'de bir ayar seç. Mod açılınca (oyunla kendiliğinden de) o an kullanılan ses çıkışına uygulanır, kapanınca önceki ayarın döner. Mod açıkken bantları elle değiştirirsen senin ayarın kalır.
+- Telefonda PC > Ses > Ekolayzır: hazır ve kendi ayarlarını seç ya da ekolayzırı kapat (evdeki ağda).
+
 ## 14.29
 - Yeni: Ses > Ekolayzır. Bilgisayarın bütün sesini 10 bantta (31 Hz - 16 kHz, ±12 dB) ayarlarsın. Gecikme eklemez, ses sürücünün kendi ekolayzırıyla birlikte çalışır. Kapalı gelir.
 - Hazır ayarlar: Düz, Bas, Film, Gece, Oyun, Vokal. Kendi ayarını adıyla kaydedebilirsin; her ses çıkışı kendi ayarını hatırlar.

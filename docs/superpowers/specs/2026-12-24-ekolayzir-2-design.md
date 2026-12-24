@@ -19,7 +19,7 @@ Tarih: 2026-12-24 · Durum: İbrahim onayladı ("hepsini ekleyelim", dinleme den
 - Ayarda bant listesi 19 sayı (frekans sırasıyla); eski 10'lu liste okunurken aralarına 0 konur.
 - `ayar.bin`: ilk 1040 bayt aynen, `bos` alanı `ara` oldu (1: arkasından 16 × 9 ara bant geliyor). Yenilenmemiş eklenti ana bantları işlemeyi
   sürdürür, kart "Yenile" der.
-- Kart: 19 dikey kaydırıcı; ara bantların tutamağı küçük ve soluk. Çizgi artık tutamakları değil, bantların birlikte verdiği gerçek eğriyi gösterir (±12'de kesilir).
+- Kart: 19 dikey kaydırıcı; ara bantların tutamağı küçük ve soluk. Çizgi artık tutamakları değil, bantların birlikte verdiği eğrinin biçimini gösterir (+12'yi aşarsa sığacak kadar iner).
 - Yeni hazır ayar "Dolgun bas": Sonar'ın bütün bantları +12'deki eğrisi (35, 120, 1000, 6000, 18000 Hz, Q 0,707). Ses de yükselsin diye "Sesi yükselt" açık olmalı.
 
 ## Modlar
