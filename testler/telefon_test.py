@@ -1,5 +1,5 @@
 """Telefon kumandası sunucusu: ağ süzgeci, anahtar, beyaz liste, yol güvenliği, eşleşme kodu."""
-import hashlib, json, os as _os, sys, urllib.error, urllib.request
+import hashlib, json, os as _os, socket, sys, urllib.error, urllib.request
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
@@ -38,6 +38,18 @@ s, olaylar = {}, {"kaydet": 0, "degisti": 0}
 def kaydet(): olaylar["kaydet"] += 1
 def degisti(): olaylar["degisti"] += 1
 
+# port 0: sistemin verdiği ilk iki TCP numarası UDP'de doluysa üçüncüsüyle açılır (CI'da rastgele kalıyordu)
+from studio import telefon as _tm
+_bag, _dolu = _tm._Sunucu.server_bind, []
+def _udp_dolu(self):
+    _bag(self)
+    if len(_dolu) < 2:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.bind(self.server_address); _dolu.append(u)
+_tm._Sunucu.server_bind = _udp_dolu
+_t0 = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
+assert _t0.baslat() is None and _t0.acik and len(_dolu) == 2
+_t0.durdur(); _tm._Sunucu.server_bind = _bag
+for u in _dolu: u.close()
 t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
 assert t.baslat() is None and t.port > 0
 URL = f"http://127.0.0.1:{t.port}"

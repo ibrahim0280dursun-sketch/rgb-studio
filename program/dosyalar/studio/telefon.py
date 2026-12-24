@@ -362,8 +362,8 @@ class Telefon:
         self._udp = None
         self._uzak = self.tunel = None
 
-    def baslat(self):
-        """Sunucuyu açar; hata metni ya da None döner."""
+    def baslat(self, deneme=10):
+        """Sunucuyu açar; hata metni ya da None döner. Port 0: sistem boş numara seçer (testler)."""
         istenen = self.port
         try:
             self._sunucu = _Sunucu((self.host, self.port), _Istek)
@@ -374,6 +374,9 @@ class Telefon:
             sunucu, self._sunucu = self._sunucu, None
             if sunucu:
                 sunucu.server_close()
+            self.port = istenen
+            if istenen == 0 and deneme > 1:      # sistemin verdiği TCP numarası UDP'de dolu olabilir: başka numara
+                return self.baslat(deneme - 1)
             write_log(f"Telefon sunucusu açılamadı: {e!r}")
             return f"{istenen} numaralı port kullanımda"
         self._sunucu.telefon = self
