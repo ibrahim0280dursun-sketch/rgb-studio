@@ -105,6 +105,7 @@ DEFAULTS = {
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
+    "eq": {},                  # ekolayzır (ekolayzir.eq_temizle)
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36
