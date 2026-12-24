@@ -1,6 +1,6 @@
 # Ses motoru eklentisi (APO): tasarım ve aşamalar
 
-Tarih: 2026-12-24 · Durum: İbrahim yolu seçti ("bunu uygulayacağız"), bu belge onay bekliyor.
+Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1. aşama başarılı, sırada 2.
 Yerine geçeceği yol: `2026-12-24-ekolayzir-design.md` (boş çıkış).
 
 ## Amaç
@@ -21,6 +21,13 @@ Ek program yok: eklentiyi biz yazarız, RGB Studio kurar ve kaldırır.
   AuraDSP 24H2'de yüklenmediğini bildirmiş, sonra asıl nedenin kendi kodundaki hatalar olduğunu bulup çalıştırmış.
 - Bu bilgisayar 26300. Cevabı ancak burada denemek verir: **1. aşama yalnızca bunu dener, öteki aşamalar ona bağlıdır.**
 
+### 1. aşamanın sonucu (2026-12-24, 26300, LC27G5xT)
+İmzasız eklenti `DisableProtectedAudioDG = 1` ve yeniden başlatmadan sonra **yüklendi**, deneme sesinin bütün blokları içinden geçti, audiodg çökmedi.
+- `efx` (7. yuva): çalıştı, sürücünün 5 ve 6. yuvasına dokunmaz. Eski yuvalı çıkışlarda (Arctis, monitörler) bu kullanılacak.
+- `mfx` (6. yuva): çalıştı ama sürücününkinin yerine geçer.
+- `birlesik` (eski yuvalı çıkışa 13 / 14 eklemek): **yüklenmedi**. Realtek'te birleşik yuvalar zaten var; orada listeye eklemek henüz denenmedi (5. aşama).
+- Geri alma: LC27'nin yuvaları birebir eski hâline döndü, kurulan kayıt ve klasörler silindi.
+
 ## Bu bilgisayarda görülenler (2026-12-24, yalnızca okundu)
 - `DisableProtectedAudioDG` yok (koruma açık). Bellek bütünlüğü ve Akıllı Uygulama Denetimi kapalı.
 - Çıkışların `FxProperties` anahtarına yöneticiler yazabiliyor: sahiplik almak gerekmiyor.
@@ -36,7 +43,7 @@ Ek program yok: eklentiyi biz yazarız, RGB Studio kurar ve kaldırır.
 2. **`studio/ses_eklenti.py`**: kur, kaldır, çıkışa tak / çıkar, ayar yaz, durum oku.
    - DLL `C:\Program Files\RGB Studio Ses\` içinde durur: sistem hizmeti yüklediği için yalnızca yöneticinin yazabildiği yerde olmalı.
    - Ayar dosyası `C:\ProgramData\RGB Studio\`: yalnızca sayılar taşır, eklenti hepsini sınırlar.
-   - Çıkışın yuvasındaki eklentiler (Realtek, Windows) **silinmez**. Birleşik yuvada listeye eklenir, eski yuvada birleşik yuvaya taşınarak birlikte çalışır.
+   - Çıkışın yuvasındaki eklentiler (Realtek, Windows) **silinmez**. Birleşik yuvada listeye eklenir, eski yuvada boş olan 7. yuvaya (`efx`) takılır.
 3. **Ses kartı**: "Açık", çıkışın adı, bantlar, "Sesi yükselt", hazır ayarlar. "Boş çıkış" satırı yok.
    İlk açışta bir pencere ne değişeceğini söyler ve onay ister.
 
