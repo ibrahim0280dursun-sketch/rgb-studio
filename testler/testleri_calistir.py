@@ -40,7 +40,7 @@ TESTS = [  # (dosya, ne test ediyor)
 ]
 
 
-TEK = ("motor_test", "atolye_test", "beat_test", "fan_test2", "fps_test")      # süre / hız ölçer: yanında başka test çalışmaz
+TEK = ("motor_test", "atolye_test", "beat_test", "fan_test2", "fps_test", "gercek_pencere")      # süre / hız ölçer ya da yükte takılır (pencere): yanında başka test çalışmaz
 AYNI_PORT = ("sys_test", "stuck_test", "instance_old_test")                    # 46770 portunu paylaşır: kendi aralarında sırayla
 
 
@@ -64,7 +64,7 @@ def main():
     secilen = [t for t in TESTS if not only or t[0] in only]
     t0 = time.time()
     gruplar = [[t for t in secilen if t[0] in AYNI_PORT]] + [[t] for t in reversed(secilen) if t[0] not in TEK + AYNI_PORT]
-    with ThreadPoolExecutor(4) as havuz:      # uzun sürenler (port grubu, gercek_pencere) önce başlar
+    with ThreadPoolExecutor(4) as havuz:      # uzun sürenler (port grubu, ses_eklenti_test) önce başlar
         sonuc = [g for grup in havuz.map(lambda grup: [calistir(*t) for t in grup], gruplar) for g in grup]
     sonuc += [calistir(*t) for t in secilen if t[0] in TEK]
     print(f"\n{sum(sonuc)} geçti, {len(sonuc) - sum(sonuc)} kaldı ({time.time() - t0:.0f} sn)")
