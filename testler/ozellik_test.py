@@ -51,7 +51,7 @@ o.ayarla(app.s, "fan", False); assert "fan" not in dict(app.sayfalar()) and "sis
 o.ayarla(app.s, "fan", True)
 
 # --- köprü: aç / kapat. Gerçek görev çubuğu, güvenlik duvarı ve masaüstü kullanılmaz
-import studio.kopru as km
+import studio.kopru as km, studio.kopru_ses as ks
 cagri = []
 km.gorev_cubugu.baslat = lambda: cagri.append("ttb+")
 km.gorev_cubugu.kapat = lambda: cagri.append("ttb-")
@@ -110,8 +110,8 @@ class SahteDuzey:
     durum = staticmethod(lambda: {"ana": {"duzey": 40, "sessiz": False}, "uygulamalar": []})
     ayarla = staticmethod(lambda *a: SahteDuzey.yazilan.append(a) or True)
 secili = ["hop"]
-km.ses_duzey, km.list_speakers = SahteDuzey, lambda: {"hop": "Hoparlör", "kulak": "Kulaklık", "mon": "Monitör"}
-km.default_speaker_id, km.set_default_speaker = lambda: secili[0], lambda i: secili.__setitem__(0, i)
+ks.ses_duzey, ks.list_speakers = SahteDuzey, lambda: {"hop": "Hoparlör", "kulak": "Kulaklık", "mon": "Monitör"}
+ks.default_speaker_id, ks.set_default_speaker = lambda: secili[0], lambda i: secili.__setitem__(0, i)
 app.s["audio_hidden"] = ["mon"]
 ids = lambda d: [(c["id"], c["secili"]) for c in d["cihazlar"]]
 assert k.durum(True)["ses"] and "ses" not in k.durum() and ids(k.ses_durum()) == [("hop", True), ("kulak", False)] and k.ses_durum()["ana"]["duzey"] == 40

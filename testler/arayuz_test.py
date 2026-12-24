@@ -202,9 +202,10 @@ assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telef
 k._telefon.degisti()
 assert ("telefon", True) in list(app.uiq.queue)
 # bilgisayarı kapatma (13.21): izin yoksa komut çalışmaz; zorla (/f) hiç yok
-from studio import kopru as _kp
-_km, _r = [], _kp.subprocess.run
-_kp.subprocess.run = lambda c, **a: _km.append(c) or _kp.subprocess.CompletedProcess(c, 0)
+from studio import kopru_ses as _kp
+import subprocess as _sp
+_km, _r = [], _sp.run
+_sp.run = lambda c, **a: _km.append(c) or _sp.CompletedProcess(c, 0)
 try: k.bilgisayar("kapat"); assert False
 except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
 k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
@@ -224,7 +225,7 @@ try: k.zamanla("uyut", 15); assert False
 except PermissionError: pass
 _mt, _sk = [], _kp.send_key; _kp.send_key = lambda *a: _mt.append(a)
 assert k.medya("oynat") and k.medya("sonraki") and k.medya("ses_kis") and _mt == [("vk:B3", True), ("vk:B0", True), ("vk:AE", True)]; _kp.send_key = _sk
-_kp.subprocess.run = _r
+_sp.run = _r
 # telefondan fare ve klavye (14.2): izin yoksa hiçbir şey gitmez; basılı düğme telefon susunca bırakılır
 from studio import fare as _fr
 _gy, _es = [], (_fr.send_key, _fr.fare_yolla, _fr.yazi_yolla, _fr.imlec_goturu, _fr.BIRAK_SN)

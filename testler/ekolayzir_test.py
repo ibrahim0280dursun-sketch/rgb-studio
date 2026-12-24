@@ -24,7 +24,7 @@ from unittest import mock
 sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from sahte import kur
 r, app, srv = kur("ekolayzir")
-import studio.kopru as km
+import studio.kopru as kopru, studio.kopru_ses as km, studio.kopru_telefon as kt
 from studio import telefon
 hal, isler, yazilan = {"kulak": "yok", "hop": "yok"}, [], []
 def calistir(adim, cikislar=()):
@@ -32,7 +32,7 @@ def calistir(adim, cikislar=()):
     if not hal["hata"]: hal.update({"kulak": "bekliyor" if adim == "kur" else "yok", "hop": "takisiz" if adim == "kur" else "yok"})
     return hal["hata"]
 hal.update(hata="", engel="", isliyor=True, yaz="")
-km.ses_eklenti = types.SimpleNamespace(durum=lambda d: hal[d or "kulak"], kurulu=lambda: hal["kulak"] != "yok", calistir=calistir, engel=lambda: hal["engel"],
+kopru.ses_eklenti = kt.ses_eklenti = km.ses_eklenti = types.SimpleNamespace(durum=lambda d: hal[d or "kulak"], kurulu=lambda: hal["kulak"] != "yok", calistir=calistir, engel=lambda: hal["engel"],
                                        isliyor=lambda: hal["isliyor"], yaz=lambda s, once=None: yazilan.append((json.loads(json.dumps(s["eq"])), once)) or hal["yaz"])
 km.ses_duzey = types.SimpleNamespace(caliyor=lambda: True)
 k = r.Kopru(app); ayar = lambda: app.s["eq"]
