@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.27
+- Efekt Atölyesi için hazırlık: ışık motoru artık üst üste konan katmanlardan oluşan efektleri de çalıştırabiliyor. Oluşturma ekranı sonraki sürümlerde gelecek; bugünkü modlar aynı kalıyor.
+
 ## 14.26
 - Telefon kumandası çok daha az veri kullanıyor: yalnızca değişen bilgi gidiyor, sayfa dosyaları sıkıştırılıyor ve telefonda saklanıyor. En çok ev dışında, mobil internette fark eder.
 - Telefonda PC sayfasında medya düğmeleri: önceki, oynat / duraklat, sonraki (evdeki ağda).

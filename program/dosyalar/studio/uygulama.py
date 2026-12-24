@@ -103,6 +103,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._sync_zone_ov()
         au = self._mode_audio(self.mode_key)
         self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
+        self.params.tarif = self._mode_tarif(self.mode_key)
         self.intensity = max(1, min(100, int(self.s.get("intensity", 100)))) / 100
         self.fps = self.s.get("fps") if self.s.get("fps") in FPS_CHOICES else FPS
         self.react_colors = [tuple(c) for c in (self.s.get("react_colors") or [])] or [(255, 0, 0), (0, 200, 255)]

@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
-Bağlı olduğu modüller: ayarlar, baglanti, efektler, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -12,6 +12,7 @@ import sys
 import time
 
 from . import ozellikler
+from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
@@ -124,74 +125,87 @@ class Motor:
                         "label": "Önizleme (OpenRGB bağlı değil)", "pos": led_positions(PREVIEW_LEDS, None, box),
                         "seq": None, "radial": None, "circles": [], "fan_on": False, "box4": box4(box),
                         "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False}]
+
+        def tek_serit(tgs, yon, merkez):
+            """Verilen hedefler tek şerit gibi akar (Birleşik akış ya da grup)."""
+            pts = [pt for tg in tgs for pt in tg["pos"]]
+
+            def akis(tg, d):
+                u = projector(pts, d, center=merkez)
+                return [u(px, py) for px, py in tg["pos"]]
+
+            for tg in tgs:
+                tg["m"], tg["yon"], tg["cevre"] = VIRTUAL, yon, cevre(pts)
+                tg["akis"] = lambda d, tg=tg: akis(tg, d)
+                tg["uidx"] = [int(round(x * (VIRTUAL - 1))) for x in akis(tg, yon)]
+
         if flow == "Birleşik":
             # bütün cihazlar tek şerit: merkez, yerleşim alanının (ızgaradaki) merkez noktası
-            u = projector([pt for tg in targets for pt in tg["pos"]], direction, center=tuple(self.layout_center))
-            for tg in targets:
-                tg["m"] = VIRTUAL
-                tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
+            tek_serit(targets, direction, tuple(self.layout_center))
             return targets
         # gruplar: gruptaki cihazlar tek şerit gibi, grubun yönüyle ve grubun ortasına göre akar
         for gid in {tg["gid"] for tg in targets if tg.get("gid")}:
             members = [tg for tg in targets if tg.get("gid") == gid]
-            pts = [pt for tg in members for pt in tg["pos"]]
-            gdir = members[0]["dir"]
-            xs, ys = [p_[0] for p_ in pts], [p_[1] for p_ in pts]
-            u = projector(pts, gdir, center=((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2))
-            for tg in members:
-                tg["m"] = VIRTUAL
-                tg["uidx"] = [int(round(u(px, py) * (VIRTUAL - 1))) for px, py in tg["pos"]]
+            x0, y0, x1, y1 = cevre([pt for tg in members for pt in tg["pos"]])
+            tek_serit(members, members[0]["dir"], ((x0 + x1) / 2, (y0 + y1) / 2))
         for tg in targets:
             if tg.get("gid"):
                 continue
-            n = tg["n"]
-            direction = tg["dir"]
-            center = direction in CENTER_DIRS
-            if n == 1:
-                tg["m"], tg["uidx"] = 12, [0]
-                continue
-            if tg.get("custom"):                    # elle yerleştirilen LED'ler: gerçek konuma göre
-                # merkez = cihaz kutusunun ortası (LED'lerin dağılımına göre değil); sıra her LED'e ayrı
-                bx, by, bw, bh = tg["box4"]
-                u = projector(tg["pos"], direction, center=(bx + bw / 2, by + bh / 2))
-                us = [u(px, py) for px, py in tg["pos"]]
-                m = max(2, n)
-            elif tg["mat"]:
-                W, H = tg["mat"][0], tg["mat"][1]
-                m = W if direction in ("Soldan sağa", "Sağdan sola") else \
-                    H if direction in ("Yukarıdan aşağı", "Aşağıdan yukarı") else math.ceil(max(W, H) / 2) + 1
-                u = projector(tg["pos"], direction)
-                us = [u(px, py) for px, py in tg["pos"]]
-            elif tg["fan_on"]:
-                radial = tg["radial"]
-                if center and 0.0 in radial and 1.0 in radial:          # iç + dış çerçeve: içten dışa
-                    us = [r if direction == "Merkezden dışa" else 1 - r for r in radial]
-                    m = 6
-                else:
-                    # başlangıç ve yön, fanları saran karenin ortasına göre hesaplanır
-                    bx, by, bw, bh = tg["box4"]
-                    mid = (bx + bw / 2, by + bh / 2)
-                    ds = [math.hypot(px - mid[0], py - mid[1]) for px, py in tg["pos"]]
-                    if center and max(ds) - min(ds) < 1e-3 * max(1.0, max(ds)):
-                        # tek fan, tek halka: bütün LED'ler ortaya eşit uzaklıkta -> halkanın sırasına göre
-                        us = []
-                        for j, k in tg["seq"]:
-                            c = (k - 1) / 2
-                            dd = abs(j - c) / c if c > 0 else 0.0
-                            us.append(dd if direction == "Merkezden dışa" else 1 - dd)
-                        m = max(2, math.ceil(max(k for _, k in tg["seq"]) / 2) + 1)
-                    else:
-                        u = projector(tg["pos"], direction, center=mid)
-                        us = [u(px, py) for px, py in tg["pos"]]
-                        m = max(2, min(n, 48))
-            else:                                                       # tek sıra LED: n/2 merkez
-                us = linear_u(n, direction)
-                if tg["rev"]:
-                    us = us[::-1]
-                m = math.ceil(n / 2) + (n % 2 == 0) if center else n
+            tg["yon"], tg["cevre"] = tg["dir"], None
+            tg["serit"] = tg["n"] == 1 or not (tg["custom"] or tg["mat"] or tg["fan_on"])
+            tg["akis"] = lambda d, tg=tg: self._akis(tg, d)[0]
+            us, m = self._akis(tg, tg["dir"])
             tg["m"] = max(2, m)
             tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
         return targets
+
+    @staticmethod
+    def _akis(tg, direction):
+        """Tek başına akan cihazda LED'lerin akış sırası (0-1) ve efektin hesaplanacağı LED sayısı."""
+        n = tg["n"]
+        center = direction in CENTER_DIRS
+        if n == 1:
+            return [0.0], 12
+        if tg.get("custom"):                    # elle yerleştirilen LED'ler: gerçek konuma göre
+            # merkez = cihaz kutusunun ortası (LED'lerin dağılımına göre değil); sıra her LED'e ayrı
+            bx, by, bw, bh = tg["box4"]
+            u = projector(tg["pos"], direction, center=(bx + bw / 2, by + bh / 2))
+            us = [u(px, py) for px, py in tg["pos"]]
+            m = max(2, n)
+        elif tg["mat"]:
+            W, H = tg["mat"][0], tg["mat"][1]
+            m = W if direction in ("Soldan sağa", "Sağdan sola") else \
+                H if direction in ("Yukarıdan aşağı", "Aşağıdan yukarı") else math.ceil(max(W, H) / 2) + 1
+            u = projector(tg["pos"], direction)
+            us = [u(px, py) for px, py in tg["pos"]]
+        elif tg["fan_on"]:
+            radial = tg["radial"]
+            if center and 0.0 in radial and 1.0 in radial:          # iç + dış çerçeve: içten dışa
+                us = [r if direction == "Merkezden dışa" else 1 - r for r in radial]
+                m = 6
+            else:
+                # başlangıç ve yön, fanları saran karenin ortasına göre hesaplanır
+                bx, by, bw, bh = tg["box4"]
+                mid = (bx + bw / 2, by + bh / 2)
+                ds = [math.hypot(px - mid[0], py - mid[1]) for px, py in tg["pos"]]
+                if center and max(ds) - min(ds) < 1e-3 * max(1.0, max(ds)):
+                    # tek fan, tek halka: bütün LED'ler ortaya eşit uzaklıkta -> halkanın sırasına göre
+                    us = []
+                    for j, k in tg["seq"]:
+                        c = (k - 1) / 2
+                        dd = abs(j - c) / c if c > 0 else 0.0
+                        us.append(dd if direction == "Merkezden dışa" else 1 - dd)
+                    m = max(2, math.ceil(max(k for _, k in tg["seq"]) / 2) + 1)
+                else:
+                    u = projector(tg["pos"], direction, center=mid)
+                    us = [u(px, py) for px, py in tg["pos"]]
+                    m = max(2, min(n, 48))
+        else:                                                       # tek sıra LED: n/2 merkez
+            us = linear_u(n, direction)
+            if tg["rev"]:
+                us = us[::-1]
+            m = math.ceil(n / 2) + (n % 2 == 0) if center else n
+        return us, m
 
     @staticmethod
     def _color_scope(targets, keys):
@@ -263,7 +277,7 @@ class Motor:
             if key in params:
                 continue
             p = SimpleNamespace(**vars(c.p))
-            p.focus, p.sens, p.thr = focus, sens, thr
+            p.focus, p.sens, p.thr, p.tarif = focus, sens, thr, own["tarif"] if own else None
             if own:
                 if own["colors"]:
                     p.colors = list(own["colors"])
@@ -370,6 +384,8 @@ class Motor:
 
         whole, by_group = {}, {}
         for mk, (cls, p) in modes.items():
+            if cls is KatmanliEfekt:
+                continue
             sfx = (":" + mk) if mk else ""
             if c.flow == "Birleşik":
                 whole[mk] = frame("_sahne" + sfx, cls, p)
@@ -377,6 +393,19 @@ class Motor:
                 gids = {tg["gid"] for tg in targets if tg["gid"] and c.zone_ov.get(tg["id"], ("",))[0] == mk}
                 by_group[mk] = {gid: frame("_grup:" + gid + sfx, cls, p) for gid in gids}
         return whole, by_group
+
+    def _katmanli_kareler(self, dt, c, targets, modes):
+        """Katmanlı modların kareleri: {mod: {bölge: kare}}. Aynı modu gösteren cihazlar tek seferde hesaplanır (atolye.py)."""
+        out = {}
+        for mk, (cls, p) in modes.items():
+            if cls is not KatmanliEfekt:
+                continue
+            mine = [tg for tg in targets if not tg["test"] and c.zone_ov.get(tg["id"], ("",))[0] == mk]
+            try:
+                out[mk] = self._instance("_atolye:" + mk, cls, 1).kare(mine, dt, p) if mine else {}
+            except Exception:
+                out[mk] = {tg["id"]: [BLACK] * tg["n"] for tg in mine}
+        return out
 
     @staticmethod
     def _draw_reactions(tg, cols, now, c, fx, col_wave, col_spot):
@@ -472,6 +501,7 @@ class Motor:
             used = {c.zone_ov[tg["id"]][0] for tg in targets if tg["id"] in c.zone_ov}
             modes = {"": (c.cls, c.p), **{k: v for k, v in ov_p.items() if k in used}}
             vframes, gframes = self._shared_frames(t, dt, c, targets, modes)
+            katmanli = self._katmanli_kareler(dt, c, targets, modes)
             ri = self.react_idx
             ripple_col = tuple(c.react_cols[ri % len(c.react_cols)]) if c.react_cols else mix(c.p.c2, WHITE, 0.3)
             # Caps / Num / Scroll Lock durumu (sadece açıldıysa, 5 kez/sn)
@@ -507,8 +537,9 @@ class Motor:
                     mk = c.zone_ov[tg["id"]][0] if tg["id"] in c.zone_ov else ""
                     mcls, mp = modes[mk]
                     try:
-                        raw = self._render(tg, mcls, t, dt, mp, c.flow, vframes.get(mk), gframes.get(mk),
-                                           key=tg["id"] + ((":" + mk) if mk else ""))
+                        raw = katmanli[mk][tg["id"]] if mk in katmanli else \
+                            self._render(tg, mcls, t, dt, mp, c.flow, vframes.get(mk), gframes.get(mk),
+                                         key=tg["id"] + ((":" + mk) if mk else ""))
                     except Exception:
                         raw = [BLACK] * n
                     hs = hue_sh.get(tg["id"])

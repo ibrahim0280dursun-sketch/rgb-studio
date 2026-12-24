@@ -39,7 +39,7 @@ APP_VERSION = _read_version()
 PACKAGES = [  # (pip paketi, ne işe yarar)
     ("openrgb-python", "OpenRGB ile konuşma (zorunlu)"),
     ("psutil", "OpenRGB'yi ve diğer programları izleme"),
-    ("numpy", "şarkı modları"),
+    ("numpy", "şarkı modları ve katmanlı efektler"),
     ("soundcard", "şarkı modları: bilgisayarın sesini dinleme"),
     ("PyAudioWPatch", "şarkı modları: yedek ses yakalayıcı"),
     ("HardwareMonitor", "fan hızı ve sıcaklıklar"),

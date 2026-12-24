@@ -1,11 +1,12 @@
 """App'in mod yönetimi: mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>', favoriler, kendi modların, cihaza özel mod.
 
-Bağlı olduğu modüller: ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
+Bağlı olduğu modüller: atolye, ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
 """
 
 import time
 
-from .efektler import EFFECTS
+from . import atolye
+from .efektler import EFFECTS, RainbowWave
 from .ses import FOCUS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from . import ozellikler
@@ -35,7 +36,13 @@ class Modlar:
                 return None
             return cls
         m = self._custom(key)
+        if m and m["base"] == atolye.KatmanliEfekt.name:
+            return atolye.KatmanliEfekt if atolye.yukle() else None
         return by_name.get(m["base"]) if m else None
+
+    def _mode_tarif(self, key):
+        """Katmanlı modun motora hazır katmanları (atolye.hazirla); öteki modlarda None."""
+        return atolye.hazirla(self._custom(key).get("tarif")) if self._mode_cls(key) is atolye.KatmanliEfekt else None
 
     def _mode_name(self, key):
         m = self._custom(key)
@@ -102,10 +109,11 @@ class Modlar:
             self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
             self._sync_palette()
             self._set_sliders(pct_from_speed(m.get("speed", 1.0)), m.get("brightness"), m.get("intensity", 100))
-        au = self._mode_audio(key)
+        au, tarif = self._mode_audio(key), self._mode_tarif(key)
         with self.lock:
             self.effect_cls = cls
             self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
+            self.params.tarif = tarif
             self.instances = {}
         self.wake.set()
 
@@ -177,7 +185,8 @@ class Modlar:
         self._sync_zone_ov()                     # bu modu kullanan cihazlar genel moda döner
         if self.mode_key == key:
             multi, self.layout_multi = self.layout_multi, set()
-            self._apply_mode("b:" + m["base"])
+            taban = "b:" + m["base"]
+            self._apply_mode(taban if self._mode_cls(taban) else "b:" + RainbowWave.name)      # katmanlı modun hazır karşılığı yok
             self.layout_multi = multi
 
     def _mode_own(self, key):
@@ -188,7 +197,7 @@ class Modlar:
             return None
         on = [tuple(c["rgb"]) for c in m.get("palette") or [] if c.get("on", True)] or \
             [tuple(c["rgb"]) for c in (m.get("palette") or [])[:1]]
-        return {"colors": on or None, "speed": float(m.get("speed", 1.0)),
+        return {"colors": on or None, "speed": float(m.get("speed", 1.0)), "tarif": self._mode_tarif(key),
                 "brightness": int(m.get("brightness", 100)) / 100, "intensity": max(1, int(m.get("intensity", 100))) / 100}
 
     def _sync_zone_ov(self):

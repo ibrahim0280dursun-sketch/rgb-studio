@@ -1572,6 +1572,9 @@ class Kopru:
         if veri.get("id"):
             a._update_custom_mode(veri["id"], name, out)
         else:
+            kaynak = a._custom(a._target_key())
+            if kaynak and "tarif" in kaynak and veri["temel"] == kaynak["base"]:      # katmanlı modun kopyası katmanlarıyla
+                out["tarif"] = json.loads(json.dumps(kaynak["tarif"]))
             a._add_custom_mode(name, veri["temel"], out)
         return self._isik()
 
