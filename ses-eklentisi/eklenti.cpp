@@ -39,6 +39,7 @@ template <class T> static T* esle(const wchar_t* yol, bool yaz) {
 
 // Çökme sayacı: riskli iş başlarken artar, sorunsuz bitince azalır; süreç arada çökerse artmış kalır.
 // Süreç başına bir kez sayılır: aynı anda açılan birkaç çıkış çökme sanılmasın.
+// İki sayaç kilitsiz: çok dar bir anda bir fazla sayılabilir, o da yalnızca daha erken kapatır.
 static volatile LONG g_riskli = 0;
 static bool dene() {
     if (!g_durum || g_durum->kapali) return false;
@@ -95,7 +96,7 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
         if (s == sira || (s & 1)) return;
         AyarCikis a{};                  // listede yoksa: kapalı
         if (g_ayar->imza == AYAR_IMZA) {
-            const LONG n = std::min(g_ayar->adet, (LONG)ARRAYSIZE(g_ayar->cikislar));
+            const LONG n = std::min<LONG>(ReadNoFence(&g_ayar->adet), ARRAYSIZE(g_ayar->cikislar));
             for (LONG i = 0; i < n; i++)
                 if (!memcmp(&g_ayar->cikislar[i].cikis, &cikis, sizeof cikis)) { a = g_ayar->cikislar[i]; break; }
         }
@@ -104,6 +105,16 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
         if (!a.acik) { ZeroMemory(a.bant, sizeof a.bant); a.yukselt = 1; }      // düz: ön kısma da yok
         suzgec.hedefle(a.bant, a.yukselt != 0);
         sira = s;
+    }
+
+    bool ayar_oku() {                   // dosya okunamazsa false (disk hatası audiodg'yi çökertmesin)
+        __try {
+            ayar_bak();
+            return true;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            say(&Durum::hata);
+            return false;
+        }
     }
 
     // Dönüş: çıkan tamponun türü
@@ -125,9 +136,11 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
     }
     // Bellek hatasında (ör. ayar dosyası okunamadı) ses kesilmesin: bundan sonra olduğu gibi geçer
     APO_BUFFER_FLAGS guvenli(const APO_CONNECTION_PROPERTY& gir, float* cik, UINT32 kare) {
+        const unsigned kip = _mm_getcsr();
         __try {
             return isle(gir, cik, kare);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
+            _mm_setcsr(kip);
             isler = false;
             say(&Durum::hata);
             return gecir(gir, cik, kare);
@@ -177,7 +190,10 @@ public:
         InterlockedIncrement(&g_nesne);
         say(&Durum::kurulan);
     }
-    ~Eklenti() { InterlockedDecrement(&g_nesne); }
+    ~Eklenti() {
+        if (sayilan) denendi();         // kilit açılmadan bırakıldı
+        InterlockedDecrement(&g_nesne);
+    }
     IUnknown* icteki() { return &ic; }
 
     STDMETHODIMP QueryInterface(REFIID iid, void** pp) override { return dis->QueryInterface(iid, pp); }
@@ -240,7 +256,7 @@ public:
         if (isler) {
             sayilan = UINT64(fg.fFramesPerSecond) * 10;
             sira = -1;
-            ayar_bak();
+            isler = ayar_oku();
             suzgec.atla();
         }
         kilitli = true;

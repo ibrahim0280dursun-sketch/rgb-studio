@@ -1,6 +1,6 @@
 # Ses motoru eklentisi (APO): tasarım ve aşamalar
 
-Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1. aşama başarılı, sırada 2.
+Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1 ve 2. aşama bitti, sırada 3.
 Yerine geçeceği yol: `2026-12-24-ekolayzir-design.md` (boş çıkış).
 
 ## Amaç
@@ -27,6 +27,15 @@ Ek program yok: eklentiyi biz yazarız, RGB Studio kurar ve kaldırır.
 - `mfx` (6. yuva): çalıştı ama sürücününkinin yerine geçer.
 - `birlesik` (eski yuvalı çıkışa 13 / 14 eklemek): **yüklenmedi**. Realtek'te birleşik yuvalar zaten var; orada listeye eklemek henüz denenmedi (5. aşama).
 - Geri alma: LC27'nin yuvaları birebir eski hâline döndü, kurulan kayıt ve klasörler silindi.
+
+### 2. aşamanın sonucu (2026-12-24)
+Bantlar, ön kısma, "Sesi yükselt", sınırlayıcı, ayar dosyası ve kendini kapatma yazıldı (`suzgec.h`, `eklenti.cpp`); GitHub'da sınandı, gerçek çıkışta denenmedi.
+- Bantlar SVF süzgeç: biquad ile aynı eğri, ama ayar çalarken değişince cızırdamıyor.
+- Örnek eğrilerde Python ile fark en çok 0,15 dB. Fark ön kısmadan: Python tepeyi pes seslerde seyrek noktalarla arıyor, bazı ayarlarda 0,28 dB'yi bulabilir; eklentininki gerçeğe daha yakın.
+- 8 kanalda işlemcinin bir çekirdeğinin ~%2,4'ü, gecikme yok.
+- Üç yarım kalan başlangıçtan sonra ses işlenmeden geçer. Yeniden denemek için sayaçlar sıfırlanır ve ses hizmeti yeniden başlar (3. aşama).
+- Ses 1'in üstündeyken ekolayzır kapatılırsa sınırlayıcı seviye düşene kadar sürer.
+- 3. aşama `ayar.bin`'i `durum.bin` gibi kurmalı ve `eklenti.h`'deki yazma kurallarına uymalı.
 
 ## Bu bilgisayarda görülenler (2026-12-24, yalnızca okundu)
 - `DisableProtectedAudioDG` yok (koruma açık). Bellek bütünlüğü ve Akıllı Uygulama Denetimi kapalı.

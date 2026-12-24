@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cmath>
+#include <xmmintrin.h>
 #include <complex>
 #include <vector>
 #include "egri_ornek.h"
@@ -169,6 +170,38 @@ static void ses_sina(IClassFactory* fab) {
         const auto s = a.isle(std::vector<float>(48000 * 2 * 2), true);
         BAK(a.bayrak == BUFFER_SILENT && tepe(s, s.size() - 2000) == 0);
     }
+    // Yerinde (giriş ile çıkış aynı tampon): ayrı tamponla aynı sonuç
+    {
+        ayar_yaz(bas, true);
+        Akis a(fab), b(fab);
+        auto p = ton(300, .4, Akis::BLOK);
+        const auto beklenen = a.isle(p);
+        APO_CONNECTION_PROPERTY g{}, *pg = &g;
+        g.pBuffer = (UINT_PTR)p.data(); g.u32ValidFrameCount = Akis::BLOK; g.u32BufferFlags = BUFFER_VALID; g.u32Signature = APO_CONNECTION_PROPERTY_SIGNATURE;
+        const auto once = p;
+        b.rt->APOProcess(1, &pg, 1, &pg);
+        BAK(p == beklenen && p != once);
+    }
+    // İşlerken bellek hatası: ses olduğu gibi geçer, işlemci ayarı geri gelir
+    {
+        ayar_yaz(full, true);
+        Akis a(fab);
+        const size_t boy = Akis::BLOK * 2 * sizeof(float);
+        auto* s = static_cast<float*>(VirtualAlloc(nullptr, boy, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        const auto p = ton(300, .1, Akis::BLOK);
+        std::vector<float> y(p.size());
+        memcpy(s, p.data(), boy);
+        DWORD eski;
+        VirtualProtect(s, boy, PAGE_READWRITE | PAGE_GUARD, &eski);       // yalnızca ilk okuma hata verir
+        APO_CONNECTION_PROPERTY g{}, c{}, *pg = &g, *pc = &c;
+        g.pBuffer = (UINT_PTR)s; c.pBuffer = (UINT_PTR)y.data(); g.u32ValidFrameCount = Akis::BLOK; g.u32BufferFlags = BUFFER_VALID;
+        const unsigned kip = _mm_getcsr();
+        a.rt->APOProcess(1, &pg, 1, &pc);
+        BAK(g_d->hata == 1 && y == p && _mm_getcsr() == kip && c.u32BufferFlags == BUFFER_VALID);
+        BAK(a.isle(p) == p);
+        g_d->hata = 0;
+        VirtualFree(s, 0, MEM_RELEASE);
+    }
     // Düz, kapalı ya da listede olmayan çıkış: bit bit aynı
     const auto x = ton(440, .9, 48000);
     ayar_yaz(sifir, false);
@@ -244,6 +277,13 @@ static void cokme_sina(IClassFactory* fab) {
         BAK(g_d->deneme == 1 && !g_d->kapali && cok[5]->isle(x) != x);
         for (auto* a : cok) delete a;
         BAK(g_d->deneme == 0);
+    }
+    {   // kilit açılmadan bırakılan nesne sayacı artmış bırakmaz
+        Akis* a = new Akis(fab);
+        BAK(g_d->deneme == 1);
+        a->rt->Release(); a->ay->Release();
+        BAK(a->apo->Release() == 0 && g_d->deneme == 0);
+        ::operator delete(a);                   // ~Akis kilidi açmaya kalkmasın
     }
     auto col = [] {
         wchar_t yol[MAX_PATH], komut[MAX_PATH + 20];
