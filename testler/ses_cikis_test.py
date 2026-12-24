@@ -87,7 +87,7 @@ class SahteEQ:
         self.yollanan.append((bos, hedef, list(bant)))
     def hazir(self, hedef): return hedef in self.hazirlar
     def durdur(self): self.durdu += 1
-IKI, HEPSI = (0, 1), (2, 1, 0)
+IKI, HEPSI = (0, 1), (1, 0, 2)
 def kur(varsayilan="kulak", eq=None, hazir=("kulak", "hop"), oto=False, **ek):
     """Dönüş: ayar, OutputSwitch, SahteEQ, etkin çıkışlar, iş listesi (varsayılan yazmaları ve kayıtlar, sırayla)."""
     s = {"audio_auto": oto, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": [], "eq": r.eq_temizle({"acik": True, "bos": "mon", **(eq or {})}), **ek}
@@ -110,7 +110,7 @@ q.hazirlar = {"kulak"}; r.AUDIO.rebind = False; o.step()
 assert isler == [("kayıt", "kulak"), ("mon", IKI), ("kulak", (2,))] and o.view["cur"] == "kulak" and r.AUDIO.rebind       # önce diske, sonra yönlendirme
 assert o.gercek("mon") == "kulak" and o.gercek("hop") == "hop"
 isler.clear(); o.step(); assert not isler
-state["cur"] = "hop"; o.step(); assert isler == [("kayıt", None)] and o.view["cur"] == "hop" and s["eq"]["hedef"] is None      # Windows'tan hop seçildi; henüz hazır değil
+state["cur"] = "hop"; o.step(); assert isler == [("hop", (1,)), ("kayıt", None)] and o.view["cur"] == "hop" and s["eq"]["hedef"] is None      # Windows'tan hop seçildi; henüz hazır değil, müzik rolü de hop'a
 q.hazirlar = {"hop"}; isler.clear(); o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))] and o.view["cur"] == "hop"
 s["eq"]["cihaz"]["hop"] = [3] * 10; o.step(); assert q.yollanan[-1] == ("mon", "hop", [3] * 10)
 s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))]     # yardımcı zaten hazırsa hemen
@@ -133,7 +133,7 @@ assert state["cur"] == "kulak" and s["eq"]["hedef"] is None and s["eq"]["acik"] 
 s, o, q, etkin, isler = acik_kur(); s["kapali"] = ["ses"]; o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and s["eq"]["acik"] and q.durdu
 s, o, q, etkin, isler = acik_kur(); eski_kaydet = o.kaydet; q.hazirlar = {"hop"}; state["cur"] = "hop"; o.kaydet = lambda: False
 gunluk = []; r.write_log = lambda *a: gunluk.append(a)
-o.step(); o.step(); assert not isler and state["cur"] == "hop" == o.view["cur"] and "yazılamadı" in o.view["hata"] and len(gunluk) == 1      # diske yazılamadı: doğrudan çalar, nedeni görünür
+o.step(); o.step(); assert isler == [("hop", (1,))] and state["cur"] == "hop" == o.view["cur"] and "yazılamadı" in o.view["hata"] and len(gunluk) == 1      # diske yazılamadı: doğrudan çalar, nedeni görünür
 o.kaydet = eski_kaydet; o.step(); assert state["cur"] == "mon" and s["eq"]["hedef"] == "hop" and not o.view["hata"]
 s, o, q, etkin, isler = acik_kur(); q.hazirlar = {"hop"}; del etkin["kulak"]; o.kaydet = lambda: False; o.step(); assert state["cur"] == "hop" == o.view["cur"]      # varsayılan boş çıkıştayken de
 
@@ -165,17 +165,15 @@ def rol_kur(hazir=("kulak",), **k):
     x = kur(hazir=hazir, **k); rol.update({i: state["cur"] for i in HEPSI})
     r.set_default_speaker, r.default_speaker_id = asil_yaz, lambda: rol[0]
     return x
-def dene(f):
-    try: f(); return False
-    except OSError: return True
 with mock.patch.object(ses_cikis, "_com_create", lambda *a: None), mock.patch.object(ses_cikis, "_com_call", com):
     for k in HEPSI:                                                       # yönlendirirken tek seferlik hata: sonraki adım tamamlar
         s, o, q, etkin, isler = rol_kur(); bozuk[:] = [k]; r.AUDIO.rebind = False
-        assert dene(o.step) and r.AUDIO.rebind and s["eq"]["hedef"] == "kulak"; o.step(); assert rol == {0: "mon", 1: "mon", 2: "kulak"}, (k, rol)
+        o.step(); assert o.view["hata"] and r.AUDIO.rebind and s["eq"]["hedef"] == "kulak"; o.step(); assert rol == {0: "mon", 1: "mon", 2: "kulak"}, (k, rol)
     for k in HEPSI:                                                       # geri verirken (yardımcı öldü): sonraki adım, sonraki açılış ya da yardımcı tamamlar
         for tamamla in ("adım", "açılış", "yardımcı"):
             s, o, q, etkin, isler = rol_kur(); o.step(); q.hazirlar = set(); bozuk[:] = [k]; r.AUDIO.rebind = False
-            assert dene(o.step) and r.AUDIO.rebind and s["eq"]["hedef"] == "kulak" and rol[0] == "mon", (k, tamamla)
+            o.step(); assert o.view["hata"] and r.AUDIO.rebind and s["eq"]["hedef"] == "kulak", (k, tamamla)
+            assert rol[0] == ("kulak" if k == 2 else "mon") and (k != 2 or rol[1] == "kulak"), rol       # rol 2 en son: ötekileri tutmaz
             if tamamla == "yardımcı": ekolayzir._geri("mon", "kulak")
             else:
                 if tamamla == "açılış": s["eq"]["acik"] = False; o2 = r.OutputSwitch(); o2.get_s, o2.on_change, o2.kaydet = o.get_s, o.on_change, o.kaydet; o = o2
@@ -195,6 +193,9 @@ with mock.patch.object(ses_cikis, "_com_create", lambda *a: None), mock.patch.ob
         time.sleep(.005); o.kapandi = True; o.geri_al(); son = dict(rol); time.sleep(.005); dur.set()
         for t in isl: t.join()
         assert not hatalar and rol == son == {i: "kulak" for i in HEPSI} and s["eq"]["hedef"] is None, (hatalar, rol)
+    sira = []
+    with mock.patch.object(ses_cikis, "_com_call", lambda p, n, *a: n == 13 and sira.append(a[1].value)):
+        asil_yaz("x"); assert sira == [1, 0, 2], sira                     # rol 0, rol 1'den sonra: yarım yazma onarılabilsin
 r.default_speaker_id = lambda: state["cur"]
 
 # açılışta onarım: yalnızca varsayılanı biz almışsak
@@ -205,7 +206,7 @@ s, o, q, etkin, isler = kur("mon", {"acik": False, "hedef": "kulak"}); del etkin
 # kapanış: geri verilir, sonra hiçbir adım yeniden yönlendirmez
 s, o, q, etkin, isler = acik_kur(); o.kapandi = True; o.geri_al(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and q.durdu == 1
 isler.clear(); o.step(True); assert not isler and state["cur"] == "kulak"
-s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.geri_al(); assert isler == [("kayıt", None)] and state["cur"] == "hop"      # kullanıcının seçimine dokunulmaz
+s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.geri_al(); assert isler == [("hop", (1,)), ("kayıt", None)] and state["cur"] == "hop"      # kullanıcının seçimine dokunulmaz
 s, o, q, etkin, isler = acik_kur(); del etkin["kulak"]; o.geri_al(); assert state["cur"] == "hop"      # hedef az önce çıkarılmış
 s, o, q, etkin, isler = kur("mon", {"acik": False}); o.geri_al(); assert not isler
 r.OutputSwitch().geri_al()                                                                            # hiç başlamadı
@@ -219,7 +220,26 @@ assert r.audio_move(s, "kulak2", -1) and [x["id"] for x in r.audio_rows(s, v)["s
 s["audio_hidden"] = ["mon"]; assert not r.audio_rows(s, v)["hidden"]
 s["eq"]["acik"] = False; assert r.audio_rows(s, v)["hidden"] == [{"id": "mon", "name": "Monitör"}]
 s["eq"]["cihaz"]["kulak0"] = [5] * 10; s["audio_names"]["kulak0"] = "Kulaklık"; s["audio_order"].append("kulak0"); s["eq"].update(bos="kulak0", hedef=None)
-r.audio_rows(s, v); assert s["eq"]["cihaz"] == {"kulak2": [1] * 10} and s["eq"]["bos"] == "kulak2"        # yenisinin kendi ayarı ezilmez
+r.audio_rows(s, {**v, "cur": "hop"}); assert s["eq"]["cihaz"] == {"kulak2": [1] * 10} and s["eq"]["bos"] == "kulak2"        # yenisinin kendi ayarı ezilmez
 for bos, hedef in (("kulak0", "kulak2"), ("kulak2", "kulak0")):                                       # aynı adlı iki çıkış: boş çıkış ile hedef aynı olmaz
     s["eq"].update(bos=bos, hedef=hedef); s["audio_names"]["kulak0"] = "Kulaklık"; r.audio_rows(s, v); assert (s["eq"]["bos"], s["eq"]["hedef"]) == (bos, hedef)
+# aynı adlı iki çıkış: boş çıkış uyuyunca kayıt, sesin şu an gittiği çıkışa taşınmaz
+s, *_ = kur(eq={"bos": "m1"}, audio_names={"m1": "Monitör", "m2": "Monitör"}, audio_order=["m1", "m2"])
+r.audio_rows(s, {"active": {"m2": "Monitör"}, "cur": "m2", "head": None, "head_on": True}); assert s["eq"]["bos"] == "m1"
+
+# varsayılan yazılamazsa adım yarıda kalmaz: neden görünür, bir kez yazılır, sonraki adım yeniden dener
+def bozuk_kur():
+    s, o, q, etkin, isler = kur("hop", {"acik": False}, oto=True); o.head_on = True
+    yaz, bozuk = r.set_default_speaker, [True]
+    def yazamaz(*a):
+        if bozuk[0]: raise OSError("aygıt meşgul")
+        yaz(*a)
+    r.set_default_speaker = yazamaz; gunluk.clear()
+    return o, isler, bozuk
+o, isler, bozuk = bozuk_kur(); o.step()
+assert o.view["cur"] == "hop" and "aygıt meşgul" in o.view["hata"] and o.avail and len(gunluk) == 1
+o.step(); assert len(gunluk) == 1 and o.view["hata"]
+bozuk[0] = False; o.step(); assert o.view["cur"] == "kulak" == state["cur"] and not o.view["hata"]
+o, isler, bozuk = bozuk_kur(); o.step(); bozuk[0] = False; state["cur"] = "mon"; o.step()      # arada elle seçildi: ezilmez
+assert not isler and o.view["cur"] == "mon" and not o.view["hata"]
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")
