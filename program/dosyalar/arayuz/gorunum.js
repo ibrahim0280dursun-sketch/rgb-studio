@@ -26,19 +26,25 @@ function fontYukle(ad, adres) {
 }
 
 // Hareketli arka plan (Tema sayfası): görünümü ortak.css sonunda, body[data-arkaplan=...]
-// "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: _duvar); video oynar, scene'in yalnızca önizleme resmi var.
+// "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: _duvar); video oynar; scene'in ana görseli gelene kadar
+// (ya da çıkarılamıyorsa hep) bulanık önizleme resmi durur.
 function arkaplanYaz(ad, duvar) {
   document.body.dataset.arkaplan = ad;
   const eski = document.getElementById("we-arka"), adres = ad === "we" && duvar ? duvar.dosya || duvar.onizleme : "";
-  if (eski && eski.getAttribute("src") === adres) return;            // aynı duvar kağıdı: video baştan başlamasın
+  if (eski && eski.dataset.adres === adres) return;            // aynı duvar kağıdı: video baştan başlamasın
   eski?.remove();
   if (!adres) return;
   const e = el(duvar.dosya ? "video" : "img");
   e.id = "we-arka";
   if (duvar.dosya) { e.poster = duvar.onizleme || ""; e.muted = e.loop = e.playsInline = true; e.autoplay = !matchMedia("(prefers-reduced-motion: reduce)").matches; }
   else e.alt = "";
-  e.src = adres;
+  e.dataset.adres = e.src = adres;
   document.body.prepend(e);
+  if (duvar.dosya || !duvar.gorsel) return;
+  const net = el("img");
+  net.id = "we-arka"; net.className = "net"; net.alt = ""; net.dataset.adres = adres;
+  net.onload = () => e.replaceWith(net);             // bu arada başka arka plan seçildiyse e sayfada değildir, bir şey olmaz
+  net.src = duvar.gorsel;
 }
 
 // Tıklama animasyonu: :active kısa tıklamada yarım kalacağı için animasyon biten kadar sınıfla oynar.

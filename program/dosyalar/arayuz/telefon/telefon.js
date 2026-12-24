@@ -719,7 +719,7 @@ async function yokla() {
     if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
     kopuk = 0; geldi = false;
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
-    if (UZAK && d.duvar) d.duvar.dosya = null;         // ev dışında video indirilmez: önizleme resmi
+    if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
     degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
       gorunumYaz(d);
       if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun

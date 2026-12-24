@@ -2,17 +2,20 @@
 seçileni programın arka planı olsun diye yalnızca bu bilgisayara (127.0.0.1) açık küçük bir HTTP sunucusundan verir.
 Sayfa pywebview'in kendi yerel sunucusundan (http) açıldığı için file:// adresini yükleyemez.
 
-Yalnızca video (hareketli) ve scene (kapalı biçim: yalnızca önizleme resmi) türleri. Web türü başkasının JS'idir,
+Yalnızca video (hareketli) ve scene (kapalı biçim: paketteki ana görsel, çıkmazsa önizleme resmi) türleri. Web türü başkasının JS'idir,
 yönetici çalışan programın penceresine gömülmez; application türü exe'dir. Dosyalar kopyalanmaz, yerinden okunur.
 
-Bağlı olduğu modüller: yok
+Bağlı olduğu modüller: yok (sahne görseli istenince duvar_studio.kutuphane; o bunu içe aktardığı için geç yüklenir)
 """
 
+import functools
+import io
 import json
 import mimetypes
 import os
 import re
 import secrets
+import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -21,9 +24,10 @@ VIDEO = (".mp4", ".webm")
 RESIM = (".jpg", ".jpeg", ".png", ".gif", ".webp")
 
 OZEL = ""            # kullanıcının seçtiği klasör (ayar: we_path); boş: Steam kütüphaneleri
-_son = {}            # son tarama: {kimlik: {"ad", "tur", "dosya", "onizleme"}} (sunucu yalnızca bunları verir)
+_son = {}            # son tarama: {kimlik: {"ad", "tur", "dosya", "onizleme", "paket"}} (sunucu yalnızca bunları verir)
 _sunucu = None
 _kilit = threading.Lock()
+_sahne_kilit = threading.Lock()
 ANAHTAR = secrets.token_urlsafe(16)      # adresin parçası: telefon kumandası dosyayı ağa da açar, adresi yalnızca eşleşmiş telefon öğrenir
 
 
@@ -80,7 +84,7 @@ def _dosya(klasor, ad, uzantilar):
 
 
 def liste():
-    """Kullanılabilir duvar kağıtları: {kimlik: {"ad", "tur": "video" | "scene", "dosya", "onizleme"}}."""
+    """Kullanılabilir duvar kağıtları: {kimlik: {"ad", "tur": "video" | "scene", "dosya", "onizleme", "paket": scene.pkg}}."""
     global _son
     cikti = {}
     for kok in klasorler():
@@ -95,14 +99,30 @@ def liste():
             onizleme = _dosya(klasor, p.get("preview"), RESIM)
             dosya = _dosya(klasor, p.get("file"), VIDEO) if tur == "video" else None
             if (tur == "video" and dosya) or (tur == "scene" and onizleme):
-                cikti[kimlik] = {"ad": str(p.get("title") or kimlik), "tur": tur, "dosya": dosya, "onizleme": onizleme}
+                cikti[kimlik] = {"ad": str(p.get("title") or kimlik), "tur": tur, "dosya": dosya, "onizleme": onizleme,
+                                 "paket": _dosya(klasor, "scene.pkg", ".pkg") if tur == "scene" else None}
     _son = cikti
     return cikti
 
 
 def yol(kimlik, hangi):
-    """Dosyanın sunucu içindeki yolu (hangi: "dosya" | "onizleme")."""
+    """Dosyanın sunucu içindeki yolu (hangi: "dosya" | "onizleme" | "gorsel": sahnenin ana görseli)."""
     return f"/duvar/{ANAHTAR}/{kimlik}/{hangi}"
+
+
+@functools.lru_cache(maxsize=1)
+def _sahne_jpg(paket):
+    """scene.pkg'nin ana görseli (en çok 3840 px, JPEG baytları); çıkarılamıyorsa None: sayfa önizlemede kalır."""
+    from PIL import Image
+    from .duvar_studio.kutuphane import sahne_gorseli
+    try:
+        with tempfile.TemporaryDirectory() as k, Image.open(sahne_gorseli(paket, os.path.join(k, "g"))) as im:
+            im.thumbnail((3840, 3840))
+            c = io.BytesIO()
+            im.convert("RGB").save(c, "JPEG", quality=90)
+            return c.getvalue()
+    except (ValueError, OSError, Image.DecompressionBombError):
+        return None
 
 
 class DosyaIstegi(BaseHTTPRequestHandler):
@@ -112,12 +132,21 @@ class DosyaIstegi(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
-        m = re.fullmatch(rf"/duvar/{ANAHTAR}/([^/]+)/(dosya|onizleme)", self.path)
-        yol = m and (_son.get(m[1]) or {}).get(m[2])
-        try:
-            boyut = os.path.getsize(yol)
-        except (OSError, TypeError):
-            return self.send_error(404)
+        m = re.fullmatch(rf"/duvar/{ANAHTAR}/([^/]+)/(dosya|onizleme|gorsel)", self.path)
+        d = m and _son.get(m[1]) or {}
+        veri = None
+        if m and m[2] == "gorsel":
+            with _sahne_kilit:                  # pencere ve telefon birlikte isterse bir kez çıkarılsın
+                veri = d.get("paket") and _sahne_jpg(d["paket"])
+            if not veri:
+                return self.send_error(404)
+            yol, boyut = "g.jpg", len(veri)
+        else:
+            yol = m and d.get(m[2])
+            try:
+                boyut = os.path.getsize(yol)
+            except (OSError, TypeError):
+                return self.send_error(404)
         bas, son, kod = 0, boyut - 1, 200
         r = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
         if r and (r[1] or r[2]):
@@ -136,7 +165,7 @@ class DosyaIstegi(BaseHTTPRequestHandler):
             self.send_header("Content-Range", f"bytes {bas}-{son}/{boyut}")
         self.end_headers()
         try:
-            with open(yol, "rb") as f:
+            with io.BytesIO(veri) if veri else open(yol, "rb") as f:
                 f.seek(bas)
                 kalan = son - bas + 1
                 while kalan > 0:

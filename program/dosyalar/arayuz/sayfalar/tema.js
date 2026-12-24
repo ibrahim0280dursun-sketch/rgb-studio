@@ -165,7 +165,7 @@ sayfalar.tema = (() => {
       kutular.append(k);
     }
     p.govde.append(kagitlar.length ? kutular : aciklama("Wallpaper Engine bulunamadı ya da kütüphanende kullanılabilir duvar kağıdı yok."),
-      ipucu("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine çizebildiği için durağan önizleme resmi kullanılır; web türündekiler listelenmez."));
+      ipucu("Video türündekiler hareketli oynar. Scene türündekileri yalnızca Wallpaper Engine oynatabildiği için ana görseli hareketsiz kullanılır, görseli çıkarılamayanın önizleme resmi bulanık gösterilir; web türündekiler listelenmez."));
     p.alt.append(dugme("Kapat", "", () => p.kapat(null)));
     await p.bitti;
     bitince();

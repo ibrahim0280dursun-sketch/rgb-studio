@@ -255,7 +255,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
 
     def _duvar(self, kimlik, d, adres=duvar.adres):
         return {"id": kimlik, "ad": d["ad"], "tur": d["tur"], "onizleme": d["onizleme"] and adres(kimlik, "onizleme"),
-                "dosya": d["dosya"] and adres(kimlik, "dosya")}
+                "dosya": d["dosya"] and adres(kimlik, "dosya"), "gorsel": d["paket"] and adres(kimlik, "gorsel")}
 
     def duvar_kagitlari(self):
         """Wallpaper Engine kütüphanesi (Tema > Arka plan > Wallpaper Engine penceresi)."""
