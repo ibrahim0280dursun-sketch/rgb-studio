@@ -93,7 +93,7 @@ function Wait-Hizmet($ad, $durum) { (Get-Service $ad).WaitForStatus($durum, [Tim
 function Stop-Ses { if (-not $Sinama) { foreach ($h in "Audiosrv", "AudioEndpointBuilder") { Stop-Service $h -Force -NoWait; Wait-Hizmet $h Stopped } } }
 function Start-Ses {
     if ($Sinama) { return }
-    foreach ($h in "AudioEndpointBuilder", "Audiosrv") { $s = Get-Service $h; if ($s.Status -eq "Stopped") { $s.Start() }; Wait-Hizmet $h Running }
+    foreach ($h in "AudioEndpointBuilder", "Audiosrv") { if ((Get-Service $h).Status -eq "StopPending") { Wait-Hizmet $h Stopped }; $s = Get-Service $h; if ($s.Status -eq "Stopped") { $s.Start() }; Wait-Hizmet $h Running }
 }
 
 function Get-FxYolu {
@@ -167,14 +167,15 @@ switch ($Adim) {
         $kalan = Undo-Degerler { $true }            # önce kayıtlar: ses hizmeti takılmış olsa da eklenti yuvadan çıkar
         if ($kalan) { throw "$kalan değer geri alınamadı; bilgisayarı yeniden başlatıp yine dene" }
         try { Stop-Ses } catch { Write-Host "Ses hizmeti durmadı: $_" }
-        $Kayitlar | ForEach-Object { $Taban.DeleteSubKeyTree($_, $false) }
-        $Taban.DeleteSubKeyTree("$On\RGB Studio Ses", $false)
-        if (-not $Sinama) {
-            $Klasor, $Veri, $(if ($PSScriptRoot -ne $Onarim) { $Onarim }) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
-                try { Remove-Item $_ -Recurse -Force } catch { Write-Host "Klasör kullanımda, yeniden başlatınca silinebilir: $_" }
+        try {
+            $Kayitlar | ForEach-Object { $Taban.DeleteSubKeyTree($_, $false) }
+            $Taban.DeleteSubKeyTree("$On\RGB Studio Ses", $false)
+            if (-not $Sinama) {
+                $Klasor, $Veri, $(if ($PSScriptRoot -ne $Onarim) { $Onarim }) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
+                    try { Remove-Item $_ -Recurse -Force } catch { Write-Host "Klasör kullanımda, yeniden başlatınca silinebilir: $_" }
+                }
             }
-        }
-        try { Start-Ses } catch { Write-Host "Ses hizmeti başlamadı: $_" }
+        } finally { try { Start-Ses } catch { Write-Host "Ses hizmeti başlamadı: $_" } }      # silme yarım kalsa da ses dönsün
         "Kayıtlar eski hâline döndü. Bilgisayarı yeniden başlat: ses koruması o zaman açılır, ses gelmediyse o zaman gelir."
     }
 }
