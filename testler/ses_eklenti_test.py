@@ -10,6 +10,7 @@ from studio import ses_eklenti as se
 from studio.ekolayzir import eq_temizle
 
 se.KOK, se.VERI = rf"Software\RGBStudioDeneme{os.getpid()}", tempfile.mkdtemp(prefix="rgb_ses_")
+se.DLL = os.path.join(se.VERI, "yok.dll")        # bu bilgisayarda kurulu eklenti (başka sürüm olabilir) sonucu değiştirmesin
 se.gunluk = se.write_log = lambda *a: None
 SES = r"\Microsoft\Windows\CurrentVersion"
 C1, C2, C3 = ("{%s-1111-1111-1111-111111111111}" % (str(i) * 8) for i in (1, 2, 3))      # eski yuvalı, birleşik yuvalı (Realtek), eklentisiz
