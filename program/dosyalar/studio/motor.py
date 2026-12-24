@@ -478,7 +478,8 @@ class Motor:
             link.step(now)
             c = self._frame_settings(c)
             ov_p, ov_own = self._zone_params(c)
-            if any(getattr(k, "needs_audio", False) for k in [c.cls] + [k for k, _ in ov_p.values()]):
+            if any(getattr(k, "needs_audio", False) or (k is KatmanliEfekt and q.tarif.ses and ozellikler.acik(self.s, "sarki"))
+                   for k, q in [(c.cls, c.p), *ov_p.values()]):
                 AUDIO.start()
             else:
                 AUDIO.stop()

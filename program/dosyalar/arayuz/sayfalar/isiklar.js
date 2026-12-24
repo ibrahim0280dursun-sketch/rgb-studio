@@ -1,9 +1,9 @@
-// Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, palet, yerleşim, gruplar, şemalar, tepkiler ve canlı sahne.
+// Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, efekt oluşturma (olustur.js), palet, yerleşim, gruplar, şemalar, tepkiler ve canlı sahne.
 // Python: Kopru.isiklar (durum), Kopru.sahne (kutular ve LED konumları), pencere.py saniyede 60 kez kare({k, y}) çağırır.
 "use strict";
 
 sayfalar.isiklar = (() => {
-  const SEKMELER = [["mod", "Efektler"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
+  const SEKMELER = [["mod", "Efektler"], ["olustur", "Oluştur"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
   let v = null;                 // py("isiklar") cevabı
   let sekme = "mod", arac = "sec", arama = "";
   let geo = null, renk = {};    // sahne ve çizim renkleri
@@ -33,6 +33,14 @@ sayfalar.isiklar = (() => {
   const not = t => el("p", "aciklama", t);
   const uygula = async (ad, ...a) => { const r = await py(ad, ...a); if (!hataVarsa(r)) ciz(r); };
 
+  const atolye = olusturSekmesi({ v: () => v, ciz: r => ciz(r), bitti: () => sekmeSec("mod") });
+  function sekmeSec(k) {
+    if (k !== "olustur") atolye.birak();
+    sekme = k; arac = k === "yer" ? "tasi" : "sec";
+    ciz();
+    if (k === "olustur") atolye.gir();
+  }
+
   // ================= sol panel =================
   function ciz(yeni) {
     if (yeni) v = yeni;
@@ -41,7 +49,7 @@ sayfalar.isiklar = (() => {
     const liste = govde.querySelector(".modlar"), kayma = liste ? liste.scrollTop : null, ust = govde.scrollTop;
     document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.map(([k, ad]) => {
       const say = { grup: v.gruplar.length, tepki: v.kisayollar.length }[k];
-      return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { sekme = k; arac = k === "yer" ? "tasi" : "sec"; ciz(); });
+      return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { if (k !== sekme) sekmeSec(k); });
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
     araclar.style.setProperty("--n", 5);
@@ -54,10 +62,10 @@ sayfalar.isiklar = (() => {
       ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da alan çiz  ·  Ctrl+A: hepsi  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır")
       : "Cihazları sürükle  ·  çerçevenin sağ / alt kenarını sürükle: alanı büyüt  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
     ipucuYaz();
-    const aranirken = document.activeElement?.id === "is-ara";
-    govde.replaceChildren(...{ mod: modlar, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
+    const odak = govde.contains(document.activeElement) && document.activeElement.id;       // yeniden çizince odak kaybolmasın
+    govde.replaceChildren(...{ mod: modlar, olustur: atolye.ciz, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
     govde.scrollTop = ust;
-    if (aranirken) govde.querySelector("#is-ara")?.focus();
+    if (odak) document.getElementById(odak)?.focus({ preventScroll: true });
     const yeniListe = govde.querySelector(".modlar");
     if (yeniListe) {
       if (kayma !== null) yeniListe.scrollTop = kayma;
@@ -105,10 +113,10 @@ sayfalar.isiklar = (() => {
     const fav = v.bolumler.some(b => b.modlar.some(m => m.k === v.hedef && m.fav));
     const araclar = el("div", "dizi iki ust-bosluk");
     araclar.append(dugme(fav ? "★  Favori" : "☆  Favori", "kucuk" + (fav ? " secili" : ""), () => uygula("mod_favori")),
-      dugme("✎  Düzenle", "kucuk" + (v.hedef_benim ? "" : " soluk"), () => modPenceresi(true)),
+      dugme("✎  Düzenle", "kucuk" + (v.hedef_benim ? "" : " soluk"), async () => { if (v.hedef_atolye && await atolye.duzenle()) sekmeSec("olustur"); else modPenceresi(true); }),
       dugme("🗑  Sil", "kucuk" + (v.hedef_benim ? " tehlike" : " soluk"), async () => {
         if (!v.hedef_benim) return bilgi("Sadece kendi oluşturduğun modlar silinebilir.");
-        if (await onayla("Bu mod silinsin mi?", "Sil", true)) uygula("mod_sil");
+        if (await onayla("Bu mod silinsin mi?", "Sil", true)) { await uygula("mod_sil"); atolye.silindi(); }
       }));
     if (n) araclar.append(dugme("⟲  Genel moda dönsün", "kucuk", () => uygula("genel_moda")));
     const yeni = dugme("＋  Yeni mod olarak kaydet", "onay tam ust-bosluk", () => modPenceresi(false));
@@ -124,9 +132,9 @@ sayfalar.isiklar = (() => {
       el("p", "aciklama", (n ? `${n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır.` : "Seçili cihaz yok: mod bütün cihazlara uygulanır.")
         + (v.ozel ? `  Kendi modu olan cihaz: ${v.ozel}.` : "")),
       ara, liste, yeni, araclar,
-      baslik("Renk paleti"),
+      ...(v.hedef_atolye ? [] : [baslik("Renk paleti"),
       ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
-      renkListesi(v.palet, l => py("palet", l)),
+      renkListesi(v.palet, l => py("palet", l))]),      // katmanlı efektin renkleri katmanlarındadır
       baslik("Hız, parlaklık ve yoğunluk"),
       kay("hiz", "speed", "Hız", 1), kay("parlaklik", "bright", "Parlaklık", 0), kay("yogunluk", "intensity", "Yoğunluk", 1),
       bilgiYazi,
@@ -549,7 +557,8 @@ sayfalar.isiklar = (() => {
     menuAc(e.clientX, e.clientY, ogeler);
   }
   function tus(e) {
-    if (acikSayfa !== "isiklar" || document.querySelector("dialog[open]") || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (acikSayfa !== "isiklar" || document.querySelector("dialog[open]") || (/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "range")) return;
+    atolye.tus(e);
     if (e.ctrlKey && e.key.toLowerCase() === "a") { e.preventDefault(); sec(gorunenler().map(k => k.id)); }
     else if (e.key === "Escape" && v && v.secili.length) sec([]);
   }
@@ -678,6 +687,7 @@ sayfalar.isiklar = (() => {
       window.addEventListener("mouseup", fareBirak);
       window.addEventListener("keydown", tus);
       await yenile();
+      if (sekme === "olustur") atolye.gir();
       py("sahne_ac", true);
       raf = requestAnimationFrame(sahneCiz);
       zaman = setInterval(async () => {         // ses ipucu, sahnenin ilk gelişi
@@ -689,6 +699,7 @@ sayfalar.isiklar = (() => {
       }, 2000);
     },
     kapat() {
+      atolye.birak();
       py("sahne_ac", false);
       cancelAnimationFrame(raf);
       clearInterval(zaman);

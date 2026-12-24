@@ -1,25 +1,20 @@
-"""Efekt Atölyesi'nin motoru: katmanlı efektler. Kendi mod kaydındaki tarif (custom_modes[i]["tarif"]) katman listesidir;
-her katman bir desen + renkler + ayarlar + alttakilerle karışımdır. Bir modu gösteren bütün LED'ler tek numpy dizisinde
-hesaplanır (cihaz cihaz değil): 144 FPS'e bu sayede sığar.
+"""Efekt Atölyesi'nin motoru: katmanlı efektler. Kendi mod kaydındaki tarifi (custom_modes[i]["tarif"]; biçimi tarif.py'de) çizer.
+Bir modu gösteren bütün LED'ler tek numpy dizisinde hesaplanır (cihaz cihaz değil): 144 FPS'e bu sayede sığar.
 
-Tarif: {"surum": 1, "katmanlar": [{"desen", "renkler": ["#rrggbb"], "hiz", "boyut", "opaklik", "fark": 0-100,
-"yon": DIRECTIONS'tan biri ya da None (cihazın yönü), "karisim", "acik"}]}; ilk katman en alttadır.
+Yeni desen: f(k, u, f, b, c, d) yaz, DESENLER'e ve tarif.DESENLER'e ekle. k: Yer, u: 0-1 akış sırası, f: evre (sn × hız), b: boyut 0-1,
+c: renkler (n×3), d: katmanın yönü. Dönüş: (renk, örtme 0-1); ikisi de bütün LED'ler için tek değer ya da LED başına olabilir.
 
-Yeni desen: f(k, u, f, b, c, d) yaz, DESENLER'e ekle. k: Yer, u: 0-1 akış sırası, f: evre (sn × hız), b: boyut 0-1, c: renkler
-(n×3), d: katmanın yönü. Dönüş: (renk, örtme 0-1); ikisi de bütün LED'ler için tek değer ya da LED başına olabilir.
-
-Bağlı olduğu modüller: efektler, yerlesim
+Bağlı olduğu modüller: efektler, ses, tarif, yerlesim
 """
 
 import math
-import re
 from types import SimpleNamespace
 
 from .efektler import Effect
-from .yerlesim import DIRECTIONS
+from .ses import AUDIO
+from .tarif import kapsam_turu, temizle
 
 np = None               # numpy yalnızca katmanlı efekt kullanılınca yüklenir (açılışı yavaşlatmasın)
-AZAMI_KATMAN = AZAMI_RENK = 6
 YATAY = ("Soldan sağa", "Sağdan sola")
 
 
@@ -179,12 +174,17 @@ def _cubuk(k, u, f, b, c, d):
     return _cizgi(c, u), np.clip((h - u) * 6 + .5, 0, 1)
 
 
+def _ses(k, u, f, b, c, d):
+    """f: evre değil, sesin o anki düzeyi (0-1)."""
+    return _cizgi(c, u), np.clip((f - u) * 8, 0, 1) if f > 0 else 0
+
+
 DESENLER = {"duz": _duz, "gecis": _gecis, "dalga": _dalga, "nabiz": _nabiz, "kayan": _kayan, "tarayici": _tarayici,
             "parilti": _parilti, "bloklar": _bloklar, "ates": _ates, "nefes": _nefes, "halka": _halka, "girdap": _girdap,
-            "plazma": _plazma, "yagmur": _yagmur, "simsek": _simsek, "dolgu": _dolgu, "dama": _dama, "cubuk": _cubuk}
+            "plazma": _plazma, "yagmur": _yagmur, "simsek": _simsek, "dolgu": _dolgu, "dama": _dama, "cubuk": _cubuk, "ses": _ses}
 
 
-# ---- karışımlar: z alttaki ışık, s bu katmanın rengi, a örtme × opaklık, o opaklık ----
+# ---- karışımlar: z alttaki ışık, s bu katmanın rengi, a örtme × opaklık, o opaklık (katmanın kapsamı dışında ikisi de 0) ----
 def _renklendir(z, s, a, o):
     return z + (s * (z.max(-1, keepdims=True) / np.maximum(1, s.max(-1, keepdims=True))) - z) * a
 
@@ -206,26 +206,29 @@ KARISIMLAR = {
 
 
 def hazirla(tarif):
-    """Tarifi motorun kullanacağı katman listesine çevirir. Bozuk alan varsayılanını alır, tanınmayan katman atlanır:
-    ayar dosyası ya da paylaşılan tarif ne olursa olsun motor durmaz. yukle() True dönmüş olmalı."""
-    def yuzde(k, ad, varsayilan):
-        try:
-            return max(0, min(100, int(k.get(ad, varsayilan)))) / 100
-        except (TypeError, ValueError, OverflowError):
-            return varsayilan / 100
+    """Tarifi (tarif.temizle ile doğrulayıp) motorun kullanacağı biçime çevirir. yukle() True dönmüş olmalı."""
+    t = temizle(tarif)
+    katmanlar = [SimpleNamespace(
+        desen=DESENLER[k["desen"]], renkler=np.array([[int(x[i:i + 2], 16) for i in (1, 3, 5)] for x in k["renkler"]], float),
+        hiz=k["hiz"] / 50, boyut=k["boyut"] / 100, opaklik=k["opaklik"] / 100, fark=k["fark"] / 25, yon=k["yon"],
+        karisim=KARISIMLAR[k["karisim"]], acik=k["acik"], kapsam=tuple(k["kapsam"])) for k in t["katmanlar"]]
+    return SimpleNamespace(katmanlar=katmanlar, adimlar=[(a["sure"], a["gecis"], frozenset(a["katman"])) for a in t["adimlar"]],
+                           ses=any(L.desen is _ses and L.acik for L in katmanlar))
 
-    ham = tarif.get("katmanlar") if isinstance(tarif, dict) else None
-    ham = [k for k in (ham if isinstance(ham, list) else []) if isinstance(k, dict) and str(k.get("desen")) in DESENLER]
-    out = []
-    for k in (ham or [{"desen": "duz"}])[:AZAMI_KATMAN]:
-        renkler = k.get("renkler") if isinstance(k.get("renkler"), list) else []
-        renkler = [x for x in renkler if isinstance(x, str) and re.fullmatch("#[0-9a-fA-F]{6}", x)][:AZAMI_RENK] or ["#8B5CF6"]
-        out.append(SimpleNamespace(
-            desen=DESENLER[k["desen"]], renkler=np.array([[int(x[i:i + 2], 16) for i in (1, 3, 5)] for x in renkler], float),
-            hiz=yuzde(k, "hiz", 50) * 2, boyut=yuzde(k, "boyut", 50), opaklik=yuzde(k, "opaklik", 100),
-            fark=yuzde(k, "fark", 0) * 4, yon=k.get("yon") if k.get("yon") in DIRECTIONS else None,
-            karisim=KARISIMLAR.get(str(k.get("karisim")), KARISIMLAR["ustune"]), acik=k.get("acik") is not False))
-    return out
+
+def adim(adimlar, t):
+    """t. saniyede (yanan katmanlar, geçilen adımın katmanları, geçiş oranı 0-1). Adım yoksa None: bütün katmanlar yanar."""
+    if not adimlar:
+        return None, None, 0
+    t %= sum(sure + gecis for sure, gecis, _ in adimlar)
+    for i, (sure, gecis, katman) in enumerate(adimlar):
+        if t < sure:
+            return katman, None, 0
+        if t < sure + gecis:
+            x = (t - sure) / gecis
+            return katman, adimlar[(i + 1) % len(adimlar)][2], x * x * (3 - 2 * x)
+        t -= sure + gecis
+    return adimlar[0][2], None, 0
 
 
 class Yer:
@@ -233,7 +236,7 @@ class Yer:
     dik sıra (capraz) istenen yön için bir kez hesaplanır; hedefler değişince Yer yeniden kurulur."""
 
     def __init__(self, hedefler):
-        self.hedefler, self._u, self._capraz = hedefler, {}, {}
+        self.hedefler, self._u, self._capraz, self._maske = hedefler, {}, {}, {}
         x, y, o, self.serit = [], [], [], []
         for tg in hedefler:
             n, pos = tg["n"], tg["pos"]
@@ -270,6 +273,15 @@ class Yer:
             self._capraz[yon] = np.where(self.serit, 0, np.where(yatay, self.y * 6, self.x * 22))
         return self._capraz[yon]
 
+    def maske(self, kapsam):
+        """Katmanın yandığı LED'ler (n×1, 0 / 1); kapsam boşsa None (hepsi)."""
+        if not kapsam:
+            return None
+        if kapsam not in self._maske:
+            self._maske[kapsam] = np.array([[float(kapsam_turu(tg.get("dtype"), tg.get("kind") == "fan") in kapsam or f"g:{tg.get('gid')}" in kapsam)]
+                                            for tg in self.hedefler for _ in range(tg["n"])])
+        return self._maske[kapsam]
+
 
 def cevre(noktalar):
     """Noktaları saran kutu: (x0, y0, x1, y1)."""
@@ -282,24 +294,48 @@ class KatmanliEfekt(Effect):
 
     def __init__(self):
         super().__init__()
-        self.evre, self.yer = [], None
+        self.evre, self.yer, self.sure, self.duzey = [], None, 0.0, 0.0
+
+    @staticmethod
+    def _birlestir(n, ornekler):
+        """Katman örneklerini [(katman, renk, örtme n×1, kapsam maskesi)] alttan üste karıştırır."""
+        z, dolu = np.zeros((n, 3)), None        # dolu: altında bir katman olan LED'ler (None: hiçbiri, True: hepsi)
+        for L, s, a, m in ornekler:
+            o = L.opaklik if m is None else L.opaklik * m
+            a = a * o
+            if dolu is None or L.karisim is KARISIMLAR["ustune"]:      # altı boş olan katman, karışımı ne olursa olsun üstüne çizilir
+                z = KARISIMLAR["ustune"](z, s, a, o)
+            elif dolu is True:
+                z = L.karisim(z, s, a, o)
+            else:
+                z = np.where(dolu > 0, L.karisim(z, s, a, o), KARISIMLAR["ustune"](z, s, a, o))
+            dolu = True if m is None or dolu is True else m if dolu is None else np.maximum(dolu, m)
+        return z
 
     def kare(self, hedefler, dt, p):
         """Hedeflerin hepsinin bu karedeki renkleri: {bölge: [[r, g, b], ...]}."""
         if self.yer is None or len(self.yer.hedefler) != len(hedefler) or \
                 any(a is not b for a, b in zip(self.yer.hedefler, hedefler)):
             self.yer = Yer(hedefler)
-        k, katmanlar = self.yer, p.tarif
+        k, katmanlar = self.yer, p.tarif.katmanlar
         self.evre = (self.evre + [0.0] * len(katmanlar))[:len(katmanlar)]
-        z, ilk = np.zeros((len(k.i), 3)), True
+        self.sure += dt
+        simdi, sonra, oran = adim(p.tarif.adimlar, self.sure)
+        if p.tarif.ses:
+            ses = AUDIO.snapshot(p.focus, p.sens)["level"]
+            self.duzey = max(ses, self.duzey - dt * 1.5)
+        ornekler = {}
         for j, L in enumerate(katmanlar):
             self.evre[j] += dt * L.hiz * p.speed
-            if not L.acik:
+            if not L.acik or not (simdi is None or j in simdi or (sonra and j in sonra)):
                 continue
-            s, a = L.desen(k, k.u(L.yon), self.evre[j] + L.fark, L.boyut, L.renkler, L.yon)
-            # görünen en alt katmanın altında bir şey yoktur: karışımı ne olursa olsun üstüne çizilir
-            z = (KARISIMLAR["ustune"] if ilk else L.karisim)(z, s, np.asarray(a)[..., None] * L.opaklik, L.opaklik)
-            ilk = False
+            f = min(1, self.duzey * (.25 + 1.5 * L.boyut)) if L.desen is _ses else self.evre[j] + L.fark
+            s, a = L.desen(k, k.u(L.yon), f, L.boyut, L.renkler, L.yon)
+            ornekler[j] = L, s, np.asarray(a)[..., None], k.maske(L.kapsam)
+        n = len(k.i)
+        z = self._birlestir(n, [o for j, o in ornekler.items() if simdi is None or j in simdi])
+        if sonra is not None:
+            z += (self._birlestir(n, [o for j, o in ornekler.items() if j in sonra]) - z) * oran
         out, i = {}, 0
         z = z.tolist()
         for tg in hedefler:

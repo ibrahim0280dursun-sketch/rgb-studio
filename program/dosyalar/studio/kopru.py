@@ -3,8 +3,8 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
-tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, modlar, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
+tarif, tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
 import json
@@ -14,7 +14,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
+from . import atolye, ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, tarif, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_hex, tr_key
 from .duvar_studio import Duvar, kutuphane
 from .duvar_studio.proje import we_ayari
@@ -24,6 +24,7 @@ from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_ico
 from .fare import ekranlar, Fare
 from . import izin_ekrani
 from .kipler import Kipler
+from .modlar import DENEME
 from .ikon import create_shortcut, ICON_B64
 from .kayit import gunluk
 from .reklam import ads_enabled, TEST_ADS
@@ -1468,17 +1469,16 @@ class Kopru:
                            "adlar": sorted((a._zone_title(m) for m in g["members"]), key=tr_key),
                            "yon": g.get("dir") if g.get("dir") in DIRECTIONS else f"genel ({a.direction.lower()})",
                            "mod": a._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"})
-        cls = a.effect_cls
         hint = ""
         with a.lock:
             scene = a.scene_ui
         hidden = set(a.s.get("hidden_zones") or [])
-        if getattr(cls, "needs_audio", False) and self._acik("sarki"):
+        if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
             hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
                                    (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
         return {
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
-            "hedef_benim": a._custom(target) is not None,
+            "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,
             "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
                                                "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
@@ -1515,6 +1515,8 @@ class Kopru:
     def sec(self, idler):
         a = self._app
         a.layout_multi = {z for z in idler if z in a.layout}
+        if a.deneme:
+            a._sync_zone_ov()          # denenen efekt yeni seçime geçer
         return self.isiklar()
 
     def mod_uygula(self, k):
@@ -1577,6 +1579,69 @@ class Kopru:
                 out["tarif"] = json.loads(json.dumps(kaynak["tarif"]))
             a._add_custom_mode(name, veri["temel"], out)
         return self._isik()
+
+    # ---- Efekt Atölyesi (Oluştur sekmesi) ----
+    def atolye_bilgi(self):
+        """Oluştur sekmesinin seçenekleri; numpy kurulu değilse {"hata"}."""
+        if not atolye.yukle():
+            return {"hata": "Katmanlı efektler için numpy paketi gerekli. Sistem sayfasından eksik paketleri kur."}
+        ses = self._acik("sarki")
+        return {"desenler": [{"k": k, "ad": ad, "not": yazi, "ayar": list(ayar), "boyut": boyut, "bas": bas}
+                             for k, (ad, yazi, ayar, boyut, bas) in tarif.DESENLER.items() if ses or k != "ses"],
+                "ses_acik": ses, "ses_adi": tarif.DESENLER["ses"][0],
+                "karisimlar": [{"k": k, "ad": ad, "not": yazi} for k, (ad, yazi) in tarif.KARISIMLAR.items()],
+                "paletler": [{"ad": ad, "renkler": r} for ad, r in tarif.PALETLER], "yonler": list(DIRECTIONS),
+                "azami": tarif.AZAMI_KATMAN, "sure": list(tarif.SURE), "gecis": list(tarif.GECIS),
+                "sablonlar": [{"ad": ad, "tarif": t} for ad, t in tarif.SABLONLAR if ses or all(k["desen"] != "ses" for k in t["katmanlar"])]}
+
+    def atolye_kapsamlar(self):
+        """Katmanın yanabileceği yerler: bilgisayarda bulunan cihaz türleri ve gruplar."""
+        a = self._app
+        var = {tarif.kapsam_turu(z["dtype"], z["fan_ok"] and z["zid"] in a.fans) for z in a.zone_info}
+        return [{"k": k, "ad": ad} for k, ad in tarif.KAPSAM.items() if k in var] + \
+               [{"k": "g:" + g["id"], "ad": "▣ " + g["name"]} for g in a.layout_groups]
+
+    def atolye_ac(self):
+        """Seçili (hedef) mod katmanlıysa düzenlenecek hâli: {"id", "ad", "tarif"}; değilse None."""
+        a = self._app
+        k = a._target_key()
+        m = a._custom(k)
+        return {"id": m["id"], "ad": m["name"], "tarif": tarif.temizle(m.get("tarif"))} if m and a._mode_cls(k) is atolye.KatmanliEfekt else None
+
+    def atolye_dene(self, veri, mid=None):
+        """Tarifi kaydetmeden cihazlarda gösterir; None: denemeyi bitirir."""
+        self._app._dene(veri and tarif.temizle(veri), mid)
+
+    def atolye_kaydet(self, mid, ad, veri):
+        """Efekti Modlarım'a yazar ve denendiği cihazlarda çalıştırır. Dönüş: isiklar() + "kayit": {"id", "ad"}."""
+        a, t = self._app, tarif.temizle(veri)
+        ad = str(ad or "").strip()[:40] or "Adsız efekt"
+        a._dene(None)
+        m = a._custom(f"c:{mid}") if mid else None
+        if m:
+            a._update_custom_mode(mid, ad, {"tarif": t})
+            if a._target_key() != "c:" + mid:
+                a._apply_mode("c:" + mid)
+        else:
+            m = a._add_custom_mode(ad, atolye.KatmanliEfekt.name,
+                                   {"palette": [], "speed": 1.0, "brightness": int(a.bright_pct), "intensity": 100, "tarif": t})
+        return {**self._isik(), "kayit": {"id": m["id"], "ad": m["name"]}}
+
+    def atolye_kod(self, ad, veri):
+        return tarif.koda(ad, veri)
+
+    def atolye_koddan(self, metin):
+        try:
+            ad, t = tarif.koddan(metin)
+        except ValueError as e:
+            return {"hata": str(e)}
+        return {"ad": ad, "tarif": t}
+
+    def atolye_yazidan(self, metin):
+        r = tarif.yazidan(metin)
+        if not r:
+            return {"hata": "Yazıda bildiğim bir desen ya da renk yok. Örnek: mor ve mavi yavaş dalga, üstünde beyaz parıltı"}
+        return {"ad": r[0], "tarif": r[1]}
 
     def genel_moda(self):
         self._app._reset_selected_modes()

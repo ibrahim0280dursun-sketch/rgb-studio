@@ -10,7 +10,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TESTS = [  # (dosya, ne test ediyor)
     ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt"),
-    ("atolye_test", "Efekt Atölyesi motoru: desenler, karışımlar, bozuk tarif, cihaza özel katmanlı mod, kopya / silme, hız"),
+    ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız"),
     ("kopru_test", "sayfanın çağırdığı işler (Kopru) çalışan motorla"),
     ("arayuz_test", "App, Kopru, olaylar, temalar, eksik paket ve açılamayan pencere"),
     ("ortak_test", "ortak.css ile stil.css çakışmaz; Finans Studio yanındaysa ortak.css ve ortak.js ikisinde aynı; aramadaki paneller sayfalarda var"),

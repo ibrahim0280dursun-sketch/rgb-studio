@@ -13,9 +13,13 @@ from . import ozellikler
 from .ayarlar import tr_key
 from .sahne import pct_from_speed
 
+DENEME = "c:_deneme"       # Oluştur sekmesinde kaydedilmeden denenen katmanlı efekt (App.deneme); ayarlara yazılmaz
+
 
 class Modlar:
     def _custom(self, key):
+        if key == DENEME:
+            return self.deneme
         if key and key.startswith("c:"):
             return next((m for m in self.custom_modes if m["id"] == key[2:]), None)
         return None
@@ -43,6 +47,18 @@ class Modlar:
     def _mode_tarif(self, key):
         """Katmanlı modun motora hazır katmanları (atolye.hazirla); öteki modlarda None."""
         return atolye.hazirla(self._custom(key).get("tarif")) if self._mode_cls(key) is atolye.KatmanliEfekt else None
+
+    def _ses_ister(self, key):
+        """Mod bilgisayarın sesini dinliyor mu (şarkı modu ya da ses desenli katmanlı mod)?"""
+        t = self._mode_tarif(key)
+        return bool(t and t.ses or getattr(self._mode_cls(key), "needs_audio", False))
+
+    def _dene(self, tarif, mid=None):
+        """Tarifi kaydetmeden seçili cihazlarda (seçim yoksa kendi modu olmayanlarda) gösterir; tarif None: eski modlara döner."""
+        m = self._custom(f"c:{mid}") or {"brightness": self.bright_pct}
+        self.deneme = {"id": DENEME[2:], "name": "", "palette": [], "speed": 1.0, "intensity": 100,
+                       **m, "base": atolye.KatmanliEfekt.name, "tarif": tarif} if tarif else None
+        self._sync_zone_ov()
 
     def _mode_name(self, key):
         m = self._custom(key)
@@ -203,14 +219,17 @@ class Modlar:
     def _sync_zone_ov(self):
         """zone_modes'u motorun okuyacağı biçime çevirir:
         {bölge: (anahtar, sınıf, odak, duyarlılık, eşik, kendi ayarları ya da None)}."""
-        ov = {}
-        for z, k in list(self.zone_modes.items()):
+        ov, own = {}, {}
+        deneme = [] if not self.deneme else self.layout_multi or [z for z in (*self.layout, "_onizleme") if z not in self.zone_modes]
+        for z, k in {**self.zone_modes, **dict.fromkeys(deneme, DENEME)}.items():
             cls = self._mode_cls(k)
             if cls is None:
                 self.zone_modes.pop(z, None)
                 continue
             au = self._mode_audio(k)
-            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], self._mode_own(k))
+            if k not in own:
+                own[k] = self._mode_own(k)
+            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], own[k])
         with self.lock:
             self.zone_ov = ov
         self.wake.set()
