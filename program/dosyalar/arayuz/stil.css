@@ -308,6 +308,20 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .ses-duzey > .kaydirici { flex: 2; margin: 0; }
 .ses-duzey > .dugme { width: 90px; flex: none; }
 .ses-duzey.sessiz > .kaydirici { opacity: .45; }
+/* ---- Ses sayfası: ekolayzır. Hazır ayarlar ve alttaki işlemler aynı sütunlarda: bütün düğmeler aynı boyda ---- */
+#ses-eq { container-type: inline-size; }
+#ses-eq > p { margin: 8px 0 0; }
+.ses-eq-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 12px 0; }
+.ses-eq-izgara > .dugme { height: var(--dugme-boy); padding: 0 8px; font-size: .95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#ses-eq input[type=range]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.ses-eq-bos { margin-bottom: 0; }
+.ses-eq-bos > .ad { flex: none; }
+.ses-eq-bos > select { flex: 1; min-width: 0; }
+@container (max-width: 520px) {
+  .ses-eq-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ses-eq-izgara > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  #ses-eq .kaydirici > :is(label, .deger) { width: 4em; }
+}
 .gc-form { display: grid; gap: 10px; margin-top: 12px; }
 .gc-form .tema-renk[hidden] { display: none; }
 .gc-form .satir { margin: 0; }

@@ -45,11 +45,33 @@ class Istek(SimpleHTTPRequestHandler):
         self._yaz(json.dumps(sonuc, ensure_ascii=False, default=str).encode(), "application/json")
 
 
+class SahteEQ:
+    hata, pid, hedef = "", None, None
+    def calistir(self, bos, hedef, bant): self.hedef = hedef
+    def hazir(self, hedef): return hedef is not None and hedef == self.hedef
+    def durdur(self, sure=0): self.hedef = None
+    def unut(self): self.hata = ""
+
+
+def sahte_ses(r, app):
+    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve ekolayzırın yardımcısı sahte."""
+    import studio.kopru as km, studio.ses_cikis as sc, studio.uygulama as uy
+    varsayilan = ["b"]
+    def yaz(dev, roller=(1, 0, 2)):
+        if 0 in roller: varsayilan[0] = dev
+    for m in (km, sc):
+        m.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}
+        m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], yaz
+    km.EQ = sc.EQ = uy.EQ = SahteEQ()
+    o = r.OUTPUTS
+    o.refresh, o.get_s, o.on_change, o.kaydet = o.step, lambda: app.s, lambda: None, app._autosave
+    o.step()
+
+
 if __name__ == "__main__":
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
-    r.OUTPUTS.refresh = lambda: None               # gerçek ses cihazlarına dokunma
-    r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}, "cur": "b", "head": None, "head_on": True}
+    sahte_ses(r, app)
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
     Istek.kopru = r.Kopru(app)
