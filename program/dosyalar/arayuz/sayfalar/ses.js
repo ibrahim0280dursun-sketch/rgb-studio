@@ -68,7 +68,7 @@ sayfalar.ses = (() => {
   function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
   const isaretli = x => (x > 0 ? "+" : "") + x;
 
-  // Dikey bantlar: gerçek kaydırıcılar (tek sıradakiler dar ara bant); arkalarında bantların birlikte verdiği eğri; +12'yi aşarsa sığacak kadar iner: biçimi görünsün (hesap: ses-eklentisi/suzgec.h)
+  // Dikey bantlar: gerçek kaydırıcılar (tek sıradakiler dar ara bant); arkalarında bantların birlikte verdiği eğri; en yüksek ve en alçak kaydırıcının dışına çıkmaz: hepsi +12 ise çizgi de +12'de düz (hesap: ses-eklentisi/suzgec.h)
   const EQ_CIZIM = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <linearGradient id="ses-eq-gecis" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
     <line x1="0" x2="100" y1="50" y2="50"/><polygon fill="url(#ses-eq-gecis)"/><polyline/></svg>`;
@@ -99,7 +99,8 @@ sayfalar.ses = (() => {
       const i = Math.min(Math.floor(t), n - 2), f = bantlar[i].f * (bantlar[i + 1].f / bantlar[i].f) ** (t - i);
       egri.push([(t + .5) * 100 / n, eqDb(bantlar, f)]);
     }
-    const tasan = Math.max(0, Math.max(...egri.map(e => e[1])) - 12), nokta = egri.map(([x, db]) => `${x},${(12 - Math.max(-12, db - tasan)) / .24}`);
+    const v = bantlar.map(k => +k.giris.value), ust = Math.max(0, ...v), alt = Math.min(0, ...v);
+    const nokta = egri.map(([x, db]) => `${x},${(12 - Math.max(alt, Math.min(ust, db))) / .24}`);
     alan.querySelector("polyline").setAttribute("points", nokta.join(" "));
     alan.querySelector("polygon").setAttribute("points", `${nokta.join(" ")} ${100 - 50 / n},100 ${50 / n},100`);
   }

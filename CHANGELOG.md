@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.34
+- Düzeltme: Ses > Ekolayzır'da bütün bantları +12'ye çekince arkadaki çizgi aşağıda ve dalgalı duruyordu, ayar olmamış gibi görünüyordu. Çizgi artık kaydırıcıların sınırında kalıyor: hepsi +12 ise o da +12'de düz. Ses değişmedi.
+
 ## 14.33
 - Düzeltme: kilit tuşu (Caps / Num / Scroll) kapanırken ışığı sönmesinin sonunda bir an yeniden parlıyordu. Artık tuş tepkisinin süresi boyunca kesintisiz söner.
 
