@@ -219,7 +219,7 @@ public:
         say(&Durum::hazirlanan);
         return S_OK;
     }
-    STDMETHODIMP IsInputFormatSupported(IAudioMediaType* cikis, IAudioMediaType* istenen, IAudioMediaType** olur) override { return uyar_mi(cikis, istenen, olur); }
+    STDMETHODIMP IsInputFormatSupported(IAudioMediaType* karsi, IAudioMediaType* istenen, IAudioMediaType** olur) override { return uyar_mi(karsi, istenen, olur); }
     STDMETHODIMP IsOutputFormatSupported(IAudioMediaType* giris, IAudioMediaType* istenen, IAudioMediaType** olur) override { return uyar_mi(giris, istenen, olur); }
     STDMETHODIMP GetInputChannelCount(UINT32* n) override {
         if (!n) return E_POINTER;
