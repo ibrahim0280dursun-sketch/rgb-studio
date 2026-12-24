@@ -80,7 +80,7 @@ assert yazilan == [("bos", .2, False)]
 class SahteAkis:
     hepsi = []
     def __init__(self, *a):
-        self.ac, self.bantlar, self.kapandi, self.hata, self.hazir = a, [], False, None, True
+        self.ac, self.bantlar, self.kapandi, self.hata, self.hazir, self.canli = a, [], False, None, True, True
         self.suzgec, self.tampon = self, e.Tampon(); SahteAkis.hepsi.append(self)
     def ayarla(self, b): self.bantlar.append(b)
     def kapat(self): self.kapandi = True
@@ -92,13 +92,13 @@ def dongu(kilitle=lambda: None):
                            lambda d, *v: duzey.update({d: v}), lambda *a: geri.append(a)))
     is_.start()
     return k, soz, geri, duzey, is_
-msg = lambda hedef, bant=e.DUZ: {"bos": "bos", "hedef": hedef, "bant": bant}
+msg = lambda hedef, bant=e.DUZ, no=1: {"bos": "bos", "hedef": hedef, "bant": bant, "no": no}
 k, soz, geri, duzey, is_ = dongu(); k.put(msg("kulak"))
-bekle(lambda: soz == [{"durum": "calisiyor", "hedef": "kulak"}]); assert duzey["bos"] == duzey["kulak"] == (.2, False)
+bekle(lambda: soz == [{"durum": "calisiyor", "hedef": "kulak", "no": 1}]); assert duzey["bos"] == duzey["kulak"] == (.2, False)
 duzey["bos"] = (.5, True); bekle(lambda: duzey["kulak"] == (.5, True))          # ses tuşları hedefe aktarılır
 k.put(msg("kulak", [1] * 10)); bekle(lambda: SahteAkis.hepsi[0].bantlar == [[1] * 10]); assert len(SahteAkis.hepsi) == 1
 SahteAkis.hepsi[0].tampon.takilma = 3; bekle(lambda: {"takilma": 3} in soz)
-k.put(msg("hop")); bekle(lambda: soz[-1] == {"durum": "calisiyor", "hedef": "hop"})
+k.put(msg("hop", no=2)); bekle(lambda: soz[-1] == {"durum": "calisiyor", "hedef": "hop", "no": 2})
 assert SahteAkis.hepsi[0].kapandi and SahteAkis.hepsi[1].ac == ("bos", "hop", e.DUZ)
 assert duzey == {"bos": (.7, True), "kulak": (.5, True), "hop": (.7, True)}     # yeni hedefin düzeyi eskisine yazılmaz
 k.put(None); is_.join(5); assert geri == [("bos", "hop")] and not any("hata" in x for x in soz)
@@ -109,7 +109,7 @@ assert "çıkarıldı" in soz[-1]["hata"] and geri == [("bos", "kulak")]
 k, soz, geri, duzey, is_ = dongu(); k.put(msg("yok")); is_.join(5); assert soz[-1]["hata"] and geri == [("bos", "yok")]     # açılışta hata
 def dolu(): raise RuntimeError("meşgul")
 k, soz, geri, duzey, is_ = dongu(dolu); k.put(msg("kulak")); is_.join(5)
-assert soz == [{"hata": "meşgul"}] and geri and not SahteAkis.hepsi and duzey["bos"] == (1.0, False)
+assert soz == [{"hata": "Ekolayzır çalışamadı: meşgul"}] and geri and not SahteAkis.hepsi and duzey["bos"] == (1.0, False)
 
 # ---- akış: sahte dinleme ve çalma cihazı ----
 class SahteCihaz:
@@ -122,7 +122,8 @@ class SahteCihaz:
     def _render_available_frames(self):
         if self.bozuk: raise RuntimeError("koptu")
         return max(0, min(1056, int((time.monotonic() - self.t) * 100) * 480 + 1056 - self.verilen))
-    def play(self, x): self.verilen += len(x); self.calinan.append(x)
+    def _render_buffer(self, n): self.bellek = bytearray(np.full(n * 2, 7, "float32").tobytes()); return [self.bellek]     # 7: yazılmamış bellek
+    def _render_release(self, n): self.verilen += n; self.calinan.append(np.frombuffer(self.bellek, "float32")[:n * 2].reshape(-1, 2))
 e.SESSIZLIK = .3
 mik, hop = SahteCihaz(), SahteCihaz(); a = e._Akis(lambda: mik, lambda: hop, e.DUZ)
 bekle(lambda: a.hazir); assert hop.acik and len(hop.calinan[0]) == 1056
@@ -154,7 +155,9 @@ class SahteSurec:
     def soyle(self, m): self.q.put(json.dumps(m) + "\n")
     def ol(self): self.bitti.set(); self.q.put(None)
     def kill(self): self.olduruldu = True; self.ol()
+    uyku = 0
     def wait(self, timeout=None):
+        u, self.uyku = self.uyku, 0; time.sleep(u)            # bilgisayar uyudu: bekleyen de durur
         if not self.bitti.wait(timeout): raise subprocess.TimeoutExpired("x", timeout)
 q = e.Ekolayzir(); q._baslat = SahteSurec; olay = []
 def degisti(): assert q._kilit.acquire(timeout=1); q._kilit.release(); olay.append(1)       # bizim kilidimiz tutulmadan çağrılır
@@ -162,7 +165,8 @@ q.degisti = degisti
 q.durdur(); assert q.pid is None and SahteSurec.son is None
 q.calistir("bos", "kulak", e.DUZ); assert not q.hazir("kulak") and q.pid == SahteSurec.son.pid
 bekle(lambda: SahteSurec.son.gelen == [msg("kulak")])
-SahteSurec.son.q.put("bozuk satır\n"); SahteSurec.son.soyle({"durum": "calisiyor", "hedef": "kulak"})
+calisiyor = lambda: SahteSurec.son.soyle({"durum": "calisiyor", "hedef": q._son["hedef"], "no": q._son["no"]})
+SahteSurec.son.q.put("bozuk satır\n"); calisiyor()
 bekle(lambda: q.hazir("kulak")); bekle(lambda: olay); assert not q.hazir("hop")
 n = len(SahteSurec.son.gelen); q.calistir("bos", "kulak", tuple(e.DUZ)); time.sleep(.05); assert len(SahteSurec.son.gelen) == n
 q.calistir("bos", "kulak", [1] * 10); assert q.hazir("kulak"); bekle(lambda: len(SahteSurec.son.gelen) == n + 1)     # yalnızca ayar: ses kesilmez
@@ -170,8 +174,8 @@ SahteSurec.son.soyle({"takilma": 4}); bekle(lambda: q.takilma == 4)
 q.calistir("bos", "hop", e.DUZ); assert not q.hazir("kulak") and not q.hazir("hop"); q.calistir("bos", "kulak", e.DUZ)
 ilk = SahteSurec.son; olay.clear(); ilk.ol(); bekle(lambda: olay); assert not q.hazir("kulak") and not q.hata and q.pid is None
 q.calistir("bos", "kulak", e.DUZ); assert SahteSurec.son is not ilk and q.takilma == 0
-SahteSurec.son.soyle({"hata": "cihaz gitti"}); SahteSurec.son.ol(); bekle(lambda: q.hata)      # 60 sn içinde ikinci ölüm
-assert "cihaz gitti" in q.hata and len(gunluk) == 2
+SahteSurec.son.soyle({"hata": "cihaz gitti"}); SahteSurec.son.soyle({"hata": "geri verilemedi"}); SahteSurec.son.ol(); bekle(lambda: q.hata)      # 60 sn içinde ikinci ölüm
+assert q.hata == "cihaz gitti" and len(gunluk) == 2
 son = SahteSurec.son; q.calistir("bos", "kulak", e.DUZ); assert SahteSurec.son is son       # hata silinmeden yeniden başlamaz
 q.durdur(); assert q.pid is None and not q.hazir("kulak") and q.hata
 q.unut(); assert not q.hata; q.calistir("bos", "kulak", e.DUZ); SahteSurec.son.ol(); bekle(lambda: q.pid is None); assert not q.hata
@@ -182,13 +186,87 @@ for i in range(500): q.calistir("bos", "kulak", [i % 12] * 10)
 assert time.monotonic() - t0 < 1; q.durdur(.1); assert SahteSurec.son.olduruldu and q.pid is None
 SahteSurec.takili = False
 q.degisti = lambda: q.durdur() if q.hazir("kulak") else 1 / 0                              # okuyan iş parçacığından durdurma; hatası yutulur
-q.calistir("bos", "kulak", e.DUZ); SahteSurec.son.soyle({"durum": "calisiyor", "hedef": "kulak"}); bekle(lambda: q.pid is None)
+q.calistir("bos", "kulak", e.DUZ); calisiyor(); bekle(lambda: q.pid is None)
 def acilmaz(): raise OSError("exe yok")
-q = e.Ekolayzir(); q._baslat = acilmaz; q.calistir("bos", "kulak", e.DUZ); assert "exe yok" in q.hata and q.pid is None
+q = e.Ekolayzir(); q._baslat = acilmaz; gunluk.clear(); q.calistir("bos", "kulak", e.DUZ); assert "exe yok" in q.hata and q.pid is None
+assert len(gunluk) == 1 and "exe yok" in gunluk[0][0]       # M2
+
+# ---- çalma: boş yer iki sorgu arasında büyürse de yazılmamış bellek çalınmaz ----
+import itertools
+class Buyuyen(SahteCihaz):
+    def __init__(self): super().__init__(); self.sira = itertools.cycle([480, 960])
+    def _render_available_frames(self): return next(self.sira)
+hop = Buyuyen(); a = e._Akis(SahteCihaz, lambda: hop, e.DUZ)
+bekle(lambda: len(hop.calinan) > 5 or a.hata); a.kapat(); assert not a.hata, a.hata
+assert not any((x == 7).any() for x in hop.calinan)
+
+# ---- geç gelen eski "calisiyor" yeni isteği hazır saydırmaz ----
+def esitle(n): SahteSurec.son.soyle({"takilma": n}); bekle(lambda: q.takilma == n)
+def calisti(i): SahteSurec.son.soyle({"durum": "calisiyor", "hedef": SahteSurec.son.gelen[i]["hedef"], "no": SahteSurec.son.gelen[i].get("no")})
+q = e.Ekolayzir(); q._baslat = SahteSurec
+q.calistir("bos1", "kulak", e.DUZ); q.calistir("bos2", "kulak", e.DUZ); q.calistir("bos2", "kulak", [1] * 10); bekle(lambda: len(SahteSurec.son.gelen) == 3)
+calisti(0); esitle(1); assert not q.hazir("kulak")
+calisti(1); bekle(lambda: q.hazir("kulak"))              # ayar bu arada değişti: aynı yolun onayı yine geçerli
+q.durdur(); q.calistir("bos", "kulak", e.DUZ); q.calistir("bos", "hop", e.DUZ); q.calistir("bos", "kulak", e.DUZ); bekle(lambda: len(SahteSurec.son.gelen) == 3)
+calisti(0); esitle(2); assert not q.hazir("kulak")
+calisti(2); bekle(lambda: q.hazir("kulak")); q.durdur()
+
+# ---- düzey iki yönde eşitlenir, ses birden yükselmez ----
+k, soz, geri, duzey, is_ = dongu(); duzey["kulak"] = (.6, False); k.put(msg("kulak")); bekle(lambda: soz)
+duzey["kulak"] = (.1, False); bekle(lambda: duzey["bos"] == (.1, False))        # kulaklığın kendi tekerleği
+duzey["bos"] = (.12, False); bekle(lambda: duzey["kulak"] == (.12, False)); k.put(None); is_.join(5)
+d2, yazma = {"bos": (.6, False), "kulak": (.6, False)}, []
+def kaba(dev, v, sessiz): yazma.append(dev); d2[dev] = (round(v * 20) / 20, sessiz)      # cihaz düzeyi yuvarlar
+son = e._duzey_esitle("bos", "kulak", (d2["bos"], d2["kulak"]), d2.get, kaba); assert not yazma
+d2["bos"] = (.62, False); son = e._duzey_esitle("bos", "kulak", son, d2.get, kaba); son = e._duzey_esitle("bos", "kulak", son, d2.get, kaba)
+assert yazma == ["kulak"] and d2 == {"bos": (.62, False), "kulak": (.6, False)}          # yuvarlama yankılanmaz
+d3 = {"bos": (1.0, False), "kulak": (.6, False)}
+son = e._duzey_hazirla("bos", "kulak", d3.get, lambda dev, *v: d3.update({dev: v, "kulak": (.1, False)}))     # hazırlanırken hedef kısıldı
+e._duzey_esitle("bos", "kulak", son, d3.get, lambda dev, *v: d3.update({dev: v})); assert d3["bos"] == (.1, False)
+
+# ---- takılan yardımcı ----
+# nabız iki iş parçacığının da ilerlemesine bağlı; uzun sessizlikte kapalı çalma sağlıklıdır
+e.SESSIZLIK = .3
+a = e._Akis(SahteCihaz, SahteCihaz, e.DUZ); time.sleep(1.3); assert a.canli and a.hazir; a.kapat()
+class Tikali(SahteCihaz):
+    def _render_available_frames(self): return 1056 if not self.calinan else 0
+class Donuk(SahteCihaz):
+    def _capture_available_frames(self): time.sleep(1.5); return 0
+e.SESSIZLIK = 30
+for m_, c_ in ((SahteCihaz, Tikali), (Donuk, SahteCihaz)):
+    a = e._Akis(m_, c_, e.DUZ); bekle(lambda: a.hazir); assert a.canli; bekle(lambda: not a.canli); assert not a.hata; a.kapat()
+
+e.NABIZ = .05
+k, soz, geri, duzey, is_ = dongu(); k.put(msg("kulak")); bekle(lambda: {"nabiz": 1} in soz); assert soz[0]["durum"] == "calisiyor"
+SahteAkis.hepsi[0].canli = False; time.sleep(.2); n = len(soz); time.sleep(.3); assert len(soz) == n; k.put(None); is_.join(5)
+SahteAkis.hazir = property(lambda self: False, lambda self, v: None)
+k, soz, geri, duzey, is_ = dongu(); k.put(msg("kulak")); time.sleep(.4); assert not soz; k.put(None); is_.join(5); del SahteAkis.hazir      # açılmadan nabız yok
+
+q = e.Ekolayzir(); q._baslat = SahteSurec; olay = []; q.degisti = lambda: olay.append(1); gunluk.clear()
+q.calistir("bos", "kulak", e.DUZ); time.sleep(.4); assert q.pid                 # açılışın süresi daha uzun
+calisiyor(); bekle(lambda: q.hazir("kulak")); p = SahteSurec.son
+for _ in range(10): p.soyle({"nabiz": 1}); time.sleep(.04)
+assert q.pid and len(olay) == 1                          # nabız degisti'yi çağırmaz
+p.uyku = .6; time.sleep(.65); p.soyle({"nabiz": 1}); time.sleep(.1); assert q.pid        # uyku: tek kaçan nabız
+bekle(lambda: q.pid is None); assert p.olduruldu and not q.hazir("kulak"); bekle(lambda: len(olay) == 2 and gunluk); assert "yanıt vermiyor" in gunluk[0][0]
+q.calistir("bos", "kulak", e.DUZ); bekle(lambda: q.hata); assert SahteSurec.son.olduruldu and "yanıt vermiyor" in q.hata      # açılışta takılan da biter
+e.NABIZ = 1
+
+# ana süreç gitti, _dongu takıldı: varsayılan yine verilir, geri verme de takılsa süreç biter
+cik, verilen = [], []
+e._son_care(("bos", "kulak"), lambda *a: verilen.append(a), cik.append, 0); assert verilen == [("bos", "kulak")] and cik == [0]
+e._son_care(("bos", "kulak"), lambda *a: time.sleep(30), cik.append, 0); assert cik == [0, 0]
+e._son_care(None, 1 / 1, cik.append, 0); assert cik == [0, 0, 0]
+if sys.platform == "win32":
+    kod = "import sys,time;sys.path.insert(0,sys.argv[1]);from studio import ekolayzir as e;e._dongu=lambda *a:time.sleep(99);e.yardimci()"
+    p = subprocess.Popen([sys.executable, "-B", "-c", kod, e.KLASOR], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf-8")
+    p.stdin.close()
+    try: assert p.wait(15) == 0
+    finally: p.kill()
 
 # gerçek süreç, var olmayan cihazla: hiçbir akış açılmaz, varsayılan değişmez; neden geri bildirilir
 if sys.platform == "win32":
     q = e.Ekolayzir(); gunluk.clear(); q.calistir("yok-bos", "yok-hedef", e.DUZ); assert q.pid
-    bekle(lambda: gunluk, 60); assert q.pid is None and "WinError" in gunluk[0][0], gunluk      # GetDevice'a kadar geldi: soundcard ve COM yüklendi
+    bekle(lambda: gunluk, 60); assert q.pid is None and ("WinError" in gunluk[0][0] or "Önceki ekolayzır" in gunluk[0][0]), gunluk      # GetDevice'a kadar geldi; ya da canlı bir yardımcı mutex'i tutuyor
     p = e.Ekolayzir()._baslat(); p.stdin.close(); assert p.wait(60) == 0 and not p.stdout.read()
 print("ekolayzır: tampon, yardımcı ve yönetici tamam")
