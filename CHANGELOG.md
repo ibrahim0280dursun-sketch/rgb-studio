@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.33
+- Düzeltme: kilit tuşu (Caps / Num / Scroll) kapanırken ışığı sönmesinin sonunda bir an yeniden parlıyordu. Artık tuş tepkisinin süresi boyunca kesintisiz söner.
+
 ## 14.32
 - Kod düzeni: arayüzün Python tarafı (kopru.py) sayfalara göre 6 dosyaya bölündü. Kullanımda değişen bir şey yok.
 
