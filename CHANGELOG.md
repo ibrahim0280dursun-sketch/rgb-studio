@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.27
+- Yeni: Işıklar > Oluştur. Kendi efektini en çok 6 katmanı üst üste koyarak yaparsın: 19 desen, 12 karışım türü, katman başına renk, hız, boyut, opaklık ve yön. Her değişiklik cihazlarda hemen görünür; Kaydet'e basınca efekt Modlarım'a eklenir. Belirli cihazlarda denemek için sahnede onları seç.
+- Zaman adımları: efekt sırayla farklı katmanlara geçer; her adımın süresini ve geçişini sen seçersin.
+- Bir katman yalnızca seçtiğin cihaz türlerinde ya da gruplarda yanabilir.
+- Yazıyla tarif et: "mor ve mavi yavaş dalga, üstünde beyaz parıltı" yaz, katmanlar kurulsun. İnternet gerekmez.
+- Paylaşım kodu: efektini tek satırlık kodla arkadaşına gönder, o da Koddan aç ile açsın. Başlamak için 10 hazır şablon da var.
+- Ses düzeyi deseni: ışık, bilgisayarda çalan sesin yüksekliği kadar uzar (Şarkı modları açıkken).
+
 ## 14.26
 - Telefon kumandası çok daha az veri kullanıyor: yalnızca değişen bilgi gidiyor, sayfa dosyaları sıkıştırılıyor ve telefonda saklanıyor. En çok ev dışında, mobil internette fark eder.
 - Telefonda PC sayfasında medya düğmeleri: önceki, oynat / duraklat, sonraki (evdeki ağda).

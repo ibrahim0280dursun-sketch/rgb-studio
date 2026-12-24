@@ -191,7 +191,7 @@ app.s["phone_remote"] = False
 r.PORT = 0
 assert k.telefon()["acik"] is False and k.telefon()["hata"] == ""
 d = k.telefon_ac(True); json.dumps(d)
-assert d["acik"] is True and d["hata"] == "" and cagri == [True] and app.s["phone_remote"] is True
+assert d["acik"] is True and d["hata"] == "" and cagri == [True] and app.s["phone_remote"] is True, (d["hata"], cagri)
 assert d["adres"].startswith("http://") and d["adres"].endswith(f":{k._telefon.port}")
 kod = k.telefon_kod(); assert len(kod["kod"]) == 6 and kod["sure"] == 120
 app.s["phone_tokens"] = [{"ad": "Pixel", "ozet": "x"}]

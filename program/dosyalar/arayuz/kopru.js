@@ -23,7 +23,7 @@ const IKONLAR = {
 // Aramada (Ctrl+K) çıkanlar: [sayfa, panel, eş anlamlılar, kapatılınca aramadan da çıkan özellik]. Panel "": sayfanın kendisi. Denetleyen: testler/ortak_test.py
 const ARAMA = [
   ["modlar", "", "oyun sinema kip uygulama aç duvar kağıdı"],
-  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik"],
+  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik"],
   ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
   ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
   ["ses", "Uygulama sesleri", "ses düzeyi karıştırıcı sessiz kıs"],
@@ -137,11 +137,12 @@ function dolu(i) {
 }
 
 // Renk karesi: tıklanınca renk seçici açılır; "Tamam" denince degis(#rrggbb).
-function renkGirisi(deger, degis) {
+function renkGirisi(deger, degis, canli) {
   const c = el("button", "renk-kare");
   c.value = deger; c.style.background = deger; c.title = "Rengi değiştir";
   c.addEventListener("click", async () => {
-    const yeni = await renkSec(c.value);
+    const yeni = await renkSec(c.value, null, canli);
+    if (canli && !yeni) canli(null);
     if (yeni) { c.value = yeni; c.style.background = yeni; degis(yeni); }
   });
   return c;
@@ -160,8 +161,8 @@ function hsvRgb(h, s, v) {
 }
 
 // Renk seçici penceresi: doygunluk / parlaklık alanı, ton çubuğu, R G B; seçilen "#rrggbb", vazgeçilirse null.
-// baslik verilirse (tema renkleri) şeffaflık da seçilir: tam görünür değilse "#rrggbbaa" döner.
-function renkSec(ilk, baslik) {
+// baslik verilirse (tema renkleri) şeffaflık da seçilir: tam görünür değilse "#rrggbbaa" döner. canli(renk): seçerken her değişiklikte.
+function renkSec(ilk, baslik, canli) {
   const p = pencereAc(baslik || "Renk seç"), kare = el("div", "rs-kare"), nokta = el("i"), ton = el("input", "rs-ton"), alt = el("div", "dizi rs-alt"), onizle = el("span", "damali rs-onizle"), boya = onizle.appendChild(el("i"));
   const kutular = ["R", "G", "B"].map(a => { const i = el("input"); i.type = "number"; i.min = 0; i.max = 255; i.title = a; return i; });
   let [h, s, v] = rgbHsv(hexRgb(ilk)), gorunur = ilk.length === 9 ? Math.round(parseInt(ilk.slice(7), 16) / 2.55) : 100;
@@ -171,6 +172,7 @@ function renkSec(ilk, baslik) {
     kare.style.setProperty("--ton", `hsl(${h} 100% 50%)`);
     nokta.style.left = s * 100 + "%"; nokta.style.top = (1 - v) * 100 + "%";
     boya.style.background = sonuc();
+    if (canli) canli(sonuc());
     ton.value = h;
     kutular.forEach((k, i) => { if (document.activeElement !== k) k.value = Math.round(c[i]); });
   };
@@ -196,9 +198,11 @@ function renkSec(ilk, baslik) {
 }
 
 // Renk listesi: her renk tek kutu; ✓ (kullanılsın mı), üzerine gelince ✕, ekle; sürükleyip bırakarak sıralanır. Her değişiklikte degis(liste).
+// sec: tik (✓ olsun mu), ekle (düğmenin yazısı), azami (en çok kaç renk), sor (eklerken renk seçtir), canli(liste): seçerken, vazgeçilince null.
 function renkListesi(renkler, degis, sec = {}) {
   const kok = el("div", "renkler");
   let suruklenen = null;
+  const dene = i => sec.canli && (rgb => sec.canli(rgb && Object.assign([...renkler], { [i]: { rgb, on: true } })));
   function ciz() {
     kok.replaceChildren();
     renkler.forEach((r, i) => {
@@ -223,7 +227,7 @@ function renkListesi(renkler, degis, sec = {}) {
         });
         k.append(t);
       }
-      k.append(renkGirisi(r.rgb, v => { r.rgb = v; degis(renkler); }));
+      k.append(renkGirisi(r.rgb, v => { r.rgb = v; degis(renkler); }, dene(i)));
       if (renkler.length > 1) {
         const sil = el("button", "renk-sil", "✕");
         sil.title = "Rengi sil";
@@ -232,7 +236,12 @@ function renkListesi(renkler, degis, sec = {}) {
       }
       kok.append(k);
     });
-    kok.append(dugme(sec.ekle || "＋  Renk ekle", "kucuk", () => { renkler.push({ rgb: "#8b5cf6", on: true }); ciz(); degis(renkler); }));
+    if (renkler.length >= sec.azami) return;
+    kok.append(dugme(sec.ekle || "＋  Renk ekle", "kucuk", async () => {
+      const canli = dene(renkler.length), rgb = sec.sor ? await renkSec("#8b5cf6", null, canli) : "#8b5cf6";
+      if (!rgb) { if (canli) canli(null); return; }
+      renkler.push({ rgb, on: true }); ciz(); degis(renkler);
+    }));
   }
   ciz();
   return kok;

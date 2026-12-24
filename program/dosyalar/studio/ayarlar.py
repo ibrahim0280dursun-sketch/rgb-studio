@@ -77,7 +77,7 @@ DEFAULTS = {
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
-    "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]
+    "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]; katmanlı modda base "Atölye" + "tarif" (atolye.py)
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
     "zone_modes": {},      # cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)

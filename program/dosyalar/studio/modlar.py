@@ -1,20 +1,25 @@
 """App'in mod yönetimi: mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>', favoriler, kendi modların, cihaza özel mod.
 
-Bağlı olduğu modüller: ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
+Bağlı olduğu modüller: atolye, ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
 """
 
 import time
 
-from .efektler import EFFECTS
+from . import atolye
+from .efektler import EFFECTS, RainbowWave
 from .ses import FOCUS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from . import ozellikler
 from .ayarlar import tr_key
 from .sahne import pct_from_speed
 
+DENEME = "c:_deneme"       # Oluştur sekmesinde kaydedilmeden denenen katmanlı efekt (App.deneme); ayarlara yazılmaz
+
 
 class Modlar:
     def _custom(self, key):
+        if key == DENEME:
+            return self.deneme
         if key and key.startswith("c:"):
             return next((m for m in self.custom_modes if m["id"] == key[2:]), None)
         return None
@@ -35,7 +40,25 @@ class Modlar:
                 return None
             return cls
         m = self._custom(key)
+        if m and m["base"] == atolye.KatmanliEfekt.name:
+            return atolye.KatmanliEfekt if atolye.yukle() else None
         return by_name.get(m["base"]) if m else None
+
+    def _mode_tarif(self, key):
+        """Katmanlı modun motora hazır katmanları (atolye.hazirla); öteki modlarda None."""
+        return atolye.hazirla(self._custom(key).get("tarif")) if self._mode_cls(key) is atolye.KatmanliEfekt else None
+
+    def _ses_ister(self, key):
+        """Mod bilgisayarın sesini dinliyor mu (şarkı modu ya da ses desenli katmanlı mod)?"""
+        t = self._mode_tarif(key)
+        return bool(t and t.ses or getattr(self._mode_cls(key), "needs_audio", False))
+
+    def _dene(self, tarif, mid=None):
+        """Tarifi kaydetmeden seçili cihazlarda (seçim yoksa kendi modu olmayanlarda) gösterir; tarif None: eski modlara döner."""
+        m = self._custom(f"c:{mid}") or {"brightness": self.bright_pct}
+        self.deneme = {"id": DENEME[2:], "name": "", "palette": [], "speed": 1.0, "intensity": 100,
+                       **m, "base": atolye.KatmanliEfekt.name, "tarif": tarif} if tarif else None
+        self._sync_zone_ov()
 
     def _mode_name(self, key):
         m = self._custom(key)
@@ -102,10 +125,11 @@ class Modlar:
             self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
             self._sync_palette()
             self._set_sliders(pct_from_speed(m.get("speed", 1.0)), m.get("brightness"), m.get("intensity", 100))
-        au = self._mode_audio(key)
+        au, tarif = self._mode_audio(key), self._mode_tarif(key)
         with self.lock:
             self.effect_cls = cls
             self.params.focus, self.params.sens, self.params.thr = au["focus"], au["sens"], au["thr"]
+            self.params.tarif = tarif
             self.instances = {}
         self.wake.set()
 
@@ -177,7 +201,8 @@ class Modlar:
         self._sync_zone_ov()                     # bu modu kullanan cihazlar genel moda döner
         if self.mode_key == key:
             multi, self.layout_multi = self.layout_multi, set()
-            self._apply_mode("b:" + m["base"])
+            taban = "b:" + m["base"]
+            self._apply_mode(taban if self._mode_cls(taban) else "b:" + RainbowWave.name)      # katmanlı modun hazır karşılığı yok
             self.layout_multi = multi
 
     def _mode_own(self, key):
@@ -188,20 +213,23 @@ class Modlar:
             return None
         on = [tuple(c["rgb"]) for c in m.get("palette") or [] if c.get("on", True)] or \
             [tuple(c["rgb"]) for c in (m.get("palette") or [])[:1]]
-        return {"colors": on or None, "speed": float(m.get("speed", 1.0)),
+        return {"colors": on or None, "speed": float(m.get("speed", 1.0)), "tarif": self._mode_tarif(key),
                 "brightness": int(m.get("brightness", 100)) / 100, "intensity": max(1, int(m.get("intensity", 100))) / 100}
 
     def _sync_zone_ov(self):
         """zone_modes'u motorun okuyacağı biçime çevirir:
         {bölge: (anahtar, sınıf, odak, duyarlılık, eşik, kendi ayarları ya da None)}."""
-        ov = {}
-        for z, k in list(self.zone_modes.items()):
+        ov, own = {}, {}
+        deneme = [] if not self.deneme else self.layout_multi or [z for z in (*self.layout, "_onizleme") if z not in self.zone_modes]
+        for z, k in {**self.zone_modes, **dict.fromkeys(deneme, DENEME)}.items():
             cls = self._mode_cls(k)
             if cls is None:
                 self.zone_modes.pop(z, None)
                 continue
             au = self._mode_audio(k)
-            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], self._mode_own(k))
+            if k not in own:
+                own[k] = self._mode_own(k)
+            ov[z] = (k, cls, au["focus"], au["sens"], au["thr"], own[k])
         with self.lock:
             self.zone_ov = ov
         self.wake.set()

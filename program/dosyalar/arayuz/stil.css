@@ -128,6 +128,22 @@ dialog.pencere input[type=text] { width: 100%; }
 .tus-kutu { padding: 12px 14px; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 60%, transparent); font-weight: 600; font-size: 1.1em; margin-top: 6px; }
 .tani { font: 12px Consolas, monospace; white-space: pre; min-height: 6.5em; opacity: .7; padding: 6px 8px; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .2); margin-top: 4px; overflow: hidden; }
 
+/* ---- Oluştur sekmesi (sayfalar/olustur.js) ---- */
+.katmanlar { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.katmanlar li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 34px 34px; gap: 4px; padding: 3px; border: 1px solid var(--cam-cizgi); border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 55%, transparent); }
+.katmanlar li.secili { border-color: var(--vurgu); box-shadow: inset 0 0 0 1px var(--vurgu); }
+.katmanlar li.suruklenen { position: relative; z-index: 1; border-color: var(--yazi); background: var(--kart-dolu); cursor: grabbing; }
+.katmanlar li > .dugme { width: auto; height: auto; min-height: 46px; padding: 0; background: none; border-color: transparent; }
+.katmanlar li > .tut { cursor: grab; opacity: .6; touch-action: none; }
+.katmanlar .sec { all: unset; cursor: pointer; display: grid; gap: 1px; padding: 3px 8px; user-select: none; border-radius: var(--kose-kucuk); }
+.katmanlar .sec:focus-visible { outline: 2px solid var(--vurgu); }
+.katmanlar small { opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.katmanlar .serit { height: 5px; border-radius: 3px; margin-top: 2px; }
+.katmanlar .gizli .sec { opacity: .4; }
+.olustur-alt { position: sticky; bottom: 0; z-index: 2; margin-top: 16px; padding-top: 10px; background: var(--kart-dolu); border-top: 1px solid var(--cam-cizgi); }
+.olustur-alt .aciklama { margin: 0 0 8px; }
+#kt-ad { width: 100%; box-sizing: border-box; }
+
 /* ---- Sağ tuş menüsü ---- */
 .acilir { position: fixed; z-index: 50; min-width: 210px; max-height: 70vh; overflow-y: auto; padding: 4px; border-radius: var(--kose-kucuk);
   background: var(--kart-dolu); border: 1px solid var(--cam-cizgi); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
