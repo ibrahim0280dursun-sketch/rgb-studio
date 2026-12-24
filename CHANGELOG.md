@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.39
+- Renk gösteren kutular her yerde kare: Işıklar'daki renk paleti ve tepki renkleri, Duvar kağıdı editöründeki renk seçimi, telefondaki renk seçici önizlemesi ve Modlar'daki duvar rengi işareti.
+
 ## 14.38
 - Sol menü daha yumuşak daralıp genişliyor: simgeler artık ortaya zıplamıyor, yazılar iki satıra bölünmüyor, alttaki durum satırı ve düğme yerinden oynamıyor.
 

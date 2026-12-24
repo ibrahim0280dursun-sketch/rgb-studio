@@ -54,6 +54,7 @@ def gez():
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
             assert js("!document.querySelector('.dugme .soru')"), k+": soru işareti düğmenin içinde"
+            assert js("[...document.querySelectorAll('#sayfa :is(.renk-kare, .damali)')].every(e=>Math.abs(e.offsetWidth-e.offsetHeight)<=1)"), k+": renk kutusu kare değil"
             assert js("[...document.querySelectorAll('#sayfa > h1')].map(h=>h.textContent).join('|')")==ad, k+": sayfa başlığı"
         # kapatılan özelliğin sayfası istenirse (pawnioSor açık sayfayı yeniden açar) Sistem açılır
         app.s["kapali"].append("fan")
