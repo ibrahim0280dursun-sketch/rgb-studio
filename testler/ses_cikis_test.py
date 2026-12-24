@@ -59,6 +59,14 @@ assert [x["id"] for x in r.audio_rows(s3, v3)["shown"]] == ["hop", "yeni"] and "
 s3 = {"audio_order": ["eski", "hop"], "audio_hidden": ["eski"], "audio_names": {"eski": "Kulaklık"}}
 w3 = r.audio_rows(s3, v3); assert s3["audio_order"] == ["yeni", "hop"] and w3["hidden"] == [{"id": "yeni", "name": "Kulaklık"}]
 v3["active"]["iki"] = "Kulaklık"; assert len(r.audio_rows({}, v3)["shown"]) == 3
+# Yenile: artık bilgisayarda olmayan çıkışlar görünen ve gizlenen listeden silinir; ekolayzır ayarı kalır, cihaz listesi boşsa dokunulmaz
+s4 = {"audio_order": ["hop", "eski", "sonar", "yeni"], "audio_hidden": ["sonar", "yeni"], "eq": {"cihaz": {"eski": [1]}},
+      "audio_names": {"hop": "Hoparlör", "yeni": "Kulaklık", "eski": "Eski kart", "sonar": "Sonar"}}
+v4 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "head": None, "head_on": True}
+r.audio_forget(s4, {}); assert len(s4["audio_order"]) == 4
+r.audio_forget(s4, v4["active"]); w4 = r.audio_rows(s4, v4)
+assert [x["id"] for x in w4["shown"]] == ["hop"] and [x["id"] for x in w4["hidden"]] == ["yeni"]
+assert s4["audio_order"] == ["hop", "yeni"] and s4["eq"]["cihaz"] == {"eski": [1]} and "sonar" not in s4["audio_names"]
 # --- ses düzeyleri (telefon): bir programın bütün oturumları tek satır, çalanınki gösterilir, sistem sesleri en sonda
 from studio import ses_duzey as sd
 g = sd.grupla([("", False, 1.0, False), ("spotify.exe", False, 0.2, True), ("çizim.exe", False, 0.333, False), ("discord.exe", True, 1.0, False),

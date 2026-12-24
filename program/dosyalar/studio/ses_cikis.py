@@ -263,6 +263,16 @@ def audio_rows(s, view):
             "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names]}
 
 
+def audio_forget(s, active):
+    """Yenile: Windows'un artık etkin görmediği çıkışları görünen ve gizlenen listeden siler. Cihaz yeniden takılırsa sona eklenir."""
+    if not active:                    # ses hizmeti yeniden başlıyor olabilir: bütün sıra silinmesin
+        return
+    for k in ("audio_order", "audio_hidden"):
+        s[k] = [i for i in s.get(k) or [] if i in active]
+    eq = (s.get("eq") or {}).get("cihaz", {})       # adı kalsın: aynı cihaz yeni kimlikle gelirse ekolayzır ayarı ona geçer
+    s["audio_names"] = {i: n for i, n in (s.get("audio_names") or {}).items() if i in active or i in eq}
+
+
 def audio_move(s, dev, step):
     """Cihazı görünen listede bir yukarı (-1) / aşağı (+1) taşır. Taşındıysa True."""
     order = list(s.get("audio_order") or [])

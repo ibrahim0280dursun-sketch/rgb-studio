@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.38
+- Düzeltme: Ses > Ses çıkışları > Yenile, artık bilgisayarda olmayan ses çıkışlarını (kaldırılan SteelSeries Sonar gibi) listede ve Gizlenen cihazlar altında bırakıyordu. Artık siler; cihaz geri gelirse listenin sonuna eklenir, ekolayzır ayarı korunur.
+
 ## 14.37
 - Test düzeni: gerçek pencere testi artık tek başına çalışıyor, yük altında takılıp sürümü geciktirmiyor. Kullanımda değişen bir şey yok.
 
