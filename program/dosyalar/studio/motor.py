@@ -16,7 +16,7 @@ from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import INPUT, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
+from .tepkiler import hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
 from .baglanti import Baglanti
@@ -322,7 +322,7 @@ class Motor:
             c.p = SimpleNamespace(**vars(self.params))
 
     def _read_inputs(self, now, c, targets, fx):
-        """Basılan tuş / düğme ve kısayolları işler; fx: süren ışıklar (wave: dalga, row: yatay dalga, spot: tek LED / cihaz)."""
+        """Basılan tuş / düğme ve kısayolları işler; fx: süren ışıklar (wave: dalga, row: yatay dalga, spot: LED'ler ya da None = bütün cihaz)."""
         if c.react_kb != "Kapalı" or c.react_ms != "Kapalı" or any(c.lock_cfg.values()) or INPUT.hotkeys:
             INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
         boards = [tg for tg in targets if tg["dtype"] in ("KEYBOARD", "KEYPAD")]
@@ -343,12 +343,12 @@ class Motor:
                 # tepki olarak seçilen Renk değiştir: fare tıklaması fareyi, tuş klavyeyi kaynak sayar
                 self._change_colors(c, targets, self._color_scope(targets, INPUT.hotkey_src if kind == "hotkey" else
                                                                   frozenset(["mouse:"] if kind == "click" else ())))
-            elif mode in (KB_KEY, KB_ROW) and kind == "key":
+            elif mode in (KB_KEY, KB_HEX, KB_ROW) and kind == "key":
                 tg, idx = next(((tg, i) for tg in boards for i in [key_led(tg, data)] if i is not None), (None, None))
                 if tg and mode == KB_ROW:
                     fx.row.append((now, tg["id"], tg["pos"][idx]))
                 elif tg:
-                    fx.spot.append((now, tg["id"], idx))
+                    fx.spot.append((now, tg["id"], hex_neighbors(tg["mat"], idx) if mode == KB_HEX else {idx}))
             elif mode in (MS_ALL, MS_KEY) and kind == "click":
                 mice = [tg for tg in targets if tg["dtype"] == "MOUSE"]
                 if mode == MS_ALL:
@@ -356,7 +356,7 @@ class Motor:
                 else:
                     hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)] if i is not None), None)
                     if hit:
-                        fx.spot.append((now, hit[0]["id"], hit[1]))
+                        fx.spot.append((now, hit[0]["id"], {hit[1]}))
                     elif mice:        # LED adları düğmeyi söylemiyorsa: tek LED'li bölgeyi / ilk bölgeyi yak
                         fx.spot.append((now, min(mice, key=lambda tg: tg["n"])["id"], None))
             elif mode == KB_WAVE and kind == "key":
@@ -416,15 +416,16 @@ class Motor:
         if mine:
             cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, col_wave, tg["mat"][1] if tg["mat"] else 6)
         life = c.ms_life if tg["dtype"] == "MOUSE" else c.kb_life
-        for t0, tid, idx in fx.spot:
+        for t0, tid, leds in fx.spot:
             if tid == tg["id"]:
                 k = max(0.0, 1 - (now - t0) / life) ** 1.5
-                cols = [mix(col, col_spot, k) if idx is None or idx == j else col for j, col in enumerate(cols)]
+                cols = [mix(col, col_spot, k) if leds is None or j in leds else col for j, col in enumerate(cols)]
         return cols
 
     @staticmethod
-    def _draw_locks(tg, cols, c, locks):
-        """Kilit tuşlarının ışığı (LED'i olan her cihazda, klavye türü şart değil): açıkken kalıcı renk, basınca kısa yanıp sönme."""
+    def _draw_locks(tg, cols, c, locks, raw):
+        """Kilit tuşlarının ışığı (LED'i olan her cihazda, klavye türü şart değil): açıkken kalıcı renk, basınca yanıp sönme.
+        raw: tuş tepkisi çizilmeden önceki renkler; yanıp sönme bunların üstünde belirir (tepki tuşu bir anda yakmasın)."""
         n, lmap, cols = tg["n"], tg["lock_leds"], list(cols)
 
         def leds(name, use_map):
@@ -437,19 +438,20 @@ class Motor:
             if not (on and c.lock_cfg.get(name)):
                 continue
             # kalıcı renk, basışın ışığı (geçiş rengi / tuş tepkisi) sönünce gelir
-            if (c.lock_flash or c.react_kb in (KB_KEY, KB_ROW, KB_WAVE)) and \
+            if (c.lock_flash or c.react_kb in (KB_KEY, KB_HEX, KB_ROW, KB_WAVE)) and \
                     time.time() - INPUT.lock_track.get(name, (on, 0.0))[1] < c.kb_life:
                 continue
             for i in leds(name, lmap is not None):
                 cols[i] = c.lock_col
         if c.lock_flash:
             for name, on, t0 in list(INPUT.lock_flash):
-                k = lock_flash_power(time.time() - t0, c.kb_life if on else LOCK_FLASH_TIME)
-                # son basışla tersine dönen yanıp sönme biter (açılıp hemen kapatıldı)
-                if k <= 0 or not c.lock_cfg.get(name) or on != INPUT.lock_track.get(name, (on,))[0]:
+                age, life = time.time() - t0, c.kb_life if on else LOCK_FLASH_TIME
+                # yalnızca son basış: açılıp hemen kapatılınca önceki yanıp sönme biter
+                if age >= life or not c.lock_cfg.get(name) or (on, t0) != INPUT.lock_track.get(name):
                     continue
+                k, rising = lock_flash_power(age, on, life)
                 for i in leds(name, bool(lmap and lmap.get(name))):
-                    cols[i] = mix(cols[i], c.lock_flash_col, k)
+                    cols[i] = mix(c.lock_col if on and not rising else raw[i], c.lock_flash_col, k)
         return cols
 
     def _engine(self):
@@ -557,12 +559,13 @@ class Motor:
                                     for pc, nc in zip(prev, cols)]
                         trails[tg["id"]] = cols
                     if c.bright > 0:
+                        raw = cols
                         if fx.wave or fx.row or fx.spot:
                             rc = react_color(c.react_cols, ri, mp.colors) if c.react_cols and mcls.colors else ripple_col     # modun renginden ayrışsın
                             kc = c.light["kb"] or rc                # klavye tepkisinin rengi: seçildiyse o
                             cols = self._draw_reactions(tg, cols, now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
                         if tg["keys"] and (locks or INPUT.lock_flash):
-                            cols = self._draw_locks(tg, cols, c, locks)
+                            cols = self._draw_locks(tg, cols, c, locks, raw)
                     if c.probe and c.probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
                         cols = [WHITE if i == c.probe[1] else (18, 18, 18) for i in range(n)]
                     cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]

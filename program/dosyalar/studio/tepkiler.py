@@ -23,7 +23,8 @@ from .tuslar import canon_key, key_labels, KEYS, layout_iso
 # Klavye ve farede aynı sıra: Kapalı – Mod değiştir – Renk değiştir – Tuş ışığı (2 çeşit)
 KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay dalga)"
 MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
-KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_WAVE, KB_ROW)
+KB_HEX = "Tuş ışığı (altıgen)"
+KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_HEX, KB_WAVE, KB_ROW)
 MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_KEY, MS_ALL)
 OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
@@ -117,6 +118,7 @@ def key_candidates(key, scan=0):
 
 
 LOCK_FLASH_TIME = 0.9     # kilit tuşu açılıp kapanınca yanıp sönme süresi (sn)
+LOCK_RISE_TIME = 0.4      # kilit açılınca rengin belirme süresi (sn)
 LOCK_KEY_NAMES = {"caps_lock": "caps", "num_lock": "num", "scroll_lock": "scroll"}
 LOCK_VKS = {0x14: "caps", 0x90: "num", 0x91: "scroll"}
 
@@ -550,9 +552,14 @@ def clean_react_time(raw):
     return out
 
 
-def lock_flash_power(age, life=LOCK_FLASH_TIME):
-    """Kilit tuşunun yanıp sönme rengi: ilk yarıda tam görünür (arkasındaki kalıcı renge hemen karışmasın), sonra söner."""
-    return max(0.0, min(1.0, 2 * (1 - age / life)))
+def lock_flash_power(age, on, life=LOCK_FLASH_TIME):
+    """Kilit tuşunun yanıp sönme rengi: (gücü, yükseliyor mu). Açılınca yavaşça yanar, yarıya kadar tam kalır, sonra kalıcı
+    renge karışır; kapanınca baştan sona yavaşça söner."""
+    rise = min(LOCK_RISE_TIME, life / 2)
+    up = on and age < rise
+    k = age / rise if up else (2 if on else 1) * (1 - age / life)
+    k = max(0.0, min(1.0, k))
+    return k * k * (3 - 2 * k), up
 
 
 def _wave(gap, width2, tail):
@@ -579,6 +586,30 @@ def row_overlay(cols, positions, box4, fx, now, color, rows=6):
                 k = _wave(abs(px - ox) - radius, wide, w / 3) * fade
                 if k > 0.02:
                     out[i] = mix(out[i], color, min(1.0, k))
+    return out
+
+
+ROW_SHIFT = (0, .75, .25, 0, .5)     # alttan yukarı: harf bloğunun satırları gerçek klavyede bu kadar (tuş) sağa kayıktır
+
+
+def hex_neighbors(mat, idx):
+    """Basılan tuş ve çevresindeki altı tuş (S: A D W E Z X). mat: matrix_columns; kenarda olmayan yön atlanır.
+    shortcut: harflerin haritada düz sütunlarda durduğu varsayılır (Q, A, Z aynı sütunda); değilse çapraz komşu bir tuş kayar."""
+    if not mat:
+        return {idx}
+    _, h, col, row = mat
+
+    def x(i):
+        up = h - 1 - row[i]
+        if col[i] == 0 and up in (2, 3):         # Caps Lock ve Tab geniştir: ortaları sağda
+            return .9
+        return col[i] + (ROW_SHIFT[up] if up < len(ROW_SHIFT) and col[i] < 15 else 0)
+
+    near = [(x(i) - x(idx), row[i] - row[idx], i) for i in range(len(col)) if i != idx]
+    out = {idx}
+    for side in (-1, 1):
+        out.update(i for _, i in sorted((abs(dx), i) for dx, dy, i in near if dy == 0 and 0 < dx * side < 5)[:1])      # boşluğun komşusu 4 sütun ötede
+        out.update(i for _, _, i in sorted((abs(dx), -dx, i) for dx, dy, i in near if dy == side and abs(dx) < 1.3)[:2])
     return out
 
 

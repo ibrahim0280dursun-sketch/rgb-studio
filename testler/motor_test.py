@@ -155,6 +155,10 @@ def bas(k=q): kl.kw["on_release"](k); kl.kw["on_press"](k)
 palet((0,0,0)); app.react_colors=[(0,255,0)]; time.sleep(0.3)
 bas(); assert bekle(lambda: renk(kb,qi)[1]>150, 0.5) and renk(kb,esc)==(0,0,0)
 ml.kw["on_click"](0,0,NS(name="left"),True); assert bekle(lambda: renk(fare)[1]>150, 0.5)
+app._set_reaction("kb", r.KB_HEX); time.sleep(0.7); bas(); assert bekle(lambda: renk(kb,qi)[1]>150 and renk(kb,keys.index("Key: W"))[1]>150, 0.5) and renk(kb,keys.index("Key: Space"))==(0,0,0)
+satirlar=["`1234567890-=","T.QWERTYUIOP[]","C.ASDFGHJKL;'","L<ZXCVBNM,./","....._"]; ad=[a for s in satirlar for a in s if a!="."]       # altıgen: Apex 5'in harita düzeni
+yer=[(c,y+1) for y,s in enumerate(satirlar) for c,a in enumerate(s) if a!="."]; alti=lambda a: "".join(sorted(ad[i] for i in r.hex_neighbors((22,6,[c for c,_ in yer],[y for _,y in yer]),ad.index(a)) if ad[i]!=a))
+assert (alti("S"),alti("G"),alti("Q"),alti("A"),alti("J"))==("ADEWXZ","BFHTVY","12ACTW","<CQSWZ","HIKMNU"), [alti(a) for a in "SGQAJ"]; assert r.hex_neighbors(None,3)=={3}
 for md in (r.KB_ROW, r.KB_WAVE):
     app._set_reaction("kb", md); time.sleep(0.3)
     assert bekle(lambda: all(renk(z,i)==(0,0,0) for z in (kb,fan1) for i in range(10)), 3); t0=time.perf_counter(); bas(); assert bekle(lambda: any(renk(kb,i)[1]>60 for i in range(10)), 0.6), md
@@ -184,9 +188,11 @@ assert I.lock_key_press(caps) is True and I.lock_key_press(caps) is None      # 
 assert bekle(lambda: renk(kb,capsi)==(1,250,3)); I.lock_key_release(caps); assert I.lock_key_press(caps) is False; I.lock_key_release(caps)
 assert bekle(lambda: renk(kb,capsi)!=(1,250,3)) and [f[:2] for f in I.lock_flash]==[("caps",True),("caps",False)]
 kilit(True, True); app.react_time={"kb":1.5,"ms":None}; time.sleep(0.4); t0=time.time(); I.lock_key_press(caps); I.lock_key_release(caps)
-assert bekle(lambda: renk(kb,capsi)==(250,2,4), 1)                   # önce yanıp sönme rengi tek başına
+time.sleep(0.1); assert 0<renk(kb,capsi)[0]<200      # bir anda değil, yavaşça belirir
+assert bekle(lambda: renk(kb,capsi)==(250,2,4), 1)                   # sonra yanıp sönme rengi tek başına
 while time.time()-t0<1.3: assert renk(kb,capsi)!=(1,250,3); time.sleep(0.05)
-assert bekle(lambda: renk(kb,capsi)==(1,250,3)); app.react_time={"kb":None,"ms":None}; kilit(False, True)
+assert bekle(lambda: renk(kb,capsi)==(1,250,3)); I.lock_key_press(caps); I.lock_key_release(caps); time.sleep(0.45); assert 20<renk(kb,capsi)[0]<230      # kapanınca yavaşça söner
+assert bekle(lambda: renk(kb,capsi)[0]<5, 1); app.react_time={"kb":None,"ms":None}; kilit(False, True)
 app.lock_keys["caps"]=True; app._update_lock_info(); assert "Caps (LED 7)" in app.lock_info and app._lock_found==[(kb,7)]; app.lock_keys["caps"]=False
 L=r.LockLights(); yz=[]; L.write=lambda d,f: yz.append((d,f)); D={"1038:161C":frozenset({"caps"})}
 I.lock_track.update({"caps":(True,1.0),"num":(True,1.0),"scroll":(False,1.0)}); L.update(D,0); assert bekle(lambda: yz==[("1038:161C",2)]), yz
