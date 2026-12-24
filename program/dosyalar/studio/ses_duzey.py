@@ -63,7 +63,7 @@ def cihaz_kazanci(dev):
     """Çıkışın Windows düzeyinin, o çıkıştan dinlenen sesi kıstığını geri alan çarpan (>= 1)."""
     with _nesneler() as al:
         v = _duzey_nesnesi(al, al(al.kok, 5, ctypes.c_wchar_p(dev)))
-        if _oku(v, 19, ctypes.c_uint) & 1:      # ENDPOINT_HARDWARE_SUPPORT_VOLUME (0x2 sessiz, 0x4 ölçer): donanım düzeyi dinlenen sesi kısmaz (varsayım, ölçülmedi)
+        if _oku(v, 19, ctypes.c_uint) & 1:      # ENDPOINT_HARDWARE_SUPPORT_VOLUME (0x2 sessiz, 0x4 ölçer): donanım düzeyi dinlenen sesi kısmaz (ölçüldü: Arctis Nova 4)
             return 1.0
         return 10 ** (-min(0, _oku(v, 8, ctypes.c_float)) / 20)
 

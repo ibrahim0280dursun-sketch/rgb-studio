@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.29
+- Yeni: Ses > Ekolayzır. Bilgisayarın bütün sesini 10 bantta (31 Hz - 16 kHz, ±12 dB) ayarlarsın; ek program ya da sürücü kurmaz, sesi RGB Studio'nun kendisi işler. Kapalı gelir.
+- Hazır ayarlar: Düz, Bas, Film, Gece, Oyun, Vokal. Kendi ayarını adıyla kaydedebilirsin; her ses çıkışı kendi ayarını hatırlar.
+- Çalışması için sesini kullanmadığın ikinci bir ses çıkışı gerekir (ör. hoparlörsüz monitör): programların sesi oraya gider, RGB Studio oradan alıp kulaklığına verir. Ses biraz gecikir; oyunda rahatsız ederse kapat.
+- Ses tuşları, sessiz ve otomatik çıkış geçişi ekolayzır açıkken de çalışır. Program kapanır ya da çökerse ses kendiliğinden gerçek çıkışına döner.
+
 ## 14.28
 - Yeni: modlar kendiliğinden açılıp kapanabiliyor. Kapalı gelir: Sistem > Özellikler > Otomatik modlar'dan "Program açılınca" ve "Saat aralığında"yı ayrı ayrı açarsın. Sonra Modlar > Düzenle > Otomatik bölümünden modu bir programa (ör. oyun) ya da saat aralığına (ör. 23:00 - 07:00) bağla; bitince önceki ışıkların ve duvar kağıdın döner. Hiçbir mod bağlı değilse özellikler açık kalabilir, bir şey değişmez.
 - Oyun saatten önce gelir. Elle açtığın moda karışılmaz; elle kapattığın mod, oyun yeniden açılana ya da saat yeniden gelene kadar açılmaz. Modun "Açılacaklar" listesi otomatikte açılmaz, oyunu bölmesin.

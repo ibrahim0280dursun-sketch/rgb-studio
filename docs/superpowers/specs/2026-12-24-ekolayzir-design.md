@@ -1,6 +1,6 @@
 # Ekolayzır: tasarım
 
-Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1. adımın planı: `../plans/2026-12-24-ekolayzir-1.md`
+Tarih: 2026-12-24 · Durum: 1. adım yapıldı ve gerçek cihazda denendi (14.29); telefon ve modlara bağlama 2. adımda. Plan: `../plans/2026-12-24-ekolayzir-1.md`
 
 ## Amaç
 Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarlar, 10 bant ve her ses çıkışına kendi ayarı.
@@ -25,7 +25,7 @@ Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarl
 - **Ses düzeyi:** Windows'un ses tuşları boş çıkışı değiştirir; düzey ve sessizlik hedefe aktarılır. Açılırken hedefin düzeyi önce boş çıkışa yazılır:
   ses birden yükselmez. Boş çıkışın düzeyi dinlenen sesi de kısıyor (ölçüldü, LC27G5xT); bu yüzden dinlenen ses o kısma kadar (dB) yükseltilir ve
   hedef hep kullanıcının düzeyinde durur: program çökerse ses yüksek dönmez. Ölçüm: %100 ile %2 arasında fark en çok 0,8 dB. Düzeyi donanımda olan boş
-  çıkışta yükseltilmez (varsayım, ölçülmedi). Ekolayzır kapanınca boş çıkışın kendi düzeyi ve sessizi geri yazılır.
+  çıkışta yükseltilmez (Arctis Nova 4'te ölçüldü: dinlenen ses kısılmıyor). Ekolayzır kapanınca boş çıkışın kendi düzeyi ve sessizi geri yazılır.
 - **Biçim:** 48 kHz, stereo.
 
 ## Süreç

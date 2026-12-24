@@ -6,6 +6,7 @@ if sys.platform!="win32" or importlib.util.find_spec("webview") is None:
     print("ATLANDI (pencere açılamıyor)"); sys.exit(0)
 from sahte import hatalar, kur
 r, app, srv=kur("pencere")
+r.OUTPUTS.step=lambda forced=False: None       # ses izleyicisi testte açılmaz: Ses özelliği gerçek cihazlara dokunmasın
 import webview
 from studio.duvar_studio import kutuphane
 kutuphane.we_klasoru=lambda: "C:\\we"      # Wallpaper Engine'siz bilgisayarda da editör denensin
