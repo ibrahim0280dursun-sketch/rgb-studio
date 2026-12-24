@@ -3,6 +3,7 @@
 ## 14.29
 - Yeni: Ses > Ekolayzır. Bilgisayarın bütün sesini 10 bantta (31 Hz - 16 kHz, ±12 dB) ayarlarsın; ek program ya da sürücü kurmaz, sesi RGB Studio'nun kendisi işler. Kapalı gelir.
 - Hazır ayarlar: Düz, Bas, Film, Gece, Oyun, Vokal. Kendi ayarını adıyla kaydedebilirsin; her ses çıkışı kendi ayarını hatırlar.
+- "Sesi yükselt" seçeneği (kapalı gelir): bantları açınca ses de gerçekten yükselir; çok açarsan ses ezilebilir / bozulabilir.
 - Çalışması için sesini kullanmadığın ikinci bir ses çıkışı gerekir (ör. hoparlörsüz monitör): programların sesi oraya gider, RGB Studio oradan alıp kulaklığına verir. Ses biraz gecikir; oyunda rahatsız ederse kapat.
 - Ses tuşları, sessiz ve otomatik çıkış geçişi ekolayzır açıkken de çalışır. Program kapanır ya da çökerse ses kendiliğinden gerçek çıkışına döner.
 

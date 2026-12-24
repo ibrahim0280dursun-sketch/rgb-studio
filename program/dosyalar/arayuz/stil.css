@@ -27,7 +27,7 @@ body:has(> #duvar-cerceve.acik) > #sayfa { visibility: hidden; }
 #ozellikler .not + div { margin-top: 10px; }
 .ozellik-izgara .baslik-alt { margin-top: 0; }
 .ozellik-izgara .onay { margin-bottom: 8px; }
-.ozellik-izgara .onay:has(input:disabled) { opacity: .6; cursor: default; }
+.ozellik-izgara .onay:has(input:disabled), #ses-eq .onay:has(input:disabled) { opacity: .6; cursor: default; }
 #ozellikler .ozellik-izgara .dugme { margin-bottom: 8px; }
 
 /* ---- Düğmeler ---- */

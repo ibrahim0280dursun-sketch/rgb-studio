@@ -235,7 +235,7 @@ class OutputSwitch:
         self.bekleyen = None
         yol = eq_acik(s) and bos in active and cur in active and cur != bos
         if yol:
-            EQ.calistir(bos, cur, eq["cihaz"].get(cur, DUZ))
+            EQ.calistir(bos, cur, eq["cihaz"].get(cur, DUZ), eq.get("yukselt", False))
         if eq.get("acik") and EQ.hata:          # başlatılamadı ya da iki kez öldü: nedeni kartta yazar
             eq["acik"] = yol = False
             self.kaydet()

@@ -47,7 +47,7 @@ class Istek(SimpleHTTPRequestHandler):
 
 class SahteEQ:
     hata, pid, hedef = "", None, None
-    def calistir(self, bos, hedef, bant): self.hedef = hedef
+    def calistir(self, bos, hedef, bant, yukselt=False): self.hedef = hedef
     def hazir(self, hedef): return hedef is not None and hedef == self.hedef
     def durdur(self, sure=0): self.hedef = None
     def unut(self): self.hata = ""

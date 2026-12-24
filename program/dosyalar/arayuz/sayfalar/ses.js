@@ -89,6 +89,7 @@ sayfalar.ses = (() => {
     const kaydet = dugme("Kaydet", "onay", async () => { const bant = eqBant(), ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; eqIs("eq_kaydet", ad, bant); } });      // bantlar sormadan önce: pencere açıkken çıkış değişebilir
     const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
     const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
+    const yukselt = onayKutusu("Sesi yükselt", v.yukselt, a => eqIs("eq_yukselt", a));
     const bosSatir = el("label", "satir ses-eq-bos"), bos = el("select"), sur = el("div");
     ac.querySelector("input").setAttribute("aria-label", "Ekolayzır açık");
     durum.setAttribute("role", "status");
@@ -96,8 +97,8 @@ sayfalar.ses = (() => {
     alt.append(kaydet, sil, sifirla);
     sur.append(...bantlar);
     bosSatir.append(el("span", "ad", "Boş çıkış"), bos);
-    kok.replaceChildren(ac, durum, ayarlar, sur, alt, bosSatir);
-    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, bantlar, kaydet, sil, sifirla, bos };
+    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt, bosSatir);
+    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, bantlar, kaydet, sil, sifirla, bos, yukselt: yukselt.querySelector("input") };
   }
 
   function eqYaz(v) {
@@ -106,6 +107,7 @@ sayfalar.ses = (() => {
     if (eqKart?.kok !== kok) eqKur(kok, v);
     const k = eqKart, yazi = v.hata || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı."), bagli = v.adaylar.some(c => c.id === v.bos);
     k.ac.checked = v.acik;
+    k.yukselt.checked = v.yukselt;
     k.durum.className = v.hata ? "kotu" : "aciklama";
     if (k.durum.textContent !== yazi) k.durum.textContent = yazi;
     const ayarlar = [...v.hazir, ...v.benim], ayarOzu = JSON.stringify(ayarlar), bosOzu = JSON.stringify([bagli, !v.bos, v.adaylar]);
@@ -122,7 +124,7 @@ sayfalar.ses = (() => {
     const secim = bagli ? v.bos : "";
     if (k.bos.value !== secim) k.bos.value = secim;       // açık listenin üstüne yazılmaz
     if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
-    for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
+    for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, k.yukselt, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
     k.bantlar.forEach(x => x.classList.toggle("kapali", !v.hedef));
     eqIsaret();
   }

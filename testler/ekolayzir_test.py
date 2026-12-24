@@ -7,10 +7,11 @@ from studio import ekolayzir as e
 assert e.bant_temizle([20, -20, 1.4] + [0] * 7) == [12, -12, 1] + [0] * 7
 for b in (None, "x", [0] * 9, [0] * 9 + [float("nan")], [0] * 9 + [float("inf")], [0] * 9 + ["a"], [0] * 9 + [True]):
     assert e.bant_temizle(b) is None, b
-bos = {"acik": False, "bos": None, "hedef": None, "cihaz": {}, "benim": []}
+bos = {"acik": False, "yukselt": False, "bos": None, "hedef": None, "cihaz": {}, "benim": []}
 for b in (None, 5, "x", [], {}, {"acik": 1, "bos": 3, "hedef": [], "cihaz": [], "benim": {}}):
     assert e.eq_temizle(b) == bos, b
 v = e.eq_temizle({"acik": True, "cihaz": {"a": [1] * 10, "b": [1]}, "benim": [{"ad": "Bas", "bant": [0] * 10}, {"ad": " Ev ", "bant": [2] * 10}, {"ad": "Ev", "bant": [3] * 10}, {"ad": "x" * 31, "bant": [0] * 10}, 7]})
+assert e.eq_temizle({"yukselt": True})["yukselt"] is True and e.eq_temizle({"yukselt": 1})["yukselt"] is False
 assert v["cihaz"] == {"a": [1] * 10} and v["benim"] == [{"ad": "Ev", "bant": [2] * 10}] and v["acik"] is True
 v = e.eq_temizle({"bos": "{bos}", "hedef": "{hedef}"}); assert v["bos"] == "{bos}" and v["hedef"] == "{hedef}"
 
@@ -23,7 +24,7 @@ assert abs(kazanc(e.DUZ, 1000)) < .05
 for i, f in enumerate(e.BANTLAR):
     b = list(e.DUZ); b[i] = -6
     assert abs(kazanc(b, f) + 6) < .7, f
-    b[i] = 6; assert abs(kazanc(b, f)) < .7, f          # ön kısma: tepe 0 dB'de kalır
+    b[i] = 6; assert abs(kazanc(b, f)) < .7, f          # yükseltme kapalı: tepe 0 dB'de kalır
 assert abs(kazanc(e.HAZIR["Bas"], 1000, 137) - kazanc(e.HAZIR["Bas"], 1000)) < .05      # blok boyu sonucu değiştirmez
 s = e.Suzgec(e.DUZ); y = s.isle(np.full((480, 2), .5, "float32")); assert abs(y[0, 0] - .5) < .01      # süzgeç gecikme eklemez
 # ayar değişince tık yok: değişen blok eski ayarın çıkışından başlar, yenisinin çıkışında biter (1 kHz; DC'de bantların etkisi yok)
@@ -37,6 +38,29 @@ y, eski, yeni = (r.isle(x[4320:]) for r in (s, ref_eski, ref_yeni))
 assert np.abs(eski[[0, -1]] - yeni[[0, -1]]).min() > .03         # iki ayar belirgin farklı
 assert np.abs(y[0] - eski[0]).max() < .001 and np.abs(y[-1] - yeni[-1]).max() < .001 and y.dtype == "float32"
 assert np.abs(e.Suzgec([12] * 10).isle(np.random.default_rng(1).uniform(-1, 1, (4800, 2)).astype("float32"))).max() <= 1
+# "Sesi yükselt" ve sınırlayıcı
+def sinus(genlik, sn=1.0, f=1000):
+    return np.repeat((genlik * np.sin(2 * np.pi * f * np.arange(int(48000 * sn)) / 48000))[:, None], 2, 1).astype("float32")
+def suz(s, x, bol=480):
+    return np.concatenate([s.isle(x[i:i + bol]) for i in range(0, len(x), bol)])
+tam, tepe = [12] * 10, lambda y: np.abs(y[len(y) // 2:]).max()
+x = sinus(.05)
+acik, kapali, duz = (tepe(suz(e.Suzgec(*a), x)) for a in ((tam, True), (tam,), (e.DUZ, True)))
+assert abs(20 * np.log10(acik / .05) - e.egri_db(tam, 1000)) < .5 and acik > 4 * duz and kapali < 1.1 * duz, (acik, kapali, duz)
+y = suz(e.Suzgec(tam, True), sinus(.8)); g = np.abs(np.fft.rfft(y[24000:, 0]))           # 0.5 sn: kova = 2 Hz
+assert y.dtype == "float32" and np.abs(y).max() <= 1 and g[1500] < .03 * g[500], (np.abs(y).max(), g[1500] / g[500])
+x = sinus(.9)
+assert np.abs(suz(e.Suzgec(e.DUZ, True), x) - x).max() < 1e-4 and np.abs(suz(e.Suzgec(e.DUZ), x) - x).max() < 1e-4       # tepe 1'i aşmıyor: olduğu gibi
+s = e.Suzgec(tam, True); suz(s, sinus(.8)); assert s.zarf > 1
+y = suz(s, sinus(.05, 3.0)); assert s.zarf < 1 and tepe(y) > 2 * np.abs(y[4800:9600]).max()          # kazanç zamanla geri gelir
+x = sinus(.6); x[:, 1] *= .5; x[20000:21000] *= .1
+a = suz(e.Suzgec(tam, True), x); s, i, parca = e.Suzgec(tam, True), 0, []
+for n in [1, 7, 480, 5000, 137, 9000, 3] * 4:
+    if i < len(x): parca.append(s.isle(x[i:i + n])); i += n
+assert np.abs(a - np.concatenate(parca)).max() < 1e-4                                   # blok boyu sonucu değiştirmez
+assert np.abs(a[:, 1] - .5 * a[:, 0]).max() < 1e-4                                      # iki kanala aynı kazanç
+assert np.abs(e.Suzgec(tam, True).isle(np.random.default_rng(2).uniform(-1, 1, (4800, 2)).astype("float32"))).max() <= 1
+s = e.Suzgec(tam); s.isle(sinus(.05, .5)); s.ayarla(tam, True); y = s.isle(sinus(.05, .5)); assert tepe(y) > .15        # yalnız seçenek değişir
 print("ekolayzır: ayar doğrulama ve süzgeç tamam")
 
 # ---- tampon ----
@@ -82,7 +106,7 @@ class SahteAkis:
     def __init__(self, *a):
         self.ac, self.bantlar, self.kapandi, self.hata, self.hazir, self.canli = a, [], False, None, True, True
         self.suzgec, self.tampon, self.kazanc = self, e.Tampon(), 1.0; SahteAkis.hepsi.append(self)
-    def ayarla(self, b): self.bantlar.append(b)
+    def ayarla(self, b, yukselt): self.bantlar.append((b, yukselt))
     def kapat(self, bekle=True): self.kapandi = True
 
 def dongu(kilitle=lambda: None):
@@ -93,14 +117,15 @@ def dongu(kilitle=lambda: None):
                            lambda d: 1 / max(duzey[d][0], .01)))
     is_.start()
     return k, soz, geri, duzey, is_
-msg = lambda hedef, bant=e.DUZ, no=1: {"bos": "bos", "hedef": hedef, "bant": bant, "no": no}
+msg = lambda hedef, bant=e.DUZ, no=1, yukselt=False: {"bos": "bos", "hedef": hedef, "bant": bant, "yukselt": yukselt, "no": no}
 k, soz, geri, duzey, is_ = dongu(); k.put(msg("kulak"))
 bekle(lambda: soz == [{"durum": "calisiyor", "hedef": "kulak", "no": 1}]); assert duzey["bos"] == duzey["kulak"] == (.2, False)
 duzey["bos"] = (.5, True); bekle(lambda: duzey["kulak"] == (.5, True))          # ses tuşları hedefe aktarılır
-k.put(msg("kulak", [1] * 10)); bekle(lambda: SahteAkis.hepsi[0].bantlar == [[1] * 10]); assert len(SahteAkis.hepsi) == 1
+k.put(msg("kulak", [1] * 10)); bekle(lambda: SahteAkis.hepsi[0].bantlar == [([1] * 10, False)]); assert len(SahteAkis.hepsi) == 1
+k.put(msg("kulak", [1] * 10, yukselt=True)); bekle(lambda: SahteAkis.hepsi[0].bantlar[-1] == ([1] * 10, True)); assert len(SahteAkis.hepsi) == 1      # yalnız seçenek: akış yeniden açılmaz
 SahteAkis.hepsi[0].tampon.takilma = 3; bekle(lambda: {"takilma": 3} in soz)
 k.put(msg("hop", no=2)); bekle(lambda: soz[-1] == {"durum": "calisiyor", "hedef": "hop", "no": 2})
-assert SahteAkis.hepsi[0].kapandi and SahteAkis.hepsi[1].ac == ("bos", "hop", e.DUZ)
+assert SahteAkis.hepsi[0].kapandi and SahteAkis.hepsi[1].ac == ("bos", "hop", e.DUZ, False)
 assert duzey == {"bos": (.7, True), "kulak": (.5, True), "hop": (.7, True)}     # yeni hedefin düzeyi eskisine yazılmaz
 k.put(None); is_.join(5); assert geri == [("bos", "hop")] and not any("hata" in x for x in soz)
 k, soz, geri, duzey, is_ = dongu(); k.put(None); is_.join(5); assert not geri and not soz      # hiç başlamadan kapandı
@@ -175,6 +200,11 @@ bekle(lambda: q.hazir("kulak")); bekle(lambda: olay); assert not q.hazir("hop")
 n = len(SahteSurec.son.gelen); q.calistir("bos", "kulak", tuple(e.DUZ)); time.sleep(.05); assert len(SahteSurec.son.gelen) == n
 q.calistir("bos", "kulak", [1] * 10); assert q.hazir("kulak"); bekle(lambda: len(SahteSurec.son.gelen) == n + 1)     # yalnızca ayar: ses kesilmez
 SahteSurec.son.soyle({"takilma": 4}); bekle(lambda: q.takilma == 4)
+q.calistir("bos", "kulak", [1] * 10, True); bekle(lambda: len(SahteSurec.son.gelen) == n + 2); assert SahteSurec.son.gelen[-1]["yukselt"] is True and q.hazir("kulak")
+q.calistir("bos", "kulak", [1] * 10, True); time.sleep(.05); assert len(SahteSurec.son.gelen) == n + 2
+y_ = e.Ekolayzir(); y_._baslat = SahteSurec; asil_surec = SahteSurec.son
+adet = len(gunluk); y_.calistir("bos", "kulak", e.DUZ, True); SahteSurec.son.ol(); bekle(lambda: len(gunluk) > adet); del gunluk[adet:]; y_.calistir("bos", "kulak", e.DUZ, True)
+bekle(lambda: SahteSurec.son.gelen); assert SahteSurec.son.gelen[0]["yukselt"] is True; y_.durdur(); SahteSurec.son = asil_surec
 q.calistir("bos", "hop", e.DUZ); assert not q.hazir("kulak") and not q.hazir("hop"); q.calistir("bos", "kulak", e.DUZ)
 ilk = SahteSurec.son; olay.clear(); ilk.ol(); bekle(lambda: olay); assert not q.hazir("kulak") and not q.hata and q.pid is None
 q.calistir("bos", "kulak", e.DUZ); assert SahteSurec.son is not ilk and q.takilma == 0
@@ -262,6 +292,10 @@ a, y = dinlet((1.0, blok(1e-6))); assert not a._son_ses
 a, y = dinlet((1.0, blok(.1)), (4.0, blok(.1)), (4.0, blok(.1)))
 z = np.concatenate(y)[:, 0]; assert np.abs(np.diff(z[100:])).max() < .001 and abs(z[479] - .1) < .005 and abs(z[-1] - .4) < .005      # sıçrama yok
 a, y = dinlet((8.0, blok(.5))); assert y[0].max() <= 1
+giren, asil = [], e.Suzgec.isle
+with mock.patch.object(e.Suzgec, "isle", lambda s, x: (giren.append(x), asil(s, x))[1]):
+    dinlet((49.0, blok(.1)))
+assert np.abs(giren[0]).max() <= 1 and giren[0].dtype == "float32"             # düzey sıçraması zarfa dev tepe göstermez
 ses = (.3 * np.sin(2 * np.pi * 440 * np.arange(480) / 48000)).astype("float32")[:, None].repeat(2, 1)
 for d in (1, .2, .05):                                   # bos düzeyi d: dinlenen d*x, hedefe giden x
     a, y = dinlet((kazanc_oku(float(20 * np.log10(d))), ses * np.float32(d)))
@@ -281,7 +315,7 @@ def baslat(yaz=yaz_, geri=lambda *a: iz.append(("geri",) + a), akis=IzAkis, oku=
     k = queue.Queue(); SahteAkis.hepsi = []
     is_ = threading.Thread(target=e._dongu, daemon=True, args=(k, lambda m: None, lambda: None, akis, oku, yaz, geri, oku_kazanc)); is_.start()
     return k, is_
-msg2 = lambda bos, hedef, no: {"bos": bos, "hedef": hedef, "bant": e.DUZ, "no": no}
+msg2 = lambda bos, hedef, no: {"bos": bos, "hedef": hedef, "bant": e.DUZ, "yukselt": False, "no": no}
 def bitti(n):
     bekle(lambda: len(iz) >= n); time.sleep(.25); r_ = iz[:]; iz.clear(); return r_
 k, is_ = baslat(); k.put(msg2("bos", "kulak", 1))
@@ -401,7 +435,7 @@ import studio.kopru as km, studio.ses_cikis as sc
 cihazlar, varsayilan, yazma = {"kulak": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}, ["kulak"], []
 class SahteEQ:
     hata, pid, hazirlar, yollanan, acik = "", None, set(), [], False
-    def calistir(self, bos, hedef, bant): self.acik = True; self.yollanan.append((bos, hedef, list(bant)))
+    def calistir(self, bos, hedef, bant, yukselt=False): self.acik, self.yukselt = True, yukselt; self.yollanan.append((bos, hedef, list(bant)))
     def hazir(self, hedef): return self.acik and hedef in self.hazirlar
     def durdur(self): self.acik = False
     def unut(self): self.hata = ""
@@ -444,6 +478,16 @@ k.eq_bant([4] * 10); assert diskte()["cihaz"]["kulak"] == [4] * 10
 for bozuk in ([1], None, "x", [float("nan")] * 10):
     assert "hata" in k.eq_bant(bozuk) and ayar()["cihaz"]["kulak"] == [4] * 10
 q.hazirlar = set(); n = len(q.yollanan); k.eq_bant([5] * 10); assert len(q.yollanan) == n; q.hazirlar = {"kulak", "hop", "mon"}      # yardımcı hazır değilse başlatılmaz
+
+# "Sesi yükselt": yazılır, kaydedilir, çalışan yardımcıya yollanır; telefona açık değil
+assert k.eq()["yukselt"] is False and q.yukselt is False
+n = len(q.yollanan); v = k.eq_yukselt(True)
+assert v["yukselt"] is True and diskte()["yukselt"] is True and len(q.yollanan) == n + 1 and q.yukselt is True and q.yollanan[-1] == ("mon", "kulak", [5] * 10)
+k.eq_bant([5] * 10); assert q.yukselt is True
+o.step(); assert q.yukselt is True
+q.hazirlar = set(); n = len(q.yollanan); assert k.eq_yukselt(False)["yukselt"] is False and len(q.yollanan) == n and diskte()["yukselt"] is False; q.hazirlar = {"kulak", "hop", "mon"}
+from studio import telefon
+assert "eq_yukselt" not in telefon.IZINLI
 
 # boş çıkış: hedef olamaz, bağlı olmayan olamaz; değişirken eski boş çıkış hedef sanılmaz
 for bozuk in ("kulak", "yok", None, ["hop"]):

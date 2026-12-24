@@ -44,7 +44,8 @@ Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarl
 ## Süzgeç
 - 10 bant: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Her biri -12 ile +12 dB, 1 dB adım.
 - Bant eğrileri tek bir en küçük fazlı FIR'da birleşir (4096 katsayı, yalnızca numpy, 8192'lik FFT). Süzgecin kendisi blok gecikmesi eklemez.
-- **Patlama önleme:** eğrinin en yüksek noktası kadar otomatik ön kısma; ayrıca çıkışta sınırlama. Kullanıcıya ayar olarak gösterilmez.
+- **Sesi yükselt (İbrahim'in kararı, 2026-12-24):** kartta seçenek, kapalı gelir, bütün çıkışlar için tek (`eq["yukselt"]`). Kapalıyken eğrinin en yüksek noktası kadar otomatik ön kısma (yalnızca ton değişir); açıkken ön kısma yoktur, bant kaç dB ise ses o kadar yükselir.
+- **Patlama önleme:** iki durumda da çıkışta sınırlayıcı (iki kanala aynı kazanç, ek gecikme yok, anında kısar, 0,3 sn'de bırakır); süzgece giren ses ±1'e kırpılır. Çok yükseltilirse ses ezilebilir.
 - Ayar değişince eski ve yeni süzgeç bir blok boyunca karıştırılır: tık sesi çıkmaz.
 
 ## Hazır ayarlar (başlangıç değerleri, dB; kulakla düzeltilecek)
@@ -102,7 +103,7 @@ Dosyadan ve köprüden gelen değerler denetlenir (10 sayı, -12..12). `hedef`, 
 - Denenmedi: Arctis Nova 4'e çıkış, oyun yükü altında takılma, uzun süreli saat farkı, monitör uyuyunca boş çıkışın kaybolması, sanal Sonar çıkışının boş çıkış olması.
 
 ## Test
-- Yeni `ekolayzir_test` (gerçek ses cihazı istemez): eğri doğru frekansta doğru dB verir; ön kısma tepeyi 0 dB'de tutar; bozuk ayar reddedilir; saat farkında tampon
+- Yeni `ekolayzir_test` (gerçek ses cihazı istemez): eğri doğru frekansta doğru dB verir; yükseltme kapalıyken ön kısma tepeyi 0 dB'de tutar, açıkken ses yükselir ve sınırlayıcı ±1'i aşırmaz; bozuk ayar reddedilir; saat farkında tampon
   sınırda kalır; hedef / boş çıkış seçimi; yardımcı ya da ana süreç ölünce varsayılan geri alınır.
 - `ses_cikis_test`: ekolayzır kapalıyken bugünkü davranış aynen; açıkken sıra, elle seçim ve kimlik taşıma.
 - Birleştirmeden önce İbrahim'in bilgisayarında oyun ve müzikle dinlenir (gecikme, cızırtı, ses tuşları, kulaklığı açıp kapatma).

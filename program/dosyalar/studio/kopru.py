@@ -700,7 +700,7 @@ class Kopru:
             hata = f"{self._bos_yok()}. Bağlanınca ekolayzır kendiliğinden sürer."
         elif not hata and view and eq_acik(s) and hedef not in active:
             hata = HEDEF_YOK
-        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": hata,
+        return {"acik": eq["acik"], "yukselt": eq["yukselt"], "calisiyor": EQ.hazir(hedef), "hata": hata,
                 "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
                 "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"], "bos": eq["bos"],
                 "adaylar": [{"id": i, "ad": active[i]} for i in adaylar]}
@@ -762,9 +762,20 @@ class Kopru:
                 return {"hata": "Ses çıkışı bulunamadı"}
             eq["cihaz"] = {**eq["cihaz"], simdiki: b}
             if EQ.hazir(simdiki):   # step cihazları tarar: çalışan yardımcıya doğrudan yollanır
-                EQ.calistir(eq["bos"], simdiki, b)
+                EQ.calistir(eq["bos"], simdiki, b, eq["yukselt"])
         if bitti:
             self._kaydet()
+        return self.eq()
+
+    def eq_yukselt(self, acik):
+        """"Sesi yükselt": açıkken bantlar ön kısma olmadan yükseltir (bütün çıkışlar için tek seçenek)."""
+        eq = self._app.s["eq"]
+        with OUTPUTS.kilit:
+            eq["yukselt"] = bool(acik)
+            simdiki = self._eq_hedef()
+            if simdiki and EQ.hazir(simdiki):
+                EQ.calistir(eq["bos"], simdiki, eq["cihaz"].get(simdiki, DUZ), eq["yukselt"])
+        self._kaydet()
         return self.eq()
 
     def eq_bos(self, dev):

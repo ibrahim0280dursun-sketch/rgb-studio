@@ -35,6 +35,7 @@ HIZ, Q = 48000, 1.41
 KATSAYI, FFT, IZGARA = 4096, 8192, 16384
 BLOK = 480                  # 10 ms
 SESSIZLIK = 30              # sn: bu kadar sessizlikten sonra hedefe çalmak durur (kulaklık uyuyabilsin)
+BIRAK = .3                  # sn: sınırlayıcının kazancı bu sürede e katı toparlar
 NABIZ = 1                   # sn: yardımcı bu aralıkla "yaşıyorum" der
 NABIZ_EKSIK, ACILIS_EKSIK = 5, 20      # arka arkaya bu kadar nabız gelmezse (çalışırken, açılırken) takılmış sayılır
 OLUM_ARASI = 60             # sn: yardımcı bu süre içinde ikinci kez ölürse yeniden denenmez
@@ -69,7 +70,7 @@ def eq_temizle(v):
         if 1 <= len(ad) <= 30 and (anahtar := tuple(tr_key(ad))) not in adlar and bant is not None:     # büyük / küçük harf aynı ad
             adlar.add(anahtar)
             benim.append({"ad": ad, "bant": bant})
-    return {"acik": v.get("acik") is True, "bos": kimlik(v.get("bos")), "hedef": kimlik(v.get("hedef")),
+    return {"acik": v.get("acik") is True, "yukselt": v.get("yukselt") is True, "bos": kimlik(v.get("bos")), "hedef": kimlik(v.get("hedef")),
             "cihaz": {i: b for i, x in cihaz.items() if kimlik(i) and (b := bant_temizle(x)) is not None},
             "benim": benim}
 
@@ -97,16 +98,18 @@ def egri_db(bant, f):
 class Suzgec:
     """(n, 2) float32 blokları süzer (overlap-save); eklediği gecikme yok."""
 
-    def __init__(self, bant):
+    def __init__(self, bant, yukselt=False):
         import numpy as np
         self.gecmis = np.zeros((KATSAYI - 1, 2), "float32")
-        self.ayarla(bant)
+        self.zarf = 0.0                         # sınırlayıcı: son örneğin tepe zarfı
+        self.ayarla(bant, yukselt)
         self.h = self.yeni
 
-    def ayarla(self, bant):
+    def ayarla(self, bant, yukselt=False):
         import numpy as np
         h = _yanit(bant, np.fft.rfftfreq(IZGARA, 1 / HIZ))
-        h /= max(1.0, np.abs(h).max())          # ön kısma: eğrinin tepesi 0 dB'de kalır, patlamaz
+        if not yukselt:
+            h /= max(1.0, np.abs(h).max())      # ön kısma: eğrinin tepesi 0 dB'de kalır, yalnızca ton değişir
         self.yeni = np.fft.rfft(np.fft.irfft(h, IZGARA)[:KATSAYI], FFT)[:, None]      # tek atama: başka iş parçacığından güvenli
 
     def isle(self, blok):
@@ -124,7 +127,19 @@ class Suzgec:
             oran = np.linspace(0, 1, len(blok))[:, None]
             y = suz(self.h) * (1 - oran) + y * oran
             self.h = yeni
-        return np.clip(y, -1, 1).astype("float32")
+        return self._sinirla(y)
+
+    def _sinirla(self, y):
+        """İki kanala aynı kazanç, gecikme yok: tepe 1'i aşınca anında kısar, yavaş bırakır."""
+        import numpy as np
+        if not len(y):
+            return y.astype("float32")
+        # zarf[n] = max(tepe[n], zarf[n-1] * e^-adim); logaritmada eğim eklenince birikimli en büyük olur
+        egim = np.arange(len(y) + 1) / (HIZ * BIRAK)
+        log = np.log(np.maximum(np.concatenate(([self.zarf], np.abs(y).max(axis=1))), 1e-9))
+        zarf = np.exp(np.maximum.accumulate(log + egim) - egim)[1:]
+        self.zarf = float(zarf[-1])
+        return (y / np.maximum(zarf, 1)[:, None]).astype("float32")
 
 
 class Tampon:
@@ -188,8 +203,8 @@ def _bul(cihazlar, kimlik):
 class _Akis:
     """Dinleme ve çalma iş parçacıkları. Herhangi biri bozulursa neden `hata`da kalır, ikisi de durur."""
 
-    def __init__(self, dinle_ac, cal_ac, bant):
-        self.tampon, self.suzgec, self.hata = Tampon(), Suzgec(bant), None
+    def __init__(self, dinle_ac, cal_ac, bant, yukselt=False):
+        self.tampon, self.suzgec, self.hata = Tampon(), Suzgec(bant, yukselt), None
         self.kazanc = 1.0                       # boş çıkışın Windows düzeyinin kıstığını geri ekler; denetim tek atamayla değiştirir
         self._acik, self._dur, self._son_ses = set(), threading.Event(), time.monotonic()
         self._ilerleme = {"dinle": self._son_ses, "cal": self._son_ses}
@@ -237,6 +252,7 @@ class _Akis:
                     continue
                 g = self.kazanc
                 x = x * (g if g == onceki else np.linspace(onceki, g, len(x), dtype="float32")[:, None])       # blok içinde geçiş: tık çıkmaz
+                x = np.clip(x, -1, 1)           # düzey sıçramasında eski kazancın dev tepesi sınırlayıcıyı saniyelerce kısık tutmasın
                 onceki = g
                 if sesli and np.abs(x).max(initial=0) > 1e-5:       # çarpımdan sonra: çok kısık düzeyde ses sessizlik sayılmasın
                     self._son_ses = son
@@ -266,10 +282,10 @@ class _Akis:
                     ilk = False
 
 
-def _akis_ac(bos, hedef, bant):
+def _akis_ac(bos, hedef, bant, yukselt):
     import soundcard as sc
     return _Akis(lambda: _bul(sc.all_microphones(include_loopback=True), bos).recorder(HIZ, channels=2, blocksize=BLOK),
-                 lambda: _bul(sc.all_speakers(), hedef).player(HIZ, channels=2, blocksize=BLOK), bant)
+                 lambda: _bul(sc.all_speakers(), hedef).player(HIZ, channels=2, blocksize=BLOK), bant, yukselt)
 
 
 def _duzey_hazirla(bos, hedef, oku, yaz):
@@ -341,13 +357,13 @@ def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri, kazanc):
                     ilk = None
                     ilk = bos, oku(bos)
                 duzey = _duzey_hazirla(bos, hedef, oku, yaz)
-                bant, hazir, takilma = m["bant"], False, 0
+                ayar, hazir, takilma = (m["bant"], m["yukselt"]), False, 0
                 g = kazanc(bos)
-                akis = akis_ac(bos, hedef, bant)
+                akis = akis_ac(bos, hedef, *ayar)
                 akis.kazanc = g
-            elif m["bant"] != bant:
-                bant = m["bant"]
-                akis.suzgec.ayarla(bant)
+            elif (m["bant"], m["yukselt"]) != ayar:
+                ayar = m["bant"], m["yukselt"]
+                akis.suzgec.ayarla(*ayar)
             if akis.hata:
                 raise akis.hata
             if akis.hazir and not hazir:
@@ -476,17 +492,17 @@ class Ekolayzir:
         with self._kilit:
             self.hata, self._olum = "", None
 
-    def calistir(self, bos, hedef, bant):
+    def calistir(self, bos, hedef, bant, yukselt=False):
         """Gerekirse yardımcıyı başlatır, değişen ayarı yollar. `hata` doluyken bir şey yapmaz (unut ile silinir)."""
         bant = list(bant)
         with self._kilit:
             yeni_yol = not self._surec or (bos, hedef) != (self._son["bos"], self._son["hedef"])
-            if self.hata or not yeni_yol and bant == self._son["bant"]:
+            if self.hata or not yeni_yol and (bant, yukselt) == (self._son["bant"], self._son["yukselt"]):
                 return
             if self._surec or self._ac():
                 if yeni_yol:                    # numara yalnızca yol değişince artar: ayar değişse de beklenen onay geçerli
                     self._no, self._calisan = self._no + 1, None
-                self._son = {"bos": bos, "hedef": hedef, "bant": bant, "no": self._no}
+                self._son = {"bos": bos, "hedef": hedef, "bant": bant, "yukselt": yukselt, "no": self._no}
                 self._kuyruk.put(self._son)
                 return
         write_log(self.hata, "ekolayzır")

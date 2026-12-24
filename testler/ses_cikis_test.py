@@ -82,7 +82,8 @@ al.__dict__.clear(); sd.EQ.pid = os.getpid(); assert [x[0] for x in sd._oturumla
 # --- ekolayzır: varsayılan boş çıkışa (mon) ancak yardımcı hazırken geçer, ses hiçbir durumda orada kalmaz
 class SahteEQ:
     def __init__(self): self.hata, self.hazirlar, self.yollanan, self.durdu, self.acilmaz = "", set(), [], 0, False
-    def calistir(self, bos, hedef, bant):
+    def calistir(self, bos, hedef, bant, yukselt=False):
+        self.yukselt = yukselt
         if self.acilmaz: self.hata = "açılamadı"
         self.yollanan.append((bos, hedef, list(bant)))
     def hazir(self, hedef): return hedef in self.hazirlar
@@ -112,7 +113,8 @@ assert o.gercek("mon") == "kulak" and o.gercek("hop") == "hop"
 isler.clear(); o.step(); assert not isler
 state["cur"] = "hop"; o.step(); assert isler == [("hop", (1,)), ("kayıt", None)] and o.view["cur"] == "hop" and s["eq"]["hedef"] is None      # Windows'tan hop seçildi; henüz hazır değil, müzik rolü de hop'a
 q.hazirlar = {"hop"}; isler.clear(); o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))] and o.view["cur"] == "hop"
-s["eq"]["cihaz"]["hop"] = [3] * 10; o.step(); assert q.yollanan[-1] == ("mon", "hop", [3] * 10)
+s["eq"]["cihaz"]["hop"] = [3] * 10; o.step(); assert q.yollanan[-1] == ("mon", "hop", [3] * 10) and q.yukselt is False
+s["eq"]["yukselt"] = True; o.step(); assert q.yukselt is True; s["eq"]["yukselt"] = False
 s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))]     # yardımcı zaten hazırsa hemen
 
 s, o, q, etkin, isler = acik_kur(oto=True); o.head_on = False; q.hazirlar = set(); o.step()          # kulaklık kapandı
