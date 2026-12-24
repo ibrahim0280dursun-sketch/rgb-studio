@@ -81,7 +81,7 @@ class SahteAkis:
     hepsi = []
     def __init__(self, *a):
         self.ac, self.bantlar, self.kapandi, self.hata, self.hazir, self.canli = a, [], False, None, True, True
-        self.suzgec, self.tampon = self, e.Tampon(); SahteAkis.hepsi.append(self)
+        self.suzgec, self.tampon, self.kazanc = self, e.Tampon(), 1.0; SahteAkis.hepsi.append(self)
     def ayarla(self, b): self.bantlar.append(b)
     def kapat(self): self.kapandi = True
 
@@ -89,7 +89,8 @@ def dongu(kilitle=lambda: None):
     k, soz, geri, duzey = queue.Queue(), [], [], {"bos": (1.0, False), "kulak": (.2, False), "hop": (.7, True)}
     SahteAkis.hepsi = []
     is_ = threading.Thread(target=e._dongu, daemon=True, args=(k, soz.append, kilitle, SahteAkis, lambda d: duzey[d],
-                           lambda d, *v: duzey.update({d: v}), lambda *a: geri.append(a)))
+                           lambda d, *v: duzey.update({d: v}), lambda *a: geri.append(a),
+                           lambda d: 1 / max(duzey[d][0], .01)))
     is_.start()
     return k, soz, geri, duzey, is_
 msg = lambda hedef, bant=e.DUZ, no=1: {"bos": "bos", "hedef": hedef, "bant": bant, "no": no}
@@ -220,12 +221,95 @@ duzey["kulak"] = (.1, False); bekle(lambda: duzey["bos"] == (.1, False))        
 duzey["bos"] = (.12, False); bekle(lambda: duzey["kulak"] == (.12, False)); k.put(None); is_.join(5)
 d2, yazma = {"bos": (.6, False), "kulak": (.6, False)}, []
 def kaba(dev, v, sessiz): yazma.append(dev); d2[dev] = (round(v * 20) / 20, sessiz)      # cihaz düzeyi yuvarlar
-son = e._duzey_esitle("bos", "kulak", (d2["bos"], d2["kulak"]), d2.get, kaba); assert not yazma
-d2["bos"] = (.62, False); son = e._duzey_esitle("bos", "kulak", son, d2.get, kaba); son = e._duzey_esitle("bos", "kulak", son, d2.get, kaba)
+ak = types.SimpleNamespace(kazanc=1.0); es = lambda son, d, yaz: e._duzey_esitle("bos", "kulak", son, d.get, yaz, ak, lambda _: 1.0)
+import types
+son = es((d2["bos"], d2["kulak"]), d2, kaba); assert not yazma
+d2["bos"] = (.62, False); son = es(son, d2, kaba); son = es(son, d2, kaba)
 assert yazma == ["kulak"] and d2 == {"bos": (.62, False), "kulak": (.6, False)}          # yuvarlama yankılanmaz
 d3 = {"bos": (1.0, False), "kulak": (.6, False)}
 son = e._duzey_hazirla("bos", "kulak", d3.get, lambda dev, *v: d3.update({dev: v, "kulak": (.1, False)}))     # hazırlanırken hedef kısıldı
-e._duzey_esitle("bos", "kulak", son, d3.get, lambda dev, *v: d3.update({dev: v})); assert d3["bos"] == (.1, False)
+es(son, d3, lambda dev, *v: d3.update({dev: v})); assert d3["bos"] == (.1, False)
+
+# ---- boş çıkışın kıstığı ses geri eklenir ----
+import contextlib
+from studio import ses_duzey as sd
+def kazanc_oku(db, donanim=0):
+    with mock.patch.object(sd, "_nesneler", lambda: contextlib.nullcontext(mock.Mock())), mock.patch.object(sd, "_duzey_nesnesi", lambda *a: None), \
+            mock.patch.object(sd, "_oku", lambda v, sira, tur: {8: db, 19: donanim}[sira]):
+        return sd.cihaz_kazanci("bos")
+assert kazanc_oku(0.0) == 1 and abs(kazanc_oku(-20.0) - 10) < 1e-9 and kazanc_oku(3.0) == 1 and kazanc_oku(-20.0, 2) == 1 and abs(kazanc_oku(-20.0, 5) - 10) < 1e-9
+
+def dinlet(*parcalar):
+    """_dinle'yi iş parçacığı açmadan, verilen (kazanç, blok) parçalarıyla koşturur."""
+    a = e._Akis.__new__(e._Akis); yazilan, sira = [], list(parcalar)
+    a._dur, a._acik, a._ilerleme, a._son_ses, a.suzgec = threading.Event(), set(), {}, 0, e.Suzgec(e.DUZ)
+    a.tampon, a.kazanc = types.SimpleNamespace(yaz=yazilan.append), sira[0][0]
+    class Kayit:
+        def __enter__(self): return self
+        def __exit__(self, *h): pass
+        def _capture_available_frames(self):
+            if sira:
+                a.kazanc = sira[0][0]; return len(sira[0][1])
+            a._dur.set(); return 0
+        def record(self, n): return sira.pop(0)[1]
+    a._dinle(Kayit)
+    return a, yazilan
+blok = lambda g: np.full((480, 2), g, "float32")
+x = blok(.1); a, y = dinlet((4.0, x), (4.0, x)); assert abs(y[1][-1, 0] - .4) < .005 and y[1].dtype == "float32" and (x == blok(.1)).all()
+a, y = dinlet((1000.0, blok(1e-6))); assert a._son_ses and y[0].max() > 9e-4           # çok kısık ses sessizlik sayılmaz
+a, y = dinlet((1.0, blok(1e-6))); assert not a._son_ses
+a, y = dinlet((1.0, blok(.1)), (4.0, blok(.1)), (4.0, blok(.1)))
+z = np.concatenate(y)[:, 0]; assert np.abs(np.diff(z[100:])).max() < .001 and abs(z[479] - .1) < .005 and abs(z[-1] - .4) < .005      # sıçrama yok
+a, y = dinlet((8.0, blok(.5))); assert y[0].max() <= 1
+ses = (.3 * np.sin(2 * np.pi * 440 * np.arange(480) / 48000)).astype("float32")[:, None].repeat(2, 1)
+for d in (1, .2, .05):                                   # bos düzeyi d: dinlenen d*x, hedefe giden x
+    a, y = dinlet((kazanc_oku(float(20 * np.log10(d))), ses * np.float32(d)))
+    duz = e.Suzgec(e.DUZ).isle(ses)
+    assert np.abs(y[0] - duz).max() < 1e-5, d
+
+# sıra: ses hiçbir anda olması gerekenden yüksek çıkmaz
+iz = []
+class IzAkis(SahteAkis):
+    kazanc = property(lambda s: s._k, lambda s, g: (setattr(s, "_k", g), iz.append(("kazanç", g))))
+    def __init__(self, *a): self._k = 1.0; self.ac, self.hata, self.hazir, self.canli, self.kapandi = a, None, True, True, False; self.suzgec, self.tampon = self, e.Tampon(); SahteAkis.hepsi.append(self)
+    def kapat(self): self.kapandi = True; iz.append(("kapat",))
+duzey = {"bos": (.5, False), "kulak": (.2, False), "bos2": (.9, True), "hop": (.7, False)}
+def yaz_(d, *v): duzey[d] = v; iz.append(("yaz", d, v[0]))
+def oku_kazanc(d): iz.append(("oku", d)); return 1 / duzey[d][0]
+def baslat(yaz=yaz_, geri=lambda *a: iz.append(("geri",) + a), akis=IzAkis, oku=duzey.get):
+    k = queue.Queue(); SahteAkis.hepsi = []
+    is_ = threading.Thread(target=e._dongu, daemon=True, args=(k, lambda m: None, lambda: None, akis, oku, yaz, geri, oku_kazanc)); is_.start()
+    return k, is_
+msg2 = lambda bos, hedef, no: {"bos": bos, "hedef": hedef, "bant": e.DUZ, "no": no}
+def bitti(n):
+    bekle(lambda: len(iz) >= n); time.sleep(.25); r_ = iz[:]; iz.clear(); return r_
+k, is_ = baslat(); k.put(msg2("bos", "kulak", 1))
+assert bitti(3) == [("yaz", "bos", .2), ("oku", "bos"), ("kazanç", 5)]                  # sonra: değişiklik yok, kazanç okunmaz
+duzey["bos"] = (.4, False); assert bitti(3) == [("oku", "bos"), ("kazanç", 2.5), ("yaz", "kulak", .4)]       # bos yükseldi
+duzey["bos"] = (.1, False); assert bitti(3) == [("oku", "bos"), ("yaz", "kulak", .1), ("kazanç", 10)]        # bos kısıldı
+duzey["kulak"] = (.8, False); assert bitti(3) == [("yaz", "bos", .8), ("oku", "bos"), ("kazanç", 1.25)]      # tekerlek
+k.put(msg2("bos", "hop", 2))                            # yalnız hedef: bos'un ilk değeri araya yazılmaz
+assert bitti(4) == [("kapat",), ("yaz", "bos", .7), ("oku", "bos"), ("kazanç", 1 / .7)]
+k.put(msg2("bos2", "hop", 3))                           # bos değişti: eskisine kendi değeri, yenisinin kazancı
+assert bitti(5) == [("kapat",), ("yaz", "bos", .5), ("yaz", "bos2", .7), ("oku", "bos2"), ("kazanç", 1 / .7)]
+k.put(None); is_.join(5); assert iz == [("geri", "bos2", "hop"), ("kapat",), ("yaz", "bos2", .9)] and duzey["bos2"] == (.9, True); iz.clear()
+
+def dongu_bir(**kw):                                    # açılır ve hemen kapanır, aynı iş parçacığında
+    k = queue.Queue(); k.put(msg2("bos", "kulak", 1)); k.put(None); iz.clear(); duzey.update(bos=(.5, False), kulak=(.2, False))
+    arg = dict(akis=IzAkis, oku=duzey.get, yaz=yaz_, geri=lambda *a: iz.append(("geri",))); arg.update(kw)
+    e._dongu(k, lambda m: None, lambda: None, arg["akis"], arg["oku"], arg["yaz"], arg["geri"], oku_kazanc)
+def cikmis(d, *v):
+    if v == (.5, False): raise OSError("çıkarıldı")
+    yaz_(d, *v)
+dongu_bir(yaz=cikmis); assert iz[-1] == ("kapat",)                    # OSError yutulur
+def bozuk_geri(*a): raise RuntimeError("geri olmadı")
+try: dongu_bir(geri=bozuk_geri); assert False
+except RuntimeError as h: assert str(h) == "geri olmadı" and duzey["bos"] == (.5, False)
+def acilmadi(*a): raise RuntimeError("cihaz yok")
+dongu_bir(akis=acilmadi); assert iz[-2:] == [("geri",), ("yaz", "bos", .5)]
+def okunmadi(d): raise OSError("yok")
+dongu_bir(oku=okunmadi); assert iz == [("geri",)]
+print("ekolayzır: kısma geri ekleme tamam")
 
 # ---- takılan yardımcı ----
 # nabız iki iş parçacığının da ilerlemesine bağlı; uzun sessizlikte kapalı çalma sağlıklıdır

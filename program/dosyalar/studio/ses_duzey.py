@@ -59,6 +59,15 @@ def cihaz_duzeyi(dev):
         return _oku(v, 9, ctypes.c_float), bool(_oku(v, 15, ctypes.c_int))
 
 
+def cihaz_kazanci(dev):
+    """Çıkışın Windows düzeyinin, o çıkıştan dinlenen sesi kıstığını geri alan çarpan (>= 1)."""
+    with _nesneler() as al:
+        v = _duzey_nesnesi(al, al(al.kok, 5, ctypes.c_wchar_p(dev)))
+        if _oku(v, 19, ctypes.c_uint) & 2:      # donanım düzeyi dinlenen sesi kısmaz (varsayım, ölçülmedi)
+            return 1.0
+        return 10 ** (-min(0, _oku(v, 8, ctypes.c_float)) / 20)
+
+
 def cihaz_ayarla(dev, duzey, sessiz):
     with _nesneler() as al:
         v = _duzey_nesnesi(al, al(al.kok, 5, ctypes.c_wchar_p(dev)))

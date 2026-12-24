@@ -190,6 +190,7 @@ class _Akis:
 
     def __init__(self, dinle_ac, cal_ac, bant):
         self.tampon, self.suzgec, self.hata = Tampon(), Suzgec(bant), None
+        self.kazanc = 1.0                       # boş çıkışın Windows düzeyinin kıstığını geri ekler; denetim tek atamayla değiştirir
         self._acik, self._dur, self._son_ses = set(), threading.Event(), time.monotonic()
         self._ilerleme = {"dinle": self._son_ses, "cal": self._son_ses}
         self._isler = [threading.Thread(target=self._sar, args=a, daemon=True) for a in ((self._dinle, dinle_ac), (self._cal, cal_ac))]
@@ -222,20 +223,23 @@ class _Akis:
         import numpy as np
         with ac() as r:
             self._acik.add("dinle")
-            son = time.monotonic()
+            son, onceki = time.monotonic(), self.kazanc
             while not self._dur.is_set():
                 self._ilerleme["dinle"] = time.monotonic()
                 # hiçbir şey çalmıyorken paket gelmez. record() o zaman geçen süre kadar sıfır üretir (uykudan sonra saatlerce);
                 # onun yerine paket yokken çağrılmaz, sessizliği 10 ms'de bir biz yazarız
                 if r._capture_available_frames():
-                    x, son = r.record(None), time.monotonic()
-                    if np.abs(x).max(initial=0) > 1e-5:
-                        self._son_ses = son
+                    x, son, sesli = r.record(None), time.monotonic(), True
                 elif time.monotonic() - son > .02:
-                    x, son = np.zeros((BLOK, 2), "float32"), time.monotonic() - .01
+                    x, son, sesli = np.zeros((BLOK, 2), "float32"), time.monotonic() - .01, False
                 else:
                     time.sleep(.002)
                     continue
+                g = self.kazanc
+                x = x * (g if g == onceki else np.linspace(onceki, g, len(x), dtype="float32")[:, None])       # blok içinde geçiş: tık çıkmaz
+                onceki = g
+                if sesli and np.abs(x).max(initial=0) > 1e-5:       # çarpımdan sonra: çok kısık düzeyde ses sessizlik sayılmasın
+                    self._son_ses = son
                 self.tampon.yaz(self.suzgec.isle(x))
 
     def _cal(self, ac):
@@ -275,17 +279,35 @@ def _duzey_hazirla(bos, hedef, oku, yaz):
     return oku(bos), h
 
 
-def _duzey_esitle(bos, hedef, eski, oku, yaz):
+def _duzey_esitle(bos, hedef, eski, oku, yaz, akis, kazanc):
     """Hangisi değiştiyse ötekine yazar (Windows'un ses tuşları boş çıkışı, kulaklığın tekerleği hedefi değiştirir).
-    Yazılan taraf yeniden okunur: cihazın yuvarlaması yeni bir değişiklik sanılmasın."""
+    Yazılan taraf yeniden okunur: cihazın yuvarlaması yeni bir değişiklik sanılmasın. Boş çıkış değiştiyse akışın kazancı da;
+    sıra, ses hiçbir anda olması gerekenden yüksek çıkmasın diye."""
     b, h = oku(bos), oku(hedef)
     if b != eski[0]:
-        yaz(hedef, *b)
+        g = kazanc(bos)
+        if g <= akis.kazanc:                    # boş çıkış yükseldi: önce kazanç düşer, tampondaki yükseltilmiş ses çalınır
+            akis.kazanc = g
+            time.sleep(.03)
+            yaz(hedef, *b)
+        else:
+            yaz(hedef, *b)
+            akis.kazanc = g
         h = oku(hedef)
     elif h != eski[1]:
         yaz(bos, *h)
         b = oku(bos)
+        akis.kazanc = kazanc(bos)
     return b, h
+
+
+def _duzey_geri(ilk, yaz):
+    """Boş çıkışa kullanıcının düzeyini ve sessizini geri yazar. ilk: (kimlik, (düzey, sessiz)) ya da None."""
+    if ilk:
+        try:
+            yaz(ilk[0], *ilk[1])
+        except OSError:                         # cihaz çıkarılmış
+            pass
 
 
 def _hata_metni(e):
@@ -294,9 +316,10 @@ def _hata_metni(e):
     return "Ses cihazı çıkarıldı ya da ayarı değişti" if cikti else f"Ekolayzır çalışamadı: {metin}"
 
 
-def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
-    """Yardımcının denetimi. kuyruk: ana süreçten gelen ayarlar, None = kapan. Nasıl biterse bitsin varsayılan geri verilir."""
-    m, akis, cift, no = kuyruk.get(), None, None, None
+def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri, kazanc):
+    """Yardımcının denetimi. kuyruk: ana süreçten gelen ayarlar, None = kapan. Nasıl biterse bitsin varsayılan ve boş çıkışın
+    ilk düzeyi geri verilir."""
+    m, akis, cift, no, ilk = kuyruk.get(), None, None, None, None
     try:
         while m is not None:
             if m["no"] != no:                   # no: bos ya da hedef değişince artar
@@ -306,9 +329,15 @@ def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
                     akis.kapat()
                 else:
                     kilitle()
+                if not ilk or ilk[0] != bos:    # ilk yazmadan önce okunur; yalnız hedef değişince ilk değer kalır
+                    _duzey_geri(ilk, yaz)
+                    ilk = None
+                    ilk = bos, oku(bos)
                 duzey = _duzey_hazirla(bos, hedef, oku, yaz)
                 bant, hazir, takilma = m["bant"], False, 0
+                g = kazanc(bos)
                 akis = akis_ac(bos, hedef, bant)
+                akis.kazanc = g
             elif m["bant"] != bant:
                 bant = m["bant"]
                 akis.suzgec.ayarla(bant)
@@ -323,7 +352,7 @@ def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
             if akis.tampon.takilma != takilma:
                 takilma = akis.tampon.takilma
                 soyle({"takilma": takilma})
-            duzey = _duzey_esitle(bos, hedef, duzey, oku, yaz)
+            duzey = _duzey_esitle(bos, hedef, duzey, oku, yaz, akis, kazanc)
             try:
                 m = kuyruk.get(timeout=.1)
             except queue.Empty:
@@ -332,7 +361,12 @@ def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
         soyle({"hata": _hata_metni(e)})
     finally:
         if cift:
-            geri(*cift)
+            try:
+                geri(*cift)                     # önce: varsayılan boş çıkıştayken düzeyi değişmesin
+            finally:
+                if akis:
+                    akis.kapat()                # yoksa eski kazanç, geri yazılan düzeyin sesini yükseltir
+                _duzey_geri(ilk, yaz)
 
 
 def _tek_yardimci():
@@ -401,7 +435,8 @@ def yardimci():
         from . import ses_duzey, sistem
         ctypes.WinDLL("winmm").timeBeginPeriod(1)
         sistem.raise_priority()
-        _dongu(kuyruk, soyle, _tek_yardimci, _akis_ac, ses_duzey.cihaz_duzeyi, ses_duzey.cihaz_ayarla, _geri)
+        _dongu(kuyruk, soyle, _tek_yardimci, _akis_ac, ses_duzey.cihaz_duzeyi, ses_duzey.cihaz_ayarla, _geri,
+               ses_duzey.cihaz_kazanci)
     except Exception as e:
         soyle({"hata": _hata_metni(e)})
     finally:
