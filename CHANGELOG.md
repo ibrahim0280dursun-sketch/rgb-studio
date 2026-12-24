@@ -1,7 +1,13 @@
 # Sürüm geçmişi
 
-## 14.38
+## 14.40
 - Düzeltme: Ses > Ses çıkışları > Yenile, artık bilgisayarda olmayan ses çıkışlarını (kaldırılan SteelSeries Sonar gibi) listede ve Gizlenen cihazlar altında bırakıyordu. Artık siler; cihaz geri gelirse listenin sonuna eklenir, ekolayzır ayarı korunur.
+
+## 14.39
+- Renk gösteren kutular her yerde kare: Işıklar'daki renk paleti ve tepki renkleri, Duvar kağıdı editöründeki renk seçimi, telefondaki renk seçici önizlemesi ve Modlar'daki duvar rengi işareti.
+
+## 14.38
+- Sol menü daha yumuşak daralıp genişliyor: simgeler artık ortaya zıplamıyor, yazılar iki satıra bölünmüyor, alttaki durum satırı ve düğme yerinden oynamıyor.
 
 ## 14.37
 - Test düzeni: gerçek pencere testi artık tek başına çalışıyor, yük altında takılıp sürümü geciktirmiyor. Kullanımda değişen bir şey yok.
