@@ -1,11 +1,17 @@
-import os as _os, tempfile as _tf
-_TEST = _os.path.dirname(_os.path.abspath(__file__))
-_PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
-_TMP = _tf.gettempdir()
-import sys, types, time, threading
+"""OpenRGB: programı bulma, bekçi (kapanınca açar, cevap vermeyince / cihaz yokken yeniden başlatır, kullanıcı durdurduysa karışmaz)."""
+import os, sys, tempfile, threading, time, types
 sys.modules['openrgb']=None
-sys.path.insert(0,_PROG)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
+
+# --- OpenRGB.exe bulma (Downloads altında 3 seviye derin)
+home=tempfile.mkdtemp(prefix="rgb_ev_"); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
+p=os.path.join(home,"Downloads","OpenRGB_1.0rc2_Windows_64","OpenRGB Windows 64-bit"); os.makedirs(p)
+open(os.path.join(p,"OpenRGB.exe"),"w").close()
+found=r.find_openrgb(""); print("bulundu:", found); assert found and found.endswith("OpenRGB.exe")
+assert r.find_openrgb(found)==found
+
+# --- bekçi
 r.sys.platform="win32"            # bekçi sadece Windows'ta çalışıyor; davranışını burada simüle ediyoruz
 LOG=[]; STATE={"up":False,"procs":[]}
 r.server_up=lambda h,p,timeout=0.4: STATE["up"]
@@ -41,4 +47,4 @@ LOG.clear(); app.dev_count=6; real_sleep(0.3); assert not [x for x in LOG if x[0
 app.orgb_user_stopped=True; STATE["up"]=False; STATE["procs"]=[]; CLOCK[0]+=400; real_sleep(0.3)
 print("4) kullanıcı durdurdu ->", [x for x in LOG if x[0]!="ui"]); assert not [x for x in LOG if x[0]=="başlat"]
 app.running=False
-print("BEKÇİ TESTİ OK")
+print("OPENRGB TESTİ OK")

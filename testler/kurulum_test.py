@@ -89,5 +89,22 @@ for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True,
 with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
      mock.patch.object(k, "ses_eklentisini_kaldir") as g:
     k.close_app(); assert g.called
+# --- RGB Studio.exe program klasörünün izinlerini alır (12.18: geçici klasörden taşınan exe yalnızca yöneticiye açıktı)
+import rgb_studio as r
+if sys.platform == "win32" and r._csc():
+    d = os.path.join(tempfile.gettempdir(), "rgb_studio_exe_izin_test")        # mkdtemp değil: onun izinleri kısıtlıdır, hatayı gizler
+    shutil.rmtree(d, ignore_errors=True); os.makedirs(d)
+    try:
+        r.APP_DIR = d
+        r.LAUNCHER_EXE = os.path.join(d, "RGB Studio.exe")
+        exe = r.ensure_launcher_exe(force=True)
+        assert exe and os.path.isfile(exe), "exe derlenmedi"
+        yan = os.path.join(d, "yan.txt"); open(yan, "w").close()
+        acl = lambda p: subprocess.run(["icacls", p], capture_output=True, text=True).stdout.replace(p, "").split()
+        assert acl(exe) == acl(yan), f"exe izinleri klasörden farklı:\n{acl(exe)}\n{acl(yan)}"
+        assert not os.path.exists(os.path.join(d, "RGB Studio yeni.exe")), "ara dosya kaldı"
+        open(exe, "rb").close()
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 shutil.rmtree(td, ignore_errors=True)
 print("KURULUM TESTİ OK")

@@ -8,9 +8,8 @@ from studio.duvar_studio import kutuphane
 kutuphane.we_klasoru = lambda: "C:\\we"      # menü bilgisayarda Wallpaper Engine olup olmamasına bağlı kalmasın
 r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_yeni_arayuz_log_")      # hiçbir log gerçek klasöre yazılmasın
 
-# --- 1) paket ve dağıtım
+# --- 1) paket
 assert r.PACKAGES.get("webview") == "pywebview"
-assert "program/dosyalar" in open(_os.path.join(_KOK, ".github", "workflows", "surum.yml"), encoding="utf-8").read()
 
 # --- 3) App pencere açmadan kurulur, ayarları kaydeder
 r.SETTINGS_FILE = _os.path.join(tempfile.gettempdir(), "rgb_yeni_arayuz.json")

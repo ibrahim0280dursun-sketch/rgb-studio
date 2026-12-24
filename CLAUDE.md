@@ -10,8 +10,11 @@
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
 3. Klasör düzeni (13.3): `program/` içinde yalnızca `RGB Studio.exe` (derlenir, git'te yok) ve `dosyalar/` durur; kod, ayarlar,
    loglar, runtime hep `program/dosyalar/` içinde (`APP_DIR`; exe'nin klasörü `ROOT_DIR`). Eski sürümler yalnızca git geçmişinde.
-4. Testleri dosya dosya çalıştır: `python testler/testleri_calistir.py motor_test` (bütün takım ~75 sn: dördü aynı anda, süre ölçenler tek tek).
-   Hangi testin neye baktığı `testler/testleri_calistir.py` içindeki `TESTS` listesinde yazılı.
+4. Testleri dosya dosya çalıştır: `python testler/testleri_calistir.py motor_test` (bütün takım ~90 sn: dördü aynı anda, süre ölçenler tek tek)
+   ya da modül adıyla: `... tepkiler`, o modülü deneyen testleri çalıştırır.
+   **Test haritası** `testler/testleri_calistir.py` içindeki `TESTS`: hangi test hangi konuya ve modüle bakar. Yeni test **konusu en yakın dosyaya** yazılır,
+   en son eklenene değil: aynı davranışı deneyen satır varsa ona eklenir, yoksa o konunun bölümüne. Yeni test dosyası yalnızca hiçbir satıra
+   uymayan yeni konu için açılır. Yeni modülü de haritaya yaz; haritada olmayan dosya ya da modül takımı düşürür (`harita_eksigi`).
    Motor / App denetimi için `testler/sahte.py` (`kur`, `bekle`) kullan. HTML tarafını yalnızca `gercek_pencere` görür (gerçek pencere açar;
    sayfaların açıldığına ve JavaScript hatası olmadığına bakar): görünüş ve tıklamayı gerçek pencerede dene.
    Görünüşü pencere açmadan denemek için `testler/arayuz_dene.py` (sahte cihazlarla tarayıcıda), bütün sayfaların görüntüsü ve çizim süresi için `testler/arayuz_olc.py`.
@@ -150,10 +153,10 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 - Kilit LED'leri: `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
 - Kısayol tuşları: ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir. Sol fare tuşu atanamaz. `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`). Renk değiştir `color_seq`'i (8 renk) yazar; cihaza özel kendi renkli modlar da onu kullanır, `_sync_palette` sıfırlar. Fare düğmeleri hem pynput hem Raw Input'tan gelir; `down` kümesi çifti engeller. Raw Input yalnızca kısayol penceresinde ya da kısayolda fare / HID tuşu varken açılır (fare hareketi başına ileti).
 
-## Test durumu (2026-12-24: Windows'ta 27 testin hepsi geçiyor, ~75 sn)
+## Test durumu (2026-12-25: Windows'ta 22 testin hepsi geçiyor, ~90 sn)
 - `sahte.py` korumaları: gerçek Başlangıç kaydı / görev / exe, tepsi simgesi ve fan süreci devre dışı, hata olunca süreç hemen kapanır, ayar ve loglar geçici klasörde.
   Yeni test App'i başka yoldan başlatıyorsa `_startup_setup`'ı kapat: yoksa test kopyası kendini Windows başlangıcına yazar.
 - `motor_test` içinde basışları art arda doğrudan `INPUT.key_down` ile veriyorsan motorun işlemesini bekle (yoksa sayaçlar bir adım kayar).
 - `klasor_duzeni_test`: eski düzenden taşıma, temizlik (başkasının aynı adlı dosyasına dokunmaz), güncelleme yedeği, yedeğe geri dönüş. Gerçek exe / görev / kısayol yenilemesi testte yok.
-- Tek kopya testleri (`stuck_test`, `sys_test`, `instance_old_test`, `rgb_studio_zombi.py`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir. `stuck_test` için `psutil` kurulu olmalı.
-- Yeni test süre / hız ölçüyorsa `testleri_calistir.py`'de `TEK`'e, 46770 portunu kullanıyorsa `AYNI_PORT`'a yaz; ötekiler aynı anda çalışır.
+- Tek kopya testleri (`surec_test`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir. Portu kullanan yeni test de oraya yazılır: iki dosya aynı anda çalışırsa çakışır. `psutil` kurulu olmalı.
+- Süre / hız ölçen test dosyası `testleri_calistir.py`'de `TEK`'te durur; ötekiler aynı anda çalışır.

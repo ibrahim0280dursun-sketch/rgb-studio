@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.42
+- Test düzeni: küçük testler konusuna göre birleşti (27 dosya yerine 22), hangi testin hangi modüle baktığı haritada yazılı ve denetleniyor. Kullanımda değişen bir şey yok.
+
 ## 14.41
 - Düzeltme: Tema > Arka plan'da seçilen "Durağan resim" duvar kağıtları aşırı bulanık görünüyordu, çünkü küçük önizleme resmi kullanılıyordu. Artık duvar kağıdının kendi görseli net olarak gösterilir; görseli çıkarılamayan birkaç duvar kağıdında bulanık önizleme kalır.
 - Düzeltme: Duvar kağıdı editörü bazı sahnelerde resim yerine yan yana dizilmiş animasyon karelerini açıyordu.

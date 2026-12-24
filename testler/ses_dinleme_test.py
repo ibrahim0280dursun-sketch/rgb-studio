@@ -1,11 +1,17 @@
-import os as _os, tempfile as _tf
-_TEST = _os.path.dirname(_os.path.abspath(__file__))
-_PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
-_TMP = _tf.gettempdir()
-import sys, time, threading, numpy as np
+"""Şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, bozulan ses yolundan ötekine geçiş, NumPy yaması."""
+import os, sys, threading, time, numpy as np
 sys.modules['openrgb']=None
-sys.path.insert(0,_PROG)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
+
+# --- NumPy 2 yaması: binary fromstring artık çalışmalı
+r.patch_audio_libs()
+buf=np.arange(4,dtype=np.float32).tobytes()
+out=np.fromstring(buf, dtype='float32'); assert list(out)==[0,1,2,3] and out.flags.writeable
+assert list(np.fromstring("1 2 3", dtype=int, sep=" "))==[1,2,3]
+print("numpy yaması OK (", np.__version__, ")")
+
+# --- vuruş: gecikme ve sürekli basta yanlış vuruş
 RATE=48000
 class Synth:
     name="test"; mode="kick"; t=0; onsets=[]
@@ -46,4 +52,30 @@ print("gecikmeler:", sorted(round(x) for x in lat)); print(f"5 sn, 120 BPM: {b} 
 assert 8<=b<=11 and np.median(lat)<25 and max(lat)<40
 Synth.mode="drone"; time.sleep(0.6); b0=r.AUDIO.snapshot()["beats"]; time.sleep(3.0); b1=r.AUDIO.snapshot()["beats"]
 print("sürekli basta yanlış vuruş:", b1-b0); assert b1-b0<=1
-print("VURUŞ TESTİ OK")
+r.AUDIO.stop(); time.sleep(0.5)
+
+# --- ses: soundcard okurken bozulursa PyAudioWPatch'e geçmeli
+class BadSC:
+    name="soundcard"
+    def __init__(s): s.rate=48000
+    def read(s,n): raise ValueError("The binary mode of fromstring is removed")
+    def close(s): pass
+class GoodPA:
+    name="PyAudioWPatch"; t=0
+    def __init__(s): s.rate=44100
+    def read(s,n):
+        tt=(np.arange(n)+GoodPA.t)/44100; GoodPA.t+=n; time.sleep(n/44100)
+        sig=((tt*2)%1<0.08)*0.8*np.sin(2*np.pi*60*tt)+0.05*np.sin(2*np.pi*3000*tt)
+        return np.stack([sig,sig],1).astype(np.float32)
+    def close(s): pass
+r.CAPTURE_BACKENDS[:]=[BadSC,GoodPA]
+once=r.AUDIO.snapshot()["beats"]; r.AUDIO.start(); time.sleep(4.5)
+s=r.AUDIO.snapshot(); print("ses yolu:", r.AUDIO.backend, "| hata:", r.AUDIO.error, "| vuruş:", s["beats"]-once)
+assert r.AUDIO.backend=="PyAudioWPatch" and s["beats"]-once>=4
+r.AUDIO.stop()
+# ikisi de yoksa anlaşılır mesaj
+try: r.CAPTURE_BACKENDS[:]=[]; r.open_capture()
+except RuntimeError as e: assert str(e)
+else: raise AssertionError("ses yolu yokken hata vermedi")
+assert "Eksik paketleri kur" in r.friendly_audio_error(RuntimeError("soundcard yüklü değil | PyAudioWPatch yüklü değil"))
+print("SES DİNLEME TESTİ OK")
