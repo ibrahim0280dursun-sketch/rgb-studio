@@ -170,6 +170,16 @@ bas(); assert bekle(lambda: renk(kb,qi)[2]>150 and renk(kb,qi)[1]<60, 0.5); app.
 pos=[(x*10.0,y*10.0) for y in range(3) for x in range(10)]; sat=r.row_overlay([(0,0,0)]*30,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.02,(0,255,0))
 assert sat[14][1]>100 and all(sat[i]==(0,0,0) for i in list(range(10))+list(range(20,30)))        # yalnızca basılan satır
 assert r.mouse_led_for({"left button":0,"right button":1,"scroll wheel":2},"middle")==2 and r.mouse_led_for({"logo":0},"left") is None
+fp=[(20+x*80,30+y*110) for x,y in ((.5,.05),(.25,.1875),(.75,.1875),(.25,.375),(.75,.375),(.25,.625),(.75,.625),(.75,.8125),(.25,.8125),(.5,.95))]; fk=(20,30,80,110)      # Rival 5'in ışıkları
+assert [r.mouse_hex(fp,fk,i) for i in (0,1,2)]==[{0,1,2,3,4},{0,1,2,3,4,5},{0,1,2,3,4,6}] and r.mouse_hex([(5,5)],fk,0)=={0}      # tekerlek, sol, sağ
+def sutun(i): return {j for a in range(1,13) for j,x in enumerate(r.column_overlay([(0,0,0)]*10,fp,fk,[(0.0,fp[i])],a/10,(0,255,0))) if x[1]>40}
+assert (sutun(1),sutun(2),sutun(0))==({1,3,5,8},{2,4,6,7},{0,9}), [sutun(i) for i in (1,2,0)]
+app._set_reaction("kb","Kapalı"); tek=dict(id="f",dtype="MOUSE",keys={"scroll wheel":0,"body left 1":1,"body right 1":2},pos=fp,box4=fk,n=10,mat=None)      # tıklama → motor → ışık
+for md,yanan in ((r.KB_HEX,{0,1,2,3,4,6}),(r.MS_COL,{2,4,6,7})):
+    fx=NS(switched=0,spot=[],wave=[],row=[]); fc=NS(react_kb="Kapalı",react_ms=md,lock_cfg={},kb_life=.2,ms_life=2.0)
+    r.INPUT.events.append(("click","right")); app._read_inputs(10.0,fc,[tek],fx); kare=[app._draw_reactions(tek,[(0,0,0)]*10,10+a/10,fc,fx,(255,0,0),(0,255,0)) for a in range(20)]
+    assert {j for k in kare for j,x in enumerate(k) if x[1]>40}==yanan and not any(x[0] for k in kare for x in k), md
+assert r.OLD_REACTIONS["Tuş ışığı (yatay dalga)"]==r.KB_ROW in r.KB_REACTIONS      # eski ad ayarda kalmışsa seçim kaybolmasın
 assert r.KB_REACTIONS[:3]==r.MOUSE_REACTIONS[:3]==("Kapalı","Mod değiştir","Renk değiştir")
 app._set_reaction("kb","Kapalı"); app._set_reaction("ms","Kapalı")
 ok.append("tuş ışığı, satır, dalga, fare, tekrar, kendi rengi")
