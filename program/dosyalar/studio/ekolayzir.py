@@ -206,9 +206,9 @@ class _Akis:
         """İki iş parçacığı da son 1 sn'de ilerledi mi (ses çağrısında takılan ya da hiç yer açmayan cihaz: False)."""
         return time.monotonic() - min(self._ilerleme.values()) < 1
 
-    def kapat(self):
+    def kapat(self, bekle=True):
         self._dur.set()
-        for i in self._isler:
+        for i in self._isler if bekle else ():
             i.join(2)
 
     def _sar(self, is_, ac):
@@ -286,15 +286,20 @@ def _duzey_esitle(bos, hedef, eski, oku, yaz, akis, kazanc):
     b, h = oku(bos), oku(hedef)
     if b != eski[0]:
         g = kazanc(bos)
-        if g <= akis.kazanc:                    # boş çıkış yükseldi: önce kazanç düşer, tampondaki yükseltilmiş ses çalınır
+        if g <= akis.kazanc:                    # boş çıkış yükseldi: önce kazanç düşer
+            # shortcut: yoklama görene kadar (en çok 0.1 sn) eski kazanç yeni sese uygulanır, kırpılabilir (hedefin eski düzeyiyle sınırlı);
+            # duyulursa IAudioEndpointVolumeCallback
             akis.kazanc = g
-            time.sleep(.03)
+            time.sleep(.08)                     # kuyruktaki yükseltilmiş ses çalınsın: tampon + çalıcı tamponu + geçiş bloğu ~50 ms
             yaz(hedef, *b)
         else:
             yaz(hedef, *b)
             akis.kazanc = g
         h = oku(hedef)
     elif h != eski[1]:
+        if h[0] - eski[1][0] > .1:              # yalnız büyük yükselişte kazanç önce bırakılır: her tekerlek adımında ses çukura düşmesin
+            akis.kazanc = 1.0
+            time.sleep(.02)
         yaz(bos, *h)
         b = oku(bos)
         akis.kazanc = kazanc(bos)
@@ -365,7 +370,7 @@ def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri, kazanc):
                 geri(*cift)                     # önce: varsayılan boş çıkıştayken düzeyi değişmesin
             finally:
                 if akis:
-                    akis.kapat()                # yoksa eski kazanç, geri yazılan düzeyin sesini yükseltir
+                    akis.kapat(False)           # yoksa eski kazanç geri yazılan düzeyi yükseltir; beklenmez: _son_care süreci bitirebilir
                 _duzey_geri(ilk, yaz)
 
 
