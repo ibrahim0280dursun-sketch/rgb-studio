@@ -442,6 +442,18 @@ q.hata = "yardımcı öldü"; assert k.eq()["hata"] == "yardımcı öldü"; q.ha
 # N3: açıkken yalnızca boş çıkış kaldı: neden yazar, anahtar açık kalır
 sifirla(); k.eq_ac(True); del cihazlar["kulak"], cihazlar["hop"]; o.step(); v = k.eq()
 assert v["acik"] and v["hata"] == "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla.", v
+
+# T1: sayfanın gösterdiği hedef artık hedef değilse bant hiçbir çıkışa yazılmaz, çalınmaz, saklanmaz; güncel durum döner
+sifirla(); k.eq_ac(True); k.eq_bant([3] * 10, True, "kulak"); varsayilan[0] = "hop"; o.step(); k.eq_bant([2] * 10)
+assert ayar()["hedef"] == "hop" and ayar()["cihaz"] == {"kulak": [3] * 10, "hop": [2] * 10}
+n = len(q.yollanan)
+with mock.patch.object(k, "_kaydet", lambda: 1 / 0):
+    v = k.eq_bant([9] * 10, True, "kulak")
+assert "hata" in v and v["hata"] == "" and v["hedef"]["id"] == "hop" and v["bant"] == [2] * 10 and len(q.yollanan) == n
+assert ayar()["cihaz"] == diskte()["cihaz"] == {"kulak": [3] * 10, "hop": [2] * 10}
+for bozuk in (5, ["hop"], "", True):
+    assert "acik" not in k.eq_bant([9] * 10, True, bozuk) and ayar()["cihaz"]["hop"] == [2] * 10, bozuk
+assert k.eq_bant([4] * 10, True, "hop")["bant"] == [4] * 10 and k.eq_bant([5] * 10)["bant"] == [5] * 10 == diskte()["cihaz"]["hop"]
 app._quit()
 print("ekolayzır: köprü tamam"); sys.stdout.flush()
 _os._exit(0)

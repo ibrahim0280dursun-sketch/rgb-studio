@@ -748,18 +748,21 @@ class Kopru:
                 return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
             return sonuc
 
-    def eq_bant(self, bant, bitti=True):
-        """O anki hedefin ayarı. Sürüklerken bitti=False: diske yazılmaz."""
+    def eq_bant(self, bant, bitti=True, hedef=None):
+        """O anki hedefin ayarı. Sürüklerken bitti=False: diske yazılmaz.
+        hedef: sayfanın gösterdiği çıkış; ses bu arada başkasına geçtiyse hiçbir şey değişmez, güncel durum döner."""
         b, eq = bant_temizle(bant), self._app.s["eq"]
-        if b is None:
+        if b is None or hedef is not None and not (isinstance(hedef, str) and hedef):
             return {"hata": "Ekolayzır ayarı geçersiz"}
         with OUTPUTS.kilit:         # step yardımcıyı o sırada durdurmasın
-            hedef = self._eq_hedef()
-            if not hedef:
+            simdiki = self._eq_hedef()
+            if hedef and hedef != simdiki:
+                return self.eq()
+            if not simdiki:
                 return {"hata": "Ses çıkışı bulunamadı"}
-            eq["cihaz"] = {**eq["cihaz"], hedef: b}
-            if EQ.hazir(hedef):     # step cihazları tarar: çalışan yardımcıya doğrudan yollanır
-                EQ.calistir(eq["bos"], hedef, b)
+            eq["cihaz"] = {**eq["cihaz"], simdiki: b}
+            if EQ.hazir(simdiki):   # step cihazları tarar: çalışan yardımcıya doğrudan yollanır
+                EQ.calistir(eq["bos"], simdiki, b)
         if bitti:
             self._kaydet()
         return self.eq()

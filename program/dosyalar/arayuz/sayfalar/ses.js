@@ -5,13 +5,13 @@ sayfalar.ses = (() => {
   const HAL = { current: "●  Şu an kullanılan", missing: "Bağlı değil", off: "Kapalı", ready: "Hazır" };
 
   function tekTek(gonder) {                               // sürüklerken aynı anda tek istek; son değer kaçmaz
-    let bekleyen = null, gidiyor = false;
-    return async x => {
+    let bekleyen = null, suren = null;
+    return x => {                                         // dönen söz: bekleyen değer de gidince biter
       bekleyen = x;
-      if (gidiyor) return;
-      gidiyor = true;
-      while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
-      gidiyor = false;
+      return suren ??= (async () => {
+        while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
+        suren = null;
+      })();
     };
   }
 
@@ -42,9 +42,10 @@ sayfalar.ses = (() => {
   }
 
   // ---- ekolayzır: kart bir kez kurulur, sonra yerinde yazılır (odak kaybolmaz) ----
-  let eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve();      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
+  let eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve(), eqBekle = null;      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
+  const EQ_YANITSIZ = "Ekolayzır yanıt vermedi";
   async function eqCagir(...a) {
-    try { return await py(...a); } catch (e) { console.error(e); return { hata: "Ekolayzır yanıt vermedi: " + (e.message || e) }; }
+    try { return await py(...a); } catch (e) { console.error(e); return { hata: EQ_YANITSIZ + ": " + (e.message || e) }; }
   }
   // Köprü her çağrıyı ayrı iş parçacığında çalıştırır: eq* çağrıları sırayla gider; arkasından yenisi istendiyse yanıt yazılmaz
   function eqIs(ad, ...a) {
@@ -52,13 +53,17 @@ sayfalar.ses = (() => {
     return eqSira = eqSira.then(async () => {
       let v = await eqCagir(ad, ...a);
       if (v?.acik === undefined && ad !== "eq") { hataVarsa(v); v = await eqCagir("eq"); }      // işlem olmadı: gerçek duruma dön
-      if (no === eqNo) eqYaz(v?.acik === undefined ? eqSon : v);
-    });
+      const okundu = v?.acik !== undefined;
+      if (okundu) eqSon = v;
+      if (no !== eqNo) return;
+      if (okundu || eqSon) eqYaz(okundu ? v : { ...eqSon, hata: v?.hata || EQ_YANITSIZ });      // okunamadı: son bilinen durum ve nedeni
+      else document.getElementById("ses-eq")?.replaceChildren(el("div", "kotu", v?.hata || EQ_YANITSIZ));
+    }).catch(e => console.error(e));                      // bir hata sonraki çağrıları durdurmasın
   }
-  // Ses bu arada başka çıkışa geçtiyse (kulaklık açıldı) eskisinin bantları yenisine yazılmaz
-  const eqGonder = tekTek(([bant, bitti]) => eqSon.hedef?.id === eqKart.hedef ? eqIs("eq_bant", bant, bitti) : eqIs("eq"));
+  // hedef: bantları ekranda duran çıkış; ses bu arada başkasına geçtiyse (kulaklık açıldı) köprü yazmaz, güncel durumu verir
+  const eqGonder = tekTek(a => eqIs("eq_bant", ...a));
   const eqBant = () => eqKart.bantlar.map(k => +k.giris.value);
-  function eqYolla(bitti) { eqNo++; eqIsaret(); eqGonder([eqBant(), bitti]); }
+  function eqYolla(bitti) { eqNo++; eqIsaret(); eqBekle = eqGonder([eqBant(), bitti, eqKart.hedef]); }
   function eqBantYaz(bant) { eqKart.bantlar.forEach((k, i) => { k.giris.value = bant[i]; k.yazi.textContent = desibel(bant[i]); dolu(k.giris); }); }
   function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
   const desibel = x => (x > 0 ? "+" : "") + x + " dB";
@@ -81,7 +86,7 @@ sayfalar.ses = (() => {
       k.giris.setAttribute("aria-label", ad + " (dB)");
       return k;
     });
-    const kaydet = dugme("Kaydet", "onay", async () => { const ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; eqIs("eq_kaydet", ad); } });
+    const kaydet = dugme("Kaydet", "onay", async () => { const ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; await eqBekle; eqIs("eq_kaydet", ad); } });      // köprü son yollanan bantları saklar
     const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
     const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
     const bosSatir = el("label", "satir ses-eq-bos"), bos = el("select"), sur = el("div");
@@ -97,9 +102,8 @@ sayfalar.ses = (() => {
 
   function eqYaz(v) {
     const kok = document.getElementById("ses-eq");
-    if (!kok || !v) return;                               // sayfa değişmiş ya da hiç okunamadı
+    if (!kok) return;                                     // sayfa değişmiş
     if (eqKart?.kok !== kok) eqKur(kok, v);
-    eqSon = v;
     const k = eqKart, yazi = v.hata || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı."), bagli = v.adaylar.some(c => c.id === v.bos);
     k.ac.checked = v.acik;
     k.durum.className = v.hata ? "kotu" : "aciklama";
@@ -117,7 +121,7 @@ sayfalar.ses = (() => {
     }
     const secim = bagli ? v.bos : "";
     if (k.bos.value !== secim) k.bos.value = secim;       // açık listenin üstüne yazılmaz
-    if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id; }      // sürüklenen kaydırıcı oynatılmaz
+    if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
     for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
     k.bantlar.forEach(x => x.classList.toggle("kapali", !v.hedef));
     eqIsaret();
