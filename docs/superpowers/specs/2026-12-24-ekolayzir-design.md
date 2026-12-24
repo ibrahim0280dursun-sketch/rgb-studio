@@ -1,6 +1,6 @@
 # Ekolayzır: tasarım
 
-Tarih: 2026-12-24 · Durum: İbrahim'in onayını bekliyor
+Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1. adımın planı: `../plans/2026-12-24-ekolayzir-1.md`
 
 ## Amaç
 Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarlar, 10 bant ve her ses çıkışına kendi ayarı.
