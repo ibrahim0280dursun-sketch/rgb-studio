@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.37
+- Test düzeni: gerçek pencere testi artık tek başına çalışıyor, yük altında takılıp sürümü geciktirmiyor. Kullanımda değişen bir şey yok.
+
 ## 14.36
 - Fare tıklamasına iki yeni ışık: Tuş ışığı (altıgen) tıkladığın düğmenin ışığını yakınındakilerle birlikte yakar, Tuş ışığı (dikey satır) ışığı o düğmenin sütununda öne ve arkaya yayar. Işıklar > Tepkiler'den seçilir.
 - Klavyedeki "yatay dalga"nın adı "yatay satır" oldu: "dalga" bütün cihazlara yayılır, bu yalnızca basılan tuşun satırında kalır. Seçimin korunur.
