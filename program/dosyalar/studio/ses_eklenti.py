@@ -137,6 +137,7 @@ def calistir(adim, cikislar=()):
     with _is:
         klasor = tempfile.mkdtemp(prefix="rgb_ses_")
         sonuc = os.path.join(klasor, "sonuc.txt")
+        open(sonuc, "w").close()        # baştan biz açarız: yöneticinin açtığı dosyayı yönetici olmayan RGB Studio okuyamaz
         arg = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(KAYNAK, "ses_eklentisi.ps1"), "-Adim", adim, "-Sonuc", sonuc]
         arg += ["-Cikis", ",".join(map(_guid, cikislar))] if cikislar else []
         if KOK or is_admin():
@@ -148,9 +149,9 @@ def calistir(adim, cikislar=()):
             subprocess.run(komut, capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
             with open(sonuc, encoding="utf-8") as f:
                 hata = f.read().strip()
-            hata = "" if hata == "tamam" else hata or "Bilinmeyen hata"
-        except FileNotFoundError:
-            hata = "İşlem başlatılamadı" if KOK or is_admin() else "Yönetici izni verilmedi"
+            if not hata:                # betik hiç çalışmadı
+                hata = "İşlem başlatılamadı" if KOK or is_admin() else "Yönetici izni verilmedi"
+            hata = "" if hata == "tamam" else hata
         except (OSError, subprocess.TimeoutExpired) as e:
             hata = f"İşlem tamamlanamadı: {e}"
         finally:

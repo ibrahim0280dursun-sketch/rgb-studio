@@ -114,6 +114,10 @@ try:
     assert se.calistir("cikar") == "" and yuva(C1, 7) is None and yuva(C2, 15) == ["{RTK}"] and se.kurulu() and se.durum(D1) == "takisiz"
     assert kur(D1) == "" and se.durum(D1) == "takili" and onar() == "" and dokum() == ilk
 
+    # --- sonuç dosyasını biz açarız (yöneticinin açtığını okuyamayız); betik hiç çalışmazsa (izin verilmedi) başarı sayılmaz
+    def calismadi(komut, **k): assert os.path.getsize(komut[komut.index("-Sonuc") + 1]) == 0
+    with mock.patch.object(se.subprocess, "run", calismadi): assert kur(D1) == "İşlem başlatılamadı"
+
     # --- ayar dosyası (eklenti.h'nin düzeni)
     ayar, durum = (os.path.join(se.VERI, a) for a in ("ayar.bin", "durum.bin"))
     s = {"eq": eq_temizle({"acik": True, "yukselt": True, "cihaz": {D1: [1] * 10, D2: [-3] * 10, "bozuk": [2] * 10}})}
