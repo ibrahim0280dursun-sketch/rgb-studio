@@ -9,9 +9,10 @@ if not exist sinama mkdir sinama
 set BAYRAK=/nologo /utf-8 /std:c++20 /O2 /MT /W4 /WX /EHsc /guard:cf /DUNICODE
 set BAG=/link /DEF:..\eklenti.def /guard:cf /DEPENDENTLOADFLAG:0x800 /Brepro ole32.lib
 pushd sinama
-rem sinanan kopya: durum dosyasi bulunulan klasorde
-cl %BAYRAK% /LD "/DDURUM_YOLU=L\"durum.bin\"" ..\eklenti.cpp /Fe:eklenti.dll %BAG% || exit /b 1
-cl %BAYRAK% "/DDURUM_YOLU=L\"durum.bin\"" ..\sina.cpp /Fe:sina.exe /link ole32.lib || exit /b 1
+rem sinanan kopya: dosyalari bulunulan klasorde
+set YOL="/DDURUM_YOLU=L\"durum.bin\"" "/DAYAR_YOLU=L\"ayar.bin\""
+cl %BAYRAK% /LD %YOL% ..\eklenti.cpp /Fe:eklenti.dll %BAG% || exit /b 1
+cl %BAYRAK% %YOL% ..\sina.cpp /Fe:sina.exe /link ole32.lib || exit /b 1
 sina.exe || exit /b 1
 popd
 pushd cikti

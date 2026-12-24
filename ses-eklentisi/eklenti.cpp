@@ -1,33 +1,58 @@
-// RGB Studio ses eklentisi (APO), 1. aşama: sesi değiştirmeden geçirir, yalnızca çalıştığını durum dosyasına yazar.
+// RGB Studio ses eklentisi (APO): takılı olduğu çıkışın sesini ayar dosyasındaki bantlarla işler (hesap: suzgec.h).
+// Ayar yoksa, çıkış listede değilse ya da eklenti kendini kapattıysa ses bit bit aynı geçer.
 // audiodg.exe içinde çalışır: burada bir çökme bilgisayarın bütün sesini keser. Ses iş parçacığında (APOProcess)
 // dosya, kilit ve bellek ayırma yok. Tasarım: docs/superpowers/specs/2026-12-24-ses-eklentisi-design.md
+#define NOMINMAX
 #include <windows.h>
 #include <mmreg.h>
 #include <audioenginebaseapo.h>
 #include <new>
 #include "eklenti.h"
+#include "suzgec.h"
 
 static const GUID FLOAT_TUR = {0x00000003, 0x0000, 0x0010, {0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}};   // IEEE_FLOAT
 
 static volatile LONG g_nesne = 0;       // yaşayan nesneler + LockServer
-static Durum* g_durum = nullptr;        // dosya yoksa nullptr: eklenti yine çalışır
+static Durum* g_durum = nullptr;        // yoksa çökmeler sayılamaz: ses işlenmez, olduğu gibi geçer
+static const Ayar* g_ayar = nullptr;
+static const PROPERTYKEY CIKIS_KIMLIGI = {{0x1da5d803, 0xd492, 0x4edd, {0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e}}, 4};       // PKEY_AudioEndpoint_GUID
 
 static void say(LONG Durum::*alan) {
     if (g_durum) InterlockedIncrement(&(g_durum->*alan));
 }
 
-static void durum_ac() {
-    HANDLE dosya = CreateFileW(DURUM_YOLU, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
-                               nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (dosya == INVALID_HANDLE_VALUE) return;
+template <class T> static T* esle(const wchar_t* yol, bool yaz) {
+    HANDLE dosya = CreateFileW(yol, yaz ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (dosya == INVALID_HANDLE_VALUE) return nullptr;
+    T* p = nullptr;
     LARGE_INTEGER boy;
-    if (GetFileSizeEx(dosya, &boy) && boy.QuadPart >= (LONGLONG)sizeof(Durum)) {      // kısa dosya eşlenirse erişim çöker
-        if (HANDLE es = CreateFileMappingW(dosya, nullptr, PAGE_READWRITE, 0, sizeof(Durum), nullptr)) {
-            g_durum = static_cast<Durum*>(MapViewOfFile(es, FILE_MAP_READ | FILE_MAP_WRITE, 0, 0, sizeof(Durum)));
+    if (GetFileSizeEx(dosya, &boy) && boy.QuadPart >= (LONGLONG)sizeof(T)) {      // kısa dosya eşlenirse erişim çöker
+        if (HANDLE es = CreateFileMappingW(dosya, nullptr, yaz ? PAGE_READWRITE : PAGE_READONLY, 0, sizeof(T), nullptr)) {
+            p = static_cast<T*>(MapViewOfFile(es, yaz ? FILE_MAP_READ | FILE_MAP_WRITE : FILE_MAP_READ, 0, 0, sizeof(T)));
             CloseHandle(es);            // görünüm açık kaldıkça eşleme de yaşar
         }
     }
     CloseHandle(dosya);
+    return p;
+}
+
+// Çökme sayacı: riskli iş başlarken artar, sorunsuz bitince azalır; süreç arada çökerse artmış kalır.
+// Süreç başına bir kez sayılır: aynı anda açılan birkaç çıkış çökme sanılmasın.
+static volatile LONG g_riskli = 0;
+static bool dene() {
+    if (!g_durum || g_durum->kapali) return false;
+    if (InterlockedIncrement(&g_riskli) == 1 && InterlockedIncrement(&g_durum->deneme) > 3) {
+        g_durum->kapali = 1;
+        InterlockedDecrement(&g_riskli);
+        return false;
+    }
+    return true;
+}
+static void denendi(bool saglam = false) {      // saglam: ses uzunca işlendi, eski çökmeler de silinir
+    const LONG kalan = InterlockedDecrement(&g_riskli);
+    if (saglam) InterlockedExchange(&g_durum->deneme, kalan ? 1 : 0);
+    else if (!kalan && g_durum->deneme > 0) InterlockedDecrement(&g_durum->deneme);
 }
 
 // Windows nesneyi başka bir nesnenin parçası olarak kurabilir (COM birleştirme): bütün arayüzler dıştakine sorar,
@@ -48,6 +73,66 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
     IUnknown* dis;                      // başvurusu tutulmaz (COM kuralı): dıştaki nesne bizi içeriyor
     bool hazir = false, kilitli = false;
     UINT32 kanal = 0, en_cok = 0;       // en_cok: tampona sığan kare
+    GUID cikis{};
+    Suzgec suzgec;
+    bool isler = false;                 // false: ses olduğu gibi geçer
+    LONG sira = -1;                     // uygulanan ayarın sırası
+    UINT64 sayilan = 0;                 // çökme sayacı silinene kadar işlenecek kare (0: silindi)
+
+    void kimlik_oku(IPropertyStore* oz) {
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        if (!oz || FAILED(oz->GetValue(CIKIS_KIMLIGI, &v)) || v.vt != VT_LPWSTR || !v.pwszVal || FAILED(CLSIDFromString(v.pwszVal, &cikis))) {
+            cikis = GUID{};
+            say(&Durum::kimliksiz);
+        }
+        PropVariantClear(&v);
+    }
+
+    // Yeni ayar varsa süzgece verir. Yarıda yazılmış ayar atlanır, bir sonraki blokta yeniden bakılır.
+    void ayar_bak() {
+        const LONG s = ReadAcquire(&g_ayar->sira);
+        if (s == sira || (s & 1)) return;
+        AyarCikis a{};                  // listede yoksa: kapalı
+        if (g_ayar->imza == AYAR_IMZA) {
+            const LONG n = std::min(g_ayar->adet, (LONG)ARRAYSIZE(g_ayar->cikislar));
+            for (LONG i = 0; i < n; i++)
+                if (!memcmp(&g_ayar->cikislar[i].cikis, &cikis, sizeof cikis)) { a = g_ayar->cikislar[i]; break; }
+        }
+        MemoryBarrier();
+        if (ReadAcquire(&g_ayar->sira) != s) return;
+        if (!a.acik) { ZeroMemory(a.bant, sizeof a.bant); a.yukselt = 1; }      // düz: ön kısma da yok
+        suzgec.hedefle(a.bant, a.yukselt != 0);
+        sira = s;
+    }
+
+    // Dönüş: çıkan tamponun türü
+    APO_BUFFER_FLAGS isle(const APO_CONNECTION_PROPERTY& gir, float* cik, UINT32 kare) {
+        ayar_bak();
+        const float* g = gir.u32BufferFlags == BUFFER_VALID ? reinterpret_cast<const float*>(gir.pBuffer) : nullptr;
+        if (suzgec.etkisiz()) return gecir(gir, cik, kare);
+        const float tepe = suzgec.isle(g, cik, kare);
+        if (g || tepe > 1e-6f) return BUFFER_VALID;
+        suzgec.atla();                  // sessizlikte kuyruk da bitti: aygıt uyuyabilsin
+        ZeroMemory(cik, size_t(kare) * kanal * sizeof(float));
+        return BUFFER_SILENT;
+    }
+    APO_BUFFER_FLAGS gecir(const APO_CONNECTION_PROPERTY& gir, float* cik, UINT32 kare) {
+        const size_t bayt = size_t(kare) * kanal * sizeof(float);
+        if (gir.u32BufferFlags == BUFFER_SILENT) ZeroMemory(cik, bayt);
+        else if (reinterpret_cast<const float*>(gir.pBuffer) != cik) memcpy(cik, reinterpret_cast<const void*>(gir.pBuffer), bayt);
+        return gir.u32BufferFlags;
+    }
+    // Bellek hatasında (ör. ayar dosyası okunamadı) ses kesilmesin: bundan sonra olduğu gibi geçer
+    APO_BUFFER_FLAGS guvenli(const APO_CONNECTION_PROPERTY& gir, float* cik, UINT32 kare) {
+        __try {
+            return isle(gir, cik, kare);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            isler = false;
+            say(&Durum::hata);
+            return gecir(gir, cik, kare);
+        }
+    }
 
     HRESULT bul(REFIID iid, void** pp) {
         if (!pp) return E_POINTER;
@@ -125,6 +210,11 @@ public:
     STDMETHODIMP Initialize(UINT32 boy, BYTE* veri) override {
         if (!veri != !boy) return E_INVALIDARG;
         if (hazir) return APOERR_ALREADY_INITIALIZED;
+        const auto* b = reinterpret_cast<const APOInitSystemEffects*>(veri);
+        if (veri && boy >= FIELD_OFFSET(APOInitSystemEffects, pAPOSystemEffectsProperties) && b->APOInit.cbSize >= FIELD_OFFSET(APOInitSystemEffects, pAPOSystemEffectsProperties) && dene()) {
+            kimlik_oku(b->pAPOEndpointProperties);
+            denendi();
+        }
         hazir = true;
         say(&Durum::hazirlanan);
         return S_OK;
@@ -145,7 +235,14 @@ public:
         if (!bicim(g[0]->pFormat, fg) || !bicim(c[0]->pFormat, fc) || fg.dwSamplesPerFrame != fc.dwSamplesPerFrame ||
             fg.fFramesPerSecond != fc.fFramesPerSecond) return APOERR_FORMAT_NOT_SUPPORTED;
         kanal = fg.dwSamplesPerFrame;
-        en_cok = min(g[0]->u32MaxFrameCount, c[0]->u32MaxFrameCount);
+        en_cok = std::min(g[0]->u32MaxFrameCount, c[0]->u32MaxFrameCount);
+        isler = g_ayar && cikis != GUID{} && suzgec.kur(fg.fFramesPerSecond, kanal) && dene();
+        if (isler) {
+            sayilan = UINT64(fg.fFramesPerSecond) * 10;
+            sira = -1;
+            ayar_bak();
+            suzgec.atla();
+        }
         kilitli = true;
         if (g_durum) {
             g_durum->kanal = (LONG)kanal;
@@ -157,6 +254,8 @@ public:
     STDMETHODIMP UnlockForProcess() override {
         if (!kilitli) return APOERR_ALREADY_UNLOCKED;
         kilitli = false;
+        if (sayilan) denendi();
+        sayilan = 0;
         return S_OK;
     }
 
@@ -166,17 +265,16 @@ public:
         if (!kilitli || ng != 1 || nc != 1) return;
         const APO_CONNECTION_PROPERTY& gir = *g[0];
         APO_CONNECTION_PROPERTY& cik = *c[0];
-        const UINT32 kare = min(gir.u32ValidFrameCount, en_cok);
-        const size_t bayt = size_t(kare) * kanal * sizeof(float);
-        if (gir.u32BufferFlags == BUFFER_VALID && gir.pBuffer != cik.pBuffer)
-            memcpy(reinterpret_cast<void*>(cik.pBuffer), reinterpret_cast<const void*>(gir.pBuffer), bayt);
-        else if (gir.u32BufferFlags == BUFFER_SILENT)
-            memset(reinterpret_cast<void*>(cik.pBuffer), 0, bayt);
+        const UINT32 kare = std::min(gir.u32ValidFrameCount, en_cok);
+        const UINT32 tur = gir.u32BufferFlags;      // girişle çıkış aynı yapı olabilir
+        float* ses = reinterpret_cast<float*>(cik.pBuffer);
+        if (tur == BUFFER_INVALID) cik.u32BufferFlags = BUFFER_INVALID;
+        else cik.u32BufferFlags = isler ? guvenli(gir, ses, kare) : gecir(gir, ses, kare);
         cik.u32ValidFrameCount = kare;
-        cik.u32BufferFlags = gir.u32BufferFlags;
+        if (sayilan && !(sayilan -= std::min(sayilan, (UINT64)kare))) denendi(true);      // 10 sn sorunsuz
         if (g_durum) {
             InterlockedIncrement(&g_durum->blok);
-            if (gir.u32BufferFlags == BUFFER_VALID) InterlockedIncrement(&g_durum->sesli);
+            if (tur == BUFFER_VALID) InterlockedIncrement(&g_durum->sesli);
             g_durum->son = GetTickCount();
         }
     }
@@ -219,12 +317,13 @@ STDAPI DllCanUnloadNow() { return g_nesne ? S_FALSE : S_OK; }
 BOOL APIENTRY DllMain(HMODULE m, DWORD neden, void* kapanis) {
     if (neden == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(m);
-        durum_ac();
+        g_durum = esle<Durum>(DURUM_YOLU, true);
+        g_ayar = esle<const Ayar>(AYAR_YOLU, false);
         if (g_durum) g_durum->surec = (LONG)GetCurrentProcessId();
         say(&Durum::yuklenen);
-    } else if (neden == DLL_PROCESS_DETACH && !kapanis && g_durum) {
-        UnmapViewOfFile(g_durum);
-        g_durum = nullptr;
+    } else if (neden == DLL_PROCESS_DETACH && !kapanis) {
+        if (g_durum) UnmapViewOfFile(g_durum);
+        if (g_ayar) UnmapViewOfFile(g_ayar);
     }
     return TRUE;
 }

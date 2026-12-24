@@ -1,4 +1,4 @@
-// Eklenti ile sınaması arasında ortak: kimlik ve durum dosyasının düzeni (deneme.ps1 aynı sırayla okur).
+// Eklenti, sınaması ve RGB Studio arasında ortak: kimlik ile iki dosyanın düzeni (deneme.ps1 durumu aynı sırayla okur).
 #pragma once
 #include <windows.h>
 
@@ -8,8 +8,30 @@ static const CLSID EKLENTI_CLSID = {0xb6c1f0a2, 0x5d3e, 0x4c77, {0x9a, 0x41, 0x7
 #ifndef DURUM_YOLU
 #define DURUM_YOLU L"C:\\ProgramData\\RGB Studio Ses\\durum.bin"
 #endif
+#ifndef AYAR_YOLU
+#define AYAR_YOLU L"C:\\ProgramData\\RGB Studio Ses\\ayar.bin"
+#endif
 
+// Eklentinin yazdığı dosya
 struct Durum {
     LONG surec, yuklenen, kurulan, hazirlanan, kilitlenen, hiz, kanal, blok, sesli;
     DWORD son;          // son bloğun GetTickCount değeri
+    LONG deneme;        // yarım kalan başlangıç sayısı (çökme sayacı)
+    LONG kapali;        // 1: üst üste çöktü, ses olduğu gibi geçiyor; RGB Studio ikisini de 0 yapınca yeniden dener
+    LONG hata;          // ses işlerken yakalanan hata sayısı
+    LONG kimliksiz;     // hangi çıkışta olduğunu öğrenemeyen nesneler
 };
+
+// RGB Studio'nun yazdığı dosya. Yerinde yazılır (değiştirilen dosya eklentiye ulaşmaz): önce `sira` tek yapılır,
+// sonra içerik, en son `sira` çift yapılır. Eklenti yalnızca okur ve her değeri sınırlar.
+constexpr LONG AYAR_IMZA = 0x31455352;      // "RSE1"
+struct AyarCikis {
+    GUID cikis;         // çıkışın kimliğindeki ikinci {…}
+    float bant[10];     // dB, -12..12
+    LONG yukselt, acik;
+};
+struct Ayar {
+    LONG imza, sira, adet, bos;
+    AyarCikis cikislar[16];
+};
+static_assert(sizeof(AyarCikis) == 64 && sizeof(Ayar) == 1040);

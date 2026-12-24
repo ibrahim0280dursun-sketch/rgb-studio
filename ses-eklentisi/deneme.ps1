@@ -158,8 +158,8 @@ switch ($Adim) {
         "Yedekteki değer: $(@(Get-Yedek).Count)"
         if (-not $Sinama -and (Test-Path "$Veri\durum.bin")) {
             $f = [IO.File]::Open("$Veri\durum.bin", "Open", "Read", "ReadWrite, Delete")
-            try { $b = [byte[]]::new(40); [void]$f.Read($b, 0, 40) } finally { $f.Close() }
-            "surec yuklenen kurulan hazirlanan kilitlenen hiz kanal blok sesli" -split " " | ForEach-Object { $i = 0 } { "{0,-11}{1}" -f $_, [BitConverter]::ToInt32($b, 4 * $i++) }
+            try { $b = [byte[]]::new(56); [void]$f.Read($b, 0, 56) } finally { $f.Close() }
+            "surec yuklenen kurulan hazirlanan kilitlenen hiz kanal blok sesli son deneme kapali hata kimliksiz" -split " " | ForEach-Object { $i = 0 } { "{0,-11}{1}" -f $_, [BitConverter]::ToInt32($b, 4 * $i++) }
             "Yüklü olduğu süreçler:"; tasklist /m eklenti.dll        # yönetici değilken görünmeyebilir
         }
     }
