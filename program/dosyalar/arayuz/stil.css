@@ -56,11 +56,11 @@ textarea { width: 100%; min-height: 90px; resize: vertical; }
 .renk-kare:hover, .renk-kare:focus-visible { border-color: var(--yazi); }
 .kaydirici.kapali { opacity: .35; pointer-events: none; }
 
-/* ---- Renk listesi (palet, tepki renkleri) ---- */
+/* ---- Renk listesi (palet, tepki renkleri): renk gösteren her kutu karedir ---- */
 /* her renk tek kutu: sağ üstte ✓ (kullanılıyor mu), üzerine gelince sol üstte ✕ */
 .renkler { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 6px 0 0 6px; }
 .renk { position: relative; display: flex; cursor: grab; }
-.renk > .renk-kare { width: 44px; height: var(--dugme-boy); }
+.renk > .renk-kare { width: var(--dugme-boy); height: var(--dugme-boy); }
 .renk:has(> .renk-tik:not(:checked)) > .renk-kare { opacity: .4; }
 .renk-tik, .renk-sil {
   all: unset; box-sizing: border-box; position: absolute; top: -6px; width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
@@ -384,7 +384,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .kip-form :empty:not(input):not(i) { display: none; }
 .kip-satir { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px; align-items: center; }
 .kip-satir > .ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cam-cizgi); }
+.kip-renk { width: 14px; height: 14px; flex: none; border-radius: var(--kose-kucuk); border: 1px solid var(--cam-cizgi); }
 .kip-pencere .govde { max-height: 65vh; overflow-y: auto; padding-right: 12px; }
 .kip-pencere .alt .dugme { min-width: 110px; }
 .kip-pencere input[type=time] { height: var(--dugme-boy); }

@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.38
+- Renk gösteren kutular her yerde kare: Işıklar'daki renk paleti ve tepki renkleri, Duvar kağıdı editöründeki renk seçimi, telefondaki renk seçici önizlemesi ve Modlar'daki duvar rengi işareti.
+
 ## 14.37
 - Test düzeni: gerçek pencere testi artık tek başına çalışıyor, yük altında takılıp sürümü geciktirmiyor. Kullanımda değişen bir şey yok.
 

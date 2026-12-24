@@ -35,7 +35,7 @@ input:not([type=range]):not([type=color]) {
 #pencere::backdrop { background: rgba(0, 0, 0, .6); }
 #pencere-yazi { text-align: center; font-weight: 600; margin-bottom: 14px; }
 #pencere-govde:not(:empty) { margin-bottom: 14px; }
-.onizle { height: 56px; border-radius: var(--kose-kucuk); margin-bottom: 14px; }
+.onizle { width: 56px; height: 56px; border-radius: var(--kose-kucuk); margin: 0 auto 14px; }
 #modlar, #tek-fanlar { display: flex; flex-direction: column; gap: 10px; }
 #tek-fanlar { margin-top: 10px; }
 details[open] > summary { margin-bottom: 8px; }
@@ -118,4 +118,4 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 .satir.uc > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
 #kip-form :empty:not(input):not(i) { display: none; }
 #kip-form .tus { flex-direction: row; gap: 6px; }
-.kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cizgi); }
+.kip-renk { width: 14px; height: 14px; flex: none; border-radius: var(--kose-kucuk); border: 1px solid var(--cizgi); }
