@@ -21,12 +21,12 @@ from .tuslar import canon_key, key_labels, KEYS, layout_iso
 # ----------------------------------------------------------------------------
 
 # Klavye ve farede aynı sıra: Kapalı – Mod değiştir – Renk değiştir – Tuş ışığı (2 çeşit)
-KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay dalga)"
-MS_ALL, MS_KEY = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)"
+KB_WAVE, KB_KEY, KB_ROW = "Tuş ışığı (dalga)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (yatay satır)"
+MS_ALL, MS_KEY, MS_COL = "Tuş ışığı (tüm fare)", "Tuş ışığı (sadece tuş)", "Tuş ışığı (dikey satır)"
 KB_HEX = "Tuş ışığı (altıgen)"
 KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_HEX, KB_WAVE, KB_ROW)
-MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_KEY, MS_ALL)
-OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL}
+MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_KEY, KB_HEX, MS_COL, MS_ALL)
+OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL, "Tuş ışığı (yatay dalga)": KB_ROW}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
 MOUSE_BUTTON_LEDS = {     # pynput düğmesi -> OpenRGB LED adında aranacak sözcükler
     "left": ("left button", "left", "button 1"),
@@ -532,7 +532,7 @@ RIPPLE_WIDTH = 45.0      # cephenin ön kenarı
 RIPPLE_TAIL = 160.0      # cephenin ardındaki izin sönme uzunluğu
 
 
-ROW_TIME = 1.3           # yatay dalganın sönme süresi (sn)
+ROW_TIME = 1.3           # yatay / dikey satırın sönme süresi (sn)
 RIPPLE_TIME = 1.8        # dalganın (halka) sönme süresi (sn)
 REACT_MIN, REACT_MAX = 0.2, 10.0      # ayarlanabilen tuş ışığı süresi (sn)
 REPEAT_GAP = 1.1         # basılı tutulan tuşun otomatik tekrarı bu aralıkla gelirse yeni tepki sayılmaz (sn)
@@ -540,7 +540,7 @@ REPEAT_GAP = 1.1         # basılı tutulan tuşun otomatik tekrarı bu aralıkl
 
 def react_life(mode, secs=None):
     """Tuş ışığının süresi (sn): kullanıcının seçtiği, yoksa türün kendi süresi."""
-    return secs or {KB_WAVE: RIPPLE_TIME, KB_ROW: ROW_TIME}.get(mode, SPOT_TIME)
+    return secs or {KB_WAVE: RIPPLE_TIME, KB_ROW: ROW_TIME, MS_COL: ROW_TIME}.get(mode, SPOT_TIME)
 
 
 def clean_react_time(raw):
@@ -600,6 +600,19 @@ def row_overlay(cols, positions, box4, fx, now, color, rows=6):
                 if k > 0.02:
                     out[i] = mix(out[i], color, min(1.0, k))
     return out
+
+
+def column_overlay(cols, positions, box4, fx, now, color):
+    """row_overlay'in dikeyi: tıklanan ışığın sütununda öne ve arkaya yayılır. Fare üç sütun sayılır (sol, orta, sağ)."""
+    x, y, w, h = box4
+    return row_overlay(cols, [(py, px) for px, py in positions], (y, x, h, w), [(t0, (oy, ox)) for t0, (ox, oy) in fx], now, color, 3)
+
+
+def mouse_hex(positions, box4, idx):
+    """Farede tıklanan ışık ve çevresindeki en yakın, en çok altı ışık. Uzaklık sınırı farenin yarı boyudur: sınır olmasa
+    az ışıklı farede hangi düğmeye tıklansa aynı ışıklar yanardı."""
+    near = sorted((math.dist(p, positions[idx]), i) for i, p in enumerate(positions) if i != idx)
+    return {idx, *(i for d, i in near[:6] if d <= max(box4[2:]) / 2)}
 
 
 ROW_SHIFT = (0, .75, .25, 0, .5)     # alttan yukarı: harf bloğunun satırları gerçek klavyede bu kadar (tuş) sağa kayıktır
