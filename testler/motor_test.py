@@ -2,6 +2,7 @@
 şemalar, kayıt. Pencere yok; motor sahte OpenRGB'ye gerçekten yazar, sonuç app.preview'dan ve sunucudan okunur."""
 import json, math, os, shutil, re, sys, tempfile, threading, time, types
 from types import SimpleNamespace as NS
+from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sahte import bekle as _bekle, Client, hatalar, keys, kur, listeners, pompala
 r, app, srv=kur("motor", {3:0.08, 4:0.03})       # RAM 80 ms, ekran kartı 30 ms donanım yazma süresi
@@ -197,6 +198,16 @@ app._set_reaction("kb", r.KB_KEY); app.react_light={"kb":(0,0,255),"ms":None}; k
 t0=time.time(); kl.kw["on_press"](caps); kl.kw["on_release"](caps); mavi=[]
 while time.time()-t0<1.6: mavi.append(renk(kb,capsi)[2]); time.sleep(0.02)
 assert max(mavi[5:])<40, "kapanış ışığı bitince tuş tepkisi yeniden parladı"
+# art arda basış: ışık o anki parlaklığından sürer, sıfırdan başlayıp titremez
+ciz=lambda: r.Motor._draw_locks({"n":1,"lock_leds":{"caps":[0]},"keys":{"x":0}},[(0,0,0)],kc,{},[(0,0,0)])[0][0]
+kc=NS(lock_cfg={"caps":True},lock_col=(255,255,255),lock_flash=True,lock_flash_col=(255,0,0),react_kb=r.KB_KEY,kb_life=1.5)
+for ara in (0.15,0.3,0.6):
+    simdi=time.time(); once=None
+    for adim in range(6):
+        I.lock_flash.clear(); I.lock_flash.extend(("caps",j%2==0,simdi-(adim-j)*ara) for j in range(adim+1)); I.lock_track["caps"]=(adim%2==0,simdi)
+        with mock.patch("time.time",lambda: simdi): yeni=ciz()
+        assert once is None or abs(yeni-once)<5, (ara,adim,once,yeni)
+        with mock.patch("time.time",lambda: simdi+ara): once=ciz()
 app._set_reaction("kb","Kapalı"); app.react_light={"kb":None,"ms":None}; app.react_time={"kb":None,"ms":None}; kilit(False, True)
 app.lock_keys["caps"]=True; app._update_lock_info(); assert "Caps (LED 7)" in app.lock_info and app._lock_found==[(kb,7)]; app.lock_keys["caps"]=False
 L=r.LockLights(); yz=[]; L.write=lambda d,f: yz.append((d,f)); D={"1038:161C":frozenset({"caps"})}

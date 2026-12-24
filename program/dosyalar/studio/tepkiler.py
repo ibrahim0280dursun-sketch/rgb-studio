@@ -195,7 +195,7 @@ class InputHooks:
         self.lock_track = {}      # {ad: (açık mı, zaman)} kancada görülen son durum
         self.lock_base = {}       # GetKeyState'ten okunan son değer (ilk durumu bilmek için)
         self.lock_down = set()    # basılı tutulan kilit tuşları (otomatik tekrar durumu çevirmesin)
-        self.lock_flash = deque(maxlen=16)   # (ad, açıldı mı, zaman): açma / kapama yanıp sönmesi
+        self.lock_flash = deque(maxlen=64)   # (ad, açıldı mı, zaman): açma / kapama yanıp sönmesi
         self.down = set()           # şu an basılı tuşlar / fare düğmeleri (kısayollar için)
         self.hotkeys = []           # [(frozenset(tuşlar), eylem)]
         self.hotkey_src = frozenset()   # son çalışan kısayolun tuşları
@@ -552,14 +552,27 @@ def clean_react_time(raw):
     return out
 
 
-def lock_flash_power(age, on, life=LOCK_FLASH_TIME):
+def lock_flash_power(age, on, life=LOCK_FLASH_TIME, start=None):
     """Kilit tuşunun yanıp sönme rengi: (gücü, yükseliyor mu). Açılınca yavaşça yanar, yarıya kadar tam kalır, sonra kalıcı
-    renge karışır; kapanınca baştan sona yavaşça söner."""
+    renge karışır; kapanınca baştan sona yavaşça söner. start: basış anındaki parlaklık (lock_flash_start)."""
+    if start is None:
+        start = 0 if on else 1
     rise = min(LOCK_RISE_TIME, life / 2)
     up = on and age < rise
     k = age / rise if up else (2 if on else 1) * (1 - age / life)
     k = max(0.0, min(1.0, k))
-    return k * k * (3 - 2 * k), up
+    k = k * k * (3 - 2 * k)
+    return (start + (1 - start) * k if up else k if on else start * k), up
+
+
+def lock_flash_start(presses, on_life, off_life):
+    """Son basış anında tuşun parlaklığı (None: önceki basış yok). Art arda basınca ışık sıfırdan başlayıp titremesin,
+    kaldığı yerden sürsün. presses: bir tuşun [(açıldı mı, zaman)] basışları, eskiden yeniye."""
+    start = None
+    for (on, t0), (_, t1) in zip(presses, presses[1:]):
+        k, up = lock_flash_power(t1 - t0, on, on_life if on else off_life, start)
+        start = 1 if on and not up else k          # yükseldikten sonra kalıcı renge karışır: tuş tam yanıktır
+    return start
 
 
 def _wave(gap, width2, tail):

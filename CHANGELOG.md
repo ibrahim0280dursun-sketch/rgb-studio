@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.34
+- Düzeltme: kilit tuşuna (Caps / Num / Scroll) art arda basınca ışık her basışta sıfırdan başlayıp titriyordu. Artık o anki parlaklığından devam eder.
+
 ## 14.33
 - Düzeltme: kilit tuşu (Caps / Num / Scroll) kapanırken ışığı sönmesinin sonunda bir an yeniden parlıyordu. Artık tuş tepkisinin süresi boyunca kesintisiz söner.
 
