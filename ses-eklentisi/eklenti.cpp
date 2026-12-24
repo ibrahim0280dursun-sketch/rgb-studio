@@ -47,7 +47,7 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
     } ic;
     IUnknown* dis;                      // başvurusu tutulmaz (COM kuralı): dıştaki nesne bizi içeriyor
     bool hazir = false, kilitli = false;
-    UINT32 kanal = 0;
+    UINT32 kanal = 0, en_cok = 0;       // en_cok: tampona sığan kare
 
     HRESULT bul(REFIID iid, void** pp) {
         if (!pp) return E_POINTER;
@@ -134,7 +134,7 @@ public:
     STDMETHODIMP GetInputChannelCount(UINT32* n) override {
         if (!n) return E_POINTER;
         *n = kanal;
-        return kilitli ? S_OK : APOERR_NOT_INITIALIZED;
+        return S_OK;
     }
 
     STDMETHODIMP LockForProcess(UINT32 ng, APO_CONNECTION_DESCRIPTOR** g, UINT32 nc, APO_CONNECTION_DESCRIPTOR** c) override {
@@ -145,6 +145,7 @@ public:
         if (!bicim(g[0]->pFormat, fg) || !bicim(c[0]->pFormat, fc) || fg.dwSamplesPerFrame != fc.dwSamplesPerFrame ||
             fg.fFramesPerSecond != fc.fFramesPerSecond) return APOERR_FORMAT_NOT_SUPPORTED;
         kanal = fg.dwSamplesPerFrame;
+        en_cok = min(g[0]->u32MaxFrameCount, c[0]->u32MaxFrameCount);
         kilitli = true;
         if (g_durum) {
             g_durum->kanal = (LONG)kanal;
@@ -165,12 +166,13 @@ public:
         if (!kilitli || ng != 1 || nc != 1) return;
         const APO_CONNECTION_PROPERTY& gir = *g[0];
         APO_CONNECTION_PROPERTY& cik = *c[0];
-        const size_t bayt = size_t(gir.u32ValidFrameCount) * kanal * sizeof(float);
+        const UINT32 kare = min(gir.u32ValidFrameCount, en_cok);
+        const size_t bayt = size_t(kare) * kanal * sizeof(float);
         if (gir.u32BufferFlags == BUFFER_VALID && gir.pBuffer != cik.pBuffer)
             memcpy(reinterpret_cast<void*>(cik.pBuffer), reinterpret_cast<const void*>(gir.pBuffer), bayt);
         else if (gir.u32BufferFlags == BUFFER_SILENT)
             memset(reinterpret_cast<void*>(cik.pBuffer), 0, bayt);
-        cik.u32ValidFrameCount = gir.u32ValidFrameCount;
+        cik.u32ValidFrameCount = kare;
         cik.u32BufferFlags = gir.u32BufferFlags;
         if (g_durum) {
             InterlockedIncrement(&g_durum->blok);
@@ -180,14 +182,16 @@ public:
     }
 };
 
-struct Fabrika final : IClassFactory {      // tek ve durağan: sayaç tutmaz
+struct Fabrika final : IClassFactory {      // tek ve durağan: başvurusu varken DLL boşaltılmaz
     STDMETHODIMP QueryInterface(REFIID iid, void** pp) override {
         if (!pp) return E_POINTER;
         *pp = iid == __uuidof(IUnknown) || iid == __uuidof(IClassFactory) ? this : nullptr;
-        return *pp ? S_OK : E_NOINTERFACE;
+        if (!*pp) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
     }
-    STDMETHODIMP_(ULONG) AddRef() override { return 2; }
-    STDMETHODIMP_(ULONG) Release() override { return 1; }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&g_nesne); }
+    STDMETHODIMP_(ULONG) Release() override { return InterlockedDecrement(&g_nesne); }
     STDMETHODIMP CreateInstance(IUnknown* dista, REFIID iid, void** pp) override {
         if (!pp) return E_POINTER;
         *pp = nullptr;

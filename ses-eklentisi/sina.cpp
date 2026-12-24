@@ -70,7 +70,7 @@ int main() {
         }
         BAK(bosal() == S_FALSE);
         BAK(dis.ic->Release() == 0);
-        BAK(bosal() == S_OK);
+        BAK(bosal() == S_FALSE);        // fabrika hâlâ elimizde
     }
     // Tek başına
     IAudioProcessingObject* apo = nullptr; IAudioProcessingObjectRT* rt = nullptr; IAudioProcessingObjectConfiguration* ay = nullptr;
@@ -104,6 +104,11 @@ int main() {
     for (int i = 0; i < 960 * 2; i++) { a[i] = (float)i * .001f - .5f; b[i] = 7; }
     rt->APOProcess(1, &pg, 1, &pc);
     BAK(!memcmp(a, b, 480 * 8) && b[960] == 7 && c.u32ValidFrameCount == 480 && c.u32BufferFlags == BUFFER_VALID);
+    g.u32ValidFrameCount = 5000;                            // kilitlenenden büyük: tampon taşmaz
+    rt->APOProcess(1, &pg, 1, &pc);
+    BAK(c.u32ValidFrameCount == 960 && !memcmp(a, b, sizeof a));
+    g.u32ValidFrameCount = 480;
+    for (float& x : b) x = 7;
     g.u32BufferFlags = BUFFER_SILENT;
     rt->APOProcess(1, &pg, 1, &pc);
     BAK(b[0] == 0 && b[959] == 0 && b[960] == 7 && c.u32BufferFlags == BUFFER_SILENT);
@@ -116,13 +121,14 @@ int main() {
     HANDLE dos = CreateFileW(DURUM_YOLU, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     BAK(dos != INVALID_HANDLE_VALUE && ReadFile(dos, &d, sizeof d, &y, nullptr) && y == sizeof d);
     CloseHandle(dos);
-    BAK(d.yuklenen == 1 && d.kurulan == 2 && d.hazirlanan == 1 && d.kilitlenen == 1 && d.blok == 3 && d.sesli == 2 && d.hiz == 48000 && d.kanal == 2);
+    BAK(d.yuklenen == 1 && d.kurulan == 2 && d.hazirlanan == 1 && d.kilitlenen == 1 && d.blok == 4 && d.sesli == 3 && d.hiz == 48000 && d.kanal == 2);
     BAK(d.surec == (LONG)GetCurrentProcessId());
 
     rt->Release(); ay->Release();
-    BAK(apo->Release() == 0 && bosal() == S_OK);
+    BAK(apo->Release() == 0);
     for (auto* t : hepsi) BAK(t->n == 1);       // biçim başvuruları sızmıyor
     fab->Release();
+    BAK(bosal() == S_OK);
     BAK(FreeLibrary(m));
     printf(hata ? "%d denetim kaldi\n" : "Eklenti: butun denetimler gecti\n", hata);
     return hata != 0;

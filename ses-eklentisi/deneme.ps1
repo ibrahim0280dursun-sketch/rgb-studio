@@ -14,12 +14,15 @@ Set-StrictMode -Version 2
 $Clsid = "{B6C1F0A2-5D3E-4C77-9A41-7E2D8F3B1C60}"           # eklenti.h ile aynı
 $Fx, $Kip = "{d04e05a6-594b-4fb6-a80d-01af5eed7d1d}", "{d3993a3f-99c2-4402-b5ec-a92a0367664b}"
 $Varsayilan = "{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}"      # varsayılan ses işleme kipi
-$Sinama = [bool]$Kok
+$Cihaz = "LC27G5xT"         # 1. aşama yalnızca sesi kullanılmayan bu monitöre takılır
+$Sinama = $PSBoundParameters.ContainsKey("Kok")
+if ($Sinama -and $Kok -notlike "Software\?*") { throw "Sınama anahtarı geçersiz" }
 $Taban = if ($Sinama) { [Microsoft.Win32.Registry]::CurrentUser } else { [Microsoft.Win32.RegistryKey]::OpenBaseKey("LocalMachine", "Registry64") }
 $On = if ($Sinama) { $Kok } else { "SOFTWARE" }
 $Ses, $YedekYol = "$On\Microsoft\Windows\CurrentVersion", "$On\RGB Studio Ses\Yedek"
 $Kayitlar = "$On\Classes\CLSID\$Clsid", "$On\Classes\AudioEngine\AudioProcessingObjects\$Clsid"
 $Klasor, $Veri = "$env:ProgramFiles\RGB Studio Ses", "$env:ProgramData\RGB Studio Ses"
+$Onarim = "$env:ProgramFiles\RGB Studio Ses Onarim"          # "Sesi onar" kopyası: proje klasörü değişse de yerinde kalır
 
 function Read-Deger($yol, $ad) {
     $k = $Taban.OpenSubKey($yol)
@@ -58,6 +61,7 @@ function Save-Yedek($no, $yol, $ad, $ilk, $bizim) {
 function Update-Deger($yol, $ad, $yeni) {   # önce yedek, sonra değişiklik
     $simdi = Read-Deger $yol $ad
     if ($simdi -and (Test-Ayni $simdi $yeni)) { return }        # zaten böyle: başkasınınsa geri alırken dokunulmaz
+    if ($simdi -and $simdi.tur -notin "String", "MultiString", "DWord") { throw "Geri yazılamayacak kayıt türü ($($simdi.tur)), dokunulmadı: $yol $ad" }
     $hepsi = @(Get-Yedek)
     $eski = $hepsi | Where-Object { $_.yol -eq $yol -and $_.ad -eq $ad }
     if ($eski -and (Test-Ayni $simdi $eski.bizim)) { Save-Yedek $eski.no $yol $ad $eski.ilk $yeni }
@@ -74,6 +78,9 @@ function Undo-Degerler([scriptblock]$hangi) {       # dönüş: geri alınamayan
             $simdi = Read-Deger $y.yol $y.ad
             if (Test-Ayni $simdi $y.bizim) {
                 if ($Taban.OpenSubKey($y.yol)) { Set-Deger $y.yol $y.ad $y.ilk }
+            } elseif ($simdi -and $simdi.veri -contains $Clsid) {      # sürücü listeyi değiştirmiş: yalnızca bizimki çıkar
+                $gerisi = @($simdi.veri | Where-Object { $_ -ne $Clsid })
+                Set-Deger $y.yol $y.ad $(if ($gerisi.Count) { New-Deger $simdi.tur $gerisi } else { $y.ilk })
             } elseif (-not (Test-Ayni $simdi $y.ilk)) { Write-Host "Başkası değiştirmiş, dokunulmadı: $($y.yol) $($y.ad)" }
             $k = $Taban.OpenSubKey($YedekYol, $true); try { $k.DeleteValue($y.no) } finally { $k.Close() }
         } catch { $kalan++; Write-Host "GERİ ALINAMADI: $($y.yol) $($y.ad): $_" -ForegroundColor Red }
@@ -81,8 +88,13 @@ function Undo-Degerler([scriptblock]$hangi) {       # dönüş: geri alınamayan
     $kalan
 }
 
-function Stop-Ses { if (-not $Sinama) { Stop-Service Audiosrv -Force; Stop-Service AudioEndpointBuilder -Force } }     # ikincisi yuvaları önbellekte tutar
-function Start-Ses { if (-not $Sinama) { Start-Service AudioEndpointBuilder; Start-Service Audiosrv } }
+# AudioEndpointBuilder yuvaları önbellekte tutar: ikisi de yeniden başlamalı. Takılan hizmet beklenmez, hata verir.
+function Wait-Hizmet($ad, $durum) { (Get-Service $ad).WaitForStatus($durum, [TimeSpan]::FromSeconds(15)) }
+function Stop-Ses { if (-not $Sinama) { foreach ($h in "Audiosrv", "AudioEndpointBuilder") { Stop-Service $h -Force -NoWait; Wait-Hizmet $h Stopped } } }
+function Start-Ses {
+    if ($Sinama) { return }
+    foreach ($h in "AudioEndpointBuilder", "Audiosrv") { $s = Get-Service $h; if ($s.Status -eq "Stopped") { $s.Start() }; Wait-Hizmet $h Running }
+}
 
 function Get-FxYolu {
     if ($Cikis -notmatch '^\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}$') { throw "Çıkışın kimliği geçersiz" }
@@ -100,6 +112,8 @@ switch ($Adim) {
         if (-not $Sinama) {
             if (-not (Test-Path $Dll)) { throw "Eklenti yok: $Dll" }
             New-Item -ItemType Directory -Force $Klasor, $Veri | Out-Null
+            New-Item -ItemType Directory -Force $Onarim | Out-Null
+            Copy-Item "$PSScriptRoot\deneme.ps1", "$PSScriptRoot\Sesi onar.bat" $Onarim -Force       # önce onarım, sonra eklenti
             Copy-Item $Dll "$Klasor\eklenti.dll" -Force
             if (-not (Test-Path "$Veri\durum.bin")) { [IO.File]::WriteAllBytes("$Veri\durum.bin", [byte[]]::new(4096)) }
             # audiodg: LOCAL SERVICE, kısıtlı uygulama kutusu olabilir (S-1-15-2-1 / -2)
@@ -118,6 +132,8 @@ switch ($Adim) {
     }
     "tak" {
         $yol = Get-FxYolu
+        $ad = Read-Deger ($yol -replace "FxProperties$", "Properties") "{a45c254e-df1c-4efd-8020-67d146a850e0},2"
+        if (-not $ad -or $ad.veri[0] -ne $Cihaz) { throw "Bu deneme yalnızca $Cihaz çıkışına takılır" }
         if (@(Get-Yedek | Where-Object { $_.yol -eq $yol }).Count) { throw "Önce çıkar: bu çıkış zaten değiştirilmiş" }
         if (-not $Taban.OpenSubKey($Kayitlar[0])) { throw "Önce kur" }
         if ($Yontem -eq "birlesik") {               # birleşik yuvada sürücünün eklentisi de kalır, bizimki arkasına
@@ -144,20 +160,21 @@ switch ($Adim) {
             $f = [IO.File]::Open("$Veri\durum.bin", "Open", "Read", "ReadWrite, Delete")
             try { $b = [byte[]]::new(40); [void]$f.Read($b, 0, 40) } finally { $f.Close() }
             "surec yuklenen kurulan hazirlanan kilitlenen hiz kanal blok sesli" -split " " | ForEach-Object { $i = 0 } { "{0,-11}{1}" -f $_, [BitConverter]::ToInt32($b, 4 * $i++) }
+            "Yüklü olduğu süreçler:"; tasklist /m eklenti.dll        # yönetici değilken görünmeyebilir
         }
     }
     "onar" {
-        $kalan = 0
-        try {
-            try { Stop-Ses } catch { Write-Host "Ses hizmeti durdurulamadı: $_" }
-            $kalan = Undo-Degerler { $true }
-            if (-not $kalan) {                      # yuvada adımız kaldıysa kaydımız da kalsın
-                $Kayitlar | ForEach-Object { $Taban.DeleteSubKeyTree($_, $false) }
-                $Taban.DeleteSubKeyTree("$On\RGB Studio Ses", $false)
-                if (-not $Sinama) { $Klasor, $Veri | Where-Object { Test-Path $_ } | ForEach-Object { try { Remove-Item $_ -Recurse -Force } catch { Write-Host "Klasör silinemedi, yeniden başlatınca silebilirsin: $_" } } }
+        $kalan = Undo-Degerler { $true }            # önce kayıtlar: ses hizmeti takılmış olsa da eklenti yuvadan çıkar
+        if ($kalan) { throw "$kalan değer geri alınamadı; bilgisayarı yeniden başlatıp yine dene" }
+        try { Stop-Ses } catch { Write-Host "Ses hizmeti durmadı: $_" }
+        $Kayitlar | ForEach-Object { $Taban.DeleteSubKeyTree($_, $false) }
+        $Taban.DeleteSubKeyTree("$On\RGB Studio Ses", $false)
+        if (-not $Sinama) {
+            $Klasor, $Veri, $(if ($PSScriptRoot -ne $Onarim) { $Onarim }) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
+                try { Remove-Item $_ -Recurse -Force } catch { Write-Host "Klasör kullanımda, yeniden başlatınca silinebilir: $_" }
             }
-        } finally { Start-Ses }
-        if ($kalan) { throw "$kalan değer geri alınamadı" }
-        "Her şey eski hâline döndü. Ses koruması yeniden başlatınca açılır."
+        }
+        try { Start-Ses } catch { Write-Host "Ses hizmeti başlamadı: $_" }
+        "Kayıtlar eski hâline döndü. Bilgisayarı yeniden başlat: ses koruması o zaman açılır, ses gelmediyse o zaman gelir."
     }
 }

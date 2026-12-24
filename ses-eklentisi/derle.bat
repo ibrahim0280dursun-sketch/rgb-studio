@@ -6,7 +6,7 @@ for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\
 call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist cikti mkdir cikti
 if not exist sinama mkdir sinama
-set BAYRAK=/nologo /utf-8 /std:c++20 /O2 /MT /W4 /WX /EHsc /guard:cf /DUNICODE /DNOMINMAX
+set BAYRAK=/nologo /utf-8 /std:c++20 /O2 /MT /W4 /WX /EHsc /guard:cf /DUNICODE
 set BAG=/link /DEF:..\eklenti.def /guard:cf /DEPENDENTLOADFLAG:0x800 /Brepro ole32.lib
 pushd sinama
 rem sinanan kopya: durum dosyasi bulunulan klasorde
