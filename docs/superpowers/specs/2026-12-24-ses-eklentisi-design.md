@@ -1,0 +1,71 @@
+# Ses motoru eklentisi (APO): tasarım ve aşamalar
+
+Tarih: 2026-12-24 · Durum: İbrahim yolu seçti ("bunu uygulayacağız"), bu belge onay bekliyor.
+Yerine geçeceği yol: `2026-12-24-ekolayzir-design.md` (boş çıkış).
+
+## Amaç
+Ekolayzır boş çıkış istemeden, gecikme eklemeden çalışsın. Kullanıcı yalnızca açar; ses hangi çıkıştaysa ona uygulanır.
+Ek program yok: eklentiyi biz yazarız, RGB Studio kurar ve kaldırır.
+
+## Yaklaşımlar
+| Yol | Sonuç |
+|---|---|
+| **Kendi ses eklentimiz (İbrahim seçti)** | Boş çıkış yok, gecikme neredeyse yok. Windows'un ses korumasını gevşetir, yönetici izni ister |
+| Boş çıkışı program seçsin | Risksiz, ama boş çıkış ve ~80 ms gecikme kalır. Deneme başarısız olursa dönülecek yol |
+| Sesi %1'e kısıp yakalamak | Çökünce bütün programlar kısık kalır |
+
+## En büyük belirsizlik: Windows imzasız eklentiyi yükler mi?
+- Eklentiler `audiodg.exe` içinde çalışır; Windows normalde yalnızca Microsoft imzalı olanı yükler.
+  `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio\DisableProtectedAudioDG = 1` bu denetimi kapatır (Equalizer APO da bunu yapar).
+- Kaynaklar çelişiyor: veyra 26200.8655'te artık çalışmadığını yazıyor; gibAudio (Aralık 2026) ve VolumeX bu ayarla dağıtılıyor;
+  AuraDSP 24H2'de yüklenmediğini bildirmiş, sonra asıl nedenin kendi kodundaki hatalar olduğunu bulup çalıştırmış.
+- Bu bilgisayar 26300. Cevabı ancak burada denemek verir: **1. aşama yalnızca bunu dener, öteki aşamalar ona bağlıdır.**
+
+## Bu bilgisayarda görülenler (2026-12-24, yalnızca okundu)
+- `DisableProtectedAudioDG` yok (koruma açık). Bellek bütünlüğü ve Akıllı Uygulama Denetimi kapalı.
+- Çıkışların `FxProperties` anahtarına yöneticiler yazabiliyor: sahiplik almak gerekmiyor.
+- Realtek Digital Output birleşik (composite) yuvaları kullanıyor (13, 14, 15); Arctis ve monitörler eski yuvaları (5, 6). İkisi de desteklenmeli.
+- C++ derleyicisi yok: DLL GitHub Actions'ta derlenir (`kumanda.yml` gibi).
+
+## Parçalar
+1. **`ses-eklentisi/`** (C++, tek DLL, yalnızca Windows SDK): sesi işler.
+   - 10 biquad + ön kısma + sınırlayıcı. Bugünkü eğriyle aynı (Q 1,41), her örnek hızında çalışır, gecikme eklemez.
+   - Ses iş parçacığında dosya, kilit ve bellek ayırma yok. Ayar değişince kısa geçiş: tık çıkmaz.
+   - Ayarı bir bellek eşlemeli dosyadan okur; aynı dosyaya "yüklendi, işliyor, son nabız" yazar.
+   - COM birleştirme (aggregation) doğru yapılır ve sınanır: AuraDSP'de audiodg'yi çökerten buydu. CRT içine gömülür (`/MT`).
+2. **`studio/ses_eklenti.py`**: kur, kaldır, çıkışa tak / çıkar, ayar yaz, durum oku.
+   - DLL `C:\Program Files\RGB Studio Ses\` içinde durur: sistem hizmeti yüklediği için yalnızca yöneticinin yazabildiği yerde olmalı.
+   - Ayar dosyası `C:\ProgramData\RGB Studio\`: yalnızca sayılar taşır, eklenti hepsini sınırlar.
+   - Çıkışın yuvasındaki eklentiler (Realtek, Windows) **silinmez**. Birleşik yuvada listeye eklenir, eski yuvada birleşik yuvaya taşınarak birlikte çalışır.
+3. **Ses kartı**: "Açık", çıkışın adı, bantlar, "Sesi yükselt", hazır ayarlar. "Boş çıkış" satırı yok.
+   İlk açışta bir pencere ne değişeceğini söyler ve onay ister.
+
+## Ses gitmesin
+- Kurmadan önce değişecek her kayıt değeri yedeklenir; kaldırınca birebir geri yazılır.
+- **Kendini kapatma:** eklenti her yüklenişte sayaç artırır, 10 sn sorunsuz çalışınca sıfırlar. Üst üste 3 yarım kalan yüklenişte sesi hiç dokunmadan geçirir.
+- **Bekçi:** RGB Studio taktıktan sonra nabız gelmezse ya da ses hizmeti art arda düşerse eklentiyi çıkarır ve nedenini kartta yazar.
+- **Elle kurtarma:** RGB Studio açılmasa da çalışan `Sesi onar.bat` her şeyi geri alır ve ses hizmetini yeniden başlatır.
+- Program kaldırılırken eklenti de kaldırılır, `DisableProtectedAudioDG` eski hâline döner (başka bir program zaten 1 yapmışsa ona dokunulmaz).
+- Sürücü ya da Windows güncellemesi eklentiyi silerse açılışta fark edilir, kart "yeniden tak" der.
+
+## Kabul edilen bedeller
+- Koruma kapalıyken bilgisayardaki **her** imzasız ses eklentisi yüklenebilir; korumalı ses isteyen bazı DRM'li içerikler çalmayabilir.
+- Hile koruması: ekolayzır eklentisi yüzünden ceza bildirimi bulunamadı, garantisi de yok. Bu bilgisayarda EasyAntiCheat kurulu.
+- Kurulum yönetici izni, büyük olasılıkla bir kez bilgisayarı yeniden başlatma ister.
+- Sesi doğrudan aygıta veren programlar (özel kip, ASIO) etkilenmez.
+- Akıllı Uygulama Denetimi açık bilgisayarlarda çalışmaz; kart bunu yazar.
+
+## Aşamalar
+| | İş | Biter sayılır |
+|---|---|---|
+| **1. Deneme** | Sese dokunmayan en küçük eklenti. Yalnızca **LC27G5xT**'ye takılır (sesi kullanılmıyor); Arctis ve Realtek'e dokunulmaz. Yedek ve `Sesi onar.bat` önce hazırlanır ve denenir | audiodg eklentiyi yükler, ses blokları içinden geçer, kaldırınca kayıtlar birebir eski hâline döner |
+| **Karar** | Yüklenmezse bu yol kapanır, boş çıkışı programın seçtiği hâl bitirilir | |
+| **2. Ses işleme** | Bantlar, ön kısma, sınırlayıcı, ayar dosyası, kendini kapatma; bilgisayarda ses çalmadan sınanır | Eğri bugünkü Python süzgeciyle 0,2 dB içinde aynı; çökme sayacı çalışır |
+| **3. Kurma / takma** | `ses_eklenti.py`, iki yuva türü, yedek, bekçi, program kaldırma | Sahte kayıt defteriyle bütün geri alma yolları |
+| **4. Kart** | Yeni yola bağlanır; boş çıkış, dinleme ve yardımcı süreç koddan çıkar | 26 test + ekran görüntüleri |
+| **5. Gerçek cihaz** | Realtek ve Arctis: açma / kapama, geçiş, uyku, sürücünün kendi ekolayzırıyla birlikte | İbrahim dinler |
+
+Ayrıntılı iş planı (dosya, imza, test) 1. aşamanın sonucuna göre yazılır.
+
+## PR 87
+Birleştirilmez. Dikey bantlar, hazır ayarlar, "Sesi yükselt" ve ayar biçimi korunur; ses yolu 4. aşamada bu dalda değişir.
