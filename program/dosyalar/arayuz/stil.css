@@ -313,14 +313,31 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 #ses-eq > p { margin: 8px 0 0; }
 .ses-eq-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin: 12px 0; }
 .ses-eq-izgara > .dugme { height: var(--dugme-boy); padding: 0 8px; font-size: .95em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ses-eq input[type=range]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+/* dikey bantlar: kimlikli kurallar temanın yatay kaydırıcı biçimlerini (body[data-surgu]) ezer */
+.ses-eq-bantlar { display: flex; gap: 6px; margin: 18px 0 8px; }
+.ses-eq-bantlar.kapali { opacity: .35; pointer-events: none; }
+.ses-eq-eksen { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; flex: none; width: 2.2em; height: 190px; font-size: .75em; line-height: 8px; opacity: .6; }
+.ses-eq-alan { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); }
+.ses-eq-alan > svg { position: absolute; left: 0; top: 4px; width: 100%; height: 182px; color: var(--vurgu); overflow: visible; pointer-events: none; }      /* 4 px: tutamağın yarısı */
+.ses-eq-alan :is(line, polyline) { fill: none; vector-effect: non-scaling-stroke; }
+.ses-eq-alan line { stroke: var(--cizgi); }
+.ses-eq-alan polyline { stroke: currentColor; opacity: .8; }
+.ses-eq-bant { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+#ses-eq .ses-eq-bant input[type=range] { writing-mode: vertical-lr; direction: rtl; flex: none; width: 100%; min-width: 0; height: 190px; margin: 0; border: 0; border-radius: 0; outline: none; box-shadow: none;
+  background: linear-gradient(var(--vurgu), var(--vurgu)) center / 2px 100% no-repeat; }
+#ses-eq .ses-eq-bant input[type=range]::-webkit-slider-thumb { width: 24px; height: 8px; border: 0; border-radius: 99px; background: var(--vurgu); box-shadow: none; }
+#ses-eq .ses-eq-bant input[type=range]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
+.ses-eq-ad { display: grid; justify-items: center; margin-top: 6px; font-size: .75em; white-space: nowrap; }
+.ses-eq-ad > * { grid-area: 1 / 1; }
+.ses-eq-ad > .deger, .ses-eq-bant:is(:hover, :active, :focus-within) .hz { visibility: hidden; }      /* dB, frekansın yerinde: sütun oynamaz */
+.ses-eq-bant:is(:hover, :active, :focus-within) .deger { visibility: visible; color: var(--vurgu); font-weight: 600; }
 .ses-eq-bos { margin-bottom: 0; }
 .ses-eq-bos > .ad { flex: none; }
 .ses-eq-bos > select { flex: 1; min-width: 0; }
 @container (max-width: 520px) {
   .ses-eq-izgara { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ses-eq-izgara > :last-child:nth-child(odd) { grid-column: 1 / -1; }
-  #ses-eq .kaydirici > :is(label, .deger) { width: 4em; }
+  .ses-eq-bantlar { gap: 3px; }
 }
 .gc-form { display: grid; gap: 10px; margin-top: 12px; }
 .gc-form .tema-renk[hidden] { display: none; }
