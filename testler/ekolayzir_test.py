@@ -302,6 +302,11 @@ for d in (1, .2, .05):                                   # bos düzeyi d: dinlen
     duz = e.Suzgec(e.DUZ).isle(ses)
     assert np.abs(y[0] - duz).max() < 1e-5, d
 
+for bozuk in (np.nan, np.inf, -np.inf):                  # tek bozuk örnek sınırlayıcının zarfını kalıcı bozmasın
+    kirli = blok(.1); kirli[7, 0] = bozuk
+    a, y = dinlet((1.0, kirli), (1.0, blok(.1)), (1.0, blok(.1)))
+    z = np.concatenate(y); assert np.isfinite(z).all() and np.isfinite(a.suzgec.zarf) and np.abs(y[-1]).max() > .05, (bozuk, np.abs(z).max())
+
 # sıra: ses hiçbir anda olması gerekenden yüksek çıkmaz
 iz = []
 class IzAkis(SahteAkis):

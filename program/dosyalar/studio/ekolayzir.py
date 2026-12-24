@@ -252,7 +252,7 @@ class _Akis:
                     continue
                 g = self.kazanc
                 x = x * (g if g == onceki else np.linspace(onceki, g, len(x), dtype="float32")[:, None])       # blok içinde geçiş: tık çıkmaz
-                x = np.clip(x, -1, 1)           # düzey sıçramasında eski kazancın dev tepesi sınırlayıcıyı saniyelerce kısık tutmasın
+                x = np.clip(np.nan_to_num(x), -1, 1)    # dev tepe (düzey sıçraması) zarfı saniyelerce kısık, tek NaN ise kalıcı bozuk bırakmasın
                 onceki = g
                 if sesli and np.abs(x).max(initial=0) > 1e-5:       # çarpımdan sonra: çok kısık düzeyde ses sessizlik sayılmasın
                     self._son_ses = son
