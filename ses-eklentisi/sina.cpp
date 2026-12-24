@@ -200,21 +200,21 @@ static void ses_sina(IClassFactory* fab) {
     {
         ayar_yaz(bas, false);
         Akis a(fab);
-        const auto t = ton(100, .2, 4800);      // tam 10 dalga: parçalar birleşince kesintisiz
-        a.isle(ton(100, .2, 48000));
+        const auto t = ton(100, .05, 4800);     // tam 10 dalga: parçalar birleşince kesintisiz; sınırlayıcı devreye girmez
+        a.isle(ton(100, .05, 48000));
         std::vector<float> y;
         auto cal = [&](int kac) { while (kac--) { const auto p = a.isle(t); y.insert(y.end(), p.begin(), p.end()); } };
         cal(1); ayar_yaz(full, true); cal(5);
         InterlockedIncrement(&g_a->sira);       // yarıda kalmış yazma: eski ayar sürer
         g_a->cikislar[1].acik = 0;
         cal(1);
-        BAK(tepe(y, y.size() - 4800) > .6);
+        BAK(tepe(y, y.size() - 4800) > .25);
         InterlockedIncrement(&g_a->sira);
         cal(8);
         double sicrama = 0;
         for (size_t i = 4; i < y.size(); i += 2) sicrama = std::fmax(sicrama, std::fabs(y[i] - 2. * y[i - 2] + y[i - 4]));
         printf("Ayar degisirken en buyuk sicrama %.6f\n", sicrama);
-        BAK(sicrama < .002);                    // 100 Hz'lik tonun kendisi ~0,00017
+        BAK(sicrama < .001);                    // basamaklı geçişte ~0,015 olur
         BAK(!memcmp(&y[y.size() - t.size()], t.data(), t.size() * 4));
     }
     // Hız: 8 kanalda bile gerçek zamanın küçük bir parçası
