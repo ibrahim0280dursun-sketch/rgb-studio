@@ -1,4 +1,4 @@
-// Eklenti, sınaması ve RGB Studio arasında ortak: kimlik ile iki dosyanın düzeni (deneme.ps1 durumu aynı sırayla okur).
+// Eklenti, sınaması ve RGB Studio arasında ortak: kimlik ile iki dosyanın düzeni (studio/ses_eklenti.py aynı düzenle okur ve yazar).
 #pragma once
 #include <windows.h>
 

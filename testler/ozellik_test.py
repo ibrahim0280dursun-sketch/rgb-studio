@@ -113,7 +113,6 @@ secili = ["hop"]
 km.ses_duzey, km.list_speakers = SahteDuzey, lambda: {"hop": "Hoparlör", "kulak": "Kulaklık", "mon": "Monitör"}
 km.default_speaker_id, km.set_default_speaker = lambda: secili[0], lambda i: secili.__setitem__(0, i)
 app.s["audio_hidden"] = ["mon"]
-adimlar = []; km.OUTPUTS.step = lambda forced=False: adimlar.append(forced)       # gerçek cihaz taranmaz
 ids = lambda d: [(c["id"], c["secili"]) for c in d["cihazlar"]]
 assert k.durum(True)["ses"] and "ses" not in k.durum() and ids(k.ses_durum()) == [("hop", True), ("kulak", False)] and k.ses_durum()["ana"]["duzey"] == 40
 r.AUDIO.rebind = False; assert ids(k.ses_cihaz("kulak")) == [("hop", False), ("kulak", True)]
@@ -123,18 +122,13 @@ try:
 except ValueError:
     assert secili == ["mon"]
 assert k.ses_ayar("spotify.exe", 30, False) and SahteDuzey.yazilan == [("spotify.exe", 30, False)]
-# ekolayzır açıkken listede boş çıkış yok, seçili olan sesin asıl gittiği çıkış
-app.s["audio_hidden"], km.OUTPUTS.get_s = [], lambda: app.s
-app.s["eq"] = r.eq_temizle({"acik": True, "bos": "mon", "hedef": "kulak"})
-assert ids(k.ses_durum()) == [("hop", False), ("kulak", True)]
-app.s["eq"], app.s["audio_hidden"], km.OUTPUTS.get_s = r.eq_temizle({}), ["mon"], None
-adimlar.clear(); k.ozellik("ses", False); assert adimlar == [False] and not k.durum(True)["ses"]
+k.ozellik("ses", False); assert not k.durum(True)["ses"]
 for is_ in (k.ses_durum, lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
     try:
         is_(); assert False
     except PermissionError:
         pass
-assert secili == ["mon"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); assert adimlar[-1] is True; app.s["audio_hidden"] = []
+assert secili == ["mon"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); app.s["audio_hidden"] = []
 
 # Fan: süreç durur; cevap vermediyse uyarılır; kapalıyken telefon da yeniden açamaz
 basla = []; r.FAN.start = lambda: basla.append(1); r.FAN.stop = lambda wait=3.0: False

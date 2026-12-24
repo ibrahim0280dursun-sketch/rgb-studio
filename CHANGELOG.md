@@ -1,11 +1,11 @@
 # Sürüm geçmişi
 
 ## 14.29
-- Yeni: Ses > Ekolayzır. Bilgisayarın bütün sesini 10 bantta (31 Hz - 16 kHz, ±12 dB) ayarlarsın; ek program ya da sürücü kurmaz, sesi RGB Studio'nun kendisi işler. Kapalı gelir.
+- Yeni: Ses > Ekolayzır. Bilgisayarın bütün sesini 10 bantta (31 Hz - 16 kHz, ±12 dB) ayarlarsın. Gecikme eklemez, ses sürücünün kendi ekolayzırıyla birlikte çalışır. Kapalı gelir.
 - Hazır ayarlar: Düz, Bas, Film, Gece, Oyun, Vokal. Kendi ayarını adıyla kaydedebilirsin; her ses çıkışı kendi ayarını hatırlar.
 - "Sesi yükselt" seçeneği (kapalı gelir): bantları açınca ses de gerçekten yükselir; çok açarsan ses ezilebilir / bozulabilir.
-- Çalışması için sesini kullanmadığın ikinci bir ses çıkışı gerekir (ör. hoparlörsüz monitör): programların sesi oraya gider, RGB Studio oradan alıp kulaklığına verir. Ses biraz gecikir; oyunda rahatsız ederse kapat.
-- Ses tuşları, sessiz ve otomatik çıkış geçişi ekolayzır açıkken de çalışır. Program kapanır ya da çökerse ses kendiliğinden gerçek çıkışına döner.
+- İlk açışta RGB Studio, Windows'un ses motoruna kendi eklentisini kurar; neyin değişeceğini önce yazar ve onayını ister (yönetici izni ve bir kez yeniden başlatma gerekir). "Eklentiyi kaldır" ya da programı kaldırmak her şeyi eski hâline döndürür.
+- Eklenti ses motorunu çökertirse kendini devreden çıkarır, sesin çalmayı sürdürür. RGB Studio açılmasa da `C:\Program Files\RGB Studio Ses Onarim\Sesi onar.bat` hepsini geri alır.
 
 ## 14.28
 - Yeni: modlar kendiliğinden açılıp kapanabiliyor. Kapalı gelir: Sistem > Özellikler > Otomatik modlar'dan "Program açılınca" ve "Saat aralığında"yı ayrı ayrı açarsın. Sonra Modlar > Düzenle > Otomatik bölümünden modu bir programa (ör. oyun) ya da saat aralığına (ör. 23:00 - 07:00) bağla; bitince önceki ışıkların ve duvar kağıdın döner. Hiçbir mod bağlı değilse özellikler açık kalabilir, bir şey değişmez.

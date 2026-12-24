@@ -1,4 +1,4 @@
-# Ses eklentisi (ses-eklentisi/) değişince derler ve sınar; DLL çıktı olarak iner.
+# Ses eklentisi (ses-eklentisi/) değişince derler ve sınar; çıkan DLL elle program/dosyalar/ses_eklentisi/ içine konur.
 name: Ses eklentisi
 
 on:
@@ -18,9 +18,6 @@ jobs:
       - name: Derle ve sına
         shell: cmd
         run: ses-eklentisi\derle.bat
-      - name: Geri almayı sına
-        shell: powershell
-        run: ses-eklentisi\deneme_sina.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: ses-eklentisi

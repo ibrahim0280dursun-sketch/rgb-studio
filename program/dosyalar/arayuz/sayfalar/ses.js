@@ -42,7 +42,7 @@ sayfalar.ses = (() => {
   }
 
   // ---- ekolayzır: kart bir kez kurulur, sonra yerinde yazılır (odak kaybolmaz) ----
-  let eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve();      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
+  let eqBekle = "", eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve();      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
   const EQ_YANITSIZ = "Ekolayzır yanıt vermedi";
   async function eqCagir(...a) {
     try { return await py(...a); } catch (e) { console.error(e); return { hata: EQ_YANITSIZ + ": " + (e.message || e) }; }
@@ -56,7 +56,7 @@ sayfalar.ses = (() => {
       const okundu = v?.acik !== undefined;
       if (okundu) eqSon = v;
       if (no !== eqNo) return;
-      if (okundu || eqSon) eqYaz(okundu ? v : { ...eqSon, hata: v?.hata || EQ_YANITSIZ });      // okunamadı: son bilinen durum ve nedeni
+      if (okundu || eqSon) eqYaz(okundu ? v : { ...eqSon, yazi: v?.hata || EQ_YANITSIZ, sorun: true });      // okunamadı: son bilinen durum ve nedeni
       else document.getElementById("ses-eq")?.replaceChildren(el("div", "kotu", v?.hata || EQ_YANITSIZ));
     }).catch(e => console.error(e));                      // bir hata sonraki çağrıları durdurmasın
   }
@@ -105,8 +105,35 @@ sayfalar.ses = (() => {
     sil.disabled = !silinir;
   }
 
+  // Windows'un ses motoruna eklenti kurulur: neyin değişeceği önce yazılır
+  const EQ_ONAY = `Ekolayzır için Windows'un ses motoruna küçük bir RGB Studio eklentisi kurulacak.
+
+•  Eklenti bağlı ses çıkışlarına takılır. Sürücünün kendi ses ayarları (Realtek ekolayzırı gibi) çalışmayı sürdürür.
+•  Windows'un imzasız ses eklentilerini engelleyen koruması kapanır. Bundan sonra başka imzasız ses eklentileri de yüklenebilir, telif korumalı bazı yayınlar ses vermeyebilir.
+•  Hile koruması olan oyunların buna ne diyeceği bilinmiyor.
+•  Bilgisayarı bir kez yeniden başlatman gerekir.
+
+"Eklentiyi kaldır" düğmesi hepsini eski hâline döndürür.`;
+  const EQ_YENIDEN = "Eklenti yeniden takılacak. Bu sırada bütün sesler birkaç saniye kesilir.";
+  async function eqKurSor(yeniden = eqSon.kurulu) {
+    if (await onayla(yeniden ? EQ_YENIDEN : EQ_ONAY, yeniden ? "Tak" : "Kur")) return eqMesgul("Eklenti takılıyor…", "eq_kur");
+    eqYaz(eqSon);                                         // vazgeçildi: kutu eski hâline döner
+  }
+  async function eqKaldir() {
+    if (!await onayla("Ekolayzır eklentisi kaldırılsın mı? Ses birkaç saniye kesilir. Bant ayarların saklanır.", "Kaldır", true)) return;
+    await eqMesgul("Eklenti kaldırılıyor…", "eq_kaldir");
+    if (!eqSon.kurulu) bilgi("Eklenti kaldırıldı. Windows'un ses koruması bilgisayarı yeniden başlatınca açılır.");
+  }
+  async function eqMesgul(yazi, ad) {                     // yönetici izni ve ses hizmeti beklenirken kart kilitlenir
+    eqBekle = yazi;
+    eqYaz(eqSon);
+    const v = eqIs(ad);
+    v.then(() => { eqBekle = ""; if (eqSon) eqYaz(eqSon); });
+    return v;
+  }
+
   function eqKur(kok, v) {
-    const ac = onayKutusu("Açık", v.acik, a => eqIs("eq_ac", a)), durum = el("p"), ayarlar = el("div", "ses-eq-izgara"), alt = el("div", "ses-eq-izgara");
+    const ac = onayKutusu("Açık", v.acik, a => a && !eqSon.takili ? eqKurSor() : eqIs("eq_ac", a)), durum = el("p"), ayarlar = el("div", "ses-eq-izgara"), alt = el("div", "ses-eq-izgara");
     const bantlar = v.bantlar.map(eqBantKur), eksen = el("div", "ses-eq-eksen"), alan = el("div", "ses-eq-alan");
     eksen.setAttribute("aria-hidden", "true");
     eksen.append(...["+12", "0", "-12"].map(x => el("span", null, x)));
@@ -116,44 +143,36 @@ sayfalar.ses = (() => {
     const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
     const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
     const yukselt = onayKutusu("Sesi yükselt", v.yukselt, a => eqIs("eq_yukselt", a));
-    const bosSatir = el("label", "satir ses-eq-bos"), bos = el("select"), sur = el("div", "ses-eq-bantlar");
+    const tak = dugme("", "onay", () => eqKurSor(true)), kaldir = dugme("Eklentiyi kaldır", "tehlike", eqKaldir);
+    const sur = el("div", "ses-eq-bantlar");
     ac.querySelector("input").setAttribute("aria-label", "Ekolayzır açık");
     durum.setAttribute("role", "status");
-    bos.addEventListener("change", () => eqIs("eq_bos", bos.value));
     alt.append(kaydet, sil, sifirla);
     sur.append(eksen, alan);
-    const cikisSatir = el("div", "satir ses-eq-bos"), cikis = el("span", "ses-eq-cikis");      // hedef kendiliğinden gelir: seçilmez, yazılır
-    cikisSatir.append(el("span", "ad", "Çıkış"), cikis);
-    bosSatir.append(el("span", "ad", "Boş çıkış (sesi duyulmaz)"), bos);
-    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt, cikisSatir, bosSatir);
-    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, bos, cikis, yukselt: yukselt.querySelector("input") };
+    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt);
+    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, tak, kaldir, yukselt: yukselt.querySelector("input") };
   }
 
   function eqYaz(v) {
     const kok = document.getElementById("ses-eq");
     if (!kok) return;                                     // sayfa değişmiş
     if (eqKart?.kok !== kok) eqKur(kok, v);
-    const k = eqKart, yazi = v.hata || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı."), bagli = v.adaylar.some(c => c.id === v.bos);
+    const k = eqKart, yazi = eqBekle || (v.yazi && v.hedef ? `${v.hedef.ad}: ${v.yazi}` : v.yazi) || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı.");
     k.ac.checked = v.acik;
     k.yukselt.checked = v.yukselt;
-    k.cikis.textContent = k.cikis.title = v.hedef?.ad ?? "Yok";
-    k.durum.className = v.hata ? "kotu" : "aciklama";
+    k.durum.className = v.sorun && !eqBekle ? "kotu" : "aciklama";
+    k.tak.textContent = v.dugme;
+    if (k.tak.isConnected !== !!v.dugme) v.dugme ? k.sifirla.after(k.tak) : k.tak.remove();      // gizlenmez, çıkarılır: tek kalan düğme satırı doldursun
+    if (k.kaldir.isConnected !== v.kurulu) v.kurulu ? k.sifirla.parentElement.append(k.kaldir) : k.kaldir.remove();
     if (k.durum.textContent !== yazi) k.durum.textContent = yazi;
-    const ayarlar = [...v.hazir, ...v.benim], ayarOzu = JSON.stringify(ayarlar), bosOzu = JSON.stringify([bagli, !v.bos, v.adaylar]);
+    const ayarlar = [...v.hazir, ...v.benim], ayarOzu = JSON.stringify(ayarlar);
     if (k.ayarOzu !== ayarOzu) {
       k.ayarOzu = ayarOzu;
       k.ayarlar.replaceChildren(...ayarlar.map(h => Object.assign(dugme(h.ad, "", () => eqUygula(h.ad, h.bant)), { title: h.ad })));
     }
-    if (k.bosOzu !== bosOzu) {
-      k.bosOzu = bosOzu;
-      const bosYazi = v.bos ? "Seçilen çıkış şu an kullanılamıyor" : v.adaylar.length ? "Seç…" : "Başka ses çıkışı yok";
-      k.bos.replaceChildren(...(bagli ? [] : [Object.assign(el("option", null, bosYazi), { value: "", disabled: true })]),
-        ...v.adaylar.map(c => Object.assign(el("option", null, c.ad), { value: c.id })));
-    }
-    const secim = bagli ? v.bos : "";
-    if (k.bos.value !== secim) k.bos.value = secim;       // açık listenin üstüne yazılmaz
     if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
     for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, k.yukselt, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
+    for (const b of [k.ac, k.tak, k.kaldir]) b.disabled = !!eqBekle;
     k.sur.classList.toggle("kapali", !v.hedef);
     eqIsaret();
   }

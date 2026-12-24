@@ -1,6 +1,6 @@
 # Ses motoru eklentisi (APO): tasarım ve aşamalar
 
-Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1 ve 2. aşama bitti, sırada 3.
+Tarih: 2026-12-24 · Durum: İbrahim onayladı; 1-4. aşamalar bitti, sırada 5 (gerçek cihaz).
 Yerine geçeceği yol: `2026-12-24-ekolayzir-design.md` (boş çıkış).
 
 ## Amaç
@@ -37,6 +37,14 @@ Bantlar, ön kısma, "Sesi yükselt", sınırlayıcı, ayar dosyası ve kendini 
 - Ses 1'in üstündeyken ekolayzır kapatılırsa sınırlayıcı seviye düşene kadar sürer.
 - 3. aşama `ayar.bin`'i `durum.bin` gibi kurmalı ve `eklenti.h`'deki yazma kurallarına uymalı.
 
+### 3 ve 4. aşamanın sonucu (2026-12-24)
+Kurma, takma, geri alma, bekçi ve kart yazıldı; boş çıkış, dinleme ve yardımcı süreç koddan çıktı. Sahte kayıt defterinde sınandı, **gerçek ses ayarına hiç dokunulmadı**.
+- İşi yönetici izniyle tek betik yapar: `program/dosyalar/ses_eklentisi/ses_eklentisi.ps1` (`kur`, `cikar`, `onar`). "Sesi onar" da onu kullanır, geri alma tek yerde.
+- Kurarken bağlı ve gizli olmayan bütün çıkışlara takılır: çıkış değişince yeniden izin istenmez. Sonradan bağlanan çıkışta kart "Çıkışa tak" der.
+- Birleşik yuvalı çıkışta (Realtek) `,15` listesinin sonuna eklenir. Bu yol gerçek cihazda ilk kez 5. aşamada denenecek.
+- Yeniden başlatma gerekip gerekmediği, bilgisayar kapanınca silinen (volatile) `Bekliyor` anahtarından anlaşılır.
+- Bekçi yalnızca eklenti kendini kapattıysa ya da ses motoru bir dakikada dörtten çok yeniden açıldıysa çıkarır. Ses çalarken nabız gelmiyorsa çıkarmaz, kart söyler: o durumda ses zaten olduğu gibi çalıyordur.
+
 ## Bu bilgisayarda görülenler (2026-12-24, yalnızca okundu)
 - `DisableProtectedAudioDG` yok (koruma açık). Bellek bütünlüğü ve Akıllı Uygulama Denetimi kapalı.
 - Çıkışların `FxProperties` anahtarına yöneticiler yazabiliyor: sahiplik almak gerekmiyor.
@@ -51,7 +59,7 @@ Bantlar, ön kısma, "Sesi yükselt", sınırlayıcı, ayar dosyası ve kendini 
    - COM birleştirme (aggregation) doğru yapılır ve sınanır: AuraDSP'de audiodg'yi çökerten buydu. CRT içine gömülür (`/MT`).
 2. **`studio/ses_eklenti.py`**: kur, kaldır, çıkışa tak / çıkar, ayar yaz, durum oku.
    - DLL `C:\Program Files\RGB Studio Ses\` içinde durur: sistem hizmeti yüklediği için yalnızca yöneticinin yazabildiği yerde olmalı.
-   - Ayar dosyası `C:\ProgramData\RGB Studio\`: yalnızca sayılar taşır, eklenti hepsini sınırlar.
+   - Ayar dosyası `C:\ProgramData\RGB Studio Ses\`: yalnızca sayılar taşır, eklenti hepsini sınırlar.
    - Çıkışın yuvasındaki eklentiler (Realtek, Windows) **silinmez**. Birleşik yuvada listeye eklenir, eski yuvada boş olan 7. yuvaya (`efx`) takılır.
 3. **Ses kartı**: "Açık", çıkışın adı, bantlar, "Sesi yükselt", hazır ayarlar. "Boş çıkış" satırı yok.
    İlk açışta bir pencere ne değişeceğini söyler ve onay ister.
@@ -84,4 +92,4 @@ Bantlar, ön kısma, "Sesi yükselt", sınırlayıcı, ayar dosyası ve kendini 
 Ayrıntılı iş planı (dosya, imza, test) 1. aşamanın sonucuna göre yazılır.
 
 ## PR 87
-Birleştirilmez. Dikey bantlar, hazır ayarlar, "Sesi yükselt" ve ayar biçimi korunur; ses yolu 4. aşamada bu dalda değişir.
+Birleştirilmez. Dikey bantlar, hazır ayarlar, "Sesi yükselt" ve ayar biçimi korunur; ses yolu 4. aşamada bu dalda değişti. Birleştirme 5. aşamadan sonra.

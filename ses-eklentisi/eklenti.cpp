@@ -213,7 +213,7 @@ public:
         if (!p) return E_OUTOFMEMORY;
         ZeroMemory(p, sizeof *p);
         p->clsid = EKLENTI_CLSID;
-        p->Flags = APO_FLAG_DEFAULT;    // deneme.ps1 kayda aynı değerleri yazar
+        p->Flags = APO_FLAG_DEFAULT;    // ses_eklentisi.ps1 kayda aynı değerleri yazar
         lstrcpynW(p->szFriendlyName, EKLENTI_ADI, ARRAYSIZE(p->szFriendlyName));
         lstrcpynW(p->szCopyrightInfo, EKLENTI_ADI, ARRAYSIZE(p->szCopyrightInfo));
         p->u32MajorVersion = 1;

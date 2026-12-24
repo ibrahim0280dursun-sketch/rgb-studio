@@ -15,7 +15,7 @@ addEventListener("load", () => dispatchEvent(new Event("pywebviewready")));</scr
 
 
 class Istek(SimpleHTTPRequestHandler):
-    kopru = None
+    kopru = eklenti = None
 
     def log_message(self, *a): pass
 
@@ -35,6 +35,9 @@ class Istek(SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.headers.get("Origin") not in (None, *(f"http://{h}:{self.server.server_port}" for h in ("127.0.0.1", "localhost"))):
             return self.send_error(403)            # açık başka bir site Kopru'yu çağıramasın
+        if self.path.startswith("/eklenti/"):      # /eklenti/takili: kartın o hâline bakmak için
+            self.eklenti["v"] = self.path.rsplit("/", 1)[-1]
+            return self._yaz(b"null", "application/json")
         ad, arg = self.path.removeprefix("/api/"), json.loads(self.rfile.read(int(self.headers["Content-Length"])) or "[]")
         sonuc = None
         try:
@@ -45,26 +48,21 @@ class Istek(SimpleHTTPRequestHandler):
         self._yaz(json.dumps(sonuc, ensure_ascii=False, default=str).encode(), "application/json")
 
 
-class SahteEQ:
-    hata, pid, hedef = "", None, None
-    def calistir(self, bos, hedef, bant, yukselt=False): self.hedef = hedef
-    def hazir(self, hedef): return hedef is not None and hedef == self.hedef
-    def durdur(self, sure=0): self.hedef = None
-    def unut(self): self.hata = ""
-
-
 def sahte_ses(r, app):
-    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve ekolayzırın yardımcısı sahte."""
-    import studio.kopru as km, studio.ses_cikis as sc, studio.uygulama as uy
-    varsayilan = ["b"]
-    def yaz(dev, roller=(1, 0, 2)):
-        if 0 in roller: varsayilan[0] = dev
+    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve eklenti sahte."""
+    import studio.kopru as km, studio.ses_cikis as sc
+    from studio import ses_eklenti as se
+    varsayilan, hal = ["b"], {"v": "yok"}
     for m in (km, sc):
         m.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}
-        m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], yaz
-    km.EQ = sc.EQ = uy.EQ = SahteEQ()
+        m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], lambda dev: varsayilan.__setitem__(0, dev)
+    def calistir(adim, cikislar=()):
+        time.sleep(2); hal["v"] = {"kur": "bekliyor", "onar": "yok"}[adim]; return ""
+    se.calistir, se.kurulu, se.durum = calistir, lambda: hal["v"] != "yok", lambda dev: hal["v"]
+    se.isliyor, se.engel = lambda: True, lambda: ""
+    Istek.eklenti = hal
     o = r.OUTPUTS
-    o.refresh, o.get_s, o.on_change, o.kaydet = o.step, lambda: app.s, lambda: None, app._autosave
+    o.refresh, o.get_s, o.on_change = o.step, lambda: app.s, lambda: None
     o.step()
 
 

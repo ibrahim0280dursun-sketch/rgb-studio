@@ -271,20 +271,10 @@ app.react_light={"kb":(1,2,3),"ms":None}; app.react_colors=[(9,8,7),(6,5,4)]; ap
 app.layout_center=(123.0,234.0); app.fps=60; app.flow=r.FLOWS[1]; app.direction=r.DIRECTIONS[2]; app.color_switch="random"; app.favorites=["b:Okyanus"]; app.color_order={"z":"BGR"}
 app.layout_groups=[{"id":"g1","name":"G","members":["x","y"]}]; app.layout_presets=[{"name":"S","fav":True}]; app.user_themes=[{"name":"T","colors":{"bg":"#010203"}}]; app.react_ms=r.MOUSE_REACTIONS[1]
 app._autosave(); a2=r.App(); farkli=[k for k in r.App.FIELDS if getattr(a2,k)!=getattr(app,k)]; assert not farkli, farkli
-# --- ekolayzır: bozuk ayar temizlenir; kapanırken varsayılan ses çıkışı ayar yazılmadan önce geri verilir
-assert app.s["eq"]==r.eq_temizle(None) and r.DEFAULTS["eq"]=={} and r.EQ.degisti==r.OUTPUTS.step
-app.s["eq"].update(bos="mon", hedef="kulak"); assert app._autosave() is True and r.load_settings()["eq"]["hedef"]=="kulak"
-yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["bos"]="m2"; app._save_now(); assert app._autosave() is False       # yazılamayan kayıt yazılmış sayılmaz
-r.SETTINGS_FILE=yol; app.s["eq"]["bos"]="mon"
-ses=["mon"]; r.EQ=NS(durdur=lambda: None); r.list_speakers=lambda: {"mon": "M", "kulak": "K"}; r.default_speaker_id=lambda: ses[-1]; r.set_default_speaker=ses.append
-r.OUTPUTS.get_s=lambda: app.s; r.OUTPUTS.kaydet=app._autosave
-# takılan ses çağrısı kilidi bırakmıyor: kapanış beklemez, ayar yazılır, fan durdurulur
-birak=threading.Event(); tutuldu=threading.Event()
-def tut():
-    with r.OUTPUTS.kilit: tutuldu.set(); birak.wait(30)
-threading.Thread(target=tut, daemon=True).start(); tutuldu.wait(); a2.s["ipucu"]="gizli"; durdu=[]; fan_stop, r.FAN.stop=r.FAN.stop, lambda **k: durdu.append(1)
-t0=time.time(); a2._quit(); assert time.time()-t0<8 and durdu and r.load_settings()["ipucu"]=="gizli" and r.OUTPUTS.kapandi; r.FAN.stop=fan_stop; birak.set(); time.sleep(.2); assert ses==["mon","kulak"]; ses[:]=["mon"]; app.s["eq"]["hedef"]="kulak"
+# --- ekolayzır: bozuk ayar temizlenir; yazılamayan kayıt yazılmış sayılmaz
+assert app.s["eq"]==r.eq_temizle(None) and r.DEFAULTS["eq"]=={}
+yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["yukselt"]=True; app._save_now(); assert app._autosave() is False
+r.SETTINGS_FILE=yol; assert app._autosave() is True and r.load_settings()["eq"]["yukselt"] is True
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
-assert ses==["mon","kulak"] and r.load_settings()["eq"]["hedef"] is None and r.OUTPUTS.kapandi and app._autosave() is False
 for x in ok: print("  ✓", x)
 print("MOTOR TESTİ OK"); sys.stdout.flush(); os._exit(0)

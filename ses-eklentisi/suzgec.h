@@ -1,4 +1,4 @@
-// Ekolayzırın ses hesabı: 10 bant + ön kısma + sınırlayıcı. Eğri studio/ekolayzir.py `_yanit` ile aynıdır (egri_ornek.h ile sınanır).
+// Ekolayzırın ses hesabı: 10 bant + ön kısma + sınırlayıcı. Eğri egri_ornek.h ile sınanır.
 // Bantlar SVF (durum değişkenli) süzgeç: alışılmış biquad ile aynı eğri, ama ayar çalarken değişince cızırdamaz.
 // Windows'a ve COM'a bağlı değil. isle() ses iş parçacığında çalışır: bellek ayırma, kilit ve dosya yok; gecikme eklemez.
 #pragma once

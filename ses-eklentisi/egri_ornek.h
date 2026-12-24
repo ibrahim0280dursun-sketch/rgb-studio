@@ -1,4 +1,4 @@
-// studio/ekolayzir.py `egri_db`nin 48000 Hz'de verdiği değerler: eklentinin eğrisi buna uymalı (sina.cpp, en çok 0,2 dB fark).
+// Eğrinin 48000 Hz'deki örnek değerleri (RBJ peaking bantları, Q 1,41; Python ile bir kez hesaplandı): eklentinin eğrisi buna uymalı (sina.cpp, en çok 0,2 dB fark).
 #pragma once
 constexpr int NOKTA = 41;
 constexpr double FREKANS[NOKTA] = {20.00, 23.77, 28.25, 33.58, 39.91, 47.43, 56.37, 66.99, 79.62, 94.63, 112.47, 133.67, 158.87, 188.81, 224.40, 266.70, 316.98, 376.73, 447.74, 532.15, 632.46, 751.67, 893.37, 1061.77, 1261.91, 1499.79, 1782.50, 2118.51, 2517.85, 2992.47, 3556.56, 4226.98, 5023.77, 5970.77, 7096.27, 8433.93, 10023.74, 11913.24, 14158.92, 16827.90, 20000.00};

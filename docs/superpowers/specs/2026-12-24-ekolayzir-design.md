@@ -1,5 +1,7 @@
 # Ekolayzır: tasarım
 
+> **Ses yolu değişti:** boş çıkış, dinleme ve yardımcı süreç kaldırıldı, yerine `2026-12-24-ses-eklentisi-design.md` geçti. Ayar ve kart bölümleri geçerli.
+
 Tarih: 2026-12-24 · Durum: 1. adım yapıldı ve gerçek cihazda denendi (14.29); telefon ve modlara bağlama 2. adımda. Plan: `../plans/2026-12-24-ekolayzir-1.md`
 
 ## Amaç
