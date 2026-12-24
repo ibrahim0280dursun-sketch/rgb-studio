@@ -357,9 +357,76 @@ assert k.eq()["bant"] == [0] * 10 and k.eq()["hedef"]["id"] == "mon"
 
 v = k.eq_ac(False); assert not v["acik"] and not v["calisiyor"] and varsayilan[0] == "mon" and ayar()["hedef"] is None and diskte()["acik"] is False
 assert "hata" in k.eq_bos("mon") and ayar()["bos"] == "hop"          # kapalıyken de sesin gittiği çıkış boş çıkış olamaz
-del cihazlar["mon"]; varsayilan[0] = "kulak"; app.s["audio_hidden"] = ["hop"]      # kayıtlı boş çıkış yok: gizli aday seçilir
-assert k.eq_ac(True)["bos"] == "hop"
+del cihazlar["mon"]; varsayilan[0] = "kulak"; app.s["audio_hidden"] = ["hop"]
+ayar()["bos"] = None; assert k.eq_ac(True)["bos"] == "hop"              # boş çıkış seçilmemiş: gizli aday seçilir
 app.s["kapali"] = ["ses"]; assert k.eq_ac(True) == {"hata": km.KAPALI}; app.s["kapali"] = []
+# ---- inceleme turu 1 ----
+def sifirla(gizli=(), bos="mon", simdiki="kulak", bagli=("kulak", "hop", "mon")):
+    cihazlar.clear(); cihazlar.update({i: tum[i] for i in bagli}); varsayilan[0] = simdiki
+    app.s.update(audio_hidden=list(gizli), audio_names=dict(tum), eq=e.eq_temizle({"bos": bos}))
+    q.acik, q.hata = False, ""; o.step()
+def kilitli():                                    # OUTPUTS.kilit şu an tutuluyor mu
+    sonuc = []
+    def dene():
+        al = o.kilit.acquire(blocking=False)
+        if al: o.kilit.release()
+        sonuc.append(not al)
+    t = threading.Thread(target=dene); t.start(); t.join()
+    return sonuc[0]
+
+# I1: sesi verecek çıkış yoksa anahtar açık kalmaz
+for bagli, gizli, metin in ((("mon",), (), "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."),
+                            (("kulak", "hop", "mon"), ("kulak", "hop"), "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla.")):
+    sifirla(gizli, simdiki="mon", bagli=bagli)
+    assert k.eq_ac(True) == {"hata": metin} and not ayar()["acik"] and diskte()["acik"] is False, k.eq()
+
+# I2: kaybolan boş çıkış sessiz kalmaz
+sifirla(); assert k.eq_ac(True)["hata"] == ""
+del cihazlar["mon"]; varsayilan[0] = "kulak"; o.step(); v = k.eq()
+assert v["acik"] and v["hata"] == "Boş çıkış bağlı değil: Monitör. Bağlanınca ekolayzır kendiliğinden sürer.", v
+app.s["audio_names"] = {}; assert k.eq()["hata"] == "Boş çıkış bağlı değil. Bağlanınca ekolayzır kendiliğinden sürer."
+q.hata = "yardımcı öldü"; assert k.eq()["hata"] == "yardımcı öldü"; q.hata = ""
+assert k.eq_ac(False)["hata"] == ""
+
+# M2: kayıtlı boş çıkış bağlı değilse (uyuyan monitör) kullanıcının seçimi değiştirilmez
+sifirla(("hop",), bagli=("kulak", "hop"))
+assert k.eq_ac(True) == {"hata": "Boş çıkış bağlı değil: Monitör. Bağla ya da başka bir boş çıkış seç."}
+assert ayar()["bos"] == "mon" and not ayar()["acik"]
+
+# I3 + M1: telefon boş çıkışı seçemez; yazma ile adım aynı kilidin içinde
+sifirla(); k.eq_ac(True); n = len(yazma)
+try:
+    k.ses_cihaz("mon"); assert False, "boş çıkış seçildi"
+except ValueError as hata:
+    assert "artık bağlı değil" in str(hata) and len(yazma) == n
+gorulen, adim = [], o.step
+with mock.patch.object(km, "set_default_speaker", lambda i: (gorulen.append(kilitli()), yaz(i))), \
+     mock.patch.object(o, "step", lambda *a: (gorulen.append(kilitli()), adim(*a))), \
+     mock.patch.object(km, "ses_duzey", types.SimpleNamespace(durum=lambda: {})):
+    k.ses_cihaz("hop")
+assert gorulen == [True, True], gorulen
+
+# M3: adlar Türkçe büyük / küçük harfe bakmadan aynı sayılır
+assert [x["ad"] for x in e.eq_temizle({"benim": [{"ad": a, "bant": [0] * 10} for a in ("Ev", "EV", "BAS", "IŞIK", "ışık")]})["benim"]] == ["Ev", "IŞIK"]
+sifirla()
+for a in ("bas", "GECE", "düz"):
+    assert k.eq_kaydet(a) == {"hata": "Bu ad hazır ayarlarda var."}, a
+k.eq_kaydet("Ev"); k.eq_kaydet("İş"); k.eq_kaydet("ev")
+assert [x["ad"] for x in k.eq_kaydet("iş")["benim"]] == ["ev", "iş"]
+
+# M4: kendi ayarları kilit içinde değişir
+class Izle(dict):
+    def __setitem__(self, a, b): gorulen.append(kilitli()); super().__setitem__(a, b)
+app.s["eq"], gorulen[:] = Izle(ayar()), []
+k.eq_kaydet("Yeni"); k.eq_sil("Yeni"); assert gorulen == [True, True], gorulen
+
+# M5: boş çıkış seçilirken hedef güncel
+sifirla(); varsayilan[0] = "hop"                      # Windows'tan seçildi, henüz adım atılmadı
+assert k.eq_bos("hop") == {"hata": "Sesin gittiği çıkış boş çıkış olamaz"} and ayar()["bos"] == "mon"
+
+# M6: cihaz okunamayınca iki yol da aynı şeyi söyler
+with mock.patch.object(o, "step", lambda *a: 1 / 0):
+    assert k.ses_tara() == k.eq_ac(True) and "okunamadı" in k.ses_tara()["hata"]
 app._quit()
 print("ekolayzır: köprü tamam"); sys.stdout.flush()
 _os._exit(0)

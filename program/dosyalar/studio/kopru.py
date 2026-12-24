@@ -650,14 +650,17 @@ class Kopru:
             rows["otomatik"] = bool(a.s.get("audio_auto"))
         return rows
 
-    def ses_tara(self):
-        """Yenile düğmesi: ses cihazlarını 3 sn'lik taramayı beklemeden yeniden okur."""
+    def _tara(self):
+        """Ses cihazlarını 3 sn'lik taramayı beklemeden yeniden okur; olmadıysa hata, olduysa None."""
         com_init()
         try:
             OUTPUTS.step()
         except Exception as e:
             return {"hata": f"Ses cihazları okunamadı: {e}"}
-        return self._kaydet_ses()
+
+    def ses_tara(self):
+        """Yenile düğmesi."""
+        return self._tara() or self._kaydet_ses()
 
     def ses_tasi(self, dev, adim):
         audio_move(self._app.s, dev, int(adim))
@@ -682,24 +685,26 @@ class Kopru:
         cur = (OUTPUTS.view or {}).get("cur")
         return None if not cur or eq_acik(self._app.s) and cur == self._app.s["eq"]["bos"] else cur
 
+    def _bos_yok(self):
+        ad = (self._app.s.get("audio_names") or {}).get(self._app.s["eq"]["bos"])
+        return f"Boş çıkış bağlı değil: {ad}" if ad else "Boş çıkış bağlı değil"
+
     def eq(self):
         s, eq, view, hedef = self._app.s, self._app.s["eq"], OUTPUTS.view or {}, self._eq_hedef()
         active, gizli = view.get("active", {}), s.get("audio_hidden") or []
         adaylar = sorted((i for i in active if i != hedef), key=lambda i: i not in gizli)
         ad = active.get(hedef) or (s.get("audio_names") or {}).get(hedef, hedef)
-        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": EQ.hata or view.get("hata", ""),
+        hata = view.get("hata", "")
+        if view and eq_acik(s) and eq["bos"] not in active:
+            hata = f"{self._bos_yok()}. Bağlanınca ekolayzır kendiliğinden sürer."
+        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": EQ.hata or hata,
                 "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
                 "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"], "bos": eq["bos"],
                 "adaylar": [{"id": i, "ad": active[i]} for i in adaylar]}
 
     def _eq_adim(self):
         """Cihazları yeniden okuyup ekolayzırı ayara uydurur; dönüş: eq() ya da hata."""
-        com_init()
-        try:
-            OUTPUTS.step()
-        except Exception as e:
-            return {"hata": f"Ses cihazları okunamadı: {e}"}
-        return self.eq()
+        return self._tara() or self.eq()
 
     def _bos_yap(self, dev):
         """Boş çıkışı değiştirir; dönüş: olmadıysa hata, olduysa None."""
@@ -718,7 +723,9 @@ class Kopru:
                 durum = self._eq_adim()         # güncel hedef ve adaylar
                 if "acik" not in durum:
                     return durum
-                if eq["bos"] not in (OUTPUTS.view or {}).get("active", {}):
+                if eq["bos"] and eq["bos"] not in (OUTPUTS.view or {}).get("active", {}):     # uyuyan monitör: seçim değiştirilmez
+                    return {"hata": f"{self._bos_yok()}. Bağla ya da başka bir boş çıkış seç."}
+                if not eq["bos"]:
                     adaylar = [c["id"] for c in durum["adaylar"]]
                     if not adaylar:
                         return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
@@ -729,7 +736,14 @@ class Kopru:
                 EQ.unut()
             eq["acik"] = bool(acik)
             self._kaydet()
-            return self._eq_adim()
+            sonuc = self._eq_adim()
+            if acik and sonuc.get("acik") and not sonuc["hedef"]:      # ses verilecek çıkış yok: anahtar açık kalmasın
+                eq["acik"] = False
+                self._kaydet()
+                if any(c["id"] != eq["bos"] for c in sonuc["adaylar"]):
+                    return {"hata": "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla."}
+                return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
+            return sonuc
 
     def eq_bant(self, bant, bitti=True):
         """O anki hedefin ayarı. Sürüklerken bitti=False: diske yazılmaz."""
@@ -748,9 +762,10 @@ class Kopru:
         return self.eq()
 
     def eq_bos(self, dev):
-        com_init()
         with OUTPUTS.kilit:
             if dev != self._app.s["eq"]["bos"]:
+                if hata := self._tara():        # hedefle karşılaştırma güncel olsun
+                    return hata
                 if not isinstance(dev, str) or dev not in list_speakers():
                     return {"hata": "Bu ses çıkışı artık bağlı değil"}
                 if dev == self._eq_hedef():
@@ -765,18 +780,22 @@ class Kopru:
         ad, eq, hedef = ad.strip() if isinstance(ad, str) else "", self._app.s["eq"], self._eq_hedef()
         if not 1 <= len(ad) <= 30:
             return {"hata": "Ayara 1-30 harflik bir ad ver"}
-        if ad in HAZIR:
+        anahtar = tr_key(ad)                        # Türkçe büyük / küçük harf ayrımı yok
+        if any(tr_key(h) == anahtar for h in HAZIR):
             return {"hata": "Bu ad hazır ayarlarda var."}
         if not hedef:
             return {"hata": "Ses çıkışı bulunamadı"}
-        yeni, benim = {"ad": ad, "bant": list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
-        eq["benim"] = [yeni if k["ad"] == ad else k for k in benim] if any(k["ad"] == ad for k in benim) else [*benim, yeni]
+        with OUTPUTS.kilit:
+            yeni, benim = {"ad": ad, "bant": list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
+            eq["benim"] = ([yeni if tr_key(k["ad"]) == anahtar else k for k in benim] if any(tr_key(k["ad"]) == anahtar for k in benim)
+                           else [*benim, yeni])
         self._kaydet()
         return self.eq()
 
     def eq_sil(self, ad):
         eq = self._app.s["eq"]
-        eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
+        with OUTPUTS.kilit:
+            eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
         self._kaydet()
         return self.eq()
 
@@ -801,11 +820,12 @@ class Kopru:
     def ses_cihaz(self, dev):
         """Ses çıkışını elle seçer; otomatik geçiş açıksa cihazlar değişene kadar bu seçim kalır (OutputSwitch.step)."""
         self._ses_izni()
-        if dev not in list_speakers():
+        if dev not in list_speakers() or dev == _bos(self._app.s):      # boş çıkış: aramaların sesi orada kalırdı
             raise ValueError("Bu ses çıkışı artık bağlı değil")
-        set_default_speaker(dev)
-        AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
-        OUTPUTS.step()                  # ekolayzır açıksa yeni hedef bu olur (refresh değil: seçim ezilmesin)
+        with OUTPUTS.kilit:             # izleyicinin adımı yazma ile adımın arasına girmesin
+            set_default_speaker(dev)
+            AUDIO.rebind = True         # şarkı modu yeni cihazı dinlesin
+            OUTPUTS.step()              # ekolayzır açıksa yeni hedef bu olur (refresh değil: seçim ezilmesin)
         return self.ses_durum()
 
     def medya(self, is_):

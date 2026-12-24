@@ -5,7 +5,7 @@ Ses yolu: uygulamalar -> "bos" çıkış (Windows varsayılanı, sesi duyulmaz) 
 Ana süreç ayarı stdin'den, yardımcı durumunu stdout'tan satır satır JSON yollar. Hedefe ve varsayılana ses_cikis karar verir;
 yardımcı varsayılana yalnızca biterken dokunur: hâlâ boş çıkıştaysa hedefe geri verir, ses kaybolmaz.
 
-Bağlı olduğu modüller: kayit, ses; ses_cikis, ses_duzey ve sistem yalnızca fonksiyonların içinde alınır (ses_cikis bunu yükler)
+Bağlı olduğu modüller: kayit, ses; ayarlar, ses_cikis, ses_duzey ve sistem yalnızca fonksiyonların içinde alınır (ses_cikis bunu yükler)
 numpy yalnızca fonksiyonların içinde alınır: modülü yüklemek ucuz kalır.
 """
 
@@ -60,13 +60,14 @@ def eq_temizle(v):
     v = v if isinstance(v, dict) else {}
     kimlik = lambda x: x if isinstance(x, str) and x else None
     cihaz = v.get("cihaz") if isinstance(v.get("cihaz"), dict) else {}
-    benim, adlar = [], set(HAZIR)
+    from .ayarlar import tr_key
+    benim, adlar = [], {tuple(tr_key(a)) for a in HAZIR}
     for k in v.get("benim") if isinstance(v.get("benim"), list) else []:
         if not isinstance(k, dict) or not isinstance(k.get("ad"), str):
             continue
         ad, bant = k["ad"].strip(), bant_temizle(k.get("bant"))
-        if 1 <= len(ad) <= 30 and ad not in adlar and bant is not None:
-            adlar.add(ad)
+        if 1 <= len(ad) <= 30 and (anahtar := tuple(tr_key(ad))) not in adlar and bant is not None:     # büyük / küçük harf aynı ad
+            adlar.add(anahtar)
             benim.append({"ad": ad, "bant": bant})
     return {"acik": v.get("acik") is True, "bos": kimlik(v.get("bos")), "hedef": kimlik(v.get("hedef")),
             "cihaz": {i: b for i, x in cihaz.items() if kimlik(i) and (b := bant_temizle(x)) is not None},
