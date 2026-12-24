@@ -3,7 +3,7 @@ Yöntemler yalnızca JSON'a çevrilebilen değer alır ve döndürür. Alt çizg
 Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 
-Bağlı olduğu modüller: atolye, ayarlar, duvar_studio, efektler, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, modlar, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
+Bağlı olduğu modüller: atolye, ayarlar, duvar_studio, efektler, ekolayzir, ekranda, fan, fare, guncelleme, ikon, kayit, kipler, modlar, ozellikler, pawnio, reklam, renk_uyumu, sahne, sarki_modlari, ses, ses_cikis, ses_duzey, sistem,
 tarif, tema, telefon, tepkiler, tuslar, uygulama, uzak, yazitipi, yerlesim
 """
 
@@ -19,6 +19,7 @@ from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_
 from .duvar_studio import Duvar, kutuphane
 from .duvar_studio.proje import we_ayari
 from .efektler import color_badge
+from .ekolayzir import bant_temizle, BANTLAR, DUZ, EQ, HAZIR
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
@@ -31,7 +32,8 @@ from .reklam import ads_enabled, TEST_ADS
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, com_init, FOCUS, THR_STEPS
 from . import ses_duzey
-from .ses_cikis import audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
+from .ses_cikis import (_bos, audio_hide, audio_move, audio_rows, default_speaker_id, eq_acik, list_speakers, OUTPUTS,
+                        set_default_speaker)
 from .sistem import (autostart_enabled, bilgisayari_uyut, close_processes, ekrandan_renk, find_conflicts, find_openrgb, missing_packages,
                      openrgb_processes, ORGB_MODES, relaunch, restart_as_admin, server_up, set_autostart)
 from .tema import BUILTIN_THEMES, hex_to_rgb, theme_from_text, theme_full, THEME_KEYS, theme_to_code, UI_CHOICES
@@ -133,8 +135,8 @@ class Kopru:
         self._app._restore_buttons()
 
     def _ozellik_ses(self, acik):
-        if acik:
-            OUTPUTS.refresh()
+        com_init()
+        OUTPUTS.step(acik)          # açılınca sıra hemen uygulanır; kapanınca ekolayzır durur, ses hedefe döner
 
     def _ozellik_gorev(self, acik):
         if self._app.s.get("ttb_auto"):
@@ -674,6 +676,110 @@ class Kopru:
         self._kaydet()
         return self.ses()
 
+    # ---- ekolayzır: Ses sayfasındaki kart (ekolayzir.py). Ayardaki listeler değiştirilmez, yenisi atanır ----
+    def _eq_hedef(self):
+        """Sesin asıl gittiği çıkış, son adımın gördüğü (cihaz taraması yapmaz); yoksa None."""
+        cur = (OUTPUTS.view or {}).get("cur")
+        return None if not cur or eq_acik(self._app.s) and cur == self._app.s["eq"]["bos"] else cur
+
+    def eq(self):
+        s, eq, view, hedef = self._app.s, self._app.s["eq"], OUTPUTS.view or {}, self._eq_hedef()
+        active, gizli = view.get("active", {}), s.get("audio_hidden") or []
+        adaylar = sorted((i for i in active if i != hedef), key=lambda i: i not in gizli)
+        ad = active.get(hedef) or (s.get("audio_names") or {}).get(hedef, hedef)
+        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": EQ.hata or view.get("hata", ""),
+                "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
+                "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"], "bos": eq["bos"],
+                "adaylar": [{"id": i, "ad": active[i]} for i in adaylar]}
+
+    def _eq_adim(self):
+        """Cihazları yeniden okuyup ekolayzırı ayara uydurur; dönüş: eq() ya da hata."""
+        com_init()
+        try:
+            OUTPUTS.step()
+        except Exception as e:
+            return {"hata": f"Ses cihazları okunamadı: {e}"}
+        return self.eq()
+
+    def _bos_yap(self, dev):
+        """Boş çıkışı değiştirir; dönüş: olmadıysa hata, olduysa None."""
+        try:
+            OUTPUTS.geri_al()       # önce: yoksa eski boş çıkış kullanıcının seçimi sanılıp hedef olur
+        except OSError as e:
+            return {"hata": f"Varsayılan ses çıkışı değiştirilemedi: {e}"}
+        self._app.s["eq"]["bos"] = dev
+
+    def eq_ac(self, acik):
+        eq = self._app.s["eq"]
+        with OUTPUTS.kilit:
+            if acik:
+                if not self._acik("ses"):
+                    return {"hata": KAPALI}
+                durum = self._eq_adim()         # güncel hedef ve adaylar
+                if "acik" not in durum:
+                    return durum
+                if eq["bos"] not in (OUTPUTS.view or {}).get("active", {}):
+                    adaylar = [c["id"] for c in durum["adaylar"]]
+                    if not adaylar:
+                        return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
+                    if adaylar[0] not in (self._app.s.get("audio_hidden") or []):      # gizliler başta
+                        return {"hata": "Önce sesi duyulmayan bir boş çıkış seç."}
+                    if hata := self._bos_yap(adaylar[0]):
+                        return hata
+                EQ.unut()
+            eq["acik"] = bool(acik)
+            self._kaydet()
+            return self._eq_adim()
+
+    def eq_bant(self, bant, bitti=True):
+        """O anki hedefin ayarı. Sürüklerken bitti=False: diske yazılmaz."""
+        b, eq = bant_temizle(bant), self._app.s["eq"]
+        if b is None:
+            return {"hata": "Ekolayzır ayarı geçersiz"}
+        with OUTPUTS.kilit:         # step yardımcıyı o sırada durdurmasın
+            hedef = self._eq_hedef()
+            if not hedef:
+                return {"hata": "Ses çıkışı bulunamadı"}
+            eq["cihaz"] = {**eq["cihaz"], hedef: b}
+            if EQ.hazir(hedef):     # step cihazları tarar: çalışan yardımcıya doğrudan yollanır
+                EQ.calistir(eq["bos"], hedef, b)
+        if bitti:
+            self._kaydet()
+        return self.eq()
+
+    def eq_bos(self, dev):
+        com_init()
+        with OUTPUTS.kilit:
+            if dev != self._app.s["eq"]["bos"]:
+                if not isinstance(dev, str) or dev not in list_speakers():
+                    return {"hata": "Bu ses çıkışı artık bağlı değil"}
+                if dev == self._eq_hedef():
+                    return {"hata": "Sesin gittiği çıkış boş çıkış olamaz"}
+                if hata := self._bos_yap(dev):
+                    return hata
+                self._kaydet()
+            return self._eq_adim()
+
+    def eq_kaydet(self, ad):
+        """O anki ayarı adıyla saklar; aynı ad kendi ayarının üstüne yazar."""
+        ad, eq, hedef = ad.strip() if isinstance(ad, str) else "", self._app.s["eq"], self._eq_hedef()
+        if not 1 <= len(ad) <= 30:
+            return {"hata": "Ayara 1-30 harflik bir ad ver"}
+        if ad in HAZIR:
+            return {"hata": "Bu ad hazır ayarlarda var."}
+        if not hedef:
+            return {"hata": "Ses çıkışı bulunamadı"}
+        yeni, benim = {"ad": ad, "bant": list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
+        eq["benim"] = [yeni if k["ad"] == ad else k for k in benim] if any(k["ad"] == ad for k in benim) else [*benim, yeni]
+        self._kaydet()
+        return self.eq()
+
+    def eq_sil(self, ad):
+        eq = self._app.s["eq"]
+        eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
+        self._kaydet()
+        return self.eq()
+
     # ---- ses düzeyleri: Ses sayfası ve telefondaki Ses bölümü (ses_duzey.py) ----
     def _ses_izni(self):
         if not self._acik("ses"):
@@ -683,8 +789,9 @@ class Kopru:
     def ses_durum(self):
         """Ses çıkışları (Ses sayfasında gizlenenler hariç), ana ses ve uygulamaların sesi."""
         self._ses_izni()
-        gizli, simdiki = self._app.s.get("audio_hidden") or [], default_speaker_id()
-        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items() if i not in gizli or i == simdiki],
+        gizli, simdiki, bos = self._app.s.get("audio_hidden") or [], OUTPUTS.gercek(default_speaker_id()), _bos(self._app.s)
+        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items()
+                             if i != bos and (i not in gizli or i == simdiki)],
                 **ses_duzey.durum()}
 
     def ses_ayar(self, k, duzey=None, sessiz=None):
@@ -698,6 +805,7 @@ class Kopru:
             raise ValueError("Bu ses çıkışı artık bağlı değil")
         set_default_speaker(dev)
         AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
+        OUTPUTS.step()                  # ekolayzır açıksa yeni hedef bu olur (refresh değil: seçim ezilmesin)
         return self.ses_durum()
 
     def medya(self, is_):

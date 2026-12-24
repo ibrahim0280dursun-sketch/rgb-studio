@@ -165,7 +165,7 @@ class OutputSwitch:
 
     def gercek(self, dev):
         """Sesin asıl gittiği çıkış: dev bizim varsayılan yaptığımız boş çıkışsa hedef, değilse dev."""
-        eq = self.get_s().get("eq") or {}
+        eq = (self.get_s().get("eq") if self.get_s else None) or {}
         return eq["hedef"] if eq.get("hedef") and dev == eq["bos"] else dev
 
     def _istenen(self, eq, win, active):

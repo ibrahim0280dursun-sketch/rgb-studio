@@ -141,7 +141,8 @@ try: e._bul([C], "x"); assert False
 except RuntimeError: pass
 
 # ---- yönetici: SahteSurec yollanan satırları tutar ----
-import json, subprocess
+import json, subprocess, types
+from unittest import mock
 gunluk = []; e.write_log = lambda *a: gunluk.append(a)
 class SahteSurec:
     son, takili = None, False
@@ -275,3 +276,90 @@ if sys.platform == "win32":
     bekle(lambda: gunluk, 60); assert q.pid is None and ("WinError" in gunluk[0][0] or "Önceki ekolayzır" in gunluk[0][0]), gunluk      # GetDevice'a kadar geldi; ya da canlı bir yardımcı mutex'i tutuyor
     p = e.Ekolayzir()._baslat(); p.stdin.close(); assert p.wait(60) == 0 and not p.stdout.read()
 print("ekolayzır: tampon, yardımcı ve yönetici tamam")
+
+# ---- köprü: sayfanın çağırdığı eq* işleri (cihazlar, varsayılan çıkış ve EQ sahte) ----
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+from sahte import kur
+r, app, srv = kur("ekolayzir")
+import studio.kopru as km, studio.ses_cikis as sc
+cihazlar, varsayilan, yazma = {"kulak": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}, ["kulak"], []
+class SahteEQ:
+    hata, pid, hazirlar, yollanan, acik = "", None, set(), [], False
+    def calistir(self, bos, hedef, bant): self.acik = True; self.yollanan.append((bos, hedef, list(bant)))
+    def hazir(self, hedef): return self.acik and hedef in self.hazirlar
+    def durdur(self): self.acik = False
+    def unut(self): self.hata = ""
+def yaz(dev, roller=(1, 0, 2)):
+    yazma.append(dev)
+    if 0 in roller: varsayilan[0] = dev
+sc.list_speakers = km.list_speakers = lambda: dict(cihazlar)
+sc.default_speaker_id = km.default_speaker_id = lambda: varsayilan[0]
+sc.set_default_speaker = km.set_default_speaker = yaz
+sc.EQ = km.EQ = q = SahteEQ()
+o = r.OUTPUTS; o.get_s, o.on_change, o.kaydet = (lambda: app.s), (lambda: None), app._autosave
+app.s.update(audio_auto=False, audio_hidden=[], audio_order=["kulak", "hop", "mon"])
+k = r.Kopru(app); ayar = lambda: app.s["eq"]
+def diskte():
+    with open(r.SETTINGS_FILE, encoding="utf-8") as f: return json.load(f)["eq"]
+
+v = k.eq()                                                            # ilk adımdan önce: tarama yapmadan boş
+assert v["hedef"] is None and v["bant"] == [0] * 10 and v["adaylar"] == [] and v["bos"] is None and not v["acik"] and v["hata"] == ""
+assert "hata" in k.eq_bant([1] * 10) and "hata" in k.eq_kaydet("Ev") and ayar() == e.eq_temizle({})
+o.step(); v = k.eq(); json.dumps(v)
+assert v["hedef"] == {"id": "kulak", "ad": "Kulaklık"} and v["bant"] == [0] * 10 and v["bantlar"] == list(e.BANTLAR) and not v["calisiyor"]
+assert [x["ad"] for x in v["hazir"]] == list(e.HAZIR) and v["hazir"][1]["bant"] == list(e.HAZIR["Bas"]) and v["benim"] == []
+assert k.eq_ac(True) == {"hata": "Önce sesi duyulmayan bir boş çıkış seç."} and not ayar()["acik"] and ayar()["bos"] is None
+tum = dict(cihazlar); del cihazlar["hop"], cihazlar["mon"]
+assert k.eq_ac(True) == {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."} and not ayar()["acik"]
+cihazlar.update(tum); app.s["audio_hidden"] = ["mon"]; o.step()
+assert k.eq()["adaylar"] == [{"id": "mon", "ad": "Monitör"}, {"id": "hop", "ad": "Hoparlör"}] and not yazma
+q.hata, q.hazirlar = "eski hata", {"kulak", "hop", "mon"}
+v = k.eq_ac(True)
+assert v["acik"] and v["calisiyor"] and v["hata"] == "" and v["bos"] == "mon" and v["hedef"]["id"] == "kulak" and varsayilan[0] == "mon"
+assert ayar()["hedef"] == "kulak" and diskte()["acik"] is True
+
+# bant: yalnızca o anki hedefin kaydı; sürüklerken diske yazılmaz, cihazlar taranmaz
+ayar()["cihaz"] = {"hop": [2] * 10}
+with mock.patch.object(km, "list_speakers", None), mock.patch.object(sc, "list_speakers", None):
+    v = k.eq_bant([3] * 10, False)
+assert v["bant"] == [3] * 10 and ayar()["cihaz"] == {"hop": [2] * 10, "kulak": [3] * 10} and q.yollanan[-1] == ("mon", "kulak", [3] * 10)
+assert "kulak" not in diskte()["cihaz"]
+k.eq_bant([4] * 10); assert diskte()["cihaz"]["kulak"] == [4] * 10
+for bozuk in ([1], None, "x", [float("nan")] * 10):
+    assert "hata" in k.eq_bant(bozuk) and ayar()["cihaz"]["kulak"] == [4] * 10
+q.hazirlar = set(); n = len(q.yollanan); k.eq_bant([5] * 10); assert len(q.yollanan) == n; q.hazirlar = {"kulak", "hop", "mon"}      # yardımcı hazır değilse başlatılmaz
+
+# boş çıkış: hedef olamaz, bağlı olmayan olamaz; değişirken eski boş çıkış hedef sanılmaz
+for bozuk in ("kulak", "yok", None, ["hop"]):
+    assert "hata" in k.eq_bos(bozuk) and ayar()["bos"] == "mon", bozuk
+v = k.eq_bos("hop"); assert v["bos"] == "hop" and v["hedef"]["id"] == "kulak" and varsayilan[0] == "hop" and ayar()["hedef"] == "kulak"
+
+def yazamaz(): raise OSError("meşgul")
+with mock.patch.object(o, "geri_al", yazamaz):
+    assert "meşgul" in k.eq_bos("mon")["hata"] and ayar()["bos"] == "hop"
+
+# kendi ayarları
+assert k.eq_kaydet("Bas") == {"hata": "Bu ad hazır ayarlarda var."}
+for bozuk in ("", "  ", "x" * 31, None, 5):
+    assert "hata" in k.eq_kaydet(bozuk) and ayar()["benim"] == [], bozuk
+k.eq_kaydet("Ev"); k.eq_kaydet("İş"); k.eq_bant([1] * 10); v = k.eq_kaydet(" Ev ")
+assert v["benim"] == [{"ad": "Ev", "bant": [1] * 10}, {"ad": "İş", "bant": [5] * 10}] == diskte()["benim"]
+assert [x["ad"] for x in k.eq_sil("Bas")["hazir"]] == list(e.HAZIR) and len(ayar()["benim"]) == 2
+assert [x["ad"] for x in k.eq_sil("Ev")["benim"]] == ["İş"] and r.DEFAULTS["eq"] == {}
+
+# telefon: boş çıkış listede yok, seçili olan hedef; başka çıkış seçilince o hedef olur
+ids = lambda d: [(c["id"], c["secili"]) for c in d["cihazlar"]]
+app.s["audio_hidden"] = []
+with mock.patch.object(km, "ses_duzey", types.SimpleNamespace(durum=lambda: {})):
+    assert ids(k.ses_durum()) == [("kulak", True), ("mon", False)]
+    assert ids(k.ses_cihaz("mon")) == [("kulak", False), ("mon", True)] and varsayilan[0] == "hop" and ayar()["hedef"] == "mon"
+assert k.eq()["bant"] == [0] * 10 and k.eq()["hedef"]["id"] == "mon"
+
+v = k.eq_ac(False); assert not v["acik"] and not v["calisiyor"] and varsayilan[0] == "mon" and ayar()["hedef"] is None and diskte()["acik"] is False
+assert "hata" in k.eq_bos("mon") and ayar()["bos"] == "hop"          # kapalıyken de sesin gittiği çıkış boş çıkış olamaz
+del cihazlar["mon"]; varsayilan[0] = "kulak"; app.s["audio_hidden"] = ["hop"]      # kayıtlı boş çıkış yok: gizli aday seçilir
+assert k.eq_ac(True)["bos"] == "hop"
+app.s["kapali"] = ["ses"]; assert k.eq_ac(True) == {"hata": km.KAPALI}; app.s["kapali"] = []
+app._quit()
+print("ekolayzır: köprü tamam"); sys.stdout.flush()
+_os._exit(0)
