@@ -123,8 +123,8 @@ def gez():
         bekle("document.querySelectorAll('#renk-uyumu .dugme')[2].classList.contains('secili')", "kaynak seçilmedi")
         assert app.s["renk_kaynak"]=="tema"
         V="getComputedStyle(document.documentElement).getPropertyValue('--vurgu').trim()"
-        from studio import kopru, renk_uyumu
-        kopru.we_ayari=lambda we: {}
+        from studio import kopru_gorunum, renk_uyumu
+        kopru_gorunum.we_ayari=lambda we: {}
         renk_uyumu.duvar_rengi=lambda k: ("#ff0000", None)
         eski=js(V); js("document.querySelectorAll('#renk-uyumu .dugme')[1].click()")
         bekle(V+"!='"+eski+"'&&[...document.querySelectorAll('.tema-sayfa .aciklama')].some(e=>!e.hidden&&e.textContent.includes('duvar kağıdından geliyor'))", "vurgu duvar kağıdına uymadı")

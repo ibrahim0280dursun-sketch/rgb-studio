@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.32
+- Kod düzeni: arayüzün Python tarafı (kopru.py) sayfalara göre 6 dosyaya bölündü. Kullanımda değişen bir şey yok.
+
 ## 14.31
 - Yeni tuş tepkisi: Tuş ışığı (altıgen). Bastığın tuşla birlikte çevresindeki altı tuş da yanıp söner. Işıklar > Tepkiler'den seçilir, hangi ışık modu açıksa onun üstünde çalışır.
 - Işıklar > Efektler listesinde bölümler (Işık modları, Şarkı modları…) başlığına tıklayınca kapanıp açılır ve öyle hatırlanır. Arama kapalı bölümde de bulur.

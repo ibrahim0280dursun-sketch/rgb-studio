@@ -1,0 +1,266 @@
+"""Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
+Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
+
+Bağlı olduğu modüller: duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, uzak
+"""
+
+import subprocess
+import threading
+import time
+
+from . import duvar, ozellikler
+from .ekolayzir import HAZIR
+from . import ekranda
+from .fare import ekranlar
+from . import izin_ekrani
+from .kayit import gunluk
+from . import ses_eklenti
+from .sistem import bilgisayari_uyut
+from . import telefon as tel_mod, uzak
+from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
+from .ozellikler import KAPALI
+
+KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
+
+
+class KopruTelefon:
+    # ================= Telefon kumandası =================
+    def _telefon_kur(self):
+        """Ayar açıksa ve sunucu çalışmıyorsa başlatır; hata metni ya da None."""
+        a = self._app
+        if not a.s.get("phone_remote") or not self._acik("telefon"):
+            return None
+        if self._telefon is None:
+            self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
+                                    port=tel_mod.PORT)
+        self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
+        if self._telefon.acik and a.s.get("phone_tunnel"):
+            self._telefon.uzak_ac(a.s["phone_note"])
+        return self._telefon_hata or None
+
+    def telefon_uzak(self, acik):
+        """Ev dışından erişimi açar / kapatır."""
+        s = self._app.s
+        s["phone_tunnel"] = bool(acik)
+        if acik:
+            s["phone_note"] = s.get("phone_note") or uzak.yeni_not()
+            self._telefon_kur()
+        elif self._telefon:
+            self._telefon.uzak_kapat()
+        self._kaydet()
+        return self.telefon()
+
+    def telefon(self):
+        t = self._telefon
+        liste = tel_mod.adresler()
+        secili = self._app.s.get("phone_host") or ""
+        if secili not in liste:                  # artık olmayan IP: kendiliğinden seçime dön
+            secili = ""
+        adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
+        return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
+                "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
+                "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")), "uac": bool(self._app.s.get("phone_uac")),
+                "uzak": bool(self._app.s.get("phone_tunnel")),
+                "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
+
+    def bilgisayar(self, eylem):
+        """Telefondan: uyut / kapat / yeniden (30 sn sonra) / iptal. Yalnızca Sistem kartında izin verildiyse."""
+        if not self._app.s.get("phone_power"):
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+        if eylem == "uyut":
+            threading.Timer(1, bilgisayari_uyut).start()      # önce telefona yanıt gitsin
+            return True
+        komut = {"kapat": ["/s", "/t", "30"], "yeniden": ["/r", "/t", "30"], "iptal": ["/a"]}[eylem]     # /f yok: kaydedilmemiş belge korunur
+        return subprocess.run(["shutdown", *komut], capture_output=True, creationflags=0x08000000).returncode == 0
+
+    def zamanla(self, eylem, dakika=0):
+        """Telefondan uyku zamanlayıcısı: dakika sonra uyut / kapat; eylem "" ise iptal. RGB Studio kapanırsa zamanlayıcı da biter."""
+        if eylem and not self._app.s.get("phone_power"):      # iptal izinsiz de olur: izin sonradan kapatılmış olabilir
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+        if eylem not in ("", "uyut", "kapat") or eylem and not 1 <= dakika <= 720:
+            raise ValueError("Geçersiz zamanlayıcı")
+        eski, self._zamanli = self._zamanli, None
+        if eski:
+            eski[2].cancel()
+        if eylem:
+            t = threading.Timer(dakika * 60, self._zaman_doldu)
+            t.daemon = True
+            self._zamanli = (eylem, time.time() + dakika * 60, t)
+            t.start()
+        return self._zaman()
+
+    def _zaman(self):
+        """Kurulu zamanlayıcı {is, dk: kalan} ya da None. Dakikayla: saniye olsaydı telefona her yoklamada yeni veri giderdi."""
+        z = self._zamanli
+        kalan = z[1] - time.time() if z else 0
+        return {"is": z[0], "dk": int(kalan // 60) + 1} if kalan > 0 else None
+
+    def _zaman_doldu(self):
+        z, self._zamanli = self._zamanli, None
+        # bilgisayar o arada uyuyup geç uyandıysa süre çoktan geçmiştir: başına oturan kişinin elinde yeniden uyumasın
+        if z and time.time() < z[1] + 60 and self._app.s.get("phone_power"):
+            self.bilgisayar(z[0])
+
+    def _fare_izni(self):
+        if not self._app.s.get("phone_mouse"):
+            self._fare.birak()
+            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+
+    def girdi(self, olaylar):
+        """Telefondan fare / klavye olayları (fare.py). Yalnızca Sistem kartında izin verildiyse."""
+        self._fare_izni()
+        if not izin_ekrani.acik():
+            self._fare.isle(olaylar)
+        elif self._app.s.get("phone_uac"):
+            self._izin_ekrani.yolla(olaylar)
+        else:
+            raise PermissionError("Bilgisayar yönetici izni soruyor. Telefondan yanıtlamak için: Sistem > Telefondan kontrol")
+        return True
+
+    def oyuna_don(self):
+        self._fare_izni()
+        return self._fare.oyuna_don()
+
+    def ekranlar(self):
+        """Bağlı ekranların adları: önce ana ekran."""
+        return ["Ana ekran", *(f"{i}. ekran" for i in range(2, len(ekranlar()) + 1))]
+
+    # ---- seçilen ekranda aç (ekranda.py) ----
+    def ekran_durum(self):
+        self._fare_izni()
+        return {"ekranlar": self.ekranlar(), "kisayollar": self._app.s["screen_items"]}
+
+    def uygulamalar(self):
+        """Başlat menüsündeki uygulamalar (telefonda kısayol eklerken)."""
+        self._fare_izni()
+        return ekranda.uygulamalar(yenile=True)
+
+    def ekranda_ac(self, ac, ekran):
+        """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer)."""
+        self._fare_izni()
+        if not ekranda.ADRES.fullmatch(str(ac)) and all(k["ac"] != ac for k in self._app.s["screen_items"]):
+            raise ValueError("Bu uygulama kısayollarda yok")
+        self._fare.oyunu_hatirla()
+        return self._ekranda.ac(ac, int(ekran))
+
+    def ekran_ekle(self, ad, ac):
+        self._fare_izni()
+        s, ad = self._app.s, str(ad).strip()[:40]
+        if not ad or not (ekranda.ADRES.fullmatch(str(ac)) or any(u["ac"] == ac for u in ekranda.uygulamalar())):
+            raise ValueError("Bu adres ya da uygulama eklenemez")
+        s["screen_items"] = [*(k for k in s["screen_items"] if k["ac"] != ac), {"ad": ad, "ac": ac}]
+        self._kaydet()
+        return self.ekran_durum()
+
+    def ekran_sil(self, ac):
+        self._fare_izni()
+        self._app.s["screen_items"] = [k for k in self._app.s["screen_items"] if k["ac"] != ac]
+        self._kaydet()
+        return self.ekran_durum()
+
+    # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
+    def kipler(self):
+        a = self._app
+        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
+                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)],
+                "eqler": [*HAZIR, *(k["ad"] for k in a.s["eq"]["benim"])] if self._acik("ses") and ses_eklenti.kurulu() else []}
+
+    def _kip(self, is_, *args):
+        self._kip_izni()
+        is_(*args)
+        self._kaydet()
+        return self.kipler()
+
+    def _kip_izni(self):
+        if not self._acik("modlar"):
+            raise PermissionError(KAPALI)
+
+    def kip_ac(self, kid):
+        """Modu açar; açıksa kapatır (önceki ışık ve duvar kağıdı döner)."""
+        try:
+            return self._kip(self._kipler.degistir, kid)
+        except (ValueError, PermissionError) as e:
+            return {"hata": str(e)}
+
+    def kip_kaydet(self, kip):
+        try:
+            return self._kip(self._kipler.kaydet, kip)
+        except (ValueError, PermissionError) as e:
+            return {"hata": str(e)}
+
+    def kip_sil(self, kid):
+        return self._kip(self._kipler.sil, kid)
+
+    def kip_uygulamalar(self):
+        return ekranda.uygulamalar(yenile=True)
+
+    def kip_programlar(self):
+        return ekranda.acik_programlar()
+
+    def _kip_izle(self):
+        """Kendiliğinden açılan modlar (pencere.run başlatır)."""
+        son = ""
+        while self._app.running:
+            try:
+                if self._acik("modlar") and self._kipler.oto_bak():
+                    self._kaydet()
+                    self._app.uiq.put(("telefon", self._app.power))      # güç düğmesi ve sayfa yenilensin
+            except Exception as e:
+                if str(e) != son:                # aynı hata üç saniyede bir yazılmasın
+                    son = str(e)
+                    gunluk(f"Otomatik mod: {e}")
+            time.sleep(3)
+
+    def tel_kip_ac(self, kid):
+        """Telefondan: uygulama açan mod, fareyle aynı izni ister."""
+        self._kip_izni()
+        if self._kipler.acacak_mi(kid):
+            self._fare_izni()
+            self._fare.oyunu_hatirla()
+        return self._kip(self._kipler.degistir, kid)
+
+    def tel_kip_kaydet(self, kip):
+        if kip.get("ac"):
+            self._fare_izni()
+        return self._kip(self._kipler.kaydet, kip)
+
+    def telefon_ac(self, acik):
+        a = self._app
+        if not self._acik("telefon"):
+            return {**self.telefon(), "hata": KAPALI}
+        if acik:
+            a.s["phone_remote"] = True
+            duvar = guvenlik_duvari(True)
+            self._telefon_hata = self._telefon_kur() or ""
+            if self._telefon_hata:               # açılamadı: ayar da kural da kapalı kalsın
+                a.s["phone_remote"] = False
+                guvenlik_duvari(False)
+            elif duvar is False:                 # sunucu açık ama telefon ağdan ulaşamayabilir
+                self._telefon_hata = KURAL_YOK
+        else:
+            a.s["phone_remote"], self._telefon_hata = False, ""
+            if self._telefon:
+                self._telefon.durdur()
+            guvenlik_duvari(False)
+        self._kaydet()
+        return self.telefon()
+
+    def telefon_kod(self):
+        if not (self._telefon and self._telefon.acik):
+            return {"hata": "Telefon kumandası kapalı"}
+        kod = self._telefon.kod_uret()
+        return {"kod": kod, "sure": tel_mod.KOD_SURE, "qr": qr(f"{self.telefon()['adres']}/#{kod}")}   # okutunca kod kendiliğinden girilir
+
+    def telefon_adres(self, adres):
+        self._app.s["phone_host"] = adres if adres in tel_mod.adresler() else ""
+        self._kaydet()
+        return self.telefon()
+
+    def telefon_ad(self, eski, yeni):
+        hata = self._telefon.ad_degistir(eski, yeni) if self._telefon else None
+        return {**self.telefon(), "uyari": hata or ""}
+
+    def telefon_unut(self, ad):
+        if self._telefon:
+            self._telefon.unut(ad)
+        return self.telefon()

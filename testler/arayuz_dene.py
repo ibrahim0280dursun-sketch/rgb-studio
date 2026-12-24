@@ -50,7 +50,7 @@ class Istek(SimpleHTTPRequestHandler):
 
 def sahte_ses(r, app):
     """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve eklenti sahte."""
-    import studio.kopru as km, studio.ses_cikis as sc
+    import studio.kopru_ses as km, studio.ses_cikis as sc
     from studio import ses_eklenti as se
     varsayilan, hal = ["b"], {"v": "yok"}
     for m in (km, sc):

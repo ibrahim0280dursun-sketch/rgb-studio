@@ -5,6 +5,7 @@ yeni eklenen özellik eski kullanıcıda da açık gelir. Kapatmak özelliğin k
 Bağlı olduğu modüller: yok
 """
 
+KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
 OZELLIKLER = (
     ("Işıklar", (("ram", "RAM ışıkları"), ("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"))),
     ("Donanım", (("fan", "Fan kontrolü"), ("ses", "Ses çıkışı"), ("tuslar", "Tuş atamaları"))),
