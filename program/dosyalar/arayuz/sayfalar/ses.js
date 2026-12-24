@@ -68,30 +68,40 @@ sayfalar.ses = (() => {
   function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
   const isaretli = x => (x > 0 ? "+" : "") + x;
 
-  // Dikey bantlar: gerçek kaydırıcılar, arkalarında tutamakları birleştiren çizgi ve altındaki alan (yalnızca değer değişince çizilir)
+  // Dikey bantlar: gerçek kaydırıcılar (tek sıradakiler dar ara bant); arkalarında bantların birlikte verdiği eğri; +12'yi aşarsa sığacak kadar iner: biçimi görünsün (hesap: ses-eklentisi/suzgec.h)
   const EQ_CIZIM = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <linearGradient id="ses-eq-gecis" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
     <line x1="0" x2="100" y1="50" y2="50"/><polygon fill="url(#ses-eq-gecis)"/><polyline/></svg>`;
-  function eqBantKur(f) {
-    const kutu = el("div", "ses-eq-bant"), giris = el("input"), ad = el("span", "ses-eq-ad"), deger = el("span", "deger"), hz = f < 1000 ? f : f / 1000 + "k";
+  function eqBantKur(f, i) {
+    const kutu = el("div", "ses-eq-bant" + (i % 2 ? " ara" : "")), giris = el("input"), ad = el("span", "ses-eq-ad"), deger = el("span", "deger"), kisa = (f < 1000 ? f : f / 1000).toLocaleString("tr", { maximumFractionDigits: f < 10000 ? 1 : 0 });
     giris.type = "range"; giris.min = -12; giris.max = 12; giris.value = 0;
-    giris.setAttribute("aria-label", (f < 1000 ? f + " Hz" : f / 1000 + " kHz") + " (dB)");
+    giris.setAttribute("aria-label", kisa + (f < 1000 ? " Hz" : " kHz") + (i % 2 ? " ara bant" : "") + " (dB)");
     giris.addEventListener("input", () => { eqCiz(eqKart); eqYolla(false); });
     giris.addEventListener("change", () => eqYolla(true));
     giris.addEventListener("dblclick", () => { giris.value = 0; eqCiz(eqKart); eqYolla(true); });
-    ad.append(el("span", "hz", hz), deger);
+    ad.append(el("span", "hz", kisa + (f < 1000 ? "" : "k")), deger);
     kutu.append(giris, ad);
-    return { kutu, giris, deger };
+    return { kutu, giris, deger, f };
   }
+  const eqDb = (bantlar, f) => bantlar.reduce((t, { giris, f: orta }, i) => {
+    const db = +giris.value;
+    if (!db) return t;
+    const x = f / orta, a = 10 ** (db / 40), q = i % 2 ? 2 : 1.41, u = (1 - x * x) ** 2;
+    return t + 10 * Math.log10((u + (a * x / q) ** 2) / (u + (x / (a * q)) ** 2));
+  }, 0);
   function eqCiz({ bantlar, alan }) {
-    const nokta = bantlar.map(({ giris, deger }, i) => {
-      const x = +giris.value;
-      deger.textContent = isaretli(x);
-      giris.setAttribute("aria-valuetext", isaretli(x) + " dB");
-      return `${(i + .5) * 100 / bantlar.length},${(12 - x) / .24}`;
-    });
+    const n = bantlar.length, egri = [];
+    for (const { giris, deger } of bantlar) {
+      deger.textContent = isaretli(+giris.value);
+      giris.setAttribute("aria-valuetext", isaretli(+giris.value) + " dB");
+    }
+    for (let t = 0; t <= n - 1; t += .25) {
+      const i = Math.min(Math.floor(t), n - 2), f = bantlar[i].f * (bantlar[i + 1].f / bantlar[i].f) ** (t - i);
+      egri.push([(t + .5) * 100 / n, eqDb(bantlar, f)]);
+    }
+    const tasan = Math.max(0, Math.max(...egri.map(e => e[1])) - 12), nokta = egri.map(([x, db]) => `${x},${(12 - Math.max(-12, db - tasan)) / .24}`);
     alan.querySelector("polyline").setAttribute("points", nokta.join(" "));
-    alan.querySelector("polygon").setAttribute("points", `${nokta.join(" ")} ${100 - 50 / bantlar.length},100 ${50 / bantlar.length},100`);
+    alan.querySelector("polygon").setAttribute("points", `${nokta.join(" ")} ${100 - 50 / n},100 ${50 / n},100`);
   }
   const eqSecili = () => {
     const b = eqBant(), uyan = [...eqSon.hazir, ...eqSon.benim].filter(h => h.bant.every((x, i) => x === b[i]));

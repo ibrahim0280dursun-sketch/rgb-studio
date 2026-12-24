@@ -2,14 +2,14 @@
 Kodda "kip" denir: "mod" ışık efektinin anahtarıdır (modlar.py). Aynı kipe yeniden dokununca önceki ışık ve duvar kağıdı döner.
 
 Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | None], "ac": [{"ad", "ac", "ekran"}],
-  "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
-Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir.
+  "eq": "" | ekolayzır ayarının adı (eski kiplerde yok), "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
+Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir ("kip_eq": ekolayzırınki, Kopru._kip_eq).
 
 Kendiliğinden açılma (Sistem > Özellikler'deki "oto_program" ve "oto_saat" açıksa): Kopru._kip_izle üç saniyede bir oto_bak() çağırır. Program çalışırken ya da saat aralığındayken kip açılır, bitince
 kapanır; program saatten önce gelir. Elle açılan kipe dokunulmaz, elle kapatılan kip koşulu bitip yeniden başlayana dek açılmaz.
 Kendiliğinden açılan kip "ac" listesini açmaz: öne gelen pencere oyunu böler.
 
-Bağlı olduğu modüller: ekranda, ozellikler, sahne, zemin
+Bağlı olduğu modüller: ayarlar, ekolayzir, ekranda, ozellikler, sahne, zemin
 """
 
 import os
@@ -18,7 +18,8 @@ import threading
 import time
 import uuid
 
-from . import ekranda, ozellikler
+from . import ekolayzir, ekranda, ozellikler
+from .ayarlar import tr_key
 from .sahne import pct_from_speed
 from .zemin import Zemin
 
@@ -47,12 +48,15 @@ def saatinde(oto, simdi):
 
 
 class Kipler:
-    def __init__(self, app, ekran):
+    def __init__(self, app, ekran, eq):
+        """eq(ad): ekolayzır ayarını uygular; eq(None): öncekine döner."""
         self._app, self._ekran, self._zemin, self._kilit = app, ekran, Zemin(), threading.Lock()
         self._acik = self._guc = None      # açık kipin kimliği; ondan önce ışıklar açık mıydı (None: kip ışığa dokunmadı)
         self._oto = None                   # kendiliğinden açılan kip (açıksa)
         self._red = set()                  # kullanıcının kapattıkları: koşulları bitene dek kendiliğinden açılmaz
+        self._eq = eq
         self._isik_don()
+        eq(None)
 
     def durum(self):
         return {"liste": self._app.s["kipler"], "acik": self._acik}
@@ -136,6 +140,8 @@ class Kipler:
                 self._gucu_yaz(bool(sema))
         self._zemin.goster(k["duvar"])
         self._acik = k["id"]
+        if k.get("eq"):
+            self._eq(k["eq"])
 
     def _kapat(self):
         if self._acik is None:
@@ -143,6 +149,7 @@ class Kipler:
         self._acik = self._oto = None
         self._zemin.goster([])
         self._isik_don()
+        self._eq(None)
         if self._guc is not None:
             self._gucu_yaz(self._guc)
             self._guc = None
@@ -195,6 +202,9 @@ class Kipler:
             raise ValueError(f"Bir modda en çok {EN_COK} açılacak olabilir")
         if any(r is not None and not re.fullmatch(r"#[0-9a-f]{6}", str(r)) for r in duvar):
             raise ValueError("Duvar kağıdı rengi geçersiz")
+        eq = str(kip.get("eq") or "")
+        if eq and not ekolayzir.bul(self._app.s["eq"], eq):
+            raise ValueError(f"\"{eq}\" ekolayzır ayarı artık yok. Başka ayar seç.")
         bilinen = {x["ac"] for x in (eski or {}).get("ac", [])}
         temiz = []
         for x in ac:
@@ -209,7 +219,7 @@ class Kipler:
             raise ValueError(f"Otomatik için en çok {EN_COK} program (.exe) seçilebilir")
         if (bas or bit) and not (SAAT.fullmatch(bas) and SAAT.fullmatch(bit) and bas != bit):
             raise ValueError("Otomatik için başlangıç ve bitiş saatini yaz; ikisi aynı olamaz")
-        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "ac": temiz,
+        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "ac": temiz, "eq": eq,
                 "oto": {"exe": exe, "bas": bas, "bit": bit}}
 
     def sil(self, kid):
@@ -221,3 +231,7 @@ class Kipler:
     def sema_ad(self, eski, yeni):
         """Şemanın adı değişti: onu kullanan kipler de izlesin."""
         self._app.s["kipler"] = [{**k, "isik": "sema:" + yeni} if k["isik"] == "sema:" + eski else k for k in self._app.s["kipler"]]
+
+    def eq_silindi(self, ad):
+        """Ekolayzır ayarı silindi: onu kullanan kipler ekolayzıra dokunmasın."""
+        self._app.s["kipler"] = [{**k, "eq": ""} if tr_key(k.get("eq") or "") == tr_key(ad) else k for k in self._app.s["kipler"]]

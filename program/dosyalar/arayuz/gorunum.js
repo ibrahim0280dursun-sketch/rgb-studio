@@ -73,6 +73,7 @@ function kipOzeti(k, ekranlar, acikOto) {
   if (boyali.length > 1 && boyali.length === ekranlar.length && boyali.every(([r]) => r === "#000000")) s.push("Bütün ekranlar siyah");
   else s.push(...boyali.map(([r, i]) => `${kipEkran(ekranlar, i)} ${r === "#000000" ? "siyah" : "renkli"}`));
   s.push(...k.ac.map(x => `${x.ad}: ${kipEkran(ekranlar, x.ekran)}`));
+  if (k.eq) s.push(`Ekolayzır: ${k.eq}`);
   const o = k.oto || {}, oto = [...(acikOto.includes("oto_program") && o.exe || []), ...(acikOto.includes("oto_saat") && o.bas ? [`${o.bas} - ${o.bit}`] : [])];
   if (oto.length) s.push("Otomatik: " + oto.join(", "));
   return s.join("  ·  ") || "Henüz bir şey seçilmedi";

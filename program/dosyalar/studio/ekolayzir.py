@@ -1,4 +1,4 @@
-"""Ekolayzırın ayarı: bantlar, hazır ayarlar ve doğrulama (bant_temizle, eq_temizle). Sesi Windows'un ses motorundaki eklenti
+"""Ekolayzırın ayarı: bantlar, hazır ayarlar, doğrulama (bant_temizle, eq_temizle) ve ada göre ayar (bul). Sesi Windows'un ses motorundaki eklenti
 işler (kaynağı ses-eklentisi/); onu ses_eklenti.py kurar ve ayarı ona yazar.
 
 Bağlı olduğu modüller: ayarlar
@@ -6,26 +6,44 @@ Bağlı olduğu modüller: ayarlar
 
 from .ayarlar import tr_key
 
-BANTLAR = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
-DUZ = [0] * 10
+# çift sıradakiler ana bant, aralarındakiler dar ara bant (eklentide suzgec.h, kartın çizgisinde ses.js aynı sırayı bekler)
+BANTLAR = (31, 44, 62, 88, 125, 177, 250, 354, 500, 707, 1000, 1414, 2000, 2828, 4000, 5657, 8000, 11314, 16000)
+
+
+def _arala(ana):
+    """10 ana bant -> 19: ara bantlar 0 (14.29 ve öncesinin ayarı aynı sesi verir)."""
+    b = [0] * len(BANTLAR)
+    b[::2] = ana
+    return b
+
+
+DUZ = [0] * len(BANTLAR)
 HAZIR = {       # başlangıç değerleri (dB), kulakla düzeltilecek
-    "Düz": (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-    "Bas": (6, 5, 4, 2, 0, 0, 0, 0, 0, 0),
-    "Film": (4, 3, 1, 0, 1, 2, 2, 2, 1, 1),
-    "Gece": (-6, -5, -3, -1, 1, 2, 2, 1, -1, -2),
-    "Oyun": (-4, -3, -2, 0, 1, 3, 5, 5, 3, 1),
-    "Vokal": (-3, -2, -1, 1, 3, 4, 3, 2, 0, -1),
+    "Düz": DUZ,
+    "Bas": _arala((6, 5, 4, 2, 0, 0, 0, 0, 0, 0)),
+    "Dolgun bas": [11, 5, 5, 4, 10, 3, 3, 1, 3, 3, 10, 3, 3, 2, 5, 7, 7, 3, 10],       # SteelSeries Sonar'ın bütün bantları +12'deki eğrisi
+    "Film": _arala((4, 3, 1, 0, 1, 2, 2, 2, 1, 1)),
+    "Gece": _arala((-6, -5, -3, -1, 1, 2, 2, 1, -1, -2)),
+    "Oyun": _arala((-4, -3, -2, 0, 1, 3, 5, 5, 3, 1)),
+    "Vokal": _arala((-3, -2, -1, 1, 3, 4, 3, 2, 0, -1)),
 }
 
 
 def bant_temizle(v):
-    """10 sonlu sayı -> -12..12 tam sayı listesi; değilse None."""
-    if not isinstance(v, (list, tuple)) or len(v) != len(BANTLAR):
+    """19 (eski ayarda 10) sonlu sayı -> -12..12 arası 19 tam sayı; değilse None."""
+    if not isinstance(v, (list, tuple)) or len(v) not in (10, len(BANTLAR)):
         return None
     # karşılaştırma NaN ve sonsuzu eler, dev tam sayıda taşmaz
     if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and -float("inf") < x < float("inf") for x in v):
         return None
-    return [round(max(-12, min(12, x))) for x in v]
+    b = [round(max(-12, min(12, x))) for x in v]
+    return b if len(b) == len(BANTLAR) else _arala(b)
+
+
+def bul(eq, ad):
+    """Hazır ya da kendi ayarı ada göre: {"ad", "bant"}; yoksa None."""
+    ayarlar = [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()] + eq["benim"]
+    return next((k for k in ayarlar if tr_key(k["ad"]) == tr_key(ad)), None)
 
 
 def eq_temizle(v):

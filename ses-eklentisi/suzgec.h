@@ -1,4 +1,4 @@
-// Ekolayzırın ses hesabı: 10 bant + ön kısma + sınırlayıcı. Eğri egri_ornek.h ile sınanır.
+// Ekolayzırın ses hesabı: 10 ana bant, aralarında 9 dar bant + ön kısma + sınırlayıcı. Eğri egri_ornek.h ile sınanır.
 // Bantlar SVF (durum değişkenli) süzgeç: alışılmış biquad ile aynı eğri, ama ayar çalarken değişince cızırdamaz.
 // Windows'a ve COM'a bağlı değil. isle() ses iş parçacığında çalışır: bellek ayırma, kilit ve dosya yok; gecikme eklemez.
 #pragma once
@@ -10,8 +10,9 @@
 
 class Suzgec {
 public:
-    static constexpr int BANT = 10, EN_COK_KANAL = 8;
-    static constexpr double EN_COK_DB = 12, BANTLAR[BANT] = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    static constexpr int BANT = 19, EN_COK_KANAL = 8;
+    static constexpr double EN_COK_DB = 12, BANTLAR[BANT] = {31, 44, 62, 88, 125, 177, 250, 354, 500, 707,
+                                                            1000, 1414, 2000, 2828, 4000, 5657, 8000, 11314, 16000};
 
     // Biçim belli olunca (ses iş parçacığı dışında). false: desteklenmiyor, ses olduğu gibi geçmeli.
     bool kur(double hiz_, uint32_t kanal_) {
@@ -75,7 +76,8 @@ public:
     }
 
 private:
-    static constexpr double PI = 3.14159265358979323846, Q = 1.41;
+    static constexpr double PI = 3.14159265358979323846;
+    static constexpr double q_su(int b) { return b % 2 ? 2 : 1.41; }     // tek sıradakiler ara bant
     static constexpr int PARCA = 768, IZGARA = 256;
     static constexpr int GECIS = 50;                    // adım (~ms): yeni ayara geçiş
     struct Bant { double a1, a2, a3, m, m0, dm; };      // m: bandın sese kattığı pay; adım içinde m0'dan m'ye doğrusal gider
@@ -91,7 +93,7 @@ private:
     bool sifir() const { return std::all_of(simdi, simdi + BANT + 1, [](double d) { return d == 0; }); }
     void katsayi() {
         for (int b = 0; b < BANT; b++) {
-            const double a = std::pow(10, simdi[b] / 40), s = 1 / (Q * a);
+            const double a = std::pow(10, simdi[b] / 40), s = 1 / (q_su(b) * a);
             k[b].a1 = 1 / (1 + g[b] * (g[b] + s));
             k[b].a2 = g[b] * k[b].a1;
             k[b].a3 = g[b] * k[b].a2;
@@ -104,7 +106,7 @@ private:
         std::fill_n(carpim, IZGARA, 1.);
         for (int b = 0; b < BANT; b++) {
             if (db[b] == 0 || g[b] == 0) continue;
-            const double a = std::pow(10, db[b] / 40);
+            const double a = std::pow(10, db[b] / 40), Q = q_su(b);
             for (int i = 0; i < IZGARA; i++) {
                 const double r = fr[i] / g[b], u = 1 - r * r, ust = a * r / Q, alt = r / (a * Q);
                 carpim[i] *= (u * u + ust * ust) / (u * u + alt * alt);
@@ -134,6 +136,10 @@ private:
             }
             for (int b = 0; b < BANT; b++) {
                 const Bant q = k[b];
+                if (q.m0 == 0 && q.m == 0) {        // 0'daki bant sese bir şey katmaz: hesaplanmaz
+                    z[c][b][0] = z[c][b][1] = 0;
+                    continue;
+                }
                 double z1 = z[c][b][0], z2 = z[c][b][1];
                 for (int i = 0; i < n; i++) {
                     const double f = x[i] - z2, v1 = q.a1 * z1 + q.a2 * f, v2 = z2 + q.a2 * z1 + q.a3 * f;

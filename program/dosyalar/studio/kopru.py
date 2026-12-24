@@ -19,7 +19,7 @@ from .ayarlar import APP_DIR, APP_VERSION, AUTO_FAN_LEDS, ORDERS, TEST_LEDS, to_
 from .duvar_studio import Duvar, kutuphane
 from .duvar_studio.proje import we_ayari
 from .efektler import color_badge
-from .ekolayzir import bant_temizle, BANTLAR, DUZ, HAZIR
+from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, HAZIR
 from . import ekranda
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .fare import ekranlar, Fare
@@ -57,7 +57,7 @@ EQ_DURUM = {
     "bekliyor": ("Kuruldu. Bilgisayarı yeniden başlatınca çalışmaya başlar.", False, ""),
     "kapandi": ("Eklenti, Windows'un ses motoru çöktüğü için devreden çıkarıldı. Sesin olduğu gibi çalar.", True, "Yeniden dene"),
     "takisiz": ("Ekolayzır bu ses çıkışına takılı değil.", True, "Çıkışa tak"),
-    "eski": ("Eklentinin yeni sürümü var. Yenileyene kadar eskisi çalışır.", False, "Yenile"),
+    "eski": ("Eklentinin yeni sürümü var. Yenileyene kadar ara bantlar çalışmaz.", False, "Yenile"),
 }
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 IPUCU = ("yazi", "soru", "gizli")
@@ -96,7 +96,7 @@ class Kopru:
         self._fare = Fare()
         self._izin_ekrani = izin_ekrani.IzinEkrani()
         self._ekranda = ekranda.Ekranda()
-        self._kipler = Kipler(app, self._ekranda)
+        self._kipler = Kipler(app, self._ekranda, self._kip_eq)
         duvar.OZEL = app.s.get("we_path") or ""
         self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>
 
@@ -782,9 +782,58 @@ class Kopru:
 
     def eq_sil(self, ad):
         eq = self._app.s["eq"]
-        eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
-        self._kaydet()
+        if any(k["ad"] == ad for k in eq["benim"]):
+            eq["benim"] = [k for k in eq["benim"] if k["ad"] != ad]
+            self._kipler.eq_silindi(ad)
+            self._kaydet()
         return self.eq()
+
+    def _kip_eq(self, ad):
+        """Açılan modun ekolayzır ayarını o anki çıkışa uygular; ad None: mod kapandı, önceki ayar döner.
+        Mod açıkken elle değiştirilen bantlar ve elle kapatılan ekolayzır olduğu gibi kalır."""
+        s, eq = self._app.s, self._app.s["eq"]
+        if ad is None:
+            o = s.get("kip_eq")
+            if not o:
+                return
+            s["kip_eq"] = None
+            if eq["cihaz"].get(o["dev"]) != o["yazilan"]:
+                return
+            cihaz = {d: b for d, b in eq["cihaz"].items() if d != o["dev"]}
+            eq["cihaz"] = cihaz if o["bant"] is None else {**cihaz, o["dev"]: o["bant"]}
+            eq["acik"] = eq["acik"] and o["acik"]
+        else:
+            k, hedef = bul(eq, ad), self._eq_hedef()
+            if not (k and hedef and self._acik("ses") and ses_eklenti.kurulu()):
+                return
+            s["kip_eq"] = {"dev": hedef, "bant": eq["cihaz"].get(hedef), "acik": eq["acik"], "yazilan": k["bant"]}
+            eq["cihaz"], eq["acik"] = {**eq["cihaz"], hedef: k["bant"]}, True
+        ses_eklenti.yaz(s, self._eq_hedef())
+
+    def _tel_eq(self):
+        """Telefondaki ekolayzır bölümü; eklenti kurulu değilse None."""
+        if not ses_eklenti.kurulu():
+            return None
+        eq, hedef = self._app.s["eq"], self._eq_hedef()
+        bant = eq["cihaz"].get(hedef, DUZ)
+        ayarlar = [*HAZIR.items(), *((k["ad"], k["bant"]) for k in eq["benim"])]
+        return {"acik": eq["acik"], "secili": next((ad for ad, b in ayarlar if b == bant), "") if eq["acik"] else None, "ayarlar": [ad for ad, _ in ayarlar],
+                "yazi": EQ_DURUM.get(ses_eklenti.durum(hedef), ("",))[0] if eq["acik"] else ""}
+
+    def tel_eq(self, ad):
+        """Telefondan: ayarı uygular ve ekolayzırı açar; ad None: kapatır. Eklenti telefondan kurulmaz."""
+        self._ses_izni()
+        if ad is not None:
+            k = bul(self._app.s["eq"], str(ad))
+            if not k:
+                raise ValueError("Bu ekolayzır ayarı silinmiş")
+            v = self.eq_bant(k["bant"])
+            if v.get("hata"):
+                raise ValueError(v["hata"])
+        v = self.eq_ac(ad is not None)
+        if v.get("hata"):
+            raise ValueError(v["hata"])
+        return self.ses_durum()
 
     # ---- ses düzeyleri: Ses sayfası ve telefondaki Ses bölümü (ses_duzey.py) ----
     def _ses_izni(self):
@@ -796,7 +845,7 @@ class Kopru:
         """Ses çıkışları (Ses sayfasında gizlenenler hariç), ana ses ve uygulamaların sesi."""
         self._ses_izni()
         gizli, simdiki = self._app.s.get("audio_hidden") or [], default_speaker_id()
-        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items() if i not in gizli or i == simdiki],
+        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items() if i not in gizli or i == simdiki], "eq": self._tel_eq(),
                 **ses_duzey.durum()}
 
     def ses_ayar(self, k, duzey=None, sessiz=None):
@@ -1272,7 +1321,8 @@ class Kopru:
     def kipler(self):
         a = self._app
         return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
-                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)]}
+                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)],
+                "eqler": [*HAZIR, *(k["ad"] for k in a.s["eq"]["benim"])] if self._acik("ses") and ses_eklenti.kurulu() else []}
 
     def _kip(self, is_, *args):
         self._kip_izni()

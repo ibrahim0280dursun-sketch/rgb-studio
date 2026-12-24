@@ -39,6 +39,10 @@ sayfalar.modlar = (() => {
       return satir(e, d);
     }));
 
+    const eq = el("div", "kip-form"), eqCiz = () => eq.replaceChildren(v.eqler.length
+      ? secenekler([{ k: "", ad: "Olduğu gibi" }, ...[...new Set([...v.eqler, ...(k.eq ? [k.eq] : [])])].map(a => ({ k: a, ad: a }))], k.eq || "", a => { k.eq = a; eqCiz(); })
+      : aciklama("Ekolayzır kurulu değil. Ses sayfasından açabilirsin."));
+
     const acilacak = el("div", "kip-form"), acCiz = () => {
       const secim = [...v.ekranlar.map((e, i) => ({ k: i, ad: e })), { k: "cikar", ad: "Çıkar" }];
       acilacak.replaceChildren(...k.ac.map((x, i) => satir(x.ad, secenekler(secim, x.ekran, e => { if (e === "cikar") k.ac.splice(i, 1); else x.ekran = e; acCiz(); adayCiz(); }))));
@@ -79,9 +83,10 @@ sayfalar.modlar = (() => {
           ...(saatli ? [satir("Başlangıç - bitiş", saatler)] : [])]));
     };
 
-    isikCiz(); duvarCiz(); acCiz(); otoCiz();
+    isikCiz(); duvarCiz(); eqCiz(); acCiz(); otoCiz();
     govde.append(el("div", "baslik-alt", "Adı"), ad, el("div", "baslik-alt", "Işıklar"), isik,
       el("div", "baslik-alt", "Duvar kağıdı"), duvar,
+      el("div", "baslik-alt", "Ekolayzır"), aciklama("Mod açılınca o an kullanılan ses çıkışına uygulanır, kapanınca önceki ayarın döner. Mod açıkken bantları elle değiştirirsen senin ayarın kalır.", "not"), eq,
       el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu,
       el("div", "baslik-alt", "Otomatik"), aciklama("Mod kendiliğinden açılır, bitince kapanır. Program saatten önce gelir. Elle açtığın moda karışmaz. Açılacaklar listesi otomatikte açılmaz, oyunu bölmesin.", "not"),
       ...(v.oto.length ? [] : [el("p", "aciklama", "Kapalı. Modu programa ya da saate bağlamak için Sistem > Özellikler'den aç.")]), otomatik, hata);
