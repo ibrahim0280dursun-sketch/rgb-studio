@@ -65,4 +65,17 @@ g = sd.grupla([("", False, 1.0, False), ("spotify.exe", False, 0.2, True), ("çi
                ("spotify.exe", True, 0.55, False)])
 assert [x["ad"] for x in g] == ["Çizim", "Discord", "Spotify", "Sistem sesleri"], g
 assert g[2] == {"k": "spotify.exe", "ad": "Spotify", "duzey": 55, "sessiz": False} and g[0]["duzey"] == 33 and sd.grupla([]) == []
+# ekolayzırın yardımcısı kendi sesini çalar: uygulama listesinde görünmez; öteki oturumlar kalır
+import os, types
+sd_oku, sd_eq = sd._oku, sd.EQ
+sd._oku = lambda p, sira, tur: {"adet": 1, "liste": 2, ("o", 0): sd._ETKIN, ("o", 1): sd._ETKIN, ("pid", 0): os.getpid(), ("pid", 1): 0}[p]
+al = lambda p, sira, *g: {("kok", 3): "adet", ("adet", 4): "cihaz", ("cihaz", 3): "yon", ("yon", 5): "liste"}.get((p, sira)) or (
+    ("o", g[0].value) if p == "liste" else ("pid" if p[0] == "o" and not al.__dict__.setdefault(p, 0) else "ses", p[1]))
+def al2(p, sira, *g):
+    r = al(p, sira, *g)
+    if p[0] == "o": al.__dict__[p] = 1          # oturumdan önce IAudioSessionControl2, sonra ISimpleAudioVolume istenir
+    return r
+al2.kok = "kok"; sd._guid = lambda m: m
+sd.EQ = types.SimpleNamespace(pid=None); assert len(list(sd._oturumlar(al2))) == 2
+al.__dict__.clear(); sd.EQ.pid = os.getpid(); assert [x[0] for x in sd._oturumlar(al2)] == [""]
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")

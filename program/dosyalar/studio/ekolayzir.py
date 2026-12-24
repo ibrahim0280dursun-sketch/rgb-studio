@@ -1,8 +1,25 @@
-"""Ekolayzır: ayar doğrulama (bant_temizle, eq_temizle), 10 bandın toplam eğrisi (egri_db) ve süzgeç (Suzgec).
+"""Ekolayzır: ayar doğrulama (bant_temizle, eq_temizle), 10 bandın toplam eğrisi (egri_db), süzgeç (Suzgec), sesi işleyen
+yardımcı süreç (yardimci) ve onun ana programdaki yöneticisi (tekil: EQ).
 
-Bağlı olduğu modüller: yok
+Ses yolu: uygulamalar -> "bos" çıkış (Windows varsayılanı, sesi duyulmaz) -> dinleme -> Suzgec -> Tampon -> "hedef" çıkış.
+Ana süreç ayarı stdin'den, yardımcı durumunu stdout'tan satır satır JSON yollar. Hedefe ve varsayılana ses_cikis karar verir;
+yardımcı varsayılana yalnızca biterken dokunur: hâlâ boş çıkıştaysa hedefe geri verir, ses kaybolmaz.
+
+Bağlı olduğu modüller: kayit, ses; ses_cikis, ses_duzey ve sistem yalnızca fonksiyonların içinde alınır (ses_cikis bunu yükler)
 numpy yalnızca fonksiyonların içinde alınır: modülü yüklemek ucuz kalır.
 """
+
+import ctypes
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+import time
+
+from .kayit import write_log
+from .ses import com_init, patch_audio_libs
 
 BANTLAR = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
 DUZ = [0] * 10
@@ -16,6 +33,11 @@ HAZIR = {       # başlangıç değerleri (dB), kulakla düzeltilecek
 }
 HIZ, Q = 48000, 1.41
 KATSAYI, FFT, IZGARA = 4096, 8192, 16384
+BLOK = 480                  # 10 ms
+SESSIZLIK = 30              # sn: bu kadar sessizlikten sonra hedefe çalmak durur (kulaklık uyuyabilsin)
+OLUM_ARASI = 60             # sn: yardımcı bu süre içinde ikinci kez ölürse yeniden denenmez
+KLASOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KOD = "import sys;sys.path.insert(0,sys.argv[1]);from studio.ekolayzir import yardimci;yardimci()"
 
 
 # ----------------------------------------------------------------------------
@@ -100,3 +122,343 @@ class Suzgec:
             y = suz(self.h) * (1 - oran) + y * oran
             self.h = yeni
         return np.clip(y, -1, 1).astype("float32")
+
+
+class Tampon:
+    """Dinleme ile çalma arasındaki ses: bir iş parçacığı yazar, öteki okur. İki cihazın saat farkını, blokları en çok
+    binde 2 uzatıp kısaltarak kapatır; bir örneklik fark birikene kadar ses olduğu gibi geçer."""
+
+    def __init__(self, hedef=2 * BLOK):
+        import numpy as np
+        self.hedef, self.takilma = hedef, 0
+        self._v = np.zeros((0, 2), "float32")
+        self._artik = 0.0                       # henüz uygulanmamış örnek farkı
+        self._akiyor, self._sessiz = False, True
+        self._kilit = threading.Lock()
+
+    @property
+    def dolu(self):
+        return len(self._v)
+
+    def yaz(self, blok):
+        import numpy as np
+        n = len(blok)
+        with self._kilit:
+            self._sessiz = not blok.any()
+            if self._sessiz:                    # sessizlikte tampon duyulmadan tam hedefe getirilir
+                blok = np.zeros((max(0, self.hedef + n - self.dolu), 2), "float32")
+            elif self._akiyor:                  # dolarken değil, çalarken ayarlanır
+                self._artik += n * max(-.002, min(.002, (self.hedef - self.dolu) / self.hedef * .002))
+                ek = int(self._artik)
+                self._artik -= ek
+                if ek:
+                    yer = np.linspace(0, n - 1, n + ek)
+                    blok = np.stack([np.interp(yer, np.arange(n), blok[:, k]) for k in (0, 1)], 1).astype("float32")
+            v = np.concatenate((self._v, blok))
+            self._v = v[-self.hedef:] if len(v) > 3 * self.hedef else v      # okuyan geride kaldı: gecikme birikmesin
+
+    def oku(self, n):
+        import numpy as np
+        y = np.zeros((n, 2), "float32")
+        with self._kilit:
+            if not self._akiyor and self.dolu < max(self.hedef, n):          # başta ve takılınca önce hedefe kadar dolar
+                return y
+            self._akiyor = self.dolu >= n
+            if not self._akiyor and not self._sessiz:
+                self.takilma += 1
+            y[:self.dolu] = self._v[:n]
+            self._v = self._v[n:]
+        return y
+
+
+# ----------------------------------------------------------------------------
+# Yardımcı süreç: sesi dinler, süzer, çalar
+# ----------------------------------------------------------------------------
+def _bul(cihazlar, kimlik):
+    """soundcard cihazı. Kimlikler küçük harfle eşlenir; kütüphanenin kendi araması ada da bakar, yanlış cihazı verebilir."""
+    for c in cihazlar:
+        if c.id.lower() == kimlik:
+            return c
+    raise RuntimeError("Ses çıkışı bulunamadı")
+
+
+class _Akis:
+    """Dinleme ve çalma iş parçacıkları. Herhangi biri bozulursa neden `hata`da kalır, ikisi de durur."""
+
+    def __init__(self, dinle_ac, cal_ac, bant):
+        self.tampon, self.suzgec, self.hata = Tampon(), Suzgec(bant), None
+        self._acik, self._dur, self._son_ses = set(), threading.Event(), time.monotonic()
+        self._isler = [threading.Thread(target=self._sar, args=a, daemon=True) for a in ((self._dinle, dinle_ac), (self._cal, cal_ac))]
+        for i in self._isler:
+            i.start()
+
+    @property
+    def hazir(self):
+        return len(self._acik) == 2
+
+    def kapat(self):
+        self._dur.set()
+        for i in self._isler:
+            i.join(2)
+
+    def _sar(self, is_, ac):
+        com_init()
+        try:
+            is_(ac)
+        except Exception as e:
+            self.hata = self.hata or e
+            self._dur.set()
+
+    def _dinle(self, ac):
+        import numpy as np
+        with ac() as r:
+            self._acik.add("dinle")
+            son = time.monotonic()
+            while not self._dur.is_set():
+                # hiçbir şey çalmıyorken paket gelmez. record() o zaman geçen süre kadar sıfır üretir (uykudan sonra saatlerce);
+                # onun yerine paket yokken çağrılmaz, sessizliği 10 ms'de bir biz yazarız
+                if r._capture_available_frames():
+                    x, son = r.record(None), time.monotonic()
+                    if np.abs(x).max(initial=0) > 1e-5:
+                        self._son_ses = son
+                elif time.monotonic() - son > .02:
+                    x, son = np.zeros((BLOK, 2), "float32"), time.monotonic() - .01
+                else:
+                    time.sleep(.002)
+                    continue
+                self.tampon.yaz(self.suzgec.isle(x))
+
+    def _cal(self, ac):
+        import numpy as np
+        while not self._dur.is_set():
+            if time.monotonic() - self._son_ses > SESSIZLIK:
+                time.sleep(.01)
+                continue
+            with ac() as o:
+                o.play(np.zeros((o.buffersize, 2), "float32"))
+                self._acik.add("cal")
+                while not self._dur.is_set() and time.monotonic() - self._son_ses <= SESSIZLIK:
+                    # tam boş yer kadar verilir: play() daha azını alırsa kalanı doldurulmamış bellekle çalar
+                    n = o._render_available_frames()
+                    if n:
+                        o.play(self.tampon.oku(n))
+                    else:
+                        time.sleep(.001)
+
+
+def _akis_ac(bos, hedef, bant):
+    import soundcard as sc
+    return _Akis(lambda: _bul(sc.all_microphones(include_loopback=True), bos).recorder(HIZ, channels=2, blocksize=BLOK),
+                 lambda: _bul(sc.all_speakers(), hedef).player(HIZ, channels=2, blocksize=BLOK), bant)
+
+
+def _duzey_hazirla(bos, hedef, oku, yaz):
+    """Boş çıkış hedefin düzeyini alır: ses birden yükselmez."""
+    yaz(bos, *oku(hedef))
+
+
+def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
+    """Yardımcının denetimi. kuyruk: ana süreçten gelen ayarlar, None = kapan. Nasıl biterse bitsin varsayılan geri verilir."""
+    m, akis, cift = kuyruk.get(), None, None
+    try:
+        while m is not None:
+            if (m["bos"], m["hedef"]) != cift:
+                cift = bos, hedef = m["bos"], m["hedef"]
+                if akis:
+                    akis.kapat()
+                else:
+                    kilitle()
+                _duzey_hazirla(bos, hedef, oku, yaz)
+                duzey, bant, hazir, takilma = oku(bos), m["bant"], False, 0
+                akis = akis_ac(bos, hedef, bant)
+            elif m["bant"] != bant:
+                bant = m["bant"]
+                akis.suzgec.ayarla(bant)
+            if akis.hata:
+                raise akis.hata
+            if akis.hazir and not hazir:
+                hazir = True
+                soyle({"durum": "calisiyor", "hedef": hedef})
+            if akis.tampon.takilma != takilma:
+                takilma = akis.tampon.takilma
+                soyle({"takilma": takilma})
+            yeni = oku(bos)                     # Windows'un ses tuşları boş çıkışı değiştirir
+            if yeni != duzey:
+                duzey = yeni
+                yaz(hedef, *yeni)
+            try:
+                m = kuyruk.get(timeout=.1)
+            except queue.Empty:
+                pass
+    except Exception as e:
+        metin = str(e) or repr(e)
+        soyle({"hata": "Ses cihazı çıkarıldı ya da ayarı değişti" if "0x88890004" in metin else metin})
+    finally:
+        if cift:
+            geri(*cift)
+
+
+def _tek_yardimci():
+    """Önceki yardımcı varsayılanı geri verip bitene kadar bekler. Mutex bırakılmaz: süreçle birlikte biter."""
+    k = ctypes.WinDLL("kernel32")
+    k.CreateMutexW.restype = ctypes.c_void_p
+    h = k.CreateMutexW(None, False, "RGBStudioEkolayzir")
+    if not h or k.WaitForSingleObject(ctypes.c_void_p(h), 5000) not in (0, 0x80):       # 0x80: önceki, bırakmadan bitmiş
+        raise RuntimeError("Önceki ekolayzır kapanmadı")
+
+
+def yardimci():
+    """Yardımcı sürecin girişi. stdin kapanınca (ana süreç bitti ya da kapattı) ya da bir şey bozulunca biter."""
+    kuyruk = queue.Queue()
+
+    def dinle():
+        try:
+            for satir in girdi:
+                kuyruk.put(json.loads(satir))
+        finally:
+            kuyruk.put(None)
+
+    def soyle(m):
+        try:
+            print(json.dumps(m), flush=True)
+        except OSError:                         # ana süreç gitti: stdin de kapanır, geri verme sürsün
+            pass
+
+    def geri(bos, hedef):
+        if ses_cikis.default_speaker_id() == bos:
+            ses_cikis.set_default_speaker(hedef)
+
+    try:
+        # yüklenen DLL'ler (numpy) açılırken stdin'e bakar; dinle o sırada okuyorsa süreç sonsuza kadar takılır.
+        # Boru bize özel bir kopyaya taşınır, stdin'in yerine boş aygıt konur
+        girdi = open(os.dup(0), encoding="utf-8")
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+        ctypes.WinDLL("kernel32").SetStdHandle(-10, None)
+        threading.Thread(target=dinle, daemon=True).start()
+        patch_audio_libs()
+        import soundcard                        # com_init'ten önce: COM bu iş parçacığında açıksa yüklenirken hata verir
+        import warnings
+        warnings.filterwarnings("ignore", category=soundcard.SoundcardRuntimeWarning)
+        com_init()
+        from . import ses_cikis, ses_duzey, sistem
+        ctypes.WinDLL("winmm").timeBeginPeriod(1)
+        sistem.raise_priority()
+        _dongu(kuyruk, soyle, _tek_yardimci, _akis_ac, ses_duzey.cihaz_duzeyi, ses_duzey.cihaz_ayarla, geri)
+    except Exception as e:
+        soyle({"hata": str(e) or repr(e)})
+    finally:
+        os._exit(0)                             # ses kütüphanesinde takılmış bir iş parçacığı süreci açık tutmasın
+
+
+# ----------------------------------------------------------------------------
+# Yönetici (ana süreç)
+# ----------------------------------------------------------------------------
+class Ekolayzir:
+    """Yardımcıyı başlatır, ayarı yollar, durumunu dinler. Çağıranı bekletmez (durdur hariç): yazma ve okuma ayrı iş parçacığında."""
+
+    def __init__(self):
+        self.hata, self.takilma = "", 0
+        self.degisti = lambda: None             # durum değişince okuyan iş parçacığından, kilitsiz çağrılır
+        self._kilit = threading.Lock()
+        self._surec = self._kuyruk = self._son = self._calisan = self._olum = None
+
+    @property
+    def pid(self):
+        p = self._surec
+        return p.pid if p else None
+
+    def hazir(self, hedef):
+        return self._calisan is not None and self._calisan == hedef
+
+    def unut(self):
+        """Kullanıcı yeniden açtı: eski hata ve ölüm sayılmasın."""
+        with self._kilit:
+            self.hata, self._olum = "", None
+
+    def calistir(self, bos, hedef, bant):
+        """Gerekirse yardımcıyı başlatır, değişen ayarı yollar. `hata` doluyken bir şey yapmaz (unut ile silinir)."""
+        m = {"bos": bos, "hedef": hedef, "bant": list(bant)}
+        with self._kilit:
+            if self.hata or self._surec and m == self._son:
+                return
+            if not self._surec:
+                try:
+                    p = self._baslat()
+                except OSError as e:
+                    self.hata = f"Ekolayzır başlatılamadı: {e}"
+                    return
+                self._surec, self._kuyruk, self._son, self.takilma = p, queue.Queue(), None, 0
+                for is_ in (self._yaz, self._oku):
+                    threading.Thread(target=is_, args=(p, self._kuyruk), daemon=True, name="ekolayzır").start()
+            if not self._son or (bos, hedef) != (self._son["bos"], self._son["hedef"]):
+                self._calisan = None
+            self._son = m
+            self._kuyruk.put(m)
+
+    def durdur(self, sure=3.0):
+        """Yardımcıyı kapatır; varsayılanı geri vermesi için en çok `sure` sn bekler."""
+        with self._kilit:
+            p, self._surec, self._calisan = self._surec, None, None
+            if not p:
+                return
+            self._kuyruk.put(None)
+        try:
+            p.wait(sure)
+        except subprocess.TimeoutExpired:
+            p.kill()
+
+    def _baslat(self):
+        from . import sistem
+        return subprocess.Popen([sistem.app_launcher(), "-B", "-c", KOD, KLASOR], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                encoding="utf-8", creationflags=sistem.NO_WINDOW)
+
+    def _yaz(self, p, kuyruk):
+        try:
+            while (m := kuyruk.get()) is not None:
+                p.stdin.write(json.dumps(m) + "\n")
+                p.stdin.flush()
+        except OSError:                         # öldü: _oku görür
+            pass
+        try:
+            p.stdin.close()
+        except OSError:
+            pass
+
+    def _oku(self, p, kuyruk):
+        com_init()                              # degisti ses cihazlarına bakar
+        neden = ""
+        for satir in p.stdout:
+            try:
+                m = json.loads(satir)
+            except ValueError:
+                continue
+            neden = m.get("hata") or neden
+            with self._kilit:
+                if p is not self._surec:
+                    continue
+                self.takilma = m.get("takilma", self.takilma)
+                if "durum" in m:
+                    self._calisan = m["hedef"]
+            if "durum" in m:
+                self._haber()
+        kuyruk.put(None)
+        with self._kilit:
+            if p is not self._surec:            # durdur ile kapandı: ölüm sayılmaz
+                return
+            self._surec = self._calisan = None
+            neden = neden or "Ses işleyen süreç beklenmedik şekilde kapandı"
+            simdi = time.monotonic()
+            if self._olum is not None and simdi - self._olum < OLUM_ARASI:
+                self.hata = neden
+            self._olum = simdi
+        self._haber()                           # önce ses geri gelsin, sonra günlük
+        write_log(neden, "ekolayzır")
+
+    def _haber(self):
+        try:
+            self.degisti()
+        except Exception as e:                  # okuyan iş parçacığı ölürse yardımcının bittiği görülmez
+            write_log(repr(e), "ekolayzır")
+
+
+EQ = Ekolayzir()
