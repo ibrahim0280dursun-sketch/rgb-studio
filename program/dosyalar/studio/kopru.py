@@ -781,18 +781,22 @@ class Kopru:
                 self._kaydet()
             return self._eq_adim()
 
-    def eq_kaydet(self, ad):
-        """O anki ayarı adıyla saklar; aynı ad kendi ayarının üstüne yazar."""
+    def eq_kaydet(self, ad, bant=None):
+        """Ayarı adıyla saklar; aynı ad kendi ayarının üstüne yazar.
+        bant: düğmeye basıldığında ekranda duran bantlar (ad sorulurken çıkış değişebilir); yoksa o anki hedefinki."""
         ad, eq, hedef = ad.strip() if isinstance(ad, str) else "", self._app.s["eq"], self._eq_hedef()
         if not 1 <= len(ad) <= 30:
             return {"hata": "Ayara 1-30 harflik bir ad ver"}
+        b = bant_temizle(bant)
+        if bant is not None and b is None:
+            return {"hata": "Ekolayzır ayarı geçersiz"}
         anahtar = tr_key(ad)                        # Türkçe büyük / küçük harf ayrımı yok
         if any(tr_key(h) == anahtar for h in HAZIR):
             return {"hata": "Bu ad hazır ayarlarda var."}
         if not hedef:
             return {"hata": "Ses çıkışı bulunamadı"}
         with OUTPUTS.kilit:
-            yeni, benim = {"ad": ad, "bant": list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
+            yeni, benim = {"ad": ad, "bant": b if b is not None else list(eq["cihaz"].get(hedef, DUZ))}, eq["benim"]
             eq["benim"] = ([yeni if tr_key(k["ad"]) == anahtar else k for k in benim] if any(tr_key(k["ad"]) == anahtar for k in benim)
                            else [*benim, yeni])
         self._kaydet()

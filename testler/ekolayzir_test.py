@@ -144,6 +144,7 @@ except RuntimeError: pass
 import json, subprocess, types
 from unittest import mock
 gunluk = []; e.write_log = lambda *a: gunluk.append(a)
+satirlar = []; e.gunluk = satirlar.append                 # gerçek calisma.log'a yazılmaz
 class SahteSurec:
     son, takili = None, False
     def __init__(self):
@@ -270,6 +271,16 @@ if sys.platform == "win32":
     try: assert p.wait(15) == 0
     finally: p.kill()
 
+# yardımcı biterken takılma sayısı ve süresi çalışma günlüğüne bir satır yazılır; hiç çalmadıysa yazılmaz
+satirlar.clear()
+q = e.Ekolayzir(); q._baslat = SahteSurec; q.calistir("bos", "kulak", e.DUZ); q.durdur(); time.sleep(.1); assert not satirlar
+def takil(n): SahteSurec.son.soyle({"takilma": n}); bekle(lambda: q.takilma == n)
+q.calistir("bos", "kulak", e.DUZ); calisiyor(); bekle(lambda: q.hazir("kulak")); takil(1); takil(2)
+q.calistir("bos", "hop", e.DUZ); calisiyor(); bekle(lambda: q.hazir("hop")); takil(1); takil(2)       # yeni yol: yardımcı yeniden sayar
+q.durdur(); bekle(lambda: satirlar); assert len(satirlar) == 1 and "4 takılma" in satirlar[0] and "0 dk" in satirlar[0], satirlar
+satirlar.clear(); q.calistir("bos", "kulak", e.DUZ); calisiyor(); bekle(lambda: q.hazir("kulak")); SahteSurec.son.ol(); bekle(lambda: satirlar)      # ölünce de
+assert len(satirlar) == 1 and "0 takılma" in satirlar[0]
+
 # gerçek süreç, var olmayan cihazla: hiçbir akış açılmaz, varsayılan değişmez; neden geri bildirilir
 if sys.platform == "win32":
     q = e.Ekolayzir(); gunluk.clear(); q.calistir("yok-bos", "yok-hedef", e.DUZ); assert q.pid
@@ -344,6 +355,11 @@ for bozuk in ("", "  ", "x" * 31, None, 5):
     assert "hata" in k.eq_kaydet(bozuk) and ayar()["benim"] == [], bozuk
 k.eq_kaydet("Ev"); k.eq_kaydet("İş"); k.eq_bant([1] * 10); v = k.eq_kaydet(" Ev ")
 assert v["benim"] == [{"ad": "Ev", "bant": [1] * 10}, {"ad": "İş", "bant": [5] * 10}] == diskte()["benim"]
+v = k.eq_kaydet("Gece 2", [7] * 10)                   # sayfa, düğmeye basıldığında ekranda duran bantları yollar
+assert v["benim"][-1] == {"ad": "Gece 2", "bant": [7] * 10} and ayar()["cihaz"]["kulak"] == [1] * 10 and v["bant"] == [1] * 10
+for bozuk in ([1], "x", [float("nan")] * 10):
+    assert k.eq_kaydet("Gece 3", bozuk) == {"hata": "Ekolayzır ayarı geçersiz"} and len(ayar()["benim"]) == 3, bozuk
+k.eq_sil("Gece 2")
 assert [x["ad"] for x in k.eq_sil("Bas")["hazir"]] == list(e.HAZIR) and len(ayar()["benim"]) == 2
 assert [x["ad"] for x in k.eq_sil("Ev")["benim"]] == ["İş"] and r.DEFAULTS["eq"] == {}
 

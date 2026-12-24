@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 
-from .kayit import write_log
+from .kayit import gunluk, write_log
 from .ses import com_init, patch_audio_libs
 
 BANTLAR = (31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
@@ -492,12 +492,17 @@ class Ekolayzir:
     def _oku(self, p, kuyruk):
         com_init()                              # degisti ses cihazlarına bakar
         neden = ""
+        basla, toplam, son = None, 0, 0         # çalışma günlüğü: ilk çalmadan beri takılma; yardımcı her yeni yolda sıfırdan sayar
         for satir in p.stdout:
             try:
                 m = json.loads(satir)
             except ValueError:
                 continue
             neden = neden or m.get("hata", "")  # ilki asıl neden; sonraki, geri verirken çıkan hatadır
+            if "durum" in m:
+                basla, son = basla or time.monotonic(), 0
+            if "takilma" in m:
+                toplam, son = toplam + m["takilma"] - son, m["takilma"]
             with self._kilit:
                 if p is not self._surec:
                     continue
@@ -509,6 +514,9 @@ class Ekolayzir:
             if calisiyor:
                 self._haber()
         kuyruk.put(None)
+        if basla is not None:
+            dk, sn = divmod(int(time.monotonic() - basla), 60)
+            gunluk(f"ekolayzır: {dk} dk {sn} sn çaldı, {toplam} takılma")
         with self._kilit:
             if p is not self._surec:            # durdur ile kapandı: ölüm sayılmaz
                 return

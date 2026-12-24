@@ -202,7 +202,7 @@ class OutputSwitch:
             s = self.get_s() if self.get_s else {}
             eq = s.get("eq") or {}
             if eq.get("hedef"):
-                active, win = list_speakers(), default_speaker_id()
+                win, active = default_speaker_id(), list_speakers()      # önce varsayılan: arada kaybolan boş çıkış kullanıcı seçimi sanılmasın
                 cur = self._istenen(eq, win, active)
                 if cur not in active:
                     cur = _kurtar(s, active, eq, *self._kulaklik(active, cur))
@@ -218,7 +218,7 @@ class OutputSwitch:
     def _step(self, forced):
         s = self.get_s()
         eq = s.get("eq") or {}
-        active, win, bos = list_speakers(), default_speaker_id(), eq.get("bos")
+        win, active, bos = default_speaker_id(), list_speakers(), eq.get("bos")      # önce varsayılan (geri_al'daki gibi)
         cur = self._istenen(eq, win, active)
         ekolu = eq_acik(s) or bool(eq.get("hedef"))        # boş çıkış seçilemez, ses orada kalamaz
         head, head_on = self._kulaklik(active, cur)

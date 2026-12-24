@@ -6,7 +6,7 @@ sayfalar.ses = (() => {
 
   function tekTek(gonder) {                               // sürüklerken aynı anda tek istek; son değer kaçmaz
     let bekleyen = null, suren = null;
-    return x => {                                         // dönen söz: bekleyen değer de gidince biter
+    return x => {
       bekleyen = x;
       return suren ??= (async () => {
         while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
@@ -42,7 +42,7 @@ sayfalar.ses = (() => {
   }
 
   // ---- ekolayzır: kart bir kez kurulur, sonra yerinde yazılır (odak kaybolmaz) ----
-  let eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve(), eqBekle = null;      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
+  let eqSon = null, eqKart = null, eqSecim = "", eqNo = 0, eqSira = Promise.resolve();      // eqSecim: son tıklanan ayar, aynı bantlı iki ayardan hangisi
   const EQ_YANITSIZ = "Ekolayzır yanıt vermedi";
   async function eqCagir(...a) {
     try { return await py(...a); } catch (e) { console.error(e); return { hata: EQ_YANITSIZ + ": " + (e.message || e) }; }
@@ -63,7 +63,7 @@ sayfalar.ses = (() => {
   // hedef: bantları ekranda duran çıkış; ses bu arada başkasına geçtiyse (kulaklık açıldı) köprü yazmaz, güncel durumu verir
   const eqGonder = tekTek(a => eqIs("eq_bant", ...a));
   const eqBant = () => eqKart.bantlar.map(k => +k.giris.value);
-  function eqYolla(bitti) { eqNo++; eqIsaret(); eqBekle = eqGonder([eqBant(), bitti, eqKart.hedef]); }
+  function eqYolla(bitti) { eqNo++; eqIsaret(); eqGonder([eqBant(), bitti, eqKart.hedef]); }
   function eqBantYaz(bant) { eqKart.bantlar.forEach((k, i) => { k.giris.value = bant[i]; k.yazi.textContent = desibel(bant[i]); dolu(k.giris); }); }
   function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
   const desibel = x => (x > 0 ? "+" : "") + x + " dB";
@@ -86,7 +86,7 @@ sayfalar.ses = (() => {
       k.giris.setAttribute("aria-label", ad + " (dB)");
       return k;
     });
-    const kaydet = dugme("Kaydet", "onay", async () => { const ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; await eqBekle; eqIs("eq_kaydet", ad); } });      // köprü son yollanan bantları saklar
+    const kaydet = dugme("Kaydet", "onay", async () => { const bant = eqBant(), ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; eqIs("eq_kaydet", ad, bant); } });      // bantlar sormadan önce: pencere açıkken çıkış değişebilir
     const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
     const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
     const bosSatir = el("label", "satir ses-eq-bos"), bos = el("select"), sur = el("div");

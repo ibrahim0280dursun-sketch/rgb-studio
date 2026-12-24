@@ -130,6 +130,15 @@ assert state["cur"] == "kulak" and s["eq"]["acik"] is False and s["eq"]["hedef"]
 s, o, q, etkin, isler = kur(); q.acilmaz = True; o.step(); assert s["eq"]["acik"] is False and isler == [("kayıt", None)] and q.durdu          # başlatılamadı: degisti gelmez
 s, o, q, etkin, isler = acik_kur(); del etkin["mon"]; state["cur"] = "hop"; o.step()                  # boş çıkış kayboldu, Windows başkasını seçti
 assert state["cur"] == "kulak" and s["eq"]["hedef"] is None and s["eq"]["acik"] and q.durdu
+for is_ in ("step", "geri_al"):                                                                        # boş çıkış iki okumanın arasında kayboldu: seçen Windows'tur, hedef kulaklık kalır
+    s, o, q, etkin, isler = acik_kur()
+    def araya(okunan):
+        if "mon" in etkin: del etkin["mon"]; state["cur"] = "hop"
+        return okunan
+    r.default_speaker_id, r.list_speakers = lambda: araya(state["cur"]), lambda: araya(dict(etkin))
+    getattr(o, is_)(); o.step()
+    assert state["cur"] == "kulak" and s["eq"]["hedef"] is None, (is_, state, s["eq"])
+    r.default_speaker_id = lambda: state["cur"]
 s, o, q, etkin, isler = acik_kur(); s["kapali"] = ["ses"]; o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and s["eq"]["acik"] and q.durdu
 s, o, q, etkin, isler = acik_kur(); eski_kaydet = o.kaydet; q.hazirlar = {"hop"}; state["cur"] = "hop"; o.kaydet = lambda: False
 gunluk = []; r.write_log = lambda *a: gunluk.append(a)
@@ -242,4 +251,30 @@ o.step(); assert len(gunluk) == 1 and o.view["hata"]
 bozuk[0] = False; o.step(); assert o.view["cur"] == "kulak" == state["cur"] and not o.view["hata"]
 o, isler, bozuk = bozuk_kur(); o.step(); bozuk[0] = False; state["cur"] = "mon"; o.step()      # arada elle seçildi: ezilmez
 assert not isler and o.view["cur"] == "mon" and not o.view["hata"]
+# şarkı modu: açılış sürerken varsayılan yine değişirse yeni cihaz yeniden açılır; açılamayan yol yeniden denenir (gerçek akış açılmaz)
+acilis, ses = [], r.AudioAnalyzer()
+import numpy as np
+class SahteYakalama:
+    name, rate = "sahte", 48000
+    def read(self, n): time.sleep(.01); return np.zeros(n)
+    def close(self): pass
+def sahte_ac(atla=()):
+    acilis.append(1)
+    if len(acilis) == 1: raise RuntimeError("açılamadı")
+    if len(acilis) == 2: ses.rebind = True              # açılırken ikinci değişiklik
+    return SahteYakalama()
+with mock.patch("studio.ses.open_capture", sahte_ac), mock.patch("studio.ses.friendly_audio_error", str):
+    ses.start(); son = time.monotonic() + 6
+    while len(acilis) < 3 and time.monotonic() < son: time.sleep(.02)
+    time.sleep(.1); ses.stop(); time.sleep(.1)
+assert len(acilis) == 3, acilis
+# yankı dinlemesi adla değil kimlikle aranır: aynı adlı iki çıkışta yanlışı dinlenmez
+from studio import ses as ses_modulu
+import types, contextlib
+istenen = []
+sc_sahte = types.SimpleNamespace(default_speaker=lambda: types.SimpleNamespace(id="{ikinci}", name="Hoparlör"),
+    get_microphone=lambda id, include_loopback=False: istenen.append((id, include_loopback)) or types.SimpleNamespace(recorder=lambda **k: contextlib.nullcontext()))
+with mock.patch.dict(sys.modules, {"soundcard": sc_sahte}):
+    ses_modulu.SoundcardCapture().close()
+assert istenen == [("{ikinci}", True)], istenen
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")
