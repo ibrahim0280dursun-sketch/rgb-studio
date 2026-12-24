@@ -1,14 +1,21 @@
 """Modlar sayfası (bilgisayarda ve telefonda tek liste): ışıklar + masaüstü rengi + açılacaklar, tek dokunuşla.
 Kodda "kip" denir: "mod" ışık efektinin anahtarıdır (modlar.py). Aynı kipe yeniden dokununca önceki ışık ve duvar kağıdı döner.
 
-Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | None], "ac": [{"ad", "ac", "ekran"}]}]
-Ayar "kip_onceki": şemalı kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir.
+Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | None], "ac": [{"ad", "ac", "ekran"}],
+  "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
+Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir.
+
+Kendiliğinden açılma: Kopru._kip_izle üç saniyede bir oto_bak() çağırır. Program çalışırken ya da saat aralığındayken kip açılır, bitince
+kapanır; program saatten önce gelir. Elle açılan kipe dokunulmaz, elle kapatılan kip koşulu bitip yeniden başlayana dek açılmaz.
+Kendiliğinden açılan kip "ac" listesini açmaz: öne gelen pencere oyunu böler.
 
 Bağlı olduğu modüller: ekranda, sahne, zemin
 """
 
+import os
 import re
 import threading
+import time
 import uuid
 
 from . import ekranda
@@ -16,13 +23,35 @@ from .sahne import pct_from_speed
 from .zemin import Zemin
 
 EN_COK = 8                                 # bir kipte en çok kaç ekran / açılacak
+KISIK = 25                                 # "Kısık" ışığın parlaklığı (%)
+SAAT = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 BEKLE_SN = 15                              # sıradaki, öncekinin penceresi yerleşince (en geç bu kadar sonra) açılır
+
+
+def calisanlar():
+    """Çalışan programların adları ("oyun.exe"). psutil adları saklar: ilkinden sonra ~0,1 ms."""
+    import psutil
+    adlar = set()
+    for p in psutil.process_iter():
+        try:
+            adlar.add(p.name().lower())
+        except psutil.Error:               # o arada kapandı
+            pass
+    return adlar
+
+
+def saatinde(oto, simdi):
+    """simdi ("HH:MM") aralıkta mı? 23:00 - 07:00 geceyi aşar."""
+    bas, bit = oto["bas"], oto["bit"]
+    return bool(bas) and (bas <= simdi < bit if bas < bit else simdi >= bas or simdi < bit)
 
 
 class Kipler:
     def __init__(self, app, ekran):
         self._app, self._ekran, self._zemin, self._kilit = app, ekran, Zemin(), threading.Lock()
         self._acik = self._guc = None      # açık kipin kimliği; ondan önce ışıklar açık mıydı (None: kip ışığa dokunmadı)
+        self._oto = None                   # kendiliğinden açılan kip (açıksa)
+        self._red = set()                  # kullanıcının kapattıkları: koşulları bitene dek kendiliğinden açılmaz
         self._isik_don()
 
     def durum(self):
@@ -41,13 +70,43 @@ class Kipler:
     def degistir(self, kid):
         with self._kilit:
             if kid == self._acik:
+                self._red.add(kid)
                 return self._kapat()
             k = self._bul(kid)
             self._sema(k)                  # şeması silinmişse açık kip bozulmadan hata versin
+            if self._oto:
+                self._red.add(self._oto)
             self._kapat()
             self._uygula(k)
         if k["ac"]:
             threading.Thread(target=self._ac, args=(k,), name="kip", daemon=True).start()
+
+    def oto_bak(self, simdi=None):
+        """Koşullara göre kip açar / kapatır; bir şey değiştiyse True."""
+        with self._kilit:
+            liste = [(k["id"], k["oto"]) for k in self._app.s["kipler"] if k.get("oto")]
+            adlar = calisanlar() if any(o["exe"] for _, o in liste) else set()
+            simdi = simdi or time.strftime("%H:%M")
+            uyan = [i for i, o in liste if adlar.intersection(o["exe"])]
+            uyan += [i for i, o in liste if saatinde(o, simdi) and i not in uyan]
+            self._red &= set(uyan)
+            if self._acik and not self._oto:         # elle açıldı
+                return False
+            hedef = next((i for i in uyan if i not in self._red), None)
+            if hedef == self._acik:
+                return False
+            if hedef:
+                k = self._bul(hedef)
+                try:
+                    self._sema(k)
+                except ValueError:                   # şeması silinmiş: üç saniyede bir yeniden denenmesin
+                    self._red.add(hedef)
+                    raise
+            self._kapat()
+            if hedef:
+                self._uygula(k)
+                self._oto = hedef
+            return True
 
     def kapat(self):
         """Açık kip varsa kapatır (Modlar özelliği kapatılıyor)."""
@@ -69,14 +128,18 @@ class Kipler:
             if sema:
                 a.s["kip_onceki"] = {**a._preset_data(), "genel": a._current_settings()}
                 a._apply_preset(sema)
-            self._gucu_yaz(bool(sema))
+            elif k["isik"] == "kisik":
+                a.s["kip_onceki"] = {"parlaklik": a.bright_pct}
+                a._set_sliders(bright=min(KISIK, a.bright_pct))
+            if k["isik"] != "kisik":       # kapalı ışık kısılınca yanmasın
+                self._gucu_yaz(bool(sema))
         self._zemin.goster(k["duvar"])
         self._acik = k["id"]
 
     def _kapat(self):
         if self._acik is None:
             return
-        self._acik = None
+        self._acik = self._oto = None
         self._zemin.goster([])
         self._isik_don()
         if self._guc is not None:
@@ -93,6 +156,8 @@ class Kipler:
         if not p:
             return
         a.s["kip_onceki"] = None
+        if "parlaklik" in p:               # kısılmıştı: o arada değişen efekt ve renkler kalır
+            return a._set_sliders(bright=p["parlaklik"])
         a._apply_preset(p)
         g = p["genel"]
         a.palette = [{"rgb": tuple(c["rgb"]), "on": c["on"]} for c in g["palette"]]
@@ -114,14 +179,16 @@ class Kipler:
             self._sema(yeni)
             s["kipler"] = [yeni if k is eski else k for k in s["kipler"]] if eski else [*s["kipler"], yeni]
             if eski and yeni["id"] == self._acik:      # açık olan düzenlendi: yeni hâli hemen görünsün
+                oto = self._oto
                 self._kapat()
                 self._uygula(yeni)
+                self._oto = oto
 
     def _temiz(self, kip, eski):
         ad, isik, duvar, ac = str(kip.get("ad") or "").strip()[:40], str(kip.get("isik")), kip.get("duvar") or [], kip.get("ac") or []
         if not ad:
             raise ValueError("Moda bir ad ver")
-        if isik not in ("ayni", "kapali") and not isik.startswith("sema:"):
+        if isik not in ("ayni", "kisik", "kapali") and not isik.startswith("sema:"):
             raise ValueError("Işık seçimi geçersiz")
         if len(duvar) > EN_COK or len(ac) > EN_COK:
             raise ValueError(f"Bir modda en çok {EN_COK} açılacak olabilir")
@@ -134,7 +201,15 @@ class Kipler:
             if not (hedef in bilinen or ekranda.ADRES.fullmatch(hedef) or any(u["ac"] == hedef for u in ekranda.uygulamalar())):
                 raise ValueError("Bu adres ya da uygulama eklenemez")
             temiz.append({"ad": str(x["ad"]).strip()[:40], "ac": hedef, "ekran": max(0, min(EN_COK - 1, ekran))})
-        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "ac": temiz}
+        oto = kip.get("oto") or {}
+        exe = sorted({os.path.basename(str(x)).strip().lower() for x in oto.get("exe") or []} - {""})
+        bas, bit = str(oto.get("bas") or ""), str(oto.get("bit") or "")
+        if len(exe) > EN_COK or any(not x.endswith(".exe") for x in exe):
+            raise ValueError(f"Otomatik için en çok {EN_COK} program (.exe) seçilebilir")
+        if (bas or bit) and not (SAAT.fullmatch(bas) and SAAT.fullmatch(bit) and bas != bit):
+            raise ValueError("Otomatik için başlangıç ve bitiş saatini yaz; ikisi aynı olamaz")
+        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "ac": temiz,
+                "oto": {"exe": exe, "bas": bas, "bit": bit}}
 
     def sil(self, kid):
         with self._kilit:

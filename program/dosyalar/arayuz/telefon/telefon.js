@@ -646,7 +646,7 @@ function kipFormu(eski) {
 
   const isik = el("div", { className: "kip-bolum" }), isikCiz = () => {
     const tur = k.isik.startsWith("sema:") ? "sema" : k.isik, sema = k.isik.slice(5);
-    isik.replaceChildren(sira([["ayni", "Olduğu gibi"], ["kapali", "Kapalı"], ...(semalar.length || tur === "sema" ? [["sema", "Şema"]] : [])], tur, (t) => { k.isik = t === "sema" ? "sema:" + (semalar[0] ?? sema) : t; isikCiz(); }));
+    isik.replaceChildren(sira([["ayni", "Olduğu gibi"], ["kisik", "Kısık"], ["kapali", "Kapalı"], ...(semalar.length || tur === "sema" ? [["sema", "Şema"]] : [])], tur, (t) => { k.isik = t === "sema" ? "sema:" + (semalar[0] ?? sema) : t; isikCiz(); }));
     if (tur === "sema") isik.append(el("div", { className: "satir" }, ...[...new Set([...semalar, sema])].map((s) => tus(s, s === sema, () => { k.isik = "sema:" + s; isikCiz(); }))));
   };
   const duvar = el("div", { className: "kip-bolum" }), duvarCiz = () => duvar.replaceChildren(...ekranlar.flatMap((e, i) => {

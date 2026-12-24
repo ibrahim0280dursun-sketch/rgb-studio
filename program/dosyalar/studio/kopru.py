@@ -1190,6 +1190,23 @@ class Kopru:
     def kip_uygulamalar(self):
         return ekranda.uygulamalar(yenile=True)
 
+    def kip_programlar(self):
+        return ekranda.acik_programlar()
+
+    def _kip_izle(self):
+        """Kendiliğinden açılan modlar (pencere.run başlatır)."""
+        son = ""
+        while self._app.running:
+            try:
+                if self._acik("modlar") and self._kipler.oto_bak():
+                    self._kaydet()
+                    self._app.uiq.put(("telefon", self._app.power))      # güç düğmesi ve sayfa yenilensin
+            except Exception as e:
+                if str(e) != son:                # aynı hata üç saniyede bir yazılmasın
+                    son = str(e)
+                    gunluk(f"Otomatik mod: {e}")
+            time.sleep(3)
+
     def tel_kip_ac(self, kid):
         """Telefondan: uygulama açan mod, fareyle aynı izni ister."""
         self._kip_izni()

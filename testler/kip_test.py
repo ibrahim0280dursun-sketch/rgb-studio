@@ -71,5 +71,41 @@ for f in (lambda: k.tel_kip_ac(sid), lambda: k.tel_kip_kaydet(site)):
 assert k.kipler()["acik"] is None and not acilan
 k.kip_ac(sid); bekle(app, lambda: acilan); assert k.tel_kip_ac(sid)["acik"] is None
 assert "kipler" in k.durum(True) and "kipler" not in k.durum()
+
+# kısık ışık: parlaklık iner, kapanınca döner; kapalı ışık yanmaz
+for i in list(k.kipler()["liste"]): k.kip_sil(i["id"])
+app._set_sliders(bright=80); once = isik()
+kisik = k.kip_kaydet({**iyi, "isik": "kisik"})["liste"][-1]["id"]
+k.kip_ac(kisik); assert app._current_settings()["brightness"] == 25 and app.power; k.kip_ac(kisik); assert isik() == once
+k.kip_ac(kisik); app._apply_mode("b:" + r.ALL_EFFECTS[2].name); k = kopru()             # kısıkken efekt değişti, program kapanıp açıldı
+assert app.bright_pct == 80 and app.mode_key == "b:" + r.ALL_EFFECTS[2].name; app._apply_mode(once["mode"])
+k.guc(False); k.kip_ac(kisik); assert not app.power; k.kip_ac(kisik); assert not app.power; k.guc(True)
+
+# kendiliğinden açılma: program saatten önce gelir; elle açılan / kapatılan kipe karışmaz
+from studio import kipler as kp
+adlar = set(); kp.calisanlar = lambda: adlar
+K = k._kipler; acik = lambda: K.durum()["acik"]
+assert not K.oto_bak("23:30")                                                    # "oto" boş
+for o in ({"bas": "23:00"}, {"bas": "25:00", "bit": "07:00"}, {"bas": "07:00", "bit": "07:00"}, {"exe": ["a.lnk"]}):
+    assert "hata" in k.kip_kaydet({**iyi, "oto": o}), o
+gece = k.kip_kaydet({**site, "ad": "Gece", "isik": "kisik", "oto": {"bas": "23:00", "bit": "07:00"}})["liste"][-1]
+oyun = k.kip_kaydet({**iyi, "ad": "Oyun", "isik": "kapali", "oto": {"exe": ["C:\\Oyun\\FC27.exe"]}})["liste"][-1]
+assert oyun["oto"]["exe"] == ["fc27.exe"]; acilan.clear()
+assert [kp.saatinde(gece["oto"], t) for t in ("22:59", "23:00", "03:00", "07:00")] == [False, True, True, False]
+assert [kp.saatinde({"bas": "09:00", "bit": "17:00"}, t) for t in ("08:59", "09:00", "17:00")] == [False, True, False]
+assert not K.oto_bak("22:00") and K.oto_bak("23:00") and acik() == gece["id"] and not K.oto_bak("23:01")
+adlar.add("fc27.exe"); assert K.oto_bak("23:05") and acik() == oyun["id"] and not app.power      # oyun önce gelir
+k.kip_kaydet({**oyun, "ad": "Oyun 2"}); assert not K.oto_bak("23:06")                            # düzenlenince de kendiliğinden açılmış sayılır
+adlar.clear(); assert K.oto_bak("23:10") and acik() == gece["id"] and app.power                  # oyun bitti, saat sürüyor
+assert K.oto_bak("07:00") and acik() is None and isik() == once and not acilan                   # site açılmadı
+adlar.add("fc27.exe"); K.oto_bak("12:00"); k.kip_ac(oyun["id"]); assert not K.oto_bak("12:01") and acik() is None     # elle kapatıldı
+adlar.clear(); K.oto_bak("12:02"); adlar.add("fc27.exe"); assert K.oto_bak("12:03") and acik() == oyun["id"]          # oyun yeniden açıldı
+k.kip_ac(kisik); assert not K.oto_bak("12:04"); adlar.clear(); assert not K.oto_bak("12:05") and acik() == kisik      # elle açılan kalır
+k.kip_ac(kisik)
+k.ozellik("modlar", False); assert acik() is None; k.ozellik("modlar", True)
+k.kip_kaydet({**oyun, "isik": "ayni"}); K._app.s["kipler"][-1]["isik"] = "sema:yok"; adlar.add("fc27.exe")
+try: K.oto_bak("12:06"); assert False
+except ValueError: pass
+assert not K.oto_bak("12:07") and acik() is None                                 # silinmiş şema bir kez söylenir
 assert not hatalar, hatalar
 print("KİP TESTİ OK"); sys.stdout.flush(); os._exit(0)

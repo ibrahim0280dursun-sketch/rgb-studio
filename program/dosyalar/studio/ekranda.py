@@ -129,6 +129,11 @@ def _asil_pencere(h):
     return _surec(h) != os.getpid() and (U.IsIconic(h) or sag - sol >= 300 and alt - ust >= 200)
 
 
+def acik_programlar():
+    """Penceresi olan programların adları ("oyun.exe"). Dosya Gezgini hep açıktır, sayılmaz."""
+    return sorted({_exe(h) for h in fare._pencereler() if _asil_pencere(h)} - {"", "explorer.exe"})
+
+
 def yerlestir(h, sira, site):
     """Pencereyi ekrana taşır, öne getirir ve büyütür. Kendisi tam ekran olan (oyun) yerinde kalır."""
     tum = fare.ekranlar()

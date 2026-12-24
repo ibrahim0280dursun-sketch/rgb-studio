@@ -152,6 +152,7 @@ def run(app):
         return olay_js(kind, data)
 
     threading.Thread(target=api._renk_izle, daemon=True).start()
+    threading.Thread(target=api._kip_izle, daemon=True).start()
     failed = []
     t0 = time.time()
     son_kare = [0.0]

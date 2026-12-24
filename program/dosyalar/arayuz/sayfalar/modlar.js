@@ -1,5 +1,5 @@
 // Modlar sayfası: her mod ışıkları, ekranların duvar kağıdını ve açılacakları birlikte ayarlar. Telefondaki Modlar sayfasıyla aynı liste.
-// Python: Kopru.kipler, kip_ac, kip_kaydet, kip_sil, kip_uygulamalar (studio/kipler.py). Kodda "kip": "mod" ışık efektidir.
+// Python: Kopru.kipler, kip_ac, kip_kaydet, kip_sil, kip_uygulamalar, kip_programlar (studio/kipler.py). Kodda "kip": "mod" ışık efektidir.
 "use strict";
 
 sayfalar.modlar = (() => {
@@ -21,7 +21,7 @@ sayfalar.modlar = (() => {
 
     const isik = el("div", "kip-form"), isikCiz = () => {
       const tur = k.isik.startsWith("sema:") ? "sema" : k.isik;
-      isik.replaceChildren(secenekler([{ k: "ayni", ad: "Olduğu gibi" }, { k: "kapali", ad: "Kapalı" }, { k: "sema", ad: "Şema" }], tur, t => {
+      isik.replaceChildren(secenekler([{ k: "ayni", ad: "Olduğu gibi" }, { k: "kisik", ad: "Kısık" }, { k: "kapali", ad: "Kapalı" }, { k: "sema", ad: "Şema" }], tur, t => {
         if (t === "sema" && !v.semalar.length) return bilgi("Kayıtlı şeman yok. Işıklar > Gruplar sekmesinde şu anki düzeni şema olarak kaydedebilirsin.");
         k.isik = t === "sema" ? "sema:" + v.semalar[0] : t; isikCiz();
       }));
@@ -56,10 +56,34 @@ sayfalar.modlar = (() => {
     ara.addEventListener("input", adayCiz);
     py("kip_uygulamalar").then(l => { uygulamalar = l; adayCiz(); }).catch(() => { uygulamalar = []; adayCiz(); });
 
-    isikCiz(); duvarCiz(); acCiz();
+    const oto = k.oto = k.oto || { exe: [], bas: "", bit: "" }, otomatik = el("div", "kip-form"), acikOlan = el("div", "dizi iki kip-adaylar");
+    const saat = (ad, yazi) => {
+      const g = el("input"); g.type = "time"; g.value = oto[ad]; g.setAttribute("aria-label", yazi);
+      g.addEventListener("input", () => { oto[ad] = g.value; });
+      return g;
+    };
+    const otoEkle = exe => { if (!oto.exe.includes(exe)) oto.exe.push(exe); acikOlan.replaceChildren(); otoCiz(); };
+    const otoCiz = () => {
+      const programlar = el("div", "dizi iki"), saatler = el("div", "dizi iki");
+      programlar.append(...oto.exe.map(x => Object.assign(dugme(x + "  ✕", "", () => { oto.exe = oto.exe.filter(y => y !== x); otoCiz(); }), { title: "Listeden çıkar" })),
+        dugme("＋  Açık olanlardan", "", async () => {
+          const l = (await py("kip_programlar")).filter(x => !oto.exe.includes(x));
+          if (!l.length) return bilgi("Açık başka program bulunamadı. Oyunu açıp yeniden dene.");
+          acikOlan.replaceChildren(...l.map(x => dugme(x, "", () => otoEkle(x))));
+        }),
+        dugme("＋  Dosyadan seç", "", async () => { const yol = await py("program_sec"); if (yol) otoEkle(yol.split(/[\\/]/).pop().toLowerCase()); }));
+      saatler.append(saat("bas", "Başlangıç saati"), saat("bit", "Bitiş saati"));
+      const saatli = !!(oto.bas || oto.bit);
+      otomatik.replaceChildren(satir("Program açıkken", programlar), acikOlan,
+        satir("Saat aralığında", secenekler([{ k: false, ad: "Kapalı" }, { k: true, ad: "Açık" }], saatli, a => { [oto.bas, oto.bit] = a ? ["23:00", "07:00"] : ["", ""]; otoCiz(); })),
+        ...(saatli ? [satir("Başlangıç - bitiş", saatler)] : []));
+    };
+
+    isikCiz(); duvarCiz(); acCiz(); otoCiz();
     govde.append(el("div", "baslik-alt", "Adı"), ad, el("div", "baslik-alt", "Işıklar"), isik,
       el("div", "baslik-alt", "Duvar kağıdı"), duvar,
-      el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu, hata);
+      el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu,
+      el("div", "baslik-alt", "Otomatik"), aciklama("Mod kendiliğinden açılır, bitince kapanır. Program saatten önce gelir. Elle açtığın moda karışmaz. Açılacaklar listesi otomatikte açılmaz, oyunu bölmesin.", "not"), otomatik, hata);
     p.govde.append(govde);
     if (eski) {
       const sil = dugme("Sil", "tehlike sol", async () => { if (await onayla(`"${eski.ad}" modu silinsin mi?`, "Sil", true)) { p.kapat(null); yaz(await py("kip_sil", eski.id)); } });
@@ -91,7 +115,7 @@ sayfalar.modlar = (() => {
     const yeni = el("div", "dizi esit");
     yeni.append(dugme("＋  Yeni mod", "onay", () => duzenle(null)));
     yeni.style.setProperty("--n", 1);
-    kok.replaceChildren(kart("Modlar", ipucu("Işıkları, ekranların duvar kağıdını ve açılacak uygulamaları tek tıkla ayarlar. Açık moda yeniden basınca önceki ışıklar ve duvar kağıdı döner. Aynı modlar telefondaki Modlar sayfasında da var."), yeni), izgara);
+    kok.replaceChildren(kart("Modlar", ipucu("Işıkları, ekranların duvar kağıdını ve açılacak uygulamaları tek tıkla ayarlar. Açık moda yeniden basınca önceki ışıklar ve duvar kağıdı döner. Düzenle'den bir programa ya da saate bağlarsan kendiliğinden açılıp kapanır. Aynı modlar telefondaki Modlar sayfasında da var."), yeni), izgara);
   }
 
   async function tazele() { v = await py("kipler"); ciz(); }
