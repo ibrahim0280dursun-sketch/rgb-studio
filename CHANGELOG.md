@@ -1,6 +1,8 @@
 # Sürüm geçmişi
 
 ## 14.34
+- Fare tıklamasına iki yeni ışık: Tuş ışığı (altıgen) tıkladığın düğmenin ışığını yakınındakilerle birlikte yakar, Tuş ışığı (dikey satır) ışığı o düğmenin sütununda öne ve arkaya yayar. Işıklar > Tepkiler'den seçilir.
+- Klavyedeki "yatay dalga"nın adı "yatay satır" oldu: "dalga" bütün cihazlara yayılır, bu yalnızca basılan tuşun satırında kalır. Seçimin korunur.
 - Düzeltme: kilit tuşuna (Caps / Num / Scroll) art arda basınca ışık her basışta sıfırdan başlayıp titriyordu. Artık o anki parlaklığından devam eder.
 
 ## 14.33
