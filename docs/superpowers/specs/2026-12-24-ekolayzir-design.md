@@ -17,6 +17,7 @@ Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarl
 ## Ses yolu
 `uygulamalar -> boş çıkış (Windows varsayılanı) -> dinleme (loopback) -> süzgeç -> hedef çıkış`
 
+- **Kartta:** "Çıkış" satırı hedefi kendiliğinden yazar (seçilmez). Boş çıkış listesinde, hedef dışında etkin gizli çıkış varsa yalnızca gizliler (ve kayıtlı boş çıkış) görünür.
 - **Boş çıkış:** sesi duyulmayan etkin bir çıkış. İlk açılışta gizlenen etkin çıkışlardan ilki önerilir, kullanıcı değiştirebilir. Seçilen çıkış
   öncelik listesinde yer almaz ve hedef olamaz. Aday yoksa anahtar açılmaz, kart nedenini söyler.
 - **Hedef:** öncelik sırasının bugün seçtiği cihaz. Otomatik geçiş kapalıysa ekolayzır açılırkenki varsayılan çıkış.

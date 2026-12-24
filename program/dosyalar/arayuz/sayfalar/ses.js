@@ -122,9 +122,11 @@ sayfalar.ses = (() => {
     bos.addEventListener("change", () => eqIs("eq_bos", bos.value));
     alt.append(kaydet, sil, sifirla);
     sur.append(eksen, alan);
-    bosSatir.append(el("span", "ad", "Boş çıkış"), bos);
-    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt, bosSatir);
-    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, bos, yukselt: yukselt.querySelector("input") };
+    const cikisSatir = el("div", "satir ses-eq-bos"), cikis = el("span", "ses-eq-cikis");      // hedef kendiliğinden gelir: seçilmez, yazılır
+    cikisSatir.append(el("span", "ad", "Çıkış"), cikis);
+    bosSatir.append(el("span", "ad", "Boş çıkış (sesi duyulmaz)"), bos);
+    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt, cikisSatir, bosSatir);
+    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, bos, cikis, yukselt: yukselt.querySelector("input") };
   }
 
   function eqYaz(v) {
@@ -134,6 +136,7 @@ sayfalar.ses = (() => {
     const k = eqKart, yazi = v.hata || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı."), bagli = v.adaylar.some(c => c.id === v.bos);
     k.ac.checked = v.acik;
     k.yukselt.checked = v.yukselt;
+    k.cikis.textContent = k.cikis.title = v.hedef?.ad ?? "Yok";
     k.durum.className = v.hata ? "kotu" : "aciklama";
     if (k.durum.textContent !== yazi) k.durum.textContent = yazi;
     const ayarlar = [...v.hazir, ...v.benim], ayarOzu = JSON.stringify(ayarlar), bosOzu = JSON.stringify([bagli, !v.bos, v.adaylar]);

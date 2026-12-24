@@ -693,7 +693,9 @@ class Kopru:
     def eq(self):
         s, eq, view, hedef = self._app.s, self._app.s["eq"], OUTPUTS.view or {}, self._eq_hedef()
         active, gizli = view.get("active", {}), s.get("audio_hidden") or []
-        adaylar = sorted((i for i in active if i != hedef), key=lambda i: i not in gizli)
+        diger = [i for i in active if i != hedef]
+        kullanilmayan = any(i in gizli for i in diger)      # varsa dinlenebilecek (görünür) çıkışlar boş çıkış diye önerilmez
+        adaylar = sorted((i for i in diger if not kullanilmayan or i in gizli or i == eq["bos"]), key=lambda i: i not in gizli)
         ad = active.get(hedef) or (s.get("audio_names") or {}).get(hedef, hedef)
         hata = EQ.hata or view.get("hata", "")
         if not hata and view and eq_acik(s) and eq["bos"] not in active:
@@ -743,7 +745,7 @@ class Kopru:
             if acik and sonuc.get("acik") and not sonuc["hedef"]:      # ses verilecek çıkış yok: anahtar açık kalmasın
                 eq["acik"] = False
                 self._kaydet()
-                if any(c["id"] != eq["bos"] for c in sonuc["adaylar"]):
+                if any(i != eq["bos"] for i in (OUTPUTS.view or {}).get("active", {})):      # adaylar süzülmüş: etkinlere bakılır
                     return {"hata": HEDEF_YOK}
                 return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
             return sonuc

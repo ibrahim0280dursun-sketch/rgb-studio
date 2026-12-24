@@ -462,7 +462,14 @@ assert k.eq_ac(True) == {"hata": "Önce sesi duyulmayan bir boş çıkış seç.
 tum = dict(cihazlar); del cihazlar["hop"], cihazlar["mon"]
 assert k.eq_ac(True) == {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."} and not ayar()["acik"]
 cihazlar.update(tum); app.s["audio_hidden"] = ["mon"]; o.step()
-assert k.eq()["adaylar"] == [{"id": "mon", "ad": "Monitör"}, {"id": "hop", "ad": "Hoparlör"}] and not yazma
+assert k.eq()["adaylar"] == [{"id": "mon", "ad": "Monitör"}] and not yazma     # kullanılmayan (gizli) çıkış varken dinlenebilecek olan önerilmez
+secilebilir = lambda: [c["id"] for c in k.eq()["adaylar"]]
+ayar()["bos"] = "hop"; assert secilebilir() == ["mon", "hop"]                  # kayıtlı boş çıkış görünür olsa da listede; gizli başta
+ayar()["bos"] = "kulak"; assert secilebilir() == ["mon"]                        # hedef hiçbir zaman aday değil
+ayar()["bos"] = None
+for gizli in ([], ["kulak"], ["yok"]):                                          # hedef dışında etkin gizli yoksa hepsi
+    app.s["audio_hidden"] = gizli; assert secilebilir() == ["hop", "mon"], gizli
+app.s["audio_hidden"] = ["mon"]
 q.hata, q.hazirlar = "eski hata", {"kulak", "hop", "mon"}
 v = k.eq_ac(True)
 assert v["acik"] and v["calisiyor"] and v["hata"] == "" and v["bos"] == "mon" and v["hedef"]["id"] == "kulak" and varsayilan[0] == "mon"
