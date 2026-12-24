@@ -1,0 +1,4 @@
+LIBRARY eklenti
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow   PRIVATE

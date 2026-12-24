@@ -1,0 +1,28 @@
+# Ses eklentisi (ses-eklentisi/) değişince derler ve sınar; DLL çıktı olarak iner.
+name: Ses eklentisi
+
+on:
+  push:
+    paths: ["ses-eklentisi/**", ".github/workflows/ses-eklentisi.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Derle ve sına
+        shell: cmd
+        run: ses-eklentisi\derle.bat
+      - name: Geri almayı sına
+        shell: powershell
+        run: ses-eklentisi\deneme_sina.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ses-eklentisi
+          path: ses-eklentisi/cikti/eklenti.dll
+          if-no-files-found: error
