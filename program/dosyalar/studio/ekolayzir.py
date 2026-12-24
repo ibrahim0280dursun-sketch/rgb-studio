@@ -289,7 +289,8 @@ def _duzey_esitle(bos, hedef, eski, oku, yaz):
 
 def _hata_metni(e):
     metin = str(e) or repr(e)
-    return "Ses cihazı çıkarıldı ya da ayarı değişti" if "0x88890004" in metin else f"Ekolayzır çalışamadı: {metin}"
+    cikti = any(k in metin for k in ("0x88890004", "-2004287484"))      # aynı hata: soundcard'ın ve ctypes'ın yazışı
+    return "Ses cihazı çıkarıldı ya da ayarı değişti" if cikti else f"Ekolayzır çalışamadı: {metin}"
 
 
 def _dongu(kuyruk, soyle, kilitle, akis_ac, oku, yaz, geri):
@@ -353,7 +354,7 @@ def _son_care(cift, geri, cik, sure=2):
     if cift:
         t = threading.Thread(target=ver, daemon=True)
         t.start()
-        t.join(.8)                              # toplamı durdur'un beklediği 3 sn'nin altında
+        t.join(5)                               # ana süreç yaşıyorsa durdur zaten 3 sn'de bitirir
     cik(0)
 
 
@@ -415,7 +416,7 @@ class Ekolayzir:
         self.hata, self.takilma = "", 0
         self.degisti = lambda: None             # durum değişince okuyan iş parçacığından, kilitsiz çağrılır
         self._kilit = threading.Lock()
-        self._no, self._nabiz, self._takilan = 0, False, None
+        self._no, self._nabiz, self._haberde, self._takilan = 0, False, False, None
         self._surec = self._kuyruk = self._son = self._calisan = self._olum = None
 
     @property
@@ -530,17 +531,21 @@ class Ekolayzir:
             with self._kilit:
                 if p is not self._surec:        # durdur kendisi bitirir
                     return
-                eksik, self._nabiz = 0 if self._nabiz else eksik + 1, False
+                # degisti sürerken gelen nabızlar boruda bekler, okunmaz: eksik sayılmaz
+                eksik, self._nabiz = 0 if self._nabiz or self._haberde else eksik + 1, False
                 if eksik < (NABIZ_EKSIK if self._calisan else ACILIS_EKSIK):
                     continue
                 self._takilan = p
             return p.kill()
 
     def _haber(self):
+        self._haberde = True
         try:
             self.degisti()
         except Exception as e:                  # okuyan iş parçacığı ölürse yardımcının bittiği görülmez
             write_log(repr(e), "ekolayzır")
+        finally:
+            self._haberde = False
 
 
 EQ = Ekolayzir()

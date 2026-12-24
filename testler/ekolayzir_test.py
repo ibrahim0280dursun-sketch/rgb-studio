@@ -106,6 +106,7 @@ k, soz, geri, duzey, is_ = dongu(); k.put(None); is_.join(5); assert not geri an
 k, soz, geri, duzey, is_ = dongu(); k.put(msg("kulak")); bekle(lambda: soz)
 SahteAkis.hepsi[0].hata = RuntimeError("Error 0x88890004"); is_.join(5)
 assert "çıkarıldı" in soz[-1]["hata"] and geri == [("bos", "kulak")]
+assert "çıkarıldı" in e._hata_metni(OSError(None, "Aygıt geçersiz", None, -2004287484))      # aynı hata, ctypes'ın yazışıyla
 k, soz, geri, duzey, is_ = dongu(); k.put(msg("yok")); is_.join(5); assert soz[-1]["hata"] and geri == [("bos", "yok")]     # açılışta hata
 def dolu(): raise RuntimeError("meşgul")
 k, soz, geri, duzey, is_ = dongu(dolu); k.put(msg("kulak")); is_.join(5)
@@ -250,11 +251,15 @@ assert q.pid and len(olay) == 1                          # nabız degisti'yi ça
 p.uyku = .6; time.sleep(.65); p.soyle({"nabiz": 1}); time.sleep(.1); assert q.pid        # uyku: tek kaçan nabız
 bekle(lambda: q.pid is None); assert p.olduruldu and not q.hazir("kulak"); bekle(lambda: len(olay) == 2 and gunluk); assert "yanıt vermiyor" in gunluk[0][0]
 q.calistir("bos", "kulak", e.DUZ); bekle(lambda: q.hata); assert SahteSurec.son.olduruldu and "yanıt vermiyor" in q.hata      # açılışta takılan da biter
+q.unut(); q.degisti = lambda: time.sleep(.6); q.calistir("bos", "kulak", e.DUZ); p = SahteSurec.son; calisiyor()      # yavaş degisti: nabızlar boruda bekler
+for _ in range(20): p.soyle({"nabiz": 1}); time.sleep(.04)
+assert q.hazir("kulak") and not p.olduruldu; q.durdur()
 e.NABIZ = 1
 
 # ana süreç gitti, _dongu takıldı: varsayılan yine verilir, geri verme de takılsa süreç biter
 cik, verilen = [], []
 e._son_care(("bos", "kulak"), lambda *a: verilen.append(a), cik.append, 0); assert verilen == [("bos", "kulak")] and cik == [0]
+e._son_care(("bos", "kulak"), lambda *a: (time.sleep(1.2), verilen.append(a)), cik.append, 0); assert len(verilen) == 2 and cik == [0, 0]; cik.pop()      # yavaş ama biten geri verme yarıda kesilmez
 e._son_care(("bos", "kulak"), lambda *a: time.sleep(30), cik.append, 0); assert cik == [0, 0]
 e._son_care(None, 1 / 1, cik.append, 0); assert cik == [0, 0, 0]
 if sys.platform == "win32":
