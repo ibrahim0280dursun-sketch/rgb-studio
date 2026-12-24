@@ -1,8 +1,9 @@
 """Ses çıkışı önceliği: Windows'un varsayılan ses çıkışını, kullanıcının sıraladığı listede kullanılabilir olan
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
 USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Tekil nesne: OUTPUTS.
+Ekolayzır açıkken varsayılan, sesi duyulmayan "boş çıkış"tır; seçilen cihaz ekolayzırın "hedef"i olur (OutputSwitch.step).
 
-Bağlı olduğu modüller: dpi, kayit, ozellikler, ses
+Bağlı olduğu modüller: dpi, ekolayzir, kayit, ozellikler, ses
 """
 
 import ctypes
@@ -12,6 +13,7 @@ import time
 
 from . import ozellikler
 from .dpi import hid_path
+from .ekolayzir import DUZ, EQ
 from .ses import AUDIO, com_init
 from .kayit import write_log
 
@@ -29,12 +31,23 @@ def otomatik(s):
     return bool(s.get("audio_auto")) and ozellikler.acik(s, "ses")
 
 
+def eq_acik(s):
+    return bool((s.get("eq") or {}).get("acik")) and ozellikler.acik(s, "ses")
+
+
 def pick_speaker(order, hidden, active, head=None, head_on=True):
     """Öncelik sırasında kullanılabilir ilk cihaz: gizli değil, Windows'ta etkin, kulaklıksa açık. Yoksa None."""
     for i in order:
         if i in active and i not in hidden and (i != head or head_on):
             return i
     return None
+
+
+def _siradaki(s, active, bos=None, head=None, head_on=True):
+    """Ayardaki sıraya göre seçilecek çıkış; bos: seçilemeyen boş çıkış."""
+    order = list(s.get("audio_order") or [])
+    order += [i for i in active if i not in order]
+    return pick_speaker(order, [*(s.get("audio_hidden") or []), bos], active, head, head_on)
 
 
 def headset_path(tag=None):
@@ -57,11 +70,12 @@ def _com_call(p, index, *args):
     return ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *[type(a) for a in args])(vt[index])(p, *args)
 
 
-def set_default_speaker(dev_id):
-    """Windows'un varsayılan ses çıkışını değiştirir. Resmî API yok: Ses panelinin de kullandığı IPolicyConfig."""
+def set_default_speaker(dev_id, roller=(0, 1, 2)):
+    """Windows'un varsayılan ses çıkışını değiştirir. Resmî API yok: Ses panelinin de kullandığı IPolicyConfig.
+    roller: 0 oyun/sistem, 1 müzik, 2 iletişim (Discord vb.)"""
     p = _com_create("{870af99c-171d-4f9e-af0d-e63df40c2bc9}", "{f8679f50-850a-41cf-9c72-430f290290c8}")
     try:
-        for role in (0, 1, 2):          # oyun/sistem, müzik, iletişim (Discord vb.)
+        for role in roller:
             _com_call(p, 13, ctypes.c_wchar_p(dev_id), ctypes.c_int(role))   # SetDefaultEndpoint
     finally:
         _com_call(p, 2)
@@ -119,13 +133,16 @@ class OutputSwitch:
         self.head_on = None       # None: durumu bilinmiyor (alıcı yok, ayar kapalı ya da sorguya cevap gelmedi)
         self.view = None          # arayüz için son durum {"active", "cur", "head", "head_on"}
         self.avail = None
-        self.get_s = self.on_change = None
+        self.get_s = self.on_change = self.kaydet = None
+        self.kilit = threading.RLock()      # step izleyiciden, ekolayzırdan ve sayfadan çağrılır
+        self.kapandi = False      # program kapanıyor: step artık bir şey değiştirmez
         self.started = False
         self.error = None
 
-    def start(self, get_s, on_change):
-        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca okunur). on_change: durum değişince çağrılır."""
-        self.get_s, self.on_change = get_s, on_change
+    def start(self, get_s, on_change, kaydet):
+        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca `eq` değiştirilir). on_change: durum değişince çağrılır.
+        kaydet: ayarları diske yazar, yazamadıysa False döner."""
+        self.get_s, self.on_change, self.kaydet = get_s, on_change, kaydet
         if sys.platform == "win32" and not self.started:
             self.started = True
             threading.Thread(target=self._watch, daemon=True, name="ses çıkışı").start()
@@ -135,22 +152,78 @@ class OutputSwitch:
         """Sıra / gizleme / ayar değişti: listeyi hemen yeniden değerlendir."""
         self.kick.set()
 
+    def gercek(self, dev):
+        """Sesin asıl gittiği çıkış: dev bizim varsayılan yaptığımız boş çıkışsa hedef, değilse dev."""
+        eq = self.get_s().get("eq") or {}
+        return eq["hedef"] if eq.get("hedef") and dev == eq["bos"] else dev
+
+    def _istenen(self, eq, win, active):
+        """win: Windows'un varsayılanı. eq["hedef"] doluyken varsayılan boş çıkış değilse kullanıcı başka çıkış seçmiştir;
+        boş çıkış kaybolduysa seçen Windows'tur, hedef aynı kalır."""
+        return eq["hedef"] if eq.get("hedef") and (win == eq["bos"] or eq["bos"] not in active) else win
+
+    def _dogrudan(self, eq, win, cur):
+        """Varsayılan cur olur; hedef kaydı ancak bundan sonra silinir (arada kapanırsak açılışta onarılsın)."""
+        if cur != win:
+            set_default_speaker(cur)
+            AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
+        if eq.get("hedef"):
+            eq["hedef"] = None
+            self.kaydet()
+
+    def geri_al(self):
+        """Ekolayzırı durdurur; varsayılan bizim yüzümüzden boş çıkıştaysa hedefe verir."""
+        com_init()
+        with self.kilit:
+            s = self.get_s() if self.get_s else {}
+            eq = s.get("eq") or {}
+            if eq.get("hedef"):
+                active, win = list_speakers(), default_speaker_id()
+                cur = self._istenen(eq, win, active)
+                if cur not in active:
+                    cur = _siradaki(s, active, eq["bos"])
+                if cur:
+                    self._dogrudan(eq, win, cur)      # önce ses dönsün: yardımcının bitmesi 3 sn sürebilir
+            EQ.durdur()
+
     def step(self, forced=False):
+        with self.kilit:
+            if not self.kapandi:
+                self._step(forced)
+
+    def _step(self, forced):
         s = self.get_s()
-        active, cur = list_speakers(), default_speaker_id()
+        eq = s.get("eq") or {}
+        active, win, bos = list_speakers(), default_speaker_id(), eq.get("bos")
+        cur = self._istenen(eq, win, active)
+        ekolu = eq_acik(s) or bool(eq.get("hedef"))        # boş çıkış seçilemez, ses orada kalamaz
         head = next((i for i, n in active.items() if HEADSET_SPEAKER in n), None)
         # durumu bilinmeyen kulaklık: ses şu an ondaysa açık say, değilse kapalı
         head_on = self.head_on if self.head_on is not None else cur == head
         avail = (tuple(sorted(active)), self.head_on)
         # yalnızca kullanılabilir cihazlar değişince geç: kullanıcının Windows'tan elle seçtiği cihaza dokunma
-        if (forced or avail != self.avail) and otomatik(s):
-            order = list(s.get("audio_order") or [])
-            order += [i for i in active if i not in order]
-            target = pick_speaker(order, s.get("audio_hidden") or [], active, head, head_on)
-            if target and target != cur:
-                set_default_speaker(target)
-                cur = target
-                AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
+        if (forced or avail != self.avail) and otomatik(s) or ekolu and (cur == bos or cur not in active):
+            cur = _siradaki(s, active, bos if ekolu else None, head, head_on) or cur
+        yol = eq_acik(s) and bos in active and cur in active and cur != bos
+        if yol:
+            EQ.calistir(bos, cur, eq["cihaz"].get(cur, DUZ))
+        if eq.get("acik") and EQ.hata:          # başlatılamadı ya da iki kez öldü: nedeni kartta yazar
+            eq["acik"] = yol = False
+            self.kaydet()
+        if yol and EQ.hazir(cur):
+            if (win, eq["hedef"]) != (bos, cur):
+                eski, eq["hedef"] = eq["hedef"], cur
+                if self.kaydet() is False:      # önce diske: iki süreç birden ölürse açılışta onarılabilsin
+                    eq["hedef"] = eski
+                    raise OSError("ayarlar diske yazılamadı")
+                set_default_speaker(bos, (0, 1))
+                set_default_speaker(cur, (2,))      # aramalar gecikmesin
+                AUDIO.rebind = True
+        else:
+            if cur in active:
+                self._dogrudan(eq, win, cur)
+            if not yol:
+                EQ.durdur()
         self.avail = avail
         view = {"active": active, "cur": cur, "head": head, "head_on": head_on}
         if view != self.view:
@@ -224,6 +297,11 @@ OUTPUTS = OutputSwitch()
 
 
 # ---- arayüz için (kopru) ----
+def _bos(s):
+    """Ekolayzır açıkken listelerde görünmeyen boş çıkış; kapalıyken None."""
+    return s["eq"]["bos"] if eq_acik(s) else None
+
+
 def audio_rows(s, view):
     """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıranın sonuna,
     adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.
@@ -233,7 +311,7 @@ def audio_rows(s, view):
         return None
     active = view["active"]
     names, order = {**(s.get("audio_names") or {}), **active}, list(s.get("audio_order") or [])
-    hidden = list(s.get("audio_hidden") or [])
+    hidden, yeni = list(s.get("audio_hidden") or []), {}       # yeni: {eski kimlik: yenisi}
     # Windows aynı cihaza bazen yeni kimlik verir (başka USB girişi, sürücü güncellemesi): bağlı olmayan eski kayıt listede
     # ikinci kez görünmesin; sırası ve gizliliği yeni kimliğe geçer (13.20)
     for dev in [i for i in active if i not in order]:
@@ -241,12 +319,21 @@ def audio_rows(s, view):
         if old is None:
             order.append(dev)
         else:
-            order[order.index(old)] = dev
+            order[order.index(old)], yeni[old] = dev, dev
             hidden = [dev if i == old else i for i in hidden]
     drop = {i for i in names if i not in active and names[i] in active.values()}
+    eq = s.get("eq") or {}
+    if drop and eq:
+        with OUTPUTS.kilit:                 # step aynı kayıtları değiştirir
+            for old in drop:
+                dev = yeni.get(old) or next(i for i in active if active[i] == names[old])
+                eq.update({k: dev for k in ("bos", "hedef") if eq[k] == old})
+                if old in eq["cihaz"]:
+                    eq["cihaz"].setdefault(dev, eq["cihaz"].pop(old))
     names = {i: n for i, n in names.items() if i not in drop}
     order, hidden = [i for i in order if i not in drop], [i for i in hidden if i not in drop]
     s["audio_names"], s["audio_order"], s["audio_hidden"] = names, order, hidden
+    bos = _bos(s)
 
     def state(dev):
         if dev == view["cur"]:
@@ -255,14 +342,14 @@ def audio_rows(s, view):
             return "missing"
         return "off" if dev == view["head"] and not view["head_on"] else "ready"
     return {"shown": [{"id": d, "name": names.get(d, d), "state": state(d), "active": d in active}
-                      for d in order if d not in hidden],
-            "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names]}
+                      for d in order if d not in hidden and d != bos],
+            "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names and d != bos]}
 
 
 def audio_move(s, dev, step):
     """Cihazı görünen listede bir yukarı (-1) / aşağı (+1) taşır. Taşındıysa True."""
     order = list(s.get("audio_order") or [])
-    hidden = s.get("audio_hidden") or []
+    hidden = [*(s.get("audio_hidden") or []), _bos(s)]
     shown = [i for i in order if i not in hidden]
     k = shown.index(dev) + step
     if not 0 <= k < len(shown):

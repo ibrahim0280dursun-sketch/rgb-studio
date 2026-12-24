@@ -78,5 +78,20 @@ for modul, koy in ((kurulum, lambda: kurulum.make_shortcut("x.lnk", "x.exe", "")
         with mock.patch.object(modul.subprocess, "run", return_value=subprocess.CompletedProcess([], kod, "", "")), \
              mock.patch.object(ikon, "ensure_launcher_exe", return_value="x.exe"), mock.patch.object(modul, "simgeleri_tazele") as t:
             assert koy() is (kod == 0) and t.called is (kod == 0)
+# --- ekolayzırdan kalan varsayılan ses çıkışı: yalnızca biz aldıysak ve hâlâ oradaysa geri verilir
+import json
+from studio import ses_cikis
+for eq, varsayilan, beklenen in (({"bos": "mon", "hedef": "kulak"}, "mon", ["kulak"]), ({"bos": "mon", "hedef": "kulak"}, "hop", []),
+                                 ({"bos": "mon"}, "mon", []), ("bozuk", "mon", []), (None, "mon", [])):
+    u, r, a = kok(); verilen = []
+    if eq is not None:
+        with open(os.path.join(a, "rgb_studio_ayarlar.json"), "w", encoding="utf-8") as f:
+            f.write("{bozuk" if eq == "bozuk" else json.dumps({"eq": eq}))
+    with mock.patch.object(ses_cikis, "default_speaker_id", lambda: varsayilan), mock.patch.object(ses_cikis, "set_default_speaker", verilen.append):
+        k.ses_cikisini_geri_al()
+    assert verilen == beklenen, (eq, varsayilan)
+with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
+     mock.patch.object(k, "ses_cikisini_geri_al") as g:
+    k.close_app(); assert g.called
 shutil.rmtree(td, ignore_errors=True)
 print("KURULUM TESTİ OK")

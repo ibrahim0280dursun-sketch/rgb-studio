@@ -78,4 +78,84 @@ def al2(p, sira, *g):
 al2.kok = "kok"; sd._guid = lambda m: m
 sd.EQ = types.SimpleNamespace(pid=None); assert len(list(sd._oturumlar(al2))) == 2
 al.__dict__.clear(); sd.EQ.pid = os.getpid(); assert [x[0] for x in sd._oturumlar(al2)] == [""]
+# --- ekolayzır: varsayılan boş çıkışa (mon) ancak yardımcı hazırken geçer, ses hiçbir durumda orada kalmaz
+class SahteEQ:
+    def __init__(self): self.hata, self.hazirlar, self.yollanan, self.durdu, self.acilmaz = "", set(), [], 0, False
+    def calistir(self, bos, hedef, bant):
+        if self.acilmaz: self.hata = "açılamadı"
+        self.yollanan.append((bos, hedef, list(bant)))
+    def hazir(self, hedef): return hedef in self.hazirlar
+    def durdur(self): self.durdu += 1
+IKI, HEPSI = (0, 1), (0, 1, 2)
+def kur(varsayilan="kulak", eq=None, hazir=("kulak", "hop"), oto=False, **ek):
+    """Dönüş: ayar, OutputSwitch, SahteEQ, etkin çıkışlar, iş listesi (varsayılan yazmaları ve kayıtlar, sırayla)."""
+    s = {"audio_auto": oto, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": [], "eq": r.eq_temizle({"acik": True, "bos": "mon", **(eq or {})}), **ek}
+    etkin, isler, o = dict(act), [], r.OutputSwitch()
+    state["cur"] = varsayilan
+    def yaz(i, roller=HEPSI):
+        isler.append((i, roller))
+        if 0 in roller: state["cur"] = i
+    r.list_speakers, r.set_default_speaker, r.EQ = (lambda: dict(etkin)), yaz, SahteEQ()
+    r.EQ.hazirlar = set(hazir)
+    o.get_s, o.on_change, o.kaydet = (lambda: s), (lambda: None), lambda: isler.append(("kayıt", s["eq"]["hedef"]))
+    return s, o, r.EQ, etkin, isler
+def acik_kur(**k):
+    """Ses kulak'a gidiyor, varsayılan mon'da; iş listesi boş."""
+    x = kur(**k); x[1].step(); assert x[4] == [("kayıt", "kulak"), ("mon", IKI), ("kulak", (2,))] and x[1].view["cur"] == "kulak"; x[4].clear(); return x
+
+s, o, q, etkin, isler = kur(hazir=()); o.step()
+assert not isler and o.view["cur"] == "kulak" and q.yollanan == [("mon", "kulak", [0] * 10)] and not q.durdu
+q.hazirlar = {"kulak"}; r.AUDIO.rebind = False; o.step()
+assert isler == [("kayıt", "kulak"), ("mon", IKI), ("kulak", (2,))] and o.view["cur"] == "kulak" and r.AUDIO.rebind       # önce diske, sonra yönlendirme
+assert o.gercek("mon") == "kulak" and o.gercek("hop") == "hop"
+isler.clear(); o.step(); assert not isler
+state["cur"] = "hop"; o.step(); assert isler == [("kayıt", None)] and o.view["cur"] == "hop" and s["eq"]["hedef"] is None      # Windows'tan hop seçildi; henüz hazır değil
+q.hazirlar = {"hop"}; isler.clear(); o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))] and o.view["cur"] == "hop"
+s["eq"]["cihaz"]["hop"] = [3] * 10; o.step(); assert q.yollanan[-1] == ("mon", "hop", [3] * 10)
+s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.step(); assert isler == [("kayıt", "hop"), ("mon", IKI), ("hop", (2,))]     # yardımcı zaten hazırsa hemen
+
+s, o, q, etkin, isler = acik_kur(oto=True); o.head_on = False; q.hazirlar = set(); o.step()          # kulaklık kapandı
+assert isler == [("hop", HEPSI), ("kayıt", None)] and o.view["cur"] == "hop" and q.yollanan[-1][1] == "hop" and not q.durdu
+for sira in (["kulak", "hop", "mon"], ["mon", "kulak", "hop"]):                                       # hedef çıkarıldı, otomatik geçiş kapalı
+    s, o, q, etkin, isler = acik_kur(audio_order=sira); del etkin["kulak"]; o.step(); assert o.view["cur"] == "hop" and isler[-1] == ("hop", (2,)), isler
+s, o, q, etkin, isler = acik_kur(); del etkin["kulak"], etkin["hop"]; o.step(); o.step()              # gidecek başka çıkış yok: hedef unutulmaz
+assert not isler and s["eq"]["hedef"] == "kulak" and q.durdu
+etkin["kulak"] = "Kulaklık"; q.hazirlar = set(); o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)]
+s, o, q, etkin, isler = kur("mon"); o.step(); assert o.view["cur"] == "hop" and state["cur"] == "mon" and s["eq"]["hedef"] == "hop"      # varsayılan zaten boş çıkıştı: hedef olamaz (kulaklığın durumu bilinmiyor: atlanır)
+
+s, o, q, etkin, isler = acik_kur(); q.hazirlar = set(); o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and s["eq"]["acik"]      # yardımcı öldü
+s, o, q, etkin, isler = acik_kur(); q.hazirlar, q.hata = set(), "öldü"; o.step()
+assert state["cur"] == "kulak" and s["eq"]["acik"] is False and s["eq"]["hedef"] is None and q.durdu
+s, o, q, etkin, isler = kur(); q.acilmaz = True; o.step(); assert s["eq"]["acik"] is False and isler == [("kayıt", None)] and q.durdu          # başlatılamadı: degisti gelmez
+s, o, q, etkin, isler = acik_kur(); del etkin["mon"]; state["cur"] = "hop"; o.step()                  # boş çıkış kayboldu, Windows başkasını seçti
+assert state["cur"] == "kulak" and s["eq"]["hedef"] is None and s["eq"]["acik"] and q.durdu
+s, o, q, etkin, isler = acik_kur(); s["kapali"] = ["ses"]; o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and s["eq"]["acik"] and q.durdu
+s, o, q, etkin, isler = acik_kur(); eski_kaydet = o.kaydet; q.hazirlar = {"hop"}; state["cur"] = "hop"; o.kaydet = lambda: False
+try: o.step(); assert False
+except OSError: assert s["eq"]["hedef"] == "kulak" and not isler                                      # diske yazılamadı: yönlendirilmez
+o.kaydet = eski_kaydet; o.step(); assert state["cur"] == "mon" and s["eq"]["hedef"] == "hop"
+
+# açılışta onarım: yalnızca varsayılanı biz almışsak
+s, o, q, etkin, isler = kur("mon", {"acik": False, "hedef": "kulak"}); o.step(); assert isler == [("kulak", HEPSI), ("kayıt", None)]
+s, o, q, etkin, isler = kur("mon", {"acik": False}); o.step(); assert not isler and o.view["cur"] == "mon"
+s, o, q, etkin, isler = kur("mon", {"acik": False, "hedef": "kulak"}); del etkin["kulak"]; o.step(); assert state["cur"] == "hop"
+
+# kapanış: geri verilir, sonra hiçbir adım yeniden yönlendirmez
+s, o, q, etkin, isler = acik_kur(); o.kapandi = True; o.geri_al(); assert isler == [("kulak", HEPSI), ("kayıt", None)] and q.durdu == 1
+isler.clear(); o.step(True); assert not isler and state["cur"] == "kulak"
+s, o, q, etkin, isler = acik_kur(); state["cur"] = "hop"; o.geri_al(); assert isler == [("kayıt", None)] and state["cur"] == "hop"      # kullanıcının seçimine dokunulmaz
+s, o, q, etkin, isler = acik_kur(); del etkin["kulak"]; o.geri_al(); assert state["cur"] == "hop"      # hedef az önce çıkarılmış
+s, o, q, etkin, isler = kur("mon", {"acik": False}); o.geri_al(); assert not isler
+r.OutputSwitch().geri_al()                                                                            # hiç başlamadı
+
+# sayfa: boş çıkış listelerde yok, sırada görünmeyen engel değil; yeni kimlik ekolayzır kayıtlarına da geçer
+s, *_ = kur(eq={"hedef": "kulak", "cihaz": {"kulak": [1] * 10}}, audio_names=dict(act))
+s["audio_order"] = ["hop", "mon", "kulak"]; v = {"active": {"kulak2": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}, "cur": "kulak2", "head": None, "head_on": True}
+w = r.audio_rows(s, v); assert [x["id"] for x in w["shown"]] == ["hop", "kulak2"] and not w["hidden"]
+assert s["eq"]["hedef"] == "kulak2" and s["eq"]["cihaz"] == {"kulak2": [1] * 10} and s["eq"]["bos"] == "mon"
+assert r.audio_move(s, "kulak2", -1) and [x["id"] for x in r.audio_rows(s, v)["shown"]] == ["kulak2", "hop"]
+s["audio_hidden"] = ["mon"]; assert not r.audio_rows(s, v)["hidden"]
+s["eq"]["acik"] = False; assert r.audio_rows(s, v)["hidden"] == [{"id": "mon", "name": "Monitör"}]
+s["eq"]["cihaz"]["kulak0"] = [5] * 10; s["audio_names"]["kulak0"] = "Kulaklık"; s["audio_order"].append("kulak0"); s["eq"]["bos"] = "kulak0"
+r.audio_rows(s, v); assert s["eq"]["cihaz"] == {"kulak2": [1] * 10} and s["eq"]["bos"] == "kulak2"        # yenisinin kendi ayarı ezilmez
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")

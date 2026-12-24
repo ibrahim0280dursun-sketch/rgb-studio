@@ -3,7 +3,7 @@ tepsiyi, OpenRGB bekçisini, çakışma izleyiciyi, cihaz listesini, temaları v
 sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gider, motor ve arka plan iş parçacıkları
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
-Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
+Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
 sarki_modlari, ses, ses_cikis, sistem, tema, tepkiler, tuslar, yerlesim
 """
 
@@ -27,6 +27,7 @@ from .sahne import bright_from_pct, pct_from_speed, set_slider_max, SLIDER_MAX
 from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
 from .fan import FAN
 from .kayit import write_log
+from .ekolayzir import EQ, eq_temizle
 from .ses_cikis import OUTPUTS
 from . import gorev_cubugu, guncelleme, ozellikler
 from .duvar_studio import kutuphane
@@ -53,10 +54,12 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         """Ayarları okur, motorla paylaşılan alanları kurar. İş parçacıklarını başlatmaz: çağıran _start_background() der."""
         self.s = load_settings()
         upgrade_settings(self.s)
+        self.s["eq"] = eq_temizle(self.s.get("eq"))
         self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
 
         self.lock = threading.Lock()
+        self._kayit_kilidi = threading.Lock()  # sayfa ve ses çıkışı aynı anda kaydedebilir: ikisi de aynı geçici dosyaya yazar
         self.cmds = queue.Queue()
         self.uiq = queue.Queue()
         self.wake = threading.Event()          # mod/renk değişince ve bas vurunca motoru hemen uyandırır
@@ -163,7 +166,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
-        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
+        EQ.degisti = OUTPUTS.step
+        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
             threading.Thread(target=guncelleme.find, args=(lambda *f: self.uiq.put(("update_found", f)),),
                              daemon=True).start()
@@ -493,6 +497,11 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._quitting = True
         self.running = False
         self.wake.set()
+        try:                                   # kayıttan önce: silinen eq["hedef"] de yazılsın
+            OUTPUTS.kapandi = True
+            OUTPUTS.geri_al()
+        except Exception as e:                 # eq["hedef"] kalır, sonraki açılış onarır
+            write_log(f"Varsayılan ses çıkışı geri verilemedi: {e!r}", "ses çıkışı")
         if not getattr(self, "_settings_reset", False):     # "Bütün ayarları sıfırla" sonrası yazılmaz
             self._save_now()
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
@@ -512,21 +521,26 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                           selected=sorted(self.sel), fans=sorted(self.fans), c1=list(self.params.c1), c2=list(self.params.c2))
 
     def _save_now(self):
-        self._collect_settings()
-        save_settings(self.s)
-        self._saved_json = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
+        with self._kayit_kilidi:
+            self._collect_settings()
+            yazildi = save_settings(self.s)
+            self._saved_json = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str) if yazildi else None
 
     def _autosave(self):
         """Ayarlar yalnızca kapanışta yazılırdı: bilgisayar kapanınca / yeniden başlayınca program kapanış
         adımını yapamadan sonlandığından son değişiklikler kayboluyordu. Artık kullanıcı bir şey değiştirince
-        (Kopru._kaydet) yazılır; içerik aynıysa diske yazılmaz."""
+        (Kopru._kaydet) yazılır; içerik aynıysa diske yazılmaz. Dönüş: ayarların bu hâli diskte mi."""
         if getattr(self, "_quitting", False) or getattr(self, "_settings_reset", False):
-            return
+            return False
         try:
-            self._collect_settings()
-            cur = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
-            if cur != getattr(self, "_saved_json", None):
-                save_settings(self.s)
-                self._saved_json = cur
+            with self._kayit_kilidi:
+                self._collect_settings()
+                cur = json.dumps(self.s, sort_keys=True, ensure_ascii=False, default=str)
+                if cur != getattr(self, "_saved_json", None):
+                    if not save_settings(self.s):
+                        return False
+                    self._saved_json = cur
+            return True
         except Exception as e:
             write_log(f"otomatik kayıt yapılamadı: {e}", "ayarlar")
+            return False

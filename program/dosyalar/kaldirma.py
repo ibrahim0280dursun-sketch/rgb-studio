@@ -2,7 +2,7 @@
 """RGB Studio'yu kaldırır (Kaldir.bat çalıştırır; Sistem > Programı kaldır ve Windows Ayarlar > Uygulamalar da bunu açar).
 
 Sorular başta sorulur (sorular), sonra kurulumun TERSİ sırayla:
-  0) Açık RGB Studio'yu kapatır (fanlar BIOS'a döner).
+  0) Açık RGB Studio'yu kapatır (fanlar BIOS'a döner); ekolayzırdan kalan varsayılan ses çıkışını geri verir.
   4) Ayarlar > Uygulamalar kaydını ve kısayolları siler (masaüstü, program klasörü, Başlat menüsü).
      Windows açılışında başlatma kaydını (HKCU Run "RGB Studio") ve yönetici görevini siler.
   3) RGB Studio.exe'leri siler (program klasöründeki başlatıcı ve runtime klasörü).
@@ -101,6 +101,25 @@ def close_app():
         "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }")
     pids = [p for p in (r.stdout or "").split() if p.isdigit()]
     line(f"  {len(pids)} takılı işlem zorla kapatıldı." if pids else "  Kapalı.")
+    ses_cikisini_geri_al()
+
+
+def ses_cikisini_geri_al():
+    """Program düzgün kapanmadıysa Windows'un varsayılanı ekolayzırın sesi duyulmayan boş çıkışında kalmış olabilir."""
+    try:
+        with open(os.path.join(APP_DIR, "rgb_studio_ayarlar.json"), encoding="utf-8") as f:
+            eq = json.load(f).get("eq") or {}
+        if not eq.get("hedef"):
+            return
+        from studio import ses, ses_cikis
+        ses.com_init()
+        if ses_cikis.default_speaker_id() == eq["bos"]:
+            ses_cikis.set_default_speaker(eq["hedef"])
+            line("  Varsayılan ses çıkışı geri verildi.")
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        line(f"  Varsayılan ses çıkışına bakılamadı, sesin gelmezse Windows'un ses ayarından seç: {e}")
 
 
 def remove_shortcuts_and_autostart():

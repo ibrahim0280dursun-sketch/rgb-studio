@@ -149,7 +149,8 @@ def load_settings():
 
 def save_settings(s):
     """Güvenli yazma: önce geçici dosyaya yazılır, diske işlenir, sonra tek adımda yerine konur. Elektrik kesilir /
-    bilgisayar kapanırsa ayar dosyası yarım kalıp sıfırlanmaz; bir önceki sağlam dosya .yedek olarak durur."""
+    bilgisayar kapanırsa ayar dosyası yarım kalıp sıfırlanmaz; bir önceki sağlam dosya .yedek olarak durur.
+    Dönüş: yazıldı mı."""
     tmp = SETTINGS_FILE + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
@@ -163,11 +164,13 @@ def save_settings(s):
             except (OSError, ValueError):
                 pass
         os.replace(tmp, SETTINGS_FILE)
+        return True
     except (OSError, TypeError, ValueError):
         try:
             os.remove(tmp)
         except OSError:
             pass
+        return False
 
 
 TR_ALPHA = "abcçdefgğhıijklmnoöprsştuüvyz"
