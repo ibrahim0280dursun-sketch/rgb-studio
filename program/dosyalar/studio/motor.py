@@ -445,7 +445,8 @@ class Motor:
                 cols[i] = c.lock_col
         if c.lock_flash:
             for name, on, t0 in list(INPUT.lock_flash):
-                age, life = time.time() - t0, c.kb_life if on else LOCK_FLASH_TIME
+                # kapanış, tuş tepkisinden önce bitmez: yoksa alttaki tepki ışığı sonda bir anda görünür
+                age, life = time.time() - t0, c.kb_life if on else max(LOCK_FLASH_TIME, c.kb_life)
                 # yalnızca son basış: açılıp hemen kapatılınca önceki yanıp sönme biter
                 if age >= life or not c.lock_cfg.get(name) or (on, t0) != INPUT.lock_track.get(name):
                     continue

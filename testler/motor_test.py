@@ -192,7 +192,12 @@ time.sleep(0.1); assert 0<renk(kb,capsi)[0]<200      # bir anda değil, yavaşç
 assert bekle(lambda: renk(kb,capsi)==(250,2,4), 1)                   # sonra yanıp sönme rengi tek başına
 while time.time()-t0<1.3: assert renk(kb,capsi)!=(1,250,3); time.sleep(0.05)
 assert bekle(lambda: renk(kb,capsi)==(1,250,3)); I.lock_key_press(caps); I.lock_key_release(caps); time.sleep(0.45); assert 20<renk(kb,capsi)[0]<230      # kapanınca yavaşça söner
-assert bekle(lambda: renk(kb,capsi)[0]<5, 1); app.react_time={"kb":None,"ms":None}; kilit(False, True)
+assert bekle(lambda: renk(kb,capsi)[0]<5, 1.5)
+app._set_reaction("kb", r.KB_KEY); app.react_light={"kb":(0,0,255),"ms":None}; kilit(True, True); I.lock_track["caps"]=(True,0.0); time.sleep(0.3)
+t0=time.time(); kl.kw["on_press"](caps); kl.kw["on_release"](caps); mavi=[]
+while time.time()-t0<1.6: mavi.append(renk(kb,capsi)[2]); time.sleep(0.02)
+assert max(mavi[5:])<40, "kapanış ışığı bitince tuş tepkisi yeniden parladı"
+app._set_reaction("kb","Kapalı"); app.react_light={"kb":None,"ms":None}; app.react_time={"kb":None,"ms":None}; kilit(False, True)
 app.lock_keys["caps"]=True; app._update_lock_info(); assert "Caps (LED 7)" in app.lock_info and app._lock_found==[(kb,7)]; app.lock_keys["caps"]=False
 L=r.LockLights(); yz=[]; L.write=lambda d,f: yz.append((d,f)); D={"1038:161C":frozenset({"caps"})}
 I.lock_track.update({"caps":(True,1.0),"num":(True,1.0),"scroll":(False,1.0)}); L.update(D,0); assert bekle(lambda: yz==[("1038:161C",2)]), yz
