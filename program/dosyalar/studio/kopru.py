@@ -53,6 +53,7 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
 TEST_COLORS = {"Kırmızı": (255, 0, 0), "Yeşil": (0, 255, 0), "Mavi": (0, 0, 255)}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
+HEDEF_YOK = "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla."
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
@@ -694,10 +695,12 @@ class Kopru:
         active, gizli = view.get("active", {}), s.get("audio_hidden") or []
         adaylar = sorted((i for i in active if i != hedef), key=lambda i: i not in gizli)
         ad = active.get(hedef) or (s.get("audio_names") or {}).get(hedef, hedef)
-        hata = view.get("hata", "")
-        if view and eq_acik(s) and eq["bos"] not in active:
+        hata = EQ.hata or view.get("hata", "")
+        if not hata and view and eq_acik(s) and eq["bos"] not in active:
             hata = f"{self._bos_yok()}. Bağlanınca ekolayzır kendiliğinden sürer."
-        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": EQ.hata or hata,
+        elif not hata and view and eq_acik(s) and hedef not in active:
+            hata = HEDEF_YOK
+        return {"acik": eq["acik"], "calisiyor": EQ.hazir(hedef), "hata": hata,
                 "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
                 "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"], "bos": eq["bos"],
                 "adaylar": [{"id": i, "ad": active[i]} for i in adaylar]}
@@ -741,7 +744,7 @@ class Kopru:
                 eq["acik"] = False
                 self._kaydet()
                 if any(c["id"] != eq["bos"] for c in sonuc["adaylar"]):
-                    return {"hata": "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla."}
+                    return {"hata": HEDEF_YOK}
                 return {"hata": "Boş çıkış yok: ekolayzır için sesi duyulmayan ikinci bir ses çıkışı gerekir."}
             return sonuc
 
@@ -820,9 +823,9 @@ class Kopru:
     def ses_cihaz(self, dev):
         """Ses çıkışını elle seçer; otomatik geçiş açıksa cihazlar değişene kadar bu seçim kalır (OutputSwitch.step)."""
         self._ses_izni()
-        if dev not in list_speakers() or dev == _bos(self._app.s):      # boş çıkış: aramaların sesi orada kalırdı
-            raise ValueError("Bu ses çıkışı artık bağlı değil")
         with OUTPUTS.kilit:             # izleyicinin adımı yazma ile adımın arasına girmesin
+            if dev not in list_speakers() or dev == _bos(self._app.s):      # boş çıkış: aramaların sesi orada kalırdı
+                raise ValueError("Bu ses çıkışı artık bağlı değil")
             set_default_speaker(dev)
             AUDIO.rebind = True         # şarkı modu yeni cihazı dinlesin
             OUTPUTS.step()              # ekolayzır açıksa yeni hedef bu olur (refresh değil: seçim ezilmesin)

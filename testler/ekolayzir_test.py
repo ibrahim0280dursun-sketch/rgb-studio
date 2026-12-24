@@ -427,6 +427,21 @@ assert k.eq_bos("hop") == {"hata": "Sesin gittiği çıkış boş çıkış olam
 # M6: cihaz okunamayınca iki yol da aynı şeyi söyler
 with mock.patch.object(o, "step", lambda *a: 1 / 0):
     assert k.ses_tara() == k.eq_ac(True) and "okunamadı" in k.ses_tara()["hata"]
+# ---- köprü denetiminden kalanlar ----
+# N1: boş çıkış denetimi de kilidin içinde: boş çıkış denetimle yazma arasında değişemez
+sifirla(); k.eq_ac(True); gorulen = []
+with mock.patch.object(km, "_bos", lambda s: gorulen.append(kilitli())), mock.patch.object(km, "ses_duzey", types.SimpleNamespace(durum=lambda: {})):
+    k.ses_cihaz("hop")
+assert gorulen[0] is True, gorulen
+
+# N2: kayıp boş çıkışın yazısı daha önemli hatanın üstünü örtmez
+sifirla(); k.eq_ac(True); del cihazlar["mon"]; varsayilan[0] = "kulak"; o.step()
+o.view = {**o.view, "hata": "yazılamadı"}; assert k.eq()["hata"] == "yazılamadı", k.eq()["hata"]
+q.hata = "yardımcı öldü"; assert k.eq()["hata"] == "yardımcı öldü"; q.hata = ""
+
+# N3: açıkken yalnızca boş çıkış kaldı: neden yazar, anahtar açık kalır
+sifirla(); k.eq_ac(True); del cihazlar["kulak"], cihazlar["hop"]; o.step(); v = k.eq()
+assert v["acik"] and v["hata"] == "Sesin verileceği çıkış yok: gizlenen çıkışlardan birini göster ya da başka bir çıkış bağla.", v
 app._quit()
 print("ekolayzır: köprü tamam"); sys.stdout.flush()
 _os._exit(0)
