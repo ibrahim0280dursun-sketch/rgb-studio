@@ -497,11 +497,10 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._quitting = True
         self.running = False
         self.wake.set()
-        try:                                   # kayıttan önce: silinen eq["hedef"] de yazılsın
-            OUTPUTS.kapandi = True
-            OUTPUTS.geri_al()
-        except Exception as e:                 # eq["hedef"] kalır, sonraki açılış onarır
-            write_log(f"Varsayılan ses çıkışı geri verilemedi: {e!r}", "ses çıkışı")
+        OUTPUTS.kapandi = True
+        t = threading.Thread(target=self._sesi_geri_ver, daemon=True)
+        t.start()
+        t.join(5)                              # kayıttan önce: silinen eq["hedef"] de yazılsın; takılan ses çağrısı kapanışı tutmasın
         if not getattr(self, "_settings_reset", False):     # "Bütün ayarları sıfırla" sonrası yazılmaz
             self._save_now()
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
@@ -512,6 +511,12 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 self.tray.stop()
             except Exception:
                 pass
+
+    def _sesi_geri_ver(self):
+        try:
+            OUTPUTS.geri_al()
+        except Exception as e:                 # eq["hedef"] kalır, sonraki açılış onarır
+            write_log(f"Varsayılan ses çıkışı geri verilemedi: {e!r}", "ses çıkışı")
 
     def _collect_settings(self):
         """Bellekteki bütün ayarları self.s'e yazar."""

@@ -1,6 +1,6 @@
 """App + motor uçtan uca: gecikme, akış ve yön, gruplar, cihaza özel mod, tepkiler, kilit tuşları, kısayollar, fan halkası,
 şemalar, kayıt. Pencere yok; motor sahte OpenRGB'ye gerçekten yazar, sonuç app.preview'dan ve sunucudan okunur."""
-import json, math, os, shutil, re, sys, tempfile, time, types
+import json, math, os, shutil, re, sys, tempfile, threading, time, types
 from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sahte import bekle as _bekle, Client, hatalar, keys, kur, listeners, pompala
@@ -278,6 +278,12 @@ yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"
 r.SETTINGS_FILE=yol; app.s["eq"]["bos"]="mon"
 ses=["mon"]; r.EQ=NS(durdur=lambda: None); r.list_speakers=lambda: {"mon": "M", "kulak": "K"}; r.default_speaker_id=lambda: ses[-1]; r.set_default_speaker=ses.append
 r.OUTPUTS.get_s=lambda: app.s; r.OUTPUTS.kaydet=app._autosave
+# takılan ses çağrısı kilidi bırakmıyor: kapanış beklemez, ayar yazılır, fan durdurulur
+birak=threading.Event(); tutuldu=threading.Event()
+def tut():
+    with r.OUTPUTS.kilit: tutuldu.set(); birak.wait(30)
+threading.Thread(target=tut, daemon=True).start(); tutuldu.wait(); a2.s["ipucu"]="gizli"; durdu=[]; fan_stop, r.FAN.stop=r.FAN.stop, lambda **k: durdu.append(1)
+t0=time.time(); a2._quit(); assert time.time()-t0<8 and durdu and r.load_settings()["ipucu"]=="gizli" and r.OUTPUTS.kapandi; r.FAN.stop=fan_stop; birak.set(); time.sleep(.2); assert ses==["mon","kulak"]; ses[:]=["mon"]; app.s["eq"]["hedef"]="kulak"
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
 assert ses==["mon","kulak"] and r.load_settings()["eq"]["hedef"] is None and r.OUTPUTS.kapandi and app._autosave() is False
 for x in ok: print("  ✓", x)

@@ -343,6 +343,12 @@ def _tek_yardimci():
         raise RuntimeError("Önceki ekolayzır kapanmadı")
 
 
+def _geri(bos, hedef):
+    from . import ses_cikis
+    if ses_cikis.default_speaker_id() == bos:
+        ses_cikis.set_default_speaker(hedef)
+
+
 def _son_care(cift, geri, cik, sure=2):
     """stdin kapandı ama _dongu `sure` sn içinde bitmedi (bir ses çağrısında takıldı): varsayılanı buradan geri vermeyi dener,
     o da takılsa süreci bitirir. Ana süreç yoksa bunu yapacak başka kimse yok."""
@@ -371,18 +377,13 @@ def yardimci():
                 kuyruk.put(m)
         finally:
             kuyruk.put(None)
-            _son_care(cift, geri, os._exit)
+            _son_care(cift, _geri, os._exit)
 
     def soyle(m):
         try:
             print(json.dumps(m), flush=True)
         except OSError:                         # ana süreç gitti: stdin de kapanır, geri verme sürsün
             pass
-
-    def geri(bos, hedef):
-        from . import ses_cikis
-        if ses_cikis.default_speaker_id() == bos:
-            ses_cikis.set_default_speaker(hedef)
 
     try:
         # yüklenen DLL'ler (numpy) açılırken stdin'e bakar; dinle o sırada okuyorsa süreç sonsuza kadar takılır.
@@ -399,7 +400,7 @@ def yardimci():
         from . import ses_duzey, sistem
         ctypes.WinDLL("winmm").timeBeginPeriod(1)
         sistem.raise_priority()
-        _dongu(kuyruk, soyle, _tek_yardimci, _akis_ac, ses_duzey.cihaz_duzeyi, ses_duzey.cihaz_ayarla, geri)
+        _dongu(kuyruk, soyle, _tek_yardimci, _akis_ac, ses_duzey.cihaz_duzeyi, ses_duzey.cihaz_ayarla, _geri)
     except Exception as e:
         soyle({"hata": _hata_metni(e)})
     finally:
