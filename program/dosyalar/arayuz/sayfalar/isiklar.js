@@ -84,7 +84,14 @@ sayfalar.isiklar = (() => {
   function modlar() {
     const n = v.secili.length, liste = el("div", "modlar");
     for (const b of v.bolumler) {
-      liste.append(el("div", "bolum", b.ad));
+      const anahtar = "isiklar:" + b.ad, bas = el("button", "bolum ac", b.ad);      // kapalı bölümler panellerle aynı ayarda (ortak.js: katli)
+      bas.dataset.anahtar = anahtar;
+      bas.addEventListener("click", () => {
+        if (!katli.delete(anahtar)) katli.add(anahtar);
+        suz();
+        py("katla", anahtar, katli.has(anahtar)).catch(() => {});
+      });
+      liste.append(bas);
       for (const m of b.modlar) {
         const d = el("button", "mod" + (m.k === v.hedef ? " etkin" : ""));
         d.append(el("span", null, m.k === v.hedef ? "▶" : " "), el("span", "ad", m.ad + (m.fav ? "   ★" : "")), el("span", "rozet-yazi", m.rozet));
@@ -102,11 +109,12 @@ sayfalar.isiklar = (() => {
       arama = ara.value; yok.hidden = true;
       for (const o of liste.children) {
         if (o === yok) continue;
-        if (!o.matches(".mod")) { bolum = o; o.hidden = true; continue; }
+        if (!o.matches(".mod")) { bolum = o; o.hidden = true; o.setAttribute("aria-expanded", !!a || !katli.has(o.dataset.anahtar)); continue; }
         o.hidden = !o.querySelector(".ad").textContent.toLocaleLowerCase("tr").includes(a);
         if (!o.hidden) bolum.hidden = false;
+        if (bolum.ariaExpanded === "false") o.hidden = true;      // arama kapalı bölümde de bulur
       }
-      yok.hidden = !!liste.querySelector(".mod:not([hidden])");
+      yok.hidden = !!liste.querySelector(".ac:not([hidden])");
     };
     ara.addEventListener("input", suz);
     suz();
@@ -363,7 +371,7 @@ sayfalar.isiklar = (() => {
       baslik("'Renk değiştir' şu renklere geçsin"),
       ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
       baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
-      ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay dalga): dalga yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
+      ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (altıgen): basılan tuşla birlikte çevresindeki altı tuş da yanıp söner.  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay dalga): dalga yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
     const tuslar = el("div", "dizi uc kilit-tuslar"), renkler = el("div", "kilit-renkler");
     for (const [a, ad] of [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]]) tuslar.append(onayKutusu(ad, k[a], x => uygula("kilit", a, x)));
     const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };

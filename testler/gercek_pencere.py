@@ -88,6 +88,7 @@ def gez():
         js("document.querySelector('#ss-govde .soru').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
         bekle("!document.getElementById('soru-kutu').matches(':popover-open')", "Esc kapatmadı")
         for bicim, soru, yazi in (("gizli", False, False), ("yazi", False, True), ("soru", True, False)):
+            bekle("!!document.querySelector('#ozellikler [data-ipucu=%s]')" % bicim, "açıklama seçimi yok")       # kart o an yeniden çiziliyor olabilir
             js("document.querySelector('#ozellikler [data-ipucu=%s]').click()" % bicim)
             bekle("document.body.dataset.ipucu==%r" % bicim, bicim)
             assert (js(GOR%".soru")>0, js(GOR%".not")>0)==(soru, yazi), bicim

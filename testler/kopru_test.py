@@ -33,7 +33,8 @@ v=k.mod_uygula(mod2); assert v["hedef"]==mod2 and v["mod"]==genel and app.zone_m
 k.mod_uygula(genel); k.sec([]); assert bl[0] not in app.zone_modes
 v=k.tepki_sure("ms", 99); assert v["tepki"]["sure"]["ms"]==[10.0, True] and app.react_time=={"kb": None, "ms": 10.0}       # 13.20: tuş ışığının süresi
 v=k.tepki_sure("ms", 0); assert v["tepki"]["sure"]["ms"]==[.6, False] and r.react_life(r.KB_WAVE)==1.8 and r.react_life(r.KB_WAVE, 3)==3
-assert r.lock_flash_power(0)==r.lock_flash_power(.4)==1 and 0<r.lock_flash_power(.7)<1 and r.lock_flash_power(2)==0
+G=r.lock_flash_power; assert G(0,True)==(0,True) and 0<G(.2,True)[0]<1 and G(.42,True)==(1,False) and 0<G(.7,True)[0]<1 and G(2,True)[0]==0       # açılınca yavaşça yanar
+assert [G(t/10,False)[0] for t in range(10)]==sorted((G(t/10,False)[0] for t in range(10)), reverse=True) and G(0,False)==(1,False) and G(.9,False)[0]==0      # kapanınca yavaşça söner
 assert "sec" in r.IZINLI and "sahne" not in r.IZINLI
 assert k.akis("Birleşik")["akis"]=="Birleşik" and k.yon(r.DIRECTIONS[0])["yon"]==r.DIRECTIONS[0]
 k.sahne_ac(True); time.sleep(0.3); kare=k._kare(); json.dumps(kare)

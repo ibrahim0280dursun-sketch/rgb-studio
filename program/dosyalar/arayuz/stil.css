@@ -113,6 +113,12 @@ dialog.pencere input[type=text] { width: 100%; }
 .modlar [hidden] { display: none; }
 .mod-ara { width: 100%; margin: 10px 0 8px; }
 .modlar .bolum { padding: 10px 10px 4px; font-size: .75em; letter-spacing: .08em; opacity: .55; }
+.modlar .bolum.ac { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 10px 6px; font-size: .75em; letter-spacing: .08em; opacity: .55; cursor: pointer; }
+.modlar .bolum.ac[hidden] { display: none; }
+.modlar .bolum.ac::after { content: ""; width: 6px; height: 6px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--gecis); }
+.modlar .bolum.ac[aria-expanded=false]::after { transform: rotate(-45deg); }
+.modlar .bolum.ac:is(:hover, :focus-visible) { opacity: 1; }
+.modlar .bolum.ac:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
 .mod { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; padding: 6px 10px; border-radius: var(--kose-kucuk); width: 100%; }
 .mod:hover { background: var(--cam); }
 .mod.etkin { background: color-mix(in srgb, var(--vurgu) 45%, transparent); }

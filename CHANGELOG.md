@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.31
+- Yeni tuş tepkisi: Tuş ışığı (altıgen). Bastığın tuşla birlikte çevresindeki altı tuş da yanıp söner. Işıklar > Tepkiler'den seçilir, hangi ışık modu açıksa onun üstünde çalışır.
+- Işıklar > Efektler listesinde bölümler (Işık modları, Şarkı modları…) başlığına tıklayınca kapanıp açılır ve öyle hatırlanır. Arama kapalı bölümde de bulur.
+- Kilit tuşları açılınca renk yavaşça belirip kalıcı renge karışır, kapanınca yavaşça söner.
+- Düzeltme: "Büyü" düğme animasyonunda geniş düğmeler yanındaki düğmenin üstüne çıkıyordu.
+
 ## 14.30
 - Ekolayzıra 9 ara bant geldi (44 Hz - 11 kHz, küçük kaydırıcılar): iki ana bandın arasını da ayarlarsın. Kayıtlı ayarların sesi değişmez. Çizgi artık bantların birlikte verdiği eğrinin biçimini gösteriyor.
 - Yeni hazır ayar: Dolgun bas. SteelSeries Sonar'da bütün bantlar açıkkenki sese yakındır; ses de yükselsin istersen "Sesi yükselt"i aç.
