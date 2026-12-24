@@ -71,7 +71,7 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
     static HRESULT uyar_mi(IAudioMediaType* karsi, IAudioMediaType* istenen, IAudioMediaType** olur) {
         if (!istenen || !olur) return E_POINTER;
         *olur = nullptr;
-        UNCOMPRESSEDAUDIOFORMAT i, k;
+        UNCOMPRESSEDAUDIOFORMAT i{}, k{};
         const bool karsi_var = karsi && bicim(karsi, k);
         if (karsi && !karsi_var) return APOERR_FORMAT_NOT_SUPPORTED;
         if (bicim(istenen, i) && (!karsi_var || (i.dwSamplesPerFrame == k.dwSamplesPerFrame && i.fFramesPerSecond == k.fFramesPerSecond))) {
@@ -141,7 +141,7 @@ public:
         if (!hazir) return APOERR_NOT_INITIALIZED;
         if (kilitli) return APOERR_APO_LOCKED;
         if (ng != 1 || nc != 1 || !g || !c || !g[0] || !c[0]) return APOERR_NUM_CONNECTIONS_INVALID;
-        UNCOMPRESSEDAUDIOFORMAT fg, fc;
+        UNCOMPRESSEDAUDIOFORMAT fg{}, fc{};
         if (!bicim(g[0]->pFormat, fg) || !bicim(c[0]->pFormat, fc) || fg.dwSamplesPerFrame != fc.dwSamplesPerFrame ||
             fg.fFramesPerSecond != fc.fFramesPerSecond) return APOERR_FORMAT_NOT_SUPPORTED;
         kanal = fg.dwSamplesPerFrame;
