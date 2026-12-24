@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Bütün testleri çalıştırır (dördü aynı anda, süre ölçenler sonda tek tek):  python testleri_calistir.py   (ya da: python testleri_calistir.py motor_test)
+"""Bütün testleri çalıştırır (dördü aynı anda, süre ölçenler sonda tek tek):  python testleri_calistir.py   (ya da: python testleri_calistir.py motor_test;
+bir modülün testleri: python testleri_calistir.py tepkiler)
 
 Testler pencere açmaz; 'sahte.py' cihazları ve tuş kancasını, 'fake_server.py' OpenRGB'yi taklit eder."""
 import os
@@ -9,42 +10,49 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TESTS = [  # (dosya, ne test ediyor)
-    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt"),
-    ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız"),
-    ("kopru_test", "sayfanın çağırdığı işler (Kopru) çalışan motorla"),
-    ("arayuz_test", "App, Kopru, olaylar, temalar, eksik paket ve açılamayan pencere"),
-    ("ortak_test", "ortak.css ile stil.css çakışmaz; Finans Studio yanındaysa ortak.css ve ortak.js ikisinde aynı; aramadaki paneller sayfalarda var"),
-    ("diag_test", "çökme / donma kaydı"),
-    ("stuck_test", "takılı eski kopyayı kapatma"),
-    ("beat_test", "şarkı modu vuruş gecikmesi"),
-    ("sys_test", "otomasyon yardımcıları"),
-    ("watchdog_test", "OpenRGB bekçisi"),
-    ("fan_test2", "fan kontrolü"),
-    ("instance_old_test", "tek kopya devri"),
-    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları"),
-    ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü"),
-    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu"),
-    ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, telefon izni"),
-    ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir"),
-    ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar"),
-    ("renk_test", "Renk uyumu: duvar kağıdından okunur renk, görev çubuğunu boyama ve geri alma, kaynak seçimi"),
-    ("fps_test", "motor 144 kare/sn, cihaz başına gerçek kare hızı"),
-    ("exe_izin_test", "RGB Studio.exe yönetici olmadan da açılabilir (izinler program klasöründen)"),
-    ("tuslar_test", "13.5 tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, köprü"),
-    ("klasor_duzeni_test", "13.3 klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş"),
-    ("kurulum_test", "kurulum / kaldırma: silinecek klasör, sorular, açık programı kapatma, Uygulamalar kaydı"),
-    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, dosya sunucusu, çizim ve video (Node ile)"),
-    ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi"),
-    ("gercek_pencere", "GERÇEK pencere: bütün sayfalar açılır, JavaScript hatası yok, tepsiden sayfa açma ve çıkış"),
+# Test haritası: (dosya, ne test ediyor, denediği modüller).
+# Yeni test KONUSU EN YAKIN dosyaya yazılır, en son eklenene değil: aynı davranışı deneyen satır varsa ona eklenir, yoksa o konunun
+# bölümüne. Yeni dosya yalnızca hiçbir satıra uymayan yeni bir konu için açılır. Yeni modül de buraya yazılır (harita_eksigi denetler).
+TESTS = [
+    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt, çakışan programlar", "motor kanal efektler sarki_modlari modlar yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
+    ("kopru_test", "motorun gerçek kare hızı; sayfanın çağırdığı işler (Kopru) çalışan motorla: seçim, grup, şema, sahne, kaydırıcı uçları", "motor kopru kopru_isik kopru_cihaz"),
+    ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız", "atolye tarif"),
+    ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), eksik paket, açılamayan pencere", "kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda izin_ekrani"),
+    ("ortak_test", "arayüz dosyalarının denetimi: ortak.css ile stil.css çakışmaz, Finans Studio ile aynı; aramadaki paneller sayfalarda var", ""),
+    ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış", "sistem baslat kayit"),
+    ("ses_dinleme_test", "şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, yedek ses yolu", "ses"),
+    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları", "ses_cikis ses_duzey"),
+    ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü", "ekolayzir kopru_ses"),
+    ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
+    ("openrgb_test", "OpenRGB'yi bulma ve bekçisi", "baglanti"),
+    ("fan_test", "fan süreci: hız hedefi, yeniden yazma, ölünce geri gelme, kapanınca BIOS'a verme", "fan"),
+    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı", "telefon uzak"),
+    ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni", "kipler"),
+    ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir", "ozellikler"),
+    ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar", "pawnio"),
+    ("renk_test", "Renk uyumu: duvar kağıdından okunur renk, görev çubuğunu boyama ve geri alma, kaynak seçimi", "renk_uyumu gorev_cubugu"),
+    ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı", "tuslar dpi ham_girdi tepkiler"),
+    ("klasor_duzeni_test", "klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş, sürüm zip'i", "guncelleme eski_duzen rgb_studio"),
+    ("kurulum_test", "kurulum / kaldırma: silinecek klasör, sorular, açık programı kapatma, Uygulamalar kaydı, kısayol, exe'nin izinleri", "kurulum kaldirma ikon"),
+    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
+    ("gercek_pencere", "GERÇEK pencere: bütün sayfalar açılır, JavaScript hatası yok, tepsiden sayfa açma ve çıkış", "pencere"),
 ]
+TESTSIZ = "damlalik medya reklam zemin temel"      # ekran / Windows ister ya da örnek veridir, testlerde sahtesi kullanılır; temel her testte dolaylı çalışır
+
+# süre / hız ölçer ya da yükte takılır (pencere): yanında başka test çalışmaz
+TEK = ("motor_test", "atolye_test", "kopru_test", "ses_dinleme_test", "fan_test", "gercek_pencere")
 
 
-TEK = ("motor_test", "atolye_test", "beat_test", "fan_test2", "fps_test", "gercek_pencere")      # süre / hız ölçer ya da yükte takılır (pencere): yanında başka test çalışmaz
-AYNI_PORT = ("sys_test", "stuck_test", "instance_old_test")                    # 46770 portunu paylaşır: kendi aralarında sırayla
+def harita_eksigi():
+    """Haritada olmayan test dosyası ya da modül, dosyası olmayan satır."""
+    prog = os.path.join(os.path.dirname(HERE), "program", "dosyalar")
+    dosyalar = {f[:-3] for f in os.listdir(HERE) if f.endswith("_test.py")} | {"gercek_pencere"}
+    moduller = {os.path.splitext(f)[0] for d in (prog, os.path.join(prog, "studio"), os.path.join(prog, "studio", "duvar_studio"))
+                for f in os.listdir(d) if f.endswith(".py")} - {"__init__"} | {"duvar_studio"}
+    return sorted(dosyalar ^ {t[0] for t in TESTS}) + sorted(moduller ^ set(" ".join([TESTSIZ] + [t[2] for t in TESTS]).split()))
 
 
-def calistir(name, what):
+def calistir(name, what, _):
     t0 = time.time()
     try:
         r = subprocess.run([sys.executable, "-I", os.path.join(HERE, name + ".py")], cwd=HERE,
@@ -61,14 +69,16 @@ def calistir(name, what):
 
 def main():
     only = set(sys.argv[1:])
-    secilen = [t for t in TESTS if not only or t[0] in only]
+    secilen = [t for t in TESTS if not only or only & {t[0], *t[2].split()}]
     t0 = time.time()
-    gruplar = [[t for t in secilen if t[0] in AYNI_PORT]] + [[t] for t in reversed(secilen) if t[0] not in TEK + AYNI_PORT]
-    with ThreadPoolExecutor(4) as havuz:      # uzun sürenler (port grubu, ses_eklenti_test) önce başlar
-        sonuc = [g for grup in havuz.map(lambda grup: [calistir(*t) for t in grup], gruplar) for g in grup]
+    eksik = harita_eksigi()
+    if eksik:
+        print("✗  test haritası (TESTS) ile dosyalar tutmuyor:", ", ".join(eksik))
+    with ThreadPoolExecutor(4) as havuz:      # uzun sürenler (surec_test, ses_eklenti_test) önce başlar
+        sonuc = list(havuz.map(lambda t: calistir(*t), sorted((t for t in secilen if t[0] not in TEK), key=lambda t: t[0] not in ("surec_test", "ses_eklenti_test"))))
     sonuc += [calistir(*t) for t in secilen if t[0] in TEK]
     print(f"\n{sum(sonuc)} geçti, {len(sonuc) - sum(sonuc)} kaldı ({time.time() - t0:.0f} sn)")
-    return 0 if all(sonuc) else 1
+    return 0 if sonuc and all(sonuc) and not eksik else 1
 
 
 if __name__ == "__main__":

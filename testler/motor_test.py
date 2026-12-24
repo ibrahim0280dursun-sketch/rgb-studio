@@ -308,5 +308,19 @@ assert app.s["eq"]==r.eq_temizle(None) and r.DEFAULTS["eq"]=={}
 yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["yukselt"]=True; app._save_now(); assert app._autosave() is False
 r.SETTINGS_FILE=yol; assert app._autosave() is True and r.load_settings()["eq"]["yukselt"] is True
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
+# --- bütün modlar: 1, 2, 12, 60 LED, 3 hız (motor durduktan sonra)
+with r.AUDIO.lock:
+    r.AUDIO.state={"level":0.6,"bass":0.8,"mid":0.4,"treble":0.7,"bands":[i/15 for i in range(16)]}
+    r.AUDIO.updated=time.perf_counter()+999; r.AUDIO.beat_time=time.perf_counter(); r.AUDIO.beats=5
+p=NS(c1=(139,92,246),c2=(217,70,239),speed=1.0)
+for E in r.ALL_EFFECTS:
+    for n in (1,2,12,60):
+        for sp in (0.1,1,3):
+            p.speed=sp; e=E(); e.setup(n); t=0
+            for k in range(120):
+                t+=1/40; o=e.frame(t,1/40,p)
+                assert len(o)==n, (E.name,n,len(o))
+                for c in o: assert len(c)==3 and all(x==x and -1<x<1000 for x in c), (E.name,c)
+ok.append(f"{len(r.ALL_EFFECTS)} mod 1 / 2 / 12 / 60 LED'de")
 for x in ok: print("  ✓", x)
 print("MOTOR TESTİ OK"); sys.stdout.flush(); os._exit(0)

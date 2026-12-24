@@ -212,6 +212,18 @@ def sutunlar():                                # ABD matrisi + matriste olmayan 
                               matrix_map=[[0, None, 1, 2, None], [3, None, 4, None, None]])
     return r.matrix_columns(z)[2]
 assert sutunlar() == [0, 2, 4, 0, 2, 3, 1]     # ISO: # Enter'ın yerinde, Enter bir sağda
+NS = types.SimpleNamespace                     # basılan tuş -> ışık adı (Türkçe Q seçiliyken)
+assert key_candidates(NS(name=None, vk=0x51, char='q'))==['q']
+assert key_candidates(NS(name=None, vk=0xBA, char='ş'))==[';']          # Türkçe Q: ş tuşu fiziksel ; konumu
+assert key_candidates(NS(name="shift_r", vk=None))==['right shift']
+# 13.20: tarama kodu varsa fiziksel yer geçerli (Türkçe Q: virgül Enter'ın solunda, ö ABD virgülünün yerinde)
+assert key_candidates(NS(name=None, vk=0xBC, char=','), 0x2B)[0]=="#" and key_candidates(NS(name=None, vk=0xBF, char='ö'), 0x33)==[","]
+assert key_candidates(NS(name="home", vk=None), 0x47)[0]=="number pad 7" and key_candidates(NS(name="home", vk=None), 0xE047)==["home"]
+L=lambda n: NS(name="Key: "+n)
+mz=NS(type=NS(name="MATRIX"), leds=[L("Escape"),L("'"),L("Enter"),L("Left Shift"),L("Z"),L("#"),L("\\ (ISO)")], matrix_map=[[0,None,None],[None,1,2],[3,None,4]])
+mc=r.matrix_columns(mz); assert (mc[2][5],mc[3][5],mc[2][6],mc[3][6])==(2,1,1,2), mc      # haritada olmayan ISO tuşları komşusunun yanında
+assert key_candidates(NS(name="f5", vk=None))==['f5']
+assert r.norm_led_name("Key: Left Shift")=="left shift"
 assert k.klavye_duzeni("us")["iso"] is False and key_candidates(None, 0x2B)[0] == "\\ (ansi)" and sutunlar()[2] == 3
 assert k.klavye_duzeni("uydurma")["duzen"] == "" and app.s["kb_layout"] == ""
 # özellik kapalı (ozellikler.py): atamalar çalışmaz, kullanıcının ayarı "açık" kalır
