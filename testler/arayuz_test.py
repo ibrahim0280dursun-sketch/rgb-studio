@@ -69,6 +69,9 @@ v = k.ses(); json.dumps(v)
 assert [x["id"] for x in v["shown"]] == ["a", "b"] and v["shown"][1]["name"] == "Ku<lak>&\"lık" and v["otomatik"] is False
 assert [x["id"] for x in k.ses_tasi("b", -1)["shown"]] == ["b", "a"]
 v = k.ses_gizle("a", True); assert v["hidden"] == [{"id": "a", "name": "Hoparlör"}] and app.s["audio_hidden"] == ["a"]
+_adim, r.OUTPUTS.step = r.OUTPUTS.step, lambda: r.OUTPUTS.view.update(active={"b": "Kulaklık"}, cur="b")      # a kaldırıldı: Yenile siler
+_v = dict(r.OUTPUTS.view); v = k.ses_tara(); assert [x["id"] for x in v["shown"]] == ["b"] and v["hidden"] == []
+r.OUTPUTS.step, r.OUTPUTS.view = _adim, _v; k.ses(); k.ses_tasi("b", -1); k.ses_gizle("a", True)
 assert k.ses_otomatik(True)["otomatik"] is True
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_hidden"] == ["a"]      # değişiklik diske yazıldı
 assert k.guc(False) is False and app.power is False and k.durum()["guc"] is False

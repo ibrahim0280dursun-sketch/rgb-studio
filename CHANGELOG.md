@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.40
+- Düzeltme: Ses > Ses çıkışları > Yenile, artık bilgisayarda olmayan ses çıkışlarını (kaldırılan SteelSeries Sonar gibi) listede ve Gizlenen cihazlar altında bırakıyordu. Artık siler; cihaz geri gelirse listenin sonuna eklenir, ekolayzır ayarı korunur.
+
 ## 14.39
 - Renk gösteren kutular her yerde kare: Işıklar'daki renk paleti ve tepki renkleri, Duvar kağıdı editöründeki renk seçimi, telefondaki renk seçici önizlemesi ve Modlar'daki duvar rengi işareti.
 

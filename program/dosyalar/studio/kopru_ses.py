@@ -9,7 +9,7 @@ from .ayarlar import tr_key
 from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, HAZIR
 from .ses import AUDIO, com_init
 from . import ses_duzey, ses_eklenti
-from .ses_cikis import audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
+from .ses_cikis import audio_forget, audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
 from .tuslar import send_key
 from .ozellikler import KAPALI
 
@@ -35,12 +35,14 @@ class KopruSes:
         return rows
 
     def ses_tara(self):
-        """Yenile düğmesi: ses cihazlarını 3 sn'lik taramayı beklemeden yeniden okur."""
+        """Yenile düğmesi: ses cihazlarını 3 sn'lik taramayı beklemeden yeniden okur, artık olmayanları listeden siler."""
         com_init()
         try:
             OUTPUTS.step()
         except Exception as e:
             return {"hata": f"Ses cihazları okunamadı: {e}"}
+        self.ses()                                  # önce: yeni kimlik alan cihaz eskisinin sırasını devralsın
+        audio_forget(self._app.s, OUTPUTS.view["active"])
         return self._kaydet_ses()
 
     def ses_tasi(self, dev, adim):
