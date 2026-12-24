@@ -16,7 +16,7 @@ from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, LOCK_FLASH_TIME, LOCK_LIGHTS
+from .tepkiler import hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_led_for, MS_ALL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
 from .baglanti import Baglanti
@@ -444,13 +444,17 @@ class Motor:
             for i in leds(name, lmap is not None):
                 cols[i] = c.lock_col
         if c.lock_flash:
+            presses = {}
             for name, on, t0 in list(INPUT.lock_flash):
+                presses.setdefault(name, []).append((on, t0))
+            for name, seq in presses.items():
+                on, t0 = seq[-1]              # yalnızca son basış: açılıp hemen kapatılınca önceki yanıp sönme biter
                 # kapanış, tuş tepkisinden önce bitmez: yoksa alttaki tepki ışığı sonda bir anda görünür
-                age, life = time.time() - t0, c.kb_life if on else max(LOCK_FLASH_TIME, c.kb_life)
-                # yalnızca son basış: açılıp hemen kapatılınca önceki yanıp sönme biter
-                if age >= life or not c.lock_cfg.get(name) or (on, t0) != INPUT.lock_track.get(name):
+                off_life = max(LOCK_FLASH_TIME, c.kb_life)
+                age, life = time.time() - t0, c.kb_life if on else off_life
+                if age >= life or not c.lock_cfg.get(name):
                     continue
-                k, rising = lock_flash_power(age, on, life)
+                k, rising = lock_flash_power(age, on, life, lock_flash_start(seq, c.kb_life, off_life))
                 for i in leds(name, bool(lmap and lmap.get(name))):
                     cols[i] = mix(c.lock_col if on and not rising else raw[i], c.lock_flash_col, k)
         return cols
