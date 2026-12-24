@@ -44,6 +44,7 @@ Kurma, takma, geri alma, bekçi ve kart yazıldı; boş çıkış, dinleme ve ya
 - Birleşik yuvalı çıkışta (Realtek) `,15` listesinin sonuna eklenir. Bu yol gerçek cihazda ilk kez 5. aşamada denenecek.
 - Yeniden başlatma gerekip gerekmediği, bilgisayar kapanınca silinen (volatile) `Bekliyor` anahtarından anlaşılır.
 - Bekçi yalnızca eklenti kendini kapattıysa ya da ses motoru bir dakikada dörtten çok yeniden açıldıysa çıkarır. Ses çalarken nabız gelmiyorsa çıkarmaz, kart söyler: o durumda ses zaten olduğu gibi çalıyordur.
+- Ayrı denetimden geçti. 5. aşamada bakılacaklar: hizmet durdurma dalları ilk kez çalışacak; kurulumla yeniden başlatma arasında ses sürüyor mu; Realtek'te eklenti yüklenmezse sürücününkiler çalışıyor mu; SteelSeries Sonar'ın sanal çıkışlarında 7. yuva dolu olduğundan takılmaz.
 
 ## Bu bilgisayarda görülenler (2026-12-24, yalnızca okundu)
 - `DisableProtectedAudioDG` yok (koruma açık). Bellek bütünlüğü ve Akıllı Uygulama Denetimi kapalı.

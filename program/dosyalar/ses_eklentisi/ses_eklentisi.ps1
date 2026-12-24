@@ -92,11 +92,28 @@ function Undo-Degerler([scriptblock]$hangi) {       # dönüş: geri alınamayan
 }
 
 # AudioEndpointBuilder yuvaları önbellekte tutar: ikisi de yeniden başlamalı. Takılan hizmet beklenmez, hata verir.
-function Wait-Hizmet($ad, $durum) { (Get-Service $ad).WaitForStatus($durum, [TimeSpan]::FromSeconds(15)) }
-function Stop-Ses { if (-not $Sinama) { foreach ($h in "Audiosrv", "AudioEndpointBuilder") { Stop-Service $h -Force -NoWait; Wait-Hizmet $h Stopped } } }
+function Wait-Hizmet($ad, $durum, $sn = 15) { (Get-Service $ad).WaitForStatus($durum, [TimeSpan]::FromSeconds($sn)) }
+# Durdurunca bağlı hizmetler de (Realtek'inki gibi) durur: çalışanlar not edilir, sonunda geri açılır.
+$script:Bagli = @()
+function Stop-Ses {
+    if ($Sinama) { return }
+    $script:Bagli = @($script:Bagli) + @("Audiosrv", "AudioEndpointBuilder" | ForEach-Object { (Get-Service $_).DependentServices } |
+        Where-Object { $_.Status -eq "Running" -and $_.Name -ne "Audiosrv" } | ForEach-Object { $_.Name }) | Select-Object -Unique
+    foreach ($h in "Audiosrv", "AudioEndpointBuilder") { Stop-Service $h -Force -NoWait; Wait-Hizmet $h Stopped }
+    Get-Process audiodg -ErrorAction SilentlyContinue | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue       # eklentiyi o tutar
+}
 function Start-Ses {
     if ($Sinama) { return }
-    foreach ($h in "AudioEndpointBuilder", "Audiosrv") { if ((Get-Service $h).Status -eq "StopPending") { Wait-Hizmet $h Stopped }; $s = Get-Service $h; if ($s.Status -eq "Stopped") { $s.Start() }; Wait-Hizmet $h Running }
+    try {
+        foreach ($h in "AudioEndpointBuilder", "Audiosrv") {
+            if ((Get-Service $h).Status -eq "StopPending") { Wait-Hizmet $h Stopped 90 }      # geç duran hizmet kapalı kalmasın
+            $s = Get-Service $h
+            if ($s.Status -eq "Stopped") { $s.Start() }
+            Wait-Hizmet $h Running 30
+        }
+    } catch { throw "Windows'un ses hizmeti başlamadı, ses için bilgisayarı yeniden başlat ($_)" }
+    foreach ($h in $script:Bagli) { try { Start-Service $h } catch { Write-Host "Bağlı hizmet başlamadı: $h $_" } }
+    $script:Bagli = @()
 }
 
 function Get-FxYolu($c) {
@@ -123,15 +140,28 @@ function Set-Sayac($kapali) {               # durum.bin: deneme, kapali (eklenti
     $f = [IO.File]::Open("$Veri\durum.bin", "Open", "Write", "ReadWrite, Delete")
     try { $f.Position = 40; $f.Write([byte[]](0, 0, 0, 0, $kapali, 0, 0, 0), 0, 8) } finally { $f.Close() }
 }
+# ProgramData'da herkes klasör açabilir: bağlantı ya da başkasının klasörüyse yönetici izniyle içine yazılmaz, içi silinmez
+function Test-Veri {
+    $k = Get-Item -LiteralPath $Veri -Force
+    -not ($k.Attributes -band [IO.FileAttributes]::ReparsePoint) -and
+        "$($k.GetAccessControl().GetOwner([Security.Principal.SecurityIdentifier]))" -in "S-1-5-32-544", "S-1-5-18"
+}
+function New-VeriKlasoru {                  # yönetici ve sistem yazar; kullanıcı, LOCAL SERVICE ve uygulama kutuları okur
+    $izin = New-Object Security.AccessControl.DirectorySecurity
+    $oku = "BU", "LS", "AC", "S-1-15-2-2" | ForEach-Object { "(A;OICI;0x1200a9;;;$_)" }
+    $izin.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)$(-join $oku)")
+    [IO.Directory]::CreateDirectory($Veri, $izin) | Out-Null
+    if (-not (Test-Veri)) { throw "Bu klasörü RGB Studio açmamış, içine dokunulmadı. Silip yeniden dene: $Veri" }
+}
 function Install-Dosyalar {
-    New-Item -ItemType Directory -Force $Onarim, $Klasor, $Veri | Out-Null
-    if ($PSScriptRoot -ne $Onarim) { Copy-Item "$PSScriptRoot\ses_eklentisi.ps1", "$PSScriptRoot\Sesi onar.bat" $Onarim -Force }       # önce onarım, sonra eklenti
+    New-Item -ItemType Directory -Force $Onarim, $Klasor | Out-Null
+    New-VeriKlasoru
+    if ($PSScriptRoot -ne $Onarim) { Copy-Item -LiteralPath "$PSScriptRoot\ses_eklentisi.ps1", "$PSScriptRoot\Sesi onar.bat" $Onarim -Force }       # önce onarım, sonra eklenti
     $yeni, $eski = "$PSScriptRoot\eklenti.dll", "$Klasor\eklenti.dll"
-    if (-not (Test-Path $eski)) { Copy-Item $yeni $eski }
-    elseif ((Get-FileHash $yeni).Hash -ne (Get-FileHash $eski).Hash) {      # yüklüyken üstüne yazılamaz
+    if (-not (Test-Path $eski)) { Copy-Item -LiteralPath $yeni $eski }
+    elseif ((Get-FileHash -LiteralPath $yeni).Hash -ne (Get-FileHash -LiteralPath $eski).Hash) {      # yüklüyken üstüne yazılamaz
         Stop-Ses
-        Get-Process audiodg -ErrorAction SilentlyContinue | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
-        Copy-Item $yeni $eski -Force
+        Copy-Item -LiteralPath $yeni $eski -Force
     }
     # audiodg: LOCAL SERVICE, kısıtlı uygulama kutusu olabilir (S-1-15-2-1 / -2). Ayarı yönetici olmayan RGB Studio da yazar (S-1-5-32-545):
     # yalnızca sayı taşır, eklenti hepsini sınırlar
@@ -160,7 +190,7 @@ function Remove-Hepsi {
         $Kayitlar | ForEach-Object { $Taban.DeleteSubKeyTree($_, $false) }
         $Taban.DeleteSubKeyTree($Bizim, $false)
         if (-not $Sinama) {
-            $Klasor, $Veri, $(if ($PSScriptRoot -ne $Onarim) { $Onarim }) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
+            $Klasor, $(if ((Test-Path $Veri) -and (Test-Veri)) { $Veri }), $(if ($PSScriptRoot -ne $Onarim) { $Onarim }) | Where-Object { $_ -and (Test-Path $_) } | ForEach-Object {
                 try { Remove-Item $_ -Recurse -Force } catch { Write-Host "Klasör kullanımda, yeniden başlatınca silinebilir: $_" }
             }
         }

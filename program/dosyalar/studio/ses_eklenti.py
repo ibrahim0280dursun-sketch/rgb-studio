@@ -9,6 +9,7 @@ from collections import deque
 import ctypes
 import filecmp
 import os
+import re
 import struct
 import subprocess
 import tempfile
@@ -107,14 +108,15 @@ def durum(dev):
 def yaz(s, once=None):
     """Bütün çıkışların ekolayzır ayarını (s["eq"]) eklentinin okuduğu dosyaya yazar (kurallar: ses-eklentisi/eklenti.h). once: sığmazsa kalması
     gereken çıkış. Dönüş: hata metni ya da ""; eklenti kurulu değilse bir şey yapmaz."""
-    kayit, eq, acik = [], s["eq"], s["eq"]["acik"] and ozellikler.acik(s, "ses")
-    for dev in sorted(eq["cihaz"], key=lambda d: d != once):
-        try:
-            kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *eq["cihaz"][dev], eq["yukselt"], acik))
-        except ValueError:                          # ses çıkışı kimliği değil
-            continue
-    kayit = kayit[:EN_COK]
-    with _yazma:
+    with _yazma:                # hazırlık da içeride: çakışan iki yazımdan eski olan sona kalmasın
+        eq, kayit = s["eq"], []
+        cihaz, acik = eq["cihaz"], eq["acik"] and ozellikler.acik(s, "ses")
+        for dev in sorted(cihaz, key=lambda d: d != once):
+            try:
+                kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *cihaz[dev], eq["yukselt"], acik))
+            except ValueError:                      # ses çıkışı kimliği değil
+                continue
+        kayit = kayit[:EN_COK]
         try:
             with open(os.path.join(VERI, "ayar.bin"), "r+b", buffering=0) as f:
                 sira = (struct.unpack("<4xI", f.read(8))[0] | 1) & 0xFFFFFFFF       # tek: yazılıyor
@@ -140,7 +142,7 @@ def calistir(adim, cikislar=()):
         if KOK or is_admin():
             komut = ["powershell", *arg, *(["-Kok", KOK] if KOK else [])]
         else:
-            satir = subprocess.list2cmdline(arg).replace("'", "''")
+            satir = re.sub("(['‘’‚‛])", r"\1\1", subprocess.list2cmdline(arg))      # PowerShell kıvrık kesme işaretini de tırnak sayar
             komut = ["powershell", "-NoProfile", "-Command", f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '{satir}'"]
         try:
             subprocess.run(komut, capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
