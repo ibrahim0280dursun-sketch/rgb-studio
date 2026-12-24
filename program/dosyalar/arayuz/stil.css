@@ -16,6 +16,7 @@ body.dar #menu-reklam { display: none; }
 
 /* ---- Sayfa alanı ---- */
 #sayfa { grid-area: 1 / 2; padding: var(--bosluk) var(--bosluk) var(--bosluk) 0; overflow-y: auto; min-height: 0; height: 100vh; }
+img#we-arka.net { filter: none; transform: none; }      /* sahnenin ana görseli: önizleme gibi küçük değil, bulandırılmaz */
 /* Duvar kağıdı editörü sayfa alanının üstünde kendi çerçevesinde durur. color-scheme editörünkiyle aynı olmalı: yoksa çerçevenin zemini saydam kalmaz */
 #duvar-cerceve { grid-area: 1 / 2; width: 100%; height: 100vh; border: 0; color-scheme: dark; display: none; }
 #duvar-cerceve.acik { display: block; }

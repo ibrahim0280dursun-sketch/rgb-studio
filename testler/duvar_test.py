@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
+import urllib.request
 
 TEST = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TEST), "program", "dosyalar"))
@@ -29,8 +31,8 @@ def paket(dosyalar):
     return bas + govde
 
 
-def doku(w, h, tw, th, veri, acik):
-    return (b"TEXV0005\0TEXI0001\0" + struct.pack("<7i", 0, 2, tw, th, w, h, 0) + b"TEXB0002\0"
+def doku(w, h, tw, th, veri, acik, bayrak=2):
+    return (b"TEXV0005\0TEXI0001\0" + struct.pack("<7i", 0, bayrak, tw, th, w, h, 0) + b"TEXB0002\0"
             + struct.pack("<iiiiiII", 1, 1, tw, th, 1, acik, len(veri)) + veri)
 
 
@@ -110,6 +112,29 @@ class Testler(unittest.TestCase):
         yol = kutuphane.sahne_gorseli(self._sahne(doku(1000, 500, 1024, 512, lz4_tekrar(renk, boy), boy)), os.path.join(self.k, "g"))
         with Image.open(yol) as im:
             self.assertEqual((im.size, im.getpixel((999, 499))), ((1000, 500), (10, 20, 30, 255)))
+
+    def test_animasyon_kareleri_alinmaz(self):
+        boy = 1024 * 512 * 4
+        with self.assertRaises(ValueError):
+            kutuphane.sahne_gorseli(self._sahne(doku(1000, 500, 1024, 512, lz4_tekrar(bytes((10, 20, 30, 255)), boy), boy, 6)), os.path.join(self.k, "a"))
+
+    def test_sahne_adresi(self):
+        """Temanın arka planı: sahnenin ana görseli JPEG verilir; çıkarılamıyorsa ya da sahne değilse 404 (sayfa önizlemede kalır)."""
+        boy = 1024 * 512 * 4
+        iyi = self._sahne(doku(1000, 500, 1024, 512, lz4_tekrar(bytes((10, 20, 30, 255)), boy), boy))
+        bozuk = os.path.join(self.k, "bozuk.pkg")
+        with open(bozuk, "wb") as f:
+            f.write(b"abc")
+        eski, duvar._son = duvar._son, {"1": {"paket": iyi}, "2": {"paket": bozuk}, "3": {"paket": None}}
+        self.addCleanup(setattr, duvar, "_son", eski)
+        with urllib.request.urlopen(duvar.adres("1", "gorsel")) as c:
+            self.assertEqual(c.headers["Content-Type"], "image/jpeg")
+            with Image.open(c) as im:
+                self.assertEqual((im.format, im.size), ("JPEG", (1000, 500)))
+        for kimlik in ("2", "3", "4"):
+            with self.assertRaises(urllib.error.HTTPError) as h:
+                urllib.request.urlopen(duvar.adres(kimlik, "gorsel"))
+            self.assertEqual(h.exception.code, 404)
 
     def test_bozuk_sahne(self):
         for icerik in (b"", b"abc", b"\xff" * 64, paket({"scene.json": b"[]"}), paket({"scene.json": b"{}"})):

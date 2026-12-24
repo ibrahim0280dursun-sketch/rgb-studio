@@ -132,7 +132,9 @@ def _doku(t):
     i, b = t.find(b"TEXI"), t.find(b"TEXB")
     if i < 0 or b < 0:
         raise ValueError("doku değil")
-    bicim, _bayrak, _tw, _th, w, h = struct.unpack_from("<6i", t, i + 9)
+    bicim, bayrak, _tw, _th, w, h = struct.unpack_from("<6i", t, i + 9)
+    if bayrak & 4:
+        raise ValueError("animasyon kareleri")              # tek resim değil, yan yana dizilmiş kareler
     surum = int(t[b + 4:b + 8])
     o = b + 9 + 4                                           # görsel sayısı atlanır
     if surum >= 3:

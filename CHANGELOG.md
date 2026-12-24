@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.41
+- Düzeltme: Tema > Arka plan'da seçilen "Durağan resim" duvar kağıtları aşırı bulanık görünüyordu, çünkü küçük önizleme resmi kullanılıyordu. Artık duvar kağıdının kendi görseli net olarak gösterilir; görseli çıkarılamayan birkaç duvar kağıdında bulanık önizleme kalır.
+- Düzeltme: Duvar kağıdı editörü bazı sahnelerde resim yerine yan yana dizilmiş animasyon karelerini açıyordu.
+
 ## 14.40
 - Düzeltme: Ses > Ses çıkışları > Yenile, artık bilgisayarda olmayan ses çıkışlarını (kaldırılan SteelSeries Sonar gibi) listede ve Gizlenen cihazlar altında bırakıyordu. Artık siler; cihaz geri gelirse listenin sonuna eklenir, ekolayzır ayarı korunur.
 
