@@ -62,12 +62,12 @@ def gez():
         js("ozellikYenile().then(()=>0)")
         bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
-        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==11", "Özellikler kartı yok")
+        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==13", "Özellikler kartı yok")
         for n in (1, 0):
             js("document.querySelector('#ozellikler [data-k=ses] input').click()")
             bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
-            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==11", "kart yenilenmedi")
+            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==13", "kart yenilenmedi")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası
         assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==1
         js("document.querySelector('#ozellikler [data-pawnio]').click()")
@@ -76,7 +76,7 @@ def gez():
         js("document.querySelector('dialog .dugme').click()")
         pawnio_var[0]=True
         js("sayfaAc('sistem').then(()=>0)")
-        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==11&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
+        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==13&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
         # açıklamalar: gizli / soru işareti (üzerine gelince açılır, Esc kapatır) / yazı
         GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
         bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")

@@ -93,6 +93,13 @@ oyun = k.kip_kaydet({**iyi, "ad": "Oyun", "isik": "kapali", "oto": {"exe": ["C:\
 assert oyun["oto"]["exe"] == ["fc27.exe"]; acilan.clear()
 assert [kp.saatinde(gece["oto"], t) for t in ("22:59", "23:00", "03:00", "07:00")] == [False, True, True, False]
 assert [kp.saatinde({"bas": "09:00", "bit": "17:00"}, t) for t in ("08:59", "09:00", "17:00")] == [False, True, False]
+adlar.add("fc27.exe"); assert k.kipler()["oto"] == [] and not K.oto_bak("23:00")                  # iki özellik de kapalı gelir
+k.ozellik("oto_saat", True); assert K.oto_bak("23:00") and acik() == gece["id"]                  # her biri ayrı açılır
+k.ozellik("oto_saat", False); assert K.oto_bak("23:01") and acik() is None                       # kapatılınca açtığı mod da kapanır
+k.ozellik("oto_program", True); assert K.oto_bak("23:02") and acik() == oyun["id"]
+adlar.clear(); assert K.oto_bak("23:03") and acik() is None; k.ozellik("oto_saat", True); assert k.kipler()["oto"] == ["oto_program", "oto_saat"]
+hepsi = app.s["kipler"]; app.s["kipler"] = [{**x, "oto": {"exe": [], "bas": "", "bit": ""}} for x in hepsi]
+once2 = isik(); assert not K.oto_bak("23:04") and acik() is None and isik() == once2; app.s["kipler"] = hepsi      # özellikler açık, tanım boş
 assert not K.oto_bak("22:00") and K.oto_bak("23:00") and acik() == gece["id"] and not K.oto_bak("23:01")
 adlar.add("fc27.exe"); assert K.oto_bak("23:05") and acik() == oyun["id"] and not app.power      # oyun önce gelir
 k.kip_kaydet({**oyun, "ad": "Oyun 2"}); assert not K.oto_bak("23:06")                            # düzenlenince de kendiliğinden açılmış sayılır

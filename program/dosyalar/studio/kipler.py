@@ -5,11 +5,11 @@ Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", 
   "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
 Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir.
 
-Kendiliğinden açılma: Kopru._kip_izle üç saniyede bir oto_bak() çağırır. Program çalışırken ya da saat aralığındayken kip açılır, bitince
+Kendiliğinden açılma (Sistem > Özellikler'deki "oto_program" ve "oto_saat" açıksa): Kopru._kip_izle üç saniyede bir oto_bak() çağırır. Program çalışırken ya da saat aralığındayken kip açılır, bitince
 kapanır; program saatten önce gelir. Elle açılan kipe dokunulmaz, elle kapatılan kip koşulu bitip yeniden başlayana dek açılmaz.
 Kendiliğinden açılan kip "ac" listesini açmaz: öne gelen pencere oyunu böler.
 
-Bağlı olduğu modüller: ekranda, sahne, zemin
+Bağlı olduğu modüller: ekranda, ozellikler, sahne, zemin
 """
 
 import os
@@ -18,7 +18,7 @@ import threading
 import time
 import uuid
 
-from . import ekranda
+from . import ekranda, ozellikler
 from .sahne import pct_from_speed
 from .zemin import Zemin
 
@@ -85,10 +85,11 @@ class Kipler:
         """Koşullara göre kip açar / kapatır; bir şey değiştiyse True."""
         with self._kilit:
             liste = [(k["id"], k["oto"]) for k in self._app.s["kipler"] if k.get("oto")]
-            adlar = calisanlar() if any(o["exe"] for _, o in liste) else set()
+            program, saat = (ozellikler.acik(self._app.s, x) for x in ozellikler.ISTEGE_BAGLI)
+            adlar = calisanlar() if program and any(o["exe"] for _, o in liste) else set()
             simdi = simdi or time.strftime("%H:%M")
             uyan = [i for i, o in liste if adlar.intersection(o["exe"])]
-            uyan += [i for i, o in liste if saatinde(o, simdi) and i not in uyan]
+            uyan += [i for i, o in liste if saat and saatinde(o, simdi) and i not in uyan]
             self._red &= set(uyan)
             if self._acik and not self._oto:         # elle açıldı
                 return False

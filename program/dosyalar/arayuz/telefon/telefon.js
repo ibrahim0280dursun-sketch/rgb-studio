@@ -605,13 +605,13 @@ function adayCiz() {
 $("ekle-yazi").oninput = adayCiz;
 
 // ---- Modlar sayfası (studio/kipler.py; kodda "kip": "mod" ışık efektidir) ----
-let kipler = null, kipDuzen = false;      // kipler: {liste, acik, ekranlar, semalar}; kipDuzen: dokununca düzenlensin
+let kipler = null, kipDuzen = false;      // kipler: {liste, acik, ekranlar, semalar, oto}; kipDuzen: dokununca düzenlensin
 $("kip-uzak").hidden = !UZAK;
 $("kip-liste").hidden = UZAK;
 function kipYaz(d) {
   if (!d) return;
   kipler = d; gucAcik = d.guc;
-  degistiyse("kipler", [d.liste, d.acik, d.ekranlar], kipCiz);
+  degistiyse("kipler", [d.liste, d.acik, d.ekranlar, d.oto], kipCiz);
 }
 // Modlar bilgisayarda kapatıldıysa (Sistem > Özellikler) alt menüden de kalkar
 function kipGoster(var_) {
@@ -628,7 +628,7 @@ function kipCiz() {
       if (d && KABUK) KABUK.yaz("son_kip", JSON.stringify({ id: k.id, ad: k.ad }));      // bildirim panelindeki "Mod" düğmesi (Karo.java)
       kipYaz(d); ciz();
       b.disabled = false;
-    }, kipOzeti(k, kipler.ekranlar));
+    }, kipOzeti(k, kipler.ekranlar, kipler.oto));
     b.setAttribute("aria-pressed", acik);
     return b;
   }));

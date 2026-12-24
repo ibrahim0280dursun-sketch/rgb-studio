@@ -1159,7 +1159,8 @@ class Kopru:
     # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
     def kipler(self):
         a = self._app
-        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power)}
+        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
+                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)]}
 
     def _kip(self, is_, *args):
         self._kip_izni()

@@ -66,13 +66,14 @@ function adayBul(yazi, uygulamalar, varMi) {
 }
 const kipEkran = (ekranlar, i) => ekranlar[i] || `${i + 1}. ekran (takılı değil)`;
 // Modun ne yaptığı, tek satır: "Işıklar kapalı · Ana ekran siyah · YouTube: 2. ekran"
-function kipOzeti(k, ekranlar) {
+// acikOto: açık olan otomatik özellikler (Kopru.kipler "oto")
+function kipOzeti(k, ekranlar, acikOto) {
   const s = k.isik === "kapali" ? ["Işıklar kapalı"] : k.isik === "kisik" ? ["Işıklar kısık"] : k.isik === "ayni" ? [] : [k.isik.slice(5) + " şeması"];
   const boyali = k.duvar.map((r, i) => [r, i]).filter(([r, i]) => r && i < ekranlar.length);
   if (boyali.length > 1 && boyali.length === ekranlar.length && boyali.every(([r]) => r === "#000000")) s.push("Bütün ekranlar siyah");
   else s.push(...boyali.map(([r, i]) => `${kipEkran(ekranlar, i)} ${r === "#000000" ? "siyah" : "renkli"}`));
   s.push(...k.ac.map(x => `${x.ad}: ${kipEkran(ekranlar, x.ekran)}`));
-  const o = k.oto || {}, oto = [...(o.exe || []), ...(o.bas ? [`${o.bas} - ${o.bit}`] : [])];
+  const o = k.oto || {}, oto = [...(acikOto.includes("oto_program") && o.exe || []), ...(acikOto.includes("oto_saat") && o.bas ? [`${o.bas} - ${o.bit}`] : [])];
   if (oto.length) s.push("Otomatik: " + oto.join(", "));
   return s.join("  ·  ") || "Henüz bir şey seçilmedi";
 }

@@ -99,6 +99,8 @@ DEFAULTS = {
     "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; çerçeve sürüklenir
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "kapali": [],              # kapatılan özellikler (ozellikler.py)
+    "oto_program": False,      # modlar programa göre kendiliğinden açılsın (kipler.oto_bak)
+    "oto_saat": False,         # ... saate göre
     "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
