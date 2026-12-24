@@ -150,7 +150,10 @@ URL = f"http://127.0.0.1:{t.port}"
 assert ist("/esles", {"kod": kod})[0] == 403
 
 # --- api
-assert ist("/api/guc", [False], A) == (200, False) and olaylar["degisti"] == 1
+assert ist("/api/guc", [False], A) == (200, False)
+_b = _zaman.time()
+while not olaylar["degisti"] and _zaman.time() - _b < 2: _zaman.sleep(0.01)      # sunucu önce yanıtlar, sonra haber verir
+assert olaylar["degisti"] == 1
 assert ist("/api/durum", None, A)[0] == 200 and olaylar["degisti"] == 1
 assert ist("/api/sistem", [], A)[0] == 403
 assert ist("/api/_cik", [], A)[0] == 403
