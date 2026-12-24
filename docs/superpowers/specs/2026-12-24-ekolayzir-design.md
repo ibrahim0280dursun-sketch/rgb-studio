@@ -23,7 +23,9 @@ Ses sayfasından, ek program kurmadan sesin tınısını ayarlamak: hazır ayarl
 - **Elle seçim:** ekolayzır açıkken Windows'tan ya da telefondan başka çıkış seçilirse o çıkış yeni hedef olur, varsayılan yeniden boş çıkışa alınır.
 - **Roller:** konsol ve multimedya rolleri boş çıkışa, iletişim rolü hedefe verilir. İletişim rolünü kullanan aramalar gecikmez ve ekolayzırdan geçmez.
 - **Ses düzeyi:** Windows'un ses tuşları boş çıkışı değiştirir; düzey ve sessizlik hedefe aktarılır. Açılırken hedefin düzeyi önce boş çıkışa yazılır:
-  ses birden yükselmez. Dinlenen sesin boş çıkışın düzeyinden etkilenip etkilenmediği ilk adımda ölçülür; etkileniyorsa düzey iki kez uygulanmaz.
+  ses birden yükselmez. Boş çıkışın düzeyi dinlenen sesi de kısıyor (ölçüldü, LC27G5xT); bu yüzden dinlenen ses o kısma kadar (dB) yükseltilir ve
+  hedef hep kullanıcının düzeyinde durur: program çökerse ses yüksek dönmez. Ölçüm: %100 ile %2 arasında fark en çok 0,8 dB. Düzeyi donanımda olan boş
+  çıkışta yükseltilmez (varsayım, ölçülmedi). Ekolayzır kapanınca boş çıkışın kendi düzeyi ve sessizi geri yazılır.
 - **Biçim:** 48 kHz, stereo.
 
 ## Süreç
