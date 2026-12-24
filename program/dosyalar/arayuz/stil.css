@@ -349,3 +349,5 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .kip-renk { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--cam-cizgi); }
 .kip-pencere .govde { max-height: 65vh; overflow-y: auto; padding-right: 12px; }
 .kip-pencere .alt .dugme { min-width: 110px; }
+.kip-pencere input[type=time] { height: var(--dugme-boy); }
+.kip-pencere input[type=time]::-webkit-calendar-picker-indicator { display: none; }      /* siyah simge koyu temada görünmüyor; saat yazılarak girilir */

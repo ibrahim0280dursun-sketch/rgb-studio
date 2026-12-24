@@ -10,7 +10,7 @@ sayfalar.sistem = (() => {
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
   function ozellikKarti(tumu) {
-    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır."));
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır. Otomatik modlar, Modlar > Düzenle'de programını ya da saatini seçtiğin modu kendiliğinden açar; seçmediysen hiçbir şey değişmez."));
     const govde = el("div");
     k.id = "ozellikler";
     k.append(govde);

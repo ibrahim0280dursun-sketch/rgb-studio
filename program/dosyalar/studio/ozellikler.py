@@ -1,6 +1,6 @@
 """Kapatılabilen özellikler (Sistem > Özellikler). Ayar "kapali": kapatılanların anahtarları; listede olmayan açıktır,
 yeni eklenen özellik eski kullanıcıda da açık gelir. Kapatmak özelliğin kendi ayarlarına dokunmaz: her özellik
-çalıştığı yerde acik() diye sorar. Açıp kapatınca yapılacak işler: Kopru.ozellik.
+çalıştığı yerde acik() diye sorar. ISTEGE_BAGLI olanlar kapalı gelir; her birinin kendi ayarı vardır (True: açık). Açıp kapatınca yapılacak işler: Kopru.ozellik.
 
 Bağlı olduğu modüller: yok
 """
@@ -10,14 +10,17 @@ OZELLIKLER = (
     ("Donanım", (("fan", "Fan kontrolü"), ("ses", "Ses çıkışı"), ("tuslar", "Tuş atamaları"))),
     ("Masaüstü", (("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("renk", "Renk uyumu"))),
     ("Kumanda", (("modlar", "Modlar"), ("telefon", "Telefondan kontrol"))),
+    ("Otomatik modlar", (("oto_program", "Program açılınca"), ("oto_saat", "Saat aralığında"))),
 )
+ISTEGE_BAGLI = ("oto_program", "oto_saat")
 _ANAHTARLAR = frozenset(k for _, liste in OZELLIKLER for k, _ in liste)
 
 
 def kapalilar(s):
     """Kapatılmış özellikler; ayardaki bozuk ya da artık olmayan anahtarlar sayılmaz."""
     v = s.get("kapali")
-    return [k for k in v if isinstance(k, str) and k in _ANAHTARLAR] if isinstance(v, list) else []
+    v = [k for k in v if isinstance(k, str) and k in _ANAHTARLAR and k not in ISTEGE_BAGLI] if isinstance(v, list) else []
+    return v + [k for k in ISTEGE_BAGLI if s.get(k) is not True]
 
 
 def acik(s, k):
@@ -27,4 +30,7 @@ def acik(s, k):
 def ayarla(s, k, deger):
     if k not in _ANAHTARLAR:
         raise KeyError(k)
-    s["kapali"] = [x for x in kapalilar(s) if x != k] + ([] if deger else [k])      # yeni liste: DEFAULTS'taki değişmesin
+    if k in ISTEGE_BAGLI:
+        s[k] = bool(deger)
+        return
+    s["kapali"] = [x for x in kapalilar(s) if x != k and x not in ISTEGE_BAGLI] + ([] if deger else [k])      # yeni liste: DEFAULTS'taki değişmesin

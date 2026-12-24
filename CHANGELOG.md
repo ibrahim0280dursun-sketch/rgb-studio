@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.28
+- Yeni: modlar kendiliğinden açılıp kapanabiliyor. Kapalı gelir: Sistem > Özellikler > Otomatik modlar'dan "Program açılınca" ve "Saat aralığında"yı ayrı ayrı açarsın. Sonra Modlar > Düzenle > Otomatik bölümünden modu bir programa (ör. oyun) ya da saat aralığına (ör. 23:00 - 07:00) bağla; bitince önceki ışıkların ve duvar kağıdın döner. Hiçbir mod bağlı değilse özellikler açık kalabilir, bir şey değişmez.
+- Oyun saatten önce gelir. Elle açtığın moda karışılmaz; elle kapattığın mod, oyun yeniden açılana ya da saat yeniden gelene kadar açılmaz. Modun "Açılacaklar" listesi otomatikte açılmaz, oyunu bölmesin.
+- Modlarda yeni ışık seçeneği: Kısık (parlaklık %25'e iner, mod kapanınca eski hâline döner).
+
 ## 14.27
 - Yeni: Işıklar > Oluştur. Kendi efektini en çok 6 katmanı üst üste koyarak yaparsın: 19 desen, 12 karışım türü, katman başına renk, hız, boyut, opaklık ve yön. Her değişiklik cihazlarda hemen görünür; Kaydet'e basınca efekt Modlarım'a eklenir. Belirli cihazlarda denemek için sahnede onları seç.
 - Zaman adımları: efekt sırayla farklı katmanlara geçer; her adımın süresini ve geçişini sen seçersin.

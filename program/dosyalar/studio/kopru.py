@@ -1159,7 +1159,8 @@ class Kopru:
     # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
     def kipler(self):
         a = self._app
-        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power)}
+        return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
+                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)]}
 
     def _kip(self, is_, *args):
         self._kip_izni()
@@ -1189,6 +1190,23 @@ class Kopru:
 
     def kip_uygulamalar(self):
         return ekranda.uygulamalar(yenile=True)
+
+    def kip_programlar(self):
+        return ekranda.acik_programlar()
+
+    def _kip_izle(self):
+        """Kendiliğinden açılan modlar (pencere.run başlatır)."""
+        son = ""
+        while self._app.running:
+            try:
+                if self._acik("modlar") and self._kipler.oto_bak():
+                    self._kaydet()
+                    self._app.uiq.put(("telefon", self._app.power))      # güç düğmesi ve sayfa yenilensin
+            except Exception as e:
+                if str(e) != son:                # aynı hata üç saniyede bir yazılmasın
+                    son = str(e)
+                    gunluk(f"Otomatik mod: {e}")
+            time.sleep(3)
 
     def tel_kip_ac(self, kid):
         """Telefondan: uygulama açan mod, fareyle aynı izni ister."""
