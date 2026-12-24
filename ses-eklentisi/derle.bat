@@ -12,7 +12,7 @@ pushd sinama
 rem sinanan kopya: dosyalari bulunulan klasorde
 set YOL="/DDURUM_YOLU=L\"durum.bin\"" "/DAYAR_YOLU=L\"ayar.bin\""
 cl %BAYRAK% /LD %YOL% ..\eklenti.cpp /Fe:eklenti.dll %BAG% || exit /b 1
-cl %BAYRAK% %YOL% ..\sina.cpp /Fe:sina.exe /link ole32.lib || exit /b 1
+cl %BAYRAK% %YOL% ..\sina.cpp /Fe:sina.exe /link ole32.lib user32.lib || exit /b 1
 sina.exe || exit /b 1
 popd
 pushd cikti
