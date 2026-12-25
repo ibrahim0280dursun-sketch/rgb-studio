@@ -287,7 +287,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         return {"surum": APP_VERSION, **self._gorunum(telefondan=telefondan),
                 "sayfalar": [{"id": i, "ad": ad, "hazir": True} for i, ad in a.sayfalar()],
                 "ipucu": self._ipucu(), "katli": self._katli(), "kapali": ozellikler.kapalilar(a.s), "we": we, "we_tema": we or bool(duvar.klasorler()),
-                "we_sor": not telefondan and self._we_sor(we),
+                "karsilama": not telefondan and bool(a.s.get("karsilama")), "we_sor": not telefondan and self._we_sor(we),
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
@@ -295,6 +295,10 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
                    else {"ikon": "data:image/png;base64," + "".join(ICON_B64.split())}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}
+
+    def karsilama_bitti(self):
+        self._app.s["karsilama"] = False
+        self._kaydet()
 
     def guc(self, acik):
         a = self._app

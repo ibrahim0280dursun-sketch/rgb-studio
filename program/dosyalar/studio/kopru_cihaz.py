@@ -207,7 +207,7 @@ class KopruCihaz:
         for g in sorted({z["group"] for z in info if z["zid"] not in hidden}, key=tr_key):
             groups.append({"ad": g, "bolgeler": [
                 {"id": z["zid"], "baslik": ("🌀  " if z["zid"] in a.fans else "") + z["title"],
-                 "alt": f"{z['dev']}  ›  {z['zone']}", "bilgi": a._dev_info_text(z), "secili": z["zid"] in a.sel}
+                 "alt": f"{z['dev']}  ›  {z['zone']}", "bilgi": a._dev_info_text(z), "led": z["n"], "secili": z["zid"] in a.sel}
                 for z in sorted((z for z in info if z["group"] == g and z["zid"] not in hidden), key=key)]})
         return {"gruplar": groups, "bos": not info,
                 "gizli": [{"id": z["zid"], "baslik": f"{z['title']}  ›  {z['zone']}", "bilgi": f"{z['n']} LED"}

@@ -232,7 +232,7 @@ sayfalar.sistem = (() => {
         }))),
       kart("Geliştirici", ipucu("Reklam alanlarını test etmek için: açınca örnek reklam kartları görünür (kenar menüde ve sayfanın altında; gerçek reklam yok, internete bağlanmaz)."),
         sira(dugme(v.reklam_test ? "🛠  Reklam alanlarını gizle" : "🛠  Reklam alanlarını göster", v.reklam_test ? "secili" : "", async () => { await py("reklam_test"); location.reload(); }))),
-      hesapKarti(v));
+      ...(v.reklam_test ? [hesapKarti(v)] : []));         // taslak: yalnızca Geliştirici açıkken görünür
   }
 
   return {

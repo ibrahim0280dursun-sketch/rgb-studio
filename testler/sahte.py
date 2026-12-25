@@ -89,7 +89,7 @@ def kur(ad, delays=None):
         from studio import gorev_cubugu          # gerçek görev çubuğunun ayarına yazılmasın
         gorev_cubugu.KLASOR=tempfile.mkdtemp(prefix="rgb_ttb_"); gorev_cubugu.MAGAZA_AYARI=""
     except ImportError: pass
-    app=r.App(); app._start_background()
+    app=r.App(); app.s["karsilama"]=False; app._start_background()       # ilk açılış penceresi testlerin önüne çıkmasın
     assert bekle(app, lambda: len({z["dev_index"] for z in app.zone_info})==len(DEVS) and app.scene_ui), "motor cihazları taramadı"
     return r, app, srv
 
