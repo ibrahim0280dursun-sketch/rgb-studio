@@ -63,7 +63,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.cmds = queue.Queue()
         self.uiq = queue.Queue()
         self.wake = threading.Event()          # mod/renk değişince ve bas vurunca motoru hemen uyandırır
-        AUDIO.wake = self.wake
+        AUDIO.wake = INPUT.wake = self.wake
         self.running = True
         self._quitting = False
 

@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.44
+- Tepsideyken hafif: pencere gizlenince arayüz 10 saniye sonra uyur ve işlemci kullanmaz. Eskiden pencere görünmese de sayfa çizilmeye devam ediyordu. Uykudayken gelen bildirimler kaybolmaz, pencere açılınca görünür.
+- Sabit renkte ya da ışık kapalıyken motor değişmeyen kareyi saniyede 144 yerine 20 kez hesaplar; tuşa basınca ya da ayar değişince anında tam hıza döner.
+- Arayüzün önbelleği artık birikmiyor: önceki açılışlardan kalan ve bir daha kullanılmayan dosyalar her açılışta silinir (yüzlerce MB olabiliyordu).
+
 ## 14.43
 - İlk açılış: programı ilk kez kuran kullanıcıyı kısa bir karşılama bekliyor. Bulunan cihazları tek tek yakıp dener, bir atmosfer seçer, açılış tercihlerini ayarlar. Her adımda atlanabilir; daha önce kullananlara çıkmaz.
 - Henüz çalışmayan "Hesap ve destek" taslağı Sistem sayfasından kalktı; yalnızca Sistem > Geliştirici'den reklam alanları açılınca görünür.

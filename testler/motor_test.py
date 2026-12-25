@@ -36,6 +36,19 @@ while time.perf_counter()<t0+2 and len(lat)<5:
 assert len(lat)==5 and max(lat[0],lat[1],lat[2])<60 and lat[3]<250 and lat[4]<200, lat
 ok.append("gecikme (ms): "+str({d:round(v) for d,v in sorted(lat.items())}))
 
+# --- değişmeyen karede motor seyrek döner; basış ve hareketli mod onu hemen tam hıza döndürür
+assert bekle(lambda: app.engine_fps<30, 5), app.engine_fps
+from studio import motor as _motor
+_aralik, _motor.BOS_ARALIK=_motor.BOS_ARALIK, 3.0; time.sleep(0.2)          # uyandırma çalışmazsa açıkça gecikir
+with app.lock: once=list(app.preview[kb])
+app.react_kb=r.KB_KEY; r.INPUT._olay("key", ["a"])
+assert bekle(lambda: app.preview[kb]!=once, 1), "tepki seyrek kareyi bekledi"
+_motor.BOS_ARALIK=_aralik
+app.react_kb="Kapalı"; efekt(r.RainbowWave)
+assert bekle(lambda: app.engine_fps>=120, 5), app.engine_fps
+efekt(r.Static)
+ok.append("değişmeyen kare")
+
 # --- akış ve yön
 app._set_flow("Birleşik"); app._set_direction("Soldan sağa"); palet((255,255,255)); efekt(r.Fill)
 assert tgt(kb)["box4"][0]<tgt(fare)["box4"][0]
