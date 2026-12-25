@@ -36,7 +36,7 @@ def version_tuple(v):
 
 def is_dev_copy():
     """Güncelleme yalnızca program gerçekten açıldığında (rgb_studio.py ile) yapılır; testler ya da başka betikler
-    içinden çalışırken yapılmaz. Klasörde .git olması artık engel değil (İbrahim'in proje klasörü de güncellenir)."""
+    içinden çalışırken yapılmaz. Klasörde .git olması artık engel değil (proje klasörü de güncellenir)."""
     import sys
     return os.path.basename(sys.argv[0] if sys.argv else "").lower() != "rgb_studio.py"
 

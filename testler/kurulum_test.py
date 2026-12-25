@@ -107,4 +107,7 @@ if sys.platform == "win32" and r._csc():
     finally:
         shutil.rmtree(d, ignore_errors=True)
 shutil.rmtree(td, ignore_errors=True)
+# kurulan her paketin sürümü paketler.txt'te sabit
+kilit = open(os.path.join(os.path.dirname(kurulum.__file__), "paketler.txt"), encoding="ascii").read().lower()
+assert all(f"\n{p.lower()}==" in kilit for p, _ in kurulum.PACKAGES)
 print("KURULUM TESTİ OK")

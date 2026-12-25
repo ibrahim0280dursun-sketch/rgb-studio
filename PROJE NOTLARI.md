@@ -4,18 +4,18 @@ Bu dosya, projeye sonradan dönen birinin (ya da yeni bir Claude sohbetinin) her
 sormadan devam edebilmesi için yazıldı. Yeni bir sohbette önce bu dosyayı oku / yükle.
 
 ## Ne bu proje
-İbrahim'in kendi RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara OpenRGB
+RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara OpenRGB
 (SDK sunucusu, port 6742) üzerinden ulaşır. Fan hızı ve sıcaklıklar LibreHardwareMonitor
 (`HardwareMonitor` paketi) ile, ayrı bir işlemde okunur/ayarlanır.
 
-## Donanım (İbrahim'in bilgisayarı)
+## Donanım (geliştirmenin yapıldığı bilgisayar)
 - Anakart: Gigabyte B550 AORUS ELITE V2
 - Kasa fanları: Asiahorse ARGB fanlar, anakarttaki **Digital LED (D_LED)** girişinde
   (LED_C1 değil). LED_C2 = sıvı soğutma (12V RGB). RGB Fusion'daki "Digital LED" = kasa fanları.
 - Klavye: SteelSeries Apex 5, fare: SteelSeries Rival 5
 - RAM: 2 adet ENE DRAM (OpenRGB'de ayrı ayrı görünmeli: konum/#n ile ayrılır)
 - Ekran kartı: Gigabyte
-- Kuzenin bilgisayarı: Gigabyte AORUS RTX 4060 Ti ELITE → OpenRGB bu kartı tanımıyor
+- Denenen ikinci bilgisayar: Gigabyte AORUS RTX 4060 Ti ELITE → OpenRGB bu kartı tanımıyor
   (kimlik listesinde yok). Fanları iç+dış halkalı, LED'ler halkalar arasında dönüşümlü
   (v11.11'deki "Ardışık" seçeneği bunun için).
 

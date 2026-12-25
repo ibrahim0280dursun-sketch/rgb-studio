@@ -49,7 +49,7 @@
   (`App._conflict_watch`), **ses çıkışı + kulaklık dinleyici** (`OUTPUTS._watch` / `_listen`), **ses eklentisi bekçisi** (`ses_eklenti.izle`), **donma bekçisi** (`enable_crash_diagnostics`), tek kopya sunucusu.
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz
   `self.uiq` kuyruğu (`pencere.run` boşaltır). `self.wake` (Event) motoru hemen uyandırır.
-- Kurulum / kaldırma: `program/dosyalar/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar
+- Kurulum / kaldırma: `program/dosyalar/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar; paket sürümleri `paketler.txt`'te sabit (yeni paket oraya da yazılır)
   (`record`: python, winget, packages); `program/dosyalar/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır, Ayarlar > Uygulamalar: `sistem.kaldirma_kaydi` her açılışta yazar) tersi sırayla kaldırır.
   `install_root` yalnızca bize ait klasörü seçer (yabancı dosya varsa yalnızca `dosyalar/`; `.git` varsa hiçbiri): depo köküne ya da ana klasöre yeni ad eklenirse `DEPO_BIZIM` / `KOK_BIZIM` güncellenir.
   `rgb_studio_exe.ico` BMP biçimli ikondur: csc.exe PNG'li `rgb_studio.ico`'yu okuyamaz (`ensure_launcher_exe`).

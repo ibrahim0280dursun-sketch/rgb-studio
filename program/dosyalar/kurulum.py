@@ -114,7 +114,8 @@ def install_packages():
     for pkg, why in PACKAGES:
         line(f"  •  {pkg:<16} ({why}) ...")
         had = _pip_has(pkg)
-        r = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check", pkg],
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--upgrade", "--disable-pip-version-check",
+                            "-c", os.path.join(APP_DIR, "paketler.txt"), pkg],
                            capture_output=True, text=True)
         if r.returncode == 0:
             line("     tamam")
