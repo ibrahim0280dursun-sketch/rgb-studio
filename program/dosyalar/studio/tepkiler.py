@@ -188,6 +188,7 @@ def hotkey_label(keys):
 class InputHooks:
     def __init__(self):
         self.events = deque(maxlen=128)
+        self.wake = None            # motorun uyandırma olayı: değişmeyen karede seyrek dönen motor basışı beklemesin
         self.started = False
         self.error = None
         # kilit tuşları (12.6): GetKeyState program arka plandayken eski değeri verebiliyor (kilit açıkken renk
@@ -203,6 +204,11 @@ class InputHooks:
         self.capture_done = False
         self.diag = deque(maxlen=200)   # tanı (12.11): (zaman, kaynak, metin) kanca / Raw Input / HID olayları
         self.diag_on = False            # yalnızca kısayol penceresi açıkken doldurulur
+
+    def _olay(self, *olay):
+        self.events.append(olay)
+        if self.wake is not None:
+            self.wake.set()
 
     def note(self, src, text):
         if self.diag_on:
@@ -274,7 +280,7 @@ class InputHooks:
         for keys, action in self.hotkeys:
             if name in keys and keys <= self.down:
                 self.hotkey_src = keys         # motor: renk hangi cihazın tuşuyla değişti (12.14)
-                self.events.append(("hotkey", action))
+                self._olay("hotkey", action)
                 fired = action
         return fired
 
@@ -359,7 +365,7 @@ class InputHooks:
                 self.react_held[nm] = now
                 if last is None or now - last > REPEAT_GAP:
                     vk = getattr(k, "vk", None) or getattr(getattr(k, "value", None), "vk", None)
-                    self.events.append(("key", key_candidates(k, self.vk_scan.get(vk, 0))))
+                    self._olay("key", key_candidates(k, self.vk_scan.get(vk, 0)))
 
             def on_release(k):
                 self.react_held.pop(hotkey_name(k), None)
@@ -387,7 +393,7 @@ class InputHooks:
                     self.note("kanca", f"fare {name}")
                 if pressed:
                     self.key_down(name)
-                    self.events.append(("click", getattr(button, "name", None)))
+                    self._olay("click", getattr(button, "name", None))
                 else:
                     self.key_up(name)
 

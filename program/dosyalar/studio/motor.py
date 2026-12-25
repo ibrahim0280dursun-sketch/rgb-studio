@@ -13,7 +13,7 @@ import time
 
 from . import ozellikler
 from .atolye import cevre, KatmanliEfekt
-from .efektler import RainbowWave
+from .efektler import RainbowWave, Static
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
@@ -23,6 +23,8 @@ from .baglanti import Baglanti
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout,
     led_positions, linear_u, projector, VIRTUAL)
 from .sahne import bright_from_pct, intensity_tau
+
+BOS_ARALIK = 0.05         # sn; kare değişmiyorken döngü (çakışan programa karşı 10 kez/sn yazma buna sığar)
 
 
 class Motor:
@@ -481,6 +483,7 @@ class Motor:
                 winmm.timeBeginPeriod(1)
             except Exception:
                 winmm = None
+        degisti = start                   # son değişen karenin anı
         next_frame = start                # kare son tarihi: gecikme bir sonraki karede telafi edilir (ortalama FPS tutar)
         fps_t, fps_n, sent_prev = start, 0, {}
         self.engine_fps, self.dev_fps = 0, {}      # gerçekte ulaşılan kare/sn: motor, {cihaz sırası: gönderilen}
@@ -583,6 +586,10 @@ class Motor:
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and link.client is not None:
                     link.load(tg, cols)
+            # değişmeyen kare (sabit renk ya da ışık kapalı; tepki ve geçiş de sönmüş): 0,5 sn sonra seyrek dön. Yeni ayar ve basış uyandırır
+            if fx.wave or fx.row or fx.spot or preview != self.preview or \
+                    c.power and any(cls is not Static for cls, _ in modes.values()):
+                degisti = now
             with self.lock:
                 self.preview = preview
             if link.client is not None:
@@ -594,7 +601,7 @@ class Motor:
                 sent = {di: ln.sent for di, ln in link.lanes.items()}
                 self.dev_fps = {di: round(max(0, n - sent_prev.get(di, 0)) / (now - fps_t)) for di, n in sent.items()}
                 self.engine_fps, fps_t, fps_n, sent_prev = round(fps_n / (now - fps_t)), now, 0, sent
-            next_frame = max(next_frame + 1.0 / self.fps, now)
+            next_frame = max(next_frame + (BOS_ARALIK if now - degisti > 0.5 else 1.0 / self.fps), now)
             remaining = next_frame - time.perf_counter()
             if remaining > 0 and self.wake.wait(remaining):
                 next_frame = time.perf_counter()        # erken uyandı (mod / renk / vuruş): sayaç buradan

@@ -1,6 +1,7 @@
 """GERÇEK pencere: sahte cihazlarla açılır, bütün sayfalar gezilir; JavaScript hatası ve boş sayfa olmamalı, tepsideki
 "Sayfa aç" sayfayı değiştirmeli, "Çıkış" pencereyi kapatmalı. Ekran ya da pywebview yoksa atlanır."""
 import importlib.util, os, sys, threading, time
+from types import SimpleNamespace as NS
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 if sys.platform!="win32" or importlib.util.find_spec("webview") is None:
     print("ATLANDI (pencere açılamıyor)"); sys.exit(0)
@@ -151,6 +152,21 @@ def gez():
         assert js(kok+".scrollTop")==0 and js(kok+".scrollHeight<="+kok+".clientHeight"), "küçük pencerede sayfa kayıyor"
         assert js("document.getElementById('guc').getBoundingClientRect().bottom<=innerHeight"), "ışık düğmesi ekranın dışında"
         assert js("_h.length")==0, js("_h")
+        # 14.44: tepsiye gizlenen sayfa uyur; o sırada gelen olay kaybolmaz, pencere açılınca işlenir
+        from System import Action, Func, Object
+        from studio import pencere
+        pencere.UYKU=0.2; app.tray=NS(notify=lambda *a: None)
+        uyuyor=lambda: w.native.Invoke(Func[Object](lambda: w.native.browser.webview.CoreWebView2.IsSuspended))
+        w.native.Invoke(Action(w.native.Close))
+        son=time.time()+10
+        while not uyuyor() and time.time()<son: time.sleep(0.05)
+        assert uyuyor(), "gizli sayfa uyumadı"
+        app.uiq.put(("status", ("Uykuda gelen", "ok"))); time.sleep(0.3)
+        assert uyuyor() and time.time()-app.ui_beat<2, "olay sayfayı uyandırdı ya da döngüyü durdurdu"
+        app.uiq.put(("tray", "page:ses"))
+        son=time.time()+10
+        while uyuyor() and time.time()<son: time.sleep(0.05)
+        bekle("acikSayfa=='ses'&&document.visibilityState=='visible'&&document.getElementById('durum').innerText.includes('Uykuda gelen')", "uyanan sayfa olayı işlemedi")
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
         from System.Drawing import Icon            # 14.18: başlık simgesi rgb_studio.ico'dan gelir, eski kalabilen exe'den değil

@@ -8,6 +8,7 @@ import ctypes
 import json
 import os
 import queue
+import shutil
 import socket
 import sys
 import threading
@@ -22,6 +23,7 @@ from .sistem import relaunch, RUNTIME_DIR
 from .telefon import guvenlik_duvari
 
 UI_DIR = os.path.join(APP_DIR, "arayuz")
+UYKU = 10                 # tepsiye gizlenen sayfa bu kadar saniye sonra uyutulur (yarım kalan kayıtlar bitsin)
 LOAD_TIMEOUT = 60         # sayfa bu kadar saniyede Python'a ulaşmazsa açılamadı sayılır
 
 
@@ -64,14 +66,49 @@ def run(app):
                                 hidden="--tray" in sys.argv and app.tray is not None)
     closing = []
     windows_kapaniyor = []
-    gorunur = [not ("--tray" in sys.argv and app.tray is not None)]     # gizliyken canlı kare gönderilmez
+    gorunur = [not ("--tray" in sys.argv and app.tray is not None)]     # gizliyken sayfaya hiçbir şey gönderilmez
+    gizlendi = [time.monotonic()]         # None: sayfa uyutuldu
+    bekleyen = {}                         # gizliyken gelen olaylar: {tür: js}, her türün sonuncusu; pencere açılınca gönderilir
+
+    def yolla(kind, js):
+        if gorunur[0]:
+            win.evaluate_js("window.olay&&" + js)
+        else:                             # uyuyan sayfada evaluate_js sayfa uyanana kadar döngüyü durdururdu
+            bekleyen.pop(kind, None)
+            bekleyen[kind] = js
+
+    def sayfa_gorunsun(acik):
+        """Pencere gizlenince WebView2'nin haberi olmuyor, görünmeyen sayfayı çizmeyi sürdürüyordu: denetim de gizlenir."""
+        from System import Action
+        win.native.Invoke(Action(lambda: setattr(win.native.browser.webview, "Visible", acik)))
+
+    def goster():
+        sayfa_gorunsun(True)
+        win.show()                        # görünen WebView2 kendiliğinden uyanır
+        win.restore()
+        gorunur[0] = True
+        if bekleyen:
+            js = ";".join("window.olay&&" + j for j in bekleyen.values())
+            bekleyen.clear()
+            win.evaluate_js(js)
+
+    def uyut():
+        """Gizli sayfanın zamanlayıcılarını ve çizimini durdurur, belleğini geri verir."""
+        from System import Action
+        gizlendi[0] = None
+        try:
+            win.native.Invoke(Action(lambda: win.native.browser.webview.CoreWebView2.TrySuspendAsync()))
+        except Exception as e:            # eski WebView2: sayfa gizli ama uyanık kalır
+            gunluk(f"sayfa uyutulamadı: {e}")
 
     def on_closing():
         if closing:
             return True
         if app.tray is not None and app.s.get("keep_in_tray", True):
-            win.hide()
             gorunur[0] = False
+            gizlendi[0] = time.monotonic()
+            sayfa_gorunsun(False)         # pencereden önce: gizli pencerenin denetimi değişikliği bildirmez
+            win.hide()
             if not app.s.get("tray_told"):
                 app.s["tray_told"] = True
                 try:
@@ -117,14 +154,12 @@ def run(app):
             win.destroy()
             return
         if action == "show" or action.startswith("page:"):
-            win.show()
-            win.restore()
-            gorunur[0] = True
+            goster()
             if action != "show":
                 win.evaluate_js("sayfaAc(%s)" % json.dumps(action[5:]))
             return
         app._tray_action(action)          # ışık, sonraki mod, favori mod, parlaklık, OpenRGB'yi yeniden başlat
-        win.evaluate_js("window.olay&&" + _js("guc", bool(app.power)) + ";window.olay&&" + _js("yenile"))
+        yolla("telefon", olay_js("telefon", app.power))
 
     def olay(kind, data):
         """Uygulamada da iş gerektiren olaylar; sayfaya gidecek JS'i döndürür (yoksa None)."""
@@ -173,6 +208,8 @@ def run(app):
                     api._telefon.durdur()
                 win.destroy()
                 return
+            if not gorunur[0] and api._loaded and gizlendi[0] is not None and time.monotonic() - gizlendi[0] > UYKU:
+                uyut()
             if api._sahne_acik and gorunur[0]:               # Işıklar açık: canlı kare en çok saniyede 60 kez; ara kareleri sayfa üretir
                 now = time.perf_counter()
                 if now - son_kare[0] >= 1 / 60:
@@ -184,7 +221,7 @@ def run(app):
                     except Exception:
                         pass
             try:
-                kind, data = app.uiq.get(timeout=0.004 if api._sahne_acik and gorunur[0] else 0.025)
+                kind, data = app.uiq.get(timeout=0.5 if not gorunur[0] else 0.004 if api._sahne_acik else 0.025)
             except queue.Empty:
                 continue
             try:
@@ -193,7 +230,7 @@ def run(app):
                 else:
                     js = olay(kind, data)
                     if js:
-                        win.evaluate_js("window.olay&&" + js)
+                        yolla(kind, js)
             except Exception:
                 if app.running:
                     import traceback
@@ -204,6 +241,9 @@ def run(app):
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
+    # Adres her açılışta değiştiği için önceki önbellek bir daha kullanılamaz, yalnızca birikir (14.44: 257 MB olmuştu)
+    for ad in ("Cache", "Code Cache"):
+        shutil.rmtree(os.path.join(RUNTIME_DIR, "webview", "EBWebView", "Default", ad), ignore_errors=True)
     webview.start(loop, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False,
                   icon=ICON_ICO)       # verilmezse simge kurulumda hazırlanan exe'den alınır; güncelleme o exe'yi yenilemez
     api.duvar._kapat()
