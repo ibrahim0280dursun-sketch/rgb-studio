@@ -76,6 +76,14 @@ textarea { width: 100%; min-height: 90px; resize: vertical; }
 /* ---- Pencereler (<dialog>) ---- */
 dialog.pencere { min-width: 380px; max-width: min(720px, 92vw); }
 dialog.pencere.genis { width: 680px; }
+/* ilk açılış (karsilama.js) */
+dialog.karsilama .alt > .dizi { flex: 1; }
+dialog.karsilama label.onay { margin: 10px 0; }
+dialog.karsilama .satir > .dugme { min-width: 94px; }
+.karsilama-liste { max-height: 40vh; overflow-y: auto; margin: 12px 0; }
+.atmosferler { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.atmosferler > .dugme { display: grid; gap: 8px; margin: 0; padding: 8px; }
+.atmosferler i { height: 48px; border-radius: var(--kose-kucuk); }
 dialog.pencere input[type=text] { width: 100%; }
 
 /* ---- Satır içi parçalar ---- */

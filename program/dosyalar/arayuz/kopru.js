@@ -69,7 +69,7 @@ const ARAMA = [
   ["sistem", "Sistem simgesi menüsü", "tepsi sağ tık"],
   ["sistem", "Sıfırlama", "fabrika ayarları sil kaldır programı kaldır"],
   ["sistem", "Geliştirici", "reklam test"],
-  ["sistem", "Hesap ve destek", "giriş bağış anahtar"],
+  ["sistem", "Hesap ve destek", "giriş bağış anahtar", "taslak"],
 ];
 
 // Python'daki Kopru yöntemini çağırır: await py("ses_gizle", id, true)
@@ -418,6 +418,14 @@ function reklamKarti(i) {
   return k;
 }
 
+const betikYukle = yol => new Promise((tamam, hata) => {
+  const s = document.createElement("script");
+  s.src = yol;
+  s.onload = tamam;
+  s.onerror = hata;
+  document.head.append(s);
+});
+
 async function sayfaAc(istenen) {
   const sayfa = durumu.sayfalar.find(p => p.id === istenen) || durumu.sayfalar.find(p => p.id === "sistem"), id = sayfa.id;      // kapatılan özelliğin sayfası menüde yoktur
   const eski = sayfalar[acikSayfa];
@@ -432,15 +440,7 @@ async function sayfaAc(istenen) {
   kok.innerHTML = html;
   if (id !== "duvar") kok.prepend(el("h1", null, sayfa.ad));             // editör bütün alanı kullanır
   if (durumu.reklam.length) kok.append(reklamKarti(0));
-  if (!sayfalar[id]) {
-    await new Promise((tamam, hata) => {
-      const s = document.createElement("script");
-      s.src = `sayfalar/${id}.js`;
-      s.onload = tamam;
-      s.onerror = hata;
-      document.head.append(s);
-    });
-  }
+  if (!sayfalar[id]) await betikYukle(`sayfalar/${id}.js`);
   if (acikSayfa === id) sayfalar[id].ac(kok);
 }
 
@@ -523,14 +523,15 @@ window.addEventListener("pywebviewready", async () => {
   document.getElementById("surum").textContent = "Sürüm " + durumu.surum;
   document.body.dataset.ipucu = durumu.ipucu;
   durumu.katli.forEach(a => katli.add(a));
-  aramaKur(() => durumu.sayfalar.map(p => [p.id, p.ad]), () => ARAMA.filter(p => !durumu.kapali.includes(p[3])), sayfaAc);
+  aramaKur(() => durumu.sayfalar.map(p => [p.id, p.ad]), () => ARAMA.filter(p => !durumu.kapali.includes(p[3]) && (p[3] !== "taslak" || durumu.reklam.length)), sayfaAc);
   menuKur();
   if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
   if (!document.getElementById("durum").textContent) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
   await sayfaAc(durumu.sayfa);
-  await pawnioSor();
+  if (durumu.karsilama) { await betikYukle("karsilama.js"); await karsilama(); }
+  else await pawnioSor();
   if (durumu.we_sor) {                              // Wallpaper Engine sonradan kuruldu
     await py("we_yanit", await onayla("Wallpaper Engine bulundu. Duvar kağıdı sayfası menüde görünsün mü?\n\nSonradan Sistem > Özellikler'den değiştirebilirsin.", "Görünsün", false, "Görünmesin"));
     ozellikYenile();

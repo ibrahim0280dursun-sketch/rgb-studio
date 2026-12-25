@@ -23,6 +23,14 @@ print("244 seçilince motor:", app.engine_fps); assert app.engine_fps >= 215, ap
 k.fps(144)
 # Kopru: bütün sayfaların durumu JSON'a çevrilir; Işıklar sayfasının işleri (seçim, grup, mod, taşıma, şema) çalışır
 for ad in ("durum","isiklar","cihazlar","sunucu","sistem","sahne"): json.dumps(getattr(k,ad)())
+# ilk açılış: yalnızca hiç ayar dosyası yokken; bitince kalıcı kapanır, eski kullanıcıya çıkmaz. "Yak" yalnızca o cihazı yakar
+yol=r.SETTINGS_FILE; r.SETTINGS_FILE=yol+".yok"; assert r.load_settings()["karsilama"] is True; r.SETTINGS_FILE=yol
+app.s["karsilama"]=True; app._save_now(); assert k.durum()["karsilama"] and not k.durum(telefondan=True)["karsilama"]
+k.karsilama_bitti(); assert not k.durum()["karsilama"] and r.load_settings()["karsilama"] is False
+bl=[b for g in k.cihazlar()["gruplar"] for b in g["bolgeler"] if b["led"]]
+for b in bl[:2]:
+    k.bolge_test(b["id"], "Kırmızı", b["led"]); time.sleep(.3); assert set(app.preview[b["id"]])=={(255,0,0)}, app.preview[b["id"]]
+    k.bolge_vazgec(b["id"]); assert app.test is None
 g=k.sahne(); ids=[b["id"] for b in g["kutular"]]
 assert len(ids)>=5 and all(len(b["pos"])>=1 and len(b["kutu"])==4 for b in g["kutular"]), g
 for b in g["kutular"]:               # noktalar kutunun dışına / başlığa taşmaz (13.0: fan halkasının üstü taşıyordu)

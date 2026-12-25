@@ -107,6 +107,7 @@ DEFAULTS = {
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
     "kip_eq": None,            # mod açıkken önceki ekolayzır ayarı (Kopru._kip_eq)
     "eq": {},                  # ekolayzır (ekolayzir.eq_temizle)
+    "karsilama": False,        # ilk açılış penceresi gösterilsin (karsilama.js); yalnızca hiç ayar dosyası yokken True olur (load_settings)
     "auto_update": True,       # açılışta GitHub'daki yeni sürümü indirip kur
 }
 PREVIEW_LEDS = 36
@@ -132,6 +133,7 @@ def _read_json(path):
 
 def load_settings():
     s = dict(DEFAULTS)
+    s["karsilama"] = not (os.path.exists(SETTINGS_FILE) or os.path.exists(SETTINGS_FILE + ".yedek"))
     try:
         try:
             old = _read_json(SETTINGS_FILE)

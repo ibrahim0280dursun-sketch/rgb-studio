@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.43
+- İlk açılış: programı ilk kez kuran kullanıcıyı kısa bir karşılama bekliyor. Bulunan cihazları tek tek yakıp dener, bir atmosfer seçer, açılış tercihlerini ayarlar. Her adımda atlanabilir; daha önce kullananlara çıkmaz.
+- Henüz çalışmayan "Hesap ve destek" taslağı Sistem sayfasından kalktı; yalnızca Sistem > Geliştirici'den reklam alanları açılınca görünür.
+
 ## 14.42
 - Test düzeni: küçük testler konusuna göre birleşti (27 dosya yerine 22), hangi testin hangi modüle baktığı haritada yazılı ve denetleniyor. Kullanımda değişen bir şey yok.
 
