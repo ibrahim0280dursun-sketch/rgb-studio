@@ -15,7 +15,7 @@ FPS = 144                              # varsayılan kare hızı (ayar: fps)
 FPS_CHOICES = (30, 60, 144, 165, 244)  # Sistem > Kare hızı
 FLOWS = ("Ayrı ayrı", "Birleşik")                                  # alfabetik
 DIRECTIONS = ("Aşağıdan yukarı", "Yukarıdan aşağı", "Sağdan sola", "Soldan sağa", "Merkezden dışa",
-              "Dıştan merkeze")                                    # İbrahim'in istediği sabit sıra (alfabetik değil)
+              "Dıştan merkeze")                                    # bilerek sabit sıra (alfabetik değil)
 SCENE_W, SCENE_H = 1000.0, 620.0          # varsayılan (ve en küçük) sahne
 SCENE = [SCENE_W, SCENE_H]                # şu anki sahne: kullanıcı çerçeveyi sürükleyip büyütebilir (ayar scene_size)
 SCENE_LIMIT = (8000.0, 5000.0)

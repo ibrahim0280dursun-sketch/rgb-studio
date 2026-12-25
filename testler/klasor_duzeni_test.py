@@ -67,7 +67,16 @@ try:
     with zipfile.ZipFile(z, "w") as f:
         f.writestr("RGB Studio/dosyalar/rgb_studio.py", "yeni"); f.writestr("RGB Studio/dosyalar/studio/a.py", "yeni a")
         f.writestr("RGB Studio/dosyalar/rgb_studio_ayarlar.json", "zipteki ayar"); f.writestr("RGB Studio/rgb_studio.py", "# eski_duzen")
-    r.install(pathlib.Path(z).as_uri(), app)
+    yaz(td, "g.zip.imza", metin="sahte")
+    try: r.install(pathlib.Path(z).as_uri(), "9.9", app); raise SystemExit("imzasız zip kuruldu")
+    except RuntimeError as e: assert "imza" in str(e)
+    assert oku(app, "rgb_studio.py") == "eski" and var(app, "yedek", "cop.py")      # hiçbir şeye dokunulmadı
+    # gerçek anahtarın "deneme" için attığı imza: programdaki açık anahtar onun eşi
+    IMZA = "jPxNSAGjADGds7lEK133FDPnzojOEsWO/zuJcw0iVhUNAsqUc+Xs692BZnpnYkMzasIJp9DHz1ZF2NcpcYR2EJi15SS6HN2Fv5TPrPh/yvdxvPBIUcqCJMbr9giVo45O/rz/Mk+/pPZ6tIpt3ik5ie3z8wk2ScSMMCSD+syVQPO35+f+DceEGMfQZB1tUIgCFwDPfep6MuhThcUlU+sTEhlLL3bp6FxZ2Y/TrqD9/n51XOvFB6A4PyrkOP3tDaXXVhsTtkbLAce7H9rJDp4WqyGgcLAtu9Yy7airakntOez8DpopHpamsqsS7BVBzBTAyyWJ3e/5wsJpAs+ACrQ5tx+dlJhdUmrSHFHOWsFVf1djMw/Pr7RfUs5wyQ0dkKFOYAvcb+zfKwFR2PqA6s4ng4b7NGrAdIHAei8Lrk78ZwT7bUpkyVbp3T42OpzMVqOX4gG+EkFDYt129app7AzlinCd/iypXMs5rzaWuaRv7W1U1fcjnYaqaP/HF2QMnoJ4"
+    assert r.imza_dogru(b"deneme", IMZA) and not r.imza_dogru(b"Deneme", IMZA) and not r.imza_dogru(b"deneme", "") and not r.imza_dogru(b"deneme", "A" + IMZA[1:])
+    import hashlib
+    r.imza_dogru = lambda veri, imza: veri == f"rgb-studio 9.9 {hashlib.sha256(open(z, 'rb').read()).hexdigest()}".encode()
+    r.install(pathlib.Path(z).as_uri(), "9.9", app)
     assert oku(app, "rgb_studio.py") == "yeni" and oku(app, "studio", "a.py") == "yeni a"
     assert oku(app, "yedek", "rgb_studio.py") == "eski" and oku(app, "yedek", "studio", "a.py") == "eski a"
     assert not var(app, "yedek", "cop.py") and not var(app, "yedek", "rgb_studio_ayarlar.json") and not var(app, "dosyalar")
@@ -78,7 +87,7 @@ try:
     assert not var(app, "yedek")
     # bozuk zip: hiçbir şeye dokunulmaz
     with zipfile.ZipFile(z, "w") as f: f.writestr("RGB Studio/baska.txt", "x")
-    try: r.install(pathlib.Path(z).as_uri(), app); raise SystemExit("bozuk zip kuruldu")
+    try: r.install(pathlib.Path(z).as_uri(), "9.9", app); raise SystemExit("bozuk zip kuruldu")
     except RuntimeError: pass
     assert oku(app, "rgb_studio.py") == "yeni" and not var(app, "yedek")
 

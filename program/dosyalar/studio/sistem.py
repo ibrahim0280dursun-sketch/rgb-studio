@@ -118,7 +118,8 @@ def bilgisayari_uyut():
 
 
 def pip_install(pkgs):
-    r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade", *pkgs],
+    r = subprocess.run([console_python(), "-m", "pip", "install", "--upgrade",
+                        "-c", os.path.join(APP_DIR, "paketler.txt"), *pkgs],
                        capture_output=True, text=True, errors="replace", creationflags=NO_WINDOW)
     return r.returncode == 0, (r.stdout + r.stderr)[-1500:]
 

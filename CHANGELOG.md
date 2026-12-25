@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.45
+- Kurulum artık programın denendiği paket sürümlerini kuruyor: bir paketin yeni sürümü çıktı diye kurulum bozulmaz.
+- Güncellemeler artık imzalı: program, bizim imzalamadığımız bir güncellemeyi kurmaz. Bu sürümden sonraki güncellemelerde geçerli.
+- Lisans: RGB Studio artık GPLv3 ile dağıtılıyor.
+
 ## 14.44
 - Tepsideyken hafif: pencere gizlenince arayüz 10 saniye sonra uyur ve işlemci kullanmaz. Eskiden pencere görünmese de sayfa çizilmeye devam ediyordu. Uykudayken gelen bildirimler kaybolmaz, pencere açılınca görünür.
 - Sabit renkte ya da ışık kapalıyken motor değişmeyen kareyi saniyede 144 yerine 20 kez hesaplar; tuşa basınca ya da ayar değişince anında tam hıza döner.

@@ -52,8 +52,23 @@ jobs:
           cp program/dosyalar/eski_duzen.py "$D/rgb_studio.py"
           # (zip'in içinden çalıştırılırsa Windows yalnızca bu dosyayı çıkarır: söyle ve bekle)
           printf '@if not exist "%%~dp0dosyalar\\Kurulum.bat" ( echo. & echo  Once zip dosyasini bir klasore cikar: sag tikla, Tumunu ayikla. Sonra oradaki Kurulum.bat dosyasini ac. & echo. & pause & exit /b 1 )\r\n@"%%~dp0dosyalar\\Kurulum.bat"\r\n' > "$D/Kurulum.bat"
+          cp LICENSE "$D/dosyalar/LICENSE"
           find out -name __pycache__ -prune -exec rm -rf {} +
           (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
+
+      - name: Zip'i imzala (program imzasız sürümü kurmaz)
+        env:
+          ANAHTAR: ${{ secrets.GUNCELLEME_ANAHTARI }}
+          V: ${{ steps.ver.outputs.v }}
+        run: |
+          set -o pipefail
+          printf '%s\n' "$ANAHTAR" > "$RUNNER_TEMP/anahtar.pem"
+          Z="RGB-Studio-v$V.zip"
+          # anahtar programdakiyle aynı değilse hiç kimse güncelleyemez: yayınlamadan dur
+          [ "$(openssl rsa -in "$RUNNER_TEMP/anahtar.pem" -noout -modulus | tr -d '\r')" = "Modulus=$(sed -n 's/^ACIK_ANAHTAR = "\([0-9A-F]*\)".*/\1/p' program/dosyalar/studio/guncelleme.py)" ]
+          printf 'rgb-studio %s %s' "$V" "$(sha256sum "$Z" | cut -d' ' -f1)" \
+            | openssl dgst -sha256 -sign "$RUNNER_TEMP/anahtar.pem" | base64 -w0 > "$Z.imza"
+          rm "$RUNNER_TEMP/anahtar.pem"
 
       - name: Sürüm notlarını CHANGELOG.md'den çıkar
         run: |
@@ -75,6 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "v${{ steps.ver.outputs.v }}" "RGB-Studio-v${{ steps.ver.outputs.v }}.zip" \
+            "RGB-Studio-v${{ steps.ver.outputs.v }}.zip.imza" \
             --title "RGB Studio ${{ steps.ver.outputs.v }}" \
             --notes-file notlar.md \
             --target "$(git rev-parse HEAD)"
