@@ -13,3 +13,6 @@ Ayrıntılar: `program/dosyalar/KURULUM REHBERİ.txt`.
 - Testler: `python testler/testleri_calistir.py` (gerçek ekran / OpenRGB gerekmez)
 - Proje notları, donanım, kurallar, öğrenilen dersler: `PROJE NOTLARI.md`
 - Sürüm geçmişi: `CHANGELOG.md` (eski sürümler git geçmişinde)
+
+## Lisans
+[GNU GPL v3](LICENSE). İçindeki üçüncü taraf programlar kendi lisanslarıyla gelir (TranslucentTB: `program/dosyalar/translucenttb/LICENSE.md`).

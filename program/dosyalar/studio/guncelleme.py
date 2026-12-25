@@ -1,6 +1,6 @@
 """Otomatik güncelleme: açılışta GitHub Releases'taki en yeni sürüme bakar; daha yeniyse sürüm notlarını
 kullanıcıya gösterir (App._update_found), onaylanırsa zip'i indirir, program dosyalarının üstüne yazar,
-indirilen dosyaları siler ve programı yeniden başlatır. Kurmadan önce o anki sürüm yedek/ klasörüne alınır; yeni sürüm
+indirilen dosyaları siler ve programı yeniden başlatır. Zip, yanındaki .imza dosyasıyla doğrulanmadan açılmaz. Kurmadan önce o anki sürüm yedek/ klasörüne alınır; yeni sürüm
 açılınca yedek silinir (drop_backup), açılamazsa rgb_studio.py yedeği geri koyar. 13.3 öncesi klasör düzeninden
 (her şey RGB Studio.exe'nin yanında) gelen kurulumu migrate_old_layout / clean_old_layout yeni düzene taşır. Güncellemeden sonraki ilk açılışta o sürümün notları
 "Yenilikler" olarak bir kez gösterilir (release_notes).
@@ -9,6 +9,8 @@ Kullanıcı verisine (ayarlar, loglar, runtime) dokunmaz. Yalnızca program rgb_
 Bağlı olduğu modüller: ayarlar, kayit
 """
 
+import base64
+import hashlib
 import json
 import os
 import shutil
@@ -21,6 +23,9 @@ from .kayit import write_log
 
 REPO = "ibrahim0280dursun-sketch/rgb-studio"
 LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+# Sürümleri imzalayan anahtarın herkese açık yarısı. Gizli yarısı GitHub Secrets'ta (GUNCELLEME_ANAHTARI): kaybolursa
+# kurulu programlar yeni sürümü kendiliğinden kuramaz.
+ACIK_ANAHTAR = "B181BF8126B4827CE9B57E1C1B3D24E618E4F08D00DFAB91F14BB821A715034E4D8415C9A7FAE2198B5ED5DF7AD823B8C7A94DEE3A09B94E7CB0D1B9FF8A5EF3849334FA6D1C8E98B4D8485AB032A83062C0667BA24B159CBAC3BBC31813ADFFDC80A5CCA585AB3664C245C1EE3CEDDCCF0B6D96ED3EB45A4BAAA811FE6E0B9E0A753F98AC25F3ACF68CF7701C9ADEC7B6DE2E754D28DBCEEA6A2AD8FF4BE0B1459C4FAAE2F96A888E404173011A186B7E328F014AA49F90D4C0C32CDF77AF5DEBA7124DD544F6F62F637BC193CC4D5BF1DDC1C5BA04717D28E4F4CE889DDB879483811CD089F10B1E0059305B8EAB21D83736153E851BE2D1F11A889B912B4C28AAEF10A7AED69EFD4FD55525FF93D6ED0952B1A7E99AD0C4BDFCB399F22DCD01F3884C91A6CB2F140ED1809E65A16E15F66B4A78D78F3557E868FEFEA3B9D6AF1F853661FDC8EDD28A81325F067FAF5C32897200E0908F06D5F634371A0F3FC86AB47AE9B7E28C6D34C0346DA14CA077355331C9AD7DA586BF1E33576A6029"  # noqa: E501
 BACKUP = "yedek"      # güncellemeden önceki sürüm; yeni sürüm açılınca silinir
 KEEP = {"rgb_studio_ayarlar.json", "rgb_studio_ayarlar.json.yedek", "loglar", "runtime", "RGB Studio.lnk", "__pycache__",
         "kurulum_kaydi.json", "rgb_studio_custom.ico", BACKUP}   # üstüne yazılmaz, yedeğe girmez
@@ -71,6 +76,18 @@ def release_notes(ver=None):
         return _release_notes(json.loads(r.read().decode("utf-8")))
 
 
+def imza_dogru(veri, imza):
+    """`imza` (base64), `veri` için sürüm anahtarıyla mı atılmış? RSA, PKCS#1 v1.5, SHA-256."""
+    n = int(ACIK_ANAHTAR, 16)
+    boy = (n.bit_length() + 7) // 8
+    ozet = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(veri).digest()
+    try:
+        sayi = int.from_bytes(base64.b64decode(imza, validate=True), "big")
+    except ValueError:
+        return False
+    return sayi < n and pow(sayi, 65537, n).to_bytes(boy, "big") == b"\0\1" + b"\xff" * (boy - len(ozet) - 3) + b"\0" + ozet
+
+
 def _copy_code(src, dst):
     for name in os.listdir(src):
         if name in KEEP:
@@ -83,14 +100,20 @@ def _copy_code(src, dst):
             shutil.copy2(s, d)
 
 
-def install(url, app_dir=None):
-    """Zip'i indirir, o anki sürümü yedekler, program dosyalarının üstüne açar ve geçici dosyaları siler."""
+def install(url, ver, app_dir=None):
+    """Zip'i indirir, imzasını doğrular, o anki sürümü yedekler, program dosyalarının üstüne açar ve geçici dosyaları siler."""
     app_dir = app_dir or APP_DIR
     tmp = tempfile.mkdtemp(prefix="rgb_studio_guncelleme_")
     try:
         zpath = os.path.join(tmp, "guncelleme.zip")
         with _get(url, timeout=60) as r, open(zpath, "wb") as f:
             shutil.copyfileobj(r, f)
+        with _get(url + ".imza") as r:
+            imza = r.read(4096)
+        with open(zpath, "rb") as f:
+            ozet = hashlib.file_digest(f, "sha256").hexdigest()
+        if not imza_dogru(f"rgb-studio {ver} {ozet}".encode(), imza):      # sürüm de imzalı: eski zip yenisi diye verilemez
+            raise RuntimeError("güncelleme imzası doğrulanamadı")
         out = os.path.join(tmp, "acilan")
         with zipfile.ZipFile(zpath) as z:
             z.extractall(out)
@@ -129,7 +152,7 @@ def find(on_found):
 def install_async(ver, url, on_installed, on_error=None):
     """Arka planda çalışır: kullanıcı onayladıktan sonra kurar ve on_installed(sürüm) çağırır."""
     try:
-        install(url)
+        install(url, ver)
         _log(f"{APP_VERSION} -> {ver} güncellendi")
         on_installed(ver)
     except Exception as e:
