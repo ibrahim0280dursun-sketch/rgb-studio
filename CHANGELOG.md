@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.56
+- Telefon uygulaması 2.7 (Android): uygulama kendini günceller. Yeni sürüm çıkınca sorar, "Yükle" deyince indirir ve Android'in kurulum onayını açar; tarayıcıya gitmek gerekmez.
+- PC sayfasında "Güncellemeyi denetle" düğmesi: istediğin an yeni sürüm olup olmadığına bakar.
+- 2.7'ye geçiş son kez eski yolla olur: indirilen dosyayı açıp üstüne kur. İlk güncellemede Android bir kez "bilinmeyen kaynak" izni ister.
+
 ## 14.55
 - Telefondaki tuş ızgarasına klavye kısayolu eklenebilir: Ctrl, Shift, Alt, Windows ve yanına bir tuş (Ctrl + Shift + M gibi).
 - Tuşlar sayfasında kaydettiğin makrolar telefondan başlatılır. Tekrarlayan makronun tuşu çalışırken yanar, yeniden dokununca durur; unutulursa bir dakika sonra kendiliğinden durur.

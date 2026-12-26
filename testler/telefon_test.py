@@ -290,6 +290,26 @@ import shutil, subprocess
 if shutil.which("node"):
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_KOK, "android", "assets", "index.html")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
+    # uygulamanın güncellemesi (2.7): yeni sürüm kendiliğinden bir kez, düğmeyle her seferinde sorulur; onaysız yüklenmez
+    _DENE = r"""
+const vm = require("vm"), esit = require("assert").deepStrictEqual;
+const kod = require("fs").readFileSync(process.argv[1], "utf8").match(/async function surumDenetle[\s\S]*?\n}\n/)[0];
+const kayit = {}, og = {}; let sunulan = 10, evet = false, soru = 0, yukle = 0;
+const c = vm.createContext({ AbortSignal, ULASILMIYOR: "yok", $: k => og[k] ??= { click() { yukle++; } }, pencere: async () => (soru++, evet),
+  fetch: async () => { if (!sunulan) throw new Error(); return { text: async () => `const KABUK_SURUM = ${sunulan};` }; },
+  KABUK: { surum: () => 10, oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; } } });
+vm.runInContext(kod, c);
+(async () => {
+  const dene = async (elle) => { await c.surumDenetle(elle); return [og["surum-yazi"].textContent, og["yeni-surum"].hidden, soru, yukle]; };
+  esit(await dene(true), ["Uygulama güncel", true, 0, 0]);
+  sunulan = 11; esit(await dene(), ["Yeni sürüm var", false, 1, 0]); esit((await dene())[2], 1);
+  evet = true; esit((await dene(true)).slice(2), [2, 1]);
+  sunulan = 12; esit((await dene()).slice(2), [3, 2]);
+  sunulan = 0; esit((await dene(true))[0], "yok");
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
 
 # --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; tünel o kapıya bağlanır
 import studio.uzak as _uz, hmac as _hm

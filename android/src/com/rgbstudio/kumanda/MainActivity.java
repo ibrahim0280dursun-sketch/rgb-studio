@@ -42,6 +42,7 @@ import org.json.JSONObject;
  * yapamadığını yapar: bilgisayarı ağda (UDP) ya da ev dışındayken tünel adresinden bulur, kapalıyken uyandırır (Wake on LAN). Açılış ekranı: assets/index.html.
  */
 public class MainActivity extends Activity {
+    static volatile MainActivity acik;             // Guncelleme sonucu buradaki sayfaya yazar
     static final int PORT = 46771;                 // studio/telefon.py PORT
     private static final String BAS = "file:///android_asset/index.html";
     private WebView web;
@@ -56,6 +57,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        acik = this;
         kayit = getSharedPreferences("kumanda", MODE_PRIVATE);
         web = new WebView(this);
         renkle();
@@ -134,6 +136,16 @@ public class MainActivity extends Activity {
     protected void onPause() {
         web.onPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (acik == this) acik = null;
+        super.onDestroy();
+    }
+
+    void guncelleHata(String yazi) {
+        runOnUiThread(() -> web.evaluateJavascript("window.guncelleHata&&guncelleHata(" + JSONObject.quote(yazi) + ")", null));
     }
 
     /** İstenirse (PC > Ses) ses tuşları bilgisayarın sesini değiştirir: yalnızca kumanda açıkken ve ev ağında. */
@@ -336,6 +348,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ekran(boolean tam, boolean acik, boolean kisik) {
             runOnUiThread(() -> ekranAyarla(tam, acik, kisik));
+        }
+
+        /** Bağlı bilgisayarın sunduğu APK'yı indirir ve kurar (onayı Android sorar). */
+        @JavascriptInterface
+        public void guncelle() {
+            runOnUiThread(() -> {
+                Uri u = Uri.parse(String.valueOf(web.getUrl()));
+                if (bilgisayarMi(u))
+                    new Thread(() -> Guncelleme.kur(MainActivity.this, u.getScheme() + "://" + u.getAuthority() + "/rgb-studio.apk")).start();
+            });
         }
 
         @JavascriptInterface
