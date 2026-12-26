@@ -96,7 +96,7 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
 
 # tuş ızgarası: okumak ev dışından da olur, düzenlemek yalnızca evde
 assert {"deste", "deste_kaydet"} <= _tm.IZINLI and "deste" not in _tm.EVDE and "deste_kaydet" in _tm.EVDE and "deste" in _tm.OKUMA
-assert {"tel_tuslar", "tel_kisayol", "tel_makro"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
+assert {"tel_tuslar", "tel_kisayol", "tel_makro", "calan"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
 
 # --- sayfa dosyaları
 for yol in ("/telefon.js", "/deste.js", "/telefon.css", "/gorunum.js"):
@@ -206,7 +206,7 @@ assert _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A, X_Imza=_im)[:2] == (204, 
 assert _acik_ist(_c, _dv.yol("11", "dosya"), If_None_Match=_et)[0] == 304 and _acik_ist(_c, "/telefon.js")[0] == 200
 assert _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A)[0] == 200 and _c.sock is _soket
 # okunmayan gövde sonraki istek sanılmaz: bağlantı kapanır
-for _bas_ in (f"POST /api/guc HTTP/1.1\r\nContent-Length: 40", "GET /telefon.css HTTP/1.1\r\nContent-Length: 40", f"POST /api/durum HTTP/1.1\r\nX-Anahtar: {A}\r\nTransfer-Encoding: chunked"):
+for _bas_ in (f"POST /api/guc HTTP/1.1\r\nContent-Length: 32", "GET /telefon.css HTTP/1.1\r\nContent-Length: 32", f"POST /api/durum HTTP/1.1\r\nX-Anahtar: {A}\r\nTransfer-Encoding: chunked"):
     _k = socket.create_connection(("127.0.0.1", t.port), timeout=5)
     _k.sendall(_bas_.encode() + b"\r\n\r\nGET /adres HTTP/1.1\r\nHost: x\r\n\r\n"); _y = b""
     try:

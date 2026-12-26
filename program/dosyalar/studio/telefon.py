@@ -37,10 +37,10 @@ PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "sema_degistir", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "zamanla", "tel_eq", "deste", "deste_kaydet",
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "zamanla", "tel_eq", "deste", "deste_kaydet",
                     "tel_tuslar", "tel_kisayol", "tel_makro"})
 EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "tel_eq", "deste_kaydet",
+                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "tel_eq", "deste_kaydet",
                   "tel_tuslar", "tel_kisayol", "tel_makro"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
 OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar", "deste"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120
@@ -328,6 +328,10 @@ class _Istek(DosyaIstegi):
             return
         tel = self.server.telefon
         yol = urlsplit(self.path).path
+        try:
+            self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
+        except ValueError:
+            return self._yanit(400, {"hata": "Gövde okunamadı"})
         if yol == "/esles" and self.server.uzak:
             return self._yanit(403, {"hata": "Eşleşme yalnızca ev ağında yapılır"})
         if yol == "/esles":
@@ -342,7 +346,7 @@ class _Istek(DosyaIstegi):
         if self.server.uzak and ad in EVDE:
             return self._yanit(403, {"hata": "Bu işlem yalnızca ev ağında çalışır"})
         try:
-            ham, buyuk = self._govde()
+            ham, buyuk = self.govde
             if buyuk:
                 return self._yanit(413, {"hata": "Gövde çok büyük"})
             args = json.loads(ham or b"[]")
@@ -479,7 +483,7 @@ class Telefon:
 
     def _esles(self, istek):
         try:
-            ham, buyuk = istek._govde()
+            ham, buyuk = istek.govde
             veri = {} if buyuk else json.loads(ham or b"{}")
             kod, ad = str(veri.get("kod", "")), str(veri.get("ad", ""))
         except (ValueError, RecursionError, AttributeError):
