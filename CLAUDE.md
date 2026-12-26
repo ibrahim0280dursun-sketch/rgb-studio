@@ -24,6 +24,7 @@
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
    (`studio/ayarlar.py`) gerekirse bir artırır, zip'i hazırlayıp GitHub Releases'a koyar; program açılışta oradan
    kendini günceller (`guncelleme.py`). Önce `testler.yml` çalışır (PR'da da): test geçmezse sürüm çıkmaz. Sürüm notunu `CHANGELOG.md`'ye değil, dalının kendi dosyasına yaz: `notlar/<konu>.md` (yalnızca `- ` satırları, başlık ve sürüm numarası yok); akış onları doğru numarayla `CHANGELOG.md`'ye taşır ve siler (`.github/notlari_topla.py`). Zip'e `program/dosyalar/`ın tamamı girer. Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
+   Test sürerken main ilerlediyse akış sürüm commit'ini güncel main'den baştan hesaplar (en çok 5 deneme); birleştirme önceki sürümün içinde yayınlandıysa yeni sürüm çıkarmaz.
    Aynı akış sürüme tek dosyalık `RGB-Studio-Kurulum.exe`'yi de ekler: `kurucu/Kurucu.cs` (gömülü zip'i açar, `Kurulum.bat`'ı çalıştırır), `kurucu/yap.py` (csc ile derler).
 
 ## Dal ve çalışma klasörü (oturumlar birbirine karışmasın)

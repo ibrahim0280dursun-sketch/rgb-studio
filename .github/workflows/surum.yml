@@ -32,24 +32,35 @@ jobs:
         id: ver
         run: |
           F=program/dosyalar/studio/ayarlar.py
-          V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
-          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
-            NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
-            sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
-            V=$NEW
-          fi
-          # notlar/*.md -> CHANGELOG.md'de "## <sürüm>"; o bölüm sürüm notu olur (program yeni sürümü bulunca gösterir)
-          python3 .github/notlari_topla.py "$V" > "$RUNNER_TEMP/notlar.md"
-          cat "$RUNNER_TEMP/notlar.md"
-          if ! git diff --quiet; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for DENEME in 1 2 3 4 5; do
+            V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
+            if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+              NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
+              sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
+              V=$NEW
+            fi
+            # notlar/*.md -> CHANGELOG.md'de "## <sürüm>"; o bölüm sürüm notu olur (program yeni sürümü bulunca gösterir)
+            python3 .github/notlari_topla.py "$V" > "$RUNNER_TEMP/notlar.md"
+            cat "$RUNNER_TEMP/notlar.md"
+            if git diff --quiet; then break; fi
             git commit -am "Sürüm $V"
-            git push
-          fi
+            if git push; then break; fi
+            # test sürerken main ilerlediyse güncel main'den baştan hesapla; başka nedenle reddedildiyse dur
+            git fetch --tags origin main
+            if git merge-base --is-ancestor origin/main HEAD; then echo "::error::Sürüm commit'i gönderilemedi (main ilerlememiş)"; exit 1; fi
+            if [ "$DENEME" = 5 ]; then echo "::error::main sürekli ilerledi, sürüm commit'i 5 denemede gönderilemedi"; exit 1; fi
+            git reset --hard origin/main
+            if [ -n "$(git tag --points-at HEAD 'v*')" ]; then
+              echo "::notice::Bu birleştirme önceki sürümle yayınlanmış, yeni sürüm gerekmiyor"
+              exit 0          # v boş kalır: sonraki adımlar atlanır
+            fi
+          done
           echo "v=$V" >> "$GITHUB_OUTPUT"
 
       - name: Dağıtım zip'ini hazırla
+        if: steps.ver.outputs.v
         run: |
           D="out/RGB Studio"
           mkdir -p "$D"
@@ -64,6 +75,7 @@ jobs:
           (cd out && zip -qr "../RGB-Studio-v${{ steps.ver.outputs.v }}.zip" "RGB Studio")
 
       - name: Zip'i imzala (program imzasız sürümü kurmaz)
+        if: steps.ver.outputs.v
         env:
           ANAHTAR: ${{ secrets.GUNCELLEME_ANAHTARI }}
           V: ${{ steps.ver.outputs.v }}
@@ -78,6 +90,7 @@ jobs:
           rm "$RUNNER_TEMP/anahtar.pem"
 
       - name: GitHub Releases'a koy
+        if: steps.ver.outputs.v
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -89,12 +102,15 @@ jobs:
 
   kurucu:          # tek dosyalık kurucu; ayrı iş: bozulursa sürüm ve güncelleme etkilenmez
     needs: yayinla
+    if: needs.yayinla.outputs.v
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ github.token }}
       V: ${{ needs.yayinla.outputs.v }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.yayinla.outputs.v }}
       - name: Kurucuyu derle ve sürüme ekle
         shell: bash
         run: |
