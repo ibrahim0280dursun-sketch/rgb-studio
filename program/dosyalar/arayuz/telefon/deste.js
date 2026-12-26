@@ -739,6 +739,7 @@ $("deste-sayfa-is").onclick = async () => {
   const no = desteSayfa(), p = sayfalar(deste)[no], buSayfa = { ...deste, boy: `${p.s}x${p.r}`, boylar: [], yan: null, tuslar: deste.tuslar.slice(p.bas, p.bas + p.n) };
   const dolu = () => (tum ? deste : buSayfa).tuslar.some(Boolean), neresi = () => tum ? "Bütün sayfalar" : `${no + 1}. sayfa`;
   const ad = el("input", { type: "text", maxLength: 40, ariaLabel: "Yeni şemanın adı", autocomplete: "off" }), govde = el("div", { className: "deste-ayarlar" });
+  ad.onkeydown = (o) => { if (o.key === "Enter" && !o.repeat) { o.preventDefault(); $("pencere-evet").click(); } };
   let is = null;                          // seçilen iş, pencere kapanınca yapılır
   const sec = (f) => { is = f; $("pencere").close(""); };
   const bizim = () => semalar.filter((x) => x.tum === tum);
