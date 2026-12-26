@@ -98,13 +98,13 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
 assert {"deste", "deste_kaydet"} <= _tm.IZINLI and "deste" not in _tm.EVDE and "deste_kaydet" in _tm.EVDE and "deste" in _tm.OKUMA
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/telefon.css", "/gorunum.js"):
+for yol in ("/telefon.js", "/deste.js", "/telefon.css", "/gorunum.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
-for parca in ("telefon.js", "ortak.css", "stil.css", '<meta name="viewport"'):
+for parca in ("telefon.js", "deste.js", "ortak.css", "stil.css", '<meta name="viewport"'):
     assert parca in _oku("index.html"), parca
-assert "innerHTML" not in _oku("telefon.js")
+assert "innerHTML" not in _oku("telefon.js") + _oku("deste.js")
 
 # --- PC teması sayfanın içinde gider (eşleşmeden önce de); duvar kağıdının adresi gitmez, dosyası anahtarsız adresle açılmaz
 _ana = urllib.request.urlopen(URL + "/").read().decode()

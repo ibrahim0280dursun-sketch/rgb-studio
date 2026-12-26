@@ -96,6 +96,7 @@ async function eylem(ad, ...args) {
 function kodEkrani() {
   $("ana").hidden = $("alt-menu").hidden = true;
   $("kod-ekran").hidden = false;
+  window.desteYon?.();
 }
 
 $("esles").onclick = async () => {
@@ -318,11 +319,11 @@ function kapanisCiz() {
 }
 setInterval(kapanisCiz, 500);
 $("vazgec").onclick = async () => { if (await eylem("bilgisayar", "iptal")) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; } };
-for (const b of document.querySelectorAll("[data-pc]")) b.onclick = async () => {
-  const is = b.dataset.pc;
-  if (!(await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1]))) return;
+async function bilgisayar(is, sor = true) {
+  if (sor && !(await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1]))) return;
   if (await eylem("bilgisayar", is)) { kapanis = { is, an: Date.now() + (is === "uyut" ? 0 : SURE * 1000) }; kapanisCiz(); }
-};
+}
+for (const b of document.querySelectorAll("[data-pc]")) b.onclick = () => bilgisayar(b.dataset.pc);
 
 // ---- uyku zamanlayıcısı (kopru.zamanla) ----
 let zamanIs = "uyut";
@@ -378,8 +379,10 @@ function sesSatiri(k) {
   kaydirici(g, (deger) => eylem("ses_ayar", k, deger, false));      // kısık uygulamanın sesi ayarlanınca açılır
   return s;
 }
+let sesDurum = null;                 // son okunan: tuş ızgarası da kullanır (deste.js)
 function sesCiz(d) {
   if (!d) return;
+  sesDurum = d;
   $("cikis-adi").textContent = d.cihazlar.find((c) => c.secili)?.ad || "";
   degistiyse("cikislar", d.cihazlar, () => $("cikislar").replaceChildren(...d.cihazlar.map((c) => {
     const b = tus(c.ad, c.secili, async () => sesCiz(await eylem("ses_cihaz", c.id)));
@@ -406,8 +409,9 @@ function sesCiz(d) {
     : [el("p", { className: "ipucu", textContent: "Ses çıkışı bulunamadı." })])));
 }
 let sesOkunuyor = false;
-async function sesYokla() {
-  if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden || !$("ses-bolum").open || document.querySelector('[data-sayfa="pc"]').hidden) return;
+async function sesYokla(zorla = false) {
+  if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden
+    || !(zorla === true || window.desteSesli?.() || $("ses-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden)) return;
   const basla = performance.now();
   sesOkunuyor = true;
   try {
@@ -637,15 +641,18 @@ function kipGoster(var_) {
   document.querySelector('[data-git="kip"]').hidden = !var_;
   if (!var_ && !document.querySelector('[data-sayfa="kip"]').hidden) sayfaAc("isik");
 }
+async function kipAc(k) {
+  const d = await eylem("tel_kip_ac", k.id);
+  if (d && KABUK) KABUK.yaz("son_kip", JSON.stringify({ id: k.id, ad: k.ad }));      // bildirim panelindeki "Mod" düğmesi (Karo.java)
+  kipYaz(d); ciz();
+}
 function kipCiz() {
   $("kipler").replaceChildren(...kipler.liste.map((k) => {
     const acik = k.id === kipler.acik;
     const b = tus((kipDuzen ? "✎  " : "") + k.ad, acik && !kipDuzen, async () => {
       if (kipDuzen) return kipFormu(k);
       b.disabled = true;
-      const d = await eylem("tel_kip_ac", k.id);
-      if (d && KABUK) KABUK.yaz("son_kip", JSON.stringify({ id: k.id, ad: k.ad }));      // bildirim panelindeki "Mod" düğmesi (Karo.java)
-      kipYaz(d); ciz();
+      await kipAc(k);
       b.disabled = false;
     }, kipOzeti(k, kipler.ekranlar, kipler.oto));
     b.setAttribute("aria-pressed", acik);
@@ -740,9 +747,11 @@ async function yokla() {
     fareIzni(!!d.fare);
     gucAcik = d.guc;
     kipYaz(d.kipler);
+    if (!d.kipler) kipler = null;
     kipGoster(!!d.kipler);
     isik = i;
     ciz();
+    window.desteYokla?.();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
     if (e.message !== ULASILMIYOR) return;
     kanalKapat(kanal, false);        // ağ değişmiş olabilir: ölü bağlantıya yazmayı sürdürmesin
@@ -761,6 +770,7 @@ async function fanYokla() {
 function baslat() {
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
+  window.desteOku?.();
   yokla().then(() => { sesYokla(); fanYokla(); });
 }
 
