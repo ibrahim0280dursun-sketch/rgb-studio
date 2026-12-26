@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Media Foundation (sunucu Windows'unda kapalı gelir)
         shell: powershell
-        run: Install-WindowsFeature Server-Media-Foundation
+        run: if (-not (Test-Path "$env:windir\System32\mfreadwrite.dll") -or -not (Test-Path "$env:windir\System32\mfsensorgroup.dll")) { Install-WindowsFeature Server-Media-Foundation }
       - name: Derle ve sına
         shell: cmd
         run: kamera-eklentisi\derle.bat
