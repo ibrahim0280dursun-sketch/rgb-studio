@@ -1,0 +1,4 @@
+LIBRARY kamera
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow   PRIVATE
