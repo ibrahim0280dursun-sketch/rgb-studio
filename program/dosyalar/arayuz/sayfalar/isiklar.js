@@ -29,15 +29,35 @@ sayfalar.isiklar = (() => {
     return s;
   }
 
-  // ---- efekt vitrini: görünen kartların önizleme döngüsü (Kopru.vitrin) bir kez alınır, burada oynatılır ----
+  // ---- efekt vitrini: kartların önizleme döngüleri (Kopru.vitrin) önce görünenler, sonra kalanlar olmak üzere alınır, burada oynatılır ----
   const DURGUN = matchMedia("(prefers-reduced-motion: reduce)");
   const donguler = new Map();           // mod anahtarı -> kareler (r g b, art arda); yeniden çizince kart boş kalmasın
+  const taze = new Set();               // döngüsü şimdiki palet ve hızla alınmış modlar
   const gorunen = new Set();            // ekranda görünen kartların tuvalleri
-  let vit = { led: 1, fps: 1 }, gozcu = null, istek = 0, vitSon = 0;
+  let vit = { led: 1, fps: 1 }, gozcu = null, istek = 0, vitSon = 0, imza = "";
   function vitrinKur(liste) {
-    gozcu?.disconnect(); gorunen.clear(); clearTimeout(istek);
-    const yeni = new Set();
-    gozcu = new IntersectionObserver(kayit => {
+    gozcu?.disconnect(); clearTimeout(istek);
+    const tuvaller = [...liste.querySelectorAll("canvas")], yeni = new Set(), im = JSON.stringify([v.palet, v.hiz]);
+    if (im !== imza) { imza = im; taze.clear(); }
+    const al = async l => {
+      for (const t of l) t.dataset.istendi = 1;
+      const r = await py("vitrin", l.map(t => t.dataset.k));
+      if (!r || im !== imza) return;      // bu sırada palet / hız değişti: yenisi istendi
+      vit = r;
+      for (const [k, b] of Object.entries(r.kareler)) { donguler.set(k, Uint8Array.from(atob(b), h => h.charCodeAt(0))); taze.add(k); }
+      vitSon = 0;
+    };
+    let doldu = false;
+    const doldur = async orta => {       // kalan kartlar, görünene yakın olandan başlayarak: kaydırınca hazır olsunlar
+      if (doldu) return;
+      doldu = true;
+      const sira = tuvaller.map((t, i) => [Math.abs(i - orta), t]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+      while (sira.length && gozcu === bu) {
+        const l = sira.splice(0, 8).filter(t => !t.dataset.istendi && !taze.has(t.dataset.k));
+        if (l.length) await al(l);
+      }
+    };
+    const bu = gozcu = new IntersectionObserver(kayit => {
       for (const { target: t, isIntersecting: var_ } of kayit) {
         if (!var_) { gorunen.delete(t); continue; }
         gorunen.add(t);
@@ -45,18 +65,16 @@ sayfalar.isiklar = (() => {
       }
       clearTimeout(istek);
       istek = setTimeout(async () => {   // hızlı kaydırırken geçilen kartlar istenmez
-        const iste = [...yeni].filter(t => gorunen.has(t));
+        const iste = [...yeni].filter(t => gorunen.has(t) && !t.dataset.istendi);
         yeni.clear();
-        if (!iste.length) return;
-        for (const t of iste) t.dataset.istendi = 1;
-        const r = await py("vitrin", iste.map(t => t.dataset.k));
-        if (!r) return;
-        vit = r;
-        for (const [k, b] of Object.entries(r.kareler)) donguler.set(k, Uint8Array.from(atob(b), h => h.charCodeAt(0)));
-        vitSon = 0;
+        if (iste.length) await al(iste);
+        doldur(tuvaller.indexOf(iste[0]));
       }, 60);
     }, { root: liste, rootMargin: "60px 0px" });
-    for (const t of liste.querySelectorAll("canvas")) { delete t.dataset.istendi; gozcu.observe(t); }
+    gorunen.clear();
+    for (const t of tuvaller) { delete t.dataset.istendi; gorunen.add(t); bu.observe(t); }
+    vitSon = 0;
+    vitrinCiz(performance.now());       // eldeki döngüler hemen çizilir: yeniden kurulan liste bir an boş görünmesin
   }
   const vitrinTazele = () => { const l = document.querySelector("#is-govde .modlar"); if (l && sekme === "mod") vitrinKur(l); };      // palet / hız değişti
   function vitrinCiz(simdi) {            // saniyede 30: tuval LED başına bir piksel, aradaki geçişi tarayıcı yumuşatır
@@ -841,11 +859,12 @@ sayfalar.isiklar = (() => {
       py("sahne_ac", false);
       cancelAnimationFrame(raf);
       clearInterval(zaman); clearTimeout(istek);
-      gozcu?.disconnect(); gorunen.clear();
+      gozcu?.disconnect(); gozcu = null; gorunen.clear();
       window.removeEventListener("mousemove", fareOyna);
       window.removeEventListener("mouseup", fareBirak);
       window.removeEventListener("keydown", tus);
     },
     olay(ad) { if (ad === "yenile" || ad === "cihazlar") yenile(); },
+    hazir: () => taze.size,             // önizlemesi yüklenen kart sayısı (gercek_pencere testi)
   };
 })();

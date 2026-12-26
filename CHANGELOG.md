@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.62
+- Efekt kartlarının önizlemeleri sayfa açılınca hepsi birden hazırlanır: kaydırırken boş kart görünmez.
+- Işıklar telefondan ya da tepsiden açılıp kapatılınca, parlaklık kısılınca efekt kartları bir an kaybolup geri gelmez.
+
 ## 14.61
 - Telefon kumandası evdeki ağda daha hızlı: telefon her istekte yeniden bağlanmaz, bağlantı açık kalır. Dokunuşun bilgisayara gidip gelmesi yaklaşık yarı sürede biter.
 - Telefondaki kaydırıcılar (parlaklık, hız, ses) daha akıcı: saniyede 10 yerine 25'e kadar güncellenir. Yavaş bağlantıda istekler birikmez.
