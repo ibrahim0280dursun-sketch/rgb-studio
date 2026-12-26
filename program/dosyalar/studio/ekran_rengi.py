@@ -1,8 +1,8 @@
 """Ekran rengi modu: seçilen ekranı her cihazda gösterir; Animasyondan ışıklara modu: aynı işi duvar kağıdı, GIF / video ya da hazır
-animasyonla yapar. Ekran ayrı iş parçacığında, yalnızca mod açıkken saniyede ~12 kez küçültülerek okunur (GDI). Korumalı video siyah
-okunur: son renkler bilgisayarın sesiyle dalgalanır, koruma aşılmaz.
+animasyonla yapar. Ekran ayrı iş parçacığında, yalnızca mod açıkken ve saniyede en çok 60 kez küçültülerek okunur (ekran_kopya; olmazsa
+GDI). Korumalı video siyah okunur: son renkler bilgisayarın sesiyle dalgalanır, koruma aşılmaz.
 
-Bağlı olduğu modüller: efektler, oyunlar, ses, temel; fare ve zemin yalnızca okurken (_yakala)
+Bağlı olduğu modüller: efektler, ekran_kopya, oyunlar, ses, temel; fare ve zemin yalnızca okurken (_yakala)
 """
 
 import ctypes
@@ -13,13 +13,15 @@ import time
 from types import SimpleNamespace
 
 from .efektler import Effect
+from .ekran_kopya import EkranKopya
 from .oyunlar import OYUNLAR
 from .ses import AUDIO
 from .temel import BLACK, mix, scale
 
 EN, BOY = 64, 36            # okunan küçük resim
 SUTUN, SATIR = 24, 9        # renk bölgeleri (sütun: tam boy klavyenin tuş sütunları kadar)
-ARALIK = 0.08               # sn; iki okuma arası
+ARALIK = 1 / 60             # sn; iki okuma arası
+GDI_BEKLE = 0.04            # ekran_kopya çalışmıyorsa: GDI okuması pahalı (~35 ms), her birinden önce bu kadar beklenir
 DUVAR_ARALIK = 0.15         # duvar kağıdını okumak daha pahalı (~45 ms)
 DOSYA_FPS = 15              # GIF / videonun saklanan kare hızı (isiklar.js animasyonCoz ile aynı)
 SIYAH_SN = 1.5              # bu kadar süre tam siyahsa görüntü korumalı sayılır, sese geçilir
@@ -28,6 +30,9 @@ SIYAH_SN = 1.5              # bu kadar süre tam siyahsa görüntü korumalı sa
 # Kullanıcının seçimi (ayarlar isik_ekran ve animasyon; App ve Kopru yazar). ekran: fare.ekranlar sırası;
 # animasyon: OYUNLAR'dan bir ad, "duvar" ya da "dosya"; kareler: dosyanın SATIR x SUTUN r g b kareleri, art arda
 SECIM = SimpleNamespace(ekran=0, animasyon="Pacman", kareler=b"")
+
+
+KOPYA = EkranKopya()
 
 
 def _yakala(duvar=False):
@@ -45,7 +50,12 @@ def _yakala(duvar=False):
     ekranlar = fare.ekranlar()
     if not ekranlar:
         return None
-    x, y, sag, alt = ekranlar[SECIM.ekran if SECIM.ekran < len(ekranlar) else 0]      # seçilen ekran çıkarıldıysa ana ekran
+    kutu = x, y, sag, alt = ekranlar[SECIM.ekran if SECIM.ekran < len(ekranlar) else 0]      # seçilen ekran çıkarıldıysa ana ekran
+    if not duvar:
+        veri = KOPYA.oku(kutu, EN, BOY)
+        if veri:
+            return veri
+        time.sleep(GDI_BEKLE)
     w, h, ekran = sag - x, alt - y, u.GetDC(None)
     silinecek = []
 
@@ -100,8 +110,8 @@ def bolgeler(veri):
 class EkranOkuyucu:
     """Tek ve kalıcı iş parçacığı; mod kapalıyken bekler. izgara: son görülen renkler, siyah: görüntü SIYAH_SN'dir yok."""
 
-    def __init__(self, yakala, aralik):
-        self.yakala, self.aralik = yakala, aralik
+    def __init__(self, yakala, aralik, birak=lambda: None):
+        self.yakala, self.aralik, self.birak = yakala, aralik, birak      # birak: mod kapanınca okuma kaynağını bırakır
         self.izgara, self.siyah, self.active = None, False, threading.Event()
         self._basladi, self._goruldu = False, 0.0
 
@@ -129,13 +139,15 @@ class EkranOkuyucu:
 
     def _run(self):
         while True:
-            self.active.wait()
+            if not self.active.is_set():
+                self.birak()
+                self.active.wait()
             t = time.perf_counter()
             self.isle(self.yakala(), t)
-            time.sleep(max(0.02, self.aralik - (time.perf_counter() - t)))
+            time.sleep(max(0.002, self.aralik - (time.perf_counter() - t)))
 
 
-EKRAN = EkranOkuyucu(lambda: _yakala(), ARALIK)
+EKRAN = EkranOkuyucu(lambda: _yakala(), ARALIK, KOPYA.kapat)
 DUVAR = EkranOkuyucu(lambda: _yakala(True), DUVAR_ARALIK)
 
 
@@ -143,6 +155,7 @@ class EkranRengi(Effect):
     """Her cihaz ekranın tamamını gösterir; motor kare() çağırır (hedefli). Renk olduğu gibi gelir: hız ve yoğunluk ayarı geciktirmez."""
     name = "Ekran rengi"
     hedefli = True
+    yumusat = 60            # 1/sn; iki okuma arasındaki basamağı yumuşatır (~17 ms)
     butun = False           # True: görüntü tek tek cihazlara değil, bütün sahneye yayılır
 
     def __init__(self):
@@ -187,7 +200,7 @@ class EkranRengi(Effect):
             dalga = [.06 + .94 * self.duzey * (.7 + .3 * math.sin(self.sure * 2 - x * .6)) for x in range(SUTUN)]
             izgara = [scale(c, dalga[i % SUTUN]) for i, c in enumerate(izgara)]
         genis = self._genis(izgara)
-        oran, out = 1 - math.exp(-dt * 20), {}          # ~50 ms: yalnızca iki okuma arasındaki basamağı yumuşatır
+        oran, out = 1 - math.exp(-dt * self.yumusat), {}
         for tg in hedefler:
             hedef = [genis[i] for i in self.yer[1][tg["id"]]]
             eski = self.renkler.get(tg["id"])
@@ -202,6 +215,7 @@ class EkranRengi(Effect):
 class AnimasyonIsik(EkranRengi):
     """Seçilen animasyon (SECIM.animasyon) ışıklarda oynar: hazır animasyon bütün sahneye yayılır, duvar kağıdı ve dosya her cihazda tamdır."""
     name = "Animasyondan ışıklara"
+    yumusat = 20            # ~50 ms: dosya saniyede 15, duvar kağıdı ~7 kare
     BOS = [BLACK] * (SATIR * SUTUN)
     TUVAL = {"id": "", "n": SATIR * SUTUN, "pos": [(x, y) for y in range(SATIR) for x in range(SUTUN)],
              "mat": (SUTUN, SATIR, list(range(SUTUN)) * SATIR, [y for y in range(SATIR) for _ in range(SUTUN)])}

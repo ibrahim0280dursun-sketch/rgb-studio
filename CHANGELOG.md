@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.53
+- Ekran rengi çok daha hızlı: ekrandaki değişiklik ışıklara ~100 ms yerine ~17 ms'de hesaplanıyor (ekran kartının kendi kopyalama yolu kullanılıyor; desteklenmezse eski yönteme döner).
+- Dört yeni oyun efekti: Yılan oyunu (yem yiyip uzar), Tuğla kırma, Uzay savaşı ve Pong. Klavyede tuş satırlarında, öteki cihazlarda LED sırasıyla oynar; Animasyondan ışıklara'da da seçilebilir.
+- Efekt listesi baştan sıralandı: kendi modların en üstte, sonra favoriler, Ekran takibi, Bilgisayar (İşlemci yükü, Günün saati), Oyunlar, Sakin, Doğa, Enerjik, Neon ve Müzik.
+
 ## 14.52
 - Telefon uygulaması 2.5 (Android): birden fazla bilgisayar. PC sayfasındaki "Bilgisayar değiştir" ağdaki ve eşleştiğin bilgisayarları listeler; her birinin eşleşmesi ayrı saklanır, geri dönünce yeniden kod istenmez. Kapalı olanı da seçip uyandırabilirsin. Bildirim panelindeki düğmeler son bağlandığın bilgisayarı yönetir.
 

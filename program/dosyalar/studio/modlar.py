@@ -91,10 +91,10 @@ class Modlar:
         music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
                  for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
         secs = []
-        if fav:
-            secs.append(("★  FAVORİLER", fav))
         if mine:
             secs.append(("✦  MODLARIM", mine))
+        if fav:
+            secs.append(("★  FAVORİLER", fav))
         secs += [(ad, ["b:" + e for e in sorted(adlar, key=tr_key)]) for ad, adlar in GRUPLAR]
         if ozellikler.acik(self.s, "sarki"):
             secs.append(("♪  MÜZİK", music))
