@@ -1,22 +1,28 @@
 """Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, tepkiler, kısayollar, LED yerleşimi.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, efektler, ekran_rengi, modlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
+import base64
 import json
+import os
 
 from . import atolye, tarif, vitrin
-from .ayarlar import to_hex, tr_key
+from .ayarlar import animasyon_dosyasi, to_hex, tr_key
 from .efektler import color_badge
-from .ekran_rengi import EKRAN
+from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, SATIR, SECIM, SUTUN
 from .modlar import DENEME
+from .oyunlar import OYUNLAR
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
 from .tema import hex_to_rgb
 from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_label, MOUSE_REACTIONS, react_life,
                        REACT_MAX, REACT_MIN)
 from .yerlesim import box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE, set_scene_size
+
+
+EN_COK_SN = 30              # seçilen GIF / videonun ışıklarda dönen en uzun bölümü
 
 
 def _rgb(h):
@@ -78,10 +84,13 @@ class KopruIsik:
                                    (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
         elif EKRAN.active.is_set():
             hint = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
-                ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ana ekranın renklerini izliyor."
+                ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."
+        elif DUVAR.active.is_set() and DUVAR.siyah:
+            hint = "Duvar kağıdı siyah görünüyor. Wallpaper Engine açık mı?"
         return {
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
             "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,
+            "goruntu": self._goruntu(a._mode_cls(target)),
             "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
                                                "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
@@ -109,6 +118,49 @@ class KopruIsik:
                       "scroll": bool(a.lock_keys.get("scroll")), "renk": to_hex(a.lock_color), "yanip": bool(a.lock_flash),
                       "yanip_renk": to_hex(a.lock_flash_color), "bilgi": a.lock_info},
         }
+
+    def _goruntu(self, cls):
+        """Ekran rengi / Animasyondan ışıklara modunun seçenekleri; öteki modlarda None."""
+        if cls not in (EkranRengi, AnimasyonIsik):
+            return None
+        s = self._app.s
+        return {"animasyon": cls is AnimasyonIsik, "secim": SECIM.animasyon, "hazir": sorted(OYUNLAR, key=tr_key),
+                "dosya": s["animasyon"]["dosya"] if SECIM.kareler else "", "ekranlar": self.ekranlar(), "ekran": SECIM.ekran,
+                "en": SUTUN, "boy": SATIR, "fps": DOSYA_FPS, "sn": EN_COK_SN}
+
+    def isik_ekran(self, no):
+        self._app.s["isik_ekran"] = int(no)
+        self._app._animasyon_yukle()
+        return self._isik()
+
+    def isik_animasyon(self, secim):
+        a = self._app
+        if secim not in (*OYUNLAR, "duvar", "dosya"):
+            return {"hata": "Bu animasyon yok."}
+        a.s["animasyon"] = {**a.s["animasyon"], "secim": secim}
+        a._animasyon_yukle()
+        return self._isik()
+
+    def isik_dosya(self, ad, kareler):
+        """Sayfanın küçülttüğü GIF / video: base64, kare başına SATIR x SUTUN r g b."""
+        try:
+            veri = base64.b64decode(kareler, validate=True)
+        except ValueError:
+            veri = b""
+        boy = SATIR * SUTUN * 3
+        if not veri or len(veri) % boy or len(veri) > boy * DOSYA_FPS * EN_COK_SN:
+            return {"hata": "Animasyon okunamadı."}
+        yol = animasyon_dosyasi()
+        try:
+            os.makedirs(os.path.dirname(yol), exist_ok=True)
+            with open(yol + ".tmp", "wb") as f:
+                f.write(veri)
+            os.replace(yol + ".tmp", yol)
+        except OSError as e:
+            return {"hata": f"Animasyon kaydedilemedi: {e}"}
+        self._app.s["animasyon"] = {"secim": "dosya", "dosya": str(ad)[:120]}
+        self._app._animasyon_yukle()
+        return self._isik()
 
     def _isik(self):
         self._kaydet()

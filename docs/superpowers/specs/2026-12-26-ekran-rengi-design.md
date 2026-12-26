@@ -1,5 +1,8 @@
 # Ekran rengi (İbrahim 2026-12-26'da onayladı)
 
+> 14.49'da değişti (İbrahim'in isteği): ekran seçilebilir, her cihaz ekranın tamamını birebir renkle gösterir. Aşağıdaki "Eşleme" ve
+> "Kapsam dışı: ana ekran dışındaki ekranlar" bölümleri artık geçerli değil. Güncel hâli: `CLAUDE.md` > `ekran_rengi.py`.
+
 **Neden:** film ya da oyunda ekranın rengi masaya ve kasaya taşsın.
 
 **Ne:** "Ekran rengi" adlı bir ışık modu. Sahnede seçilen bir ya da birden çok cihaza verilir; seçim yoksa hepsine (lambalar, yani

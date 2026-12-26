@@ -305,17 +305,19 @@ assert bekle(lambda: renk(kb)==(0,0,0)); app._tray_action("power"); n=app.mode_k
 app._tray_action("mode:b:Okyanus"); assert app.mode_key=="b:Okyanus" and r.load_settings()["mode"]=="b:Okyanus"
 ok.append("fan eğrisi, kayıt ve yedek, temalar, tepsi")
 
-# --- Ekran rengi: LED yerindeki rengi alır, film şeridi sayılmaz, lamba dışarıda kalır; korumalı (siyah) videoda ses sürer
+# --- Ekran rengi: her cihaz ekranın tamamını birebir renkle gösterir, film şeridi sayılmaz, lamba dışarıda kalır; korumalı (siyah) videoda ses sürer
 from studio import ekran_rengi as E
 resim=lambda f: b"".join(bytes((*f(x,y)[::-1],0)) for y in range(E.BOY) for x in range(E.EN))
 K,M=(200,0,0),(0,0,200); yari=lambda x,y: K if x<E.EN//2 else M
-b=E.bolgeler(resim(yari)); assert len(b)==E.SUTUN*E.SATIR and b[0][0]>200 and b[0][2]==0 and b[-1][2]>200
+b=E.bolgeler(resim(yari)); assert len(b)==E.SUTUN*E.SATIR and b[0]==K and b[-1]==M       # renk değişmeden gelir
 assert E.bolgeler(resim(lambda x,y: (0,0,0) if y<5 or y>30 else yari(x,y)))==b                      # sinema şeridi
 assert E.bolgeler(resim(lambda x,y: (255,255,255) if (x,y)==(9,9) else (0,0,0))) is None             # siyahın üstündeki imleç görüntü değildir
-o=E.EkranOkuyucu(); o.isle(resim(yari),0); o.isle(resim(lambda x,y:(0,0,0)),1); assert not o.siyah; o.isle(resim(lambda x,y:(0,0,0)),1.6); assert o.siyah and o.izgara==b
+o=E.EkranOkuyucu(None,0); o.isle(resim(yari),0); o.isle(resim(lambda x,y:(0,0,0)),1); assert not o.siyah; o.isle(resim(lambda x,y:(0,0,0)),1.6); assert o.siyah and o.izgara==b
 o.isle(None,2); o.isle(resim(yari),2.1); assert not o.siyah
 e=E.EkranRengi(); e.kaynak=NS(izgara=b,siyah=False); p=NS(c1=(9,9,9),c2=(9,9,9),speed=1.0)
-k=e.kare([{"id":"a","n":2,"pos":[(0,0),(100,0)]},{"id":"t","n":1,"pos":[(50,0)]}],.01,p); assert k["a"][0][0]>200 and k["a"][1][2]>200 and k["t"][0][0]>90<k["t"][0][2], k
+k=e.kare([{"id":"a","n":2,"pos":[(0,0),(100,0)]},{"id":"b","n":2,"pos":[(400,300),(500,300)]},{"id":"t","n":1,"pos":[(50,0)]}],.01,p); assert k["a"]==k["b"]==[K,M] and k["t"]==[(100,0,100)], k
+e=E.EkranRengi(); e.kaynak=NS(izgara=E.bolgeler(resim(lambda x,y: K if y<E.BOY//2 else M)),siyah=False)        # dikey şerit: satırların ortalaması
+k=e.kare([{"id":"d","n":2,"pos":[(7,0),(7,90)]}],.01,p)["d"]; assert k==[K,M], k
 resimler=[resim(yari)]; E._yakala=lambda: resimler[0]; app.layout_multi=set(); app.zone_modes={}; app._sync_zone_ov(); app.power=True; app._set_sliders(bright=100); app._apply_mode("b:Ekran rengi")
 def renkli(): c=[renk(z) for z in (ram,gpu,kb,fan1,c2)]; return all(any(x) for x in c) and any(x[0]>x[2] for x in c)
 assert bekle(renkli) and not r.AUDIO.active
@@ -329,6 +331,32 @@ tg=lambda i,t: {"id":i,"n":1,"pos":[(0,0)],"test":False,"dtype":t}; c=NS(zone_ov
 lk=app._katmanli_kareler(.01,c,[tg("L","LIGHT"),tg("Yeelight @IP: 1.2.3.4|x","UNKNOWN"),tg("F","CASE")],{"":(E.EkranRengi,P)})[""]; assert lk["L"]==lk["Yeelight @IP: 1.2.3.4|x"]==[(1,2,3)]!=lk["F"], lk
 del r.AUDIO.start; app.zone_modes={}; app._sync_zone_ov(); app._apply_mode("b:Okyanus")
 ok.append("ekran rengi: yer, film şeridi, lamba, korumalı video")
+
+# --- oyunlar: Pacman klavyede satır satır gezer; Tetris yukarıdan düşer, dolan satır silinir
+from studio import oyunlar as O; import random; random.seed(4); p=NS(c1=(9,9,9),c2=(9,9,9),speed=1.0)
+mat={"id":"k","n":132,"pos":[(i%22,i//22) for i in range(132)],"mat":(22,6,[i%22 for i in range(132)],[i//22 for i in range(132)])}
+e=O.Pacman(); e.kare([mat],.01,p); assert e.oyunlar["k"].yol[:2]==[0,1] and e.oyunlar["k"].yol[22:24]==[43,42]
+mavi=0
+for _ in range(1500): mavi+=any(c[2]>200 and c[0]<60 and c[1]<60 for c in e.kare([mat],.02,p)["k"])
+assert mavi>20                                                                                        # dönüşte hayaletler maviye döner
+e=O.Tetris(); satir=[]; silinen=0
+for _ in range(9000):
+    k=e.kare([mat],.02,p)["k"]; oy=e.oyunlar["k"]; silinen+=bool(oy.sil) and len(oy.sil)<6
+    if len(satir)<20 and not oy.dolu: satir.append(max([i//22 for i,c in enumerate(k) if any(c)],default=-1))
+assert satir==sorted(satir) and satir[-1]>satir[0] and silinen, (satir,silinen)
+# --- Animasyondan ışıklara: hazır animasyon sahneye yayılır; dosya kaydedilir, yeniden açılınca sürer; bozuk veri reddedilir
+import base64; kp=r.Kopru(app); app.layout_multi=set(); app._apply_mode("b:Animasyondan ışıklara"); g=kp.isiklar()["goruntu"]; assert g["secim"]=="Pacman" and g["hazir"]==["Pacman","Tetris"]
+assert bekle(lambda: any(renk(kb)) or any(renk(ram)))
+kare=lambda c: bytes(c)*(E.SATIR*E.SUTUN)
+assert "hata" in kp.isik_dosya("x",base64.b64encode(b"123").decode()) and "hata" in kp.isik_dosya("x","?") and "hata" in kp.isik_animasyon("yok")
+assert kp.isik_dosya("a.gif",base64.b64encode(kare((0,200,0))*3).decode())["goruntu"]["dosya"]=="a.gif"
+assert bekle(lambda: renk(kb)[1]>150 and renk(kb)[0]==0) and r.load_settings()["animasyon"]=={"secim":"dosya","dosya":"a.gif"}
+E.SECIM.kareler=b""; app._animasyon_yukle(); assert len(E.SECIM.kareler)==3*E.SATIR*E.SUTUN*3
+E._yakala=lambda duvar=False: resim(lambda x,y: M) if duvar else resim(yari)
+kp.isik_animasyon("duvar"); assert bekle(lambda: E.DUVAR.active.is_set() and renk(kb)[2]>150 and renk(kb)[0]<9) and not E.EKRAN.active.is_set()
+kp.isik_ekran(1); assert E.SECIM.ekran==1; kp.isik_ekran(0)
+app._apply_mode("b:Okyanus"); assert bekle(lambda: not E.DUVAR.active.is_set()) and kp.isiklar()["goruntu"] is None
+ok.append("Pacman, Tetris, animasyondan ışıklara")
 
 # --- hata kaydı
 r.messagebox=NS(showerror=lambda *a, **k: None); r.tk=None; r.report_crash("Traceback: deneme")

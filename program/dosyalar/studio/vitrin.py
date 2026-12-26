@@ -23,8 +23,8 @@ GRUPLAR = (
                  "Gökkuşağı kuyruklu yıldız", "Gökkuşağı takibi", "Havai fişek", "Işıltılı zemin", "Kayan yıldız", "Kesişen dalgalar",
                  "Kırmızı beyaz dalga", "Konfeti", "Kuyruklu yıldız", "Perde", "Plazma", "Renk adımları", "Renk blokları", "Renk mozaiği",
                  "Renk silme", "Renkli yıldızlar", "Şelale", "Tiyatro takibi", "Yığılan ışıklar", "Yılbaşı", "Zıplayan toplar")),
-    ("OYUN", ("Ateş", "Çift tarayıcı", "Ekran rengi", "Elektrik arkı", "Fırtına", "Glitch", "İşlemci yükü", "Kalp atışı", "Matrix yağmuru", "Mavi alev",
-              "Meteor", "Nabız dalgası", "Neon tabela", "Polis", "Radar", "Siberpunk", "Tarayıcı (KITT)", "Yılan", "Yıldırım")),
+    ("OYUN", ("Animasyondan ışıklara", "Ateş", "Çift tarayıcı", "Ekran rengi", "Elektrik arkı", "Fırtına", "Glitch", "İşlemci yükü", "Kalp atışı", "Matrix yağmuru", "Mavi alev",
+              "Meteor", "Nabız dalgası", "Neon tabela", "Pacman", "Polis", "Radar", "Siberpunk", "Tarayıcı (KITT)", "Tetris", "Yılan", "Yıldırım")),
 )
 
 ONIZ_LED, ONIZ_FPS, SURE = 20, 20, 5                    # önizlemedeki LED sayısı, kare/sn, döngünün süresi (sn)
@@ -59,10 +59,10 @@ def _kareler(cls, p):
                   "akis": lambda yon: linear_u(ONIZ_LED, yon)}]
 
         def kare(t, dt):
-            if cls is EkranRengi:
-                e.kaynak = _film(t)
-            else:
-                e.duzey = _ses(t, p.focus)["level"]
+            if issubclass(cls, EkranRengi):
+                e.kaynak = _film(t if cls is EkranRengi else t + 9)
+                return EkranRengi.kare(e, hedef, dt, p)[""]
+            e.duzey = _ses(t, p.focus)["level"]
             return e.kare(hedef, dt, p)[""]
     else:
         e.setup(ONIZ_LED)

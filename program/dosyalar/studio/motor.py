@@ -14,7 +14,7 @@ import time
 from . import ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
-from .ekran_rengi import EKRAN, EkranRengi
+from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
@@ -503,6 +503,7 @@ class Motor:
             acik = [(c.cls, c.p), *ov_p.values()]
             ekran = c.power and any(k is EkranRengi for k, _ in acik)
             (EKRAN.start if ekran else EKRAN.stop)()
+            (DUVAR.start if c.power and SECIM.animasyon == "duvar" and any(k is AnimasyonIsik for k, _ in acik) else DUVAR.stop)()
             if any(getattr(k, "needs_audio", False) or (k is KatmanliEfekt and q.tarif.ses and ozellikler.acik(self.s, "sarki"))
                    for k, q in acik) or ekran and EKRAN.siyah and ozellikler.acik(self.s, "sarki"):
                 AUDIO.start()
@@ -570,12 +571,12 @@ class Motor:
                         raw = [BLACK] * n
                     hs = hue_sh.get(tg["id"])
                     hs = hs and hs[1 if mcls.colors else 0]   # palet modu / kendi renkli mod
-                    if hs and mcls is not EkranRengi:
+                    if hs and not issubclass(mcls, EkranRengi):
                         raw = [hue_rotate(x, hs) for x in raw]
                     b, a_dn, a_up = own_look.get(mk, general)
                     b *= tg["mul"]
                     cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
-                    if a_dn < 1.0:
+                    if a_dn < 1.0 and mcls is not EkranRengi:     # ekranın rengi gecikmesin
                         prev = trails.get(tg["id"])
                         if prev is not None and len(prev) == n:
                             cols = [tuple(o + (x - o) * (a_up if x > o else a_dn) for o, x in zip(pc, nc))
@@ -620,5 +621,6 @@ class Motor:
             winmm.timeEndPeriod(1)
         AUDIO.stop()
         EKRAN.stop()
+        DUVAR.stop()
         LOCK_LIGHTS.restore()
         link.close()
