@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 CIKTI=$(realpath -m "${1:-rgb-studio.apk}")
 ARAC=$(ls -d "$ANDROID_HOME"/build-tools/*/ | grep -v rc | sort -V | tail -1)
+[ -f "$ARAC/d8.bat" ] && BAT=.bat || BAT=                 # Windows (Git Bash)
 JAR=$ANDROID_HOME/platforms/android-34/android.jar
 T=$(mktemp -d)
 if [ -z "${KEYSTORE:-}" ]; then
@@ -16,9 +17,9 @@ fi
 "$ARAC/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o "$T/a.apk" "$T/res.zip"
 mkdir "$T/cls"
 javac -Xlint:-options -source 11 -target 11 -classpath "$JAR" -d "$T/cls" $(find src -name '*.java')
-"$ARAC/d8" --release --min-api 26 --lib "$JAR" --output "$T" $(find "$T/cls" -name '*.class')
-(cd "$T" && zip -q a.apk classes.dex)
+"$ARAC/d8$BAT" --release --min-api 26 --lib "$JAR" --output "$T" $(find "$T/cls" -name '*.class')
+jar uMf "$T/a.apk" -C "$T" classes.dex
 "$ARAC/zipalign" -f 4 "$T/a.apk" "$T/b.apk"
-"$ARAC/apksigner" sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --out "$CIKTI" "$T/b.apk"
-"$ARAC/apksigner" verify --print-certs "$CIKTI"
+"$ARAC/apksigner$BAT" sign --ks "$KEYSTORE" --ks-pass env:KEYSTORE_PASS --out "$CIKTI" "$T/b.apk"
+"$ARAC/apksigner$BAT" verify --print-certs "$CIKTI"
 rm -rf "$T"

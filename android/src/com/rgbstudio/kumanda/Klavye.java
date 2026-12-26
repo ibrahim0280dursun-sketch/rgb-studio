@@ -28,6 +28,7 @@ import org.json.JSONObject;
 class Klavye extends LinearLayout {
     interface Yolla { void yolla(String kodlar); }
 
+    private static final int EN_AZ_BOY = 130;               // dp
     private static final String SHIFT = "sc:2A", ALTGR = "sc:1D+sc:E038", FN = "fn", WIN = "sc:E05B";      // Windows AltGr'yi Ctrl + sağ Alt sayar
     /** Her satır 15 birim: kod, genişlik, yazı (yoksa bilgisayardan gelen). */
     private static final Object[][] SATIRLAR = {
@@ -244,7 +245,7 @@ class Klavye extends LinearLayout {
     private void diz() {
         View u = (View) getParent();
         en = Math.max(Math.min(dp(280), u.getWidth()), Math.min(en, u.getWidth()));
-        boy = Math.max(Math.min(dp(170), u.getHeight()), Math.min(boy, u.getHeight()));
+        boy = Math.max(Math.min(dp(EN_AZ_BOY), u.getHeight()), Math.min(boy, u.getHeight()));
         ViewGroup.LayoutParams l = getLayoutParams();
         l.width = yapisik ? u.getWidth() : en;
         l.height = boy;
@@ -341,7 +342,7 @@ class Klavye extends LinearLayout {
             int ne = e.getActionMasked();
             if (ne == MotionEvent.ACTION_MOVE) {
                 float alt = getY() + boy;
-                boy = Math.max(dp(170), Math.min(boy - Math.round(e.getRawY() - son[1]), Math.round(alt)));
+                boy = Math.max(dp(EN_AZ_BOY), Math.min(boy - Math.round(e.getRawY() - son[1]), Math.round(alt)));
                 if (!yapisik) {
                     x = getX();
                     y = alt - boy;
@@ -354,6 +355,8 @@ class Klavye extends LinearLayout {
             return true;
         });
         int b = dp(56);
+        yasla.setTextSize(24);                             // bu iki simge yazı tipinde küçük çizili
+        boyla.setTextSize(28);
         c.addView(kapat, new LayoutParams(b, LayoutParams.MATCH_PARENT));
         c.addView(yasla, new LayoutParams(b, LayoutParams.MATCH_PARENT));
         c.addView(tut, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
