@@ -139,9 +139,9 @@ class KopruTelefon:
         return ekranda.uygulamalar(yenile=True)
 
     def uygulama_simge(self, ac):
-        """Uygulamanın simgesi (veri adresi) ya da ""."""
+        """Uygulamanın ya da sitenin simgesi (veri adresi) ya da ""."""
         self._fare_izni()
-        return ekranda.simge(ac) if self._uygulama_ekli(ac) or self._listede(ac) else ""
+        return ekranda.simge(ac) if ekranda.ADRES.fullmatch(str(ac)) or self._uygulama_ekli(ac) or self._listede(ac) else ""
 
     def ekranda_ac(self, ac, ekran, geri=False):
         """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer).

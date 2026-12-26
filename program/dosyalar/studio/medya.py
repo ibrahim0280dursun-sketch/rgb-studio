@@ -3,7 +3,10 @@
 
 Bağlı olduğu modüller: ses, ses_cikis
 """
+import base64
 import ctypes
+import functools
+import io
 import time
 
 from .ses import com_init
@@ -12,6 +15,7 @@ from .ses_cikis import _com_call
 PLAY = "vk:B3"
 _TRY = {"vk:B0": 16, "vk:B1": 17, "vk:B2": 12, PLAY: 20}      # IGlobalSystemMediaTransportControlsSession'daki sıra
 PLAYING = 4
+KAPAK_SINIR = 8 << 20                  # bayt; daha büyük şarkı resmi okunmaz
 
 
 def _guid(text):
@@ -81,8 +85,50 @@ def _yazi(p, index):
         base.WindowsDeleteString(hs)
 
 
+def _kapak_oku(bilgi):
+    """Şarkı resminin dosyası (bayt); uygulama resim vermediyse ya da okunamadıysa b""."""
+    ref = op = None
+    akis, dosya = ctypes.c_void_p(), ctypes.c_void_p()
+    try:
+        ref = _out(bilgi, 15)                # Thumbnail: IRandomAccessStreamReference
+        if not ref:
+            return b""
+        op = _out(ref, 6)                    # OpenReadAsync
+        if not _result(op, akis) or not akis:
+            return b""
+        ctypes.OleDLL("shcore").CreateStreamOverRandomAccessStream(akis, _guid("{0000000C-0000-0000-C000-000000000046}"), ctypes.byref(dosya))     # IStream
+        ham, parca, n = b"", ctypes.create_string_buffer(65536), ctypes.c_ulong()
+        while len(ham) <= KAPAK_SINIR:
+            _com_call(dosya, 3, ctypes.cast(parca, ctypes.c_void_p), ctypes.c_ulong(65536), ctypes.pointer(n))      # Read
+            if not n.value:
+                return ham
+            ham += parca.raw[:n.value]
+        return b""
+    except OSError:
+        return b""                           # parça bu arada değişti: sonraki yoklamada gelir
+    finally:
+        for p in (dosya, akis, op, ref):
+            if p:
+                _com_call(p, 2)
+
+
+@functools.lru_cache(4)
+def kapak_adresi(ham, boy=320):
+    """Şarkı resmi telefona gidecek boyda "data:image/jpeg;base64,…"; resim değilse ""."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(ham)) as r:
+            r = r.convert("RGB")
+        r.thumbnail((boy, boy))
+        b = io.BytesIO()
+        r.save(b, "JPEG", quality=85)
+        return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
+    except Exception:                        # bozuk / tanınmayan resim: PIL her tür hata verebilir
+        return ""
+
+
 def calan():
-    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor"}; medya oturumu yoksa None."""
+    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor", "kapak"}; medya oturumu yoksa None."""
     s = op = None
     bilgi = ctypes.c_void_p()
     try:
@@ -92,7 +138,8 @@ def calan():
         op = _out(s, 7)                      # TryGetMediaPropertiesAsync
         if not _result(op, bilgi) or not bilgi:
             return None
-        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": status(s) == PLAYING}
+        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": status(s) == PLAYING,
+                "kapak": kapak_adresi(_kapak_oku(bilgi))}      # her yoklamada okunur: uygulama resmi addan sonra değiştirir
     except OSError:
         return None                          # uygulama bu arada kapandı
     finally:

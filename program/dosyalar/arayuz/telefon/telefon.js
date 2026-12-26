@@ -66,7 +66,7 @@ async function py(ad, ...args) {
     throw new Error("Eşleşme geçersiz");
   }
   if (yanit.status === 204) return JSON.parse(sonYanit[ad][1]);      // her seferinde taze nesne: sayfa eldekini değiştirebiliyor
-  if (yanit.ok && ["durum", "isiklar", "fan", "ses_durum"].includes(ad)) {
+  if (yanit.ok && ["durum", "isiklar", "fan", "ses_durum", "calan"].includes(ad)) {
     const metin = await yanit.text(), veri = JSON.parse(metin);
     sonYanit[ad] = [yanit.headers.get("X-Imza"), metin];
     return veri;
