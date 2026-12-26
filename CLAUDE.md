@@ -86,7 +86,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 
 | Dosya | Satır | İçerik | Önemli adlar |
 |---|---|---|---|
-| `temel.py` | 41 | Renk yardımcıları | `clamp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
+| `temel.py` | 51 | Renk yardımcıları (LED x kare kadar çağrılır: döngüsüz yazılır) | `clamp`, `kirp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
 | `ozellikler.py` | 36 | Kapatılabilen özellikler (14.7; bağımlılığı yok): ayar `kapali` | `OZELLIKLER` (Sistem kartının listesi), `acik(s, k)` (özelliğin çalıştığı her yerde sorulur), `kapalilar`, `ayarla`; `ISTEGE_BAGLI` olanlar kapalı gelir (kendi ayarı: `oto_program`, `oto_saat`); açıp kapatma işi `Kopru.ozellik` → `_ozellik_<ad>(acik)`; `FAN.izin` / `KEYS.izin`; menü `App.sayfalar()` (Wallpaper Engine yoksa Duvar kağıdı da çıkar; ayar `we_var`: sonradan kurulunca bir kez sorulur) |
 | `efektler.py` | 1200 | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b); `colors` = kaç renk: 0 / 1 / 2 / `PALET`), `palette`, `pal`, `EFFECTS`, `color_badge` (Modlar listesindeki işaret) |
 | `ses.py` | 354 | Ses yakalama ve analiz (dinlerken `ses_cikis`'in COM yardımcıları) | `Yakala` (WASAPI loopback, yalnızca ctypes: `read(n)` tam n kare, ses yokken sessizlik), `AudioAnalyzer` (FFT, bas/tiz vuruşu; `canli`: ekolayzır kartının çubukları), `THR_STEPS`, `FOCUS`, tekil `AUDIO` |

@@ -15,7 +15,7 @@ from . import ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
 from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
-from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
+from .temel import BLACK, hsv, hue_rotate, kirp, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
@@ -579,8 +579,8 @@ class Motor:
                     if a_dn < 1.0 and mcls is not EkranRengi:     # ekranın rengi gecikmesin
                         prev = trails.get(tg["id"])
                         if prev is not None and len(prev) == n:
-                            cols = [tuple(o + (x - o) * (a_up if x > o else a_dn) for o, x in zip(pc, nc))
-                                    for pc, nc in zip(prev, cols)]
+                            cols = [(r0 + (r - r0) * (a_up if r > r0 else a_dn), g0 + (g - g0) * (a_up if g > g0 else a_dn),
+                                     b0 + (bl - b0) * (a_up if bl > b0 else a_dn)) for (r0, g0, b0), (r, g, bl) in zip(prev, cols)]
                         trails[tg["id"]] = cols
                     if c.bright > 0:
                         raw = cols
@@ -592,7 +592,7 @@ class Motor:
                             cols = self._draw_locks(tg, cols, c, locks, raw)
                     if c.probe and c.probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
                         cols = [WHITE if i == c.probe[1] else (18, 18, 18) for i in range(n)]
-                    cols = [(clamp(r), clamp(g), clamp(bl)) for r, g, bl in cols]
+                    cols = kirp(cols)
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and link.client is not None:
                     link.load(tg, cols)
