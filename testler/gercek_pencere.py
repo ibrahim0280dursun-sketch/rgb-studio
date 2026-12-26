@@ -155,6 +155,13 @@ def gez():
         kok="document.documentElement"
         assert js(kok+".scrollTop")==0 and js(kok+".scrollHeight<="+kok+".clientHeight"), "küçük pencerede sayfa kayıyor"
         assert js("document.getElementById('guc').getBoundingClientRect().bottom<=innerHeight"), "ışık düğmesi ekranın dışında"
+        # efekt vitrini: kaydırmadan bütün önizlemeler hazır olur; ışık açılıp kısılınca (telefon, tepsi) yeniden çizilen liste bir an bile boş kalmaz
+        T="[...document.querySelectorAll('.modlar canvas')]"
+        js("document.querySelector('.modlar').scrollTop=0")
+        bekle(T+".length>90&&sayfalar.isiklar.hazir()=="+T+".length", "önizlemeler kaydırmadan yüklenmedi")
+        js("window._bos=null; new MutationObserver((_,g)=>{const t="+T+"; if(t[0]===window._ilk) return; g.disconnect(); window._bos=t.filter(c=>c.width<2).length}).observe(document.getElementById('is-govde'),{childList:true}); window._ilk="+T+"[0]; olay('yenile',null)")
+        bekle("window._bos!==null", "liste yeniden çizilmedi")
+        assert js("window._bos")==0, ("yeniden çizilen kart boş", js("window._bos"))
         assert js("_h.length")==0, js("_h")
         # 14.44: tepsiye gizlenen sayfa uyur; o sırada gelen olay kaybolmaz, pencere açılınca işlenir
         from System import Action, Func, Object

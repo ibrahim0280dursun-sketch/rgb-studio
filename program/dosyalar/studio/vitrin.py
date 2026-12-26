@@ -86,12 +86,13 @@ def onizleme(cls, p):
     """KARE adet karenin LED renkleri, art arda r g b bayt olarak (base64). Aynı ayarla ikinci kez hesaplanmaz."""
     anahtar = cls.name + json.dumps(vars(p), default=lambda x: x.tolist() if hasattr(x, "tolist") else repr(x) if callable(x) else
                                     sorted(x) if isinstance(x, frozenset) else vars(x), sort_keys=True)
-    if anahtar not in _onbellek:
+    sonuc = _onbellek.get(anahtar)            # sayfa iki isteği aynı anda gönderebilir: öteki bu sırada önbelleği boşaltırsa sonuç kaybolmasın
+    if sonuc is None:
         if len(_onbellek) > 400:              # palet ve hız değiştikçe birikmesin
             _onbellek.clear()
         for _ in range(10):                   # rastgele aralıklı efekt bu döngüye hiç denk gelmediyse baştan dene
             kareler = [bytes(max(0, min(255, int(v))) for renk in kare for v in renk) for kare in _kareler(cls, p)]
             if len(set(kareler)) > 1:
                 break
-        _onbellek[anahtar] = base64.b64encode(b"".join(kareler)).decode()
-    return _onbellek[anahtar]
+        sonuc = _onbellek[anahtar] = base64.b64encode(b"".join(kareler)).decode()
+    return sonuc
