@@ -160,11 +160,13 @@ static void ses_sina(IClassFactory* fab) {
     {
         ayar_yaz(sifir, 12);
         Akis a(fab, 1);
-        const auto y = a.isle(ton(100, 1, 48000, 1));
+        auto x = ton(100, 1, 48000, 1);
+        for (size_t i = 0; i < x.size(); i++) x[i] *= (float)(.5 - .5 * std::cos(2 * 3.14159265358979 * 4 * i / 48000));      // yükselip alçalan ses
+        const auto y = a.isle(x);
         double kose = 0;
-        for (size_t i = 74; i < y.size(); i++) kose = std::fmax(kose, std::fabs(y[i] - 2. * y[i - 1] + y[i - 2]));
+        for (size_t i = 2; i < y.size(); i++) kose = std::fmax(kose, std::fabs(y[i] - 2. * y[i - 1] + y[i - 2]));
         printf("Sinirlayicinin en keskin kosesi %.4f\n", kose);
-        BAK(kose < .02 && tepe(y) <= 1);        // ileri bakmayan sınırlayıcıda ~0,05
+        BAK(kose < .002 && tepe(y) <= 1 && tepe(y) > .95);        // ileri bakmayan sınırlayıcıda ~0,008
     }
     ayar_yaz(full, -12);
     {
