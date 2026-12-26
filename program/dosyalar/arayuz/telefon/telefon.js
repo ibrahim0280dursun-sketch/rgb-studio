@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 7;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 8;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -17,6 +17,7 @@ function anahtarYaz(a) {
   if (a) localStorage.setItem("anahtar", a); else localStorage.removeItem("anahtar");
   if (KABUK) KABUK.yaz("anahtar", a || "");
 }
+if (KABUK && anahtar && !KABUK.oku("anahtar")) KABUK.yaz("anahtar", anahtar);      // yalnızca sayfada kalmış eski eşleşme: bildirim düğmeleri ve tünel de kullansın
 let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: bunlardan eski yoklama yanıtı çizilmez
 let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
@@ -37,6 +38,13 @@ function basaDon() {
   KABUK.basaDon();
 }
 $("bilgisayari-ac").onclick = basaDon;
+// açılış ekranı bu kez kendiliğinden bağlanmaz, bilgisayarları listeler (2.5)
+for (const b of document.querySelectorAll("[data-pc-degistir]")) {
+  b.hidden = !(KABUK && !KABUK.ios && KABUK.surum() >= 8);
+  if (b.hidden) continue;
+  b.append(el("small", { textContent: "Şimdiki: " + JSON.parse(KABUK.oku("pc") || "{}").ad }));
+  b.onclick = () => { KABUK.yaz("sec", "1"); KABUK.basaDon(); };
+}
 
 const sonYanit = {};                 // yoklama -> [imza, yanıt metni]: değişmediyse bilgisayar boş yanıt (204) yollar
 const ULASILMIYOR = "Bilgisayara ulaşılamıyor";
