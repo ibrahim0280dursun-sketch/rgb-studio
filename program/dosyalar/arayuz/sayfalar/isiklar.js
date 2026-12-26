@@ -29,6 +29,54 @@ sayfalar.isiklar = (() => {
     return s;
   }
 
+  // ---- efekt vitrini: görünen kartların önizleme döngüsü (Kopru.vitrin) bir kez alınır, burada oynatılır ----
+  const DURGUN = matchMedia("(prefers-reduced-motion: reduce)");
+  const donguler = new Map();           // mod anahtarı -> kareler (r g b, art arda); yeniden çizince kart boş kalmasın
+  const gorunen = new Set();            // ekranda görünen kartların tuvalleri
+  let vit = { led: 1, fps: 1 }, gozcu = null, istek = 0, vitSon = 0;
+  function vitrinKur(liste) {
+    gozcu?.disconnect(); gorunen.clear(); clearTimeout(istek);
+    const yeni = new Set();
+    gozcu = new IntersectionObserver(kayit => {
+      for (const { target: t, isIntersecting: var_ } of kayit) {
+        if (!var_) { gorunen.delete(t); continue; }
+        gorunen.add(t);
+        if (!t.dataset.istendi) yeni.add(t);
+      }
+      clearTimeout(istek);
+      istek = setTimeout(async () => {   // hızlı kaydırırken geçilen kartlar istenmez
+        const iste = [...yeni].filter(t => gorunen.has(t));
+        yeni.clear();
+        if (!iste.length) return;
+        for (const t of iste) t.dataset.istendi = 1;
+        const r = await py("vitrin", iste.map(t => t.dataset.k));
+        if (!r) return;
+        vit = r;
+        for (const [k, b] of Object.entries(r.kareler)) donguler.set(k, Uint8Array.from(atob(b), h => h.charCodeAt(0)));
+        vitSon = 0;
+      }, 60);
+    }, { root: liste, rootMargin: "60px 0px" });
+    for (const t of liste.querySelectorAll("canvas")) { delete t.dataset.istendi; gozcu.observe(t); }
+  }
+  const vitrinTazele = () => { const l = document.querySelector("#is-govde .modlar"); if (l && sekme === "mod") vitrinKur(l); };      // palet / hız değişti
+  function vitrinCiz(simdi) {            // saniyede 30: tuval LED başına bir piksel, aradaki geçişi tarayıcı yumuşatır
+    if (simdi - vitSon < 33) return;
+    vitSon = simdi;
+    const n = vit.led * 3, f = DURGUN.matches ? 0 : simdi / 1000 * vit.fps, o = f % 1;
+    for (const t of gorunen) {
+      const d = donguler.get(t.dataset.k);
+      if (!d) continue;
+      const son = d.length / n, a = Math.floor(f) % son * n, b = (Math.floor(f) + 1) % son * n;
+      if (t.width !== vit.led) t.width = vit.led;
+      const c = t.getContext("2d"), r = c.createImageData(vit.led, 1);
+      for (let i = 0, j = 0; i < n; i++) {
+        r.data[j++] = d[a + i] + (d[b + i] - d[a + i]) * o;
+        if (i % 3 === 2) r.data[j++] = 255;
+      }
+      c.putImageData(r, 0, 0);
+    }
+  }
+
   const baslik = t => el("div", "baslik-alt", t);
   const not = t => el("p", "aciklama", t);
   const uygula = async (ad, ...a) => { const r = await py(ad, ...a); if (!hataVarsa(r)) ciz(r); };
@@ -93,8 +141,12 @@ sayfalar.isiklar = (() => {
       });
       liste.append(bas);
       for (const m of b.modlar) {
-        const d = el("button", "mod" + (m.k === v.hedef ? " etkin" : ""));
-        d.append(el("span", null, m.k === v.hedef ? "▶" : " "), el("span", "ad", m.ad + (m.fav ? "   ★" : "")), el("span", "rozet-yazi", m.rozet));
+        const d = el("button", "mod" + (m.k === v.hedef ? " etkin" : "")), t = el("canvas"), alt = el("span", "alt"), [nokta, ...tur] = m.rozet.split("  ");
+        t.width = t.height = 1; t.dataset.k = m.k;
+        d.title = m.ad + (tur.length ? `  ·  ${tur.join(" ")}` : "");
+        d.setAttribute("aria-pressed", m.k === v.hedef);
+        alt.append(el("span", "ad", m.ad), el("span", "rozet-yazi", (m.fav ? "★ " : "") + nokta));
+        d.append(t, alt);
         d.addEventListener("click", () => uygula("mod_uygula", m.k));
         liste.append(d);
       }
@@ -103,6 +155,7 @@ sayfalar.isiklar = (() => {
     ara.type = "search"; ara.id = "is-ara"; ara.value = arama; ara.placeholder = "Efekt ara…";
     ara.setAttribute("aria-label", "Efekt ara");
     liste.append(yok);
+    vitrinKur(liste);
     const suz = () => {
       const a = ara.value.trim().toLocaleLowerCase("tr");
       let bolum = null;
@@ -132,7 +185,7 @@ sayfalar.isiklar = (() => {
     bilgiYazi.classList.add("sabit");
     bilgiYazi.dataset.soru = Object.values(v.kaydirici_bilgi).join("\n\n");
     const kay = (ad, anahtar, etiket, enAz) => {
-      const s = kaydirici(etiket, enAz, 100, v[ad], x => "%" + x, x => { v[ad] = x; py("kaydirici", ad, x, false); }, x => py("kaydirici", ad, x, true));
+      const s = kaydirici(etiket, enAz, 100, v[ad], x => "%" + x, x => { v[ad] = x; py("kaydirici", ad, x, false); }, async x => { await py("kaydirici", ad, x, true); if (ad === "hiz") vitrinTazele(); });
       s.addEventListener("mouseenter", () => { bilgiYazi.textContent = v.kaydirici_bilgi[anahtar]; });
       return s;
     };
@@ -142,7 +195,7 @@ sayfalar.isiklar = (() => {
       ara, liste, yeni, araclar,
       ...(v.hedef_atolye ? [] : [baslik("Renk paleti"),
       ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
-      renkListesi(v.palet, l => py("palet", l))]),      // katmanlı efektin renkleri katmanlarındadır
+      renkListesi(v.palet, async l => { await py("palet", l); vitrinTazele(); })]),      // katmanlı efektin renkleri katmanlarındadır
       baslik("Hız, parlaklık ve yoğunluk"),
       kay("hiz", "speed", "Hız", 1), kay("parlaklik", "bright", "Parlaklık", 0), kay("yogunluk", "intensity", "Yoğunluk", 1),
       bilgiYazi,
@@ -584,6 +637,7 @@ sayfalar.isiklar = (() => {
   // Pencerenin yenileme hızında çizer (144 Hz ekranda 144 kez); motor kareleri arasını yumuşatır.
   function sahneCiz() {
     raf = requestAnimationFrame(sahneCiz);
+    if (sekme === "mod") vitrinCiz(performance.now());
     if (!geo || !tuval.isConnected || !v) return;
     const dpr = window.devicePixelRatio || 1, o = olcu(), c = tuval.getContext("2d");
     if (tuval.width !== Math.round(o.W * dpr) || tuval.height !== Math.round(o.H * dpr)) { tuval.width = Math.round(o.W * dpr); tuval.height = Math.round(o.H * dpr); }
@@ -710,7 +764,8 @@ sayfalar.isiklar = (() => {
       atolye.birak();
       py("sahne_ac", false);
       cancelAnimationFrame(raf);
-      clearInterval(zaman);
+      clearInterval(zaman); clearTimeout(istek);
+      gozcu?.disconnect(); gorunen.clear();
       window.removeEventListener("mousemove", fareOyna);
       window.removeEventListener("mouseup", fareBirak);
       window.removeEventListener("keydown", tus);

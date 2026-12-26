@@ -119,9 +119,18 @@ dialog.pencere input[type=text] { width: 100%; }
 .panel-govde { overflow-y: auto; min-height: 0; flex: 1; padding-right: 8px; }
 .modlar { max-height: 42vh; overflow-y: auto; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .18); padding: 4px 2px 4px 4px; }
 .modlar [hidden] { display: none; }
+/* efekt vitrini: iki sütun, hepsi aynı boyda kart */
+.modlar:has(canvas) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; max-height: 52vh; }
+.modlar .mod:has(canvas) { flex-direction: column; gap: 6px; height: 80px; padding: 6px; background: var(--cam); border: 1px solid var(--cam-cizgi); }
+.modlar .mod:has(canvas):hover { border-color: var(--vurgu); }
+.modlar .mod.etkin:has(canvas) { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 45%, transparent); }
+.modlar .mod:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
+.mod canvas { width: 100%; height: 24px; flex: none; border-radius: calc(var(--kose-kucuk) / 2); background: rgba(0, 0, 0, .45); }
+.mod .alt { display: flex; gap: 6px; min-width: 0; font-size: .85em; line-height: 1.35; }
+.mod .alt .ad { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .mod-ara { width: 100%; margin: 10px 0 8px; }
-.modlar .bolum { padding: 10px 10px 4px; font-size: .75em; letter-spacing: .08em; opacity: .55; }
-.modlar .bolum.ac { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 10px 6px; font-size: .75em; letter-spacing: .08em; opacity: .55; cursor: pointer; }
+.modlar .bolum { grid-column: 1 / -1; padding: 10px 10px 4px; font-size: .75em; letter-spacing: .08em; opacity: .55; }
+.modlar .bolum.ac { all: unset; grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 10px 10px 6px; font-size: .75em; letter-spacing: .08em; opacity: .55; cursor: pointer; }
 .modlar .bolum.ac[hidden] { display: none; }
 .modlar .bolum.ac::after { content: ""; width: 6px; height: 6px; margin-right: 4px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--gecis); }
 .modlar .bolum.ac[aria-expanded=false]::after { transform: rotate(-45deg); }

@@ -1,17 +1,19 @@
 """App'in mod yönetimi: mod anahtarları 'b:<ad>[|Bas/Tiz]' ya da 'c:<id>', favoriler, kendi modların, cihaza özel mod.
 
-Bağlı olduğu modüller: atolye, ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses
+Bağlı olduğu modüller: atolye, ayarlar, efektler, ozellikler, sahne, sarki_modlari, ses, vitrin
 """
 
 import time
+from types import SimpleNamespace
 
 from . import atolye
-from .efektler import EFFECTS, RainbowWave
+from .efektler import RainbowWave
 from .ses import FOCUS
 from .sarki_modlari import ALL_EFFECTS, MUSIC_EFFECTS
 from . import ozellikler
 from .ayarlar import tr_key
 from .sahne import pct_from_speed
+from .vitrin import GRUPLAR, onizleme
 
 DENEME = "c:_deneme"       # Oluştur sekmesinde kaydedilmeden denenen katmanlı efekt (App.deneme); ayarlara yazılmaz
 
@@ -85,19 +87,31 @@ class Modlar:
 
     def _mode_sections(self):
         fav = [k for k in self.favorites if self._mode_acik(k)]
-        light = ["b:" + e.name for e in sorted(EFFECTS, key=lambda e: tr_key(e.name))]
         mine = ["c:" + m["id"] for m in sorted(self.custom_modes, key=lambda m: tr_key(m["name"])) if self._mode_acik("c:" + m["id"])]
         music = ["b:" + e.name + suf for e in sorted(MUSIC_EFFECTS, key=lambda e: tr_key(e.name))
                  for suf in ("", "|Bas", "|Tiz")]          # her şarkı modunun bas ve tiz sürümü
         secs = []
         if fav:
             secs.append(("★  FAVORİLER", fav))
-        secs.append(("IŞIK MODLARI", light))
         if mine:
             secs.append(("✦  MODLARIM", mine))
+        secs += [(ad, ["b:" + e for e in sorted(adlar, key=tr_key)]) for ad, adlar in GRUPLAR]
         if ozellikler.acik(self.s, "sarki"):
-            secs.append(("♪  ŞARKI MODLARI", music))
+            secs.append(("♪  MÜZİK", music))
         return secs
+
+    def _onizleme(self, key):
+        """Modun vitrindeki önizlemesi (vitrin.onizleme): genel palet ve hızla, kendi modunda onun ayarlarıyla."""
+        with self.lock:
+            p = SimpleNamespace(**vars(self.params))
+        ses, own = self._mode_audio(key), self._mode_own(key)
+        p.focus, p.sens, p.thr, p.tarif = ses["focus"], ses["sens"], ses["thr"], own and own["tarif"]
+        if own:
+            p.speed = own["speed"]
+            if own["colors"]:
+                p.colors = own["colors"]
+                p.c1, p.c2 = p.colors[0], p.colors[1 if len(p.colors) > 1 else 0]
+        return onizleme(self._mode_cls(key), p)
 
     def _target_key(self):
         """Modlar listesinin üzerinde çalıştığı mod. Sahnede cihaz seçiliyse seçililerin ortak modu (hepsi
