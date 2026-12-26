@@ -489,6 +489,7 @@ og["ek-ekran-ac"].onclick(); esit(acilan, 1);
 esit(cevir("landscape"), false); esit(og.deste.hidden, true);
 c.ekEkranBitti("koptu"); esit([c.desteAcik, og["ek-ekran-yazi"].textContent, serit], [true, "koptu", ["koptu"]]);
 cevir("portrait"); og["ek-ekran-ac"].onclick(); c.ekEkranBitti(""); esit([c.desteAcik, serit.length], [false, 1]);      // geri tuşuyla kapandı
+cevir("landscape"); og["ek-ekran-ac"].onclick(); esit(c.desteAcik, false); c.ekEkranBitti(""); esit(c.desteAcik, true);      // ızgaradaki düğmeyle açıldı: ızgara hemen çekilir, bitince döner
 """
     _s = subprocess.run(["node", "-e", _DENE, _sd], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
