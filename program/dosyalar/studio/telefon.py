@@ -46,6 +46,7 @@ OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekran
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536
+KARE_SINIR = 2 << 20            # kameradan gelen tek JPEG kare
 SAYFA_DIR = os.path.join(APP_DIR, "arayuz", "telefon")
 _AGLAR = [ipaddress.ip_network(a) for a in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")]
 
@@ -310,6 +311,43 @@ class _Istek(DosyaIstegi):
         except (OSError, ValueError, RecursionError):
             pass                                       # koptu, sustu ya da bozuk ileti
 
+    def _kamera_kanali(self):
+        """Telefonun kamerası (android/…/Kamera.java): kareler açık kalan tek bağlantıdan akar. Kare: 4 bayt boy, 1 bayt dönüş
+        (x 90 derece, saat yönünde), JPEG. Her kareye 1 bayt onay gider; telefon onaysız yenisini yollamaz: yavaş ağda gecikme birikmez."""
+        self.close_connection = True
+        if self.server.uzak:
+            return self._yanit(403, {"hata": "Kamera yalnızca ev ağında çalışır"})
+        if not self._anahtarli():
+            return
+        tel, anahtar = self.server.telefon, self.headers["X-Anahtar"]
+        kamera = tel.kopru._kamera
+
+        def kes():                                     # başka iş parçacığından: bekleyen okuma hemen biter
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        if hata := kamera.al(tel.anahtarin_adi(anahtar), kes):
+            return self._yanit(409, {"hata": hata})
+        try:
+            self.send_response(200)
+            self.end_headers()
+            while tel.acik and tel._anahtar_gecerli(anahtar):
+                bas = self.rfile.read(5)
+                boy = int.from_bytes(bas[:4], "big")
+                if len(bas) < 5 or not 0 < boy <= KARE_SINIR:
+                    return
+                ham = self.rfile.read(boy)
+                if len(ham) < boy:
+                    return
+                kamera.kare(kes, ham, bas[4])
+                self.wfile.write(b"\1")
+        except (OSError, ValueError, SyntaxError) as e:      # koptu ya da bozuk kare (PIL)
+            if not isinstance(e, (ConnectionError, TimeoutError)):
+                write_log(f"Telefon kamerası: {e!r}")
+        finally:
+            kamera.birak(kes)
+
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""
         try:
@@ -328,6 +366,8 @@ class _Istek(DosyaIstegi):
             return
         tel = self.server.telefon
         yol = urlsplit(self.path).path
+        if yol == "/kamera":
+            return self._kamera_kanali()
         try:
             self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
         except ValueError:
@@ -477,9 +517,13 @@ class Telefon:
             self.s["phone_tokens"] = [{**t, "ad": yeni} if t["ad"] == eski else t for t in self.s.get("phone_tokens", [])]
             self.kaydet()
 
-    def _anahtar_gecerli(self, anahtar):
+    def anahtarin_adi(self, anahtar):
+        """Anahtarın telefonu; geçersizse ""."""
         ozet = _ozet(anahtar)
-        return any(hmac.compare_digest(ozet, t["ozet"]) for t in self.s.get("phone_tokens", []))
+        return next((t["ad"] for t in self.s.get("phone_tokens", []) if hmac.compare_digest(ozet, t["ozet"])), "")
+
+    def _anahtar_gecerli(self, anahtar):
+        return bool(self.anahtarin_adi(anahtar))
 
     def _esles(self, istek):
         try:

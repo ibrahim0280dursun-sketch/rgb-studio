@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import subprocess
@@ -12,7 +12,7 @@ from . import deste as deste_mod, duvar, ozellikler
 from .ekolayzir import HAZIR
 from . import ekranda
 from .fare import ekranlar
-from . import izin_ekrani
+from . import izin_ekrani, kamera as kam_mod
 from .kayit import gunluk
 from . import ses_eklenti
 from .sistem import bilgisayari_uyut
@@ -35,9 +35,35 @@ class KopruTelefon:
             self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
                                     port=tel_mod.PORT)
         self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
+        if self._telefon.acik:
+            self._kamera.baslat()                # kurulu değilse bir şey yapmaz
         if self._telefon.acik and a.s.get("phone_tunnel"):
             self._telefon.uzak_ac(a.s["phone_note"])
         return self._telefon_hata or None
+
+    def _telefon_durdur(self):
+        self._kamera.durdur()
+        if self._telefon:
+            self._telefon.durdur()
+
+    # ---- telefon kamerası (kamera.py): bilgisayardaki kart; yayını telefon başlatır ----
+    def kamera(self):
+        k, var = self._kamera, kam_mod.kurulu()
+        return {"engel": "" if var else kam_mod.engel(), "kurulu": var, "eski": kam_mod.eski(), "acik": k.acik, "yayin": k.yayin, "hata": k.hata}
+
+    def kamera_kur(self, kur):
+        """Kurar / yeniler ya da kaldırır (yönetici izni sorulur)."""
+        hata = kam_mod.engel() if kur else ""
+        if not hata:
+            self._kamera.durdur()
+            hata = kam_mod.calistir("kur" if kur else "kaldir")
+            if self._telefon and self._telefon.acik:
+                self._kamera.baslat()
+        return {**self.kamera(), "uyari": hata}
+
+    def kamera_kes(self):
+        self._kamera.kes()
+        return self.kamera()
 
     def telefon_uzak(self, acik):
         """Ev dışından erişimi açar / kapatır."""
@@ -296,8 +322,7 @@ class KopruTelefon:
                 self._telefon_hata = KURAL_YOK
         else:
             a.s["phone_remote"], self._telefon_hata = False, ""
-            if self._telefon:
-                self._telefon.durdur()
+            self._telefon_durdur()
             KEYS.stop_all()
             guvenlik_duvari(False)
         self._kaydet()
