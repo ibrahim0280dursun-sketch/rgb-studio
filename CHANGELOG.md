@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.74
+- Ek ekran daha akıcı: her saniye araya giren büyük görüntü paketi artık 10 saniyede bir gidiyor. Telefon geride kalırsa yayın hemen güncel görüntüyle yeniden başlıyor.
+- Ek ekranda biriken eski kareler gösterilmiyor, dokunuşun karşılığı daha çabuk görünüyor.
+- Telefon kamerasında bir kare yoldayken sonraki hazırlanıyor: yavaş telefonda ve ağda saniyede daha çok kare. Dik tutulan telefonun görüntüsü bilgisayarda daha az işlemciyle çevriliyor.
+- Kamera ve ek ekran açıkken telefonun Wi-Fi güç tasarrufu kapanıyor; bu biraz daha çok pil harcar.
+- Telefon uygulaması 2.13 (Android): son üç yenilik için gerekir. Uygulama yeni sürümü kendisi sorar.
+
 ## 14.73
 - Telefonu bilgisayara bağlama ekranı yenilendi: ışıklı fan halkası aramayı, bulunan bilgisayarı, girilen kodu ve bağlantıyı gösterir (telefon uygulaması 2.12).
 - Kod ekranında rakam tuşları ekranın içinde: altıncı rakamda kendiliğinden bağlanır. Telefonun adı bilgisayardaki Telefon sayfasından değiştirilir.
