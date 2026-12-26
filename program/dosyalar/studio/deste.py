@@ -1,7 +1,7 @@
 """Telefon yan çevrilince açılan tuş ızgarasının düzeni (ayar `deste`): telefondan gelen yapıyı doğrular.
 Tuşların işini telefon yapar (arayuz/telefon/deste.js), bilgisayarda yeni bir iş kapısı açılmaz.
 
-Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran". Boş yer: None. `tuslar` tek düz listedir,
+Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", simgesi "ikon" ise uygulamanın kendi simgesi. Boş yer: None. `tuslar` tek düz listedir,
 telefon onu tuş boyuna göre sayfalara böler: boy küçülünce tuş kaybolmaz.
 
 Bağlı olduğu modüller: ekranda (ADRES), tuslar (combo_codes)

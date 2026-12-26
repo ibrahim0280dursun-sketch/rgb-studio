@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.56
+- Telefon: ikiden fazla ekranı olan bilgisayarlarda ekranların yeri de yazar ("3. ekran (sağda)"). Sonradan takılan ekran listeye kendiliğinden gelir.
+- Telefonda uygulama ararken kurulu Steam oyunları da çıkar (Counter-Strike 2 gibi); aramada tire ve boşluk fark etmez. Modlar sayfasında da seçilebilirler.
+- Tuş ızgarasında uygulamanın kendi simgesi kullanılabilir. Uygulama seçince kendiliğinden gelir, istersen başka simge seçersin.
+- Yanan tuşa yeniden basınca önceki seçime döner: efekt, şema, parlaklık ve ses çıkışı. Penceresi önde olan uygulamanın tuşu onu küçültür, kapatmaz.
+- Ses aç / kıs, tek tuşluk klavye kısayolları ve Fare sayfasındaki oklarla Sil, basılı tutunca yinelenir. Alt + F4 gibi birleşimler yinelenmez.
+- Tuş ızgarasında her zaman en az üç sayfa var: sağa sola kaydır ya da alttaki noktalara dokun.
+
 ## 14.55
 - Telefondaki tuş ızgarasına klavye kısayolu eklenebilir: Ctrl, Shift, Alt, Windows ve yanına bir tuş (Ctrl + Shift + M gibi).
 - Tuşlar sayfasında kaydettiğin makrolar telefondan başlatılır. Tekrarlayan makronun tuşu çalışırken yanar, yeniden dokununca durur; unutulursa bir dakika sonra kendiliğinden durur.

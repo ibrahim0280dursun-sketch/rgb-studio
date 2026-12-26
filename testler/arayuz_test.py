@@ -256,6 +256,27 @@ for _f in (lambda: k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 0), lambda: k.ekran_ekle
 assert [x["ad"] for x in k.ekran_ekle("Oyun", "C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube", "Oyun"]
 assert k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 1) and k.ekranda_ac("https://a.b/c?d=1", 0) and len(_ac) == 2
 assert [x["ad"] for x in k.ekran_sil("C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube"] == [x["ad"] for x in r.DEFAULTS["screen_items"]]
+# ikiden çok ekran: adında yeri yazar, telefona her yoklamada gider
+from studio import kopru_telefon as _kt
+_el, _kt.ekranlar = _kt.ekranlar, lambda: [(0, 0, 2560, 1440), (-1920, 0, 0, 1080), (344, -1080, 2264, 0), (2560, 0, 4480, 1080)]
+assert k.durum(True)["ekranlar"] == ["Ana ekran", "2. ekran (solda)", "3. ekran (üstte)", "4. ekran (sağda)"] and "ekranlar" not in k.durum()
+_kt.ekranlar = lambda: [(0, 0, 9, 9), (9, 0, 18, 9)]; assert k.ekranlar() == ["Ana ekran", "2. ekran"]
+_kt.ekranlar = lambda: []; assert k.ekranlar() == ["Ana ekran"]; _kt.ekranlar = _el
+# Steam oyunları: yalnızca kurulu olanlar; Başlat menüsünde de olan bir kez; bozuk dosya ötekileri engellemez
+_sd = _os.path.join(tempfile.mkdtemp(), "steamapps"); _os.makedirs(_sd)
+for _i, _ad, _b in ((730, "Counter-Strike 2", 4), (10, "Duran", 516), (20, "İnmemiş", 1026), (228980, "Steamworks Common Redistributables", 4)):
+    with open(_os.path.join(_sd, f"appmanifest_{_i}.acf"), "w", encoding="utf-8") as f: f.write(f'"AppState"\n{{\n\t"appid"\t\t"{_i}"\n\t"name"\t\t"{_ad}"\n\t"StateFlags"\t\t"{_b}"\n}}')
+open(_os.path.join(_sd, "appmanifest_5.acf"), "w").close()
+_sk2, _ps, _ls = _ek.steam_kutuphaneleri, _ek._powershell, _ek._liste
+_ek.steam_kutuphaneleri, _ek._powershell = lambda: [_os.path.dirname(_sd)], lambda *a: '[{"Name": "CS2", "AppID": "steam://rungameid/730"}, {"Name": "Hesap", "AppID": "calc"}]'
+assert [(u["ad"], u["ac"]) for u in _ek.uygulamalar(yenile=True)] == [("Counter-Strike 2", "steam://rungameid/730"), ("Duran", "steam://rungameid/10"), ("Hesap", "calc")]
+_ek.steam_kutuphaneleri, _ek._powershell, _ek._liste = _sk2, _ps, _ls
+# uygulamanın simgesi yalnızca listedekiler için; öndeki pencere yalnızca tuş ızgarasından küçülür
+_sm, _ek.simge = _ek.simge, lambda ac: "resim:" + ac
+assert k.uygulama_simge("C:\\Oyun Yeri\\o.exe").startswith("resim:") and k.uygulama_simge("C:\\gizli.exe") == ""
+_ek.simge = _sm; _ac.clear(); k._ekranda.kucult = lambda ac: True
+assert k.ekranda_ac("https://a.b/c", 0, True) and not _ac and k.ekranda_ac("https://a.b/c", 0) and _ac
+del k._ekranda.kucult
 # telefondaki tuş ızgarası (deste.py): bozuk tuş boş yer olur, öteki tuşların yeri kaymaz; uygulama yalnızca izinli listeden
 _o = {"is": "ac", "d": "C:\\Oyun Yeri\\o.exe", "ad": "Oyun", "ekran": 1}
 v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac", "d": "calc.exe"}, {"is": "yok"}, "çöp", {"is": "parlaklik", "d": 500},

@@ -37,7 +37,7 @@ DEFAULTS = {
     "phone_mouse": False,    # telefon fareyi ve klavyeyi kullanabilsin (fare.py)
     "phone_uac": False,      # ... yönetici izni (UAC) ekranında da (izin_ekrani.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
-    "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000", "#000000"], "ac": []}],      # Modlar sayfası (kipler.py)
+    "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)
     "deste": {"yatay": True, "boy": "5x3", "acik": True, "karart": 5, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
         {"is": "guc", "d": "", "ad": "Işıklar", "simge": "💡", "renk": ""},
         {"is": "kip", "d": "oyun", "ad": "Oyun modu", "simge": "🎮", "renk": ""},

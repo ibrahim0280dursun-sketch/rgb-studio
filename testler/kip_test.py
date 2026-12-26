@@ -21,7 +21,7 @@ k = kopru(); z = k._kipler._zemin
 # Oyun modu hazır gelir: ışıklar kapanır, ekranlar siyah olur; yeniden dokununca ikisi de döner
 v = k.kipler(); assert [x["ad"] for x in v["liste"]] == ["Oyun modu"] and v["acik"] is None and v["ekranlar"] == ["Ana ekran", "2. ekran"]
 assert app.power
-v = k.kip_ac("oyun"); assert v["acik"] == "oyun" and not v["guc"] and not app.power and z.renkler == ["#000000"] * 2
+v = k.kip_ac("oyun"); assert v["acik"] == "oyun" and not v["guc"] and not app.power and z.renkler == ["#000000"] * 8
 v = k.kip_ac("oyun"); assert v["acik"] is None and v["guc"] and app.power and z.renkler == []
 app.power = False; k.kip_ac("oyun"); k.kip_ac("oyun"); assert not app.power      # önceden kapalıysa kapalı kalır
 app.power = True
@@ -38,6 +38,15 @@ k.kip_ac("oyun"); k.kip_ac(film["id"])                                          
 assert app.power and app.mode_key == "b:" + r.ALL_EFFECTS[1].name and z.renkler == [None, "#102030"]
 bekle(app, lambda: len(acilan) == 2); assert acilan == [("C:\\Oyun\\o.exe", 0), ("https://www.youtube.com/", 1)]
 app._set_sliders(bright=20); k.kip_ac(film["id"]); assert isik() == once and app.power and app.s["kip_onceki"] is None
+
+# telefondaki şema tuşu: yeniden basınca önceki ışıklar döner; arada bir şey değiştiyse tuş yanmaz, o değişiklik silinmez
+_s0 = app._preset_data(); assert k.sema_degistir("Film")["sema_acik"] == "Film" and app.mode_key == "b:" + r.ALL_EFFECTS[1].name
+assert k.sema_degistir("Film")["sema_acik"] == "" and app._preset_data() == _s0
+k.sema_degistir("Film"); app._apply_mode("b:" + r.ALL_EFFECTS[2].name); assert k.isiklar()["sema_acik"] == ""
+k.sema_degistir("Film"); k.sema_degistir("Film"); assert app.mode_key == "b:" + r.ALL_EFFECTS[2].name
+try: k.sema_degistir("yok"); assert False
+except ValueError: pass
+app._apply_preset(_s0); assert isik() == once
 
 # program mod açıkken kapanıp açılırsa önceki ışıklar geri yüklenir
 k.kip_ac(film["id"]); assert isik() != once and app.s["kip_onceki"]

@@ -123,8 +123,10 @@ class KopruTelefon:
         return self._fare.oyuna_don()
 
     def ekranlar(self):
-        """Bağlı ekranların adları: önce ana ekran."""
-        return ["Ana ekran", *(f"{i}. ekran" for i in range(2, len(ekranlar()) + 1))]
+        """Bağlı ekranların adları: önce ana ekran. İkiden çoksa yeri de yazar: "3. ekran (sağda)"."""
+        ana, *oteki = ekranlar() or [(0, 0, 0, 0)]
+        yer = lambda e: "solda" if e[2] <= ana[0] else "sağda" if e[0] >= ana[2] else "üstte" if e[3] <= ana[1] else "altta"
+        return ["Ana ekran", *(f"{i}. ekran" + (f" ({yer(e)})" if len(oteki) > 1 else "") for i, e in enumerate(oteki, 2))]
 
     # ---- seçilen ekranda aç (ekranda.py) ----
     def ekran_durum(self):
@@ -132,22 +134,28 @@ class KopruTelefon:
         return {"ekranlar": self.ekranlar(), "kisayollar": self._app.s["screen_items"]}
 
     def uygulamalar(self):
-        """Başlat menüsündeki uygulamalar (telefonda kısayol eklerken)."""
+        """Başlat menüsündeki uygulamalar ve Steam oyunları (telefonda kısayol eklerken)."""
         self._fare_izni()
         return ekranda.uygulamalar(yenile=True)
 
-    def ekranda_ac(self, ac, ekran):
-        """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer)."""
+    def uygulama_simge(self, ac):
+        """Uygulamanın simgesi (veri adresi) ya da ""."""
+        self._fare_izni()
+        return ekranda.simge(ac) if self._uygulama_ekli(ac) or self._listede(ac) else ""
+
+    def ekranda_ac(self, ac, ekran, geri=False):
+        """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer).
+        geri: penceresi zaten öndeyse küçültür (tuş ızgarası)."""
         self._fare_izni()
         if not ekranda.ADRES.fullmatch(str(ac)) and not self._uygulama_ekli(ac):
             raise ValueError("Bu uygulama kısayollarda yok")
         self._fare.oyunu_hatirla()
-        return self._ekranda.ac(ac, int(ekran))
+        return geri and self._ekranda.kucult(ac) or self._ekranda.ac(ac, int(ekran))
 
     def ekran_ekle(self, ad, ac):
         self._fare_izni()
         s, ad = self._app.s, str(ad).strip()[:40]
-        if not ad or not (ekranda.ADRES.fullmatch(str(ac)) or any(u["ac"] == ac for u in ekranda.uygulamalar())):
+        if not ad or not (ekranda.ADRES.fullmatch(str(ac)) or self._listede(ac)):
             raise ValueError("Bu adres ya da uygulama eklenemez")
         s["screen_items"] = [*(k for k in s["screen_items"] if k["ac"] != ac), {"ad": ad, "ac": ac}]
         self._kaydet()
@@ -164,13 +172,17 @@ class KopruTelefon:
         s = self._app.s
         return any(k["ac"] == ac for k in s["screen_items"]) or any(t and t["is"] == "ac" and t["d"] == ac for t in s["deste"]["tuslar"])
 
+    @staticmethod
+    def _listede(ac):
+        return any(u["ac"] == ac for u in ekranda.uygulamalar())
+
     def deste(self):
         return self._app.s["deste"]
 
     def deste_kaydet(self, d):
-        """Yeni uygulama yalnızca Başlat menüsünden ve fare izniyle eklenir; eldekiler izin kapansa da kalır."""
+        """Yeni uygulama yalnızca listeden (`ekranda.uygulamalar`) ve fare izniyle eklenir; eldekiler izin kapansa da kalır."""
         s = self._app.s
-        yeni = lambda ac: bool(s.get("phone_mouse")) and any(u["ac"] == ac for u in ekranda.uygulamalar())
+        yeni = lambda ac: bool(s.get("phone_mouse")) and self._listede(ac)
         s["deste"] = deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
         self._kaydet()
         return s["deste"]
