@@ -1,2 +1,0 @@
-- Şarkı modları ve ekolayzırın canlı çubukları bilgisayarın sesini artık programın kendi koduyla dinliyor; `soundcard` ve `PyAudioWPatch` paketleri kalktı, kurulum iki paket daha az indiriyor
-- Ses çıkışı hiç yokken Işıklar sayfasında bunu söyleyen anlaşılır bir yazı çıkıyor

@@ -1,1 +1,0 @@
-- Işıklar daha az işlemci harcar: renk hesabı moda göre dörtte bir ile yarı arası daha kısa sürer. Işıkların görünüşü değişmedi.
