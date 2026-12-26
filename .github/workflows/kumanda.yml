@@ -4,7 +4,7 @@ name: Telefon uygulaması
 
 on:
   push:
-    paths: ["android/**", ".github/workflows/kumanda.yml"]
+    paths: ["android/**", "program/dosyalar/arayuz/telefon/halka.js", ".github/workflows/kumanda.yml"]
   workflow_dispatch:
 
 permissions:

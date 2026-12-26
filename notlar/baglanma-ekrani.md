@@ -1,0 +1,3 @@
+- Telefonu bilgisayara bağlama ekranı yenilendi: ışıklı fan halkası aramayı, bulunan bilgisayarı, girilen kodu ve bağlantıyı gösterir (telefon uygulaması 2.12).
+- Kod ekranında rakam tuşları ekranın içinde: altıncı rakamda kendiliğinden bağlanır. Telefonun adı bilgisayardaki Telefon sayfasından değiştirilir.
+- Bilgisayar bulunamayınca nelere bakılacağı alt alta yazar.

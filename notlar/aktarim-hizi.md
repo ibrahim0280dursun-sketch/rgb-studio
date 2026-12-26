@@ -2,4 +2,4 @@
 - Ek ekranda biriken eski kareler gösterilmiyor, dokunuşun karşılığı daha çabuk görünüyor.
 - Telefon kamerasında bir kare yoldayken sonraki hazırlanıyor: yavaş telefonda ve ağda saniyede daha çok kare. Dik tutulan telefonun görüntüsü bilgisayarda daha az işlemciyle çevriliyor.
 - Kamera ve ek ekran açıkken telefonun Wi-Fi güç tasarrufu kapanıyor; bu biraz daha çok pil harcar.
-- Telefon uygulaması 2.12 (Android): son üç yenilik için gerekir. Uygulama yeni sürümü kendisi sorar.
+- Telefon uygulaması 2.13 (Android): son üç yenilik için gerekir. Uygulama yeni sürümü kendisi sorar.

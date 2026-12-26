@@ -18,7 +18,9 @@ if [ -z "${KEYSTORE:-}" ]; then
   keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -storepass "$KEYSTORE_PASS" -alias deneme -keyalg RSA -dname CN=deneme
 fi
 "$ARAC/aapt2" compile --dir res -o "$T/res.zip"
-"$ARAC/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o "$T/a.apk" "$T/res.zip"
+cp -r assets "$T/assets"
+cp ../program/dosyalar/arayuz/telefon/halka.js "$T/assets/"  # açılış ekranı ile kod ekranının ortak halkası
+"$ARAC/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A "$T/assets" -o "$T/a.apk" "$T/res.zip"
 mkdir "$T/cls"
 javac -encoding UTF-8 -Xlint:-options -source 11 -target 11 -classpath "$JAR" -d "$T/cls" $(find src -name '*.java')
 jar cf "$T/cls.jar" -C "$T/cls" .
