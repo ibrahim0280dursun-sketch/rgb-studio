@@ -392,7 +392,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .telefon-bagla .dugme { display: block; margin-top: 12px; }
 .telefon-kod { font-size: 32px; font-weight: 700; letter-spacing: 6px; user-select: text; }
 .telefon-izgara .onay ~ .onay { margin-top: 14px; }
-.telefon-izgara .onay + .aciklama { margin: 2px 0 0 35px; }      /* kutucuğun yazısıyla aynı hizada */
+.telefon-izgara .onay ~ .aciklama { margin: 2px 0 0 35px; }      /* kutucuğun yazısıyla aynı hizada */
 
 /* ---- Modlar sayfası: bütün düğmeler aynı boyda ---- */
 #kip-govde .dugme, .kip-pencere .dugme { height: var(--dugme-boy); padding: 0 10px; font-size: .95em; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; overflow: hidden; }
