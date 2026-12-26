@@ -1,14 +1,14 @@
-"""Şarkı modu için ses yakalama (soundcard / PyAudioWPatch) ve analiz (FFT, bas/tiz, vuruş). Tekil nesne: AUDIO.
+"""Şarkı modu için ses yakalama (WASAPI loopback, yalnızca ctypes) ve analiz (FFT, bas/tiz, vuruş). Tekil nesne: AUDIO.
 
-Bağlı olduğu modüller: yok
+Bağlı olduğu modüller: ses_cikis (_com_call, _com_create; yalnızca dinlerken)
 """
 
 from collections import deque
+import ctypes
 import math
 import sys
 import threading
 import time
-import warnings
 
 
 # ----------------------------------------------------------------------------
@@ -20,20 +20,19 @@ def com_init():
     """Windows ses sistemi (COM) bu iş parçacığında başlatılmazsa 0x800401f0 hatası gelir."""
     if sys.platform == "win32":
         try:
-            import ctypes
             ctypes.windll.ole32.CoInitializeEx(None, 0)   # COINIT_MULTITHREADED
         except Exception:
             pass
 
 
 def friendly_audio_error(e):
-    msg = str(e)
-    if "0x800401f0" in msg.lower() or "800401f0" in msg.lower():
+    msg, kod = str(e), (getattr(e, "winerror", None) or 0) & 0xFFFFFFFF
+    if kod == 0x800401F0:
         return "Windows ses sistemi hazır değildi, yeniden deneniyor…"
-    if "0x88890004" in msg.lower():
+    if kod == 0x88890004:
         return "Ses cihazı değişti/çıkarıldı, yeniden bağlanıyor…"
-    if "yüklü değil" in msg and "|" in msg:
-        return "Şarkı modu için ses kütüphanesi bulunamadı. Sistem > Eksik paketleri kur."
+    if kod == 0x80070490:
+        return "Ses çıkışı bulunamadı. Hoparlör ya da kulaklık takılınca kendiliğinden başlar."
     return f"Ses yakalanamadı ({msg}), yeniden deneniyor…"
 
 
@@ -43,117 +42,112 @@ CANLI = 4096           # ekolayzırın canlı çubukları: en pes bantlar ayrıl
 ONSET = 1024           # vuruş tespiti için kısa pencere (~21 ms): bas başlar başlamaz yakalar
 
 
-def patch_audio_libs():
-    """soundcard'ın Windows'taki iki bilinen hatasına yama:
-    1) bazı Windows 11 + Python 3.11+ sistemlerde 'ole32' yüklenemiyor -> 'ole32.dll' dene
-    2) NumPy 2.x'te numpy.fromstring (binary mod) kaldırıldı -> frombuffer kullan"""
-    try:
-        import cffi
-        if not getattr(cffi.FFI, "_rgb_patched", False):
-            orig = cffi.FFI.dlopen
-
-            def dlopen(self, name, *a, **k):
-                try:
-                    return orig(self, name, *a, **k)
-                except OSError:
-                    if isinstance(name, str) and not name.lower().endswith(".dll"):
-                        return orig(self, name + ".dll", *a, **k)
-                    raise
-
-            cffi.FFI.dlopen = dlopen
-            cffi.FFI._rgb_patched = True
-    except Exception:
-        pass
-    try:
-        import numpy as np
-        if not getattr(np, "_rgb_patched", False):
-            orig_fs = np.fromstring
-
-            def fromstring(string, dtype=float, count=-1, *, sep="", **kw):
-                if sep == "":
-                    return np.frombuffer(string, dtype=dtype, count=count).copy()
-                return orig_fs(string, dtype=dtype, count=count, sep=sep, **kw)
-
-            np.fromstring = fromstring
-            np._rgb_patched = True
-    except Exception:
-        pass
+class _Bicim(ctypes.Structure):       # WAVEFORMATEX
+    _fields_ = [("tur", ctypes.c_ushort), ("kanal", ctypes.c_ushort), ("hiz", ctypes.c_uint), ("bayt_sn", ctypes.c_uint),
+                ("kare", ctypes.c_ushort), ("bit", ctypes.c_ushort), ("ek", ctypes.c_ushort)]
 
 
-class SoundcardCapture:
-    name = "soundcard"
-
-    def __init__(self):
-        patch_audio_libs()
-        import soundcard as sc
-        warnings.filterwarnings("ignore", category=getattr(sc, "SoundcardRuntimeWarning", RuntimeWarning))
-        spk = sc.default_speaker()
-        mic = sc.get_microphone(id=spk.id, include_loopback=True)      # adla değil: aynı adlı iki çıkış olabilir
-        self.rate = 48000
-        self._ctx = mic.recorder(samplerate=self.rate, blocksize=BLOCK)
-        self._rec = self._ctx.__enter__()
-
-    def read(self, n):
-        return self._rec.record(numframes=n)
-
-    def close(self):
-        self._ctx.__exit__(None, None, None)
-
-
-class PyAudioCapture:
-    name = "PyAudioWPatch"
+class Yakala:
+    """Varsayılan hoparlörden çıkan sesi dinler (WASAPI loopback), Windows'un karıştırdığı biçimde: 32 bit ondalık.
+    Aynı iş parçacığında açılır, okunur, kapatılır; o iş parçacığında COM açık olmalı (com_init)."""
+    BEKLE_MS = 10            # yeni ses bildirimi bu sürede gelmezse yine de bakılır
+    SESSIZ_SN = 0.05         # hiçbir şey çalmıyorken Windows veri vermez: bu kadar beklenir, eksiği sessizlikle dolar
+    TAMPON = 2000000         # 100 ns birimiyle: 200 ms
 
     def __init__(self):
         import numpy as np
-        import pyaudiowpatch as pyaudio
-        self.np = np
-        self.pa = pyaudio.PyAudio()
+        from .ses_cikis import _com_call, _com_create       # ses_cikis bu modüle bağlı: yalnızca burada
+        self.np, self._cagir = np, _com_call
+        self._acik, self._olay, self._basladi = [], None, False
+        self._k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._k32.CreateEventW.restype = ctypes.c_void_p
+        self._k32.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
+        self._k32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        self._k32.CloseHandle.argtypes = [ctypes.c_void_p]
         try:
-            wasapi = self.pa.get_host_api_info_by_type(pyaudio.paWASAPI)
-            dev = self.pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
-            if not dev.get("isLoopbackDevice"):
-                for lb in self.pa.get_loopback_device_info_generator():
-                    if dev["name"] in lb["name"]:
-                        dev = lb
-                        break
-                else:
-                    raise RuntimeError("varsayılan hoparlör için loopback bulunamadı")
-            self.ch = max(1, int(dev["maxInputChannels"]))
-            self.rate = int(dev["defaultSampleRate"])
-            self.stream = self.pa.open(format=pyaudio.paFloat32, channels=self.ch, rate=self.rate, input=True,
-                                       input_device_index=dev["index"], frames_per_buffer=BLOCK)
+            liste = _com_create("{BCDE0395-E52F-467C-8E3D-C4579291692E}", "{A95664D2-9614-4F35-A746-DE8DB63617E6}")
+            self._acik.append(liste)
+            cihaz = self._al(liste, 4, ctypes.c_int(0), ctypes.c_int(0))                                     # GetDefaultAudioEndpoint
+            self._ses = self._al(cihaz, 3, _guid("{1CB9AD4C-DBFA-4c32-B178-C2F568A703B2}"), ctypes.c_uint(23), ctypes.c_void_p())
+            bicim = ctypes.POINTER(_Bicim)()
+            _com_call(self._ses, 8, ctypes.pointer(bicim))                                                   # GetMixFormat
+            try:
+                self.rate, self.kanal = bicim[0].hiz, bicim[0].kanal
+                if bicim[0].bit != 32:
+                    raise RuntimeError(f"beklenmeyen ses biçimi: {bicim[0].bit} bit")
+                _com_call(self._ses, 3, ctypes.c_int(0), ctypes.c_uint(0x20000 | 0x40000), ctypes.c_longlong(self.TAMPON),
+                          ctypes.c_longlong(0), bicim, ctypes.c_void_p())                                    # Initialize: LOOPBACK | EVENTCALLBACK
+            finally:
+                ctypes.windll.ole32.CoTaskMemFree(ctypes.cast(bicim, ctypes.c_void_p))
+            self._olay = ctypes.c_void_p(self._k32.CreateEventW(None, 0, 0, None))
+            _com_call(self._ses, 13, self._olay)                                                             # SetEventHandle
+            self._veri = self._al(self._ses, 14, _guid("{C8ADBD64-E71E-48a0-A4DE-185C395CD317}"))            # IAudioCaptureClient
+            self._kalan = np.zeros((0, self.kanal), dtype=np.float32)
+            _com_call(self._ses, 10)                                                                         # Start
+            self._basladi = True
         except Exception:
-            self.pa.terminate()
+            self.close()
             raise
 
+    def _al(self, p, sira, *girdi):
+        r = ctypes.c_void_p()
+        self._cagir(p, sira, *girdi, ctypes.pointer(r))
+        self._acik.append(r)
+        return r
+
+    def _paket(self):
+        """Bekleyen sıradaki ses parçası (kare x kanal); yoksa None."""
+        boy = ctypes.c_uint()
+        self._cagir(self._veri, 5, ctypes.pointer(boy))                                                      # GetNextPacketSize
+        if not boy.value:
+            return None
+        yer, bayrak = ctypes.c_void_p(), ctypes.c_uint()
+        self._cagir(self._veri, 3, ctypes.pointer(yer), ctypes.pointer(boy), ctypes.pointer(bayrak), ctypes.c_void_p(), ctypes.c_void_p())
+        try:
+            if bayrak.value & 2 or not boy.value:                                                            # SILENT: içerik geçersiz
+                return self.np.zeros((boy.value, self.kanal), dtype=self.np.float32)
+            ham = ctypes.string_at(yer.value, boy.value * self.kanal * 4)
+            return self.np.frombuffer(ham, dtype=self.np.float32).reshape(-1, self.kanal)
+        finally:
+            self._cagir(self._veri, 4, boy)                                                                  # ReleaseBuffer
+
+    def _bekle(self):
+        self._k32.WaitForSingleObject(self._olay, self.BEKLE_MS)
+
     def read(self, n):
-        raw = self.stream.read(n, exception_on_overflow=False)
-        return self.np.frombuffer(raw, dtype=self.np.float32).reshape(-1, self.ch)
+        """Tam n kare."""
+        parca, var, son = [self._kalan], len(self._kalan), time.perf_counter()
+        while var < n:
+            p = self._paket()
+            if p is not None:
+                parca.append(p)
+                var, son = var + len(p), time.perf_counter()
+            elif time.perf_counter() - son > self.SESSIZ_SN:
+                parca.append(self.np.zeros((n - var, self.kanal), dtype=self.np.float32))
+                break
+            else:
+                self._bekle()
+        hepsi = self.np.concatenate(parca)
+        self._kalan = hepsi[n:]
+        return hepsi[:n]
 
     def close(self):
         try:
-            self.stream.stop_stream()
-            self.stream.close()
-        finally:
-            self.pa.terminate()
+            if self._basladi:
+                self._cagir(self._ses, 11)                                                                   # Stop
+        except OSError:
+            pass                                    # cihaz çıkarılmış olabilir
+        while self._acik:
+            self._cagir(self._acik.pop(), 2)
+        if self._olay:
+            self._k32.CloseHandle(self._olay)
+            self._olay = None
 
 
-CAPTURE_BACKENDS = [SoundcardCapture, PyAudioCapture]
-
-
-def open_capture(skip=()):
-    """Sırayla ses yakalama yollarını dener. Hepsi başarısızsa hepsinin hatasını birlikte bildirir."""
-    errors = []
-    for cls in CAPTURE_BACKENDS:
-        if cls.name in skip:
-            continue
-        try:
-            return cls()
-        except ImportError:
-            errors.append(f"{cls.name} yüklü değil")
-        except Exception as e:
-            errors.append(f"{cls.name}: {e}")
-    raise RuntimeError(" | ".join(errors) or "ses yakalama yolu yok")
+def _guid(metin):
+    g = (ctypes.c_byte * 16)()
+    ctypes.OleDLL("ole32").IIDFromString(ctypes.c_wchar_p(metin), g)
+    return ctypes.pointer(g)
 
 
 THR_STEPS = [round(1.2 + 0.1 * i, 1) for i in range(14)]     # vuruş eşikleri 1.2 .. 2.5 (hassasiyet)
@@ -173,8 +167,6 @@ class AudioAnalyzer:
         self.updated = 0.0
         self.beat_time = -10.0
         self.beats = 0
-        self.bad = set()
-        self.backend = ""
         self.rebind = False
         self.izle, self.izlenen, self.duzey = 0.0, (), []      # canli(): bu ana kadar dinle, bant ortaları (Hz), son düzeyler (dB)
         self.wake = None          # motorun uyandırma olayı (threading.Event)
@@ -278,8 +270,7 @@ class AudioAnalyzer:
             cap = None
             try:
                 self.rebind = False                     # ses_cikis.py: varsayılan cihaz değişti, yeniden aç; açmadan önce: açılırken gelen değişiklik kaybolmasın
-                cap = open_capture(self.bad)
-                self.backend = cap.name
+                cap = Yakala()
                 band_idx, masks, smask, tmask = analyser(cap.rate)
                 self.error = None
                 ring = np.zeros(CANLI, dtype=np.float32)
@@ -349,10 +340,6 @@ class AudioAnalyzer:
                     if (beat or events) and self.wake is not None:
                         self.wake.set()                # motoru hemen uyandır: ışık vuruşla aynı anda
             except Exception as e:
-                if cap is not None:                      # okurken bozulan yolu bir sonraki denemede atla
-                    self.bad.add(cap.name)
-                    if len(self.bad) >= len(CAPTURE_BACKENDS):
-                        self.bad.clear()
                 self.error = friendly_audio_error(e)
                 com_init()
                 time.sleep(1.5)
