@@ -185,6 +185,18 @@ def _imza(ham):
 
 class _Istek(DosyaIstegi):
     timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
+    disable_nagle_algorithm = True      # başlık ve gövde ayrı yazılır: açık kalan bağlantıda gövde onay beklemesin
+
+    def setup(self):
+        super().setup()
+        # evde bağlantı açık kalır: her istek yeniden bağlanmaz. Tünelde kalmaz: cloudflared tek bağlantıyı ziyaretçiler arasında paylaşır
+        self.protocol_version = "HTTP/1.0" if self.server.uzak else "HTTP/1.1"
+
+    def parse_request(self):
+        tamam = super().parse_request()
+        if tamam and (self.headers.get("Transfer-Encoding") or self.command != "POST" and self.headers.get("Content-Length")):
+            self.close_connection = True               # gövdesi okunmayacak: artığı sonraki istek sanılmasın
+        return tamam
 
     def _yanit(self, kod, veri=None, ham=None, tur="application/json; charset=utf-8", etag="", imza=""):
         if ham is None:
@@ -194,7 +206,10 @@ class _Istek(DosyaIstegi):
         if len(ham) > 1024 and "charset" in tur and "gzip" in self.headers.get("Accept-Encoding", ""):      # yalnızca yazı: APK ve resim zaten sıkışık
             ham = gzip.compress(ham, 6)
             self.send_header("Content-Encoding", "gzip")
-        self.send_header("Content-Length", str(len(ham)))
+        if kod not in (204, 304):                      # bunların gövdesi olmaz
+            self.send_header("Content-Length", str(len(ham)))
+        if kod >= 400:
+            self.send_header("Connection", "close")    # gövde okunmadan reddedilmiş olabilir
         if imza:
             self.send_header("X-Imza", imza)
         if etag:
@@ -206,6 +221,9 @@ class _Istek(DosyaIstegi):
         self.wfile.write(ham)
 
     def _ag_tamam(self):
+        if not self.server.telefon.acik:               # kumanda kapatıldı: açık kalan bağlantı da hizmet almaz
+            self.close_connection = True
+            return False
         if ozel_ag(self.client_address[0]):
             return True
         self._yanit(403, {"hata": "Bu ağdan erişilemez"})
@@ -267,7 +285,7 @@ class _Istek(DosyaIstegi):
     def _girdi_kanali(self):
         """Fare / klavye olayları açık kalan tek bağlantıdan (WebSocket) akar: her hareket yeni bağlantı ve yanıt beklemez.
         İlk ileti anahtar, sonrakiler `Kopru.girdi` olay listesi; yalnızca hata yanıtlanır."""
-        self.protocol_version = "HTTP/1.1"
+        self.close_connection = True                   # kanal bitince bağlantı da biter
         self.send_response(101)
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")
@@ -310,6 +328,10 @@ class _Istek(DosyaIstegi):
             return
         tel = self.server.telefon
         yol = urlsplit(self.path).path
+        try:
+            self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
+        except ValueError:
+            return self._yanit(400, {"hata": "Gövde okunamadı"})
         if yol == "/esles" and self.server.uzak:
             return self._yanit(403, {"hata": "Eşleşme yalnızca ev ağında yapılır"})
         if yol == "/esles":
@@ -324,7 +346,7 @@ class _Istek(DosyaIstegi):
         if self.server.uzak and ad in EVDE:
             return self._yanit(403, {"hata": "Bu işlem yalnızca ev ağında çalışır"})
         try:
-            ham, buyuk = self._govde()
+            ham, buyuk = self.govde
             if buyuk:
                 return self._yanit(413, {"hata": "Gövde çok büyük"})
             args = json.loads(ham or b"[]")
@@ -382,9 +404,9 @@ class Telefon:
             write_log(f"Telefon sunucusu açılamadı: {e!r}")
             return f"{istenen} numaralı port kullanımda"
         self._sunucu.telefon = self
+        self.acik = True
         threading.Thread(target=self._sunucu.serve_forever, daemon=True).start()
         threading.Thread(target=self._bul, args=(self._udp,), daemon=True).start()
-        self.acik = True
         return None
 
     def uzak_ac(self, notu):
@@ -461,7 +483,7 @@ class Telefon:
 
     def _esles(self, istek):
         try:
-            ham, buyuk = istek._govde()
+            ham, buyuk = istek.govde
             veri = {} if buyuk else json.loads(ham or b"{}")
             kod, ad = str(veri.get("kod", "")), str(veri.get("ad", ""))
         except (ValueError, RecursionError, AttributeError):

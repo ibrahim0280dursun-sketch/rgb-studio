@@ -17,6 +17,7 @@ import re
 import secrets
 import tempfile
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 WE_APP = "431960"
@@ -126,7 +127,8 @@ def _sahne_jpg(paket):
 
 
 class DosyaIstegi(BaseHTTPRequestHandler):
-    """GET yol(...); video sarılabilsin ve döngüye girsin diye Range destekli. telefon._Istek de bundan türer."""
+    """GET yol(...); video sarılabilsin ve döngüye girsin diye Range destekli.
+    Değişmeyen dosya yeniden gitmez (ETag). telefon._Istek de bundan türer (orada bağlantı açık kalır)."""
 
     def log_message(self, *a):
         pass
@@ -140,16 +142,20 @@ class DosyaIstegi(BaseHTTPRequestHandler):
                 veri = d.get("paket") and _sahne_jpg(d["paket"])
             if not veri:
                 return self.send_error(404)
-            yol, boyut = "g.jpg", len(veri)
+            yol, boyut, surum = "g.jpg", len(veri), zlib.crc32(veri)
         else:
             yol = m and d.get(m[2])
             try:
-                boyut = os.path.getsize(yol)
+                st = os.stat(yol)
+                boyut, surum = st.st_size, st.st_mtime_ns
             except (OSError, TypeError):
                 return self.send_error(404)
+        etag = f'"{surum:x}-{boyut:x}"'
         bas, son, kod = 0, boyut - 1, 200
         r = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
-        if r and (r[1] or r[2]):
+        if etag in self.headers.get("If-None-Match", ""):
+            kod = 304
+        elif r and (r[1] or r[2]) and self.headers.get("If-Range", etag) == etag:      # dosya değiştiyse eski parçaya eklenmez, baştan gider
             if r[1]:
                 bas, son = int(r[1]), min(int(r[2]), son) if r[2] else son
             else:
@@ -158,6 +164,10 @@ class DosyaIstegi(BaseHTTPRequestHandler):
                 return self.send_error(416)
             kod = 206
         self.send_response(kod)
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", "private, no-cache")      # saklanır ama her seferinde sorulur
+        if kod == 304:
+            return self.end_headers()
         self.send_header("Content-Type", mimetypes.guess_type(yol)[0] or "application/octet-stream")
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(son - bas + 1))
@@ -171,11 +181,11 @@ class DosyaIstegi(BaseHTTPRequestHandler):
                 while kalan > 0:
                     parca = f.read(min(kalan, 1 << 16))
                     if not parca:
-                        break
+                        raise OSError("dosya kısaldı")
                     self.wfile.write(parca)
                     kalan -= len(parca)
         except OSError:
-            pass                    # tarayıcı videoyu sararken bağlantıyı kapatır
+            self.close_connection = True      # tarayıcı videoyu sararken bağlantıyı kapatır; yarım kalan yanıtın ardından istek alınmaz
 
 
 def son():

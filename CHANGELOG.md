@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.61
+- Telefon kumandası evdeki ağda daha hızlı: telefon her istekte yeniden bağlanmaz, bağlantı açık kalır. Dokunuşun bilgisayara gidip gelmesi yaklaşık yarı sürede biter.
+- Telefondaki kaydırıcılar (parlaklık, hız, ses) daha akıcı: saniyede 10 yerine 25'e kadar güncellenir. Yavaş bağlantıda istekler birikmez.
+- Duvar kağıdı ve videosu değişmediyse telefon her açılışta yeniden indirmez.
+
 ## 14.60
 - Telefondaki tuş ızgarasına widget eklenebilir: Müzik (çalan şarkı, sanatçı, önceki / oynat / sonraki), Sıcaklık, Fanlar ve Ses (− / + ve sessiz). Boş bir yere dokun, "Widget"ı seç.
 - Widget'ların yeri Düzenle'de sürüklenerek, boyutu dokununca açılan formdan değişir. Yolundaki tuşlar silinmez, aynı sayfadaki boş yerlere geçer.

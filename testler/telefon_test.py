@@ -113,6 +113,14 @@ assert '"--zemin": "#123456"' in _ana and "/*GORUNUM*/" not in _ana and '"\\u003
 from studio import duvar as _dv, telefon as _tf
 _dv._son = {"11": {"dosya": __file__, "onizleme": None}}
 assert urllib.request.urlopen(URL + _dv.yol("11", "dosya")).read() == open(__file__, "rb").read()
+def _dvr(**b):                                         # değişmeyen duvar kağıdı yeniden inmez; değiştiyse eski parçaya eklenmez
+    q = urllib.request.Request(URL + _dv.yol("11", "dosya"), headers={k.replace("_", "-"): v for k, v in b.items()})
+    try: a = urllib.request.urlopen(q)
+    except urllib.error.HTTPError as e: a = e
+    return a.status, a.headers["ETag"], len(a.read())
+_boy, _et = _os.path.getsize(__file__), _dvr()[1]
+assert _dvr(If_None_Match=_et) == (304, _et, 0) and _dvr(If_None_Match='"eski"')[::2] == (200, _boy)
+assert _dvr(Range="bytes=0-9")[::2] == _dvr(Range="bytes=0-9", If_Range=_et)[::2] == (206, 10) and _dvr(Range="bytes=0-9", If_Range='"eski"')[::2] == (200, _boy)
 for yol in ("/duvar/x/11/dosya", "/duvar/11/dosya", _dv.yol("12", "dosya"), _dv.yol("11", "onizleme"), "/fontlar/yok.ttf"):
     assert ist(yol, yontem="GET")[0] == 404, yol
 _fd = tempfile.mkdtemp(prefix="rgb_font_"); _os.makedirs(_os.path.join(_fd, "arayuz", "fontlar"))
@@ -186,6 +194,32 @@ for yol in ("/telefon.js", "/", "/stil.css"):
     assert "Content-Encoding" not in _h and _h2["Content-Encoding"] == "gzip" and gzip.decompress(_sik) == _duz and len(_sik) < len(_duz)
     assert "no-cache" in _h["Cache-Control"] and _bas(yol, If_None_Match="W/" + _h["ETag"])[::2] == (304, b"") and _bas(yol, If_None_Match='"eski"')[0] == 200
 assert "Content-Encoding" not in _bas("/rgb-studio.apk", Accept_Encoding="gzip")[1]
+
+# --- evde bağlantı açık kalır: istekler, boş yanıtlar ve duvar kağıdı aynı bağlantıdan gider
+import http.client
+def _acik_ist(c, yol, govde=None, **b):
+    c.request("POST" if govde else "GET", yol, govde, {k.replace("_", "-"): v for k, v in b.items()})
+    a = c.getresponse(); return a.status, a.read(), a.headers
+_c = http.client.HTTPConnection("127.0.0.1", t.port, timeout=5); _c.connect(); _soket = _c.sock
+_im = _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A)[2]["X-Imza"]
+assert _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A, X_Imza=_im)[:2] == (204, b"")
+assert _acik_ist(_c, _dv.yol("11", "dosya"), If_None_Match=_et)[0] == 304 and _acik_ist(_c, "/telefon.js")[0] == 200
+assert _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A)[0] == 200 and _c.sock is _soket
+# okunmayan gövde sonraki istek sanılmaz: bağlantı kapanır
+for _bas_ in (f"POST /api/guc HTTP/1.1\r\nContent-Length: 32", "GET /telefon.css HTTP/1.1\r\nContent-Length: 32", f"POST /api/durum HTTP/1.1\r\nX-Anahtar: {A}\r\nTransfer-Encoding: chunked"):
+    _k = socket.create_connection(("127.0.0.1", t.port), timeout=5)
+    _k.sendall(_bas_.encode() + b"\r\n\r\nGET /adres HTTP/1.1\r\nHost: x\r\n\r\n"); _y = b""
+    try:
+        while _p := _k.recv(65536): _y += _p
+    except ConnectionError: pass
+    assert _y.count(b"HTTP/1.1 ") == 1, _y[:300]
+# kapatılan kumanda açık kalan bağlantıya da yanıt vermez; telefon bağlıyken aynı numarayla yeniden açılır
+t.durdur()
+try: _acik_ist(_c, "/api/durum", b"[]", X_Anahtar=A); assert False
+except (http.client.HTTPException, ConnectionError): pass
+_c = http.client.HTTPConnection("127.0.0.1", t.port, timeout=5)
+assert t.baslat() is None and _acik_ist(_c, "/adres")[0] == 200
+t.durdur(); assert t.baslat() is None and ist("/api/durum", [], A)[0] == 200; _c.close()
 
 # --- fare kanalı (14.23, WebSocket): ilk ileti anahtar, sonrakiler olay listesi; yalnızca hata yanıtlanır
 import base64, socket, struct
@@ -311,6 +345,26 @@ vm.runInContext(kod, c);
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
 
+    # kaydırıcı: önceki yanıt gelmeden yenisi gitmez, son değer her zaman en son ve bir kez gider
+    _DENE = r"""
+const vm = require("vm"), esit = require("assert").deepStrictEqual;
+const kod = require("fs").readFileSync(process.argv[1], "utf8").match(/function kaydirici[\s\S]*?\n}\r?\n/)[0];
+const c = vm.createContext({ performance, setTimeout, clearTimeout, dolu() {}, surukleme: false });
+vm.runInContext(kod, c);
+const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const olay = {}, g = { value: 0, addEventListener: (o, f) => { olay[o] = f; } }, giden = []; let yolda = 0, sure = 150;
+  c.kaydirici(g, async (d, bitti) => { esit(yolda++, 0); giden.push([d, bitti]); await bekle(sure); yolda--; });
+  const cek = async (n) => { for (let i = 1; i <= n; i++) { g.value = i; g.oninput(); await bekle(10); } };
+  await cek(30); olay.pointerup(); olay.change(); esit(c.surukleme, false); await bekle(500);
+  esit(giden.at(-1), [30, true]); esit(giden.filter((x) => x[1]).length, 1); esit(giden.length <= 5, true);      // yavaş ağ: birikmez
+  giden.length = 0; sure = 1; await cek(30); olay.pointerup(); await bekle(100);
+  esit(giden.at(-1), [30, true]); esit(giden.length >= 4 && giden.length <= 16, true);      // hızlı ağ: sık ama sınırlı
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
+
 # --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; tünel o kapıya bağlanır
 import studio.uzak as _uz, hmac as _hm
 class _SahteTunel:
@@ -324,6 +378,11 @@ assert _tun.port != t.port and _tun.notu["konu"] == "k"
 assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem="GET")[1]["ad"] == _tm.socket.gethostname()
 _kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
 assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
+_k = socket.create_connection(("127.0.0.1", _tun.port), timeout=5); _k.sendall(b"GET /telefon.css HTTP/1.1\r\nHost: x\r\n\r\n" * 2); _y = b""
+try:
+    while _p := _k.recv(65536): _y += _p
+except ConnectionError: pass
+assert _y.count(b" 200 OK") == 1                       # tünelde bağlantı açık kalmaz: ziyaretçiler aynı bağlantıyı paylaşabilir
 assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == ist("/api/medya", ["oynat"], A)[0] == ist("/api/tel_eq", ["Bas"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
 _k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
