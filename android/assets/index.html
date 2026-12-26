@@ -37,12 +37,25 @@ const $ = id => document.getElementById(id);
 const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
 for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
 const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
+const pcler = json("pcler", {});     // eşleşilmiş öteki bilgisayarlar: ad -> KAYIT alanları
+const KAYIT = ["pc", "anahtar", "uzak", "son_kip"];      // bilgisayara ait kayıtlar; doğrudan bu adlarda duran, son bağlanılanınki (Karo.java, uzakSor onu okur)
+const sec = Kabuk.oku("sec") === "1";      // "Bilgisayar değiştir"den gelindi: kendiliğinden bağlanma, listeyi göster
+Kabuk.yaz("sec", "");
 const son = json("kapanis", null);     // {is, an}: bilgisayar az önce buradan kapatıldı / uyutuldu (telefon.js basaDon)
 Kabuk.yaz("kapanis", "");
 let bitis = 0, elleIp = "", araniyor = false, sira = 0, tut = 0;      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
 
+// Son bağlanılan bilgisayarın kaydını saklar, ad'ınkini yerine koyar (yeni bilgisayarsa boş: kod ister)
+function gecis(ad) {
+  if (pc && Kabuk.oku("anahtar")) pcler[pc.ad] = Object.fromEntries(KAYIT.map(k => [k, Kabuk.oku(k)]));
+  const yeni = pcler[ad] || {};
+  delete pcler[ad];
+  Kabuk.yaz("pcler", JSON.stringify(pcler));
+  for (const k of KAYIT) Kabuk.yaz(k, yeni[k] || "");
+}
 function git(b) {                    // uzaktan bağlanınca evdeki IP saklı kalır
-  const eski = pc && pc.ad === b.ad ? pc : {};
+  if (pc && pc.ad !== b.ad && !(b.mac && pc.mac === b.mac)) gecis(b.ad);      // MAC aynıysa bilgisayarın adı değişmiştir: eşleşme sürer
+  const eski = json("pc", {});
   Kabuk.yaz("pc", JSON.stringify({ ad: b.ad, mac: b.mac || eski.mac || "", ip: b.uzak ? eski.ip || "" : b.ip }));
   Kabuk.git(b.ip);
 }
@@ -52,31 +65,34 @@ function ara(yazi) {                 // yazi verilmezse sessiz: ekran durumu gö
   if (yazi) $("yazi").textContent = yazi;
   if (araniyor) return;
   araniyor = true;
-  Kabuk.bul(elleIp || (pc ? pc.ip : ""), elleIp || !pc ? "" : pc.ad);
+  Kabuk.bul(elleIp || (pc ? pc.ip : ""), elleIp || !pc ? "" : sec ? "?" : pc.ad);      // "?" hiçbir ada uymaz: son bilgisayar yanıt verse de ağın tamamı aranır
 }
 // Bulunamayınca arama kendiliğinden sürer: bilgisayar açılınca dokunmadan bağlanır
 function bulundu(liste) {            // Kabuk.bul'un yanıtı
   araniyor = false;
-  const b = liste.find(x => elleIp ? x.ip === elleIp : pc && x.ad === pc.ad);
+  const b = liste.find(x => elleIp ? x.ip === elleIp : !sec && pc && x.ad === pc.ad);
   if (b) return git(b);
   if (!document.hidden) sira = setTimeout(ara, 1000);
   if (Date.now() < bitis) return;
-  $("ac").hidden = !(pc && pc.mac);
+  $("ac").hidden = sec || !(pc && pc.mac);
   $("ac").disabled = false;
-  const imza = JSON.stringify(liste);
+  const yok = [...(sec && pc ? [pc.ad] : []), ...Object.keys(pcler)].filter(ad => !liste.some(x => x.ad === ad));      // eşleşilmiş ama şu an bulunamayanlar
+  const imza = JSON.stringify([liste, yok]);
   if ($("liste").dataset.imza !== imza) {      // aynıysa yeniden kurulmaz: dokunurken düğme değişmesin
     $("liste").dataset.imza = imza;
-    $("liste").replaceChildren(...liste.map(x => {
+    const dugme = (ad, alt, sinif, tikla) => {
       const d = document.createElement("button"), k = document.createElement("small");
-      d.className = "ana"; d.textContent = x.ad; k.textContent = x.uzak ? "ev dışından" : x.ip; d.append(k);
-      d.onclick = () => git(x);
+      d.className = sinif; d.textContent = ad; k.textContent = alt; d.append(k);
+      d.onclick = tikla;
       return d;
-    }));
+    };
+    $("liste").replaceChildren(...liste.map(x => dugme(x.ad, x.uzak ? "ev dışından" : x.ip, "ana", () => git(x))),
+      ...yok.map(ad => dugme(ad, "şu an bulunamadı", "", () => { if (ad !== pc?.ad) gecis(ad); Kabuk.basaDon(); })));      // o seçili açılır: uyandırma ve tünel onun kaydıyla
   }
   if (elleIp || bitis) tut = 0;
   if (Date.now() < tut) return;
   if (elleIp || bitis) tut = Date.now() + 10000;
-  $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length ? "Bağlanacağın bilgisayarı seç."
+  $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length || sec ? "Bağlanacağın bilgisayarı seç."
     : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; ${IOS ? "iPhone uygulamaları yalnızca uyuyan bilgisayarı uyandırabiliyor; kapalıyı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan." : "BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."}`
     : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
   elleIp = ""; bitis = 0;
@@ -95,7 +111,7 @@ $("elle").onclick = () => { $("form").hidden = !$("form").hidden; if (!$("form")
 $("form").onsubmit = e => { e.preventDefault(); elleIp = $("ip").value.trim(); if (elleIp) ara("Bilgisayar aranıyor…"); };
 if (pc && son && son.is === "yeniden") bitis = Date.now() + 180000;
 else if (pc && son) $("ac").hidden = !pc.mac;
-ara(!pc || !son ? "Bilgisayar aranıyor…" : bitis ? `${pc.ad} yeniden başlıyor…` : `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.`);
+ara(sec || !pc || !son ? "Bilgisayar aranıyor…" : bitis ? `${pc.ad} yeniden başlıyor…` : `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.`);
 </script>
 </body>
 </html>

@@ -255,6 +255,37 @@ _tm.subprocess.run = _run
 # sunulan uygulamanın sürümü: sayfa ile APK aynı numarayı taşır
 _man = open(_os.path.join(_KOK, "android", "AndroidManifest.xml"), encoding="utf-8").read()
 assert re.search(r'versionCode="(\d+)"', _man)[1] == re.search(r"KABUK_SURUM = (\d+)", _oku("telefon.js"))[1]
+# birden fazla bilgisayar (2.5): açılış ekranının kendi kodu, sahte Kabuk ve iki bilgisayarla (Node ile)
+_DENE = r"""
+const fs = require("fs"), vm = require("vm"), esit = require("assert").deepStrictEqual;
+const kod = fs.readFileSync(process.argv[1], "utf8").match(/<script>([\s\S]*)<\/script>/)[1];
+const kayit = {}, A = { ad: "A", mac: "M1", ip: "10.0.0.1" }, B = { ad: "B", mac: "M2", ip: "10.0.0.2" };
+let gidilen, aranan, og;
+const oge = () => ({ dataset: {}, style: { setProperty() {} }, cocuk: [], append() {}, replaceChildren(...c) { this.cocuk = c; } });
+function ac(liste, sec) {              // uygulama açılır, ağda liste bulunur -> düğmeler
+  gidilen = aranan = null; og = {};
+  if (sec) kayit.sec = "1";
+  const c = vm.createContext({ setTimeout() {}, clearTimeout() {}, document: { hidden: false, documentElement: oge(), addEventListener() {},
+    getElementById: k => og[k] ??= oge(), createElement: oge },
+    Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; } } });
+  vm.runInContext(kod, c); c.bulundu(liste);
+  return og.liste?.cocuk;
+}
+const bas = (l, ad) => l.find(d => d.textContent === ad).onclick();
+bas(ac([A, B]), "A"); esit(gidilen, A.ip); kayit.anahtar = "aa"; kayit.uzak = "ua"; kayit.son_kip = "ka";
+ac([A, B]); esit([gidilen, aranan[1]], [A.ip, "A"]);                               // olağan açılış: kendiliğinden bağlanır
+let l = ac([A, B], true); esit([gidilen, aranan[1], kayit.sec, og.ac.hidden], [null, "?", "", true]);      // değiştir: sorar
+bas(l, "B"); esit([gidilen, kayit.anahtar, kayit.uzak, kayit.son_kip], [B.ip, "", "", ""]);     // A'nın anahtarı B'ye gitmez
+kayit.anahtar = "bb"; bas(ac([A, B], true), "A"); esit([kayit.anahtar, kayit.uzak, kayit.son_kip], ["aa", "ua", "ka"]);      // geri dönüş: kod istemez
+bas(ac([{ ...A, ip: "10.0.0.9" }], true), "B"); esit([gidilen, kayit.anahtar, JSON.parse(kayit.pc).mac], ["bas", "bb", "M2"]);      // kapalı olan da seçilir
+l = ac([]); esit([gidilen, og.ac.hidden, l.map(d => d.textContent)], [null, false, ["A"]]);       // B kapalı: uyandırma B'yi, liste A'yı gösterir
+bas(ac([{ ...B, ad: "Yeni" }]), "Yeni"); esit([kayit.anahtar, Object.keys(JSON.parse(kayit.pcler))], ["bb", ["A"]]);      // adı değişen bilgisayar
+kayit.anahtar = ""; bas(ac([A], true), "A"); esit([kayit.anahtar, kayit.pcler], ["aa", "{}"]);     // eşleşmesi kalkan listede kalmaz
+"""
+import shutil, subprocess
+if shutil.which("node"):
+    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_KOK, "android", "assets", "index.html")], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
 
 # --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; tünel o kapıya bağlanır
 import studio.uzak as _uz, hmac as _hm
