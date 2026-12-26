@@ -148,7 +148,6 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 #deste-yan { flex: 0 0 26%; box-sizing: border-box; padding: 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #deste-yan[hidden] { display: none; }
 .deste-kay { position: relative; box-sizing: border-box; width: 100%; height: 100%; min-width: 0; margin: 0; padding: 8px 4px 6px; gap: 4px; justify-content: space-between; touch-action: pan-x; -webkit-touch-callout: none; user-select: none; }
-.deste-sayfa > .deste-kay { grid-row: span 2; }
 .deste-kay .dolgu { position: absolute; inset: auto 0 0; height: var(--d, 0%); background: color-mix(in srgb, var(--renk, var(--vurgu)) 45%, transparent); border-top: 3px solid var(--renk, var(--vurgu)); box-sizing: border-box; pointer-events: none; }
 .deste-kay input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .deste-kay b, .deste-kay .ad, .deste-kay .kay-simge { position: relative; }
@@ -157,6 +156,24 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-kay.kisik .dolgu { opacity: .3; }
 .deste-kay:has(input:focus-visible) { outline: 2px solid var(--yazi); outline-offset: 1px; }
 #deste.duzen .deste-kay { border-style: dashed; }
+/* widget: birden çok yer kaplar (yeri deste.js'te); içindeki düğmeler eşit boydadır */
+.deste-widget { box-sizing: border-box; padding: 8px 10px; gap: 6px; align-items: stretch; justify-content: space-between; text-align: left; cursor: default; overflow: hidden; }
+.deste-widget .w-baslik, .deste-widget .w-alt { font-size: .85em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deste-widget .w-alt:empty, .deste-widget:not(.uzun) > .w-alt { display: none; }
+.w-yazi { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.w-ad { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uzun .w-ad { font-size: 1.3em; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.w-dugmeler { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.w-dugmeler .dugme { width: 100%; height: 40px; min-width: 0; margin: 0; padding: 0; font-size: 1.15em; touch-action: pan-x; }
+.uzun .w-dugmeler .dugme { height: 52px; }
+.w-ust { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.w-cubuk { flex: none; height: 6px; border-radius: 3px; background: linear-gradient(to right, var(--renk, var(--vurgu)) var(--d, 0%), color-mix(in srgb, var(--yazi) 20%, transparent) 0); }
+.w-liste { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-x pan-y; scrollbar-width: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr)); align-content: start; gap: 4px 16px; }
+.w-liste div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.w-liste span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
+.w-liste b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.w-liste p { margin: 0; opacity: .75; }
+.w-isi.uzun .w-liste b { font-size: 1.4em; }
 .deste-tus.tasiniyor { opacity: .25; }
 .deste-tus.hayalet { position: fixed; z-index: 20; pointer-events: none; opacity: .9; }
 #deste-alt { flex: none; display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; height: 40px; }

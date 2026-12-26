@@ -1,14 +1,14 @@
 """Kopru'nun Ses sayfası, ekolayzır kartı ve ses düzeyleri.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, ekolayzir, ozellikler, ses, ses_cikis, ses_duzey, ses_eklenti, tuslar
+Bağlı olduğu modüller: ayarlar, ekolayzir, medya, ozellikler, ses, ses_cikis, ses_duzey, ses_eklenti, tuslar
 """
 
 from . import ayarlar
 from .ayarlar import tr_key
 from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, guc_temizle, HAZIR
 from .ses import AUDIO, com_init
-from . import ses_duzey, ses_eklenti
+from . import medya, ses_duzey, ses_eklenti
 from .ses_cikis import audio_forget, audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
 from .tuslar import send_key
 from .ozellikler import KAPALI
@@ -247,6 +247,11 @@ class KopruSes:
         set_default_speaker(dev)
         AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
         return self.ses_durum()
+
+    def calan(self):
+        """Telefondaki müzik widget'ı: çalan parça ya da None."""
+        self._ses_izni()
+        return medya.calan()
 
     def medya(self, is_):
         """Telefondan: o an çalan uygulamaya komut (tuşlardaki medya eylemiyle aynı yol)."""

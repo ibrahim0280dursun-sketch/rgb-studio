@@ -70,6 +70,37 @@ def status(s):
         _com_call(info, 2)
 
 
+def _yazi(p, index):
+    """HSTRING döndüren özelliği okur."""
+    base = ctypes.WinDLL("combase")
+    base.WindowsGetStringRawBuffer.restype = ctypes.c_wchar_p
+    hs = _out(p, index)
+    try:
+        return base.WindowsGetStringRawBuffer(hs, None) or ""
+    finally:
+        base.WindowsDeleteString(hs)
+
+
+def calan():
+    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor"}; medya oturumu yoksa None."""
+    s = op = None
+    bilgi = ctypes.c_void_p()
+    try:
+        s = session()
+        if not s:
+            return None
+        op = _out(s, 7)                      # TryGetMediaPropertiesAsync
+        if not _result(op, bilgi) or not bilgi:
+            return None
+        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": status(s) == PLAYING}
+    except OSError:
+        return None                          # uygulama bu arada kapandı
+    finally:
+        for p in (bilgi, op, s):
+            if p:
+                _com_call(p, 2)
+
+
 def send(code, native=False):
     """Komutu gönderir. Dönüş: True = iletildi, False = oturum yok / uygulama kabul etmedi (çağıran eski yola döner).
     native: düğme aynı komutu kendisi de gönderiyor; oynatma kısa sürede zaten değiştiyse ikinci kez basılmaz."""
