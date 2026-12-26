@@ -300,7 +300,9 @@ def _bekle(ne):
 assert _yayin("yanlis")[2] == 401
 s["phone_tokens"] = [*s["phone_tokens"], {"ad": "İkinci", "ozet": hashlib.sha256(b"ikinci").hexdigest()}]
 _k1, _f1, _kod = _yayin(A); assert _kod == 200 and _kam.yayin == "Telefon"
-assert _kare(_k1, _f1, b"abc", 3) == b"\1" and _bel.kareler[-1] == (b"abc", 3)
+assert _kare(_k1, _f1, b"abc", 3) == b"\1"; _bekle(lambda: _bel.kareler[-1] == (b"abc", 3))
+_dur = threading.Event(); _bel.yaz = lambda j, d=0: _dur.wait(5)
+assert _kare(_k1, _f1, b"yavas") == b"\1" and not _dur.is_set(); _dur.set(); del _bel.yaz      # onay, karenin çözülmesini beklemez
 _k2, _f2, _kod = _yayin("ikinci"); assert _kod == 409 and '"Telefon"' in json.loads(_f2.read())["hata"] and _kam.yayin == "Telefon"
 _k3, _f3, _kod = _yayin(A); assert _kod == 200 and _f1.read(1) == b"" and _kare(_k3, _f3, b"d") == b"\1"      # aynı telefon yeniden bağlandı: eskisi düşer
 _kam.kes(); assert _f3.read(1) == b""; _bekle(lambda: not _kam.yayin)
@@ -332,9 +334,11 @@ _ekran, _girdi = [], []
 ek.kurulu = lambda: True; ek.ekrani_ac = lambda en, boy: _ekran.append((en, boy)) or ""; ek.ekrani_kapat = lambda: _ekran.append("kapat")
 ek.yer = lambda: (2560, 0, 4160, 720)
 class _Ek(ek.EkEkran):
+    tur = 0
     def _yakala(self):
+        self.tur += 1
         for i in range(10 ** 6):
-            _z.sleep(.001); yield b"%d" % i, i % 50 == 0
+            _z.sleep(.001); yield b"%d" % (self.tur * 10 ** 6 + i), not i
 _ek = K._ek_ekran = _Ek()
 K._fare_izni = lambda s: None; K.girdi = lambda s, o: _girdi.append(o)
 K._ek_ekran_girdi = kt.KopruTelefon._ek_ekran_girdi
@@ -358,9 +362,9 @@ if sys.platform == "win32":
     from studio.tuslar import combo_codes
     _jk = re.findall(r'"(sc:[0-9A-F]+)", [\d.]+f, (null|")', open(_os.path.join(_KOK, "android/src/com/rgbstudio/kumanda/Klavye.java"), encoding="utf-8").read())
     assert {c for c, y in _jk if y == "null"} == set(_yz) and all(combo_codes(c) for c, _ in _jk), set(_yz) ^ {c for c, y in _jk if y == "null"}
-_no = [int(_paket(_f1)[1]) for _ in range(ek.SINIR + 1)]; assert _no == list(range(ek.SINIR + 1))
-_z.sleep(.2); _k1.sendall(b"\0\0" * len(_no))                      # telefon geride kaldı, sonra yetişti
-_sonra = int(_paket(_f1)[1]); assert _sonra > _no[-1] + 1 and _sonra % 50 == 0, _sonra      # aradaki kareler gitmez, anahtar kareden sürer
+_no = [int(_paket(_f1)[1]) for _ in range(ek.SINIR + 1)]; assert _no == list(range(10 ** 6, 10 ** 6 + ek.SINIR + 1))
+_z.sleep(.2); assert _ek.tur == 1; _k1.sendall(b"\0\0" * len(_no))                      # telefon geride kaldı, sonra yetişti
+_sonra = int(_paket(_f1)[1]); assert _sonra == 2 * 10 ** 6, _sonra      # aradaki kareler gitmez, yeni yakalamanın anahtar karesinden sürer
 def _dokun(k, o): h = json.dumps(o).encode(); k.sendall(len(h).to_bytes(2, "big") + h)
 _dokun(_k1, [["p", 0, 0], ["b", "mouse:left", True], ["p", 65535, 99999]]); _bekle(lambda: _girdi)
 assert _girdi == [[["m", 2560, 0], ["b", "mouse:left", True], ["m", 4159, 719]]], _girdi
