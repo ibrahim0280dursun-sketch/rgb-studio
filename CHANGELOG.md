@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.64
+- Telefondaki Sıcaklık ve Fanlar widget'ları bütün alanını doldurur: değerler büyük ve ortada, eşit karelerde durur; widget büyüdükçe yazı da büyür. O sayfaya gelince değerler beklemeden yenilenir.
+- Müzik widget'ı şarkının sözlerini gösterebilir: resmin yanındaki boşlukta yukarıdan aşağı akar, söylenen satır ortada parlar. Düzenle > widget'a dokun > "Görünsün" bölümünden resim ve sözler ayrı ayrı açılıp kapanır; ikisi de kapalıyken şarkının adı büyük ve ortada durur.
+- Sözler lrclib.net sitesinden gelir ve kapalı başlar: açarsan çalan şarkının adı ve sanatçısı o siteye gönderilir. Her şarkının sözü bulunmaz.
+- Tuş ızgarasında her sayfanın boyu ayrı seçilir (ızgaranın ayarları, o sayfadayken); 3 × 3 ve 6 × 4 eklendi. Boy değişince öteki sayfalar yerinde kalır.
+
 ## 14.63
 - Telefondaki Müzik widget'ı çalan şarkının resmini de gösterir (Spotify, tarayıcıdaki YouTube gibi resim veren her uygulamada).
 - Tuş ızgarasındaki siteler (YouTube, Netflix gibi) kendi ikonlarıyla görünür; önceden eklenenler de. İstersen yine başka simge seçersin.

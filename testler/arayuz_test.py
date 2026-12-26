@@ -302,7 +302,7 @@ assert k.deste_kaydet({"gecis_dikey": True})["gecis_dikey"] is True and k.deste_
 k.deste_kaydet(v)
 assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
 assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
-assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 90
+assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 120
 k.deste_kaydet({"tuslar": [_o]}); _ac.clear()
 assert k.ekranda_ac(_o["d"], 1) and _ac                       # kısayollarda olmasa da destede: açılır
 k.ayar("phone_mouse", False); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"]      # izin kapalıyken eldeki kalır, yenisi eklenemez
@@ -317,17 +317,23 @@ assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""
 assert k.deste_kaydet({"tuslar": [None] * 10 + [_ky()]})["tuslar"] == [] and k.deste_kaydet({"yan": "x"})["yan"] is None
 # widget en x boy yer ister: boyutu sınırlanır, taşan, başkasıyla çakışan ve bilinmeyen atılır
 _w = lambda d, en=2, boy=1: {"is": "widget", "d": d, "ad": "W", "en": en, "boy": boy}
-v = k.deste_kaydet({"tuslar": [_w("muzik", 0, 9), None, _w("isi", 1, 0), _w("ses", 2, 2), None, None, None, _w("fanlar"), None, None, None, None, _w("yok"), {"is": "guc"}, _w("fanlar")]})
+v = k.deste_kaydet({"tuslar": [_w("muzik", 0, 3), None, _w("isi", 1, 0), _w("ses", 2, 2), None, None, None, _w("fanlar"), None, None, None, None, _w("yok"), {"is": "guc"}, _w("fanlar")]})
 assert [(i, t["d"], t.get("en"), t.get("boy")) for i, t in enumerate(v["tuslar"]) if t] == [(0, "muzik", 2, 3), (2, "isi", 1, 1), (3, "ses", 2, 2), (13, "", None, None)], v
+# her sayfanın boyu ayrı: ikinci sayfa 6x4, ötekiler 5x3; bozuk boy `boy`a döner, sayfa sınırını aşan atılır; müzikte resim / söz seçimi
+v = k.deste_kaydet({"boylar": ["9x9", "6x4"], "tuslar": [None] * 14 + [_w("isi")] + [_w("isi", 6, 4)] + [None] * 23 + [_w("muzik", 5, 9)]})
+assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enumerate(v["tuslar"]) if t] == [(15, 6, 4)], v
+v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
+assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
+assert k.deste_kaydet({"boylar": "x"})["boylar"] == []
 # telefondaki yer hesabı (deste.js): taşıma ve tuş boyu değişince hiçbir tuş kaybolmaz, kaydırıcının altı hep boştur
 import shutil, subprocess
 if shutil.which("node"):
     _js = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    _js = "const DESTE_EN_COK = 90;\n" + _js[_js.index("const olcu"):_js.index("const desteSayfa =")] + """
+    _js = "const DESTE_EN_COK = 120;\n" + _js[_js.index("function wYay"):_js.index("// satırlar: [[ad")] + _js[_js.index("function sayfalar"):_js.index("const desteSayfa =")] + """
 const K = (n) => ({ is: "kaydirici", n }), T = (n) => ({ is: "guc", n }), W = (n, en, boy) => ({ is: "widget", n, en, boy }), sira = (l) => l.filter(Boolean).map((t) => t.n).sort().join();
 // hiçbir kare sayfadan taşmaz, ikisi aynı yere gelmez
-const saglam = (l, b) => { const d = new Set(); return l.length <= 90 && l.every((t, i) => !t || yerler(i, olcu(t), b)?.every((k) => !d.has(k) && d.add(k))); };
-const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); }, B = [5, 3];
+const saglam = (l, b) => { const d = new Set(); return l.length <= 120 && l.every((t, i) => !t || yerler(i, olcu(t), b)?.every((k) => !d.has(k) && d.add(k))); };
+const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); }, B = { boy: "5x3" };
 const ilk = [K(1), T(2), K(3), T(4), null, null, T(5), null, T(6), T(7), T(8), T(9), null, T(10)], genis = [W(1, 2, 2), null, T(2), W(3, 2, 1), null, null, null, K(4), T(5), T(6), T(7), T(8), null, W(9, 2, 1)];
 for (const l of [ilk, genis]) {
   esit(saglam(l, B), true);
@@ -335,14 +341,20 @@ for (const l of [ilk, genis]) {
     const y = l[i] && desteTasi(l, i, j, B);
     if (y) { esit(sira(y), sira(l)); esit(saglam(y, B), true); }
   }
-  for (const b of [[4, 2], [6, 3], [5, 3]]) { const y = desteDiz(l, B, b); esit(sira(y), sira(l)); esit(saglam(y, b), true); }
+  for (const b of ["3x3", "4x2", "5x3", "6x3", "6x4"]) for (const no of [0, 1, 2]) { const d = { boy: "5x3", boylar: Array.from({ length: no + 1 }, (_, j) => j === no ? b : "5x3") }, y = desteDiz(l, B, d, no); esit(sira(y), sira(l)); esit(saglam(y, d), true); }
 }
 const tak = desteTasi([T(1), T(2)], 0, 1, B); esit(tak[0].n + "" + tak[1].n, "21");
 const buy = desteTasi([W(1, 2, 2), null, T(2), null, T(3)], 4, 0, B); esit(buy[3].n + "" + buy[0].n, "13");                          // küçük tuş büyüğün üstüne: büyük olan sayfanın içine çekilip onun yerine geçer
 esit(desteTasi([W(1, 5, 3), ...Array(14).fill(null), ...Array(15).fill(T(2))], 0, 15, B).length, 30);      // dolu sayfayla yer değiştirir
 esit(desteYerlestir(Array(15).fill(T(1)), 0, W(2, 2, 1), B), null);
-esit(desteDiz([W(1, 6, 3)], [6, 3], [4, 2])[0].boy, 2);
-esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(90).fill(T(1)), K(2), B), null); esit(desteDiz([...Array(80).fill(T(1)), ...Array(5).fill(K(2))], B, [4, 2]), null);
+esit(desteDiz([W(1, 6, 3)], { boy: "6x3" }, { boy: "4x2" }, 0)[0].boy, 2);
+// ilk sayfa büyüyünce sonraki sayfanın tuşları kendi sayfasında ve yerinde kalır; tuş da satırını, sütununu korur
+const K1 = { boy: "5x3", boylar: ["6x4"] }, buyuk = desteDiz([T(1), null, null, null, null, T(2), ...Array(11).fill(null), T(3)], B, K1, 0);
+esit(buyuk.findIndex((t) => t?.n === 2), 6); esit(buyuk.findIndex((t) => t?.n === 3), 24 + 2);
+esit(sayfasi(23, K1).no + "" + sayfasi(24, K1).no, "01"); esit(desteTasi([W(1, 6, 4)], 0, 24, K1), null);      // 6x4 widget 5x3 sayfaya sığmaz
+// sıcaklık / fan kareleri: 4 değer 2x2 dizilir, yazı kareden taşmaz; yer yoksa 16 pikselin altına iner (sıkışık liste)
+esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 3); esit(wYay(8, 100, 40)[1] < 16, true); esit(wYay(0, 100, 100)[1], 0);
+esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister

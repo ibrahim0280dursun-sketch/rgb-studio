@@ -126,8 +126,21 @@ import base64, io; from PIL import Image
 _b = io.BytesIO(); Image.new("RGBA", (1280, 720), "red").save(_b, "PNG"); _kp = ks.medya.kapak_adresi(_b.getvalue())      # şarkının resmi küçülür, oranı kalır; resim değilse boş
 assert Image.open(io.BytesIO(base64.b64decode(_kp.split(",")[1]))).size == (320, 180) and ks.medya.kapak_adresi(b"") == ks.medya.kapak_adresi(b"<html>") == ""
 ks.medya.calan = lambda: {"ad": "Şarkı"}; assert k.calan() == {"ad": "Şarkı"}
+ks.medya.calan = lambda: {"ad": "Şarkı", "kapak": "data:x"}; _no = k.calan()["kapak_no"]; assert k.calan("eski")["kapak"] == "data:x" and k.calan(_no)["kapak"] is None      # aynı resim yeniden gitmez
+# parçanın yeri: çalarken bildirildiği andan beri geçen süre eklenir, süreyi aşmaz; süre bilinmiyorsa 0
+_z = lambda *a: tuple(ks.medya.zaman_hesapla(*a).values()); _an = int((1000 + 11644473600) * 1e7)
+assert _z(0, 200 * 10**7, 50 * 10**7, _an, True, 1010) == (200, 60) and _z(0, 200 * 10**7, 50 * 10**7, _an, False, 1010) == (200, 50)
+assert _z(0, 200 * 10**7, 50 * 10**7, _an, True, 9999) == (200, 200) and _z(0, 0, 5, 0, True, 9) == (0, 0)
+# şarkı sözleri: video adları sadeleşir, süresi tutmayan kaydın zamanları kullanılmaz, yanlış şarkı gelmez (ağa çıkılmaz)
+_sz = ks.sozler; assert _sz.sade("Grup - Parça (Official Video)", "GrupVEVO") == ("Parça", "Grup") and _sz.sade("Parça - 2011 Remaster", "Grup") == ("Parça", "Grup") and _sz.sade("Grup - Parça", "Kanal") == ("Grup - Parça", "Kanal")
+_ky = {"duration": 100, "syncedLyrics": "[00:05.50] iki\n[00:01.00][01:02.00] bir\n[00:09.00]", "plainLyrics": "bir\n\niki"}
+assert _sz.satirlar(_ky, 101) == [[1.0, "bir"], [5.5, "iki"], [9.0, ""], [62.0, "bir"]] and _sz.satirlar(_ky, 150) == [[None, "bir"], [None, ""], [None, "iki"]] and _sz.satirlar({}, 0) == []
+_istek, _ara = [], _sz._ara
+_sz._ara = lambda **s: _istek.append(s) or ([] if "track_name" in s and " - " in s["track_name"] else [{"duration": 300, "plainLyrics": "uzak"}, _ky])
+assert k.sozler("Parça", "Grup", 100)[0] == [1.0, "bir"] and k.sozler("Grup - Parça", "Kanal", 100)[0] == [1.0, "bir"] and "q" in _istek[-1]
+assert k.sozler("Parça", "", 200) == [] and k.sozler("", "", 0) == []; _sz._ara = _ara
 k.ozellik("ses", False); assert not k.durum(True)["ses"]
-for is_ in (k.ses_durum, k.calan, lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
+for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
     try:
         is_(); assert False
     except PermissionError:
