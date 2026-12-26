@@ -1,14 +1,14 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, uzak
+Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, uzak
 """
 
 import subprocess
 import threading
 import time
 
-from . import duvar, ozellikler
+from . import deste as deste_mod, duvar, ozellikler
 from .ekolayzir import HAZIR
 from . import ekranda
 from .fare import ekranlar
@@ -138,7 +138,7 @@ class KopruTelefon:
     def ekranda_ac(self, ac, ekran):
         """Siteyi ya da kısayollardaki uygulamayı o ekranda açar; pencere hemen yerleşmediyse False (arkada sürer)."""
         self._fare_izni()
-        if not ekranda.ADRES.fullmatch(str(ac)) and all(k["ac"] != ac for k in self._app.s["screen_items"]):
+        if not ekranda.ADRES.fullmatch(str(ac)) and not self._uygulama_ekli(ac):
             raise ValueError("Bu uygulama kısayollarda yok")
         self._fare.oyunu_hatirla()
         return self._ekranda.ac(ac, int(ekran))
@@ -157,6 +157,22 @@ class KopruTelefon:
         self._app.s["screen_items"] = [k for k in self._app.s["screen_items"] if k["ac"] != ac]
         self._kaydet()
         return self.ekran_durum()
+
+    # ---- telefondaki tuş ızgarası (deste.py) ----
+    def _uygulama_ekli(self, ac):
+        s = self._app.s
+        return any(k["ac"] == ac for k in s["screen_items"]) or any(t and t["is"] == "ac" and t["d"] == ac for t in s["deste"]["tuslar"])
+
+    def deste(self):
+        return self._app.s["deste"]
+
+    def deste_kaydet(self, d):
+        """Yeni uygulama yalnızca Başlat menüsünden ve fare izniyle eklenir; eldekiler izin kapansa da kalır."""
+        s = self._app.s
+        yeni = lambda ac: bool(s.get("phone_mouse")) and any(u["ac"] == ac for u in ekranda.uygulamalar())
+        s["deste"] = deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
+        self._kaydet()
+        return s["deste"]
 
     # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
     def kipler(self):

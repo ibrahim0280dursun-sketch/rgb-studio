@@ -94,6 +94,9 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
         _k = repr(e)
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
+# tuş ızgarası: okumak ev dışından da olur, düzenlemek yalnızca evde
+assert {"deste", "deste_kaydet"} <= _tm.IZINLI and "deste" not in _tm.EVDE and "deste_kaydet" in _tm.EVDE and "deste" in _tm.OKUMA
+
 # --- sayfa dosyaları
 for yol in ("/telefon.js", "/telefon.css", "/gorunum.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol

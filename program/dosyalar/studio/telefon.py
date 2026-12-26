@@ -37,10 +37,10 @@ PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "zamanla", "tel_eq"})
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "zamanla", "tel_eq", "deste", "deste_kaydet"})
 EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "tel_eq"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
-OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar"}      # sonrasında PC sayfası yenilenmez
+                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "tel_eq", "deste_kaydet"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
+OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar", "deste"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536
