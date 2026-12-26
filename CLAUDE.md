@@ -23,8 +23,16 @@
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
    (`studio/ayarlar.py`) gerekirse bir artırır, zip'i hazırlayıp GitHub Releases'a koyar; program açılışta oradan
-   kendini günceller (`guncelleme.py`). Önce `testler.yml` çalışır (PR'da da): test geçmezse sürüm çıkmaz. `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `program/dosyalar/`ın tamamı girer. Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
+   kendini günceller (`guncelleme.py`). Önce `testler.yml` çalışır (PR'da da): test geçmezse sürüm çıkmaz. Sürüm notunu `CHANGELOG.md`'ye değil, dalının kendi dosyasına yaz: `notlar/<konu>.md` (yalnızca `- ` satırları, başlık ve sürüm numarası yok); akış onları doğru numarayla `CHANGELOG.md`'ye taşır ve siler (`.github/notlari_topla.py`). Zip'e `program/dosyalar/`ın tamamı girer. Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
    Aynı akış sürüme tek dosyalık `RGB-Studio-Kurulum.exe`'yi de ekler: `kurucu/Kurucu.cs` (gömülü zip'i açar, `Kurulum.bat`'ı çalıştırır), `kurucu/yap.py` (csc ile derler).
+
+## Dal ve çalışma klasörü (oturumlar birbirine karışmasın)
+- Ana klasör hep `main`'de kalır: orada dal değiştirme, dosya düzenleme. Her iş kendi klasöründe yapılır (ana klasörden):
+  `git fetch origin` → `git worktree add --no-track -b claude/<konu> .agaclar/<konu> origin/main`. Başka yere kopya açma.
+- Başlamadan `gh pr list` ve `git worktree list` ile bak: açık bir iş aynı dosyalara dokunuyorsa (en çok `telefon.js`, `kopru.py`, `CLAUDE.md`) aynı anda
+  başlama, onun birleşmesini bekle ya da o oturumda sürdür. Ayrı dosyalara dokunan işler yan yana yürür.
+- `main` ilerledi diye dalı güncelleme: yalnızca PR çakışıyorsa ya da değişiklik yeni koda dayanıyorsa `origin/main`'i birleştir (her itiş testleri yeniden çalıştırır).
+- PR birleşince ana klasörden: `git worktree remove .agaclar/<konu>`, `git branch -d claude/<konu>`, `git pull --ff-only`. Başka oturumun klasörünü silme.
 
 ## Genel yapı
 - Python + HTML arayüz (pywebview / WebView2), Windows hedefli. Işıklar OpenRGB SDK (TCP 6742) ile, fanlar LibreHardwareMonitor

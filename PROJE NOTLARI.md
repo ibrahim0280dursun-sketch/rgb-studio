@@ -36,7 +36,7 @@ RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara Ope
 ## Çalışma kuralları (bu projede anlaştıklarımız)
 - Arayüz ve bütün mesajlar **Türkçe**. Seçilebilir listeler Türkçe alfabeye göre sıralı (`tr_key`).
 - Her sürümde `APP_VERSION` artar (tek kopya kilidi eski sürümü bununla değiştirir).
-- Her sürümde: testler → `program/dosyalar/` güncelle → CHANGELOG'a satır. Zip'i main'e birleştirince iş akışı hazırlar
+- Her sürümde: testler → `program/dosyalar/` güncelle → sürüm notu `notlar/<konu>.md` dosyasına (`CHANGELOG.md`'yi iş akışı yazar). Zip'i main'e birleştirince iş akışı hazırlar
   (`studio/` klasörü de girer, `__pycache__` girmez).
 - Zip'e kişisel dosyalar girmez: `rgb_studio_ayarlar.json`, `loglar/`, `runtime/`.
 - Hatalar `loglar/hata_TARİH_SAAT.log`, ani kapanma `loglar/cokme_TARİH_SAAT.log`.

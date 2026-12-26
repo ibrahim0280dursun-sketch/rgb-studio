@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Sürümü belirle (yayınlandıysa bir artır)
+      - name: Sürümü belirle (yayınlandıysa bir artır), notları topla
         id: ver
         run: |
           F=program/dosyalar/studio/ayarlar.py
@@ -36,11 +36,16 @@ jobs:
           if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
             NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
             sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
+            V=$NEW
+          fi
+          # notlar/*.md -> CHANGELOG.md'de "## <sürüm>"; o bölüm sürüm notu olur (program yeni sürümü bulunca gösterir)
+          python3 .github/notlari_topla.py "$V" > "$RUNNER_TEMP/notlar.md"
+          cat "$RUNNER_TEMP/notlar.md"
+          if ! git diff --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -am "Sürüm $NEW"
+            git commit -am "Sürüm $V"
             git push
-            V=$NEW
           fi
           echo "v=$V" >> "$GITHUB_OUTPUT"
 
@@ -72,21 +77,6 @@ jobs:
             | openssl dgst -sha256 -sign "$RUNNER_TEMP/anahtar.pem" | base64 -w0 > "$Z.imza"
           rm "$RUNNER_TEMP/anahtar.pem"
 
-      - name: Sürüm notlarını CHANGELOG.md'den çıkar
-        run: |
-          # "## <sürüm>" bölümü; yoksa (sürüm otomatik artırıldıysa) en üstteki bölüm.
-          # Program yeni sürümü bulunca bu notları kullanıcıya gösterir.
-          python3 - "${{ steps.ver.outputs.v }}" <<'PY'
-          import re, sys
-          v = sys.argv[1]
-          text = open("CHANGELOG.md", encoding="utf-8").read()
-          parts = re.split(r"(?m)^## ", text)[1:]
-          secs = {p.split("\n", 1)[0].strip(): p.split("\n", 1)[1].strip() if "\n" in p else "" for p in parts}
-          body = secs.get(v) or (parts[0].split("\n", 1)[1].strip() if parts else "")
-          open("notlar.md", "w", encoding="utf-8").write(body or "Değişiklikler için CHANGELOG.md dosyasına bak.")
-          PY
-          cat notlar.md
-
       - name: GitHub Releases'a koy
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +84,7 @@ jobs:
           gh release create "v${{ steps.ver.outputs.v }}" "RGB-Studio-v${{ steps.ver.outputs.v }}.zip" \
             "RGB-Studio-v${{ steps.ver.outputs.v }}.zip.imza" \
             --title "RGB Studio ${{ steps.ver.outputs.v }}" \
-            --notes-file notlar.md \
+            --notes-file "$RUNNER_TEMP/notlar.md" \
             --target "$(git rev-parse HEAD)"
 
   kurucu:          # tek dosyalık kurucu; ayrı iş: bozulursa sürüm ve güncelleme etkilenmez
