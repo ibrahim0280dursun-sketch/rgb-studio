@@ -1,4 +1,5 @@
 // Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, efekt oluşturma (olustur.js), palet, yerleşim, gruplar, şemalar, tepkiler ve canlı sahne.
+// Ekran, kasa, ampul ve LED şekli çizimleri sahne_cizim.js'te.
 // Python: Kopru.isiklar (durum), Kopru.sahne (kutular ve LED konumları), pencere.py saniyede 60 kez kare({k, y}) çağırır.
 "use strict";
 
@@ -118,15 +119,16 @@ sayfalar.isiklar = (() => {
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { if (k !== sekme) sekmeSec(k); });
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
-    araclar.style.setProperty("--n", 5);
-    araclar.append(dugme("⤢  Sığdır", "kucuk", sigdir),
+    araclar.style.setProperty("--n", 7);
+    araclar.append(dugme("＋ Ekran", "kucuk", () => esyaPenceresi("ekran")), dugme("＋ Kasa", "kucuk", () => esyaPenceresi("kasa")),
+      dugme("⤢ Sığdır", "kucuk", sigdir),
       Object.assign(dugme("－", "kucuk", () => yakin(1 / 1.25)), { title: "Uzaklaş" }),
       Object.assign(dugme("＋", "kucuk", () => yakin(1.25)), { title: "Yakınlaş" }));
     document.getElementById("is-arac").replaceChildren(araclar);
     const n = v.secili.length;
     document.getElementById("is-secim").textContent = arac === "sec"
       ? (n ? `${n} cihaz seçili  ·  Esc: seçimi kaldır` : "Cihaza tıkla ya da alan çiz  ·  Ctrl+A: hepsi  ·  tekerlek: yakınlaş / uzaklaş  ·  orta tuş: kaydır")
-      : "Cihazları sürükle  ·  çerçevenin sağ / alt kenarını sürükle: alanı büyüt  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
+      : "Sürükle: taşı  ·  ekranın / kasanın köşesi: boyut  ·  çerçevenin sağ / alt kenarı: alan  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
     ipucuYaz();
     const odak = govde.contains(document.activeElement) && document.activeElement.id;       // yeniden çizince odak kaybolmasın
     govde.replaceChildren(...{ mod: modlar, olustur: atolye.ciz, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
@@ -376,10 +378,74 @@ sayfalar.isiklar = (() => {
     araclar.append(dugme("⚙  LED yerleşimi", "kucuk", () => ledPenceresi(v.secili.length === 1 ? v.secili[0] : null)),
       dugme("⟲  Varsayılan yerleşim", "kucuk", async () => {
         if (await onayla("Bütün cihazlar varsayılan yerlerine dönsün mü?", "Döndür", true)) uygula("arac", "reset");
-      }));
+      }), dugme("◼  LED şekli", "kucuk", gerek(() => sekilPenceresi(v.secili[0]))));
     cikti.push(baslik(v.secili.length ? `Seçili ${v.secili.length} cihaz` : "Seçili cihazlar"), araclar,
-      ipucu("Sahnenin üstünde Taşı açıkken cihazları sürükleyebilirsin; seçili birden fazla cihaz birlikte taşınır. Bir cihaza tıklamak onu (grubuyla birlikte) seçer."));
+      ipucu("Sahnenin üstünde Taşı açıkken cihazları sürükleyebilirsin; seçili birden fazla cihaz birlikte taşınır. Bir cihaza tıklamak onu (grubuyla birlikte) seçer.\nÜstteki ＋ Ekran ve ＋ Kasa ışığı olmayan eşya ekler: cihazları onlara göre dizersin, kasa içindekilerle birlikte taşınır."));
     return cikti;
+  }
+
+  // ---- LED şekli: seçimdeyse bütün seçili cihazlara; sahnede hemen görünür ----
+  const DURUSLAR = [{ k: 180, ad: "Duy yukarıda" }, { k: 0, ad: "Duy aşağıda" }, { k: 90, ad: "Duy solda" }, { k: 270, ad: "Duy sağda" }];
+  function sekilPenceresi(id) {
+    const idler = v.secili.includes(id) ? v.secili : [id], bul = () => geo.kutular.filter(k => idler.includes(k.id)), ilk = bul().find(k => k.id === id);
+    if (!ilk) return;
+    const p = pencereAc("LED şekli  ·  " + (idler.length > 1 ? `${idler.length} cihaz` : ilk.ad)), tek = bul().every(k => k.pos.length === 1);
+    p.d.classList.add("yanda");
+    // dikdörtgenin ilk ölçüsü: tek sıra LED'de (şerit) sıra boyunca birleşir
+    const yatay = ilk.pos.length > 1 && ilk.pos.every(q => q[1] === ilk.pos[0][1]), dikey = ilk.pos.length > 1 && ilk.pos.every(q => q[0] === ilk.pos[0][0]);
+    const [en0, boy0] = yatay ? [120, 60] : dikey ? [60, 120] : [110, 70];
+    let s = { tur: "daire", en: en0, boy: boy0, yon: 180, ...ilk.sekil };
+    const goster = () => { for (const k of bul()) k.sekil = { ...s }; };
+    const kaydet = async () => { await py("sekil", idler, s); sahneAl(); };
+    const yaz = yeni => { s = { ...s, ...yeni }; ciz(); return kaydet(); };
+    const olcu = (alan, etiket) => kaydirici(etiket, 20, 600, s[alan], x => "%" + x, x => { s[alan] = x; goster(); }, kaydet);
+    const ciz = () => p.govde.replaceChildren(
+      ikili(secenekler([{ k: "daire", ad: "Daire" }, { k: "kare", ad: "Kare" }, { k: "dikdortgen", ad: "Dikdörtgen" }, ...(tek ? [{ k: "ampul", ad: "LED ampul" }] : [])], s.tur, tur => yaz({ tur }))),
+      ...(s.tur === "dikdortgen" ? [baslik("Dikdörtgenin ölçüsü"), olcu("en", "En"), olcu("boy", "Boy"),
+        el("p", "aciklama", "%100 dairenin çapıdır. LED şeritte LED'ler birbirine değene kadar büyüt: tek bir bant olur.")] : []),
+      ...(s.tur === "ampul" ? [baslik("Ampulün duruşu"), ikili(secenekler(DURUSLAR, s.yon, yon => yaz({ yon })))] : []),
+      el("p", "aciklama", "Yalnızca sahnedeki çizimi değiştirir, ışık aynı kalır."));
+    ciz();
+    p.alt.append(altSatir(dugme("⚙  LED yerleşimi", "", () => { p.kapat(); ledPenceresi(id); }), dugme("Tamam", "onay", () => p.kapat())));
+  }
+
+  // ---- Işıksız eşyalar: ekran ve kasa ----
+  const altSatir = (...d) => { const s = esit(...d); s.style.flex = 1; return s; };      // pencerenin altında eşit genişlikte düğmeler
+  async function esyaPenceresi(tur, i = null) {
+    if (!geo) return;
+    const e = i === null ? null : geo.esyalar[i], kasa = tur === "kasa", boyutlar = sahneCizim.BOYUTLAR[tur], ayni = geo.esyalar.filter(x => x.tur === tur);
+    const ad = el("input"), secim = el("div"), tamam = kasa ? "Kasa" : "Ekran";
+    let boyut = e ? e.boyut : kasa ? "Orta kule" : "27″", dik = !!(e && e.dik), degisti = !e;
+    const p = pencereAc(e ? (kasa ? "Kasayı düzenle" : "Ekranı düzenle") : tamam + " ekle");
+    ad.type = "text"; ad.maxLength = 30; ad.style.width = "100%"; ad.setAttribute("aria-label", "Adı");
+    ad.value = e ? e.ad : ayni.length || !kasa ? `${tamam} ${ayni.length + 1}` : tamam;
+    const secimCiz = () => {
+      const boylar = secenekler(Object.keys(boyutlar), boyut, k => { boyut = k; degisti = true; secimCiz(); });
+      boylar.style.setProperty("--n", 3);
+      secim.replaceChildren(baslik("Boyut"), boylar, ...(kasa ? [] : [baslik("Duruş"), secenekler([{ k: false, ad: "Yatay" }, { k: true, ad: "Dikey" }], dik, k => { dik = k; degisti = true; secimCiz(); })]));
+    };
+    secimCiz();
+    p.govde.append(el("div", "aciklama", "Adı"), ad, secim, el("p", "aciklama", kasa
+      ? "Parçaları içine sürükle: kasayı taşıyınca içindekiler de onunla gelir. Taşı açıkken köşesinden çekip boyutunu değiştirebilirsin."
+      : "Ekranlar gerçek boyutlarıyla orantılı gelir. Taşı açıkken köşesinden çekip boyutunu değiştirebilirsin."));
+    p.alt.append(altSatir(...(e ? [dugme("Kaldır", "tehlike", () => p.kapat("sil"))] : []),
+      dugme("Vazgeç", "", () => p.kapat(null)), dugme(e ? "Kaydet" : "Ekle", "onay", () => p.kapat("kaydet"))));
+    const r = await p.bitti;
+    if (!r) return;
+    const liste = [...geo.esyalar];
+    if (r === "sil") liste.splice(i, 1);
+    else {
+      const [w, h] = dik ? [...boyutlar[boyut]].reverse() : boyutlar[boyut] || e.kutu.slice(2);
+      let yer = e && e.kutu;
+      if (!e) {                         // aynı türden sonuncunun sağına (altları hizalı); ilkse her şeyin sağına
+        const son = ayni.at(-1), l = son ? ayni : [...geo.kutular, ...geo.esyalar];
+        yer = [Math.max(0, ...l.map(o => o.kutu[0] + o.kutu[2])) + 20, son ? Math.max(30, son.kutu[1] + son.kutu[3] - h) : 40];
+      }
+      const yeni = { tur, ad: ad.value, boyut, dik, kutu: degisti ? [yer[0], yer[1], w, h] : e.kutu };
+      if (e) liste[i] = yeni; else liste.push(yeni);
+    }
+    geo = await py("esyalar", liste);
+    if (!e) { arac = "tasi"; ciz(); sigdir(); }
   }
 
   async function ledPenceresi(id) {
@@ -602,8 +668,8 @@ sayfalar.isiklar = (() => {
     gor.x += e.clientX - k.left - (o.ox + wx * o.s);
     gor.y += e.clientY - k.top - (o.oy + wy * o.s);
   }
-  function sigdir() {                   // görünen cihazlar tuvali doldursun (eskiden bütün alan sığardı: üstte / altta boşluk kalırdı)
-    const l = gorunenler().map(k => k.kutu), W = tuval.clientWidth, H = tuval.clientHeight, pay = 26;
+  function sigdir() {                   // görünen cihazlar ve eşyalar tuvali doldursun (eskiden bütün alan sığardı: üstte / altta boşluk kalırdı)
+    const l = [...gorunenler(), ...geo.esyalar].map(k => k.kutu), W = tuval.clientWidth, H = tuval.clientHeight, pay = 26;
     gor = { z: 1, x: 0, y: 0 };
     if (!l.length || !W || !H) return;
     const x0 = Math.min(...l.map(b => b[0])) - pay, y0 = Math.min(...l.map(b => b[1])) - pay * 2,      // üstte başlık şeridi var
@@ -627,20 +693,39 @@ sayfalar.isiklar = (() => {
     return null;
   }
 
+  function esyadaki(x, y) {              // {i, yer: "kose" | "disli" | "ad" | "ic"}; Seç'te içi boş alan sayılır (üstünden alan çizilir)
+    const s = olcu().s, t = 9 / s;
+    for (let i = geo.esyalar.length - 1; i >= 0; i--) {
+      const [bx, by, bw, bh] = geo.esyalar[i].kutu, ic = x >= bx && x <= bx + bw;
+      if (arac === "tasi" && Math.abs(x - bx - bw) < t && Math.abs(y - by - bh) < t) return { i, yer: "kose" };
+      if (ic && y >= by - BAS / s && y < by) return { i, yer: x > bx + bw - 20 / s ? "disli" : "ad" };
+      if (ic && arac === "tasi" && y >= by && y <= by + bh) return { i, yer: "ic" };
+    }
+    return null;
+  }
+
   function fareBas(e) {
     if (!geo || !v) return;
     if (e.button === 1) { e.preventDefault(); surukle = { tur: "kay", sx: e.clientX, sy: e.clientY, gx: gor.x, gy: gor.y }; return; }
     if (e.button !== 0) return;
     const [x, y] = dunya(e), bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
-    const kn = !k && kenar(x, y);
+    const es = !k && esyadaki(x, y), kn = !k && es?.yer !== "kose" && kenar(x, y);
     if (kn) {                           // alan, cihazların ve MERKEZ'in kapladığı yerden küçülemez
-      const l = geo.kutular.map(b => b.kutu);
+      const l = [...geo.kutular, ...geo.esyalar].map(b => b.kutu);
       surukle = { tur: "alan", kn, enAz: Math.max(1000, geo.merkez[0], ...l.map(b => b[0] + b[2])), boyAz: Math.max(620, geo.merkez[1], ...l.map(b => b[1] + b[3])) };
       return;
     }
-    if (bas && bas.yer === "disli") { ledPenceresi(k.id); return; }
+    if (bas && bas.yer === "disli") { sekilPenceresi(k.id); return; }
     if (bas && bas.yer === "kutu") { degistir(k); return; }
     if (arac === "tasi" && v.akis === "Birleşik" && Math.hypot(x - geo.merkez[0], y - geo.merkez[1]) < 16) { surukle = { tur: "merkez" }; return; }
+    if (es && es.yer === "disli") { esyaPenceresi(geo.esyalar[es.i].tur, es.i); return; }
+    if (es && es.yer === "kose") { const o = geo.esyalar[es.i]; surukle = { tur: "boyut", i: es.i, oran: o.tur === "ekran" ? o.kutu[3] / o.kutu[2] : 0 }; return; }
+    if (es && arac === "tasi") {        // kasa, ortası içinde kalan cihazlarla birlikte taşınır
+      const { tur, kutu: [ex, ey, ew, eh] } = geo.esyalar[es.i];
+      const icinde = ({ kutu: [bx, by, bw, bh] }) => bx + bw / 2 >= ex && bx + bw / 2 <= ex + ew && by + bh / 2 >= ey && by + bh / 2 <= ey + eh;
+      surukle = { tur: "kutu", esya: es.i, idler: tur === "kasa" ? geo.kutular.filter(icinde).map(z => z.id) : [], x0: x, y0: y, dx: 0, dy: 0 };
+      return;
+    }
     if (!k) { surukle = { tur: "bant", x0: x, y0: y, x1: x, y1: y, ekle: e.ctrlKey }; return; }
     const g = grubu(k.id);
     if (arac === "sec") {
@@ -654,8 +739,8 @@ sayfalar.isiklar = (() => {
   function fareOyna(e) {
     fare = geo && e.target === tuval ? dunya(e) : null;
     if (fare && !surukle) {
-      const kn = kenar(fare[0], fare[1]);
-      tuval.style.cursor = !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
+      const kn = kenar(fare[0], fare[1]), kose = !altindaki(fare[0], fare[1]) && esyadaki(fare[0], fare[1])?.yer === "kose";
+      tuval.style.cursor = kose ? "nwse-resize" : !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
     }
     if (!surukle || !geo) return;
     if (surukle.tur === "kay") { gor.x = surukle.gx + e.clientX - surukle.sx; gor.y = surukle.gy + e.clientY - surukle.sy; return; }
@@ -663,10 +748,15 @@ sayfalar.isiklar = (() => {
     if (surukle.tur === "alan") {
       if (surukle.kn.x) geo.en = Math.max(surukle.enAz, Math.min(8000, Math.round(x / 10) * 10));
       if (surukle.kn.y) geo.boy = Math.max(surukle.boyAz, Math.min(5000, Math.round(y / 10) * 10));
+    } else if (surukle.tur === "boyut") {      // ekran oranını korur, kasanın eni ve boyu ayrı ayrı
+      const b = geo.esyalar[surukle.i].kutu, o = surukle.oran;
+      b[2] = Math.max(120, Math.min(geo.en - b[0], o ? (geo.boy - b[1]) / o : Infinity, x - b[0]));
+      b[3] = o ? b[2] * o : Math.max(120, Math.min(geo.boy - b[1], y - b[1]));
     } else if (surukle.tur === "merkez") geo.merkez = [Math.max(0, Math.min(geo.en, x)), Math.max(0, Math.min(geo.boy, y))];
     else if (surukle.tur === "bant") { surukle.x1 = x; surukle.y1 = y; }
     else if (surukle.tur === "kutu") {                              // hep birlikte taşınır; alan dışına taşan olmasın
       const l = geo.kutular.filter(k => surukle.idler.includes(k.id)).map(k => k.kutu);
+      if (surukle.esya !== undefined) l.push(geo.esyalar[surukle.esya].kutu);
       surukle.dx = Math.max(Math.max(...l.map(b => -b[0])), Math.min(Math.min(...l.map(b => geo.en - b[2] - b[0])), x - surukle.x0));
       surukle.dy = Math.max(Math.max(...l.map(b => -b[1])), Math.min(Math.min(...l.map(b => geo.boy - b[3] - b[1])), y - surukle.y0));
     }
@@ -676,6 +766,7 @@ sayfalar.isiklar = (() => {
     surukle = null;
     if (!s || !geo) return;
     if (s.tur === "alan") py("alan", geo.en, geo.boy).then(g => { geo = g; });
+    else if (s.tur === "boyut") py("esyalar", geo.esyalar).then(g => { geo = g; });
     else if (s.tur === "merkez") py("merkez", geo.merkez[0], geo.merkez[1]);
     else if (s.tur === "bant") {
       const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
@@ -684,7 +775,7 @@ sayfalar.isiklar = (() => {
       sec([...new Set([...(s.ekle ? v.secili : []), ...ic])]);
     } else if (s.dx || s.dy) {
       bekleyen = s;
-      py("tasi", s.idler, s.dx, s.dy).then(sahneAl);
+      py("tasi", s.idler, s.dx, s.dy, s.esya).then(sahneAl);
     }
   }
   // Sağ tuş: Seç'te mod / grup işleri, Taşı'da yön / akış / yerleşim işleri (eski arayüzdeki menüler).
@@ -707,7 +798,7 @@ sayfalar.isiklar = (() => {
       ["⟲  Genel yöne dönsün", v.yon_ozel ? () => uygula("yon_sifirla") : null],
       ["Efekt akışı", v.akislar.map(f => [tik((f.k ?? f) === v.akis, f.ad ?? f), () => uygula("akis", f.k ?? f)])], null,
       ...[["↕  Döndür", "rotate"], ["⇄  Ters çevir", "reverse"], ["＋  Büyüt", "grow"], ["－  Küçült", "shrink"]].map(([yazi, is]) => [yazi, varsa(() => uygula("arac", is))]),
-      ...grup, ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], temizle,
+      ...grup, ["◼  LED şekli", varsa(() => sekilPenceresi(v.secili[0]))], ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], temizle,
     ];
     menuAc(e.clientX, e.clientY, ogeler);
   }
@@ -756,10 +847,19 @@ sayfalar.isiklar = (() => {
     const kutular = gorunenler(), yer = {};
     let tamAd = null;
     c.font = `600 ${11 / o.s}px Segoe UI`; c.textBaseline = "bottom";
+    geo.esyalar.forEach((e, i) => {       // ekranlar ve kasalar cihazların arkasında
+      const kay = kayan && kayan.esya === i, [, , w, h] = e.kutu, x = e.kutu[0] + (kay ? kayan.dx : 0), y = e.kutu[1] + (kay ? kayan.dy : 0), p = 1 / o.s;
+      sahneCizim[e.tur](c, o.s, [x, y, w, h], e.boyut);
+      c.fillStyle = "rgba(38,41,48,.95)"; c.fillRect(x, y - BAS * p, w, BAS * p);
+      c.fillStyle = "rgba(255,255,255,.8)";
+      c.fillText(kisalt(c, e.ad, w - 28 * p), x + 6 * p, y - 5 * p); c.fillText("⚙", x + w - 16 * p, y - 5 * p);
+      if (arac === "tasi") { c.fillStyle = renk.vurgu; c.fillRect(x + w - 4.5 * p, y + h - 4.5 * p, 9 * p, 9 * p); }
+    });
     for (const k of kutular) {
       const kay = kayan && kayan.idler.includes(k.id), dx = kay ? kayan.dx : 0, dy = kay ? kayan.dy : 0;
-      const [bx, by, bw, bh] = k.kutu, secili = v.secili.includes(k.id);
+      const [bx, by, bw, bh] = k.kutu, secili = v.secili.includes(k.id), sekil = k.sekil || { tur: "daire" };
       yer[k.id] = [bx + dx, by + dy, bw, bh];
+      if (geo.esyalar.length) { c.fillStyle = "rgba(24,26,31,.88)"; c.fillRect(bx + dx, by + dy - BAS / o.s, bw, bh + BAS / o.s); }      // arkadaki kasanın çizgileri LED'lere karışmasın
       c.fillStyle = secili ? "rgba(255,255,255,.07)" : "rgba(255,255,255,.03)";
       c.strokeStyle = secili ? renk.vurgu : "rgba(255,255,255,.16)";
       c.lineWidth = (secili ? 2 : 1) / o.s;
@@ -777,15 +877,21 @@ sayfalar.isiklar = (() => {
       if (disli) c.fillText("⚙", bx + dx + bw - 16 / o.s, hy + sh - 5 / o.s);
       if (kisa !== k.ad && fare && !surukle && fare[0] >= bx && fare[0] <= bx + bw && fare[1] >= by - sh && fare[1] <= by + bh) tamAd = k;
       c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 1 / o.s;
-      for (const [cx, cy, r] of k.daire) { c.beginPath(); c.arc(cx + dx, cy + dy, r * 1.12, 0, 7); c.stroke(); }
+      if (sekil.tur !== "ampul") for (const [cx, cy, r] of k.daire) { c.beginPath(); c.arc(cx + dx, cy + dy, r * 1.12, 0, 7); c.stroke(); }
       const a = onceki && onceki[k.id], b = sonraki && sonraki[k.id];
+      const [lw, lh] = sekil.tur === "kare" || sekil.tur === "dikdortgen" ? sahneCizim.ledOlcu(sekil, k.r, bw, bh) : [0, 0];
       for (let i = 0; i < k.pos.length; i++) {
         let r = 60, g = 60, m = 70;
         if (b && b.length >= i * 3 + 3) {
           r = b[i * 3]; g = b[i * 3 + 1]; m = b[i * 3 + 2];
           if (a && a.length === b.length) { r = a[i * 3] + (r - a[i * 3]) * t; g = a[i * 3 + 1] + (g - a[i * 3 + 1]) * t; m = a[i * 3 + 2] + (m - a[i * 3 + 2]) * t; }
         }
+        if (sekil.tur === "ampul") { sahneCizim.ampul(c, yer[k.id], `${r | 0},${g | 0},${m | 0}`, sekil.yon); continue; }
         c.fillStyle = `rgb(${r | 0},${g | 0},${m | 0})`;
+        if (lw) {                         // uçtaki LED kutudan taşmaz
+          c.fillRect(Math.max(bx, Math.min(bx + bw - lw, k.pos[i][0] - lw / 2)) + dx, Math.max(by, Math.min(by + bh - lh, k.pos[i][1] - lh / 2)) + dy, lw, lh);
+          continue;
+        }
         c.beginPath(); c.arc(k.pos[i][0] + dx, k.pos[i][1] + dy, k.r, 0, 7); c.fill();
       }
     }

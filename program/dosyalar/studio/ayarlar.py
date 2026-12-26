@@ -113,6 +113,7 @@ DEFAULTS = {
     "hidden_zones": [],        # Cihazlar sayfasında gizlenen bölgeler
     "layout_center": [500.0, 310.0],
     "scene_size": [1000.0, 620.0],     # sahnenin (cihazların taşınabildiği alanın) boyutu; çerçeve sürüklenir
+    "sahne_esya": [],          # sahnedeki ışıksız eşyalar: [{"tur": "ekran" | "kasa", "ad", "boyut", "dik", "kutu": [x, y, en, boy]}] (duzen.py)
     "tray_items": ["power", "next_mode", "favorites"],   # sistem simgesi menüsünde görünecekler
     "kapali": [],              # kapatılan özellikler (ozellikler.py)
     "oto_program": False,      # modlar programa göre kendiliğinden açılsın (kipler.oto_bak)

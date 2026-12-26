@@ -45,6 +45,21 @@ b=[b for b in k.sahne()["kutular"] if b["id"]==ids[0]][0]["kutu"]; assert (round
 v=k.sema_kaydet("Deneme"); assert [s["ad"] for s in v["semalar"]]==["Deneme"]
 assert k.grup_dagit(gid)["gruplar"]==[]
 assert len(k.sema_yukle("Deneme")["gruplar"])==1 and k.sema_sil("Deneme")["semalar"]==[]
+# ekran ve kasa: sahne onları alacak kadar büyür, kasa içindekiyle taşınır, şemaya girer; eşyasız eski şema sahnedekileri silmez
+E=lambda tur, *kutu: {"tur": tur, "ad": " ", "boyut": "27″", "dik": False, "kutu": list(kutu)}
+g=k.esyalar([E("ekran",900,40,598,336), E("kasa",0,0,470,490), E("bardak",0,0,99,99)])
+assert [(e["tur"],e["ad"]) for e in g["esyalar"]]==[("ekran","Ekran"),("kasa","Kasa")] and g["en"]==1498 and k.alan(10,10)["en"]==1498, g
+kx=app.layout[ids[0]]["x"]; k.tasi(ids[:1], 10, 0, 1); assert app.layout[ids[0]]["x"]==kx+10 and [e["kutu"][0] for e in k.sahne()["esyalar"]]==[900,10]
+k.sema_kaydet("Masa"); k.esyalar([]); k.sema_yukle("Masa"); assert len(k.sahne()["esyalar"])==2
+app.layout_presets[0].pop("esyalar"); k.sema_yukle("Masa"); assert len(k.sahne()["esyalar"])==2
+k.sema_sil("Masa"); k.esyalar([]); k.alan(1000,620)
+# LED şekli: ampul yalnızca tek LED'de; kutusu duruşa göre döner, vazgeçince eski boyutuna gelir; Döndür dikdörtgeni ve ampulü de çevirir
+S=lambda tur, yon=180, en=120, boy=60: {"tur": tur, "en": en, "boy": boy, "yon": yon}
+cok=next(b["id"] for b in g["kutular"] if len(b["pos"])>1); k.sekil([cok], S("ampul")); assert "sekil" not in app.layout[cok]
+k.sekil([cok], S("dikdortgen", boy=9999)); k.sec([cok]); k.arac("rotate"); q=app.layout[cok]["sekil"]; assert (q["en"],q["boy"])==(600,120), q
+k.arac("rotate"); k.sec([]); k.sekil([cok], S("daire")); json.dumps(k.sahne())
+kutu=app.layout[cok]; w0=(kutu["w"],kutu["h"]); app._set_shape([cok],"ampul"); assert (kutu["w"],kutu["h"])==(100,135)
+app._set_shape([cok],"ampul",yon=90); assert (kutu["w"],kutu["h"])==(135,100); app._set_shape([cok],"kare"); assert (kutu["w"],kutu["h"])==w0
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
 # efekt vitrini: her modun önizlemesi gelir ve hareketlidir; palet yansır; bilinmeyen anahtar atlanır; sesi dinlemeye başlamaz
 import base64
