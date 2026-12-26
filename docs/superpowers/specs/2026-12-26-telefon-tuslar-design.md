@@ -1,6 +1,6 @@
 # Telefonda yatay tuş ızgarası (Stream Deck gibi): tasarım
 
-Tarih: 2026-12-26 · Durum: İbrahim onayladı
+Tarih: 2026-12-26 · Durum: İbrahim onayladı · Plan: `docs/superpowers/plans/2026-12-26-telefon-tuslar.md`
 
 ## Amaç
 Telefon yan çevrilince kumanda, Stream Deck gibi bir tuş ızgarasına dönsün. Varsayım (Claude'un okuması, İbrahim itiraz etmedi):
