@@ -2,7 +2,7 @@
 // Bir modelin kur(e, o) işlevi içini hazırlar, yaz(e, o, an) her saniye günceller. Bütün ölçüler em: "boyut" her şeyi büyütür.
 
 const ORTAK = { x: .5, renk: "#ffffff", renk2: "#8b5cf6", kart: "#1c1c22", ikirenk: false, font: "Segoe UI", gorunurluk: 100, kalin: false,
-                golge: true, gx: 1, gy: 1, aci: 0, aralik: 0, otoRenk: "yok", arkada: true, efekt: "yok", guc: 50, efektRenk: "#8b5cf6" };
+                golge: true, gx: 1, gy: 1, aci: 0, aralik: 0, otoRenk: "yok", arkada: true, efekt: "yok", guc: 50, efektHiz: 50, efektRenk: "#8b5cf6" };
 const OGE_ILK = {
   saat: { ...ORTAK, tur: "saat", model: "duz", boyut: 14, y: .45, saniye: false, saat12: false, yanson: false },
   tarih: { ...ORTAK, tur: "tarih", model: "duz", boyut: 4, y: .56, bicim: "uzun", buyuk: false },
@@ -11,9 +11,15 @@ const OGE_ILK = {
   metin: { ...ORTAK, tur: "metin", model: "duz", boyut: 6, y: .3, metin: "Kendi yazın", isim: "", hiza: "center" },
   resim: { ...ORTAK, tur: "resim", model: "duz", boyut: 12, y: .5, kose: 0, golge: false },          // dosya: projede; kimlik ve adres: editörde
 };
-const EFEKT = { yok: "Yok", parlama: "Parlama", nabiz: "Nabız gibi parlama", isilti: "Işıltı geçişi", yildiz: "Yıldız ışıltısı",
-                titreme: "Bozuk neon titremesi", gokkusagi: "Gökkuşağı" };
-const EFEKT_RENKLI = ["parlama", "nabiz", "yildiz", "titreme"];
+// renk: efekt rengi seçilir, guc: gücü ayarlanır, isik: çevresi parlar, tane: üstünde uçuşan parçalar, sure: hız 50 iken bir turu (saniye).
+const EFEKT = {
+  yok: { ad: "Yok" }, parlama: { ad: "Parlama", renk: 1, guc: 1, isik: 1 }, nabiz: { ad: "Nabız gibi parlama", renk: 1, guc: 1, isik: 1, sure: 2.6 },
+  neonakis: { ad: "Renk değiştiren neon", guc: 1, isik: 1, sure: 10 }, titreme: { ad: "Bozuk neon titremesi", renk: 1, guc: 1, isik: 1, sure: 5 },
+  alev: { ad: "Alev", renk: 1, guc: 1, isik: 1, sure: 1.4 }, isilti: { ad: "Işıltı geçişi", guc: 1, sure: 4 }, yildiz: { ad: "Yıldız ışıltısı", renk: 1, tane: 1, sure: 2.8 },
+  bocek: { ad: "Uçuşan ışıklar", renk: 1, tane: 1, sure: 6 }, kivilcim: { ad: "Yükselen kıvılcımlar", renk: 1, tane: 1, sure: 3 },
+  gokkusagi: { ad: "Gökkuşağı", sure: 12 }, glitch: { ad: "Glitch", guc: 1, sure: 3.5 }, nefes: { ad: "Yavaşça sönüp yanma", guc: 1, sure: 5 },
+  suzul: { ad: "Havada süzülme", guc: 1, sure: 6 }, salin: { ad: "Sallanma", guc: 1, sure: 4 }, kalp: { ad: "Kalp atışı", guc: 1, sure: 1.5 },
+};
 const TARIH_BICIM = {
   uzun: ["21 Aralık Pazartesi", { day: "numeric", month: "long", weekday: "long" }], tam: ["21 Aralık 2026 Pazartesi", { day: "numeric", month: "long", year: "numeric", weekday: "long" }],
   ay: ["21 Aralık", { day: "numeric", month: "long" }], gun: ["Pazartesi", { weekday: "long" }], kisa: ["21.12.2026", { day: "2-digit", month: "2-digit", year: "numeric" }],
@@ -74,9 +80,14 @@ const SEG_YOL = { a: yatay_(0), g: yatay_(44), d: yatay_(88), f: dikey_(0, 8), b
 const ledHane = () => svgEl("ds-hane", `<svg viewBox="0 0 60 100">${Object.entries(SEG_YOL).map(([k, d]) => `<path data-s="${k}" d="${d}"/>`).join("")}</svg>`);
 const ledYaz = (c, p) => c.querySelectorAll("path").forEach(y => y.classList.toggle("yanik", SEG[p].includes(y.dataset.s)));
 const ledNokta = iki => () => svgEl("ds-nokta", `<svg viewBox="0 0 22 100"><circle class="yanik" cx="11" cy="${iki ? 30 : 93}" r="7"/>${iki ? '<circle class="yanik" cx="11" cy="70" r="7"/>' : ""}</svg>`);
-function led(e, parcalar, ayrac) {                           // her parça bir grup: içinde haneler
-  diz(e, parcalar, ayrac, () => yeniEl("span", "ds-grup"), (g, p) => diz(g, [...p], undefined, ledHane, ledYaz));
+function led(e, parcalar, ayrac, hane = ledHane, yaz = ledYaz) {      // her parça bir grup: içinde haneler
+  diz(e, parcalar, ayrac, () => yeniEl("span", "ds-grup"), (g, p) => diz(g, [...p], undefined, hane, yaz));
 }
+// Nokta matris: rakam başına 7 satır, her satır 5 bit.
+const MATRIS = ["0e11131519110e", "040c040404040e", "0e11010204081f", "1f02040201110e", "02060a121f0202", "1f101e0101110e", "0608101e11110e", "1f010204080808", "0e11110e11110e", "0e11110f01020c"];
+const matrisNokta = r => Array.from({ length: 35 }, (_, i) => !!(parseInt(MATRIS[r].substr((i / 5 | 0) * 2, 2), 16) >> 4 - i % 5 & 1));
+const matrisHane = () => svgEl("ds-hane", `<svg viewBox="0 0 50 70">${Array.from({ length: 35 }, (_, i) => `<circle cx="${i % 5 * 10 + 5}" cy="${(i / 5 | 0) * 10 + 5}" r="4"/>`).join("")}</svg>`);
+const matrisYaz = (c, p) => { const n = matrisNokta(+p); c.querySelectorAll("circle").forEach((y, i) => y.classList.toggle("yanik", n[i])); };
 
 let ampulNo = 0;
 function ampulYap() {
@@ -103,16 +114,35 @@ const CENTIK = Array.from({ length: 60 }, (_, i) => `<path d="M100 8V${i % 5 ? 1
 const sirala = (e, ...siniflar) => e.append(...siniflar.map(s => yeniEl("div", s)));
 const yazSirayla = (e, ...metinler) => metinler.forEach((m, i) => { if (e.children[i].textContent !== m) e.children[i].textContent = m; });
 
-// yazi: yazı tipi, harf aralığı ve iki renk ayarları anlamlı. kart: kart rengi kullanılır. renk: modelin yakışan ilk rengi.
+// Ay takvimi: pazartesiyle başlayan haftalar; ayın dışında kalan kutular boştur.
+function ayGunleri(n) {
+  const bos = (new Date(n.getFullYear(), n.getMonth(), 1).getDay() + 6) % 7, son = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+  return [...Array(bos).fill(""), ...Array.from({ length: son }, (_, i) => String(i + 1))];
+}
+const yilOrani = n => (n - new Date(n.getFullYear(), 0, 1)) / (new Date(n.getFullYear() + 1, 0, 1) - new Date(n.getFullYear(), 0, 1));
+const cubukKur = e => { sirala(e, "ust", "yol"); e.lastChild.append(yeniEl("i")); };
+const cubukYaz = (e, metin, oran) => { if (e.firstChild.textContent !== metin) e.firstChild.textContent = metin; e.lastChild.firstChild.style.width = oran * 100 + "%"; };
+const halkaSvg = (...r) => svgEl("", `<svg viewBox="0 0 100 100" fill="none" stroke-width="3.4" stroke-linecap="round">${r.map(y => `<circle cx="50" cy="50" r="${y}" stroke="currentColor" opacity=".18"/><circle class="dolan" cx="50" cy="50" r="${y}" pathLength="60" transform="rotate(-90 50 50)"/>`).join("")}</svg>`);
+
+// yazi: yazı tipi, harf aralığı ve iki renk ayarları anlamlı. kart: kart rengi kullanılır. iki: ikinci renk kullanılır. renk: modelin yakışan ilk rengi.
 const MODEL = {
   saat: {
     duz: { ad: "Düz", yazi: 1, yaz: (e, o, n) => diz(e, saatParca(o, n), ":", () => yeniEl("span"), metinYaz) },
+    kontur: { ad: "Kontur", yazi: 1, sinif: "ds-kontur", yaz: (e, o, n) => diz(e, saatParca(o, n), ":", () => yeniEl("span"), metinYaz) },
+    ikiton: { ad: "İki ton", iki: 1, yazi: 1, sinif: "ds-ikiton", yaz: (e, o, n) => diz(e, saatParca(o, n), undefined, () => yeniEl("span"), metinYaz) },
     flip: { ad: "Flip", kart: 1, yazi: 1, sinif: "ds-flip", yaz: (e, o, n) => flip(e, saatParca(o, n)) },
+    kutu: { ad: "Kutulu", kart: 1, yazi: 1, sinif: "ds-kutular", yaz: (e, o, n) => diz(e, saatParca(o, n), undefined, () => yeniEl("span"), metinYaz) },
     led: { ad: "Dijital", renk: "#ff3b30", sinif: "ds-led", yaz: (e, o, n) => led(e, saatParca(o, n), ledNokta(true)) },
+    matris: { ad: "Nokta matris", renk: "#ffb020", sinif: "ds-led ds-matris", yaz: (e, o, n) => led(e, saatParca(o, n), ledNokta(true), matrisHane, matrisYaz) },
+    terminal: { ad: "Terminal", renk: "#4ade80", sinif: "ds-terminal", yaz(e, o, n) { const m = "> " + saatParca(o, n).join(":"); if (e.textContent !== m) e.textContent = m; } },
+    ikili: {
+      ad: "İkili (binary)", sinif: "ds-ikili", yaz: (e, o, n) => diz(e, [...saatParca(o, n).join("")], undefined, () => { const c = yeniEl("span"); sirala(c, "", "", "", ""); return c; },
+        (c, p) => [...c.children].forEach((y, i) => y.classList.toggle("yanik", !!(+p >> 3 - i & 1)))),
+    },
     ampul: { ad: "Ampul", renk: "#ffb347", sinif: "ds-ampuller", yaz: (e, o, n) => ampul(e, saatParca(o, n)) },
     nixie: { ad: "Nixie tüp", renk: "#ff8a3d", sinif: "ds-nixie", yaz: (e, o, n) => nixie(e, saatParca(o, n)) },
     analog: {
-      ad: "Analog", sinif: "ds-analog",
+      ad: "Analog", iki: 1, sinif: "ds-analog",
       kur(e) { e.append(svgEl("", `<svg viewBox="0 0 200 200" stroke="currentColor" stroke-linecap="round" fill="none"><g>${CENTIK}</g><path d="M100 100V52" stroke-width="7"/><path d="M100 100V26" stroke-width="4"/><path class="sn" d="M100 116V20" stroke-width="2"/><circle class="gobek" cx="100" cy="100" r="5"/></svg>`)); },
       yaz(e, o, n) {
         const [a, y, s] = e.querySelectorAll("svg > path"), dk = n.getMinutes() + n.getSeconds() / 60;
@@ -121,10 +151,18 @@ const MODEL = {
       },
     },
     halka: {
-      ad: "Halka", yazi: 1, sinif: "ds-halka",
-      kur(e) { e.append(svgEl("", '<svg viewBox="0 0 100 100" fill="none" stroke-width="3.4" stroke-linecap="round"><circle cx="50" cy="50" r="46" stroke="currentColor" opacity=".18"/><circle class="dolan" cx="50" cy="50" r="46" pathLength="60" transform="rotate(-90 50 50)"/></svg>'), yeniEl("div")); },
+      ad: "Halka", iki: 1, yazi: 1, sinif: "ds-halka", kur: e => e.append(halkaSvg(46), yeniEl("div")),
       yaz(e, o, n) { e.querySelector(".dolan").style.strokeDasharray = `${n.getSeconds() || .01} 60`; e.lastChild.textContent = saatParca({ ...o, saniye: false }, n).join(":"); },
     },
+    yorunge: {
+      ad: "Yörünge", iki: 1, yazi: 1, sinif: "ds-halka ds-yorunge", kur: e => e.append(halkaSvg(46, 39, 32), yeniEl("div")),
+      yaz(e, o, n) {
+        const sn = n.getSeconds(), dk = n.getMinutes() + sn / 60;
+        e.querySelectorAll(".dolan").forEach((c, i) => { c.style.strokeDasharray = `${[(n.getHours() % 12 + dk / 60) * 5, dk, sn][i] || .01} 60`; });
+        e.lastChild.textContent = saatParca({ ...o, saniye: false }, n).join(":");
+      },
+    },
+    gunyolu: { ad: "Gün çubuğu", iki: 1, yazi: 1, sinif: "ds-yol", kur: cubukKur, yaz: (e, o, n) => cubukYaz(e, saatParca(o, n).join(":"), (n.getHours() * 60 + n.getMinutes()) / 1440) },
     ikisatir: { ad: "İki satır", yazi: 1, sinif: "ds-ikisatir", yaz: (e, o, n) => diz(e, saatParca(o, n), undefined, () => yeniEl("div"), metinYaz) },
     yaziyla: {
       ad: "Yazıyla", yazi: 1, sinif: "ds-yaziyla", kur: e => sirala(e, "", ""),
@@ -140,6 +178,23 @@ const MODEL = {
       ad: "Takvim", kart: 1, iki: 1, yazi: 1, sinif: "ds-takvim", kur: e => sirala(e, "ust", "gun", "alt"),
       yaz: (e, o, n) => yazSirayla(e, buyut_(gunAd(n, { month: "long" })), String(n.getDate()), gunAd(n, { weekday: "long" })),
     },
+    ay: {
+      ad: "Ay takvimi", kart: 1, iki: 1, yazi: 1, sinif: "ds-ay", kur: e => sirala(e, "ust", "gunler"),
+      yaz(e, o, n) {
+        const g = n.toDateString();
+        if (e._g === g) return;                              // günde bir kez kurulur
+        e._g = g; e.firstChild.textContent = gunAd(n, { month: "long", year: "numeric" });
+        e.lastChild.replaceChildren(...[..."PSÇPCCP"].map(h => yeniEl("b", "", h)), ...ayGunleri(n).map(d => yeniEl("span", d === String(n.getDate()) ? "bugun" : "", d)));
+      },
+    },
+    serit: {
+      ad: "Gün şeridi", kart: 1, iki: 1, yazi: 1, sinif: "ds-serit",             // bugün ortada
+      yaz: (e, o, n) => diz(e, [-3, -2, -1, 0, 1, 2, 3].map(k => { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + k); return gunAd(d, { weekday: "short" }) + " " + d.getDate(); }), undefined,
+        () => yeniEl("div"), (c, p) => c.replaceChildren(...p.split(" ").map(m => yeniEl("span", "", m)))),
+    },
+    rozet: { ad: "Rozet", kart: 1, yazi: 1, sinif: "ds-rozet", yaz(e, o, n) { const m = gunAd(n, TARIH_BICIM.uzun[1]); if (e.textContent !== m) e.textContent = m; } },
+    egik: { ad: "Gün / ay", iki: 1, yazi: 1, sinif: "ds-egik", yaz: (e, o, n) => diz(e, [iki(n.getDate()), iki(n.getMonth() + 1)], "/", () => yeniEl("span"), metinYaz) },
+    yil: { ad: "Yıl çubuğu", iki: 1, yazi: 1, sinif: "ds-yol", kur: cubukKur, yaz: (e, o, n) => cubukYaz(e, `${n.getFullYear()} · %${Math.floor(yilOrani(n) * 100)}`, yilOrani(n)) },
     hafta: {
       ad: "Hafta", kart: 1, sinif: "ds-hafta", kur: e => sirala(e, "", "", "", "", "", "", ""),
       yaz(e, o, n) { yazSirayla(e, ..."PSÇPCCP"); [...e.children].forEach((c, i) => c.classList.toggle("bugun", i === (n.getDay() + 6) % 7)); },
@@ -149,11 +204,11 @@ const MODEL = {
       yaz(e, o, n) { const g = String(n.getDate()); if (e.firstChild.textContent !== g) e.firstChild.textContent = g; yazSirayla(e.lastChild, gunAd(n, { month: "long" }), gunAd(n, { weekday: "long" })); },
     },
   },
-  muzik: Object.fromEntries(Object.entries({ yatay: "Yatay", dikey: "Kapak üstte", yazi: "Yalnızca yazı" }).map(([k, ad]) => [k, {
-    ad, yazi: 1, sinif: "ds-muzik ds-m-" + k,
+  muzik: Object.fromEntries(Object.entries({ yatay: "Yatay", dikey: "Kapak üstte", sag: "Kapak sağda", kapak: "Kapak üstünde yazı", plak: "Dönen plak", mini: "Mini", baslik: "Büyük başlık", yazi: "Yalnızca yazı" }).map(([k, ad]) => [k, {
+    ad, yazi: 1, kart: k === "mini", sinif: "ds-muzik ds-m-" + k,
     kur(e) { const y = yeniEl("div"), img = yeniEl("img"); img.alt = ""; y.append(yeniEl("b"), yeniEl("span")); e.append(img, y); },
   }])),
-  cubuk: Object.fromEntries(Object.entries({ cubuk: "Çubuk", ayna: "Ayna", blok: "Bloklar", nokta: "Noktalar", dalga: "Dalga", halka: "Halka" })
+  cubuk: Object.fromEntries(Object.entries({ cubuk: "Çubuk", ayna: "Ayna", blok: "Bloklar", nokta: "Noktalar", dalga: "Dalga", ikiz: "İkiz dalga", yansima: "Yansıma", halka: "Halka", daire: "Dalgalı daire" })
     .map(([k, ad]) => [k, { ad, iki: 1, sinif: "ds-ses ds-s-" + k, kur: e => e.append(yeniEl("canvas")) }])),
   metin: {
     duz: { ad: "Kendi yazın", yazi: 1, sinif: "ds-metin", yaz(e, o) { if (e.textContent !== o.metin) e.textContent = o.metin; } },
@@ -171,17 +226,31 @@ const OGE_BICIM = `
 .ds-suz { filter: var(--golge) drop-shadow(0 0 var(--p) var(--parlak)) drop-shadow(0 0 calc(var(--p) * 2.5) var(--parlak)); }
 .ds-iki { color: transparent !important; background: linear-gradient(var(--r1) 25%, var(--r2) 75%); -webkit-background-clip: text; background-clip: text; }
 .ds-ayrac { transition: opacity .15s; } .ds-son .ds-ayrac { opacity: .15; }
-.ds-ef-nabiz { animation: ds-nabiz 2.6s ease-in-out infinite alternate; }
+.ds-ef-nabiz { animation: ds-nabiz var(--sure) ease-in-out infinite alternate; }
 @keyframes ds-nabiz { from { filter: var(--golge) drop-shadow(0 0 0 var(--parlak)) drop-shadow(0 0 0 var(--parlak)); } }
-.ds-ef-isilti { -webkit-mask: linear-gradient(110deg, rgba(0,0,0,var(--sonuk)) 42%, #000 50%, rgba(0,0,0,var(--sonuk)) 58%) 100% 0 / 300% 100%; mask: linear-gradient(110deg, rgba(0,0,0,var(--sonuk)) 42%, #000 50%, rgba(0,0,0,var(--sonuk)) 58%) 100% 0 / 300% 100%; animation: ds-isilti 4s linear infinite; }
+.ds-ef-isilti { -webkit-mask: linear-gradient(110deg, rgba(0,0,0,var(--sonuk)) 42%, #000 50%, rgba(0,0,0,var(--sonuk)) 58%) 100% 0 / 300% 100%; mask: linear-gradient(110deg, rgba(0,0,0,var(--sonuk)) 42%, #000 50%, rgba(0,0,0,var(--sonuk)) 58%) 100% 0 / 300% 100%; animation: ds-isilti var(--sure) linear infinite; }
 @keyframes ds-isilti { 70%, to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
-.ds-ef-titreme { animation: ds-titreme 5s steps(1) infinite; }
+.ds-ef-titreme { animation: ds-titreme var(--sure) steps(1) infinite; }
 @keyframes ds-titreme { 0%, 100% { opacity: 1; } 41% { opacity: .35; } 42% { opacity: 1; } 43.5% { opacity: .2; } 45% { opacity: .9; } 46% { opacity: .4; } 47% { opacity: 1; } 78% { opacity: .55; } 79% { opacity: 1; } }
-.ds-ef-gokkusagi { animation: ds-gokkusagi 12s linear infinite; }
+.ds-ef-gokkusagi { animation: ds-gokkusagi var(--sure) linear infinite; }
 @keyframes ds-gokkusagi { 0%, 100% { color: #ff5c5c; } 17% { color: #ffb84d; } 33% { color: #f4f45a; } 50% { color: #5cf08a; } 67% { color: #57b8ff; } 83% { color: #c07bff; } }
 .ds-yildizlar { position: absolute; inset: -.1em; pointer-events: none; color: var(--yildiz); }
-.ds-yildizlar u { position: absolute; width: max(.16em, 5px); aspect-ratio: 1; margin: -.08em; background: currentColor; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); transform: scale(0); animation: ds-yildiz 2.8s ease-in-out infinite; }
+.ds-yildizlar u { position: absolute; width: max(.16em, 5px); aspect-ratio: 1; margin: -.08em; background: currentColor; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); transform: scale(0); animation: ds-yildiz var(--sure) ease-in-out infinite; }
 @keyframes ds-yildiz { 0%, 60%, 100% { transform: scale(0) rotate(0); } 30% { transform: scale(var(--b)) rotate(90deg); } }
+.ds-yd-bocek u { border-radius: 50%; clip-path: none; box-shadow: 0 0 .3em currentColor; transform: none; opacity: 0; animation-name: ds-bocek; }
+@keyframes ds-bocek { 0%, 100% { opacity: 0; translate: 0 0; } 25% { opacity: .9; translate: .5em -.35em; } 50% { opacity: .25; translate: .15em -.7em; } 75% { opacity: 1; translate: -.4em -.3em; } }
+.ds-yd-kivilcim u { width: max(.07em, 3px); border-radius: 50%; clip-path: none; box-shadow: 0 0 .15em currentColor; transform: none; opacity: 0; animation-name: ds-kivilcim; animation-timing-function: ease-out; }
+@keyframes ds-kivilcim { 0% { opacity: 0; translate: 0 .3em; } 20% { opacity: 1; } 100% { opacity: 0; translate: calc((var(--b) - 1) * .8em) -1.3em; } }
+.ds-ef-neonakis { animation: ds-neonakis var(--sure) linear infinite; }
+@keyframes ds-neonakis { ${["#ff3b5c", "#ffa63b", "#f2f24a", "#3bf08a", "#3bb2ff", "#b45cff", "#ff3b5c"].map((r, i) => `${(i * 100 / 6).toFixed(1)}% { filter: var(--golge) drop-shadow(0 0 var(--p) ${r}) drop-shadow(0 0 calc(var(--p) * 2.5) ${r}); }`).join(" ")} }
+.ds-ef-alev { animation: ds-alev var(--sure) ease-in-out infinite; }
+@keyframes ds-alev { ${[[0, .5, .3, 1], [22, .3, .6, 1.5], [45, .6, .4, .9], [68, .35, .7, 1.7], [100, .5, .3, 1]].map(([y, a, b, c]) => `${y}% { filter: var(--golge) drop-shadow(0 calc(var(--p) * -${b}) calc(var(--p) * ${a}) var(--parlak)) drop-shadow(0 calc(var(--p) * -${c}) calc(var(--p) * 1.3) var(--parlak)); }`).join(" ")} }
+.ds-ef-glitch { animation: ds-glitch var(--sure) steps(1) infinite; }
+@keyframes ds-glitch { ${[[0, 0, 0], [62, 1, 0], [64, -1.6, .5], [66, .7, -.4], [68, 0, 0], [86, -1, .3], [88, 1.8, 0], [90, 0, 0]].map(([y, x, k]) => `${y}% { translate: calc(var(--guc) * ${x * .06}em) calc(var(--guc) * ${k * .06}em); filter: var(--golge)${x ? ` drop-shadow(calc(var(--guc) * ${x * .09}em) 0 0 #ff2d6faa) drop-shadow(calc(var(--guc) * ${x * -.12}em) 0 0 #22e6ffaa)` : ""}; }`).join(" ")} }
+.ds-ef-nefes { animation: ds-nefes var(--sure) ease-in-out infinite; } @keyframes ds-nefes { 50% { opacity: var(--sonuk); } }
+.ds-ef-suzul { animation: ds-suzul var(--sure) ease-in-out infinite; } @keyframes ds-suzul { 50% { translate: 0 calc(var(--guc) * -.4em); } }
+.ds-ef-salin { transform-origin: 50% 0; animation: ds-salin var(--sure) ease-in-out infinite; } @keyframes ds-salin { 0%, 100% { rotate: calc(var(--guc) * -8deg); } 50% { rotate: calc(var(--guc) * 8deg); } }
+.ds-ef-kalp { animation: ds-kalp var(--sure) ease-in-out infinite; } @keyframes ds-kalp { 0%, 45%, 100% { scale: 1; } 12%, 32% { scale: calc(1 + var(--guc) * .14); } 22% { scale: 1.01; } }
 
 .ds-flip { display: flex; gap: .14em; }
 .ds-kart { position: relative; height: 1.5em; line-height: 1.5em; min-width: 1.6em; padding: 0 .2em; perspective: 5em; }
@@ -211,12 +280,35 @@ const OGE_BICIM = `
 .ds-takvim .ust { background: var(--r2); font-size: .62em; line-height: 1.9; letter-spacing: .06em; } .ds-takvim .gun { font-size: 2.3em; line-height: 1.15; } .ds-takvim .alt { font-size: .56em; padding-bottom: .8em; opacity: .75; }
 .ds-hafta { display: flex; gap: .3em; } .ds-hafta div { width: 1.7em; line-height: 1.7em; border-radius: 50%; opacity: .6; } .ds-hafta .bugun { background: currentColor; opacity: 1; } .ds-hafta .bugun::first-letter { color: var(--kart); }
 .ds-buyukgun { display: flex; align-items: center; gap: .3em; text-align: left; } .ds-buyukgun .gun { font-size: 2.6em; line-height: 1; } .ds-buyukgun .yan { line-height: 1.25; }
+.ds-kontur { -webkit-text-stroke: .022em currentColor; -webkit-text-fill-color: transparent; }
+.ds-ikiton span:first-child { font-weight: 700; } .ds-ikiton span + span { color: var(--r2); margin-left: .08em; }
+.ds-kutular { display: flex; gap: .18em; } .ds-kutular span { min-width: 1.7em; padding: .16em .2em .12em; background: var(--kart); border-radius: .16em; }
+.ds-kutular span::after { display: block; font-size: .17em; line-height: 1.6; letter-spacing: .12em; opacity: .65; content: "SAAT"; } .ds-kutular span:nth-child(2)::after { content: "DAKİKA"; } .ds-kutular span:nth-child(3)::after { content: "SANİYE"; }
+.ds-matris { transform: none; } .ds-matris .ds-hane { width: .72em; }
+.ds-terminal { font-family: Consolas, monospace; } .ds-terminal::after { content: ""; display: inline-block; width: .5em; height: .85em; margin-left: .15em; vertical-align: -.1em; background: currentColor; animation: ds-imlec 1.1s steps(1) infinite; }
+@keyframes ds-imlec { 50% { opacity: 0; } }
+.ds-ikili { display: flex; gap: .12em; } .ds-ikili span:nth-child(2n+3) { margin-left: .14em; } .ds-ikili div { width: .24em; height: .24em; margin: .06em; border-radius: 50%; background: currentColor; opacity: .14; } .ds-ikili .yanik { opacity: 1; box-shadow: 0 0 .12em currentColor; }
+.ds-yorunge > div { font-size: .62em; } .ds-yorunge .dolan:nth-of-type(4) { opacity: .75; } .ds-yorunge .dolan:nth-of-type(6) { opacity: .5; }
+.ds-yol .yol { height: .09em; min-width: 2.6em; margin-top: .12em; border-radius: 1em; background: color-mix(in srgb, currentColor 22%, transparent); overflow: hidden; } .ds-yol .yol i { display: block; height: 100%; border-radius: 1em; background: var(--r2); }
+.ds-ay { padding: .7em .8em; margin: 0; background: var(--kart); border-radius: .5em; font-size: .6em; } .ds-ay .ust { font-size: 1.15em; font-weight: 700; padding-bottom: .5em; }
+.ds-ay .gunler { display: grid; grid-template-columns: repeat(7, 1.9em); line-height: 1.9em; } .ds-ay b { font-weight: 400; opacity: .5; } .ds-ay .bugun { background: var(--r2); border-radius: 50%; }
+.ds-serit { display: flex; gap: .2em; padding: .35em; margin: 0; background: var(--kart); border-radius: .5em; } .ds-serit div { width: 2em; padding: .3em 0; border-radius: .35em; opacity: .55; } .ds-serit div:nth-child(4) { background: var(--r2); opacity: 1; }
+.ds-serit span { display: block; } .ds-serit span:first-child { font-size: .55em; }
+.ds-rozet { padding: .35em 1em; margin: 0; background: var(--kart); border-radius: 2em; }
+.ds-egik .ds-ayrac { color: var(--r2); margin: 0 .08em; font-weight: 300; }
 
 .ds-muzik { display: flex; align-items: center; gap: .7em; text-align: left; }
 .ds-muzik img { width: 3.4em; height: 3.4em; object-fit: cover; border-radius: calc(var(--kose) * 3.4em); background: #0006; }
 .ds-muzik > div { width: calc(14em * var(--gx)); } .ds-muzik b, .ds-muzik div span { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; font-weight: inherit; }
 .ds-muzik div span { opacity: .75; font-size: .8em; }
-.ds-m-dikey { flex-direction: column; text-align: center; } .ds-m-dikey img { width: calc(14em * var(--gx)); height: calc(14em * var(--gx)); border-radius: calc(var(--kose) * 14em * var(--gx)); } .ds-m-yazi img { display: none !important; }
+.ds-m-dikey { flex-direction: column; text-align: center; } .ds-m-dikey img { width: calc(14em * var(--gx)); height: calc(14em * var(--gx)); border-radius: calc(var(--kose) * 14em * var(--gx)); } .ds-m-yazi img, .ds-m-baslik img { display: none !important; }
+.ds-m-sag { flex-direction: row-reverse; text-align: right; }
+.ds-m-kapak { display: block; position: relative; width: calc(14em * var(--gx)); height: calc(14em * var(--gx)); padding: 0; margin: 0; overflow: hidden; background: #0006; border-radius: calc(var(--kose) * 14em * var(--gx)); } .ds-m-kapak img { width: 100%; height: 100%; border-radius: 0; }
+.ds-m-kapak > div { position: absolute; left: 0; bottom: 0; width: 100%; padding: 2.4em .9em .7em; background: linear-gradient(#0000, #000c); }
+.ds-m-plak img { width: 6em; height: 6em; border-radius: 50%; border: 1.3em solid transparent; background: repeating-radial-gradient(circle, #0c0c0e 0 .06em, #2a2a30 .09em .13em) border-box; -webkit-mask: radial-gradient(circle, #0000 .2em, #000 .23em); mask: radial-gradient(circle, #0000 .2em, #000 .23em); animation: ds-plak 6s linear infinite; }
+.ds-durdu .ds-m-plak img { animation-play-state: paused; } @keyframes ds-plak { to { rotate: 1turn; } }
+.ds-m-mini { padding: .35em 1.2em .35em .35em; margin: 0; background: var(--kart); border-radius: 5em; } .ds-m-mini img { width: 2.6em; height: 2.6em; border-radius: 50%; } .ds-m-mini > div { width: calc(9em * var(--gx)); }
+.ds-m-baslik > div { width: calc(18em * var(--gx)); } .ds-m-baslik b { font-size: 2.2em; font-weight: 800; line-height: 1.15; } .ds-m-baslik div span { letter-spacing: .12em; }
 .ds-zemin { margin: 0; padding: .8em; background: color-mix(in srgb, var(--kart) 70%, transparent); border-radius: calc(var(--kose) * 3.4em + .5em); }
 .ds-metin { white-space: pre; min-width: .5em; min-height: 1.1em; }
 .ds-resim img { display: block; height: 3em; width: auto; border-radius: calc(var(--kose) * 100%); }
@@ -233,29 +325,29 @@ function ogeKur(o) {
 const gercekOlcu = o => o.tur === "cubuk" || o.tur === "muzik";
 
 function ogeBicimle(e, o, em) {
-  const ic = e.firstChild, m = modeli(o), s = e.style, p = o.guc / 100, isik = ["parlama", "nabiz", "titreme"].includes(o.efekt);
+  const ic = e.firstChild, m = modeli(o), s = e.style, p = o.guc / 100, ef = EFEKT[o.efekt] || EFEKT.yok, isik = ef.isik;
   s.fontSize = em + "px"; s.color = o.renk; s.opacity = o.gorunurluk / 100;
   s.fontFamily = `"${o.font}", "Segoe UI", sans-serif`; s.fontWeight = o.kalin ? 700 : 400; s.letterSpacing = m.yazi ? o.aralik / 100 + "em" : "";
   s.transform = `translate(-50%, -50%) rotate(${o.aci}deg)` + (gercekOlcu(o) ? "" : ` scale(${o.gx}, ${o.gy})`);
   for (const [k, v] of Object.entries({ r1: o.renk, r2: o.renk2, kart: o.kart, gx: o.gx, kose: (o.kose || 0) / 100, parlak: isik ? o.efektRenk : "transparent", yildiz: o.efektRenk, p: (isik ? p * .22 : 0) + "em",
-                                        sonuk: 1 - p * .9, golge: o.golge ? "drop-shadow(0 .03em .09em #000b)" : "drop-shadow(0 0 0 #0000)" })) s.setProperty("--" + k, v);
+                                        sonuk: 1 - p * .9, guc: p, sure: (ef.sure || 0) * 50 / o.efektHiz + "s", golge: o.golge ? "drop-shadow(0 .03em .09em #000b)" : "drop-shadow(0 0 0 #0000)" })) s.setProperty("--" + k, v);
   ic.style.textAlign = o.hiza || ""; s.zIndex = o.arkada ? 2 : 4;                    // 3: öndeki katman (cizim.js)
   e.classList.toggle("ds-oto", o.otoRenk !== "yok");
   ic.classList.toggle("ds-suz", o.golge || isik);
   ic.classList.toggle("ds-iki", !!(o.ikirenk && m.yazi && !m.kart && o.tur !== "muzik"));
   ic.classList.toggle("ds-zemin", !!o.zemin);
   for (const k of Object.keys(EFEKT)) ic.classList.toggle("ds-ef-" + k, k !== "yok" && k === o.efekt);
-  const y = e.querySelector(".ds-yildizlar");
-  if (o.efekt !== "yildiz") y?.remove();
-  else if (!y) {
-    const d = yeniEl("div", "ds-yildizlar");
+  const y = e.querySelector(".ds-yildizlar"), taneler = "ds-yildizlar ds-yd-" + o.efekt;
+  if (y && y.className !== taneler) y.remove();
+  if (ef.tane && y?.className !== taneler) {
+    const d = yeniEl("div", taneler);
     for (let i = 0; i < 14; i++) {                           // sabit ama dağınık yerler
-      const u = yeniEl("u"); u.style.cssText = `left:${(i * 61.8 + 7) % 100}%;top:${(i * 37.3 + 11) % 100}%;animation-delay:${-(i * 1.37) % 2.8}s;--b:${.6 + i * 7 % 5 / 4}`; d.append(u);
+      const u = yeniEl("u"); u.style.cssText = `left:${(i * 61.8 + 7) % 100}%;top:${(i * 37.3 + 11) % 100}%;animation-delay:calc(var(--sure) * ${-(i * .489) % 1});--b:${.6 + i * 7 % 5 / 4}`; d.append(u);
     }
     e.append(d);
   }
   if (o.tur === "cubuk") {
-    const c = ic.firstChild, [w, h] = o.model === "halka" ? [8, 8] : [12.8, 3], W = Math.max(8, Math.round(w * em * o.gx)), H = Math.max(8, Math.round(h * em * o.gy));
+    const c = ic.firstChild, [w, h] = ["halka", "daire"].includes(o.model) ? [8, 8] : [12.8, 3], W = Math.max(8, Math.round(w * em * o.gx)), H = Math.max(8, Math.round(h * em * o.gy));
     c.style.width = W + "px"; c.style.height = H + "px";
     if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     c._bos = false;
@@ -310,15 +402,26 @@ function sesCiz(e, o, ses) {
       kutu(r, -w / 2, Math.max(enAz, v[i] * uz), w);
     }
     x.setTransform(1, 0, 0, 1, 0, 0);
-  } else if (o.model === "dalga") {
-    const Y = i => H - 2 - v[i] * (H - 4), X = i => i / (n - 1) * W;
-    x.beginPath(); x.moveTo(0, Y(0));
-    for (let i = 1; i < n; i++) x.quadraticCurveTo(X(i - 1), Y(i - 1), (X(i - 1) + X(i)) / 2, (Y(i - 1) + Y(i)) / 2);
-    x.lineTo(W, Y(n - 1)); x.lineWidth = Math.max(2, H * .025); x.lineJoin = "round"; x.stroke();
-    x.lineTo(W, H); x.lineTo(0, H); x.globalAlpha = .3; x.fill(); x.globalAlpha = 1;
+  } else if (["dalga", "ikiz", "daire"].includes(o.model)) {
+    const egri = L => { for (let i = 1; i < L.length; i++) { const [a, b] = L[i - 1], [c, d] = L[i]; x.quadraticCurveTo(a, b, (a + c) / 2, (b + d) / 2); } x.lineTo(...L.at(-1)); };
+    const doldur = () => { x.globalAlpha = .3; x.fill(); x.globalAlpha = 1; };
+    x.lineWidth = Math.max(2, H * .025); x.lineJoin = "round"; x.beginPath();
+    if (o.model === "daire") {
+      const L = v.map((d, i) => { const a = i / n * 2 * Math.PI + (o.simetri ? Math.PI / 2 : -Math.PI / 2), r = .28 + d * .2; return [W / 2 + Math.cos(a) * r * W, H / 2 + Math.sin(a) * r * H]; });
+      const [a, b] = [L[n - 1], L[0]]; x.moveTo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);       // başı ve sonu aynı yumuşaklıkta birleşir
+      L.forEach((p, i) => { const s = L[(i + 1) % n]; x.quadraticCurveTo(...p, (p[0] + s[0]) / 2, (p[1] + s[1]) / 2); });
+      x.closePath(); x.stroke(); doldur();
+    } else if (o.model === "ikiz") {
+      const L = y => v.map((d, i) => [i / (n - 1) * W, H / 2 + y * Math.max(1, d * (H / 2 - 3))]), ust = L(-1), alt_ = L(1).reverse();
+      x.moveTo(...ust[0]); egri(ust); x.lineTo(...alt_[0]); egri(alt_); x.closePath(); x.stroke(); doldur();
+    } else {
+      const L = v.map((d, i) => [i / (n - 1) * W, H - 2 - d * (H - 4)]);
+      x.moveTo(...L[0]); egri(L); x.stroke(); x.lineTo(W, H); x.lineTo(0, H); doldur();
+    }
   } else for (let i = 0; i < n; i++) {
     const X = i * adim + (adim - gen) / 2, h = Math.max(enAz, v[i] * H);
     if (o.model === "ayna") kutu(X, (H - h) / 2, gen, h);
+    else if (o.model === "yansima") { const u = H * .68, y = Math.max(enAz, v[i] * u); kutu(X, u - y, gen, y); x.globalAlpha = .25; kutu(X, u + H * .02, gen, y * .45); x.globalAlpha = 1; }
     else if (o.model === "nokta") { const g = Math.min(gen, H / 4); kutu(X + (gen - g) / 2, (H - g) * (1 - v[i]), g, g); }
     else if (o.model === "blok") {
       const K = 14, bh = H / K;

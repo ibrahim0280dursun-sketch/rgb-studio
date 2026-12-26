@@ -291,6 +291,7 @@ class Sahne {
     else { veri = { ...veri }; this.sonOlay[ad] = veri; }
     if (ad === "MediaProperties") this.sarkiYaz({ ad: veri.title, sanatci: veri.artist });
     if (ad === "MediaThumbnail") this.sarkiYaz({ kapak: veri.thumbnail });
+    if (ad === "MediaPlayback") this.kok.classList.toggle("ds-durdu", veri.state !== 1);      // 1: çalıyor
     this._ilet({ olay: ad, veri });
   }
   webFare(tur, x, y) {                                       // pencere pikseli -> her çerçevenin kendi pikseli
