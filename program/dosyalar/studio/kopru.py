@@ -33,6 +33,7 @@ from . import dpi as _dpi
 from .telefon import guvenlik_duvari
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import FPS_CHOICES
+from .kamera import Kamera
 from .kopru_cihaz import KopruCihaz
 from .kopru_gorunum import KopruGorunum
 from .kopru_isik import KopruIsik
@@ -62,6 +63,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
+        self._kamera = Kamera()
         self._ozellik_kilit = threading.Lock()
         self._pawnio_kilit = threading.Lock()
         self._renk_kilit = threading.RLock()      # görev çubuğunun dosyasına ve renk_* ayarlarına aynı anda tek iş yazar
@@ -138,7 +140,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not self._app.s.get("phone_remote"):
             return
         if not acik and self._telefon:
-            self._telefon.durdur()
+            self._telefon_durdur()
             KEYS.stop_all()
         kural = guvenlik_duvari(acik)
         if acik:

@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
@@ -47,6 +48,9 @@ public class MainActivity extends Activity {
     private static final String BAS = "file:///android_asset/index.html";
     private WebView web;
     private SharedPreferences kayit;
+    private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
+    private String kameraIstek = "";                       // izin sorulurken seçilen kamera
+    private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
     private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
     private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
     private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
@@ -67,6 +71,7 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView w, String adres, Bitmap simge) {
+                kameraDur();
                 ekranAyarla(false, false, false);          // bağlantı koptu / yenilendi: karanlık ya da tam ekran kalmasın
             }
 
@@ -111,13 +116,15 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0));
     }
 
-    /** tam: çubuklar gizli; acik: ekran kendiliğinden kapanmaz; kisik: en düşük parlaklık. */
+    /** tam: çubuklar gizli; acik: ekran kendiliğinden kapanmaz; kisik: en düşük parlaklık. Kamera yayınında ekran hep açık ve kısıktır. */
     private void ekranAyarla(boolean tam, boolean acik, boolean kisik) {
+        ekranAcik = acik;
+        ekranKisik = kisik;
         Window w = getWindow();
-        if (acik) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (acik || kamera != null) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams p = w.getAttributes();
-        p.screenBrightness = kisik ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        p.screenBrightness = kisik ? 0.01f : kamera != null ? 0.1f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         if (android.os.Build.VERSION.SDK_INT >= 28)        // çentiğin yanı da kullanılsın: sayfa safe-area ile boşluk bırakır
             p.layoutInDisplayCutoutMode = tam ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
@@ -136,6 +143,53 @@ public class MainActivity extends Activity {
     protected void onPause() {
         web.onPause();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        kameraDur();                                       // Android arka plandaki uygulamaya kamerayı vermez
+        super.onStop();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int no, String[] izinler, int[] yanit) {
+        if (yanit.length > 0 && yanit[0] == PackageManager.PERMISSION_GRANTED) kameraBasla(kameraIstek);
+        else kameraYaz("", "Kamera izni verilmedi. Telefonun ayarlarından RGB Studio'ya kamera izni ver.");
+    }
+
+    /** yon: "on" / "arka". Yalnızca ev ağındaki bilgisayara yollar. */
+    private void kameraBasla(String yon) {
+        Uri u = Uri.parse(String.valueOf(web.getUrl()));
+        if (!"http".equals(u.getScheme()) || !bilgisayarMi(u)) return;
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            kameraIstek = yon;
+            requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 1);
+            return;
+        }
+        kameraDur();
+        Kamera[] yeni = new Kamera[1];
+        yeni[0] = kamera = new Kamera(this, yazi -> runOnUiThread(() -> {
+            if (kamera != yeni[0]) return;                 // bu arada öteki kameraya geçildi
+            kamera = null;
+            ekranAyarla(tamEkran, ekranAcik, ekranKisik);
+            kameraYaz("", yazi);
+        }));
+        ekranAyarla(tamEkran, ekranAcik, ekranKisik);
+        kamera.basla(u.getHost(), PORT, kayit.getString("anahtar", ""), "on".equals(yon));
+        kameraYaz(yon, "");
+    }
+
+    private void kameraDur() {
+        Kamera k = kamera;
+        kamera = null;
+        if (k == null) return;
+        k.dur();
+        ekranAyarla(tamEkran, ekranAcik, ekranKisik);
+        kameraYaz("", "");
+    }
+
+    private void kameraYaz(String yon, String yazi) {
+        web.evaluateJavascript("window.kameraDurum&&kameraDurum(" + JSONObject.quote(yon) + "," + JSONObject.quote(yazi) + ")", null);
     }
 
     @Override
@@ -348,6 +402,15 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void ekran(boolean tam, boolean acik, boolean kisik) {
             runOnUiThread(() -> ekranAyarla(tam, acik, kisik));
+        }
+
+        /** Telefonu bilgisayarın kamerası yapar: "on" / "arka"; "" durdurur. Durum sayfadaki kameraDurum(yon, yazi)'ye gider. */
+        @JavascriptInterface
+        public void kamera(String yon) {
+            runOnUiThread(() -> {
+                if (yon.isEmpty()) kameraDur();
+                else kameraBasla(yon);
+            });
         }
 
         /** Bağlı bilgisayarın sunduğu APK'yı indirir ve kurar (onayı Android sorar). */

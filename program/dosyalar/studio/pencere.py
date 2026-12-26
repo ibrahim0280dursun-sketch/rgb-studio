@@ -149,7 +149,7 @@ def run(app):
                 relaunch(["--restarted"])
             closing.append(1)
             if api._telefon:
-                api._telefon.durdur()     # tünel süreci geride kalmasın
+                api._telefon_durdur()     # tünel süreci geride kalmasın
             app._quit()
             win.destroy()
             return
@@ -205,7 +205,7 @@ def run(app):
                 failed.append(1)
                 closing.append(1)
                 if api._telefon:
-                    api._telefon.durdur()
+                    api._telefon_durdur()
                 win.destroy()
                 return
             if not gorunur[0] and api._loaded and gizlendi[0] is not None and time.monotonic() - gizlendi[0] > UYKU:
@@ -254,5 +254,5 @@ def run(app):
         if not windows_kapaniyor and time.time() - t0 > LOAD_TIMEOUT:      # hemen kapanan pencere sonsuz döngüye girmesin
             relaunch(["--restarted", "--tray"])
         if api._telefon:
-            api._telefon.durdur()
+            api._telefon_durdur()
         app._quit()

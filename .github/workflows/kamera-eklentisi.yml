@@ -1,0 +1,28 @@
+# Kamera eklentisi (kamera-eklentisi/) değişince derler ve sınar; çıkan DLL elle program/dosyalar/kamera_eklentisi/ içine konur.
+name: Kamera eklentisi
+
+on:
+  push:
+    paths: ["kamera-eklentisi/**", ".github/workflows/kamera-eklentisi.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  derle:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Media Foundation (sunucu Windows'unda kapalı gelir)
+        shell: powershell
+        run: if (-not (Test-Path "$env:windir\System32\mfreadwrite.dll") -or -not (Test-Path "$env:windir\System32\mfsensorgroup.dll")) { Install-WindowsFeature Server-Media-Foundation }
+      - name: Derle ve sına
+        shell: cmd
+        run: kamera-eklentisi\derle.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kamera-eklentisi
+          path: kamera-eklentisi/cikti/kamera.dll
+          if-no-files-found: error

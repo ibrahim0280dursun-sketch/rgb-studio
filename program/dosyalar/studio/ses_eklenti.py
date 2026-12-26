@@ -137,40 +137,43 @@ def yaz(s, once=None):
     return ""
 
 
-def calistir(adim, cikislar=()):
-    """ses_eklentisi.ps1'i yönetici izniyle çalıştırır (yönetici değilsek Windows sorar), bitene kadar bekler.
-    Dönüş: hata metni ya da ""."""
-    with _is:
-        klasor = tempfile.mkdtemp(prefix="rgb_ses_")
-        sonuc = os.path.join(klasor, "sonuc.txt")
-        open(sonuc, "w").close()        # baştan biz açarız: yöneticinin açtığı dosyayı yönetici olmayan RGB Studio okuyamaz
-        arg = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(KAYNAK, "ses_eklentisi.ps1"), "-Adim", adim, "-Sonuc", sonuc]
-        arg += ["-Cikis", ",".join(map(_guid, cikislar))] if cikislar else []
-        if KOK or is_admin():
-            komut = ["powershell", *arg, *(["-Kok", KOK] if KOK else [])]
-        else:
-            satir = re.sub("(['‘’‚‛])", r"\1\1", subprocess.list2cmdline(arg))      # PowerShell kıvrık kesme işaretini de tırnak sayar
-            komut = ["powershell", "-NoProfile", "-Command", f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '{satir}'"]
-        try:
-            subprocess.run(komut, capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
-            with open(sonuc, encoding="utf-8") as f:
-                hata = f.read().strip()
-            if not hata:                # betik hiç çalışmadı
-                hata = "İşlem başlatılamadı" if KOK or is_admin() else "Yönetici izni verilmedi"
-            hata = "" if hata == "tamam" else hata
-        except (OSError, subprocess.TimeoutExpired) as e:
-            hata = f"İşlem tamamlanamadı: {e}"
-        finally:
+def betik_calistir(betik, adim, ek=(), yonetici=True):
+    """Yanındaki dosyalarla çalışan PowerShell betiğini (-Adim, -Sonuc) yönetici izniyle çalıştırır (yönetici değilsek Windows sorar),
+    bitene kadar bekler. Dönüş: hata metni ya da ""."""
+    klasor = tempfile.mkdtemp(prefix="rgb_betik_")
+    sonuc = os.path.join(klasor, "sonuc.txt")
+    open(sonuc, "w").close()        # baştan biz açarız: yöneticinin açtığı dosyayı yönetici olmayan RGB Studio okuyamaz
+    arg = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", betik, "-Adim", adim, "-Sonuc", sonuc, *ek]
+    dogrudan = not yonetici or is_admin()
+    if dogrudan:
+        komut = ["powershell", *arg]
+    else:
+        satir = re.sub("(['‘’‚‛])", r"\1\1", subprocess.list2cmdline(arg))      # PowerShell kıvrık kesme işaretini de tırnak sayar
+        komut = ["powershell", "-NoProfile", "-Command", f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '{satir}'"]
+    try:
+        subprocess.run(komut, capture_output=True, stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=300)
+        with open(sonuc, encoding="utf-8") as f:
+            hata = f.read().strip()
+        if not hata:                # betik hiç çalışmadı
+            hata = "İşlem başlatılamadı" if dogrudan else "Yönetici izni verilmedi"
+        hata = "" if hata == "tamam" else hata
+    except (OSError, subprocess.TimeoutExpired) as e:
+        hata = f"İşlem tamamlanamadı: {e}"
+    finally:
+        for sil, yol in ((os.remove, sonuc), (os.rmdir, klasor)):
             try:
-                os.remove(sonuc)
+                sil(yol)
             except OSError:
                 pass
-            try:
-                os.rmdir(klasor)
-            except OSError:
-                pass
-    gunluk(f"ses eklentisi: {adim}: {hata or 'tamam'}")
+    gunluk(f"{os.path.basename(betik)}: {adim}: {hata or 'tamam'}")
     return hata
+
+
+def calistir(adim, cikislar=()):
+    """ses_eklentisi.ps1'i çalıştırır. Dönüş: hata metni ya da ""."""
+    with _is:
+        return betik_calistir(os.path.join(KAYNAK, "ses_eklentisi.ps1"), adim,
+                              [*(["-Cikis", ",".join(map(_guid, cikislar))] if cikislar else []), *(["-Kok", KOK] if KOK else [])], yonetici=not KOK)
 
 
 def engel():

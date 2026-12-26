@@ -188,6 +188,40 @@ sayfalar.sistem = (() => {
     return k;
   }
 
+  // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes); yayını telefon başlatır, burada izlenir ----
+  function kameraKarti() {
+    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. Yalnızca evdeki ağda ve RGB Studio açıkken çalışır; ses gelmez, görüntü kaydedilmez."));
+    const govde = el("div");
+    k.append(govde);
+    let cizili = "", mesgul = false;
+    const kur = (yazi, sinif, a) => dugme(yazi, sinif, async () => {
+      mesgul = true;
+      govde.replaceChildren(aciklama("Windows'un izin sorusunu yanıtla…"));
+      const r = await py("kamera_kur", a);
+      mesgul = false;
+      if (r.uyari) bilgi(r.uyari);
+      ciz(r, true);
+    });
+    function ciz(v, zorla) {
+      const imza = JSON.stringify(v);
+      if (!zorla && imza === cizili) return;
+      cizili = imza;
+      if (v.engel) return govde.replaceChildren(aciklama(v.engel));
+      if (!v.kurulu) return govde.replaceChildren(aciklama("Kurarken Windows bir kez yönetici izni sorar."), sira(kur("Kamerayı kur", "ana", true)));
+      const dugmeler = (v.yayin || v.eski ? esit : sira)(...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
+        ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false));
+      dugmeler.classList.add("ust-bosluk");
+      govde.replaceChildren(
+        el("p", "metin", v.hata || (!v.acik ? "Kamera kapalı. Yukarıdan \"Telefondan kontrole izin ver\"i aç."
+          : v.yayin ? `"${v.yayin}" şu an kamera.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Kamera'yı aç.")),
+        dugmeler);
+    }
+    const bak = async () => { if (!mesgul) { const v = await py("kamera"); if (!mesgul) ciz(v); } };
+    const yoklama = setInterval(() => { if (k.isConnected) bak(); else clearInterval(yoklama); }, 2000);
+    bak();
+    return k;
+  }
+
   function ciz(v) {
     const kok = document.getElementById("ss-govde");
     if (!kok) return;
@@ -213,7 +247,7 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti()]),
+      ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti(), kameraKarti()]),
       kart("Kısayol", aciklama("Varsa eskisinin üstüne yazılır."),
         sira(dugme("Masaüstüne kısayol oluştur", "ana", async () => bilgi(await py("kisayol_olustur"))))),
       kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),

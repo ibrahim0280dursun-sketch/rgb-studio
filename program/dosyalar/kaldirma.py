@@ -102,6 +102,7 @@ def close_app():
     pids = [p for p in (r.stdout or "").split() if p.isdigit()]
     line(f"  {len(pids)} takılı işlem zorla kapatıldı." if pids else "  Kapalı.")
     ses_eklentisini_kaldir()
+    kamerayi_kaldir()
 
 
 def ses_eklentisini_kaldir():
@@ -116,6 +117,18 @@ def ses_eklentisini_kaldir():
     line(f"  Ekolayzır eklentisi kaldırılamadı ({hata}). Şu dosyayı çalıştır: "
          + os.path.join(os.environ.get("ProgramFiles", ""), "RGB Studio Ses Onarim", "Sesi onar.bat") if hata
          else "  Ekolayzır eklentisi kaldırıldı; Windows'un ses koruması bilgisayar yeniden başlayınca açılır.")
+
+
+def kamerayi_kaldir():
+    """Telefon kamerası kurulduysa Windows'taki eklentisini siler. Program silinmeden önce: betik onun klasöründe."""
+    try:
+        from studio import kamera
+        if not kamera.kurulu():
+            return
+        hata = kamera.calistir("kaldir")
+    except Exception as e:
+        hata = str(e)
+    line(f"  Telefon kamerası kaldırılamadı ({hata})." if hata else "  Telefon kamerası kaldırıldı.")
 
 
 def remove_shortcuts_and_autostart():

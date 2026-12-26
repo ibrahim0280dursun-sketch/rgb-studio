@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 10;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 11;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -394,6 +394,19 @@ $("ses-tusu").hidden = !sesTuslu;
 if (sesTuslu) { sesTusuCiz(); $("ses-tusu").onclick = () => { KABUK.yaz("ses_tusu", KABUK.oku("ses_tusu") === "1" ? "" : "1"); sesTusuCiz(); }; }
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
+
+// ---- telefonu bilgisayarın kamerası yap (uygulama 2.8, Kamera.java; evde) ----
+$("kamera-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < 11 || UZAK;
+window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera ("" yok) ve bittiyse nedeni
+  for (const b of document.querySelectorAll("[data-kamera]")) {
+    const secili = !!yon && b.dataset.kamera === yon;
+    if (b.dataset.kamera) { b.classList.toggle("secili", secili); b.setAttribute("aria-pressed", secili); } else b.hidden = !yon;
+  }
+  $("kamera-adi").textContent = yon ? "Yayında" : "";
+  $("kamera-yazi").textContent = yazi || (yon ? "Uygulama açık kalsın: başka uygulamaya geçince ya da ekran kapanınca yayın durur." : "");
+  $("kamera-yazi").hidden = !$("kamera-yazi").textContent;
+};
+for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KABUK.kamera(b.dataset.kamera);
 
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz

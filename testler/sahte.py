@@ -86,6 +86,11 @@ def kur(ad, delays=None):
         ses_eklenti.kurulu=lambda: False; ses_eklenti.calistir=ses_yok
     except ImportError: pass
     try:
+        from studio import kamera                # gerçek Windows kamerası açılmasın
+        def kamera_yok(*a): raise AssertionError("gerçek kamera")
+        kamera.kurulu=lambda: False; kamera.calistir=kamera_yok
+    except ImportError: pass
+    try:
         from studio import gorev_cubugu          # gerçek görev çubuğunun ayarına yazılmasın
         gorev_cubugu.KLASOR=tempfile.mkdtemp(prefix="rgb_ttb_"); gorev_cubugu.MAGAZA_AYARI=""
     except ImportError: pass
