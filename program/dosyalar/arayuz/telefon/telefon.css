@@ -37,7 +37,6 @@ input:not([type=range]):not([type=color]) {
 #pencere-govde:not(:empty) { margin-bottom: 14px; }
 .onizle { width: 56px; height: 56px; border-radius: var(--kose-kucuk); margin: 0 auto 14px; }
 #modlar, #tek-fanlar { display: flex; flex-direction: column; gap: 10px; }
-#tek-fanlar { margin-top: 10px; }
 details[open] > summary { margin-bottom: 8px; }
 details > .ipucu { margin-top: 8px; }
 .satir + details { margin-top: 8px; }
@@ -99,9 +98,14 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #yt-yazi, #ekle-yazi { width: 100%; text-align: left; }
 #kisayollar:empty, #adaylar:empty, #ekle-ipucu:empty { display: none; }
 #isi.sicak { color: var(--tehlike); opacity: 1; font-weight: 700; }
+/* ---- PC sayfası: sekmeler, her bölüm ayrı ---- */
+#pc-sekmeler { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+#pc-sekmeler .tus { height: 48px; padding: 0 4px; }
+.pc-grup { display: flex; flex-direction: column; gap: var(--bosluk); }
+.pc-grup h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.pc-grup h2 small { font-size: .8em; font-weight: 400; opacity: .7; }
 /* ---- ses ---- */
-#ses-tusu { width: 100%; margin-top: 12px; }
-#sesler { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+#sesler { display: flex; flex-direction: column; gap: 12px; }
 .ses-satir { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: center; }
 .ses-satir label { padding: 0; }
 .ses-satir label span { display: flex; justify-content: space-between; gap: 8px; }
@@ -205,7 +209,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-tus.hayalet { position: fixed; z-index: 20; pointer-events: none; opacity: .9; }
 #deste-alt { flex: none; display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; height: 40px; }
 #deste-alt .dugme { width: 104px; height: 36px; padding: 0; }
-#deste-ayar { grid-column: 3; }
+#deste-ayar, #deste-sayfa-is { grid-column: 3; }
 #deste-noktalar { grid-column: 2; grid-row: 1; display: flex; justify-content: center; }
 #deste-noktalar button { width: 32px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
 #deste-noktalar button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yazi); opacity: .35; }

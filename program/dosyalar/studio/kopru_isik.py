@@ -444,7 +444,7 @@ class KopruIsik:
             if p["name"] == eski:
                 p["name"] = yeni
         self._kipler.sema_ad(eski, yeni)
-        self._app.s["deste"] = deste.ad_degisti(self._app.s["deste"], "sema", eski, yeni)
+        deste.ad_degisti(a.s, "sema", eski, yeni)
         return self._isik()
 
     def sema_fav(self, ad):

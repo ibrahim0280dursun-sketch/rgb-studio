@@ -186,7 +186,7 @@ async function renkSec(hex) {
 }
 
 // başlığa dokununca kapanan bölümler: kullanıcının seçimi hatırlanır; seçmediyse yalnızca bunlar açık gelir (uzun listeler kapalı)
-const ACIK_GELEN = ["Cihazlar", "Efektler", "Favoriler", "Renkler", "Şemalar", "Fan ön ayarları", "Bilgisayar", "Ses", "Uygulama"];
+const ACIK_GELEN = ["Cihazlar", "Efektler", "Favoriler", "Renkler", "Şemalar"];
 const bolumler = JSON.parse(localStorage.getItem("bolumler")) || Object.fromEntries(JSON.parse(localStorage.getItem("kapali") || "[]").map((ad) => [ad, false]));      // "kapali": 14.8'e kadarki kayıt
 function katlanir(d) {
   d.open = bolumler[d.dataset.ad] ?? ACIK_GELEN.includes(d.dataset.ad);
@@ -270,7 +270,7 @@ function fanCiz() {
   $("isi").textContent = isi.map((k) => `${k.ad === "CPU" ? "İşlemci" : k.ad} ${Math.round(k.derece)}°`).join(" · ");
   $("isi").classList.toggle("sicak", !!fan?.sicak);
   $("fan-bolum").hidden = !fanGorunur && !isi.length;
-  $("fan-on").hidden = !fanGorunur; $("fan-yok").hidden = fanGorunur;
+  $("fan-on").hidden = $("tek-kart").hidden = !fanGorunur; $("fan-yok").hidden = fanGorunur;
   if (!fanGorunur) return;
   degistiyse("fan", [kontrol.map((f) => [f.ad, f.baslik, f.cfg]), fan.hazirlar], () => {
     const hepsiSabit = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_SABIT);
@@ -362,7 +362,6 @@ for (const b of document.querySelectorAll("[data-pc]")) b.onclick = () => bilgis
 let zamanIs = "uyut";
 function zamanCiz(z) {
   const yazi = z ? `${z.dk} dk sonra ${z.is === "uyut" ? "uyuyacak" : "kapanacak"}` : "";
-  $("pc-zaman").textContent = yazi;
   $("zaman-iptal").hidden = !z;
   $("zaman-yazi").textContent = yazi;
 }
@@ -469,7 +468,7 @@ function sesCiz(d) {
 let sesOkunuyor = false;
 async function sesYokla(zorla = false) {
   if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden
-    || !(zorla === true || window.desteSesli?.() || $("ses-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden)) return;
+    || !(zorla === true || window.desteSesli?.() || ekranda("ses-bolum"))) return;
   const basla = performance.now();
   sesOkunuyor = true;
   try {
@@ -477,7 +476,20 @@ async function sesYokla(zorla = false) {
     if (!surukleme && !bekleyen && basla >= sonEylem) sesCiz(d);      // bu arada dokunulduysa eski veri
   } catch (e) { /* şeridi py / yokla gösterir */ } finally { sesOkunuyor = false; }
 }
-$("ses-bolum").addEventListener("toggle", sesYokla);
+
+// ---- PC sayfasının sekmeleri: içinde görünür kart olmayan sekme gizlenir, seçilen sonra görünürse ona dönülür ----
+const ekranda = (id) => $(id).offsetParent !== null;
+function pcSekme(secilen) {
+  if (secilen) localStorage.setItem("pc-sekme", secilen);
+  const gruplar = [...document.querySelectorAll("[data-grup]")], olur = gruplar.filter((g) => [...g.children].some((k) => !k.hidden)).map((g) => g.dataset.grup);
+  const ad = [localStorage.getItem("pc-sekme"), ...olur].find((x) => olur.includes(x));
+  for (const g of gruplar) g.hidden = g.dataset.grup !== ad;
+  for (const b of document.querySelectorAll("[data-sekme]")) {
+    b.hidden = !olur.includes(b.dataset.sekme);
+    b.classList.toggle("secili", b.dataset.sekme === ad); b.setAttribute("aria-pressed", b.dataset.sekme === ad);
+  }
+}
+for (const b of document.querySelectorAll("[data-sekme]")) b.onclick = () => { pcSekme(b.dataset.sekme); sesYokla(); if (ekranda("fan-bolum")) fanYokla(); };
 
 // ---- alt menü: sayfalar ----
 function sayfaAc(ad) {
@@ -534,7 +546,7 @@ function fareIzni(acik) {
   $("ekran-kutu").hidden = !acik;
   $("ekran-izin").hidden = acik;
   $("fare-izin").textContent = $("ekran-izin").textContent = UZAK ? "Bu sayfa yalnızca evdeki ağda çalışır."
-    : "Bu sayfa için bilgisayarda izin ver: Sistem > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
+    : "Bu sayfa için bilgisayarda izin ver: Telefon > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
   if (acik) ekranOku();
 }
 // her yoklamada: ekran sonradan takılıp çıkarılabilir
@@ -782,7 +794,7 @@ function kipFormu(eski) {
   });
   $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
     kart("Açılacaklar", ...(fareAcik ? [el("p", { className: "ipucu", textContent: "Sırayla açılır, sonuncusu önde kalır." }), acilacak, ara, adaylar, ipucu]
-      : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Sistem > Telefondan kontrol." }), acilacak])),
+      : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Telefon > Telefondan kontrol." }), acilacak])),
     el("div", { className: "satir" }, tus("Vazgeç", false, kapat), kaydet, ...(eski ? [sil] : [])));
   $("kip-liste").hidden = true; $("kip-form").hidden = false;
   scrollTo(0, 0);
@@ -818,6 +830,7 @@ async function yokla() {
     isik = i;
     ciz();
     window.desteYokla?.();
+    pcSekme();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
     if (e.message !== ULASILMIYOR) return;
     kanalKapat(kanal, false);        // ağ değişmiş olabilir: ölü bağlantıya yazmayı sürdürmesin
@@ -846,7 +859,7 @@ setInterval(() => {
   if (!anahtar) return;
   yokla();
   sesYokla();
-  if (++tur % (window.desteFanli?.() || $("fan-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+  if (++tur % (window.desteFanli?.() || ekranda("fan-bolum") ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); if (anahtar) surumDenetle(); } });
 

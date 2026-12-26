@@ -37,10 +37,10 @@ PORT = 46771
 IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "sema_degistir", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "zamanla", "tel_eq", "deste", "deste_kaydet",
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "zamanla", "tel_eq", "deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
                     "tel_tuslar", "tel_kisayol", "tel_makro"})
 EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "tel_eq", "deste_kaydet",
+                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "tel_eq", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
                   "tel_tuslar", "tel_kisayol", "tel_makro"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
 OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar", "deste"}      # sonrasında PC sayfası yenilenmez
 KOD_SURE = 120

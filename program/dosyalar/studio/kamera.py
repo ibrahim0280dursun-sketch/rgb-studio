@@ -202,7 +202,7 @@ class Kamera:
         """Yayını `ad` telefonuna verir; hata metni ya da "". Aynı telefon yeniden bağlanınca eski bağlantısı düşer."""
         with self._kilit:
             if not self.acik:
-                return self.hata or "Bilgisayarda telefon kamerası kurulu değil: Sistem > Telefon kamerası"
+                return self.hata or "Bilgisayarda telefon kamerası kurulu değil: Telefon > Telefon kamerası"
             if self.yayin and self.yayin != ad:
                 return f'Şu an "{self.yayin}" kamera olarak kullanılıyor'
             eski, self.yayin, self._kesen = self._kesen, ad, kesen

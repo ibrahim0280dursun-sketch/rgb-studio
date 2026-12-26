@@ -383,7 +383,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar"),
                                      "extra": veri.get("ekler")})
         if veri.get("makro_ad"):                     # [eski, yeni]: telefondaki makro tuşu yeni adı izler
-            a.s["deste"] = deste.ad_degisti(a.s["deste"], "makro", *veri["makro_ad"])
+            deste.ad_degisti(a.s, "makro", *veri["makro_ad"])
         self._tus_kancalari()
         self._kaydet()
         return self.tuslar(veri.get("harfler"))
