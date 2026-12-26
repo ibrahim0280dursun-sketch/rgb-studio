@@ -281,7 +281,9 @@ del k._ekranda.kucult
 _o = {"is": "ac", "d": "C:\\Oyun Yeri\\o.exe", "ad": "Oyun", "ekran": 1}
 v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac", "d": "calc.exe"}, {"is": "yok"}, "çöp", {"is": "parlaklik", "d": 500},
                     {"is": "medya", "d": "sil"}, {"is": "bilgisayar", "d": "yeniden"}, {"is": "guc", "ad": "x" * 99, "renk": "red"}, None, None]})
-assert (v["boy"], v["karart"]) == ("5x3", 5) and v["yatay"] is v["acik"] is v["titre"] is True
+assert (v["boy"], v["karart"]) == ("5x3", 5) and v["yatay"] is v["acik"] is v["titre"] is True and v["gecis_dikey"] is False
+assert k.deste_kaydet({"gecis_dikey": True})["gecis_dikey"] is True and k.deste_kaydet({"gecis_dikey": "x"})["gecis_dikey"] is False
+k.deste_kaydet(v)
 assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
 assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
 assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 90

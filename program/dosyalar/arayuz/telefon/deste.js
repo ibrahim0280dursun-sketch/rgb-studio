@@ -1,6 +1,6 @@
 // Telefon yan çevrilince açılan tuş ızgarası (düzeni bilgisayarda: studio/deste.py). telefon.js'ten sonra yüklenir, onun işlevlerini kullanır.
 "use strict";
-let deste = null, desteAcik = false;      // deste: {yatay, boy, yan, acik, karart, titre, tuslar}; desteAcik: ızgara ekranda
+let deste = null, desteAcik = false;      // deste: {yatay, gecis_dikey, boy, yan, acik, karart, titre, tuslar}; desteAcik: ızgara ekranda
 let desteDuzen = false;                   // düzenleniyor: dokununca form açılır, sürükleyince yer değişir
 const DESTE_EN_COK = 90;                  // deste.py EN_COK
 const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekranı açık tutabiliyor mu (2.6)
@@ -258,12 +258,14 @@ function desteTasi(l, i, j, b) {
   y[i] = null;
   return desteYerlestir(y, j, l[i], b, yerler(i, olcu(l[i]), b) || []);
 }
-const desteSayfa = () => { const k = $("deste-sayfalar"); return Math.round(k.scrollLeft / (k.clientWidth || 1)); };
+// sayfalar yan yana ya da (ayar gecis_dikey) alt alta; yön kabın sınıfından okunur
+const desteDikey = () => $("deste-sayfalar").classList.contains("dikey");
+const desteSayfa = () => { const k = $("deste-sayfalar"); return Math.round(desteDikey() ? k.scrollTop / (k.clientHeight || 1) : k.scrollLeft / (k.clientWidth || 1)); };
 function desteCiz() {
   if (!desteAcik || surukle) return;
   const [s, r] = desteBoy(), n = s * r;
-  degistiyse("deste", [deste.boy, deste.tuslar, deste.yan, desteDuzen, fareAcik], () => {
-    const kap = $("deste-sayfalar"), yer = kap.scrollLeft, dolu = sahipler(deste.tuslar, [s, r]);
+  degistiyse("deste", [deste.boy, deste.gecis_dikey, deste.tuslar, deste.yan, desteDuzen, fareAcik], () => {
+    const kap = $("deste-sayfalar"), acikSayfa = desteSayfa(), dolu = sahipler(deste.tuslar, [s, r]);
     const sayfa = Math.min(Math.ceil(DESTE_EN_COK / n), Math.max(3, Math.ceil(deste.tuslar.length / n) + (desteDuzen ? 1 : 0)));      // boş da olsa üç sayfa
     kap.style.setProperty("--s", s); kap.style.setProperty("--r", r);
     kap.replaceChildren(...Array.from({ length: sayfa }, (_, j) => el("div", { className: "deste-sayfa" },
@@ -274,7 +276,8 @@ function desteCiz() {
       }))));
     $("deste-yan").hidden = !deste.yan;
     $("deste-yan").replaceChildren(...(deste.yan || []).map((t, i) => t ? desteKay(t, () => tusFormu(i, true)) : bosYer(() => tusFormu(i, true))));
-    kap.scrollLeft = yer;
+    kap.classList.toggle("dikey", !!deste.gecis_dikey);
+    desteSayfaya(acikSayfa, "instant");
     $("deste-noktalar").replaceChildren(...(sayfa < 2 ? [] : Array.from({ length: sayfa }, (_, j) => el("button", { ariaLabel: `${j + 1}. sayfa`, onclick: () => desteSayfaya(j) }))));
     desteNokta();
     $("deste").classList.toggle("duzen", desteDuzen);
@@ -387,7 +390,7 @@ function desteTusu(i) {
   b.onpointerdown = (o) => { if (desteDuzen) surukleBasla(o, b, i); };
   return b;
 }
-function desteSayfaya(j) { const k = $("deste-sayfalar"); k.scrollTo({ left: j * k.clientWidth, behavior: "smooth" }); }
+function desteSayfaya(j, behavior = "smooth") { const k = $("deste-sayfalar"); k.scrollTo({ [desteDikey() ? "top" : "left"]: j * (desteDikey() ? k.clientHeight : k.clientWidth), behavior }); }
 function desteNokta() { const j = desteSayfa(); [...$("deste-noktalar").children].forEach((b, k) => b.toggleAttribute("aria-current", j === k)); }
 $("deste-sayfalar").addEventListener("scroll", desteNokta, { passive: true });
 $("deste-duzenle").hidden = UZAK;
@@ -434,7 +437,8 @@ function surukleBasla(o, b, i) {
       b.classList.add("tasiniyor");
     }
     s.hayalet.style.transform = `translate(${e.clientX - s.x}px, ${e.clientY - s.y}px)`;
-    const yon = e.clientX < 36 ? -1 : e.clientX > innerWidth - 36 ? 1 : 0;
+    const k = $("deste-sayfalar").getBoundingClientRect(), [yer, bas, son] = desteDikey() ? [e.clientY, k.top + 24, k.bottom - 24] : [e.clientX, 36, innerWidth - 36];
+    const yon = yer < bas ? -1 : yer > son ? 1 : 0;
     if (yon !== s.yon) { clearTimeout(s.kenar); s.yon = yon; if (yon) s.kenar = setTimeout(kenar, 600); }
   };
   const birak = (e) => {
@@ -609,6 +613,7 @@ $("deste-ayar").onclick = async () => {
   const yaz = (k, d) => { y[k] = d; cizAyar(); };
   const cizAyar = () => govde.replaceChildren(
     baslik("Tuş boyu"), desteSira(["4x2", "5x3", "6x3"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
+    baslik("Sayfa geçişi"), desteSira([[false, "Yatay"], [true, "Dikey"]], !!y.gecis_dikey, (d) => yaz("gecis_dikey", d)),
     baslik("Kaydırıcılar"), desteSira([[false, "Izgarada"], [true, "Sağda sabit"]], y.yan, (d) => yaz("yan", d)),
     ...(y.yan ? [] : [el("p", { className: "ipucu", textContent: "Eklemek için boş bir yere dokun, Kaydırıcı'yı seç." })]),
     ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d))] : []),

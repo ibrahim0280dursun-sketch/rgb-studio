@@ -2,7 +2,7 @@
 Tuşların işini telefon yapar (arayuz/telefon/deste.js), bilgisayarda yeni bir iş kapısı açılmaz.
 
 Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", simgesi "ikon" ise uygulamanın kendi simgesi. Boş yer: None. `tuslar` tek düz listedir,
-telefon onu tuş boyuna göre sayfalara böler: boy küçülünce tuş kaybolmaz.
+telefon onu tuş boyuna göre sayfalara böler: boy küçülünce tuş kaybolmaz. `gecis_dikey`: sayfalar yan yana değil alt alta.
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir.
 
@@ -73,5 +73,6 @@ def temizle(d, uygulama_mi):
         yan = [t if t and t["is"] == "kaydirici" else None for t in (_tus(t, uygulama_mi) for t in (yan + [None, None])[:2])]
     else:
         yan = None
-    return {"yatay": bool(d.get("yatay", True)), "boy": boy, "yan": yan, "acik": bool(d.get("acik", True)),
+    return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True,
+            "boy": boy, "yan": yan, "acik": bool(d.get("acik", True)),
             "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}
