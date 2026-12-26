@@ -17,7 +17,7 @@ TESTS = [
     ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt, çakışan programlar", "motor kanal efektler oyunlar ekran_kopya ekran_rengi sarki_modlari modlar vitrin yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
     ("kopru_test", "motorun gerçek kare hızı; sayfanın çağırdığı işler (Kopru) çalışan motorla: seçim, grup, şema, sahne, kaydırıcı uçları", "motor kopru kopru_isik kopru_cihaz"),
     ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız", "atolye tarif"),
-    ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), eksik paket, açılamayan pencere", "kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda izin_ekrani"),
+    ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), tuş ızgarasının düzeni, eksik paket, açılamayan pencere", "kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda deste izin_ekrani"),
     ("ortak_test", "arayüz dosyalarının denetimi: ortak.css ile stil.css çakışmaz, Finans Studio ile aynı; aramadaki paneller sayfalarda var", ""),
     ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış", "sistem baslat kayit"),
     ("ses_dinleme_test", "şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, yedek ses yolu", "ses"),

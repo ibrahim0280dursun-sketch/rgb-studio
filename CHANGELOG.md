@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.54
+- Telefonda tuş ızgarası: telefonu yan çevirince kumanda Stream Deck gibi tuşlara dönüşür. Işık, efekt, şema, parlaklık, mod, medya, sessiz, ses çıkışı, uygulama / site ve uyut / kapat tuşları koyabilirsin; açık olan tuş yanar. Dik çevirince eski sayfa döner.
+- Tuşları telefonda düzenlersin: Düzenle ile adı, simgesi ve rengi değişir, sürükleyince yeri değişir. Düzen bilgisayarda saklanır. Ayarlar: tuş boyu (4 × 2, 5 × 3, 6 × 3), titreşim, yatayda açılıp açılmaması.
+- Telefon uygulaması 2.6 (Android): tuş ızgarası tam ekran açılır, ekran açık kalır ve bir süre dokunulmazsa kararır. Kararmış ekrana ilk dokunuş yalnızca ekranı açar. Uygulamayı telefondaki "Uygulamayı güncelle" düğmesiyle yenile.
+
 ## 14.53
 - Ekran rengi çok daha hızlı: ekrandaki değişiklik ışıklara ~100 ms yerine ~17 ms'de hesaplanıyor (ekran kartının kendi kopyalama yolu kullanılıyor; desteklenmezse eski yönteme döner).
 - Dört yeni oyun efekti: Yılan oyunu (yem yiyip uzar), Tuğla kırma, Uzay savaşı ve Pong. Klavyede tuş satırlarında, öteki cihazlarda LED sırasıyla oynar; Animasyondan ışıklara'da da seçilebilir.

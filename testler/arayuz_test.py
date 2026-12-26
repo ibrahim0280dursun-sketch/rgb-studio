@@ -256,6 +256,23 @@ for _f in (lambda: k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 0), lambda: k.ekran_ekle
 assert [x["ad"] for x in k.ekran_ekle("Oyun", "C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube", "Oyun"]
 assert k.ekranda_ac("C:\\Oyun Yeri\\o.exe", 1) and k.ekranda_ac("https://a.b/c?d=1", 0) and len(_ac) == 2
 assert [x["ad"] for x in k.ekran_sil("C:\\Oyun Yeri\\o.exe")["kisayollar"]] == ["YouTube"] == [x["ad"] for x in r.DEFAULTS["screen_items"]]
+# telefondaki tuş ızgarası (deste.py): bozuk tuş boş yer olur, öteki tuşların yeri kaymaz; uygulama yalnızca izinli listeden
+_o = {"is": "ac", "d": "C:\\Oyun Yeri\\o.exe", "ad": "Oyun", "ekran": 1}
+v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac", "d": "calc.exe"}, {"is": "yok"}, "çöp", {"is": "parlaklik", "d": 500},
+                    {"is": "medya", "d": "sil"}, {"is": "bilgisayar", "d": "yeniden"}, {"is": "guc", "ad": "x" * 99, "renk": "red"}, None, None]})
+assert (v["boy"], v["karart"]) == ("5x3", 5) and v["yatay"] is v["acik"] is v["titre"] is True
+assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
+assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
+assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 90
+k.deste_kaydet({"tuslar": [_o]}); _ac.clear()
+assert k.ekranda_ac(_o["d"], 1) and _ac                       # kısayollarda olmasa da destede: açılır
+k.ayar("phone_mouse", False); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"]      # izin kapalıyken eldeki kalır, yenisi eklenemez
+k.deste_kaydet({"tuslar": []}); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"] == []; k.ayar("phone_mouse", True)
+try: k.ekranda_ac(_o["d"], 1); assert False
+except ValueError: pass
+assert k.deste_kaydet(None)["tuslar"] == [] and r.DEFAULTS["deste"]["tuslar"]
+from studio import deste as _de
+assert _de.temizle(r.DEFAULTS["deste"], lambda ac: False) == r.DEFAULTS["deste"]       # hazır düzen kendi denetiminden geçer
 # varsayılan tarayıcıyı Windows söyler (UserChoice kaydı eski kalabiliyor); dosyası yoksa ""
 _sh = _ek.ctypes.windll.shlwapi; _asil = _sh.AssocQueryStringW
 for _yol, _bek in ((sys.executable, sys.executable), ("C:\\yok\\firefox.exe", "")):

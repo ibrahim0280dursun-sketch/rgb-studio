@@ -38,6 +38,19 @@ DEFAULTS = {
     "phone_uac": False,      # ... yönetici izni (UAC) ekranında da (izin_ekrani.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000", "#000000"], "ac": []}],      # Modlar sayfası (kipler.py)
+    "deste": {"yatay": True, "boy": "5x3", "acik": True, "karart": 5, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
+        {"is": "guc", "d": "", "ad": "Işıklar", "simge": "💡", "renk": ""},
+        {"is": "kip", "d": "oyun", "ad": "Oyun modu", "simge": "🎮", "renk": ""},
+        {"is": "ac", "d": "https://www.youtube.com/", "ad": "YouTube", "simge": "📺", "renk": "", "ekran": 1},
+        {"is": "parlaklik", "d": 30, "ad": "Kısık", "simge": "🌙", "renk": ""},
+        {"is": "parlaklik", "d": 100, "ad": "Tam ışık", "simge": "☀", "renk": ""},
+        {"is": "medya", "d": "onceki", "ad": "Önceki", "simge": "⏮", "renk": ""},
+        {"is": "medya", "d": "oynat", "ad": "Oynat", "simge": "⏯", "renk": ""},
+        {"is": "medya", "d": "sonraki", "ad": "Sonraki", "simge": "⏭", "renk": ""},
+        {"is": "medya", "d": "ses_kis", "ad": "Ses kıs", "simge": "🔉", "renk": ""},
+        {"is": "medya", "d": "ses_ac", "ad": "Ses aç", "simge": "🔊", "renk": ""},
+        {"is": "sessiz", "d": "", "ad": "Sessiz", "simge": "🔇", "renk": ""},
+        {"is": "bilgisayar", "d": "uyut", "ad": "Uyut", "simge": "💤", "renk": ""}]},
     "kip_onceki": None,      # şemalı mod açıkken önceki ışıklar (kipler.py)
     "phone_tunnel": False,   # ev dışından erişim (uzak.py)
     "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)

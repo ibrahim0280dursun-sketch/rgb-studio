@@ -125,6 +125,8 @@
     <p id="fan-yok" class="ipucu" hidden>Bu bilgisayarda ayarlanabilen fan bulunamadı.</p>
     <details id="fan-on" data-ad="Fan ön ayarları"><summary>Fan ön ayarları (hepsi)</summary><div id="fanlar" class="satir"></div><div id="fan-sabit"></div></details>
     <div id="tek-fanlar"></div></details>
+  <details class="kart" id="deste-bolum" data-ad="Tuş ızgarası" hidden><summary>Tuş ızgarası</summary>
+    <button id="deste-yatay" class="dugme tus">Telefonu yan çevirince tuşlar açılsın<small id="deste-yatay-durum"></small></button></details>
   <details class="kart" id="uygulama" data-ad="Uygulama" hidden><summary>Uygulama</summary>
     <a id="apk" class="dugme tus secili" href="/rgb-studio.apk" download>Uygulamayı indir</a>
     <p id="uygulama-yazi" class="ipucu"></p></details>
@@ -135,8 +137,18 @@
   <button data-git="fare">Fare</button><button data-git="ekran">Ekran</button><button data-git="kip">Modlar</button><button data-git="isik">Işıklar</button><button data-git="pc">PC</button>
 </nav>
 
+<div id="deste" hidden>
+  <div id="deste-govde">
+    <div id="deste-sayfalar"></div>
+    <div id="deste-alt"><button id="deste-duzenle" class="dugme">Düzenle</button><div id="deste-noktalar"></div><button id="deste-ayar" class="dugme">Ayarlar</button></div>
+  </div>
+  <div id="deste-form" hidden></div>
+</div>
+<div id="deste-karanlik" hidden></div>
+
 <dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>
   <div class="satir"><button id="pencere-hayir" class="dugme tus">Vazgeç</button><button id="pencere-evet" class="dugme tus secili">Tamam</button></div></dialog>
 <script src="/telefon.js"></script>
+<script src="/deste.js"></script>
 </body>
 </html>

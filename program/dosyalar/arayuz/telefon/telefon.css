@@ -119,3 +119,51 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-b
 #kip-form :empty:not(input):not(i) { display: none; }
 #kip-form .tus { flex-direction: row; gap: 6px; }
 .kip-renk { width: 14px; height: 14px; flex: none; border-radius: var(--kose-kucuk); border: 1px solid var(--cizgi); }
+/* ---- telefon yatayken tuş ızgarası (deste.js) ---- */
+body.deste-acik { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; padding: 0; overflow: hidden; }
+body.deste-acik #serit { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0; padding: 6px 12px; flex: none; }
+body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
+#deste { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#deste-govde { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+#deste-sayfalar { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+#deste-sayfalar::-webkit-scrollbar { display: none; }
+.deste-sayfa {
+  flex: 0 0 100%; box-sizing: border-box; padding: 2px; scroll-snap-align: start; scroll-snap-stop: always; display: grid; gap: 8px;
+  grid-template-columns: repeat(var(--s), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr));
+}
+.deste-tus { width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 4px 6px; gap: 4px; touch-action: pan-x; -webkit-touch-callout: none; }
+.deste-tus .simge { font-size: clamp(18px, 8vh, 34px); line-height: 1.1; }
+.deste-tus .ad { max-width: 100%; font-size: .9em; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.deste-tus.renkli { background: color-mix(in srgb, var(--renk) 30%, transparent); border-color: color-mix(in srgb, var(--renk) 70%, transparent); }
+.deste-tus.renkli.secili { background: color-mix(in srgb, var(--renk) 65%, transparent); border-color: var(--renk); }
+.deste-tus.secili { box-shadow: 0 0 14px color-mix(in srgb, var(--renk, var(--vurgu)) calc(var(--parilti) * 100%), transparent); }
+.deste-tus.bos-yer { opacity: .3; border-style: dashed; background: none; font-size: 1.4em; }
+#deste.duzen #deste-sayfalar { overflow-x: hidden; }
+#deste.duzen .deste-tus { touch-action: none; }
+#deste.duzen .deste-tus:not(.bos-yer) { border-style: dashed; }
+.deste-tus.tasiniyor { opacity: .25; }
+.deste-tus.hayalet { position: fixed; z-index: 20; pointer-events: none; opacity: .9; }
+#deste-alt { flex: none; display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; height: 40px; }
+#deste-alt .dugme { width: 104px; height: 36px; padding: 0; }
+#deste-ayar { grid-column: 3; }
+#deste-noktalar { grid-column: 2; grid-row: 1; display: flex; justify-content: center; }
+#deste-noktalar button { width: 32px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+#deste-noktalar button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yazi); opacity: .35; }
+#deste-noktalar button[aria-current]::before { opacity: 1; background: var(--vurgu); }
+#deste-form { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--bosluk); }
+#deste-form > * { flex: none; }
+#deste-form input { width: 100%; text-align: left; }
+.deste-secim { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
+.deste-secim:empty, #deste-form .ipucu:empty { display: none; }
+.deste-secim .tus { height: 48px; }
+.deste-secim.simgeler > * { grid-column: auto !important; }
+.deste-secim.simgeler { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+.deste-secim .kip-renk { margin-right: 6px; }
+.deste-ayarlar { display: flex; flex-direction: column; gap: 8px; }
+.deste-son { position: sticky; bottom: 0; padding: 8px; background: var(--kart-dolu); border: 1px solid var(--cizgi); border-radius: var(--kose); }
+.deste-son .hata:empty { display: none; }
+body.deste-acik #pencere { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 16px); overflow-y: auto; }
+#deste-karanlik { position: fixed; inset: 0; z-index: 99; background: #000; touch-action: none; }
+#deste-yatay { width: 100%; }
+body.deste-acik #pencere .tus { height: 48px; }
+body.deste-acik #pencere { padding: 12px 18px; }
