@@ -297,6 +297,26 @@ _ky = lambda d="hiz": {"is": "kaydirici", "d": d, "ad": "K"}
 v = k.deste_kaydet({"boy": "4x2", "tuslar": [_ky(), _ky("ses:ana"), _ky("yok"), None, None, {"is": "guc"}, _ky()], "yan": [_ky("ses:spotify.exe"), {"is": "guc"}, _ky()]})
 assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""] and [t and t["d"] for t in v["yan"]] == ["ses:spotify.exe", None], v
 assert k.deste_kaydet({"tuslar": [None] * 10 + [_ky()]})["tuslar"] == [] and k.deste_kaydet({"yan": "x"})["yan"] is None
+# telefondaki yer hesabı (deste.js): taşıma ve tuş boyu değişince hiçbir tuş kaybolmaz, kaydırıcının altı hep boştur
+import shutil, subprocess
+if shutil.which("node"):
+    _js = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _js = "const DESTE_EN_COK = 90, kayMi = (t) => t?.is === 'kaydirici';\n" + _js[_js.index("const ustMu"):_js.index("const desteSayfa")] + """
+const K = (n) => ({ is: "kaydirici", n }), T = (n) => ({ is: "guc", n }), sira = (l) => l.filter(Boolean).map((t) => t.n).sort().join();
+const saglam = (l, b) => l.length <= 90 && l.every((t, i) => !kayMi(t) || ustMu(i, b) && !l[i + b[0]]);
+const ilk = [K(1), T(2), K(3), T(4), null, null, T(5), null, T(6), T(7), T(8), T(9), null, T(10)], B = [5, 3], esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
+let red = 0;
+for (let i = 0; i < 14; i++) for (let j = 0; j < 45; j++) {
+  if (i === j || !ilk[i] || ortulu(ilk, i, 5) || ortulu(ilk, j, 5)) continue;
+  const y = desteTasi(ilk, i, j, B);
+  if (!y) { red++; continue; }
+  esit(sira(y), sira(ilk)); esit(saglam(y, B), true);
+}
+esit(red > 0, true);
+for (const b of [[4, 2], [6, 3], [5, 3]]) { const y = desteDiz(ilk, 5, b); esit(sira(y), sira(ilk)); esit(saglam(y, b), true); }
+esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(90).fill(T(1)), K(2), B), null); esit(desteDiz([K(0), null, null, null, null, null, ...Array(84).fill(T(1))], 5, [4, 2]), null);
+"""
+    _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
 v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
 assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v

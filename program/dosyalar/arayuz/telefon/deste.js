@@ -238,7 +238,7 @@ function desteKay(t, duzenle) {
       if (e.pointerId !== o.pointerId) return;
       if (!oynadi) {
         if (Math.abs(e.clientY - y) < DOKUNMA_PX) return;
-        oynadi = true; y = e.clientY;                   // eşik kadar sıçramasın
+        oynadi = true; y += Math.sign(e.clientY - y) * DOKUNMA_PX;      // eşik kadar sıçramasın
         b.setPointerCapture(o.pointerId);               // baştan alınsa simgenin tıklaması gelmezdi
       }
       const yeni = Math.round(Math.max(+g.min, Math.min(100, v + (y - e.clientY) / b.clientHeight * 100)));
