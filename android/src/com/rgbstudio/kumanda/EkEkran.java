@@ -181,6 +181,11 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
                 throw new Hata(hata.isEmpty() ? "Bilgisayardaki RGB Studio'yu güncelle" : hata);
             }
             cikis = o;
+            int t = bas.indexOf("\r\nX-Tuslar: ");         // eski bilgisayar yollamaz: klavye düğmesi çıkmaz
+            if (t > 0) {
+                JSONObject yazilar = new JSONObject(bas.substring(t + 12, bas.indexOf("\r\n", t + 2)));
+                a.runOnUiThread(() -> klavyeKur(yazilar));
+            }
             s.setSoTimeout(15000);
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", Math.max(p.x, p.y), Math.min(p.x, p.y));      // gerçek boy akışın içinde
             f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, EN_BUYUK);
@@ -253,6 +258,37 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         });
     }
 
+    // ---- klavye (Klavye.java) ----
+    private Klavye klavye;
+
+    private void klavyeKur(JSONObject yazilar) {
+        if (kapandi) return;
+        TextView dugme = new TextView(a);
+        klavye = new Klavye(a, yazilar, kodlar -> olay(new JSONArray().put("c").put(kodlar)), () -> dugme.setVisibility(VISIBLE));
+        dugme.setText("⌨");
+        dugme.setTextSize(22);
+        dugme.setGravity(Gravity.CENTER);
+        dugme.setContentDescription("Klavyeyi aç");
+        klavye.boya(dugme);
+        dugme.setAlpha(.7f);
+        int boy = (int) (48 * yogunluk);
+        addView(dugme, new LayoutParams(boy, boy, Gravity.TOP | Gravity.LEFT));
+        addView(klavye, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
+        Klavye.yerlestir(dugme, getWidth(), (getHeight() - boy) / 2f);
+        dugme.setOnClickListener(v -> {
+            dugme.setVisibility(GONE);
+            klavye.ac();
+        });
+        dugme.setOnTouchListener(Klavye.gezdir(dugme, () -> { }, () -> { }));      // altındakini örtüyorsa kenara çekilir
+    }
+
+    /** Klavye açıksa kapatır; açık değilse false. */
+    boolean klavyeKapat() {
+        if (klavye == null || klavye.getVisibility() != VISIBLE) return false;
+        klavye.kapat();
+        return true;
+    }
+
     // ---- dokunma: dokun = tıkla, sürükle = sol tuş basılı sürükle, uzun bas = sağ tık, iki parmak = kaydır ----
     private final int kayma;                               // bu kadar oynamadan sürükleme sayılmaz
     private final float yogunluk;
@@ -296,11 +332,6 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
             el.postDelayed(this, 1000);
         }
     };
-
-    @Override
-    public boolean onInterceptTouchEvent(MotionEvent e) {
-        return true;
-    }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {

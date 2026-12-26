@@ -20,7 +20,7 @@ fi
 "$ARAC/aapt2" compile --dir res -o "$T/res.zip"
 "$ARAC/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A assets -o "$T/a.apk" "$T/res.zip"
 mkdir "$T/cls"
-javac -Xlint:-options -source 11 -target 11 -classpath "$JAR" -d "$T/cls" $(find src -name '*.java')
+javac -encoding UTF-8 -Xlint:-options -source 11 -target 11 -classpath "$JAR" -d "$T/cls" $(find src -name '*.java')
 jar cf "$T/cls.jar" -C "$T/cls" .
 "$ARAC/d8$BAT" --release --min-api 26 --lib "$JAR" --output "$T" "$T/cls.jar"
 jar ufM "$T/a.apk" -C "$T" classes.dex

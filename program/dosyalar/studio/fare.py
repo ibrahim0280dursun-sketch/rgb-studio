@@ -2,16 +2,16 @@
 tam ekran oyunu öne getirir. İzin denetimi köprüdedir (`Kopru.girdi`, ayar `phone_mouse`).
 
 Olaylar: ["g", dx, dy] gezdir | ["t", miktar] tekerlek (120 = bir diş) | ["b", "mouse:left", basıldı mı] | ["k", tuş adı]
-| ["y", yazı] | ["e", ekran sırası] imleci o ekranın ortasına götür | ["m", x, y] imleci masaüstünün o noktasına götür (ek ekran)
+| ["c", "sc:1D+sc:2E"] tuş ya da kısayol (ek ekrandaki klavye) | ["y", yazı] | ["e", ekran sırası] imleci o ekranın ortasına götür | ["m", x, y] imleci masaüstünün o noktasına götür (ek ekran)
 
-Bağlı olduğu modüller: tuslar (send_key, girdi_turleri)
+Bağlı olduğu modüller: tuslar (KEYS, combo_codes, send_key, girdi_turleri)
 """
 import ctypes
 import sys
 import threading
 import time
 
-from .tuslar import girdi_turleri, send_key
+from .tuslar import KEYS, combo_codes, girdi_turleri, send_key
 
 TUSLAR = {"esc": "sc:01", "sil": "sc:0E", "tab": "sc:0F", "enter": "sc:1C", "win": "sc:E05B",
           "yukari": "sc:E048", "asagi": "sc:E050", "sol": "sc:E04B", "sag": "sc:E04D"}
@@ -148,6 +148,8 @@ class Fare:
                 elif tur == "k" and d[0] in TUSLAR:
                     send_key(TUSLAR[d[0]], True)
                     send_key(TUSLAR[d[0]], False)
+                elif tur == "c":
+                    KEYS.combo(combo_codes(d[0]))
                 elif tur == "y":
                     yazi_yolla(str(d[0])[:1000])
                 elif tur == "m":
