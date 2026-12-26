@@ -730,7 +730,7 @@ const DOKUNMATIK = matchMedia("(pointer: coarse)"), YATAY = matchMedia("(orienta
 const yatayMi = () => screen.orientation ? screen.orientation.type.startsWith("landscape") : YATAY.matches;
 function desteYon() {
   const bagli = $("kod-ekran").hidden && !!anahtar;
-  desteAcik = !!deste && deste.yatay && bagli && DOKUNMATIK.matches && yatayMi();
+  desteAcik = !!deste && deste.yatay && bagli && !ekEkranAcik && DOKUNMATIK.matches && yatayMi();
   $("deste").hidden = !desteAcik;
   document.body.classList.toggle("deste-acik", desteAcik);
   if (bagli) $("ana").hidden = $("alt-menu").hidden = desteAcik;

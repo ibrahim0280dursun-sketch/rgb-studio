@@ -410,11 +410,15 @@ for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KA
 
 // ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; evde) ----
 $("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < 12 || UZAK;
+let ekEkranAcik = false;                  // ek ekran telefonu yan çevirir: tuş ızgarası altında açılmasın (desteYon)
 window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıcı kapatmadıysa) nedeni
   $("ek-ekran-yazi").textContent = yazi;
   $("ek-ekran-yazi").hidden = !yazi;
+  ekEkranAcik = false;
+  window.desteYon?.();
+  if (yazi && desteAcik) { hataBitis = Date.now() + 6000; serit(yazi); }      // kart ızgaranın altında kaldı
 };
-$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); KABUK.ekEkran(); };
+$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; KABUK.ekEkran(); };
 
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz

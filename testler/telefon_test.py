@@ -462,6 +462,27 @@ vm.runInContext(kod, c);
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
 
+    # ek ekran telefonu yan çevirir: altında tuş ızgarası açılmaz (ekranı karartırdı); bitince açılır, kapanma nedeni şeritte okunur
+    _DENE = r"""
+const vm = require("vm"), oku = require("fs").readFileSync, esit = require("assert").deepStrictEqual;
+const bolum = (ad, bas, son) => { const s = oku(process.argv[1] + "/" + ad, "utf8"); return s.slice(s.indexOf(bas), s.indexOf(son)); };
+const og = {}, serit = []; let acilan = 0;
+const c = vm.createContext({ $: (k) => og[k] ??= { hidden: k === "kod-ekran", classList: { toggle() {} }, setAttribute() {} }, UZAK: false, anahtar: "a", hataBitis: 0, desteAcik: false,
+  KABUK: { surum: () => 12, ekEkran: () => { acilan++; } }, serit: (y) => serit.push(y), deste: { yatay: true }, uyandir() {}, desteCiz() {}, sesYokla() {},
+  document: { body: { classList: { toggle() {} } } }, matchMedia: () => ({ matches: true, addEventListener() {} }), screen: { orientation: { type: "portrait-primary", addEventListener() {} } } });
+c.window = c;
+vm.runInContext(bolum("telefon.js", "// ---- telefonu bilgisayarın ek ekranı yap", "// ---- ses: çıkış cihazı"), c);
+vm.runInContext(bolum("deste.js", "// ---- açılış: telefon yatayken", "// shortcut: düzen sayfa açılırken"), c);
+const cevir = (yon) => { c.screen.orientation.type = yon + "-primary"; c.desteYon(); return c.desteAcik; };
+esit(cevir("landscape"), true); esit(cevir("portrait"), false);
+og["ek-ekran-ac"].onclick(); esit(acilan, 1);
+esit(cevir("landscape"), false); esit(og.deste.hidden, true);
+c.ekEkranBitti("koptu"); esit([c.desteAcik, og["ek-ekran-yazi"].textContent, serit], [true, "koptu", ["koptu"]]);
+cevir("portrait"); og["ek-ekran-ac"].onclick(); c.ekEkranBitti(""); esit([c.desteAcik, serit.length], [false, 1]);      // geri tuşuyla kapandı
+"""
+    _s = subprocess.run(["node", "-e", _DENE, _sd], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
+
     # kaydırıcı: önceki yanıt gelmeden yenisi gitmez, son değer her zaman en son ve bir kez gider
     _DENE = r"""
 const vm = require("vm"), esit = require("assert").deepStrictEqual;
