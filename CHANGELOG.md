@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.65
+- Android telefonun bilgisayarın kamerası olabilir (Windows 11): Discord gibi uygulamaların kamera listesinde "RGB Studio Kamera" çıkar. Ön ya da arka kamera seçilir, telefonu yan çevirince görüntü düz kalır.
+- Kurmak için Sistem > Telefon kamerası > "Kamerayı kur" (Windows bir kez yönetici izni sorar). Sonra telefondaki uygulamada PC > Kamera'dan yayını başlat.
+- Aynı anda tek telefon yayın yapar. Yayın yalnızca telefondan başlatılır, bilgisayardan da durdurulabilir; yalnızca evdeki ağda çalışır, ses göndermez, görüntüyü kaydetmez. Yayın sırasında uygulama açık kalmalı, ekran kendiliğinden kısılır.
+- Telefon uygulaması 2.8 (Android): kamera için gerekir. Uygulama yeni sürümü kendisi sorar.
+
 ## 14.64
 - Telefondaki Sıcaklık ve Fanlar widget'ları bütün alanını doldurur: değerler büyük ve ortada, eşit karelerde durur; widget büyüdükçe yazı da büyür. O sayfaya gelince değerler beklemeden yenilenir.
 - Müzik widget'ı şarkının sözlerini gösterebilir: resmin yanındaki boşlukta yukarıdan aşağı akar, söylenen satır ortada parlar. Düzenle > widget'a dokun > "Görünsün" bölümünden resim ve sözler ayrı ayrı açılıp kapanır; ikisi de kapalıyken şarkının adı büyük ve ortada durur.

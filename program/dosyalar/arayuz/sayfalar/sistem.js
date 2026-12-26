@@ -208,11 +208,13 @@ sayfalar.sistem = (() => {
       cizili = imza;
       if (v.engel) return govde.replaceChildren(aciklama(v.engel));
       if (!v.kurulu) return govde.replaceChildren(aciklama("Kurarken Windows bir kez yönetici izni sorar."), sira(kur("Kamerayı kur", "ana", true)));
+      const dugmeler = (v.yayin || v.eski ? esit : sira)(...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
+        ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false));
+      dugmeler.classList.add("ust-bosluk");
       govde.replaceChildren(
         el("p", "metin", v.hata || (!v.acik ? "Kamera kapalı. Yukarıdan \"Telefondan kontrole izin ver\"i aç."
           : v.yayin ? `"${v.yayin}" şu an kamera.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Kamera'yı aç.")),
-        sira(...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
-          ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false)));
+        dugmeler);
     }
     const bak = async () => { if (!mesgul) { const v = await py("kamera"); if (!mesgul) ciz(v); } };
     const yoklama = setInterval(() => { if (k.isConnected) bak(); else clearInterval(yoklama); }, 2000);
