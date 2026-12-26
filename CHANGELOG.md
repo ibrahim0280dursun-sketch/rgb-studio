@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.63
+- Telefondaki Müzik widget'ı çalan şarkının resmini de gösterir (Spotify, tarayıcıdaki YouTube gibi resim veren her uygulamada).
+- Tuş ızgarasındaki siteler (YouTube, Netflix gibi) kendi ikonlarıyla görünür; önceden eklenenler de. İstersen yine başka simge seçersin.
+
 ## 14.62
 - Efekt kartlarının önizlemeleri sayfa açılınca hepsi birden hazırlanır: kaydırırken boş kart görünmez.
 - Işıklar telefondan ya da tepsiden açılıp kapatılınca, parlaklık kısılınca efekt kartları bir an kaybolup geri gelmez.

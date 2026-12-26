@@ -17,8 +17,9 @@ const kisayolAd = (d) => d && klavye ? d.split("+").map((k) => klavye.tuslar.fin
 const KLAVYELI = ["ac", "tus", "makro"];      // bilgisayarda fare ve klavye izni isteyenler
 const MAKRO_KAPALI = "Tuş atamaları bilgisayarda kapatılmış: Sistem > Özellikler";
 
-// uygulamanın kendi simgesi: tuşta simge "ikon" yazar, resim bilgisayardan bir kez gelir
+// uygulamanın / sitenin kendi simgesi: tuşta simge "ikon" yazar, resim bilgisayardan bir kez gelir
 const IKON = "ikon", siteMi = (ac) => /^https?:/.test(ac), ikonlar = new Map();      // ikonlar: ac -> veri adresi ("": yok)
+const ikonMu = (t) => t.is === "ac" && (t.simge === IKON || t.simge === ISLER.ac.simge && siteMi(t.d));      // 14.62 ve öncesinde sitelere hep 🌐 yazılırdı
 function ikonResmi(ac) {
   const k = el("span", { className: "simge", ariaHidden: "true" }), koy = (v) => k.replaceChildren(v ? el("img", { src: v, alt: "" }) : ISLER.ac.simge);
   if (ikonlar.has(ac)) koy(ikonlar.get(ac));
@@ -53,7 +54,7 @@ function kayan(d) {
     bas: async () => { const s = bul(); if (s && await eylem("ses_ayar", k, null, !s.sessiz) !== null) s.sessiz = !s.sessiz; } };
 }
 // widget: {ad, en: en az kaç sütun, ilk: ilk boyutu, ses: ses izni ister ve ev dışında çalışmaz, kur(t) -> {ic: [düğüm], yenile()}}
-let calan;                                // çalan parça {ad, sanatci, caliyor}; null: yok, undefined: henüz okunmadı
+let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da ""}; null: yok, undefined: henüz okunmadı
 async function calanOku() {
   if (UZAK || $("medya").hidden) return;
   try { calan = await py("calan"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
@@ -86,13 +87,15 @@ function wListe() {
 const fanBos = (yok) => !fan ? "Okunuyor…" : fan.hata || yok;
 const WIDGETLAR = {
   muzik: { ad: "Müzik", en: 2, ilk: [2, 2], ses: true, kur: (t) => {
-    const ad = el("b", { className: "w-ad" }), kim = el("span", { className: "w-alt" });
+    const ad = el("b", { className: "w-ad" }), kim = el("span", { className: "w-alt" }), kapak = el("img", { alt: "", hidden: true });
     const komut = (d) => async () => { const y = await eylem("medya", d); if (y !== null) setTimeout(() => calanOku().then(desteCiz), 400); return y; };      // uygulama parçayı biraz geç bildirir
     const oynat = wDugme(t, "⏯", "Oynat", async () => { const y = await komut("oynat")(); if (y !== null && calan) calan = { ...calan, caliyor: !calan.caliyor }; return y; });
-    return { ic: [el("div", { className: "w-yazi" }, ad, kim), el("div", { className: "w-dugmeler" }, wDugme(t, "⏮", "Önceki", komut("onceki")), oynat, wDugme(t, "⏭", "Sonraki", komut("sonraki")))],
+    return { ic: [el("div", { className: "w-parca" }, kapak, el("div", { className: "w-yazi" }, ad, kim)), el("div", { className: "w-dugmeler" }, wDugme(t, "⏮", "Önceki", komut("onceki")), oynat, wDugme(t, "⏭", "Sonraki", komut("sonraki")))],
       yenile: () => {
         ad.textContent = calan ? calan.ad || "Adsız parça" : calan === null ? "Çalan bir şey yok" : t.ad;
         kim.textContent = calan?.sanatci || "";
+        kapak.hidden = !calan?.kapak;
+        if (calan?.kapak && kapak.src !== calan.kapak) kapak.src = calan.kapak;
         oynat.textContent = calan?.caliyor ? "⏸" : "▶"; oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
       } };
   } },
@@ -381,7 +384,7 @@ function desteTusu(i) {
   if (!deste.tuslar[i]) { const k = bosYer(() => { if (!surukleBitti()) tusFormu(i); }); k.dataset.yer = i; return k; }
   const t = deste.tuslar[i], b = el("button", { className: "dugme tus deste-tus" });
   b.dataset.yer = i;
-  if (t.simge === IKON) b.append(ikonResmi(t.d));
+  if (ikonMu(t)) b.append(ikonResmi(t.d));
   else if (t.simge) b.append(el("span", { className: "simge", textContent: t.simge, ariaHidden: "true" }));
   b.append(el("span", { className: "ad", textContent: t.ad || ISLER[t.is].ad }));
   if (t.renk) { b.classList.add("renkli"); b.style.setProperty("--renk", t.renk); }
@@ -518,7 +521,7 @@ function tusFormu(i, yan = false) {
       const secilen = t.d ? [[t.d, hedefAd()]] : [];
       sonuc.replaceChildren(desteSira([...secilen, ...b.liste.filter((u) => u.ac !== t.d).map((u) => [u.ac, u.ad])], t.d, (d) => {
         uygulamaAd = b.liste.find((u) => u.ac === d)?.ad || uygulamaAd;
-        if (t.simge === (siteMi(d) ? IKON : ISLER.ac.simge)) t.simge = siteMi(d) ? ISLER.ac.simge : IKON;      // simge elle seçilmediyse uygulamanınki
+        if (t.simge === ISLER.ac.simge) t.simge = IKON;      // simge elle seçilmediyse uygulamanınki
         sec(d); simgeCiz();
       }), ...(ekranlar.length > 1 ? [el("b", { textContent: "Hangi ekranda?" }), desteSira(ekranlar.map((e, j) => [j, e]), t.ekran ?? 0, (e) => { t.ekran = e; hedefCiz(); })] : []));
       ipucu.textContent = b.ipucu;
@@ -563,10 +566,11 @@ function tusFormu(i, yan = false) {
     hedefCiz();
   };
   const simgeCiz = () => {
-    const ikonlu = t.is === "ac" && t.d && !siteMi(t.d);
-    simgeler.replaceChildren(desteSira([["", "Yok"], ...(ikonlu ? [[IKON, ikonResmi(t.d)]] : []), ...[...new Set([t.simge, ...SIMGELER])].filter((x) => x && x !== IKON).map((x) => [x, x])], t.simge, (x) => { t.simge = x; simgeCiz(); }));
+    const ikonlu = t.is === "ac" && t.d;
+    if (ikonMu(t)) t.simge = IKON;
+    simgeler.replaceChildren(desteSira([["", "Yok"], ...(ikonlu ? [[IKON, ikonResmi(t.d)]] : []), ...[...new Set([t.simge, ...SIMGELER])].filter((x) => x && x !== IKON && !(ikonlu && siteMi(t.d) && x === ISLER.ac.simge)).map((x) => [x, x])], t.simge, (x) => { t.simge = x; simgeCiz(); }));
     simgeler.firstChild.classList.add("simgeler");
-    if (ikonlu) simgeler.firstChild.children[1].ariaLabel = "Uygulamanın simgesi";
+    if (ikonlu) simgeler.firstChild.children[1].ariaLabel = siteMi(t.d) ? "Sitenin simgesi" : "Uygulamanın simgesi";
   };
   const renkCiz = () => {
     const d = desteSira([["", "Temanın rengi"], ["sec", "Renk seç"]], t.renk ? "sec" : "", async (x) => {

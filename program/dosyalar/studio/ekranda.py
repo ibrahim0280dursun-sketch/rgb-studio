@@ -18,6 +18,9 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
+from html.parser import HTMLParser
+from urllib.parse import urljoin
 
 from . import fare
 from .ayarlar import APP_DIR, tr_key
@@ -29,6 +32,7 @@ ADRES = re.compile(r"https?://[^\s\"'<>`]{3,900}")      # kısayolun seçenek al
 YOUTUBE = re.compile(r"https://(www\.)?youtube\.com/")
 STEAM = "steam://rungameid/"           # Başlat menüsündeki Steam oyunlarının kimliği de böyledir
 SITE_SN, UYGULAMA_SN, STEAM_SN = 20, 60, 180      # pencere bu kadar beklenir (Steam önce kendisi açılır, oyunu eşitler)
+SIMGE_SN = 6                           # site ikonu aranırken toplam süre: telefon 8 sn sonra bağlantı koptu sanır
 YERLESME_SN = 10                       # açılış resmi (splash) kapanıp asıl pencere gelebilir: bu kadar izlenir
 _KABUK = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow"}
 _ELE = re.compile(r"\.(chm|html?|txt|url|pdf)$|^https?:|uninstall|unins\d+|kaldır", re.I)        # yardım dosyası, bağlantı, kaldırıcı
@@ -68,7 +72,7 @@ def uygulamalar(yenile=False):
     return _liste
 
 
-# ---- uygulamanın simgesi (telefondaki tuş) ----
+# ---- uygulamanın / sitenin simgesi (telefondaki tuş) ----
 def _steam_simgesi(no):
     """Oyunun simge dosyası: Windows'un kaldırma listesindeki .ico, yoksa Steam'in küçük resmi; bulunamazsa ""."""
     import winreg
@@ -120,22 +124,71 @@ def _kabuk_resmi(ac, boy):
             ole.CoUninitialize()
 
 
-@functools.lru_cache(200)
-def simge(ac, boy=96):
-    """Uygulamanın simgesi "data:image/png;base64,…"; bulunamazsa ""."""
+class _SiteIkonlari(HTMLParser):
+    """Sayfanın <link rel="icon"> ve apple-touch-icon satırları: [(boy, adres)]."""
+    def __init__(self):
+        super().__init__()
+        self.liste = []
+
+    def handle_starttag(self, etiket, ozellikler):
+        o = {k: v or "" for k, v in ozellikler}
+        rel = o.get("rel", "").lower().split()
+        elma = any(r.startswith("apple-touch-icon") for r in rel)
+        if etiket == "link" and o.get("href") and (elma or "icon" in rel) and "svg" not in o.get("type", "") + o["href"][-4:]:      # PIL SVG açamaz
+            boy = re.match(r"\d+", o.get("sizes", ""))
+            self.liste.append((int(boy[0]) if boy else 180 if elma else 16, o["href"]))
+
+
+def _site_simgesi(adres):
+    """Sitenin kendi ikonu (PIL): sayfada yazanların en büyüğü, yoksa /favicon.ico."""
     from PIL import Image
+    son = time.monotonic() + SIMGE_SN
+
+    def indir(a, sinir):
+        if not ADRES.fullmatch(a):           # sayfadaki bağlantı file: gibi başka bir yere gitmesin
+            raise ValueError("adres geçersiz")
+        istek = urllib.request.Request(a, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Accept-Language": "tr"})
+        with urllib.request.urlopen(istek, timeout=max(.1, min(3, son - time.monotonic()))) as y:
+            return y.read(sinir), y.url
+    bulunan = _SiteIkonlari()
     try:
-        if ac.startswith(STEAM):
-            with Image.open(_steam_simgesi(ac[len(STEAM):])) as r:      # .ico: en büyük boyu açılır
-                r = r.convert("RGBA")
-        else:
-            r = _kabuk_resmi(ac, boy)
-        r.thumbnail((boy, boy))
-        b = io.BytesIO()
-        r.save(b, "PNG")
-        return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
-    except (OSError, ValueError) as e:
-        write_log(f"Uygulama simgesi ({ac}): {e!r}")
+        ham, adres = indir(adres, 1 << 20)
+        bulunan.feed(ham.decode("utf-8", "replace"))
+    except Exception:                        # sayfa programlara kapalı olabilir: /favicon.ico çoğunda yine açılır
+        pass
+    hata = None
+    adaylar = sorted([*bulunan.liste, (64, "/apple-touch-icon.png")], key=lambda x: -x[0])[:3]      # sayfada küçüğü yazsa da çoğu sitede bu büyüğü durur
+    for a in [*(a for _, a in adaylar), "/favicon.ico"]:
+        try:
+            with Image.open(io.BytesIO(indir(urljoin(adres, a), 1 << 20)[0])) as r:      # .ico: en büyük boyu açılır
+                return r.convert("RGBA")
+        except Exception as e:
+            hata = e
+    raise hata
+
+
+@functools.lru_cache(200)
+def _simge(ac, boy):
+    from PIL import Image
+    if ADRES.fullmatch(ac):
+        r = _site_simgesi(ac)
+    elif ac.startswith(STEAM):
+        with Image.open(_steam_simgesi(ac[len(STEAM):])) as r:
+            r = r.convert("RGBA")
+    else:
+        r = _kabuk_resmi(ac, boy)
+    r.thumbnail((boy, boy))
+    b = io.BytesIO()
+    r.save(b, "PNG")
+    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+
+
+def simge(ac, boy=96):
+    """Uygulamanın ya da sitenin simgesi "data:image/png;base64,…"; bulunamazsa "" (saklanmaz: internet o an kesik olabilir)."""
+    try:
+        return _simge(ac, boy)
+    except Exception as e:                   # siteden gelen bozuk yanıt / resim her tür hata verebilir
+        write_log(f"Simge ({ac}): {e!r}")
         return ""
 
 

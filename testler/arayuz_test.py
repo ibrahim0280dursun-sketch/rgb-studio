@@ -274,6 +274,22 @@ _ek.steam_kutuphaneleri, _ek._powershell, _ek._liste = _sk2, _ps, _ls
 # uygulamanın simgesi yalnızca listedekiler için; öndeki pencere yalnızca tuş ızgarasından küçülür
 _sm, _ek.simge = _ek.simge, lambda ac: "resim:" + ac
 assert k.uygulama_simge("C:\\Oyun Yeri\\o.exe").startswith("resim:") and k.uygulama_simge("C:\\gizli.exe") == ""
+assert k.uygulama_simge("https://a.b/c") == "resim:https://a.b/c" and k.uygulama_simge("file:///c:/x.png") == ""
+# sitenin ikonu: sayfada yazan en büyüğü (SVG değil), açılmazsa sıradaki, sayfa kapalıysa /favicon.ico; bulunamayan saklanmaz
+import base64 as _b64, io as _io, urllib.request as _ur
+from PIL import Image as _Im
+def _png(n): b = _io.BytesIO(); _Im.new("RGB", (n, n), "red").save(b, "PNG"); return b.getvalue()
+class _Yanit(_io.BytesIO): url = "https://s.tr/ana/"
+_site, _uo, _wl = {}, _ur.urlopen, _ek.write_log
+def _ac_site(istek, timeout): return _Yanit(_site[istek.full_url])
+_boy = lambda a: _Im.open(_io.BytesIO(_b64.b64decode(v.split(",")[1]))).width if (v := _sm(a)) else 0
+_ur.urlopen, _ek.write_log = _ac_site, lambda m: None
+try:
+    assert _boy("https://s.tr/") == 0
+    _site["https://s.tr/favicon.ico"] = _png(16); assert _boy("https://s.tr/") == 16
+    _site["https://s.tr/1"] = b'<link rel="icon" href="b.svg" sizes="512x512"><link rel="icon" sizes="192x192" href="bozuk.png"><link rel="shortcut icon" sizes="72x72" href="i.png"><link rel="icon" sizes="999x999" href="file:///c:/x.png">'
+    _site["https://s.tr/ana/bozuk.png"], _site["https://s.tr/ana/i.png"] = b"<html>", _png(72); assert _boy("https://s.tr/1") == 72
+finally: _ur.urlopen, _ek.write_log = _uo, _wl
 _ek.simge = _sm; _ac.clear(); k._ekranda.kucult = lambda ac: True
 assert k.ekranda_ac("https://a.b/c", 0, True) and not _ac and k.ekranda_ac("https://a.b/c", 0) and _ac
 del k._ekranda.kucult
