@@ -99,11 +99,11 @@ assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_se
 assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/deste.js", "/telefon.css", "/gorunum.js"):
+for yol in ("/telefon.js", "/deste.js", "/halka.js", "/telefon.css", "/gorunum.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
-for parca in ("telefon.js", "deste.js", "ortak.css", "stil.css", '<meta name="viewport"'):
+for parca in ("telefon.js", "deste.js", "halka.js", "ortak.css", "stil.css", '<meta name="viewport"'):
     assert parca in _oku("index.html"), parca
 assert "innerHTML" not in _oku("telefon.js") + _oku("deste.js")
 
@@ -426,12 +426,12 @@ _DENE = r"""
 const fs = require("fs"), vm = require("vm"), esit = require("assert").deepStrictEqual;
 const kod = fs.readFileSync(process.argv[1], "utf8").match(/<script>([\s\S]*)<\/script>/)[1];
 const kayit = {}, A = { ad: "A", mac: "M1", ip: "10.0.0.1" }, B = { ad: "B", mac: "M2", ip: "10.0.0.2" };
-let gidilen, aranan, og;
+let gidilen, aranan, og, c, an = 1e6;
 const oge = () => ({ dataset: {}, style: { setProperty() {} }, cocuk: [], append() {}, replaceChildren(...c) { this.cocuk = c; } });
 function ac(liste, sec) {              // uygulama açılır, ağda liste bulunur -> düğmeler
   gidilen = aranan = null; og = {};
   if (sec) kayit.sec = "1";
-  const c = vm.createContext({ setTimeout() {}, clearTimeout() {}, document: { hidden: false, documentElement: oge(), addEventListener() {},
+  c = vm.createContext({ setTimeout() {}, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; } }), document: { hidden: false, documentElement: oge(), addEventListener() {},
     getElementById: k => og[k] ??= oge(), createElement: oge },
     Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; } } });
   vm.runInContext(kod, c); c.bulundu(liste);
@@ -447,10 +447,40 @@ bas(ac([{ ...A, ip: "10.0.0.9" }], true), "B"); esit([gidilen, kayit.anahtar, JS
 l = ac([]); esit([gidilen, og.ac.hidden, l.map(d => d.textContent)], [null, false, ["A"]]);       // B kapalı: uyandırma B'yi, liste A'yı gösterir
 bas(ac([{ ...B, ad: "Yeni" }]), "Yeni"); esit([kayit.anahtar, Object.keys(JSON.parse(kayit.pcler))], ["bb", ["A"]]);      // adı değişen bilgisayar
 kayit.anahtar = ""; bas(ac([A], true), "A"); esit([kayit.anahtar, kayit.pcler], ["aa", "{}"]);     // eşleşmesi kalkan listede kalmaz
+for (const k in kayit) delete kayit[k];                // ilk bağlanma: önce arar, sonra neye bakılacağını yazar; bulunan seçilir
+ac([]); esit([og.halka, og.kontrol.hidden, og.secim.hidden], ["ara", true, true]);
+an += 5000; c.bulundu([]); esit([og.halka, og.kontrol.hidden, og.secim.hidden, og.ara.className], ["yok", false, false, "ana"]);
+c.bulundu([A]); esit([og.halka, og.kontrol.hidden, og.liste.cocuk.length, gidilen], ["bulundu", true, 1, null]);
+c.document.getElementById("ip").focus = () => {}; og.elle.onclick(); c.bulundu([]); esit([og.form.hidden, og.secim.hidden, og.baslik.textContent], [false, true, "IP adresini yaz"]);      // yazarken ekran değişmez
+c.ara(); og.ip.value = "10.0.0.2"; og.form.onsubmit({ preventDefault() {} });
+c.bulundu([]); esit([og.halka, aranan[0]], ["ara", "10.0.0.2"]);      // süren eski aramanın yanıtı "bulunamadı" saydırmaz
+c.bulundu([B]); esit(gidilen, B.ip);
 """
 import shutil, subprocess
 if shutil.which("node"):
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_KOK, "android", "assets", "index.html")], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
+    # kod ekranı: altıncı hanede yollar, yanlışta boşalır, doğruda anahtarı saklar ve kumandayı açar
+    _DENE = r"""
+const vm = require("vm"), esit = require("assert").deepStrictEqual;
+const js = require("fs").readFileSync(process.argv[1], "utf8"), kod = js.slice(js.indexOf("// ---- eşleşme: 6 haneli kod"), js.indexOf("// ---- çizim ----"));
+const og = {}, giden = []; let dogru = false, halka, anahtar = null, acildi = 0;
+const oge = (o = {}) => Object.assign({ append() {}, setAttribute() {}, replaceChildren() {} }, o);
+const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, window: {}, ULASILMIYOR: "yok",
+  PC_DEGISIR: false, pcDegistir() {}, halkaKur: () => ({ yaz(d, n) { halka = [d, n]; } }), anahtarYaz: a => { anahtar = a; }, baslat: () => acildi++, setTimeout: f => f(),
+  fetch: async (y, i) => { giden.push(JSON.parse(i.body).kod); return { ok: dogru, json: async () => dogru ? { anahtar: "k" } : { hata: "Kod yanlış" } }; } });
+vm.runInContext(kod, c);
+const yaz = (...t) => { for (const key of t) c.tusla({ key }); };
+(async () => {
+  c.kodEkrani(); yaz("1", "2", "Backspace", "a", "3"); esit(halka, ["kod", 2]);
+  c.kodEkrani(); esit(halka, ["kod", 2]);                                  // yoklama yeniden açarsa haneler kalır
+  yaz("4", "5", "6", "7", "8"); esit(giden, ["134567"]);                   // yanıt beklerken basılan sayılmaz
+  await new Promise(setImmediate); esit([halka, anahtar, acildi], [["yanlis", 0], null, 0]);
+  dogru = true; yaz(..."987654"); await new Promise(setImmediate);
+  esit([giden[1], halka[0], anahtar, acildi], ["987654", "bagli", "k", 1]);
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
     # uygulamanın güncellemesi (2.7): yeni sürüm kendiliğinden bir kez, düğmeyle her seferinde sorulur; onaysız yüklenmez
     _DENE = r"""

@@ -13,7 +13,6 @@ input:not([type=range]):not([type=color]) {
   height: 48px; padding: 0 12px; font: inherit; color: var(--yazi); text-align: center;
   background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); user-select: text;
 }
-#kod { font-size: 1.8em; letter-spacing: .3em; }
 .tus {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   height: 60px; padding: 4px 10px; font-weight: 400; line-height: 1.2; text-align: center; overflow: hidden;
@@ -27,8 +26,25 @@ input:not([type=range]):not([type=color]) {
 .tus small { max-width: 100%; font-size: .75em; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* stil.css'in kartı: yan yana dizilen bölümler (boşluğu main verir) */
 .kart { margin-bottom: 0; padding: 12px; }
-#kod-ekran { margin-top: var(--bosluk); }
-#kod-ekran h1 { margin-top: 12px; }
+/* bağlanma: uygulamanın açılış ekranıyla (android/assets/index.html) aynı düzen; halka (halka.js) kod-yer'in ortasında */
+#kod-ekran { position: relative; min-height: 100vh; min-height: 100svh; padding-bottom: calc(20px + env(safe-area-inset-bottom)); gap: 0; }
+body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yokken yeri de yok */
+#kod-yer { flex: 1; min-height: 130px; }
+#kod-alt h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; }
+#kod-alt p { margin: 8px 0 20px; text-align: center; opacity: .8; text-wrap: balance; }
+#haneler { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
+#haneler span { height: 52px; display: grid; place-items: center; font-size: 26px; font-weight: 600; background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); }
+#haneler .dolu { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 35%, var(--yuzey)); }
+#haneler .sira { border-color: var(--yazi); }
+#haneler.yanlis { animation: kod-salla .36s; }
+#haneler.yanlis span { border-color: var(--tehlike); }
+@keyframes kod-salla { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+@media (prefers-reduced-motion: reduce) { #haneler.yanlis { animation: none; } }
+#kod-tuslar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#kod-tuslar .tus { height: 52px; font-size: 20px; touch-action: manipulation; }
+#kod-tuslar .yazi { font-size: 1em; }
+#kod-tuslar .sifir { grid-column: 2; }      /* solundaki Geri yalnızca uygulamada var */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) { #kod-ekran { flex-direction: row; align-items: center; gap: 16px; max-width: none; } #kod-yer { align-self: stretch; } #kod-alt { flex: 1; } }
 #guc-dugme { font-weight: 700; }
 #guc-dugme.secili { box-shadow: 0 0 18px color-mix(in srgb, var(--vurgu) calc(var(--parilti) * 100%), transparent); }
 #ana { padding-top: var(--bosluk); }
