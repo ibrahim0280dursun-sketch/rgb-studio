@@ -302,6 +302,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void yaz(String ad, String deger) {
+            if ("uzak".equals(ad) && !deger.equals(kayit.getString(ad, ""))) notAni = -NOT_ARA;      // başka bilgisayara geçildi: onun notu hemen okunsun
             kayit.edit().putString(ad, deger).apply();
             if ("tema".equals(ad)) runOnUiThread(MainActivity.this::renkle);
         }

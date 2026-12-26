@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.50
+- Telefon uygulaması 2.5 (Android): birden fazla bilgisayar. PC sayfasındaki "Bilgisayar değiştir" ağdaki ve eşleştiğin bilgisayarları listeler; her birinin eşleşmesi ayrı saklanır, geri dönünce yeniden kod istenmez. Kapalı olanı da seçip uyandırabilirsin. Bildirim panelindeki düğmeler son bağlandığın bilgisayarı yönetir.
+
 ## 14.49
 - Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.
 - Yeni ışık modu: Animasyondan ışıklara. Işıklar hazır bir animasyonu (Pacman, Tetris), Wallpaper Engine duvar kağıdını (pencerelerin arkasındayken de) ya da seçtiğin bir GIF / videoyu oynatır. Işıklar > Efektler > Oyun.

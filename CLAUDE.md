@@ -41,6 +41,7 @@
   Android uygulaması (13.21): `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP, ağ, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `basaDon` / `surum`).
   `.github/workflows/kumanda.yml` derler ve imzalar (Secrets `KUMANDA_KEYSTORE`, `KUMANDA_KEYSTORE_PASS`; asıl anahtar `android/imza.*`, git'te yok); çıkan APK elle
   `arayuz/telefon/rgb-studio.apk` yapılır. Uygulama değişince `versionCode` ile `telefon.js` `KABUK_SURUM` birlikte artar.
+  Birden fazla bilgisayar (2.5): son bağlanılanın kaydı (`pc`, `anahtar`, `uzak`, `son_kip`) doğrudan durur (Karo ve `uzakSor` onu okur), ötekiler `pcler`'de ada göre; değiş tokuş `assets/index.html` `gecis`. Bilgisayara ait yeni kayıt oradaki `KAYIT`'a eklenir. "Bilgisayar değiştir" `sec` bayrağıyla açılış ekranına döner.
   `Karo.java` (2.4): bildirim paneli düğmeleri (ışıklar, son açılan mod); ses tuşları `MainActivity.dispatchKeyEvent` → sayfada `sesTusu` (kayıt `ses_tusu`, kapalı gelir).
   Sayfaya yazı `el()` / `textContent` ile yazılır (cihaz adı HTML sayılmaz). HTML tarafı testte görünmez, gerçek pencerede dene.
   Ayrıca eski tek dosya düzeniyle uyumu sağlar: `import rgb_studio as r` ile bütün adlara ulaşılır ve
