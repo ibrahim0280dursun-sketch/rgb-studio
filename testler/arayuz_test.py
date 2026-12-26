@@ -292,6 +292,11 @@ k.deste_kaydet({"tuslar": []}); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"
 try: k.ekranda_ac(_o["d"], 1); assert False
 except ValueError: pass
 assert k.deste_kaydet(None)["tuslar"] == [] and r.DEFAULTS["deste"]["tuslar"]
+# kaydırıcı alt alta iki yer ister: altı dolu, son satırda ya da bilinmeyen değerli olan atılır; sağdaki şerit yalnızca iki kaydırıcı alır
+_ky = lambda d="hiz": {"is": "kaydirici", "d": d, "ad": "K"}
+v = k.deste_kaydet({"boy": "4x2", "tuslar": [_ky(), _ky("ses:ana"), _ky("yok"), None, None, {"is": "guc"}, _ky()], "yan": [_ky("ses:spotify.exe"), {"is": "guc"}, _ky()]})
+assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""] and [t and t["d"] for t in v["yan"]] == ["ses:spotify.exe", None], v
+assert k.deste_kaydet({"tuslar": [None] * 10 + [_ky()]})["tuslar"] == [] and k.deste_kaydet({"yan": "x"})["yan"] is None
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
 v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
 assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v
