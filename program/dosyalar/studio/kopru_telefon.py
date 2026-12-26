@@ -178,7 +178,8 @@ class KopruTelefon:
     def tel_tuslar(self):
         """Tuş formundaki klavye tuşları ve makrolar ("Tuş atamaları" kapalıysa makrolar None)."""
         self._fare_izni()
-        return {"tuslar": combo_keys(), "makrolar": list(KEYS.macros) if self._acik("tuslar") else None, "calisan": list(KEYS.playing)}
+        return {"tuslar": combo_keys(), "makrolar": list(KEYS.macros) if self._acik("tuslar") else None,
+                "calisan": [a for a in list(KEYS.playing) if KEYS.macros.get(a, {}).get("mode") != "once"]}      # yanan tuş: dokununca durur
 
     def _klavye_izni(self):
         self._fare_izni()

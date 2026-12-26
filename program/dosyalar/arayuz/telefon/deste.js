@@ -7,6 +7,16 @@ const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekra
 const IZIN_YOK = "Bilgisayarda izin ver: Sistem > Telefondan kontrol";
 const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕"];
 
+// bilgisayardaki tuşlar ve makrolar: {tuslar: [[kod, ad]] (ilk dördü Ctrl, Shift, Alt, Windows), makrolar: [ad] | null (özellik kapalı), calisan: [ad]}
+let klavye = null;
+async function klavyeOku() {
+  if (!fareAcik || UZAK) return;
+  try { klavye = await py("tel_tuslar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
+}
+const kisayolAd = (d) => d && klavye ? d.split("+").map((k) => klavye.tuslar.find((t) => t[0] === k)?.[1] || k).join(" + ") : "";
+const KLAVYELI = ["ac", "tus", "makro"];      // bilgisayarda fare ve klavye izni isteyenler
+const MAKRO_KAPALI = "Tuş atamaları bilgisayarda kapatılmış: Sistem > Özellikler";
+
 // iş -> {ad, simge, evde: ev dışında çalışmaz, hedefler() -> [{d, ad}] (bilinmiyorsa null), acikMi(d): tuş yansın mı, yap(tuş)}
 const ISLER = {
   guc: { ad: "Işıkları aç / kapat", simge: "💡", acikMi: () => gucAcik, yap: () => $("guc-dugme").onclick() },
@@ -25,6 +35,9 @@ const ISLER = {
   ac: { ad: "Uygulama ya da site", simge: "🌐", evde: true, yap: async (t) => {
     if (await eylem("ekranda_ac", t.d, t.ekran < ekranlar.length ? t.ekran : 0) === false) uyar(new Error(`${t.ad} hâlâ açılıyor; penceresi gelince ekranına geçer.`));
   } },
+  tus: { ad: "Klavye kısayolu", simge: "⌨", evde: true, yap: (t) => eylem("tel_kisayol", t.d) },
+  makro: { ad: "Makro", simge: "🔁", evde: true, hedefler: () => klavye?.makrolar?.map((d) => ({ d, ad: d })), acikMi: (d) => !!klavye?.calisan.includes(d),
+    yap: async (t) => { await eylem("tel_makro", t.d); await klavyeOku(); } },
   bilgisayar: { ad: "Bilgisayar", simge: "💤", hedefler: () => [{ d: "uyut", ad: "Uyut" }, { d: "kapat", ad: "Kapat" }], yap: (t) => bilgisayar(t.d, t.d === "kapat" || UZAK) },
 };
 
@@ -33,9 +46,10 @@ function desteEngel(t) {
   const is = ISLER[t.is], hedefler = is.hedefler?.();
   if (UZAK && is.evde) return "Yalnızca evdeki ağda çalışır";
   if (!isik.bolumler) return "";                       // bilgisayarın durumu henüz okunmadı
-  if (t.is === "ac" && !fareAcik || t.is === "bilgisayar" && $("pc-bolum").hidden) return IZIN_YOK;
+  if (KLAVYELI.includes(t.is) && !fareAcik || t.is === "bilgisayar" && $("pc-bolum").hidden) return IZIN_YOK;
   if (["medya", "sessiz", "cikis"].includes(t.is) && $("medya").hidden) return "Ses çıkışı bilgisayarda kapatılmış: Sistem > Özellikler";
   if (t.is === "kip" && !kipler) return "Modlar bilgisayarda kapatılmış: Sistem > Özellikler";
+  if (t.is === "makro" && klavye && !klavye.makrolar) return MAKRO_KAPALI;
   return hedefler && !hedefler.some((h) => h.d === t.d) ? "Artık yok" : "";
 }
 
@@ -166,8 +180,9 @@ const desteSira = (l, secili, sec) => desteIzgara(...l.map(([d, ad]) => {
 function tusFormu(i) {
   const eski = deste.tuslar[i], t = eski ? { ...eski } : { is: "efekt", d: "", ad: "", simge: ISLER.efekt.simge, renk: "", ekran: 0 };
   const kart = (ad, ...ic) => el("section", { className: "kart" }, el("h2", { textContent: ad }), ...ic);
-  const hedefAd = () => t.is === "ac" ? (t.d === eski?.d ? eski.ad : uygulamaAd) : (ISLER[t.is].hedefler?.() || []).find((h) => h.d === t.d)?.ad || (ISLER[t.is].hedefler ? "" : ISLER[t.is].ad);
-  let uygulamaAd = "", liste = null;
+  const hedefAd = () => t.is === "ac" ? (t.d === eski?.d ? eski.ad : uygulamaAd) : t.is === "tus" ? kisayolAd(t.d) : (ISLER[t.is].hedefler?.() || []).find((h) => h.d === t.d)?.ad || (ISLER[t.is].hedefler ? "" : ISLER[t.is].ad);
+  const secmeli = () => !!ISLER[t.is].hedefler || KLAVYELI.includes(t.is);
+  let uygulamaAd = "", liste = null, klavyeTaze = false;
   const ad = el("input", { type: "text", maxLength: 40, value: eski && eski.ad !== hedefAd() ? eski.ad : "", ariaLabel: "Tuşun adı", autocomplete: "off" });
   const isler = el("div"), hedefKart = kart("Ne yapsın?"), simgeler = el("div"), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
   const ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
@@ -188,9 +203,19 @@ function tusFormu(i) {
       ipucu.textContent = b.ipucu;
       return;
     }
+    if (t.is === "tus") {                 // Ctrl, Shift, Alt, Windows açılıp kapanır, yanına bir tuş seçilir
+      const [ekler, tuslar] = [klavye?.tuslar.slice(0, 4) || [], klavye?.tuslar.slice(4) || []], secili = t.d ? t.d.split("+") : [];
+      const tek = secili.find((k) => !ekler.some((e) => e[0] === k)) || "";
+      const yaz = (ek, k) => sec([...ekler.map((e) => e[0]).filter((e) => ek(e)), k].filter(Boolean).join("+"));
+      const bulunan = tuslar.filter(([, a]) => kucuk(a).includes(y));
+      sonuc.replaceChildren(desteIzgara(...ekler.map(([k, a]) => desteAnahtar(a, secili.includes(k), () => yaz((e) => secili.includes(e) !== (e === k), tek)))),
+        el("b", { textContent: "Tuş" }), desteSira(bulunan, tek, (k) => yaz((e) => secili.includes(e), k === tek ? "" : k)));
+      ipucu.textContent = klavye && !bulunan.length ? "Bulunamadı." : "";
+      return;
+    }
     const hepsi = (ISLER[t.is].hedefler?.() || []).map((h) => [h.d, h.ad]), bulunan = hepsi.filter(([, a]) => kucuk(a).includes(y));
     sonuc.replaceChildren(desteSira(bulunan, t.d, sec));
-    ipucu.textContent = bulunan.length ? "" : hepsi.length ? "Bulunamadı." : "Bilgisayarda henüz yok.";
+    ipucu.textContent = bulunan.length ? "" : hepsi.length ? "Bulunamadı." : t.is !== "makro" ? "Bilgisayarda henüz yok." : !klavye ? "" : klavye.makrolar ? "Makroları bilgisayarda Tuşlar sayfasından kaydet." : MAKRO_KAPALI;
   };
   const isCiz = () => {
     isler.replaceChildren(desteSira(Object.entries(ISLER).map(([k, v]) => [k, v.ad]), t.is, (k) => {
@@ -200,12 +225,13 @@ function tusFormu(i) {
       t.is = k; t.d = ""; ara.value = ""; hata.textContent = "";
       isCiz(); simgeCiz();
     }));
-    const { hedefler } = ISLER[t.is], ac = t.is === "ac";
-    hedefKart.hidden = !hedefler && !ac;
+    const { hedefler } = ISLER[t.is], ac = t.is === "ac", klavyeli = t.is === "tus" || t.is === "makro";
+    hedefKart.hidden = !secmeli();
     ara.placeholder = ara.ariaLabel = ac ? "Uygulama adı ya da site (netflix.com)" : "Ara";
-    const engel = ac && !fareAcik;
-    hedefKart.replaceChildren(hedefKart.firstChild, ...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
+    const engel = KLAVYELI.includes(t.is) && !fareAcik;
+    hedefKart.replaceChildren(hedefKart.firstChild, ...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
     if (ac && !engel && !liste) eylem("uygulamalar").then((l) => { liste = l || []; if (t.is === "ac") hedefCiz(); });
+    if (klavyeli && !engel && !klavyeTaze) klavyeOku().then(() => { klavyeTaze = true; if (t.is === "tus" || t.is === "makro") isCiz(); });
     if (t.is === "cikis" && !sesDurum) sesYokla(true).then(() => { if (t.is === "cikis") hedefCiz(); });
     hedefCiz();
   };
@@ -236,7 +262,7 @@ function tusFormu(i) {
   $("deste-form").replaceChildren(kart(eski ? "Tuşu düzenle" : "Yeni tuş", isler), hedefKart, kart("Adı", ad), kart("Simgesi", simgeler), kart("Rengi", renk), el("div", { className: "deste-son" }, hata, desteSira([["vazgec", "Vazgeç"], ...(eski ? [["sil", "Tuşu sil"]] : []), ["kaydet", "Kaydet"]], "kaydet", (x) => {
       if (x === "vazgec") return kapat();
       if (x === "sil") return yaz(null);
-      if (!t.d && t.d !== 0 && (ISLER[t.is].hedefler || t.is === "ac")) { hata.textContent = "Önce tuşun ne yapacağını seç."; return hedefKart.scrollIntoView({ block: "center" }); }
+      if (!t.d && t.d !== 0 && secmeli()) { hata.textContent = "Önce tuşun ne yapacağını seç."; return hedefKart.scrollIntoView({ block: "center" }); }
       yaz({ ...t, ad: ad.value.trim() || hedefAd() });
     })));
   $("deste-form").hidden = false; $("deste-govde").hidden = true;
@@ -290,7 +316,11 @@ async function desteOku() {
   try { deste = await py("deste"); } catch (e) { /* sonraki yoklamada yeniden denenir */ } finally { desteOkunuyor = false; }
   desteYon();
 }
-function desteYokla() { if (deste) desteCiz(); else desteOku(); }
+function desteYokla() {
+  if (!deste) return desteOku();
+  desteCiz();
+  if (desteAcik && deste.tuslar.some((t) => t?.is === "makro")) klavyeOku().then(desteCiz);
+}
 function desteSesli() { return desteAcik && deste.tuslar.some((t) => t && (t.is === "sessiz" || t.is === "cikis")); }
 
 // ---- kararma: ekran açık kalırken bir süre dokunulmazsa ----

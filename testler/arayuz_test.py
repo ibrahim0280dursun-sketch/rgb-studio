@@ -283,7 +283,9 @@ for _f in (k.tel_tuslar, lambda: k.tel_kisayol("sc:1D+sc:32"), lambda: k.tel_mak
 k.ayar("phone_mouse", True); v = k.tel_tuslar()
 assert v["makrolar"] == ["m"] and v["calisan"] == [] and ["sc:1C", "Enter"] in v["tuslar"] and r.combo_codes("+".join(x for x, _ in v["tuslar"][:5])) and len({x for x, _ in v["tuslar"]}) == len(v["tuslar"])
 k.tel_kisayol("sc:1D+sc:32"); assert _gy == [("sc:1D", True), ("sc:32", True), ("sc:32", False), ("sc:1D", False)], _gy
-_gy.clear(); assert k.tel_makro("m") is True; _t.sleep(.2); assert _gy == [("sc:1E", True), ("sc:1E", False)], _gy
+_gy.clear(); assert k.tel_makro("m") is True; assert k.tel_tuslar()["calisan"] == []; _t.sleep(.2); assert _gy == [("sc:1E", True), ("sc:1E", False)], _gy
+r.KEYS.configure({"macros": [{"name": "t", "mode": "hold", "steps": [{"k": "sc:1E", "d": True, "w": 9}]}]})
+assert k.tel_makro("t") and k.tel_tuslar()["calisan"] == ["t"] and k.tel_makro("t") is False
 for _f in (lambda: k.tel_kisayol("mouse:left"), lambda: k.tel_makro("yok")):
     try: _f(); assert False
     except ValueError: pass
