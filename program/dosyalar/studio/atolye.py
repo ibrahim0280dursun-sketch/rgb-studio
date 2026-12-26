@@ -290,6 +290,7 @@ def cevre(noktalar):
 
 
 class KatmanliEfekt(Effect):
+    hedefli = True
     name = "Atölye"         # kendi modunun "base" değeri; hazır modlar listesinde (EFFECTS) yer almaz
 
     def __init__(self):

@@ -1,7 +1,7 @@
 """Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, tepkiler, kısayollar, LED yerleşimi.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, efektler, modlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, efektler, ekran_rengi, modlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import json
@@ -9,6 +9,7 @@ import json
 from . import atolye, tarif, vitrin
 from .ayarlar import to_hex, tr_key
 from .efektler import color_badge
+from .ekran_rengi import EKRAN
 from .modlar import DENEME
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
@@ -75,6 +76,9 @@ class KopruIsik:
         if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
             hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
                                    (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
+        elif EKRAN.active.is_set():
+            hint = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
+                ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ana ekranın renklerini izliyor."
         return {
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
             "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,

@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Yeni test KONUSU EN YAKIN dosyaya yazılır, en son eklenene değil: aynı davranışı deneyen satır varsa ona eklenir, yoksa o konunun
 # bölümüne. Yeni dosya yalnızca hiçbir satıra uymayan yeni bir konu için açılır. Yeni modül de buraya yazılır (harita_eksigi denetler).
 TESTS = [
-    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt, çakışan programlar", "motor kanal efektler sarki_modlari modlar vitrin yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
+    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, kısayollar, fan halkası, kayıt, çakışan programlar", "motor kanal efektler ekran_rengi sarki_modlari modlar vitrin yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
     ("kopru_test", "motorun gerçek kare hızı; sayfanın çağırdığı işler (Kopru) çalışan motorla: seçim, grup, şema, sahne, kaydırıcı uçları", "motor kopru kopru_isik kopru_cihaz"),
     ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız", "atolye tarif"),
     ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), eksik paket, açılamayan pencere", "kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda izin_ekrani"),

@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -14,6 +14,7 @@ import time
 from . import ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
+from .ekran_rengi import EKRAN, EkranRengi
 from .temel import BLACK, clamp, hsv, hue_rotate, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
@@ -389,7 +390,7 @@ class Motor:
 
         whole, by_group = {}, {}
         for mk, (cls, p) in modes.items():
-            if cls is KatmanliEfekt:
+            if cls.hedefli:
                 continue
             sfx = (":" + mk) if mk else ""
             if c.flow == "Birleşik":
@@ -403,13 +404,18 @@ class Motor:
         """Katmanlı modların kareleri: {mod: {bölge: kare}}. Aynı modu gösteren cihazlar tek seferde hesaplanır (atolye.py)."""
         out = {}
         for mk, (cls, p) in modes.items():
-            if cls is not KatmanliEfekt:
+            if not cls.hedefli:
                 continue
             mine = [tg for tg in targets if not tg["test"] and c.zone_ov.get(tg["id"], ("",))[0] == mk]
+            lamba = {}
+            if cls is EkranRengi and not mk:        # genel modda lambalar (Yeelight) ekranı izlemez, paletin ilk renginde kalır
+                lamba = {tg["id"]: [p.c1] * tg["n"] for tg in mine if tg["dtype"] == "LIGHT" or "@IP:" in tg["id"]}
+                mine = [tg for tg in mine if tg["id"] not in lamba]
             try:
                 out[mk] = self._instance("_atolye:" + mk, cls, 1).kare(mine, dt, p) if mine else {}
             except Exception:
                 out[mk] = {tg["id"]: [BLACK] * tg["n"] for tg in mine}
+            out[mk].update(lamba)
         return out
 
     @staticmethod
@@ -494,8 +500,11 @@ class Motor:
             link.step(now)
             c = self._frame_settings(c)
             ov_p, ov_own = self._zone_params(c)
+            acik = [(c.cls, c.p), *ov_p.values()]
+            ekran = c.power and any(k is EkranRengi for k, _ in acik)
+            (EKRAN.start if ekran else EKRAN.stop)()
             if any(getattr(k, "needs_audio", False) or (k is KatmanliEfekt and q.tarif.ses and ozellikler.acik(self.s, "sarki"))
-                   for k, q in [(c.cls, c.p), *ov_p.values()]):
+                   for k, q in acik) or ekran and EKRAN.siyah and ozellikler.acik(self.s, "sarki"):
                 AUDIO.start()
             else:
                 AUDIO.stop()
@@ -561,7 +570,7 @@ class Motor:
                         raw = [BLACK] * n
                     hs = hue_sh.get(tg["id"])
                     hs = hs and hs[1 if mcls.colors else 0]   # palet modu / kendi renkli mod
-                    if hs:
+                    if hs and mcls is not EkranRengi:
                         raw = [hue_rotate(x, hs) for x in raw]
                     b, a_dn, a_up = own_look.get(mk, general)
                     b *= tg["mul"]
@@ -610,5 +619,6 @@ class Motor:
         if winmm is not None:
             winmm.timeEndPeriod(1)
         AUDIO.stop()
+        EKRAN.stop()
         LOCK_LIGHTS.restore()
         link.close()

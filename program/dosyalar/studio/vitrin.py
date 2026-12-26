@@ -1,15 +1,17 @@
 """Efekt vitrini: Işıklar > Efektler'deki kartların önizlemesi. Efektin kendi kodu kısa bir döngü olarak bir kez hesaplanır, sayfa
 onu oynatır; ışıklara ve sese dokunmaz. Yeni efektin adı GRUPLAR'da bir gruba yazılır.
 
-Bağlı olduğu modüller: atolye, temel, yerlesim
+Bağlı olduğu modüller: atolye, ekran_rengi, temel, yerlesim
 """
 
 import base64
 import json
 import math
+from types import SimpleNamespace
 
 from .atolye import KatmanliEfekt
-from .temel import mix
+from .ekran_rengi import EkranRengi, SATIR, SUTUN
+from .temel import hsv, mix
 from .yerlesim import linear_u
 
 GRUPLAR = (
@@ -21,7 +23,7 @@ GRUPLAR = (
                  "Gökkuşağı kuyruklu yıldız", "Gökkuşağı takibi", "Havai fişek", "Işıltılı zemin", "Kayan yıldız", "Kesişen dalgalar",
                  "Kırmızı beyaz dalga", "Konfeti", "Kuyruklu yıldız", "Perde", "Plazma", "Renk adımları", "Renk blokları", "Renk mozaiği",
                  "Renk silme", "Renkli yıldızlar", "Şelale", "Tiyatro takibi", "Yığılan ışıklar", "Yılbaşı", "Zıplayan toplar")),
-    ("OYUN", ("Ateş", "Çift tarayıcı", "Elektrik arkı", "Fırtına", "Glitch", "İşlemci yükü", "Kalp atışı", "Matrix yağmuru", "Mavi alev",
+    ("OYUN", ("Ateş", "Çift tarayıcı", "Ekran rengi", "Elektrik arkı", "Fırtına", "Glitch", "İşlemci yükü", "Kalp atışı", "Matrix yağmuru", "Mavi alev",
               "Meteor", "Nabız dalgası", "Neon tabela", "Polis", "Radar", "Siberpunk", "Tarayıcı (KITT)", "Yılan", "Yıldırım")),
 )
 
@@ -41,16 +43,26 @@ def _ses(t, odak):
     return {"level": duzey, "bass": bas, "mid": .4, "treble": tiz, "bands": bantlar, "beat": guc, "beats": int(vurus)}
 
 
+def _film(t):
+    """Ekran rengi kartının örnek filmi: 1,7 sn'de bir değişen sahnede kayan renkler."""
+    sahne = int(t / 1.7) * .29
+    satir = [hsv(sahne + .16 * math.sin(x / SUTUN * 4 + t * 1.3), .85, .35 + .65 * math.sin(x * .45 - t * 1.6) ** 2) for x in range(SUTUN)]
+    return SimpleNamespace(izgara=satir * SATIR, siyah=False)
+
+
 def _kareler(cls, p):
     e, simdi = cls(), [0.0]
-    if cls is KatmanliEfekt:
-        for katman in p.tarif.katmanlar:      # önizleme bütün cihazları temsil eder: yalnızca bir cihaza ait katman da görünür
+    if cls.hedefli:
+        for katman in p.tarif.katmanlar if cls is KatmanliEfekt else ():      # önizleme bütün cihazları temsil eder: yalnızca bir cihaza ait katman da görünür
             katman.kapsam = ()
         hedef = [{"id": "", "n": ONIZ_LED, "pos": [(i, 0) for i in range(ONIZ_LED)], "cevre": None, "serit": True, "yon": "Soldan sağa",
                   "akis": lambda yon: linear_u(ONIZ_LED, yon)}]
 
         def kare(t, dt):
-            e.duzey = _ses(t, p.focus)["level"]
+            if cls is EkranRengi:
+                e.kaynak = _film(t)
+            else:
+                e.duzey = _ses(t, p.focus)["level"]
             return e.kare(hedef, dt, p)[""]
     else:
         e.setup(ONIZ_LED)

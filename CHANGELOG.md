@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.47
+- Yeni ışık modu: Ekran rengi. Ana ekranın renkleri kasaya, klavyeye ve fareye yayılır. Sahnede bir ya da birden çok cihaz seçersen yalnızca onlara uygulanır; seçim yoksa lambalar (Yeelight) dışında hepsine. Işıklar > Efektler > Oyun.
+- Netflix gibi korumalı videolar ekran okumaya siyah görünür: o zaman son renkler filmin sesiyle dalgalanır, görüntü gelince ekrana döner. Film üstündeki siyah şeritler sayılmaz.
+
 ## 14.46
 - Canlı efekt vitrini: Işıklar > Efektler'deki liste artık hareketli önizlemeli kartlardan oluşuyor. Efekti denemeden ne yaptığını görürsün; kendi paletin, hızın ve kendi modların da önizlemeye yansır.
 - Efektler gruplandı: Sakin, Enerjik, Oyun ve Müzik. Favoriler ve Modlarım üstte. Müzik kartları şarkı açık olmasa da örnek bir ritimle oynar. Telefondaki liste de aynı gruplarla gelir.

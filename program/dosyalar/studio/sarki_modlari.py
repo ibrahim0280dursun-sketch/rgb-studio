@@ -1,6 +1,6 @@
 """Şarkı modları: MusicEffect'ten türer, self.audio(p) ile ses verisini alır. MUSIC_EFFECTS ve ALL_EFFECTS burada.
 
-Bağlı olduğu modüller: efektler, ses, temel
+Bağlı olduğu modüller: efektler, ekran_rengi, ses, temel
 """
 
 import math
@@ -8,6 +8,7 @@ import random
 
 from .temel import add, BLACK, hsv, mix, scale, WHITE
 from .efektler import Effect, EFFECTS, Fire, pal, palette, PALET
+from .ekran_rengi import EkranRengi
 from .ses import AUDIO
 
 
@@ -492,4 +493,4 @@ for _c in (MusicBassFlash, MusicTreble, MusicPeak):
     _c.colors = 2
 for _c in (MusicPulse, MusicBeatRing, MusicScanner, MusicHeart, MusicFireworks, MusicCurtain, MusicRiver):
     _c.colors = PALET
-ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS
+ALL_EFFECTS = EFFECTS + MUSIC_EFFECTS + [EkranRengi]
