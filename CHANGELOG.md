@@ -1,9 +1,13 @@
 # Sürüm geçmişi
 
-## 14.59
+## 14.60
 - Telefon kumandası evdeki ağda daha hızlı: telefon her istekte yeniden bağlanmaz, bağlantı açık kalır. Dokunuşun bilgisayara gidip gelmesi yaklaşık yarı sürede biter.
 - Telefondaki kaydırıcılar (parlaklık, hız, ses) daha akıcı: saniyede 10 yerine 25'e kadar güncellenir. Yavaş bağlantıda istekler birikmez.
 - Duvar kağıdı ve videosu değişmediyse telefon her açılışta yeniden indirmez.
+
+## 14.59
+- Telefondaki tuş ızgarasına kaydırıcı eklenebilir: ışık parlaklığı, efekt hızı, bilgisayarın sesi, tek bir uygulamanın sesi ve fan hızı. Yukarı aşağı sürüklenir, simgesine dokununca ses susar ya da ışıklar kapanır.
+- Yeri Ayarlar > Kaydırıcılar'dan seçilir: "Izgarada" tuşların arasında durur ve taşınır, "Sağda sabit" iki kaydırıcıyı her sayfada sağda tutar. Adı, simgesi ve rengi tuşlar gibi değişir.
 
 ## 14.58
 - Tuş ızgarasında sayfalar yukarı aşağı da geçilebilir: ızgaranın ayarları > Sayfa geçişi > Dikey.
