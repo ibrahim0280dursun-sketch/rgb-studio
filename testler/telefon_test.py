@@ -94,10 +94,9 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
         _k = repr(e)
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
-# tuş ızgarası: okumak ev dışından da olur, düzenlemek yalnızca evde
-assert {"deste_semalar", "deste_sema_kaydet", "deste_sema_sil"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
-assert {"deste", "deste_kaydet"} <= _tm.IZINLI and "deste" not in _tm.EVDE and "deste_kaydet" in _tm.EVDE and "deste" in _tm.OKUMA
-assert {"tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
+# ızgara, tuşlar ve çalan şarkı PC sayfasını yeniletmez; ışığı / modu değiştirenler yeniletir
+assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil", "tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler", "girdi", "ses_ayar"} <= _tm.IZINLI - _tm.DEGISTIREN
+assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
 for yol in ("/telefon.js", "/deste.js", "/halka.js", "/telefon.css", "/gorunum.js"):
@@ -309,7 +308,9 @@ _kam.kes(); assert _f3.read(1) == b""; _bekle(lambda: not _kam.yayin)
 _k4, _f4, _kod = _yayin("ikinci"); assert _kod == 200
 _k4.sendall((km.KARE * 9).to_bytes(4, "big") + b"\0"); assert _f4.read(1) == b""                               # aşırı kare okunmaz
 _bekle(lambda: not _kam.yayin)
-_k5, _f5, _kod = _yayin("ikinci"); t.unut("İkinci"); _kare(_k5, _f5, b"e"); assert _f5.read(1) == b""         # unutulan telefon en çok bir kare daha yollar
+_k5, _f5, _kod = _yayin("ikinci"); t.unut("İkinci")
+try: _kare(_k5, _f5, b"e"); assert _f5.read(1) == b""         # unutulan telefon en çok bir kare daha yollar
+except ConnectionError: pass                           # sunucu ilk kareyi beklemeden kapattı
 _bekle(lambda: not _kam.yayin)
 for _x in (_k1, _k2, _k3, _k4, _k5): _x.close()
 
@@ -548,7 +549,7 @@ const bekle = (ms) => new Promise((r) => setTimeout(r, ms));
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
 
-# --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; tünel o kapıya bağlanır
+# --- ev dışı (13.23): ayrı kapı; eşleşme yok, bilgisayarın adı ve her komut anahtar ister; gerisi evdeki gibi; tünel o kapıya bağlanır
 import studio.uzak as _uz, hmac as _hm
 class _SahteTunel:
     adres = durum = ""
@@ -566,10 +567,34 @@ try:
     while _p := _k.recv(65536): _y += _p
 except ConnectionError: pass
 assert _y.count(b" 200 OK") == 1                       # tünelde bağlantı açık kalmaz: ziyaretçiler aynı bağlantıyı paylaşabilir
-assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == ist("/api/medya", ["oynat"], A)[0] == ist("/api/tel_eq", ["Bas"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
-_k, _f, _kod = _yayin(A, _tun.port); assert _kod == 403 and not _kam.yayin; _k.close()      # kamera da internete açılmaz
-_k, _f, _kod = _ekrana(A, port=_tun.port); assert _kod == 403 and not _ek.yayin; _k.close()
-_k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
+K.medya = lambda s, i: i; assert ist("/api/medya", ["oynat"], A) == (200, "oynat") and ist("/api/girdi", [[1]], A) == (200, [1])      # evdeki her iş tünelden de çalışır
+_k, _b = kanal(_tun.port); assert _b.startswith(b"HTTP/1.1 101"); K.girdi = lambda s, o: _gelen.append(o); _gelen.clear()
+_k.sendall(cerceve(A) + cerceve([["g", 5, 6]])); _bekle(lambda: _gelen); assert _gelen == [[["g", 5, 6]]]; _k.close(); K.girdi = _eski_girdi
+# kamera ve ek ekran tünelden WebSocket ile: aynı baytlar ikili iletilerde (Baglanti.java)
+def _ws(yol, anahtar):
+    k = socket.create_connection(("127.0.0.1", _tun.port), 5); f = k.makefile("rb")
+    k.sendall(f"GET {yol} HTTP/1.1\r\nHost: x\r\nX-Anahtar: {anahtar}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n".encode())
+    kod = int(f.readline().split()[1])
+    while f.readline() not in (b"\r\n", b""): pass
+    return k, f, kod
+def _iki(ham, tur=2):
+    n = len(ham); boy = bytes([0x80 | n]) if n < 126 else b"\xfe" + struct.pack(">H", n) if n < 65536 else b"\xff" + struct.pack(">Q", n)
+    return bytes([0x80 | tur]) + boy + b"wxyz" + bytes(b ^ b"wxyz"[i % 4] for i, b in enumerate(ham))
+def _al(f):
+    b = f.read(2); assert b[0] == 0x82 and b[1] < 128, b
+    return f.read(b[1] if b[1] < 126 else int.from_bytes(f.read(2 if b[1] == 126 else 8), "big"))
+assert _ws("/kamera", "yanlis")[2] == _ws("/ekran?en=1080&boy=2400", "yanlis")[2] == 401 and not _kam.yayin
+_k, _f, _kod = _ws("/kamera", A); assert _kod == 101 and _kam.yayin == "Telefon"
+for _j in (b"abc", bytes(range(256)) * 300):           # başlık ve kare ayrı iletilerde, arada ping; 64 KB üstü de
+    _k.sendall(_iki(len(_j).to_bytes(4, "big") + b"\2") + _iki(b"", 9) + _iki(_j)); assert _al(_f) == b"\1"; _bekle(lambda: _bel.kareler[-1] == (_j, 2))
+_k.sendall(_iki(b"", 8)); _bekle(lambda: not _kam.yayin); _k.close()
+ek.ekrani_ac = lambda en, boy: ""
+_k, _f, _kod = _ws("/ekran?en=1080&boy=2400", A); assert _kod == 101 and _ek.yayin == "Telefon" and _ek._uzak
+assert [_al(_f)[4:] for _ in range(2)] == [b"\0%d" % (_ek.tur * 10 ** 6 + i) for i in range(2)]
+K._fare_izni = lambda s: None; _girdi2 = []; K.girdi = lambda s, o: _girdi2.append(o)
+_h = json.dumps([["t", 3]]).encode(); _k.sendall(_iki(b"\0\0") + _iki(len(_h).to_bytes(2, "big") + _h)); _bekle(lambda: _girdi2); assert _girdi2 == [[["t", 3]]]
+_k.close(); _f.close(); _bekle(lambda: not _ek.yayin); K.girdi = _eski_girdi
+assert "4M" in ek._komut(ek.KODLAR[0], 0, 0, True) and "12M" in ek._komut(ek.KODLAR[0], 0, 0)      # evin yükleme hızı dar
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
 # telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı

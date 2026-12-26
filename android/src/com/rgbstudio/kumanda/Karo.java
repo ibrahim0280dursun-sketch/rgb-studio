@@ -12,7 +12,7 @@ import java.net.URL;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Bildirim panelindeki düğmeler: ışıklar ve telefondan son açılan mod. Yalnızca ev ağında çalışır (tünelde Modlar zaten kapalı). */
+/** Bildirim panelindeki düğmeler: ışıklar ve telefondan son açılan mod. */
 public abstract class Karo extends TileService {
     public static class Isik extends Karo {
         @Override
@@ -26,8 +26,8 @@ public abstract class Karo extends TileService {
         }
 
         @Override
-        void degistir(String ip, JSONObject durum) throws Exception {
-            cagir(ip, "guc", new JSONArray().put(!acikMi(durum)));
+        void degistir(String pc, JSONObject durum) throws Exception {
+            cagir(pc, "guc", new JSONArray().put(!acikMi(durum)));
         }
     }
 
@@ -53,15 +53,15 @@ public abstract class Karo extends TileService {
         }
 
         @Override
-        void degistir(String ip, JSONObject durum) throws Exception {
+        void degistir(String pc, JSONObject durum) throws Exception {
             if (son() == null) throw new Exception("Önce uygulamada Modlar sayfasından bir mod aç");
-            cagir(ip, "tel_kip_ac", new JSONArray().put(son().getString("id")));      // açıksa kapatır
+            cagir(pc, "tel_kip_ac", new JSONArray().put(son().getString("id")));      // açıksa kapatır
         }
     }
 
     abstract String ad();
     abstract boolean acikMi(JSONObject durum);
-    abstract void degistir(String ip, JSONObject durum) throws Exception;
+    abstract void degistir(String pc, JSONObject durum) throws Exception;
 
     SharedPreferences kayit() {
         return getSharedPreferences("kumanda", MODE_PRIVATE);
@@ -74,7 +74,7 @@ public abstract class Karo extends TileService {
             try {
                 ciz(durum(adres()));
             } catch (Exception e) {
-                // bilgisayar kapalı ya da evde değiliz: düğme kapalı görünür
+                // bilgisayara ulaşılamıyor: düğme kapalı görünür
             }
         }).start();
     }
@@ -88,9 +88,9 @@ public abstract class Karo extends TileService {
     private void bas() {
         new Thread(() -> {
             try {
-                String ip = adres();
-                degistir(ip, durum(ip));
-                ciz(durum(ip));
+                String pc = adres();
+                degistir(pc, durum(pc));
+                ciz(durum(pc));
             } catch (java.io.IOException e) {
                 soyle("Bilgisayara ulaşılamadı");
             } catch (Exception e) {
@@ -113,28 +113,34 @@ public abstract class Karo extends TileService {
         });
     }
 
-    /** Bilgisayarın adresi: son IP, orada yoksa ağda aynı adla aranır. */
+    /** Bilgisayarın adresi ("http://ip:port"): son IP, orada yoksa ağda aynı adla aranır, o da yoksa tünel. */
     private String adres() throws Exception {
         String pc = kayit().getString("pc", "");
         if (pc.isEmpty()) throw new Exception("Önce uygulamayı açıp bilgisayara bağlan");
         JSONObject b = new JSONObject(pc);
         JSONObject o = MainActivity.ozelIp(b.optString("ip")) ? MainActivity.sor(b.optString("ip")) : null;
-        if (o != null && o.optString("ad").equals(b.optString("ad"))) return o.getString("ip");
+        if (o != null && o.optString("ad").equals(b.optString("ad"))) return evde(o.getString("ip"));
         for (String ip : MainActivity.ara()) {
             o = MainActivity.sor(ip);
-            if (o != null && o.optString("ad").equals(b.optString("ad"))) return ip;
+            if (o != null && o.optString("ad").equals(b.optString("ad"))) return evde(ip);
         }
+        o = MainActivity.uzakSor(kayit());
+        if (o != null) return o.getString("ip");
         throw new java.io.IOException();
     }
 
-    private JSONObject durum(String ip) throws Exception {
-        return new JSONObject(cagir(ip, "durum", new JSONArray().put(true)));
+    private static String evde(String ip) {
+        return "http://" + ip + ":" + MainActivity.PORT;
     }
 
-    String cagir(String ip, String ad, JSONArray args) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":" + MainActivity.PORT + "/api/" + ad).openConnection();
+    private JSONObject durum(String pc) throws Exception {
+        return new JSONObject(cagir(pc, "durum", new JSONArray().put(true)));
+    }
+
+    String cagir(String pc, String ad, JSONArray args) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(pc + "/api/" + ad).openConnection();
         try {
-            c.setConnectTimeout(1500);
+            c.setConnectTimeout(5000);
             c.setReadTimeout(8000);
             c.setInstanceFollowRedirects(false);
             c.setRequestProperty("X-Anahtar", kayit().getString("anahtar", ""));

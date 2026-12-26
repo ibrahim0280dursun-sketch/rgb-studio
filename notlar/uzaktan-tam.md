@@ -1,0 +1,3 @@
+- Ev dışından internetle bağlanan telefon artık aynı Wi-Fi'daki her şeyi yapar: fare ve klavye, ekranda uygulama / site açma, Modlar, ses ve medya, tuş ızgarası, kamera, ek ekran ve bildirim paneli düğmeleri. Fare / klavye, uygulama açma ve kapatma yine bilgisayardaki izinlere bağlıdır; eşleşme evde yapılır.
+- Bilgisayarda Telefon sayfası, ev dışındaki telefonda PC sayfası aynı Wi-Fi'da performansın daha iyi olduğunu söyler.
+- Telefon uygulaması 2.14: ev dışından kamera ve ek ekran için gerekir.

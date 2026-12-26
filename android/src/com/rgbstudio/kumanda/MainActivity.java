@@ -58,9 +58,9 @@ public class MainActivity extends Activity {
     private EkEkran ekEkran;                               // telefon ek ekran (Kabuk.ekEkran); yalnızca arayüz iş parçacığı dokunur
     private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
     private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
-    private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
-    private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
+    private static volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
     private static final long NOT_ARA = 15000;
+    private static volatile long notAni = -NOT_ARA;               // notun son okunduğu an
     private Thread uzakIs;                                 // süren uzak arama: ev ağındaki arama onu beklemez
     private volatile JSONObject uzakSonuc;                 // bitmiş ama henüz sayfaya verilmemiş uzak yanıt
 
@@ -165,12 +165,12 @@ public class MainActivity extends Activity {
         else kameraYaz("", "Kamera izni verilmedi. Telefonun ayarlarından RGB Studio'ya kamera izni ver.");
     }
 
-    /** Telefonu bilgisayarın ek ekranı yapar: sayfanın üstünü kaplar, geri tuşu kapatır. Yalnızca ev ağında. */
+    /** Telefonu bilgisayarın ek ekranı yapar: sayfanın üstünü kaplar, geri tuşu kapatır. */
     private void ekEkranBasla() {
         Uri u = Uri.parse(String.valueOf(web.getUrl()));
-        if (ekEkran != null || !"http".equals(u.getScheme()) || !bilgisayarMi(u)) return;
+        if (ekEkran != null || !bilgisayarMi(u)) return;
         boolean tam = tamEkran, acik = ekranAcik, kisik = ekranKisik;
-        ekEkran = new EkEkran(this, u.getHost(), PORT, kayit.getString("anahtar", ""), yazi -> {
+        ekEkran = new EkEkran(this, u.getScheme() + "://" + u.getAuthority(), kayit.getString("anahtar", ""), yazi -> {
             EkEkran e = ekEkran;
             ekEkran = null;
             web.post(() -> ((ViewGroup) e.getParent()).removeView(e));      // yüzey yok olurken çağrılmış olabilir: görünüm sonra kalkar
@@ -203,10 +203,10 @@ public class MainActivity extends Activity {
         return k;
     }
 
-    /** yon: "on" / "arka". Yalnızca ev ağındaki bilgisayara yollar. */
+    /** yon: "on" / "arka". */
     private void kameraBasla(String yon) {
         Uri u = Uri.parse(String.valueOf(web.getUrl()));
-        if (!"http".equals(u.getScheme()) || !bilgisayarMi(u)) return;
+        if (!bilgisayarMi(u)) return;
         if (checkSelfPermission(android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             kameraIstek = yon;
             requestPermissions(new String[] {android.Manifest.permission.CAMERA}, 1);
@@ -214,14 +214,14 @@ public class MainActivity extends Activity {
         }
         kameraDur();
         Kamera[] yeni = new Kamera[1];
-        yeni[0] = kamera = new Kamera(this, yazi -> runOnUiThread(() -> {
+        yeni[0] = kamera = new Kamera(this, u.getScheme() + "://" + u.getAuthority(), kayit.getString("anahtar", ""), yazi -> runOnUiThread(() -> {
             if (kamera != yeni[0]) return;                 // bu arada öteki kameraya geçildi
             kamera = null;
             ekranAyarla(tamEkran, ekranAcik, ekranKisik);
             kameraYaz("", yazi);
         }));
         ekranAyarla(tamEkran, ekranAcik, ekranKisik);
-        kamera.basla(u.getHost(), PORT, kayit.getString("anahtar", ""), "on".equals(yon));
+        kamera.basla("on".equals(yon));
         kameraYaz(yon, "");
     }
 
@@ -248,13 +248,13 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> web.evaluateJavascript("window.guncelleHata&&guncelleHata(" + JSONObject.quote(yazi) + ")", null));
     }
 
-    /** İstenirse (PC > Ses) ses tuşları bilgisayarın sesini değiştirir: yalnızca kumanda açıkken ve ev ağında. */
+    /** İstenirse (PC > Ses) ses tuşları bilgisayarın sesini değiştirir: yalnızca kumanda açıkken. */
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         String adres = web.getUrl();
         if ((k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN) || !"1".equals(kayit.getString("ses_tusu", ""))
-            || adres == null || !adres.startsWith("http://")) return super.dispatchKeyEvent(e);
+            || adres == null || !bilgisayarMi(Uri.parse(adres))) return super.dispatchKeyEvent(e);
         if (e.getAction() == KeyEvent.ACTION_DOWN)
             web.evaluateJavascript("window.sesTusu&&sesTusu(" + (k == KeyEvent.KEYCODE_VOLUME_UP) + ")", null);
         return true;
@@ -272,7 +272,7 @@ public class MainActivity extends Activity {
         return ip != null && ip.matches("(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}");
     }
 
-    private boolean bilgisayarMi(Uri u) {
+    private static boolean bilgisayarMi(Uri u) {
         if (!uzakAdres.isEmpty() && u.toString().startsWith(uzakAdres + "/")) return true;
         return "http".equals(u.getScheme()) && u.getPort() == PORT && ozelIp(u.getHost());
     }
@@ -364,7 +364,7 @@ public class MainActivity extends Activity {
     }
 
     /** Ev dışı: bilgisayarın bıraktığı nottan tünel adresini öğrenir, bilgisayara sorar; yanıt yoksa null. */
-    private JSONObject uzakSor() {
+    static JSONObject uzakSor(SharedPreferences kayit) {
         try {
             String ayar = kayit.getString("uzak", ""), anahtar = kayit.getString("anahtar", "");
             if (ayar.isEmpty() || "null".equals(ayar) || anahtar.isEmpty()) return null;
@@ -389,7 +389,7 @@ public class MainActivity extends Activity {
     /** Uzak aramayı (sürmüyorsa ve bekleyen yanıtı yoksa) başlatır. */
     private synchronized Thread uzakBaslat() {
         if (uzakIs == null || !uzakIs.isAlive() && uzakSonuc == null) {
-            uzakIs = new Thread(() -> uzakSonuc = uzakSor());
+            uzakIs = new Thread(() -> uzakSonuc = uzakSor(kayit));
             uzakIs.start();
         }
         return uzakIs;

@@ -4,8 +4,8 @@ Statik telefon sayfasını (arayuz/telefon) sunar ve beyaz listedeki `POST /api/
 bir nesneye iletir. Telefon, 6 haneli kodla bir kez eşleşir; ayarlarda yalnızca anahtarın SHA-256 özeti durur.
 Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 
-Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. O kapıda eşleşme
-yoktur ve bilgisayarın adı da anahtar ister.
+Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. Evde yapılan her şey
+orada da yapılır; yalnızca eşleşme yoktur ve bilgisayarın adı da anahtar ister.
 
 Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), uzak (Tunel), yazitipi (eklenenler)
 """
@@ -40,10 +40,8 @@ IZINLI = frozenset({"durum", "guc", "isiklar", "mod_uygula", "palet", "kaydirici
                     "sema_degistir", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
                     "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "zamanla", "tel_eq", "deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
                     "tel_tuslar", "tel_kisayol", "tel_makro"})
-EVDE = frozenset({"girdi", "oyuna_don", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekran_ekle", "ekran_sil",
-                  "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "medya", "calan", "sozler", "tel_eq", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
-                  "tel_tuslar", "tel_kisayol", "tel_makro"})      # PC'nin tam kontrolü: internete açılan kapıdan (uzak) hiç çalışmaz
-OKUMA = {a for a in EVDE if "kip" not in a} | {"durum", "isiklar", "fan", "ekranlar", "deste"}      # sonrasında PC sayfası yenilenmez
+DEGISTIREN = {"guc", "mod_uygula", "palet", "kaydirici", "renk_gecis", "sema_yukle", "sema_degistir", "fan_ayar", "sec", "bilgisayar",
+              "zamanla", "tel_kip_ac", "tel_kip_kaydet", "kip_sil"}      # sonrasında PC sayfası yenilenir
 KOD_SURE = 120
 KOD_DENEME = 5
 GOVDE_SINIR = 65536
@@ -185,6 +183,43 @@ def _imza(ham):
     return hashlib.sha256(ham).hexdigest()[:16]
 
 
+def _cerceve(oku, sinir):
+    """Sıradaki WebSocket çerçevesi (ilk bayt, veri); kopma, maskesiz ya da sınırı aşan çerçevede None."""
+    bas = oku(2)
+    if len(bas) < 2 or not bas[1] & 0x80:
+        return None
+    n = bas[1] & 0x7F
+    if n > 125:
+        n = int.from_bytes(oku(2 if n == 126 else 8), "big")
+    if n > sinir:
+        return None
+    maske, veri = oku(4), oku(n)
+    if len(maske) < 4 or len(veri) < n:
+        return None
+    return bas[0], (int.from_bytes(veri, "big") ^ int.from_bytes((maske * (n // 4 + 1))[:n], "big")).to_bytes(n, "big")
+
+
+class _Akis:
+    """WebSocket'in ikili iletileri düz bayt akışı gibi (read / write): tünel kamera ve ek ekranın ham bağlantısını geçirmez."""
+
+    def __init__(self, oku, yaz):
+        self._oku, self._yaz, self._kalan = oku, yaz, b""
+
+    def read(self, n):
+        while len(self._kalan) < n:
+            c = _cerceve(self._oku, KARE_SINIR)
+            if c is None or c[0] & 15 == 8:            # koptu ya da kapanış
+                break
+            if c[0] & 15 < 3:                          # ping / pong akıştan sayılmaz
+                self._kalan += c[1]
+        ham, self._kalan = self._kalan[:n], self._kalan[n:]
+        return ham
+
+    def write(self, ham):
+        n = len(ham)
+        self._yaz((bytes([0x82, n]) if n < 126 else b"\x82\x7e" + n.to_bytes(2, "big") if n < 65536 else b"\x82\x7f" + n.to_bytes(8, "big")) + ham)
+
+
 class _Istek(DosyaIstegi):
     timeout = 10   # yavaş ya da boşta bekleyen istemci iş parçacığını sonsuza dek tutmasın
     disable_nagle_algorithm = True      # başlık ve gövde ayrı yazılır: açık kalan bağlantıda gövde onay beklemesin
@@ -247,8 +282,9 @@ class _Istek(DosyaIstegi):
             if self.server.uzak and not self._anahtarli():
                 return
             return self._yanit(200, {"ad": socket.gethostname(), "mac": mac_adresi()})
-        if yol == "/girdi" and not self.server.uzak and self.headers.get("Sec-WebSocket-Key"):
-            return self._girdi_kanali()
+        kanal = {"/girdi": self._girdi_kanali, "/kamera": self._kamera_kanali, "/ekran": self._ekran_kanali}.get(yol)
+        if kanal and self.headers.get("Sec-WebSocket-Key"):
+            return kanal()
         if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
             return super().do_GET()
         if yol in ("/ortak.css", "/stil.css", "/gorunum.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
@@ -271,29 +307,31 @@ class _Istek(DosyaIstegi):
 
     def _ileti(self):
         """WebSocket'ten sıradaki metin iletisi; kapanış, kopma ya da beklenmeyen çerçevede None."""
-        bas = self.rfile.read(2)
-        if len(bas) < 2 or bas[0] != 0x81 or not bas[1] & 0x80:      # tek parça metin, maskeli: sayfamız başka türlü yollamaz
-            return None
-        n = bas[1] & 0x7F
-        if n == 126:
-            n = int.from_bytes(self.rfile.read(2), "big")
-        elif n == 127:                                 # 64 KB üstü
-            return None
-        maske, veri = self.rfile.read(4), self.rfile.read(n)
-        if len(maske) < 4 or len(veri) < n:
-            return None
-        return json.loads(bytes(b ^ maske[i & 3] for i, b in enumerate(veri)))
+        c = _cerceve(self.rfile.read, GOVDE_SINIR)
+        return json.loads(c[1]) if c and c[0] == 0x81 else None      # tek parça metin: sayfamız başka türlü yollamaz
+
+    def _kanal_ac(self, **basliklar):
+        """Açık kalan kanalın yanıt başlıkları; dönüş: okunacak ve yazılacak akış. Evdeki uygulama düz POST, tünel WebSocket kullanır."""
+        anahtar = self.headers.get("Sec-WebSocket-Key")
+        if anahtar:
+            self.protocol_version = "HTTP/1.1"         # tünel kapısında 1.0'dır (setup), WebSocket 1.1 ister
+            self.send_response(101)
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            ozet = hashlib.sha1((anahtar + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
+            self.send_header("Sec-WebSocket-Accept", base64.b64encode(ozet).decode())
+        else:
+            self.send_response(200)
+        for ad, deger in basliklar.items():
+            self.send_header(ad.replace("_", "-"), deger)
+        self.end_headers()
+        return (_Akis(self.rfile.read, self.wfile.write),) * 2 if anahtar else (self.rfile, self.wfile)
 
     def _girdi_kanali(self):
         """Fare / klavye olayları açık kalan tek bağlantıdan (WebSocket) akar: her hareket yeni bağlantı ve yanıt beklemez.
         İlk ileti anahtar, sonrakiler `Kopru.girdi` olay listesi; yalnızca hata yanıtlanır."""
         self.close_connection = True                   # kanal bitince bağlantı da biter
-        self.send_response(101)
-        self.send_header("Upgrade", "websocket")
-        self.send_header("Connection", "Upgrade")
-        ozet = hashlib.sha1((self.headers["Sec-WebSocket-Key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()
-        self.send_header("Sec-WebSocket-Accept", base64.b64encode(ozet).decode())
-        self.end_headers()
+        self._kanal_ac()
         tel = self.server.telefon
         try:
             anahtar = str(self._ileti())
@@ -314,11 +352,10 @@ class _Istek(DosyaIstegi):
 
     def _kamera_kanali(self):
         """Telefonun kamerası (android/…/Kamera.java): kareler açık kalan tek bağlantıdan akar. Kare: 4 bayt boy, 1 bayt dönüş
-        (x 90 derece, saat yönünde), JPEG. Her kareye 1 bayt onay gider; telefon onaysız yenisini yollamaz: yavaş ağda gecikme birikmez.
+        (x 90 derece, saat yönünde), JPEG. Her kareye 1 bayt onay gider; telefon evde onaysız yenisini, ev dışında 4'ten
+        fazlasını yollamaz: yavaş ağda gecikme birikmez.
         Onay kare çözülmeden gider: burada çözülürken sonraki yola çıkar."""
         self.close_connection = True
-        if self.server.uzak:
-            return self._yanit(403, {"hata": "Kamera yalnızca ev ağında çalışır"})
         if not self._anahtarli():
             return
         tel, anahtar = self.server.telefon, self.headers["X-Anahtar"]
@@ -333,17 +370,16 @@ class _Istek(DosyaIstegi):
         if hata := kamera.al(tel.anahtarin_adi(anahtar), kes):
             return self._yanit(409, {"hata": hata})
         try:
-            self.send_response(200)
-            self.end_headers()
+            giris, cikis = self._kanal_ac()
             while tel.acik and tel._anahtar_gecerli(anahtar):
-                bas = self.rfile.read(5)
+                bas = giris.read(5)
                 boy = int.from_bytes(bas[:4], "big")
                 if len(bas) < 5 or not 0 < boy <= KARE_SINIR:
                     return
-                ham = self.rfile.read(boy)
+                ham = giris.read(boy)
                 if len(ham) < boy:
                     return
-                self.wfile.write(b"\1")
+                cikis.write(b"\1")
                 kamera.kare(kes, ham, bas[4])
         except (OSError, ValueError, SyntaxError) as e:      # koptu ya da bozuk kare (PIL)
             if not isinstance(e, (ConnectionError, TimeoutError)):
@@ -355,8 +391,6 @@ class _Istek(DosyaIstegi):
         """Telefon ek ekran (android/…/EkEkran.java): bilgisayardan 4 bayt boy, 1 bayt tür (0 video karesi, 1 hata yazısı), veri;
         telefondan 2 bayt boy ve dokunma olayları (JSON), boy 0 ise bir kare alındı (ek_ekran.EkEkran.onay)."""
         self.close_connection = True
-        if self.server.uzak:
-            return self._yanit(403, {"hata": "Ek ekran yalnızca ev ağında çalışır"})
         if not self._anahtarli():
             return
         tel, anahtar, ekran = self.server.telefon, self.headers["X-Anahtar"], self.server.telefon.kopru._ek_ekran
@@ -375,17 +409,17 @@ class _Istek(DosyaIstegi):
 
         def yolla(tur, ham):
             with yaz:
-                self.wfile.write(len(ham).to_bytes(4, "big") + bytes([tur]) + ham)
+                cikis.write(len(ham).to_bytes(4, "big") + bytes([tur]) + ham)
 
         def dokunma():
             try:
                 son_hata = ""
-                while len(bas := self.rfile.read(2)) == 2:
+                while len(bas := giris.read(2)) == 2:
                     n = int.from_bytes(bas, "big")
                     if not n:
                         ekran.onay()
                         continue
-                    ham = self.rfile.read(n)
+                    ham = giris.read(n)
                     if len(ham) < n or not tel.acik or not tel._anahtar_gecerli(anahtar):
                         break
                     try:
@@ -398,15 +432,13 @@ class _Istek(DosyaIstegi):
                 pass                                   # koptu
             kes()
         try:
-            hata = ekran.ac(tel.anahtarin_adi(anahtar), kes, en, boy)
+            hata = ekran.ac(tel.anahtarin_adi(anahtar), kes, en, boy, self.server.uzak)
         except ValueError as e:
             return self._yanit(400, {"hata": str(e)})
         if hata:
             return self._yanit(409, {"hata": hata})
         try:
-            self.send_response(200)
-            self.send_header("X-Tuslar", json.dumps(klavye_yazilari()))      # uygulamadaki klavye; 2.10 ve öncesi okumaz
-            self.end_headers()
+            giris, cikis = self._kanal_ac(X_Tuslar=json.dumps(klavye_yazilari()))      # uygulamadaki klavye; 2.10 ve öncesi okumaz
             threading.Thread(target=dokunma, daemon=True).start()
             for kare in ekran.kareler(lambda: not bitti.is_set() and tel.acik and tel._anahtar_gecerli(anahtar)):
                 yolla(0, kare)
@@ -439,9 +471,9 @@ class _Istek(DosyaIstegi):
             return
         tel = self.server.telefon
         yol = urlsplit(self.path).path
-        if yol == "/kamera":
+        if yol == "/kamera" and not self.server.uzak:      # tünelden: do_GET, WebSocket
             return self._kamera_kanali()
-        if yol == "/ekran":
+        if yol == "/ekran" and not self.server.uzak:
             return self._ekran_kanali()
         try:
             self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
@@ -458,8 +490,6 @@ class _Istek(DosyaIstegi):
             return
         if ad not in IZINLI:
             return self._yanit(403, {"hata": "İzin yok"})
-        if self.server.uzak and ad in EVDE:
-            return self._yanit(403, {"hata": "Bu işlem yalnızca ev ağında çalışır"})
         try:
             ham, buyuk = self.govde
             if buyuk:
@@ -481,7 +511,7 @@ class _Istek(DosyaIstegi):
             self._yanit(204, ham=b"")
         else:
             self._yanit(200, ham=ham, imza=imza)
-        if ad not in OKUMA:
+        if ad in DEGISTIREN:
             tel.degisti()
 
 

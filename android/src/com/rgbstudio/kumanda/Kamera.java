@@ -21,45 +21,40 @@ import android.util.Size;
 import android.view.OrientationEventListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.ByteBuffer;
 import java.util.Collections;
 import java.util.concurrent.ArrayBlockingQueue;
-import org.json.JSONObject;
 
 /**
  * Telefonun kamerasını bilgisayara yollar (2.8; studio/telefon.py _kamera_kanali). Kare: 4 bayt boy, 1 bayt dönüş, JPEG; bilgisayar her
- * kareyi 1 baytla onaylar, onay gelmeden yenisi yollanmaz. Bağlantı, kamera ve JPEG'e çevirme "el"de; kareler "yollayan"dan gider:
- * biri yoldayken sonraki hazırlanır.
+ * kareyi 1 baytla onaylar. Evde onay gelmeden yenisi yollanmaz; ev dışında yanıt geç geldiği için en çok YOLDA kare onay bekler.
+ * Bağlantı, kamera ve JPEG'e çevirme "el"de; kareler "yollayan"dan gider: biri yoldayken sonraki hazırlanır.
  */
 class Kamera {
     interface Bitti { void bitti(String yazi); }      // yazi "": kullanıcı durdurdu
 
+    private static final int YOLDA = 4;
     private final Context c;
+    private final Baglanti ag;
     private final Bitti bitti;
     private final HandlerThread is = new HandlerThread("kamera");
     private final Handler el;
     private final OrientationEventListener yon;
     private final ByteArrayOutputStream jpeg = new ByteArrayOutputStream(1 << 18);
-    private volatile Socket soket;
     private volatile int aci;                          // telefonun doğal duruşundan dönüşü: 0, 90, 180, 270
     private volatile boolean kapandi;
     private final ArrayBlockingQueue<byte[]> sirada = new ArrayBlockingQueue<>(1);      // yollanmayı bekleyen en yeni kare
     private Thread yollayan;
     private WifiManager.WifiLock wifi;
-    private OutputStream cikis;
-    private InputStream giris;
     private CameraDevice kamera;
     private ImageReader okur;
     private int sensor;
     private boolean on;
     private byte[] nv21, u, v;
 
-    Kamera(Context c, Bitti bitti) {
+    Kamera(Context c, String adres, String anahtar, Bitti bitti) {
         this.c = c;
+        ag = new Baglanti(adres, anahtar);
         this.bitti = bitti;
         is.start();
         el = new Handler(is.getLooper());
@@ -71,18 +66,18 @@ class Kamera {
         };
     }
 
-    void basla(String ip, int port, String anahtar, boolean on) {
+    void basla(boolean on) {
         this.on = on;
         if (yon.canDetectOrientation()) yon.enable();
         el.post(() -> {
             try {
-                baglan(ip, port, anahtar);
+                baglan();
                 wifi = MainActivity.wifiTut(c);
                 yollayan = new Thread(this::yolla, "kamera-yolla");
                 yollayan.start();
                 ac();
             } catch (Exception e) {
-                kapat(e instanceof Hata ? e.getMessage() : "Kamera açılamadı");
+                kapat(e instanceof Baglanti.Hata ? e.getMessage() : "Kamera açılamadı");
             }
         });
     }
@@ -91,44 +86,17 @@ class Kamera {
     void dur() {
         kapandi = true;
         yon.disable();
-        Socket s = soket;
         new Thread(() -> {                             // soket kapatmak da ağ işi: arayüzde yapılmaz
-            try {
-                if (s != null) s.close();
-            } catch (IOException e) {
-                // zaten kapalı
-            }
+            ag.kapat();
             el.post(() -> kapat(""));
         }).start();
     }
 
-    private static class Hata extends Exception {
-        Hata(String yazi) { super(yazi); }
-    }
-
-    private void baglan(String ip, int port, String anahtar) throws Exception {
-        Socket s = soket = new Socket();
+    private void baglan() throws Baglanti.Hata {
         try {
-            s.connect(new InetSocketAddress(ip, port), 4000);
-            s.setSoTimeout(10000);
-            s.setTcpNoDelay(true);
-            cikis = s.getOutputStream();
-            giris = s.getInputStream();
-            cikis.write(("POST /kamera HTTP/1.1\r\nHost: " + ip + "\r\nX-Anahtar: " + anahtar + "\r\n\r\n").getBytes("UTF-8"));
-            StringBuilder bas = new StringBuilder();
-            for (int b; bas.indexOf("\r\n\r\n") < 0; bas.append((char) b))
-                if ((b = giris.read()) < 0 || bas.length() > 8192) throw new IOException();
-            if (bas.indexOf(" 200 ") != 8) {           // "HTTP/1.1 200 OK"
-                String hata = "";
-                try {
-                    hata = new JSONObject(MainActivity.metin(giris, 4096)).optString("hata");
-                } catch (Exception e) {
-                    // açıklamasız ret
-                }
-                throw new Hata(hata.isEmpty() ? "Bilgisayardaki RGB Studio'yu güncelle" : hata);
-            }
+            ag.ac("/kamera", 10000);
         } catch (IOException e) {
-            throw new Hata("Bilgisayara ulaşılamıyor");
+            throw new Baglanti.Hata("Bilgisayara ulaşılamıyor");
         }
     }
 
@@ -143,7 +111,7 @@ class Kamera {
                 break;
             }
         }
-        if (secilen == null) throw new Hata("Bu telefonda o kamera yok");
+        if (secilen == null) throw new Baglanti.Hata("Bu telefonda o kamera yok");
         CameraCharacteristics o = m.getCameraCharacteristics(secilen);
         sensor = o.get(CameraCharacteristics.SENSOR_ORIENTATION);
         Size boy = boyut(o.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP));
@@ -176,13 +144,13 @@ class Kamera {
     }
 
     /** 1280 x 720; yoksa ona sığan en büyüğü. */
-    private static Size boyut(StreamConfigurationMap harita) throws Hata {
+    private static Size boyut(StreamConfigurationMap harita) throws Baglanti.Hata {
         Size en = null;
         for (Size s : harita.getOutputSizes(ImageFormat.YUV_420_888)) {
             if (s.getWidth() == 1280 && s.getHeight() == 720) return s;
             if (s.getWidth() <= 1280 && s.getHeight() <= 960 && (en == null || s.getWidth() * s.getHeight() > en.getWidth() * en.getHeight())) en = s;
         }
-        if (en == null) throw new Hata("Kameranın görüntü boyu desteklenmiyor");
+        if (en == null) throw new Baglanti.Hata("Kameranın görüntü boyu desteklenmiyor");
         return en;
     }
 
@@ -221,7 +189,7 @@ class Kamera {
             int w = g.getWidth(), h = g.getHeight();
             jpeg.reset();
             jpeg.write(new byte[5], 0, 5);             // başlığın yeri
-            new YuvImage(cevir(g, w, h), ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), 80, jpeg);
+            new YuvImage(cevir(g, w, h), ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), ag.uzak ? 60 : 80, jpeg);
             byte[] paket = jpeg.toByteArray();
             ByteBuffer.wrap(paket).putInt(paket.length - 5).put((byte) ((sensor + (on ? 360 - aci : aci)) % 360 / 90));
             sirada.poll();                             // gidemeden eskiyen kare atılır
@@ -234,8 +202,11 @@ class Kamera {
     private void yolla() {
         String son = "Bilgisayar yayını durdurdu";
         try {
-            do cikis.write(sirada.take());
-            while (giris.read() >= 0);
+            int onaysiz = 0;
+            do {
+                ag.cikis.write(sirada.take());
+                onaysiz++;
+            } while (onaysiz < (ag.uzak ? YOLDA : 1) || onaysiz-- > 0 && ag.giris.read() >= 0);
         } catch (IOException e) {
             son = "Bilgisayarla bağlantı koptu";
         } catch (InterruptedException e) {
@@ -280,11 +251,7 @@ class Kamera {
         if (wifi != null) wifi.release();
         if (kamera != null) kamera.close();
         if (okur != null) okur.close();
-        try {
-            if (soket != null) soket.close();
-        } catch (IOException e) {
-            // zaten kapalı
-        }
+        ag.kapat();
         is.quitSafely();
         bitti.bitti(yazi);
     }

@@ -24,8 +24,6 @@ import android.widget.Toast;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.nio.ByteBuffer;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -41,22 +39,18 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
     private static final int EN_BUYUK = 4 << 20;
     private final Activity a;
     private final Bitti bitti;
-    private final String ip, anahtar;
-    private final int port;
+    private final Baglanti ag;
     private final TextView yazi;
     private final HandlerThread yazan = new HandlerThread("ek-ekran-yaz");
     private final Handler yaz, el = new Handler();
-    private volatile Socket soket;
     private volatile OutputStream cikis;
     private volatile boolean kapandi;
     private Thread oku;
 
-    EkEkran(Activity a, String ip, int port, String anahtar, Bitti bitti) {
+    EkEkran(Activity a, String adres, String anahtar, Bitti bitti) {
         super(a);
         this.a = a;
-        this.ip = ip;
-        this.port = port;
-        this.anahtar = anahtar;
+        ag = new Baglanti(adres, anahtar);
         this.bitti = bitti;
         yazan.start();
         yaz = new Handler(yazan.getLooper());
@@ -111,7 +105,7 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
             String son = "";
             try {
                 calis(yuzey, p);
-            } catch (Hata e) {
+            } catch (Baglanti.Hata e) {
                 son = e.getMessage();
             } catch (IOException e) {
                 son = cikis == null ? "Bilgisayara ulaşılamıyor" : "Bilgisayarla bağlantı koptu";
@@ -143,54 +137,26 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         if (kapandi) return;
         kapandi = true;
         el.removeCallbacksAndMessages(null);
-        Socket s = soket;
-        new Thread(() -> {                                 // soket kapatmak da ağ işi: arayüzde yapılmaz
-            try {
-                if (s != null) s.close();
-            } catch (IOException e) {
-                // zaten kapalı
-            }
-        }).start();
+        new Thread(ag::kapat).start();                     // soket kapatmak da ağ işi: arayüzde yapılmaz
         yazan.quitSafely();
         bitti.bitti(neden);
     }
 
-    private static class Hata extends Exception {
-        Hata(String yazi) { super(yazi); }
-    }
-
     private void calis(Surface yuzey, Point p) throws Exception {
-        Socket s = soket = new Socket();
         MediaCodec c = null;
         WifiManager.WifiLock wifi = MainActivity.wifiTut(a);
         Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
         try {
             if (kapandi) return;
-            s.connect(new InetSocketAddress(ip, port), 4000);
-            s.setSoTimeout(30000);                         // monitörün açılması birkaç saniye sürer
-            s.setTcpNoDelay(true);
-            OutputStream o = s.getOutputStream();
-            DataInputStream g = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream(), 1 << 16));
-            o.write(("POST /ekran?en=" + p.x + "&boy=" + p.y + " HTTP/1.1\r\nHost: " + ip + "\r\nX-Anahtar: " + anahtar + "\r\n\r\n").getBytes("UTF-8"));
-            StringBuilder bas = new StringBuilder();
-            for (int b; bas.indexOf("\r\n\r\n") < 0; bas.append((char) b))
-                if ((b = g.read()) < 0 || bas.length() > 8192) throw new IOException();
-            if (bas.indexOf(" 200 ") != 8) {               // "HTTP/1.1 200 OK"
-                String hata = "";
-                try {
-                    hata = new JSONObject(MainActivity.metin(g, 4096)).optString("hata");
-                } catch (Exception e) {
-                    // açıklamasız ret
-                }
-                throw new Hata(hata.isEmpty() ? "Bilgisayardaki RGB Studio'yu güncelle" : hata);
+            ag.ac("/ekran?en=" + p.x + "&boy=" + p.y, 30000);      // monitörün açılması birkaç saniye sürer
+            DataInputStream g = new DataInputStream(ag.giris);
+            cikis = ag.cikis;
+            String yazilar = ag.baslik("X-Tuslar");        // eski bilgisayar yollamaz: klavye düğmesi çıkmaz
+            if (yazilar != null) {
+                JSONObject y = new JSONObject(yazilar);
+                a.runOnUiThread(() -> klavyeKur(y));
             }
-            cikis = o;
-            int t = bas.indexOf("\r\nX-Tuslar: ");         // eski bilgisayar yollamaz: klavye düğmesi çıkmaz
-            if (t > 0) {
-                JSONObject yazilar = new JSONObject(bas.substring(t + 12, bas.indexOf("\r\n", t + 2)));
-                a.runOnUiThread(() -> klavyeKur(yazilar));
-            }
-            s.setSoTimeout(15000);
+            ag.sure(15000);
             MediaFormat f = MediaFormat.createVideoFormat("video/avc", Math.max(p.x, p.y), Math.min(p.x, p.y));      // gerçek boy akışın içinde
             f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, EN_BUYUK);
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);
@@ -229,7 +195,7 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         } finally {
             wifi.release();
             if (c != null) c.release();
-            s.close();
+            ag.kapat();
         }
     }
 
