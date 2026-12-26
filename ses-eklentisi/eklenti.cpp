@@ -95,20 +95,21 @@ class Eklenti final : public IAudioProcessingObject, public IAudioProcessingObje
         const LONG s = ReadAcquire(&g_ayar->sira);
         if (s == sira || (s & 1)) return;
         AyarCikis a{};                  // listede yoksa: kapalı
-        float bant[Suzgec::BANT] = {};
-        if (g_ayar->imza == AYAR_IMZA) {
+        float bant[Suzgec::BANT] = {}, guc = 0;
+        if (g_ayar->imza == AYAR_IMZA && g_ayar->yeni == 1) {
             const LONG n = std::min<LONG>(ReadNoFence(&g_ayar->adet), ARRAYSIZE(g_ayar->cikislar));
             for (LONG i = 0; i < n; i++)
                 if (!memcmp(&g_ayar->cikislar[i].cikis, &cikis, sizeof cikis)) {
                     a = g_ayar->cikislar[i];
-                    for (int b = 0; b < Suzgec::BANT; b++) bant[b] = b % 2 ? (g_ayar->ara == 1 ? g_ayar->araBant[i][b / 2] : 0) : a.bant[b / 2];
+                    guc = g_ayar->guc[i];
+                    memcpy(bant, g_ayar->suzgec[i], sizeof bant);
                     break;
                 }
         }
         MemoryBarrier();
         if (ReadAcquire(&g_ayar->sira) != s) return;
-        if (!a.acik) { ZeroMemory(bant, sizeof bant); a.yukselt = 1; }      // düz: ön kısma da yok
-        suzgec.hedefle(bant, a.yukselt != 0);
+        if (!a.acik) { ZeroMemory(bant, sizeof bant); guc = 0; }
+        suzgec.hedefle(bant, guc);
         sira = s;
     }
 
@@ -208,7 +209,7 @@ public:
     STDMETHODIMP Reset() override { return S_OK; }
     STDMETHODIMP GetLatency(HNSTIME* t) override {
         if (!t) return E_POINTER;
-        *t = 0;
+        *t = HNSTIME(Suzgec::ILERI * 1e7);      // ekolayzır düzken 0, ama Windows bunu bir kez sorar
         return S_OK;
     }
     STDMETHODIMP GetRegistrationProperties(APO_REG_PROPERTIES** pp) override {

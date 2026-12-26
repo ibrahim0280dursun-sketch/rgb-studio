@@ -100,16 +100,16 @@ template <class T> static T* esle(const wchar_t* yol) {
     CloseHandle(d);
     return static_cast<T*>(MapViewOfFile(e, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, sizeof(T)));
 }
-static void ayar_yaz(const float* bant, bool yukselt, bool acik = true, const float* ara = nullptr) {
+static void ayar_yaz(const float* bant, float guc, bool acik = true, const float* ara = nullptr) {
     InterlockedIncrement(&g_a->sira);
     g_a->imza = AYAR_IMZA; g_a->adet = 2;
     g_a->cikislar[0] = {};                  // aranan ikinci sırada
     g_a->cikislar[0].cikis.Data1 = 1;
     g_a->cikislar[1].cikis = CIKIS;
-    memcpy(g_a->cikislar[1].bant, bant, sizeof g_a->cikislar[1].bant);
-    g_a->cikislar[1].yukselt = yukselt; g_a->cikislar[1].acik = acik;
-    g_a->ara = ara != nullptr;
-    for (int i = 0; i < 9; i++) { g_a->araBant[0][i] = 7; g_a->araBant[1][i] = ara ? ara[i] : 9; }      // ara 0 ise okunmamalı
+    g_a->cikislar[1].acik = acik;
+    for (float& b : g_a->cikislar[1].bant) b = 9;       // eski eklentinin alanları okunmamalı
+    g_a->yeni = 1; g_a->guc[0] = 5; g_a->guc[1] = guc;
+    for (int i = 0; i < 19; i++) { g_a->suzgec[0][i] = 7; g_a->suzgec[1][i] = i % 2 ? (ara ? ara[i / 2] : 0) : bant[i / 2]; }
     InterlockedIncrement(&g_a->sira);
 }
 static std::vector<float> ton(double hz, double genlik, int kare, DWORD kanal = 2, double hiz = 48000) {
@@ -127,8 +127,8 @@ static void ses_sina(IClassFactory* fab) {
     const float full[10] = {12, 12, 12, 12, 12, 12, 12, 12, 12, 12}, sifir[10] = {}, bas[10] = {6, 5, 4, 2}, bin[10] = {0, 0, 0, 0, 0, 6};
     // Eğri: çok küçük bir darbenin yanıtı, Python'daki değerlerle
     double fark = 0;
-    for (const Ornek& o : ORNEK) for (int yuk = 0; yuk < 2; yuk++) {
-        ayar_yaz(o.bant, yuk, true, o.ara[0] || o.ara[1] ? o.ara : nullptr);
+    for (const Ornek& o : ORNEK) for (float guc : {0.f, -5.f}) {
+        ayar_yaz(o.bant, guc, true, o.ara);
         Akis a(fab);
         std::vector<float> x(32768 * 2);
         x[0] = x[1] = .01f;
@@ -136,32 +136,42 @@ static void ses_sina(IClassFactory* fab) {
         for (int n = 0; n < NOKTA; n++) {
             std::complex<double> h = 0, w = 1, adim = std::polar(1., -2 * 3.14159265358979 * FREKANS[n] / 48000);
             for (size_t i = 0; i < y.size(); i += 2, w *= adim) h += (double)y[i] * w;
-            fark = std::fmax(fark, std::fabs(20 * std::log10(std::abs(h) / .01) - (o.db[n] - (yuk ? 0 : o.tepe))));
+            fark = std::fmax(fark, std::fabs(20 * std::log10(std::abs(h) / .01) - (o.db[n] + guc)));
         }
     }
     printf("Egri farki en cok %.4f dB\n", fark);
     BAK(fark < .2);
     // Başka hızlar: 1000 Hz'de 6 dB
     for (float hiz : {16000.f, 44100.f, 96000.f, 192000.f, 384000.f}) {
-        ayar_yaz(bin, true);
+        ayar_yaz(bin, 0);
         Akis a(fab, 2, hiz);
         const auto y = a.isle(ton(1000, .1, (int)hiz, 2, hiz));
         BAK(std::fabs(20 * std::log10(tepe(y, y.size() / 2) / .1) - 6) < .1);
     }
     // Sınırlayıcı: en yüksek ayarda tam ses 1'i aşmaz, kanallar arası oran korunur; 8 kanal da olur
-    ayar_yaz(full, true);
+    ayar_yaz(full, 12);
     for (DWORD k : {1u, 2u, 6u, 8u}) {
         Akis a(fab, k);
         const auto y = a.isle(ton(1000, 1, 48000, k));
         BAK(tepe(y) <= 1 && tepe(y, y.size() / 2) > .95);
         if (k > 1) for (size_t i = 0; i < y.size(); i += k) if (std::fabs(y[i] - 2 * y[i + 1]) > 1e-5) { BAK(!"kanal orani"); break; }
     }
-    // "Sesi yükselt" kapalı: tam seviyedeki ton 1'i aşmaz, sınırlayıcıya da gerek kalmaz
-    ayar_yaz(full, false);
+    // Sınırlayıcı ses birden yükselince de yumuşak kısar: çıkan sesin eğimi köşe yapmaz
+    {
+        ayar_yaz(sifir, 12);
+        Akis a(fab, 1);
+        const auto y = a.isle(ton(100, 1, 48000, 1));
+        double kose = 0;
+        for (size_t i = 74; i < y.size(); i++) kose = std::fmax(kose, std::fabs(y[i] - 2. * y[i - 1] + y[i - 2]));
+        printf("Sinirlayicinin en keskin kosesi %.4f\n", kose);
+        BAK(kose < .02 && tepe(y) <= 1);        // ileri bakmayan sınırlayıcıda ~0,05
+    }
+    ayar_yaz(full, -12);
     {
         Akis a(fab);
         const auto y = a.isle(ton(1000, 1, 48000));
         BAK(tepe(y) <= 1 && tepe(y, y.size() / 2) > .8);
+        BAK(std::fabs(y[0]) < 1e-6 && std::fabs(y[60 * 2]) < 1e-6 && std::fabs(y[80 * 2]) > 1e-3);       // 1,5 ms gecikme
         // Bozuk örnekler sonrasını bozmaz
         auto x = ton(1000, .1, 48000);
         x[100] = NAN; x[101] = INFINITY; x[102] = 1e30f; x[103] = -INFINITY;
@@ -174,7 +184,7 @@ static void ses_sina(IClassFactory* fab) {
     }
     // Yerinde (giriş ile çıkış aynı tampon): ayrı tamponla aynı sonuç
     {
-        ayar_yaz(bas, true);
+        ayar_yaz(bas, 0);
         Akis a(fab), b(fab);
         auto p = ton(300, .4, Akis::BLOK);
         const auto beklenen = a.isle(p);
@@ -186,7 +196,7 @@ static void ses_sina(IClassFactory* fab) {
     }
     // İşlerken bellek hatası: ses olduğu gibi geçer, işlemci ayarı geri gelir
     {
-        ayar_yaz(full, true);
+        ayar_yaz(full, 12);
         Akis a(fab);
         const size_t boy = Akis::BLOK * 2 * sizeof(float);
         auto* s = static_cast<float*>(VirtualAlloc(nullptr, boy, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
@@ -206,44 +216,46 @@ static void ses_sina(IClassFactory* fab) {
     }
     // Düz, kapalı ya da listede olmayan çıkış: bit bit aynı
     const auto x = ton(440, .9, 48000);
-    ayar_yaz(sifir, false);
+    ayar_yaz(sifir, 0);
     { Akis a(fab); BAK(a.isle(x) == x); }
-    ayar_yaz(sifir, true, true, full);
+    ayar_yaz(sifir, 0, true, full);
     { Akis a(fab); BAK(a.isle(x) != x); }
-    ayar_yaz(full, true, false, full);
+    ayar_yaz(sifir, 3);
+    { Akis a(fab); BAK(a.isle(x) != x); }
+    ayar_yaz(full, 12, false, full);
     { Akis a(fab); BAK(a.isle(x) == x); }
-    ayar_yaz(full, true, false);
+    ayar_yaz(full, 0, false);
     { Akis a(fab); BAK(a.isle(x) == x); }
-    ayar_yaz(full, true);
+    ayar_yaz(full, 0);
     { Akis a(fab, 2, 48000, L"{00000000-1335-4dfe-82f0-56e2bd383886}"); BAK(a.isle(x) == x); }
     { const LONG n = g_d->kimliksiz; Akis a(fab, 2, 48000, nullptr); BAK(a.isle(x) == x && g_d->kimliksiz == n + 1); }
     { Akis a(fab, 9); const auto b = ton(440, .5, 4800, 9); BAK(a.isle(b) == b); }
+    { g_a->yeni = 0; Akis a(fab); BAK(a.isle(x) == x); g_a->yeni = 1; }
     { g_a->imza = 5; Akis a(fab); BAK(a.isle(x) == x); }
     // Bozuk ayar: sayı olmayan ve aşırı bantlar sınırlanır
     {
         const float bozuk[10] = {NAN, INFINITY, 0, 0, 0, 1e9f, 0, 0, 0, 0};
-        ayar_yaz(bozuk, true);
-        g_a->cikislar[1].yukselt = 77;
+        ayar_yaz(bozuk, NAN);
         Akis a(fab);
         const auto y = a.isle(ton(1000, .01, 48000));
-        BAK(std::fabs(20 * std::log10(tepe(y, y.size() / 2) / .01) - 12) < .2);
+        BAK(std::fabs(20 * std::log10(tepe(y, y.size() / 2) / .01) - 24) < .2);
         g_a->adet = 2000000000;             // dizinin dışına çıkılmaz
         InterlockedAdd(&g_a->sira, 2);
-        BAK(tepe(a.isle(ton(1000, .01, 48000))) < .1);
+        BAK(tepe(a.isle(ton(1000, .01, 48000))) < .2);
         g_a->adet = -5;
         InterlockedAdd(&g_a->sira, 2);
-        a.isle(x);
+        for (int i = 0; i < 5; i++) a.isle(x);          // sınırlayıcı bırakana kadar
         BAK(a.isle(x) == x);
     }
     // Çalarken ayar değişir: tık yok, yeni eğriye varır, kapatılınca yeniden bit bit aynı
     {
-        ayar_yaz(bas, false);
+        ayar_yaz(bas, -6);
         Akis a(fab);
         const auto t = ton(100, .05, 4800);     // tam 10 dalga: parçalar birleşince kesintisiz; sınırlayıcı devreye girmez
         a.isle(ton(100, .05, 48000));
         std::vector<float> y;
         auto cal = [&](int kac) { while (kac--) { const auto p = a.isle(t); y.insert(y.end(), p.begin(), p.end()); } };
-        cal(1); ayar_yaz(full, true, true, bas); cal(5);
+        cal(1); ayar_yaz(full, 0, true, bas); cal(5);
         InterlockedIncrement(&g_a->sira);       // yarıda kalmış yazma: eski ayar sürer
         g_a->cikislar[1].acik = 0;
         cal(1);
@@ -258,7 +270,7 @@ static void ses_sina(IClassFactory* fab) {
     }
     // Hız: 8 kanalda bile gerçek zamanın küçük bir parçası
     {
-        ayar_yaz(full, true, true, full);
+        ayar_yaz(full, 12, true, full);
         Akis a(fab, 8);
         const auto b = ton(1000, .5, 48000 * 5, 8);
         LARGE_INTEGER f, t0, t1;
@@ -275,7 +287,7 @@ static void ses_sina(IClassFactory* fab) {
 static void cokme_sina(IClassFactory* fab) {
     const float full[10] = {12, 12, 12, 12, 12, 12, 12, 12, 12, 12};
     const auto x = ton(440, .05, 4800);
-    ayar_yaz(full, true);
+    ayar_yaz(full, 0);
     BAK(g_d->deneme == 0 && g_d->kapali == 0);
     {   // aynı anda açılan çok sayıda çıkış çökme sayılmaz
         std::vector<Akis*> cok;
