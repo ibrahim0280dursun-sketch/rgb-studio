@@ -110,6 +110,18 @@ try:
     import re
     for yol in set(re.findall(r"program/[\w./]+", yml)):          # iş akışının andığı her dosya yerinde (13.3: sürüm dosyası eski yolda kalmıştı)
         assert var(os.path.dirname(_TEST), yol), yol
+    # sürüm notları: dalların notlar/*.md dosyaları tek bölümde toplanır, CHANGELOG.md'nin gerisi değişmez
+    betik = os.path.join(os.path.dirname(_TEST), ".github", "notlari_topla.py")
+    assert ".github/notlari_topla.py" in yml
+    dp = os.path.join(td, "depo")
+    topla = lambda v: subprocess.run([sys.executable, betik, v], cwd=dp, capture_output=True, encoding="utf-8", check=True).stdout.strip()
+    yaz(dp, "CHANGELOG.md", metin="# Sürüm geçmişi\n\n## 1.0\n- eski\n")
+    assert topla("1.1") == "- eski" and oku(dp, "CHANGELOG.md") == "# Sürüm geçmişi\n\n## 1.0\n- eski\n"       # not yoksa dokunulmaz
+    yaz(dp, "notlar", "b.md", metin="- ikinci ş\n"); yaz(dp, "notlar", "a.md", metin="- birinci\n\n")
+    assert topla("1.1") == "- birinci\n- ikinci ş" and not os.listdir(os.path.join(dp, "notlar"))
+    assert oku(dp, "CHANGELOG.md") == "# Sürüm geçmişi\n\n## 1.1\n- birinci\n- ikinci ş\n\n## 1.0\n- eski\n"
+    yaz(dp, "notlar", "c.md", metin="- sonradan")                 # bölüm elle yazılmışsa ona eklenir
+    assert topla("1.1") == "- sonradan\n- birinci\n- ikinci ş" and oku(dp, "CHANGELOG.md").count("## 1.1") == 1
     assert "eski_duzen" in oku(_PROG, "eski_duzen.py") and r.STUBS["rgb_studio.py"] == "eski_duzen"
 finally:
     shutil.rmtree(td, ignore_errors=True)

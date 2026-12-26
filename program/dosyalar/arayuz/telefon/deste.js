@@ -138,6 +138,12 @@ function wListe() {
     d.classList.toggle("yay", f >= 16);
     d.style.setProperty("--c", c); d.style.setProperty("--f", f + "px");
     d.replaceChildren(...(satirlar.length ? satirlar.map(([ad, deger, sicak]) => el("div", { className: sicak ? "sicak" : "" }, el("span", { textContent: ad }), el("b", { textContent: deger }))) : [el("p", { textContent: bos })]));
+    // telefonun yazı boyutu ayarı yazıyı hesaplanandan büyük çizebilir: sığana kadar küçülür, küçülemezse sıkışık liste olur
+    const tasar = () => d.scrollHeight > d.clientHeight + 1 || [...d.children].some((k) => k.scrollWidth > k.clientWidth + 1);
+    for (let y = f; d.classList.contains("yay") && tasar();) {
+      y = Math.floor(y * .9);
+      d.style.setProperty("--f", y + "px"); d.classList.toggle("yay", y >= 16);
+    }
   }];
 }
 const fanBos = (yok) => !fan || !fan.hata && fan.bos && !fan.kaynaklar?.some((k) => k.derece != null) ? "Okunuyor…" : fan.hata || yok;
@@ -440,7 +446,7 @@ function desteKay(t, duzenle) {
 }
 function desteWidget(t, i) {
   const { ic, yenile } = WIDGETLAR[t.d].kur(t);
-  const b = el("div", { className: `dugme tus deste-tus deste-widget w-${t.d}${t.boy > 1 ? " uzun" : ""}`, role: desteDuzen ? "button" : "group", ariaLabel: t.ad }, ...ic);
+  const b = el("div", { className: `dugme tus deste-tus deste-widget w-${t.d}${t.boy > 1 ? " uzun" : WIDGETLAR[t.d].ses && sayfasi(i, deste).r > 3 ? " basik" : ""}`, role: desteDuzen ? "button" : "group", ariaLabel: t.ad }, ...ic);
   b.dataset.yer = i; b.yenile = yenile;
   if (t.renk) { b.classList.add("renkli"); b.style.setProperty("--renk", t.renk); }
   if (desteDuzen) {
@@ -569,15 +575,14 @@ const desteSira = (l, secili, sec) => desteIzgara(...l.map(([d, ad]) => {
 // yan: sağdaki sabit şeridin i. yeri (yalnızca kaydırıcı)
 function tusFormu(i, yan = false) {
   const eski = (yan ? deste.yan : deste.tuslar)[i], t = eski ? { ...eski } : yan ? { ...yeniKay("parlaklik"), d: "", ad: "", simge: ISLER.kaydirici.simge } : { is: "efekt", d: "", ad: "", simge: ISLER.efekt.simge, renk: "", ekran: 0 };
-  const kart = (ad, ...ic) => el("section", { className: "kart" }, el("h2", { textContent: ad }), ...ic);
   const hedefAd = () => t.is === "ac" ? (t.d === eski?.d ? eski.ad : uygulamaAd) : t.is === "tus" ? kisayolAd(t.d) : (ISLER[t.is].hedefler?.() || []).find((h) => h.d === t.d)?.ad || (ISLER[t.is].hedefler ? "" : ISLER[t.is].ad);
   const secmeli = () => !!ISLER[t.is].hedefler || KLAVYELI.includes(t.is);
   let uygulamaAd = "", liste = null, klavyeTaze = false;
   const ad = el("input", { type: "text", maxLength: 40, value: eski && eski.ad !== hedefAd() ? eski.ad : "", ariaLabel: "Tuşun adı", autocomplete: "off" });
-  const isler = el("div"), hedefKart = kart("Ne yapsın?"), simgeler = el("div"), simgeKart = kart("Simgesi", simgeler), boyutlar = el("div"), boyutKart = kart("Boyutu (en × boy)", boyutlar), gorunen = el("div"), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
-  const gorunenKart = kart("Görünsün", gorunen, el("p", { className: "ipucu", textContent: "Sözler lrclib.net sitesinden gelir: şarkının adı, sanatçısı oraya gönderilir. Her şarkının sözü bulunmaz." }));
+  const isler = el("div"), hedefKart = el("div", { className: "deste-sekme" }), simgeler = el("div"), boyutKart = el("div", { className: "deste-ikili" }), gorunen = el("div"), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
+  const gorunenKart = el("div", { className: "deste-sekme" }, gorunen, el("p", { className: "ipucu", textContent: "Sözler lrclib.net sitesinden gelir: şarkının adı, sanatçısı oraya gönderilir. Her şarkının sözü bulunmaz." }));
   const ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
-  const sonuc = el("div"), ipucu = el("p", { className: "ipucu" });
+  const sonuc = el("div", { className: "deste-sekme" }), ipucu = el("p", { className: "ipucu" });
 
   let adElle = false;                     // hedef değişince eski ad kalmasın; bu formda elle yazılan kalır
   ad.oninput = () => { adElle = true; };
@@ -599,10 +604,13 @@ function tusFormu(i, yan = false) {
     gorunen.replaceChildren(desteIzgara(desteAnahtar("Şarkının resmi", t.kapak !== false, () => { t.kapak = t.kapak === false; boyutCiz(); }), desteAnahtar("Şarkı sözleri", !!t.soz, () => { t.soz = !t.soz; boyutCiz(); })));
     boyutKart.hidden = t.is !== "widget" || !t.d;
     if (boyutKart.hidden) return;
-    const { s, r } = sayfasi(i, deste), ilk = WIDGETLAR[t.d].en, enler = Array.from({ length: s - ilk + 1 }, (_, k) => ilk + k);
-    const d = desteSira(Array.from({ length: r }, (_, k) => enler.map((en) => [`${en}x${k + 1}`, `${en} × ${k + 1}`])).flat(), `${t.en}x${t.boy}`, (x) => { [t.en, t.boy] = x.split("x").map(Number); hata.textContent = ""; boyutCiz(); });
-    d.style.setProperty("--n", enler.length); d.lastChild.style.gridColumn = "";
-    boyutlar.replaceChildren(d);
+    const { s, r } = sayfasi(i, deste);
+    boyutKart.replaceChildren(...[["En", "en", WIDGETLAR[t.d].en, s], ["Boy", "boy", 1, r]].map(([yazi, k, ilk, son]) => {
+      const d = desteSira(Array.from({ length: son - ilk + 1 }, (_, j) => [ilk + j, ilk + j]), t[k], (x) => { t[k] = x; hata.textContent = ""; boyutCiz(); });
+      d.style.setProperty("--n", son - ilk + 1); d.lastChild.style.gridColumn = "";
+      for (const b of d.children) b.ariaLabel = `${yazi} ${b.textContent}`;
+      return el("div", { className: "deste-satir" }, el("b", { textContent: yazi }), d);
+    }));
   };
   const hedefCiz = () => {
     ad.placeholder = hedefAd() || "Tuşun adı";
@@ -610,11 +618,11 @@ function tusFormu(i, yan = false) {
     if (t.is === "ac") {
       const b = y ? adayBul(ara.value, liste, () => false) : { liste: [], ipucu: "" };
       const secilen = t.d ? [[t.d, hedefAd()]] : [];
-      sonuc.replaceChildren(desteSira([...secilen, ...b.liste.filter((u) => u.ac !== t.d).map((u) => [u.ac, u.ad])], t.d, (d) => {
+      sonuc.replaceChildren(...(ekranlar.length > 1 ? [desteSira(ekranlar.map((e, j) => [j, e]), t.ekran ?? 0, (e) => { t.ekran = e; hedefCiz(); })] : []), desteSira([...secilen, ...b.liste.filter((u) => u.ac !== t.d).map((u) => [u.ac, u.ad])], t.d, (d) => {
         uygulamaAd = b.liste.find((u) => u.ac === d)?.ad || uygulamaAd;
         if (t.simge === ISLER.ac.simge) t.simge = IKON;      // simge elle seçilmediyse uygulamanınki
         sec(d); simgeCiz();
-      }), ...(ekranlar.length > 1 ? [el("b", { textContent: "Hangi ekranda?" }), desteSira(ekranlar.map((e, j) => [j, e]), t.ekran ?? 0, (e) => { t.ekran = e; hedefCiz(); })] : []));
+      }));
       ipucu.textContent = b.ipucu;
       return;
     }
@@ -634,19 +642,18 @@ function tusFormu(i, yan = false) {
   };
   const isCiz = () => {
     isler.replaceChildren(desteSira(Object.entries(ISLER).map(([k, v]) => [k, v.ad]), t.is, (k) => {
-      if (k === t.is) return;
+      if (k === t.is) return sekmeAc(secmeli() ? "secim" : "is");
       if (t.simge === hazirSimge() || t.simge === IKON) t.simge = ISLER[k].simge;
       if (!adElle) ad.value = "";
       t.is = k; t.d = ""; ara.value = ""; hata.textContent = "";
-      isCiz(); simgeCiz();
+      isCiz(); simgeCiz(); sekmeAc(secmeli() ? "secim" : "is");
     }));
     const { hedefler } = ISLER[t.is], ac = t.is === "ac", klavyeli = t.is === "tus" || t.is === "makro";
-    hedefKart.hidden = !secmeli();
-    simgeKart.hidden = t.is === "widget";
+    simgeler.hidden = t.is === "widget";
     boyutCiz();
     ara.placeholder = ara.ariaLabel = ac ? "Uygulama adı ya da site (netflix.com)" : "Ara";
     const engel = KLAVYELI.includes(t.is) && !fareAcik;
-    hedefKart.replaceChildren(hedefKart.firstChild, ...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
+    hedefKart.replaceChildren(...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
     if (ac && !engel && !liste) eylem("uygulamalar").then((l) => { liste = l || []; if (t.is === "ac") hedefCiz(); });
     if (klavyeli && !engel && !klavyeTaze) klavyeOku().then(() => {
       if (t.is !== "tus" && t.is !== "makro") return;
@@ -671,8 +678,16 @@ function tusFormu(i, yan = false) {
     if (t.renk) { const kare = el("i", { className: "kip-renk" }); kare.style.background = t.renk; d.lastChild.prepend(kare); }
     renk.replaceChildren(d);
   };
+  // sekmeler: iş seçilince Seçim'e geçilir; ad, simge ve renk hazır gelir, isteyen Görünüm'den değiştirir
+  const bolumler = { is: el("div", { className: "deste-sekme" }, isler), secim: el("div", { className: "deste-sekme" }, hedefKart, boyutKart, gorunenKart), gorunum: el("div", { className: "deste-sekme" }, el("div", { className: "deste-ikili" }, ad, renk), simgeler) };
+  const sekmeler = [["is", "İş"], ["secim", "Seçim"], ["gorunum", "Görünüm"]].slice(yan ? 1 : 0).map(([k, yazi]) => { const b = tus(yazi, false, () => sekmeAc(k)); b.classList.add("sekme"); b.dataset.k = k; return b; });
+  const sekmeAc = (k) => {
+    for (const b of sekmeler) { b.hidden = b.dataset.k === "secim" && !secmeli(); b.setAttribute("aria-pressed", b.dataset.k === k); }
+    for (const x in bolumler) bolumler[x].hidden = x !== k;
+    $("deste-form").scrollTop = 0;
+  };
   ara.oninput = hedefCiz;
-  isCiz(); simgeCiz(); renkCiz();
+  isCiz(); simgeCiz(); renkCiz(); sekmeAc((eski || yan) && secmeli() ? "secim" : "is");
 
   const kapat = () => { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; uyandir(); desteCiz(); };
   const yaz = async (yeni) => {
@@ -690,12 +705,11 @@ function tusFormu(i, yan = false) {
     if (yeni && !deste[nerede][j]) { hata.textContent = "Bu tuş kaydedilemedi: seçimi değiştirip yeniden dene."; return; }
     kapat();
   };
-  $("deste-form").replaceChildren(...(yan ? [] : [kart(eski ? "Tuşu düzenle" : "Yeni tuş", isler)]), hedefKart, gorunenKart, boyutKart, kart("Adı", ad), simgeKart, kart("Rengi", renk), el("div", { className: "deste-son" }, hata, desteSira([["vazgec", "Vazgeç"], ...(eski ? [["sil", "Tuşu sil"]] : []), ["kaydet", "Kaydet"]], "kaydet", (x) => {
-      if (x === "vazgec") return kapat();
-      if (x === "sil") return yaz(null);
-      if (!t.d && t.d !== 0 && secmeli()) { hata.textContent = "Önce tuşun ne yapacağını seç."; return hedefKart.scrollIntoView({ block: "center" }); }
-      yaz({ ...t, ad: ad.value.trim() || hedefAd() });
-    })));
+  const kaydet = () => {
+    if (!t.d && t.d !== 0 && secmeli()) { hata.textContent = "Önce tuşun ne yapacağını seç."; return sekmeAc("secim"); }
+    yaz({ ...t, ad: ad.value.trim() || hedefAd() });
+  };
+  $("deste-form").replaceChildren(el("div", { className: "deste-bas" }, el("div", {}, tus("Vazgeç", false, kapat), ...sekmeler, ...(eski ? [tus("Sil", false, () => yaz(null))] : []), tus("Kaydet", true, kaydet)), hata), ...Object.values(bolumler));
   $("deste-form").hidden = false; $("deste-govde").hidden = true;
   $("deste-form").scrollTop = 0;
   uyandir();
@@ -739,6 +753,7 @@ $("deste-sayfa-is").onclick = async () => {
   const no = desteSayfa(), p = sayfalar(deste)[no], buSayfa = { ...deste, boy: `${p.s}x${p.r}`, boylar: [], yan: null, tuslar: deste.tuslar.slice(p.bas, p.bas + p.n) };
   const dolu = () => (tum ? deste : buSayfa).tuslar.some(Boolean), neresi = () => tum ? "Bütün sayfalar" : `${no + 1}. sayfa`;
   const ad = el("input", { type: "text", maxLength: 40, ariaLabel: "Yeni şemanın adı", autocomplete: "off" }), govde = el("div", { className: "deste-ayarlar" });
+  ad.onkeydown = (o) => { if (o.key === "Enter" && !o.repeat) { o.preventDefault(); $("pencere-evet").click(); } };
   let is = null;                          // seçilen iş, pencere kapanınca yapılır
   const sec = (f) => { is = f; $("pencere").close(""); };
   const bizim = () => semalar.filter((x) => x.tum === tum);

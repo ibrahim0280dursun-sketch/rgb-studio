@@ -69,7 +69,8 @@ for sayfa in sayfalar:          # yeni panel aramaya da yazılsın
         assert ad in yazilan or ad == "Modlar", f"panel aramada yok: {sayfa} > {ad}"
 
 for ad in ("ortak.css", "ortak.js"):
-    oteki = os.path.join(_KOK, "..", "finans-studio-main", "app", "arayuz", ad)
+    ust = os.path.join(_KOK, "..", "..") if os.path.basename(os.path.dirname(_KOK)) == ".agaclar" else _KOK     # dalın çalışma klasörü
+    oteki = os.path.join(ust, "..", "finans-studio-main", "app", "arayuz", ad)
     if os.path.exists(oteki):       # yalnızca iki proje yan yanayken (GitHub'da atlanır)
         with open(oteki, encoding="utf-8") as f:
             assert f.read() == oku(ad), f"iki programın {ad} dosyası farklı: değişikliği ötekine de kopyala"

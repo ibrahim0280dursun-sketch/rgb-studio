@@ -1,11 +1,11 @@
 # Sürüm geçmişi
 
+## 14.70
+- Değer girilen pencerelerde (ör. Kaydırıcı sınırları, Yeni mod, Makro, Kural ekle, Renk seç) Enter artık Kaydet / Tamam düğmesine basar: kaydeder ve pencereyi kapatır. Telefonda şema adı yazarken de öyle.
+- Telefon uygulaması artık Windows'ta da derlenebiliyor (geliştirme için; kullanımda değişiklik yok).
+
 ## 14.69
-- Ek ekranda klavye: telefonun kenarındaki ⌨ düğmesine dokununca bilgisayar klavyesi açılır. Altta durur; üstteki çubuğundan sürükleyince süzülür, ⇅ yeniden alta yaslar.
-- Klavyenin sağ üstündeki ⤢ köşesini sürükleyerek büyütüp küçültürsün. Yeri ve boyu bir sonraki açılışta aynı kalır.
-- Tuşların yazısı bilgisayarın klavye düzeninden gelir. Shift, Ctrl, Alt, AltGr ve Fn'ye bir dokunuş sonraki tuş için, iki dokunuş sürekli açar; Fn açıkken sayılar F1–F12 olur.
-- Telefonda fare izni açık olmalı. Geri tuşu önce klavyeyi, sonra ek ekranı kapatır.
-- Telefon uygulaması 2.11 (Android): klavye için gerekir. Uygulama yeni sürümü kendisi sorar.
+- Sürüm notları artık kendiliğinden toplanıyor. Programda görünen bir değişiklik yok.
 
 ## 14.68
 - Tuş ızgarasında bir sayfanın ya da bütün sayfaların tuşları tek seferde temizlenir: Düzenle > Sayfalar > "Tuşları temizle". Önce sorar; sayfaların tuş boyu ve sağdaki sabit kaydırıcılar kalır.

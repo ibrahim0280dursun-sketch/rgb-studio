@@ -58,6 +58,7 @@ sayfalar.modlar = (() => {
       ipucu.textContent = b.ipucu;
     };
     ara.addEventListener("input", adayCiz);
+    ara.addEventListener("keydown", e => { if (e.key === "Enter" && ara.value.trim()) e.stopPropagation(); });      // seçilmemiş arama varken Enter kaydetmesin
     py("kip_uygulamalar").then(l => { uygulamalar = l; adayCiz(); }).catch(() => { uygulamalar = []; adayCiz(); });
 
     const oto = k.oto = k.oto || { exe: [], bas: "", bit: "" }, otomatik = el("div", "kip-form"), acikOlan = el("div", "dizi iki kip-adaylar");
