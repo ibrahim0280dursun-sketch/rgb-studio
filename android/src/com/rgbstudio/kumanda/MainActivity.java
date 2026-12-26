@@ -4,12 +4,14 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -44,6 +46,7 @@ public class MainActivity extends Activity {
     private static final String BAS = "file:///android_asset/index.html";
     private WebView web;
     private SharedPreferences kayit;
+    private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
     private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
     private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
     private static final long NOT_ARA = 15000;
@@ -60,6 +63,11 @@ public class MainActivity extends Activity {
         web.getSettings().setDomStorageEnabled(true);
         web.addJavascriptInterface(new Kabuk(), "Kabuk");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView w, String adres, Bitmap simge) {
+                ekranAyarla(false, false, false);          // bağlantı koptu / yenilendi: karanlık ya da tam ekran kalmasın
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView w, WebResourceRequest istek) {
                 Uri u = istek.getUrl();                    // Kabuk yalnızca bilgisayarın sayfasına açık: başka her adres tarayıcıda
@@ -95,8 +103,25 @@ public class MainActivity extends Activity {
         Window w = getWindow();
         w.setStatusBarColor(zemin);
         w.setNavigationBarColor(zemin);
-        w.getDecorView().setSystemUiVisibility(Color.luminance(zemin) > 0.4f      // açık temada koyu simgeler
-            ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+        w.getDecorView().setSystemUiVisibility((Color.luminance(zemin) > 0.4f      // açık temada koyu simgeler
+            ? View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0)
+            | (tamEkran ? View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0));
+    }
+
+    /** tam: çubuklar gizli; acik: ekran kendiliğinden kapanmaz; kisik: en düşük parlaklık. */
+    private void ekranAyarla(boolean tam, boolean acik, boolean kisik) {
+        Window w = getWindow();
+        if (acik) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        WindowManager.LayoutParams p = w.getAttributes();
+        p.screenBrightness = kisik ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        if (android.os.Build.VERSION.SDK_INT >= 28)        // çentiğin yanı da kullanılsın: sayfa safe-area ile boşluk bırakır
+            p.layoutInDisplayCutoutMode = tam ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+        w.setAttributes(p);
+        tamEkran = tam;
+        renkle();
     }
 
     @Override
@@ -305,6 +330,12 @@ public class MainActivity extends Activity {
             if ("uzak".equals(ad) && !deger.equals(kayit.getString(ad, ""))) notAni = -NOT_ARA;      // başka bilgisayara geçildi: onun notu hemen okunsun
             kayit.edit().putString(ad, deger).apply();
             if ("tema".equals(ad)) runOnUiThread(MainActivity.this::renkle);
+        }
+
+        /** Tuş ızgarası (deste.js): bkz. ekranAyarla. */
+        @JavascriptInterface
+        public void ekran(boolean tam, boolean acik, boolean kisik) {
+            runOnUiThread(() -> ekranAyarla(tam, acik, kisik));
         }
 
         @JavascriptInterface

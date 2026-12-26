@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- versionCode artınca telefon.js'teki KABUK_SURUM de artar: telefon her sayfanın üstünde "Uygulamayı güncelle" düğmesini gösterir -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.rgbstudio.kumanda"
-    android:versionCode="8" android:versionName="2.5">
+    android:versionCode="9" android:versionName="2.6">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application android:label="RGB Studio" android:icon="@mipmap/ikon" android:allowBackup="false"
         android:usesCleartextTraffic="true" android:theme="@style/Tema">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
