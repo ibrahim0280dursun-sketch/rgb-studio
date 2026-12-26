@@ -222,6 +222,38 @@ sayfalar.sistem = (() => {
     return k;
   }
 
+  // ---- Ek ekran (Python: ek_ekran, ek_ekran_kur, ek_ekran_kes); telefon açar, burada kurulur ve izlenir ----
+  function ekEkranKarti() {
+    const k = kart("Ek ekran", ipucu("Eşleşmiş Android telefon bilgisayarın yeni bir monitörü olur: pencereleri ona sürükle, dokunarak kullan (fare izni gerekir). Yalnızca evdeki ağda çalışır, ses gitmez. Telefon çıkınca monitör kapanır, pencereler öteki ekranlara döner."));
+    const govde = el("div");
+    k.append(govde);
+    let cizili = "", mesgul = false;
+    const kur = (yazi, sinif, a) => dugme(yazi, sinif, async () => {
+      mesgul = true;
+      govde.replaceChildren(aciklama(a ? "FFmpeg indiriliyor (120 MB), sonra sürücü kuruluyor. Windows'un sorularını yanıtla; ekranlar bir an kararabilir…" : "Kaldırılıyor…"));
+      const r = await py("ek_ekran_kur", a);
+      mesgul = false;
+      if (r.uyari) bilgi(r.uyari);
+      ciz(r, true);
+    });
+    function ciz(v, zorla) {
+      const imza = JSON.stringify(v);
+      if (!zorla && imza === cizili) return;
+      cizili = imza;
+      if (v.engel) return govde.replaceChildren(aciklama(v.engel));
+      if (!v.kurulu) return govde.replaceChildren(aciklama("Sanal monitör sürücüsü (Virtual Display Driver) ve FFmpeg kurulur. Windows, sürücünün yayıncısını (SignPath Foundation) sorar."),
+        sira(kur("Ek ekranı kur", "ana", true)));
+      const dugmeler = (v.yayin ? esit : sira)(...(v.yayin ? [dugme("Ekranı kapat", "", async () => ciz(await py("ek_ekran_kes")))] : []), kur("Ek ekranı kaldır", "tehlike", false));
+      dugmeler.classList.add("ust-bosluk");
+      govde.replaceChildren(el("p", "metin", !v.acik ? "Yukarıdan \"Telefondan kontrole izin ver\"i aç."
+        : v.yayin ? `"${v.yayin}" şu an ek ekran.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Ek ekran'ı aç."), dugmeler);
+    }
+    const bak = async () => { if (!mesgul) { const v = await py("ek_ekran"); if (!mesgul) ciz(v); } };
+    const yoklama = setInterval(() => { if (k.isConnected) bak(); else clearInterval(yoklama); }, 2000);
+    bak();
+    return k;
+  }
+
   function ciz(v) {
     const kok = document.getElementById("ss-govde");
     if (!kok) return;
@@ -247,7 +279,7 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti(), kameraKarti()]),
+      ozellikKarti(tazele), baslangic, ...(durumu.kapali.includes("telefon") ? [] : [telefonKarti(), kameraKarti(), ekEkranKarti()]),
       kart("Kısayol", aciklama("Varsa eskisinin üstüne yazılır."),
         sira(dugme("Masaüstüne kısayol oluştur", "ana", async () => bilgi(await py("kisayol_olustur"))))),
       kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),

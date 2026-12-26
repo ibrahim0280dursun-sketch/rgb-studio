@@ -103,6 +103,7 @@ def close_app():
     line(f"  {len(pids)} takılı işlem zorla kapatıldı." if pids else "  Kapalı.")
     ses_eklentisini_kaldir()
     kamerayi_kaldir()
+    ek_ekrani_kaldir()
 
 
 def ses_eklentisini_kaldir():
@@ -129,6 +130,18 @@ def kamerayi_kaldir():
     except Exception as e:
         hata = str(e)
     line(f"  Telefon kamerası kaldırılamadı ({hata})." if hata else "  Telefon kamerası kaldırıldı.")
+
+
+def ek_ekrani_kaldir():
+    """Ek ekran kurulduysa Windows'tan sürücüsünü kaldırır. Program silinmeden önce: betik onun klasöründe."""
+    try:
+        from studio import ek_ekran
+        if not os.path.isfile(ek_ekran.AYGIT):       # FFmpeg silinmiş olsa da sürücü kalkmalı
+            return
+        hata = ek_ekran.calistir("kaldir")
+    except Exception as e:
+        hata = str(e)
+    line(f"  Ek ekran sürücüsü kaldırılamadı ({hata})." if hata else "  Ek ekran sürücüsü kaldırıldı.")
 
 
 def remove_shortcuts_and_autostart():

@@ -64,6 +64,7 @@ const ARAMA = [
   ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm"],
   ["sistem", "Telefondan kontrol", "mobil qr android kumanda uzaktan ev dışı fare klavye uyut", "telefon"],
   ["sistem", "Telefon kamerası", "webcam discord görüntü yayın", "telefon"],
+  ["sistem", "Ek ekran", "ikinci monitör telefon tablet sanal", "telefon"],
   ["sistem", "Kısayol", "ikon simge masaüstü"],
   ["sistem", "Kare hızı", "fps performans hız"],
   ["sistem", "Paketler", "python eksik kur"],
