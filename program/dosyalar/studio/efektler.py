@@ -28,6 +28,7 @@ def palette(p):
 
 class Effect:
     name = "?"
+    hedefli = False     # True: frame yerine kare(hedefler, dt, p) LED'lerin sahnedeki yerine göre hesaplar (atolye, ekran_rengi)
     colors = 0          # kaç renk kullanır: 0 kendi renkleri, 1, 2, PALET (-1); dosyanın sonunda atanır
 
     def __init__(self):

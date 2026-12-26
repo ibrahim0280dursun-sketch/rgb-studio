@@ -131,7 +131,7 @@ assert app._mode_sections()[0]==("★  FAVORİLER",["b:Okyanus"]) and "b:Okyanus
 palet((1,2,3),(4,5,6)); m=app._add_custom_mode("Gece mavisi","Okyanus"); assert app.mode_key=="c:"+m["id"]
 palet((200,0,0)); app._apply_mode("b:Sabit renk"); app._apply_mode("c:"+m["id"]); assert app.palette[0]["rgb"]==(1,2,3)
 assert [a for a,_ in app._mode_sections()]==["★  FAVORİLER","✦  MODLARIM","SAKİN","ENERJİK","OYUN","♪  MÜZİK"]
-from studio.vitrin import GRUPLAR; adlar=[a for _,l in GRUPLAR for a in l]; assert sorted(adlar)==sorted(e.name for e in r.EFFECTS), set(adlar)^{e.name for e in r.EFFECTS}      # her efekt tek bir grupta
+from studio.vitrin import GRUPLAR; adlar=[a for _,l in GRUPLAR for a in l]; _e=[e.name for e in r.ALL_EFFECTS if e not in r.MUSIC_EFFECTS]; assert sorted(adlar)==sorted(_e), set(adlar)^set(_e)      # her efekt tek bir grupta
 app._update_custom_mode(m["id"],"Gece",True); assert app._mode_name("c:"+m["id"])=="Gece"
 app._toggle_favorite(); app._remove_custom_mode(m["id"]); assert app.mode_key=="b:Okyanus" and app.favorites==["b:Okyanus"]
 sarki=dict(app._mode_sections())["♪  MÜZİK"]; assert len(sarki)==3*len(r.MUSIC_EFFECTS) and app._mode_cls("b:Okyanus|Bas") is None
@@ -304,6 +304,31 @@ app._tray_action("bright:25"); assert app.bright_pct==25; app._tray_action("powe
 assert bekle(lambda: renk(kb)==(0,0,0)); app._tray_action("power"); n=app.mode_key; app._tray_action("next"); assert app.mode_key!=n
 app._tray_action("mode:b:Okyanus"); assert app.mode_key=="b:Okyanus" and r.load_settings()["mode"]=="b:Okyanus"
 ok.append("fan eğrisi, kayıt ve yedek, temalar, tepsi")
+
+# --- Ekran rengi: LED yerindeki rengi alır, film şeridi sayılmaz, lamba dışarıda kalır; korumalı (siyah) videoda ses sürer
+from studio import ekran_rengi as E
+resim=lambda f: b"".join(bytes((*f(x,y)[::-1],0)) for y in range(E.BOY) for x in range(E.EN))
+K,M=(200,0,0),(0,0,200); yari=lambda x,y: K if x<E.EN//2 else M
+b=E.bolgeler(resim(yari)); assert len(b)==E.SUTUN*E.SATIR and b[0][0]>200 and b[0][2]==0 and b[-1][2]>200
+assert E.bolgeler(resim(lambda x,y: (0,0,0) if y<5 or y>30 else yari(x,y)))==b                      # sinema şeridi
+assert E.bolgeler(resim(lambda x,y: (255,255,255) if (x,y)==(9,9) else (0,0,0))) is None             # siyahın üstündeki imleç görüntü değildir
+o=E.EkranOkuyucu(); o.isle(resim(yari),0); o.isle(resim(lambda x,y:(0,0,0)),1); assert not o.siyah; o.isle(resim(lambda x,y:(0,0,0)),1.6); assert o.siyah and o.izgara==b
+o.isle(None,2); o.isle(resim(yari),2.1); assert not o.siyah
+e=E.EkranRengi(); e.kaynak=NS(izgara=b,siyah=False); p=NS(c1=(9,9,9),c2=(9,9,9),speed=1.0)
+k=e.kare([{"id":"a","n":2,"pos":[(0,0),(100,0)]},{"id":"t","n":1,"pos":[(50,0)]}],.01,p); assert k["a"][0][0]>200 and k["a"][1][2]>200 and k["t"][0][0]>90<k["t"][0][2], k
+resimler=[resim(yari)]; E._yakala=lambda: resimler[0]; app.layout_multi=set(); app.zone_modes={}; app._sync_zone_ov(); app.power=True; app._set_sliders(bright=100); app._apply_mode("b:Ekran rengi")
+def renkli(): c=[renk(z) for z in (ram,gpu,kb,fan1,c2)]; return all(any(x) for x in c) and any(x[0]>x[2] for x in c)
+assert bekle(renkli) and not r.AUDIO.active
+app._apply_mode("b:Okyanus"); assert bekle(lambda: not E.EKRAN.active.is_set())                       # mod kapanınca ekran okunmaz
+app.layout_multi={kb}; app._apply_mode("b:Ekran rengi"); app.layout_multi=set(); assert bekle(lambda: E.EKRAN.active.is_set() and renk(kb)[0]>90)      # tek cihaz
+app.power=False; assert bekle(lambda: not E.EKRAN.active.is_set()); app.power=True
+r.AUDIO.start=lambda: setattr(r.AUDIO,"active",True); resimler[0]=resim(lambda x,y:(0,0,0)); assert bekle(lambda: E.EKRAN.siyah and r.AUDIO.active)
+assert bekle(lambda: 0<max(renk(kb))<60), renk(kb)                                                    # sessizken kısılır, sönmez
+resimler[0]=resim(yari); assert bekle(lambda: not E.EKRAN.siyah and not r.AUDIO.active and max(renk(kb))>90)
+tg=lambda i,t: {"id":i,"n":1,"pos":[(0,0)],"test":False,"dtype":t}; c=NS(zone_ov={}); P=NS(c1=(1,2,3),c2=(1,2,3),speed=1.0)
+lk=app._katmanli_kareler(.01,c,[tg("L","LIGHT"),tg("Yeelight @IP: 1.2.3.4|x","UNKNOWN"),tg("F","CASE")],{"":(E.EkranRengi,P)})[""]; assert lk["L"]==lk["Yeelight @IP: 1.2.3.4|x"]==[(1,2,3)]!=lk["F"], lk
+del r.AUDIO.start; app.zone_modes={}; app._sync_zone_ov(); app._apply_mode("b:Okyanus")
+ok.append("ekran rengi: yer, film şeridi, lamba, korumalı video")
 
 # --- hata kaydı
 r.messagebox=NS(showerror=lambda *a, **k: None); r.tk=None; r.report_crash("Traceback: deneme")
