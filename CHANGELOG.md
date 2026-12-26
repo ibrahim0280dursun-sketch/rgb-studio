@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.69
+- Sürüm notları artık kendiliğinden toplanıyor. Programda görünen bir değişiklik yok.
+
 ## 14.68
 - Tuş ızgarasında bir sayfanın ya da bütün sayfaların tuşları tek seferde temizlenir: Düzenle > Sayfalar > "Tuşları temizle". Önce sorar; sayfaların tuş boyu ve sağdaki sabit kaydırıcılar kalır.
 - Izgaranın düzeni şema olarak saklanır: tek sayfa ya da bütün sayfalar, istediğin adla. Kayıtlı şemaya dokununca yüklenir. Şemalar bilgisayarda durur, eşleşmiş bütün telefonlarda görünür.
