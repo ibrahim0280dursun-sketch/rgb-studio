@@ -4,7 +4,7 @@ Tuşların işini telefon yapar (arayuz/telefon/deste.js), bilgisayarda yeni bir
 Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", simgesi "ikon" ise uygulamanın kendi simgesi. Boş yer: None. `tuslar` tek düz listedir,
 telefon onu tuş boyuna göre sayfalara böler: boy küçülünce tuş kaybolmaz. `gecis_dikey`: sayfalar yan yana değil alt alta.
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
-ya da sağdaki sabit şeridin iki kaydırıcısı.
+ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir.
 
 Bağlı olduğu modüller: ekranda (ADRES), tuslar (combo_codes)
 """
@@ -13,12 +13,13 @@ import re
 from .ekranda import ADRES
 from .tuslar import combo_codes
 
-ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "kaydirici")
+ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "kaydirici", "widget")
 BOYLAR = ("4x2", "5x3", "6x3")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 EN_COK = 90                        # 6x3'te 5 sayfa
 KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
-_SECENEK = {"medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat")}
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2}      # widget -> en az kaç sütun
+_SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat")}
 
 
 def _sayi(x, en_cok):
@@ -41,7 +42,8 @@ def _tus(t, uygulama_mi):
         return None
     renk = str(t.get("renk") or "")
     return {"is": is_, "d": d, "ad": str(t.get("ad") or "").strip()[:40], "simge": str(t.get("simge") or "").strip()[:8],
-            "renk": renk if re.fullmatch(r"#[0-9a-fA-F]{6}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {})}
+            "renk": renk if re.fullmatch(r"#[0-9a-fA-F]{6}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {}),
+            **({"en": max(WIDGET[d], _sayi(t.get("en"), 6)), "boy": max(1, _sayi(t.get("boy"), 3))} if is_ == "widget" else {})}
 
 
 def ad_degisti(d, is_, eski, yeni):
@@ -57,9 +59,14 @@ def temizle(d, uygulama_mi):
     tuslar = [_tus(t, uygulama_mi) for t in (ham if isinstance(ham, list) else [])[:EN_COK]]
     boy, yan = d.get("boy") if d.get("boy") in BOYLAR else "5x3", d.get("yan")
     s, r = map(int, boy.split("x"))
-    for i, t in enumerate(tuslar):     # altındaki yer dolu ya da sayfanın dışında: kaydırıcı sığmaz
-        if t and t["is"] == "kaydirici" and (i % (s * r) >= s * (r - 1) or i + s >= EN_COK or any(tuslar[i + s:i + s + 1])):
+    kapli = set()
+    for i, t in enumerate(tuslar):     # kaplayacağı yer dolu ya da sayfanın dışında: kaydırıcı / widget sığmaz
+        en, yuk = (1, 2) if t and t["is"] == "kaydirici" else (t["en"], t["boy"]) if t and t["is"] == "widget" else (1, 1)
+        yer = {i + y * s + x for y in range(yuk) for x in range(en)}
+        if t and (i % s + en > s or i % (s * r) // s + yuk > r or max(yer) >= EN_COK or yer & kapli or any(tuslar[k] for k in yer - {i} if k < len(tuslar))):
             tuslar[i] = None
+        elif t:
+            kapli |= yer
     while tuslar and tuslar[-1] is None:
         tuslar.pop()
     if isinstance(yan, list):

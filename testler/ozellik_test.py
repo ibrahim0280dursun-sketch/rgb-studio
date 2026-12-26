@@ -122,8 +122,9 @@ try:
 except ValueError:
     assert secili == ["mon"]
 assert k.ses_ayar("spotify.exe", 30, False) and SahteDuzey.yazilan == [("spotify.exe", 30, False)]
+ks.medya.calan = lambda: {"ad": "Şarkı"}; assert k.calan() == {"ad": "Şarkı"}
 k.ozellik("ses", False); assert not k.durum(True)["ses"]
-for is_ in (k.ses_durum, lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
+for is_ in (k.ses_durum, k.calan, lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
     try:
         is_(); assert False
     except PermissionError:

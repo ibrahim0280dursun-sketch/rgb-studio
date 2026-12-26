@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.60
+- Telefondaki tuş ızgarasına widget eklenebilir: Müzik (çalan şarkı, sanatçı, önceki / oynat / sonraki), Sıcaklık, Fanlar ve Ses (− / + ve sessiz). Boş bir yere dokun, "Widget"ı seç.
+- Widget'ların yeri Düzenle'de sürüklenerek, boyutu dokununca açılan formdan değişir. Yolundaki tuşlar silinmez, aynı sayfadaki boş yerlere geçer.
+
 ## 14.59
 - Telefondaki tuş ızgarasına kaydırıcı eklenebilir: ışık parlaklığı, efekt hızı, bilgisayarın sesi, tek bir uygulamanın sesi ve fan hızı. Yukarı aşağı sürüklenir, simgesine dokununca ses susar ya da ışıklar kapanır.
 - Yeri Ayarlar > Kaydırıcılar'dan seçilir: "Izgarada" tuşların arasında durur ve taşınır, "Sağda sabit" iki kaydırıcıyı her sayfada sağda tutar. Adı, simgesi ve rengi tuşlar gibi değişir.
