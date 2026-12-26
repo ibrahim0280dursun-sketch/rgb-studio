@@ -106,6 +106,24 @@ if sys.platform == "win32" and r._csc():
         open(exe, "rb").close()
     finally:
         shutil.rmtree(d, ignore_errors=True)
+# --- tek dosyalık kurucu: içindeki zip klasöre açılır (Türkçe ad ve yol), var olan ayar ve yabancı dosya kalır, zip dışına yazılmaz
+if sys.platform == "win32" and r._csc():
+    import zipfile
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kurucu"))
+    import yap
+    def kurucu(ad, dosyalar):
+        z, exe = os.path.join(td, ad + ".zip"), os.path.join(td, ad + ".exe")
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED) as f:
+            for y, m in dosyalar.items(): f.writestr("RGB Studio/" + y, m)
+        yap.yap(z, "14.5", exe); return exe
+    hedef = os.path.join(td, "Programlar Şğı", "RGB Studio"); os.makedirs(os.path.join(hedef, "dosyalar"))
+    for y, m in (("dosyalar/ayar.json", "benim"), ("dosyalar/a.py", "eski ve daha uzun")): open(os.path.join(hedef, y), "w").write(m)
+    exe = kurucu("iyi", {"Kurulum.bat": "@rem", "dosyalar/": "", "dosyalar/a.py": "yeni", "dosyalar/REHBERİ.txt": "ş"})
+    assert subprocess.run([exe, "--cikar", hedef], timeout=60).returncode == 0
+    oku = lambda y: open(os.path.join(hedef, y), encoding="utf-8").read()
+    assert (oku("dosyalar/a.py"), oku("dosyalar/ayar.json"), oku("dosyalar/REHBERİ.txt"), oku("Kurulum.bat")) == ("yeni", "benim", "ş", "@rem")
+    assert subprocess.run([kurucu("kotu", {"../../disari.txt": "x"}), "--cikar", hedef], timeout=60).returncode == 1
+    assert not os.path.exists(os.path.join(td, "disari.txt")) and not os.path.exists(os.path.join(td, "Programlar Şğı", "disari.txt"))
 shutil.rmtree(td, ignore_errors=True)
 # kurulan her paketin sürümü paketler.txt'te sabit
 kilit = open(os.path.join(os.path.dirname(kurulum.__file__), "paketler.txt"), encoding="ascii").read().lower()

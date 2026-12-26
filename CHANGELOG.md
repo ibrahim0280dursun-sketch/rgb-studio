@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.48
+- Yeni kurulum yolu: tek dosya. `RGB-Studio-Kurulum.exe` indirilip çift tıklanır, zip ayıklamak gerekmez (~3 MB; Python ve OpenRGB yoksa internetten kurulur). Kurulu programlar için bir şey değişmez.
+
 ## 14.47
 - Yeni ışık modu: Ekran rengi. Ana ekranın renkleri kasaya, klavyeye ve fareye yayılır. Sahnede bir ya da birden çok cihaz seçersen yalnızca onlara uygulanır; seçim yoksa lambalar (Yeelight) dışında hepsine. Işıklar > Efektler > Oyun.
 - Netflix gibi korumalı videolar ekran okumaya siyah görünür: o zaman son renkler filmin sesiyle dalgalanır, görüntü gelince ekrana döner. Film üstündeki siyah şeritler sayılmaz.

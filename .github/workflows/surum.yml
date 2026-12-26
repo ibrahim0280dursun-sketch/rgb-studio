@@ -21,6 +21,8 @@ jobs:
   yayinla:
     needs: test   # test geçmezse sürüm çıkmaz
     runs-on: ubuntu-latest
+    outputs:
+      v: ${{ steps.ver.outputs.v }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -94,3 +96,18 @@ jobs:
             --title "RGB Studio ${{ steps.ver.outputs.v }}" \
             --notes-file notlar.md \
             --target "$(git rev-parse HEAD)"
+
+  kurucu:          # tek dosyalık kurucu; ayrı iş: bozulursa sürüm ve güncelleme etkilenmez
+    needs: yayinla
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      V: ${{ needs.yayinla.outputs.v }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kurucuyu derle ve sürüme ekle
+        shell: bash
+        run: |
+          gh release download "v$V" -p "RGB-Studio-v$V.zip"
+          python kurucu/yap.py "RGB-Studio-v$V.zip" "$V" RGB-Studio-Kurulum.exe
+          gh release upload "v$V" RGB-Studio-Kurulum.exe

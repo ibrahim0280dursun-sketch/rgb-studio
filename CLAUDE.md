@@ -22,6 +22,7 @@
 5. Yeni dosya, taşınan fonksiyon ya da yeni bağımlılık olursa bu dosyayı ve dosyanın başındaki notu güncelle.
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.
 7. Sürüm numarasını elle artırma: main'e her birleştirmede `.github/workflows/surum.yml` `APP_VERSION`'ı
+   Aynı akış sürüme tek dosyalık `RGB-Studio-Kurulum.exe`'yi de ekler: `kurucu/Kurucu.cs` (gömülü zip'i açar, `Kurulum.bat`'ı çalıştırır), `kurucu/yap.py` (csc ile derler).
    (`studio/ayarlar.py`) gerekirse bir artırır, zip'i hazırlayıp GitHub Releases'a koyar; program açılışta oradan
    kendini günceller (`guncelleme.py`). Önce `testler.yml` çalışır (PR'da da): test geçmezse sürüm çıkmaz. `CHANGELOG.md` dosyasına satırı yine sen ekle. Zip'e `program/dosyalar/`ın tamamı girer. Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
 

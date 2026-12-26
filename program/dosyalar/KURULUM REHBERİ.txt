@@ -21,6 +21,9 @@ Işıklara OpenRGB üzerinden ulaşır.
 
 2) KURULUM (TEK SEFERLİK)
 -------------------------
+  KOLAY YOL: Releases sayfasından "RGB-Studio-Kurulum.exe" dosyasını indir ve çift tıkla;
+  aşağıdaki 1. ve 2. adımı o yapar.
+
   1. Bu zip dosyasını bir klasöre çıkar (ör. Masaüstü\RGB Studio).
      Zip'in içinden çalıştırma, önce mutlaka çıkar.
   2. Klasördeki "Kurulum.bat" dosyasına çift tıkla.
