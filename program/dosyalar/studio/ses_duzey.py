@@ -7,19 +7,13 @@ Bağlı olduğu modüller: ayarlar, ses, ses_cikis
 import ctypes
 from contextlib import contextmanager
 
-from .ses import com_init
+from .ses import _guid, com_init
 from .ayarlar import tr_key
 from .ses_cikis import _com_call, _com_create
 
 ANA = "ana"                 # ana sesin anahtarı; uygulamalarınki exe adı ("spotify.exe"), sistem sesleri ""
 TUTMAYAN = ("spotify.exe",)      # karıştırıcıdaki düzeyi duyulan sesi değiştirmeyenler: listede çıkmaz
 _ETKIN, _BITMIS = 1, 2      # AudioSessionState
-
-
-def _guid(metin):
-    g = (ctypes.c_byte * 16)()
-    ctypes.OleDLL("ole32").IIDFromString(ctypes.c_wchar_p(metin), g)
-    return ctypes.pointer(g)
 
 
 def _oku(p, sira, tur):

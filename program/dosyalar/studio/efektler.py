@@ -464,10 +464,10 @@ EFFECTS = [
 # ----------------------------------------------------------------------------
 def pal(stops, x):
     """Renk durakları arasında döngüsel geçiş (x: 0..1)."""
-    x = x % 1.0
-    pos = x * len(stops)
+    n = len(stops)
+    pos = x % 1.0 * n
     k = int(pos)
-    return mix(stops[k % len(stops)], stops[(k + 1) % len(stops)], pos - k)
+    return mix(stops[k % n], stops[(k + 1) % n], pos - k)
 
 
 class Plasma(Effect):

@@ -82,8 +82,7 @@ class KopruIsik:
             scene = a.scene_ui
         hidden = set(a.s.get("hidden_zones") or [])
         if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
-            hint = AUDIO.error or ("♪  Bilgisayarda çalan sesi dinliyor" +
-                                   (f" ({AUDIO.backend})" if AUDIO.backend else "") + ". Bir şarkı aç.")
+            hint = AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç."
         elif EKRAN.active.is_set():
             hint = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
                 ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."

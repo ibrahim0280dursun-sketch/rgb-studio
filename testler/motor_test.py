@@ -402,5 +402,10 @@ for E in r.ALL_EFFECTS:
                 assert len(o)==n, (E.name,n,len(o))
                 for c in o: assert len(c)==3 and all(x==x and -1<x<1000 for x in c), (E.name,c)
 ok.append(f"{len(r.ALL_EFFECTS)} mod 1 / 2 / 12 / 60 LED'de")
+from studio import kanal, temel as R      # uç değerler: taşan renk ve oran kırpılır, paket biçimi değişmez
+assert R.kirp([(-3,255.9,300),(0.9,12.7,-0.5)])==[(0,255,255),(0,12,0)] and R.kirp([])==[]
+assert R.mix((0,10,20),[100,110,120],2)==(100,110,120) and R.mix((0,10,20),(100,110,120),-1)==(0,10,20) and R.add((200,1,0),(100,1,0))==(255,2,0)
+assert kanal.pack_leds([(1,2,3),(4,5,6)])==bytes([14,0,0,0,2,0,1,2,3,0,4,5,6,0]) and kanal.pack_leds([])==bytes([6,0,0,0,0,0])
+ok.append("renk yardımcıları")
 for x in ok: print("  ✓", x)
 print("MOTOR TESTİ OK"); sys.stdout.flush(); os._exit(0)

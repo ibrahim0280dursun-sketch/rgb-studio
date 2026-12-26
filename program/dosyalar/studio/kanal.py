@@ -46,10 +46,7 @@ def _ping(sock):
 
 
 def pack_leds(colors):
-    body = bytearray(struct.pack("<H", len(colors)))
-    for r, g, b in colors:
-        body += bytes((r, g, b, 0))
-    return struct.pack("<I", len(body) + 4) + bytes(body)
+    return struct.pack("<IH", 6 + 4 * len(colors), len(colors)) + bytes([v for r, g, b in colors for v in (r, g, b, 0)])
 
 
 class Lane(threading.Thread):

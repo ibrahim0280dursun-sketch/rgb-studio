@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 14.73
+- Telefonu bilgisayara bağlama ekranı yenilendi: ışıklı fan halkası aramayı, bulunan bilgisayarı, girilen kodu ve bağlantıyı gösterir (telefon uygulaması 2.12).
+- Kod ekranında rakam tuşları ekranın içinde: altıncı rakamda kendiliğinden bağlanır. Telefonun adı bilgisayardaki Telefon sayfasından değiştirilir.
+- Bilgisayar bulunamayınca nelere bakılacağı alt alta yazar.
+- Telefondaki tuş ızgarasının alt satırına **Ek ekran** ve **Kamera** düğmeleri geldi: telefonu dikeye çevirmeden ek ekrana geçilir, kamera yayını başlatılıp durdurulur. Yalnızca Android uygulamasında ve evdeki ağda görünürler.
+- Işıklar daha az işlemci harcar: renk hesabı moda göre dörtte bir ile yarı arası daha kısa sürer. Işıkların görünüşü değişmedi.
+- Işıklar: sahneye "＋ Ekran" ve "＋ Kasa" ile ışığı olmayan ekranlar ve bilgisayar kasası eklenir; cihazlar onlara göre dizilir. Ekranlar gerçek boyutlarıyla orantılıdır, kasa içindeki parçalarla birlikte taşınır; hepsi şemalara da kaydedilir
+- Işıklar: LED'ler sahnede daire, kare ya da eni ve boyu ayarlanan dikdörtgen olarak çizilir (LED şeritte tek bir bant olur); tek LED'li cihaz dört yöne dönebilen LED ampul olarak gösterilebilir. Ayar cihazın ⚙ düğmesinde ve Yerleşim > LED şekli'nde
+- Şarkı modları ve ekolayzırın canlı çubukları bilgisayarın sesini artık programın kendi koduyla dinliyor; `soundcard` ve `PyAudioWPatch` paketleri kalktı, kurulum iki paket daha az indiriyor
+- Ses çıkışı hiç yokken Işıklar sayfasında bunu söyleyen anlaşılır bir yazı çıkıyor
+
 ## 14.72
 - Ek ekranda klavye: telefonun kenarındaki ⌨ düğmesine dokununca bilgisayar klavyesi açılır. Altta durur; üstteki çubuğundan sürükleyince süzülür, ⇅ yeniden alta yaslar.
 - Klavyenin sağ üstündeki ⤢ köşesini sürükleyerek büyütüp küçültürsün. Yeri ve boyu bir sonraki açılışta aynı kalır.
