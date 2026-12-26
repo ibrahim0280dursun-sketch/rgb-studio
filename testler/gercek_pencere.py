@@ -9,7 +9,7 @@ from sahte import hatalar, kur
 r, app, srv=kur("pencere")
 r.OUTPUTS.step=lambda forced=False: None       # ses izleyicisi testte açılmaz: Ses özelliği gerçek cihazlara dokunmasın
 import webview
-from studio.duvar_studio import kutuphane
+from studio.duvar_studio import ekran, kutuphane
 kutuphane.we_klasoru=lambda: "C:\\we"      # Wallpaper Engine'siz bilgisayarda da editör denensin
 from studio import pawnio
 pawnio_var=[False]; kurulan=[]
@@ -51,6 +51,10 @@ def gez():
                 C="document.querySelector('#duvar-cerceve.acik')?.contentWindow"
                 bekle(C+"?.document.getElementById('ekran-bilgi').textContent.startsWith('Ekran 1')&&document.getElementById('duvar-cerceve').offsetWidth>500", "duvar kağıdı editörü açılmadı")
                 assert js(C+".document.getElementById('mesaj').textContent")=="", js(C+".document.getElementById('mesaj').textContent")
+                # Windows'ta ekran düzeni değişince açık editör kendiliğinden uyar
+                asil=ekran.ekranlar; ekran.ekranlar=lambda: [dict(x=x, y=y, w=b, h=h, yogunluk=3.6, birincil=not x) for x, y, b, h in ((0,0,1920,1080), (-1080,-840,1080,1920), (1653,-1080,1921,1080))]
+                bekle(C+".document.getElementById('ekran-bilgi').textContent.endsWith('Ekran 3: 1921×1080')", "yeni ekran düzeni görülmedi")
+                ekran.ekranlar=asil
                 continue
             bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin

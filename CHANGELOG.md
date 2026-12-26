@@ -1,11 +1,16 @@
 # Sürüm geçmişi
 
-## 14.50
+## 14.51
 - Ekolayzır bantları artık gösterdiği kadar çalışıyor. Eskiden komşu bantlar üst üste biniyordu: hepsi +12'deyken ses bazı yerlerde +30 dB'ye kadar yükselip eziliyordu.
 - Yeni: Ses gücü (Ses > Ekolayzır, "Sesi yükselt" kutusunun yerine). Tona dokunmadan bütün sesi 12 dB'ye kadar açar ya da kısar; her ses çıkışında ayrı. Kayıtlı ayarların durur, eski sesin yüksekliği sığdığı kadar Ses gücü'ne geçer.
 - Yüksek seste cızırtı azaldı: sesin tepeleri artık bir anda kesilmiyor, yumuşakça kısılıyor. Ekolayzır açıkken ses 1,5 milisaniye gecikir (duyulmaz).
 - Bantların arkasında canlı çubuklar: o an hangi bandın çaldığını görürsün.
 - Bunlar için Ses > Ekolayzır'da "Yenile"ye bir kez bas (yönetici izni ister, sesler birkaç saniye kesilir). Basana kadar ses eskisi gibi çalar.
+
+## 14.50
+- Düzeltme: Duvar kağıdı editörü ekran düzenini yalnızca açılırken okuyordu; Windows'ta bir ekranı kaydırınca önizleme eski düzende kalıyordu. Artık düzen değişince önizleme birkaç saniyede kendiliğinden uyar. Masaüstüne uygulanmış duvar kağıdını yeni düzen için yeniden uygula.
+- Duvar kağıdı: 9 yeni yazı efekti (renk değiştiren neon, alev, uçuşan ışıklar, yükselen kıvılcımlar, glitch, sönüp yanma, süzülme, sallanma, kalp atışı) ve hareketli efektlerin hepsine hız ayarı. Hava efektlerine kiraz çiçeği yaprakları, kıvılcımlar, kabarcıklar ve kayan yıldızlar eklendi.
+- Duvar kağıdı: 21 yeni hazır model. Saat: Kontur, İki ton, Kutulu, Nokta matris, Terminal, İkili, Yörünge, Gün çubuğu. Tarih: Ay takvimi, Gün şeridi, Rozet, Gün / ay, Yıl çubuğu. Müzik: Kapak sağda, Kapak üstünde yazı, Dönen plak, Mini, Büyük başlık. Ses çubukları: İkiz dalga, Yansıma, Dalgalı daire.
 
 ## 14.49
 - Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.

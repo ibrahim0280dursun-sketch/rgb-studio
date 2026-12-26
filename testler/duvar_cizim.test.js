@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.Sahne = Sahne;", c);
+vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -86,3 +86,12 @@ test("hava: her tane alanın içinde kalır, geri sarılmaz", () => {
 });
 test("selamlama saate göre", () => assert.deepEqual([4, 5, 11, 17, 22].map(c.selam), ["İyi geceler", "Günaydın", "İyi günler", "İyi akşamlar", "İyi geceler"]));
 test("saat yazıyla", () => assert.deepEqual([0, 5, 10, 21, 45].map(c.yaziyla), ["sıfır", "beş", "on", "yirmi bir", "kırk beş"]));
+test("ay takvimi: pazartesiyle başlar, artık yılda 29 gün", () => {
+  const al = (y, a) => { const g = c.ayGunleri(new Date(y, a, 15)); return [g.filter(d => !d).length, g.at(-1)]; };
+  assert.deepEqual([al(2026, 11), al(2026, 1), al(2028, 1), al(2027, 7)], [[1, "31"], [6, "28"], [1, "29"], [6, "31"]]);
+  assert.equal(c.yilOrani(new Date(2026, 0, 1)), 0); assert.ok(c.yilOrani(new Date(2026, 11, 31, 23, 59)) > .999);
+});
+test("nokta matris: her rakam başka, 5×7 nokta", () => {
+  const r = Array.from({ length: 10 }, (_, i) => c.matrisNokta(i).map(Number).join(""));
+  assert.ok(r.every(x => x.length === 35)); assert.equal(new Set(r).size, 10); assert.equal(r[1].slice(0, 10), "0010001100");
+});
