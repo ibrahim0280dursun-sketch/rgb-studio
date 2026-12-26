@@ -4,7 +4,7 @@ Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 Bu dosyada kabuk, özellikler, PawnIO, Tuşlar ve Sistem sayfası var; öteki sayfalar kopru_*.py mixin'lerindedir.
 
-Bağlı olduğu modüller: ayarlar, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -13,7 +13,7 @@ import threading
 import time
 import webbrowser
 
-from . import ayarlar, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
+from . import ayarlar, deste, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, tr_key
 from .duvar_studio import Duvar, kutuphane
 from . import ekranda
@@ -138,6 +138,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
             return
         if not acik and self._telefon:
             self._telefon.durdur()
+            KEYS.stop_all()
         kural = guvenlik_duvari(acik)
         if acik:
             hata = self._telefon_kur()
@@ -317,6 +318,8 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         """Aç / kapa türündeki basit ayarlar."""
         if ad in SIMPLE_SETTINGS:
             self._app.s[ad] = bool(deger)
+            if ad == "phone_mouse" and not deger:
+                KEYS.stop_all()                      # telefondan başlatılan makro izinle birlikte biter
             self._app.wake.set()
             self._kaydet()
 
@@ -374,6 +377,8 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         a = self._app
         a.s["keys"] = KEYS.configure({"on": veri.get("acik"), "profiles": veri.get("profiller"), "macros": veri.get("makrolar"),
                                      "extra": veri.get("ekler")})
+        if veri.get("makro_ad"):                     # [eski, yeni]: telefondaki makro tuşu yeni adı izler
+            a.s["deste"] = deste.ad_degisti(a.s["deste"], "makro", *veri["makro_ad"])
         self._tus_kancalari()
         self._kaydet()
         return self.tuslar(veri.get("harfler"))

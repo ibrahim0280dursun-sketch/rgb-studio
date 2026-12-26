@@ -78,6 +78,31 @@ assert sum(b for _, b in giden) == sum(not b for _, b in giden), "basılı tuş 
 giden.clear(); K.event("sc:13", True); K.event("sc:13", False); time.sleep(0.1); assert "gecis" in K.playing
 K.event("sc:13", True); K.event("sc:13", False); bekle(); assert "gecis" not in K.playing and giden[-1] == (C, False)
 
+# --- 6b) telefondan (deste.py): kısayol sırayla basılır, ters sırayla bırakılır; makro atamalar kapalıyken de çalışır
+giden.clear(); K.combo(["sc:1D", "sc:2A", "sc:32"])
+assert giden == [("sc:1D", True), ("sc:2A", True), ("sc:32", True), ("sc:32", False), ("sc:2A", False), ("sc:1D", False)], giden
+_g = K.send; giden.clear()
+def _bozuk(kod, bas):
+    _g(kod, bas)
+    if bas and kod == "sc:2A": raise OSError
+K.send = _bozuk
+try: K.combo(["sc:1D", "sc:2A", "sc:32"]); assert False
+except OSError: assert giden == [("sc:1D", True), ("sc:2A", True), ("sc:2A", False), ("sc:1D", False)], giden      # basılı tuş kalmaz
+K.send = _g
+assert r.combo_codes("sc:1D+sc:32") == ["sc:1D", "sc:32"] and not any(map(r.combo_codes, ("", None, "mouse:left", "wheel:up", "sc:1D+çöp", "+".join([A] * 6))))
+r.set_layout("tr_q"); _l = [a for _, a in r.combo_keys()]; r.set_layout("")
+assert _l[:9] == ["Ctrl", "Shift", "Alt", "Windows", "A", "B", "C", "Ç", "D"] and _l.index("I") + 1 == _l.index("İ") and _l.index("Z") + 1 == _l.index("0") and "F12" in _l
+_eski = {"on": True, "macros": list(K.macros.values()), "profiles": K.profiles}
+K.configure({"on": False, "macros": [{"name": "tut", "mode": "hold", "steps": [{"k": A, "d": True, "w": 5}, {"k": A, "d": False, "w": 5}]},
+                                     {"name": "bir", "mode": "once", "steps": [{"k": B, "d": True, "w": 100}, {"k": B, "d": False, "w": 0}]}]})
+giden.clear(); assert K.play("tut") is True; time.sleep(.1); assert K.play("tut") is False; bekle()
+n = len(giden); assert n and giden[-1] == (A, False); time.sleep(.1); assert len(giden) == n and not K.playing
+giden.clear(); assert K.play("bir") is K.play("bir") is True; bekle(); assert giden == [(B, True), (B, False)], giden      # üst üste başlamaz
+K.TEL_SN = .1; assert K.play("tut"); time.sleep(.3); assert not K.playing and giden[-1] == (A, False)      # telefon koptu: kendiliğinden durur
+try: K.play("yok"); assert False
+except ValueError: pass
+K.configure(_eski)
+
 # --- 7) makro kaydı: tuşlar yutulur, tekrar yazılmaz, bırakılmayan tuş sonda bırakılır; kayıttan önce basılan geçer
 K.event(A, True); K.record_start(); assert K.needed()
 assert K.event(A, False) is True                                     # basışı yutulmuştu: bırakışı kayda girmez, atanan tuş bırakılır

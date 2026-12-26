@@ -67,6 +67,28 @@ def canon_key(k):
     return next((p for p in _STATUS if k.startswith(p)), k)
 
 
+# telefondaki kısayol tuşunda seçilebilenler; harf ve işaretlerin yazısı klavye düzenine göre (key_labels)
+COMBO_MODS = (("sc:1D", "Ctrl"), ("sc:2A", "Shift"), ("sc:38", "Alt"), ("sc:E05B", "Windows"))
+_COMBO_KEYS = (("sc:1C", "Enter"), ("sc:39", "Boşluk"), ("sc:0F", "Tab"), ("sc:01", "Esc"), ("sc:0E", "Geri sil"), ("sc:E053", "Delete"),
+               ("sc:E048", "Yukarı"), ("sc:E050", "Aşağı"), ("sc:E04B", "Sol"), ("sc:E04D", "Sağ"), ("sc:E047", "Home"), ("sc:E04F", "End"),
+               ("sc:E049", "Page Up"), ("sc:E051", "Page Down"), ("sc:E052", "Insert"), ("sc:E037", "Print Screen"),
+               *((f"sc:{k:02X}", f"F{i}") for i, k in enumerate((*range(0x3B, 0x45), 0x57, 0x58), 1)))
+
+
+def combo_codes(d):
+    """"sc:1D+sc:32" -> kodlar; geçersizse []: 1-5 klavye tuşu, fare ve tekerlek yok."""
+    codes = d.split("+") if isinstance(d, str) else []
+    return codes if len(codes) <= 5 and all(_CODE.fullmatch(c) and c.startswith(("sc:", "vk:")) for c in codes) else []
+
+
+def combo_keys():
+    """Telefonda seçilebilen tuşlar [[kod, ad]]: önce Ctrl, Shift, Alt, Windows; sonra harfler, sonra ötekiler."""
+    codes = [f"sc:{sc:02X}" for sc in _LAYOUT_SCANS]
+    labels = [[c, a.replace("i", "İ").upper() if a != "ß" else a] for c, a in key_labels(codes).items()]      # Windows ç, ş, i'yi küçük verir
+    order = "ABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZ0123456789"
+    return [*map(list, COMBO_MODS), *sorted(labels, key=lambda x: order.find(x[1]) % 99), *map(list, _COMBO_KEYS)]
+
+
 def _clean_action(a, macros):
     if not isinstance(a, dict):
         return None
@@ -273,7 +295,11 @@ def foreground_exe():
 
 
 class KeyMap:
+    TEL_SN = 60                      # telefondan başlatılan tekrarlı makro en çok bu kadar sürer (bağlantı kopabilir)
+
     def __init__(self):
+        self.lock = threading.Lock()     # makro başlatma: kanca ve telefon ayrı iş parçacıkları
+        self.combo_lock = threading.Lock()   # iki kısayolun tuşları birbirine karışmasın
         self.on = False
         self.profiles = clean_keys(None)["profiles"]
         self.macros = {}             # ad -> makro
@@ -308,8 +334,7 @@ class KeyMap:
         self.profiles, self.macros = cfg["profiles"], {m["name"]: m for m in cfg["macros"]}
         self.hid_keys = frozenset(x["k"] for x in cfg["extra"] if x["k"].startswith("hid:"))
         self.on = cfg["on"] and self.izin
-        for stop in list(self.playing.values()):          # ayar değişti: çalışan makrolar durur
-            stop.set()
+        self.stop_all()                                   # ayar değişti: çalışan makrolar durur
         self.pick_profile()
         self.scan()
         if self.needed():
@@ -527,8 +552,56 @@ class KeyMap:
             if m["mode"] == "toggle":
                 stop.set()
             return
-        stop = self.playing[name] = threading.Event()
+        self._macro_start(name, m)
+
+    def _macro_start(self, name, m):
+        """Makroyu başlatır ve durdurma işaretini verir; zaten çalışıyorsa None."""
+        with self.lock:
+            if name in self.playing:
+                return None
+            stop = self.playing[name] = threading.Event()
         threading.Thread(target=self._play, args=(name, m, stop), name="makro", daemon=True).start()
+        return stop
+
+    # ---- telefondaki tuşlar (deste.py): tuş atamaları kapalıyken de çalışır ----
+    def play(self, name):
+        """Makroyu başlatır (True); çalışan tekrarlı makroyu durdurur (False)."""
+        m = self.macros.get(name)
+        if not m:
+            raise ValueError("Bu makro artık yok")
+        stop = self._macro_start(name, m)
+        if m["mode"] == "once":
+            return True
+        if stop is None:
+            stop = self.playing.get(name)
+            if stop:
+                stop.set()
+            return False
+        t = threading.Timer(self.TEL_SN, stop.set)
+        t.daemon = True
+        t.start()
+        return True
+
+    def stop_all(self, wait=0):
+        """Çalışan bütün makroları durdurur; `wait`: basılı tuşlar bırakılsın diye en çok bu kadar bekler (sn)."""
+        for stop in list(self.playing.values()):
+            stop.set()
+        end = time.monotonic() + wait
+        while self.playing and time.monotonic() < end:
+            time.sleep(0.005)
+
+    def combo(self, codes):
+        """Kısayol: sırayla basar, ters sırayla bırakır."""
+        with self.combo_lock:
+            down = []
+            try:
+                for c in codes:
+                    down.append(c)
+                    self.send(c, True)
+                time.sleep(0.03)     # oyunlar bir karelik basışı görmeyebilir
+            finally:
+                for c in reversed(down):
+                    self.send(c, False)
 
     def _play(self, name, m, stop):
         down = set()

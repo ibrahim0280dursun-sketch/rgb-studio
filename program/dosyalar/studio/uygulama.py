@@ -503,6 +503,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             self._save_now()
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             gorev_cubugu.kapat()               # görev çubuğu RGB Studio ile açılıp kapanır
+        KEYS.stop_all(wait=0.3)                # yarıda kesilen makronun tuşu basılı kalmasın
         FAN.stop(wait=3.0)
         if self.tray is not None:
             try:

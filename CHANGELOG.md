@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.55
+- Telefondaki tuş ızgarasına klavye kısayolu eklenebilir: Ctrl, Shift, Alt, Windows ve yanına bir tuş (Ctrl + Shift + M gibi).
+- Tuşlar sayfasında kaydettiğin makrolar telefondan başlatılır. Tekrarlayan makronun tuşu çalışırken yanar, yeniden dokununca durur; unutulursa bir dakika sonra kendiliğinden durur.
+- İkisi de "Telefondan kontrol" iznini ister ve yalnızca evdeki ağda çalışır.
+
 ## 14.54
 - Telefonda tuş ızgarası: telefonu yan çevirince kumanda Stream Deck gibi tuşlara dönüşür. Işık, efekt, şema, parlaklık, mod, medya, sessiz, ses çıkışı, uygulama / site ve uyut / kapat tuşları koyabilirsin; açık olan tuş yanar. Dik çevirince eski sayfa döner.
 - Tuşları telefonda düzenlersin: Düzenle ile adı, simgesi ve rengi değişir, sürükleyince yeri değişir. Düzen bilgisayarda saklanır. Ayarlar: tuş boyu (4 × 2, 5 × 3, 6 × 3), titreşim, yatayda açılıp açılmaması.
