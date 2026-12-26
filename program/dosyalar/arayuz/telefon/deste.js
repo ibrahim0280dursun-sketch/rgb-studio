@@ -148,7 +148,14 @@ function surukleBasla(o, b, i) {
 }
 
 // ---- tuş formu ----
-const desteSira = (l, secili, sec) => el("div", { className: "deste-secim" }, ...l.map(([d, ad]) => {
+// eşit sütunlar (en çok 5); satırında tek kalan düğme satırı doldurur
+function desteIzgara(...dugmeler) {
+  const n = Math.min(5, dugmeler.length), d = el("div", { className: "deste-secim" }, ...dugmeler);
+  d.style.setProperty("--n", n);
+  if (dugmeler.length > 5 && dugmeler.length % 5 === 1) d.lastChild.style.gridColumn = "1 / -1";
+  return d;
+}
+const desteSira = (l, secili, sec) => desteIzgara(...l.map(([d, ad]) => {
   const b = tus(ad, d === secili, () => sec(d));
   b.setAttribute("aria-pressed", d === secili);
   return b;
@@ -220,13 +227,12 @@ function tusFormu(i) {
     if (yeni && !deste.tuslar[i]) { hata.textContent = "Bu tuş kaydedilemedi: seçimi değiştirip yeniden dene."; return; }
     kapat();
   };
-  $("deste-form").replaceChildren(kart(eski ? "Tuşu düzenle" : "Yeni tuş", isler), hedefKart, kart("Adı", ad), kart("Simgesi", simgeler), kart("Rengi", renk), hata,
-    desteSira([["vazgec", "Vazgeç"], ...(eski ? [["sil", "Tuşu sil"]] : []), ["kaydet", "Kaydet"]], "kaydet", (x) => {
+  $("deste-form").replaceChildren(kart(eski ? "Tuşu düzenle" : "Yeni tuş", isler), hedefKart, kart("Adı", ad), kart("Simgesi", simgeler), kart("Rengi", renk), el("div", { className: "deste-son" }, hata, desteSira([["vazgec", "Vazgeç"], ...(eski ? [["sil", "Tuşu sil"]] : []), ["kaydet", "Kaydet"]], "kaydet", (x) => {
       if (x === "vazgec") return kapat();
       if (x === "sil") return yaz(null);
       if (!t.d && t.d !== 0 && (ISLER[t.is].hedefler || t.is === "ac")) { hata.textContent = "Önce tuşun ne yapacağını seç."; return hedefKart.scrollIntoView({ block: "center" }); }
       yaz({ ...t, ad: ad.value.trim() || hedefAd() });
-    }));
+    })));
   $("deste-form").hidden = false; $("deste-govde").hidden = true;
   $("deste-form").scrollTop = 0;
 }
@@ -239,7 +245,7 @@ $("deste-ayar").onclick = async () => {
   const cizAyar = () => govde.replaceChildren(
     baslik("Tuş boyu"), desteSira(["4x2", "5x3", "6x3"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
     ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d))] : []),
-    el("div", { className: "deste-secim" }, ...(EKRANLI ? [desteAnahtar("Ekran açık kalsın", y.acik, () => yaz("acik", !y.acik))] : []),
+    desteIzgara(...(EKRANLI ? [desteAnahtar("Ekran açık kalsın", y.acik, () => yaz("acik", !y.acik))] : []),
       desteAnahtar("Titreşim", y.titre, () => yaz("titre", !y.titre)), desteAnahtar("Yatayda tuşlar açılsın", y.yatay, () => yaz("yatay", !y.yatay))),
     ...(EKRANLI ? [] : [el("p", { className: "ipucu", textContent: KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır." })]));
   cizAyar();
