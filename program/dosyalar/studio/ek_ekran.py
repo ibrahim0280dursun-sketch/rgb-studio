@@ -225,10 +225,11 @@ def flv_kareler(oku):
             yield b"".join(parca), ana
 
 
-def _komut(kod, kart, cikis):
+def _komut(kod, kart, cikis, uzak=False):
+    hz, hiz = (30, "4M") if uzak else (60, "12M")     # ev dışında evin yükleme hızı dar
     return [EXE, "-hide_banner", "-loglevel", "error", "-nostdin", "-init_hw_device", f"d3d11va=e:{kart}", "-filter_hw_device", "e",
-            "-filter_complex", f"ddagrab=output_idx={cikis}:framerate=60" + ("," + kod[1] if kod[0] == "-vf" else ""),
-            *(kod[2:] if kod[0] == "-vf" else kod), "-b:v", "12M", "-bf", "0", "-g", "60", "-flush_packets", "1", "-f", "flv", "pipe:1"]
+            "-filter_complex", f"ddagrab=output_idx={cikis}:framerate={hz}" + ("," + kod[1] if kod[0] == "-vf" else ""),
+            *(kod[2:] if kod[0] == "-vf" else kod), "-b:v", hiz, "-bf", "0", "-g", str(hz), "-flush_packets", "1", "-f", "flv", "pipe:1"]
 
 
 class EkEkran:
@@ -237,14 +238,14 @@ class EkEkran:
     def __init__(self):
         self._kilit = threading.Lock()
         self.yayin, self._kesen, self._surec = "", None, None
-        self._bekleyen, self._kod = 0, 0
+        self._bekleyen, self._kod, self._uzak = 0, 0, False
 
     def baslat(self):
         """Program yayın sırasında çöktüyse açık kalan ekranı kapatır."""
         if kurulu() and is_admin() and not self.yayin and yer():
             threading.Thread(target=ekrani_kapat, daemon=True).start()
 
-    def ac(self, ad, kesen, en, boy):
+    def ac(self, ad, kesen, en, boy, uzak=False):
         """Yayını `ad` telefonuna verir ve ekranı açar; hata metni ya da "". Sonunda `kapat(kesen)` çağrılmalı."""
         if not kurulu():
             return "Bilgisayarda ek ekran kurulu değil: Telefon > Ek ekran"
@@ -254,7 +255,7 @@ class EkEkran:
         with self._kilit:
             if self._kesen:
                 return f'Şu an "{self.yayin}" ek ekran olarak kullanılıyor'
-            self.yayin, self._kesen, self._bekleyen = ad, kesen, 0
+            self.yayin, self._kesen, self._bekleyen, self._uzak = ad, kesen, 0, uzak
         try:
             hata = ekrani_ac(en, boy)
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -328,7 +329,7 @@ class EkEkran:
             return
         finally:
             bul.kapat()
-        s = self._surec = subprocess.Popen(_komut(KODLAR[self._kod], *bul.no), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        s = self._surec = subprocess.Popen(_komut(KODLAR[self._kod], *bul.no, self._uzak), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         son = []
         hatalar = threading.Thread(target=lambda: son.extend(s.stderr.read().decode("utf-8", "replace").splitlines()[-4:]), daemon=True)

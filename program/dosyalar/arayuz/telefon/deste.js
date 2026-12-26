@@ -10,7 +10,7 @@ const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤�
 // bilgisayardaki tuşlar ve makrolar: {tuslar: [[kod, ad]] (ilk dördü Ctrl, Shift, Alt, Windows), makrolar: [ad] | null (özellik kapalı), calisan: [ad]}
 let klavye = null;
 async function klavyeOku() {
-  if (!fareAcik || UZAK) return;
+  if (!fareAcik) return;
   try { klavye = await py("tel_tuslar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
 }
 const kisayolAd = (d) => d && klavye ? d.split("+").map((k) => klavye.tuslar.find((t) => t[0] === k)?.[1] || k).join(" + ") : "";
@@ -56,7 +56,7 @@ function kayan(d) {
 // widget: {ad, en: en az kaç sütun, ilk: ilk boyutu, ses: ses izni ister ve ev dışında çalışmaz, kur(t) -> {ic: [düğüm], yenile()}}
 let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da "", kapak_no, sure, konum: sn, an: konumun okunduğu an}; null: yok, undefined: henüz okunmadı
 async function calanOku() {
-  if (UZAK || $("medya").hidden) return;
+  if ($("medya").hidden) return;
   const eski = calan;
   try {
     const y = await py("calan", eski?.kapak_no || "");
@@ -188,7 +188,7 @@ const WIDGETLAR = {
 const kayMi = (t) => t?.is === "kaydirici", sesliKay = (t) => kayMi(t) && t.d.startsWith("ses:");
 const yeniKay = (d) => ({ is: "kaydirici", d, ad: kayan(d).ad, simge: kayan(d).simge, renk: "" });
 
-// iş -> {ad, simge, evde: ev dışında çalışmaz, hedefler() -> [{d, ad}] (bilinmiyorsa null), acikMi(d): tuş yansın mı, yap(tuş),
+// iş -> {ad, simge, hedefler() -> [{d, ad}] (bilinmiyorsa null), acikMi(d): tuş yansın mı, yap(tuş),
 // simdi(): şu anki seçim (yanan tuşa yeniden basınca öncekine dönülür), tekrar(d): basılı tutunca yinelensin mi}
 const ISLER = {
   guc: { ad: "Işıkları aç / kapat", simge: "💡", acikMi: () => gucAcik, yap: () => $("guc-dugme").onclick() },
@@ -199,19 +199,19 @@ const ISLER = {
   parlaklik: { ad: "Parlaklık", simge: "☀", hedefler: () => [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((d) => ({ d, ad: "%" + d })),
     acikMi: (d) => gucAcik && d === isik.parlaklik, simdi: () => isik.parlaklik,
     yap: async (t) => { if (await eylem("kaydirici", "parlaklik", t.d, true) !== null) isik.parlaklik = t.d; ciz(); } },
-  kip: { ad: "Mod", simge: "🎮", evde: true, hedefler: () => kipler?.liste.map((k) => ({ d: k.id, ad: k.ad })), acikMi: (d) => d === kipler?.acik,
+  kip: { ad: "Mod", simge: "🎮", hedefler: () => kipler?.liste.map((k) => ({ d: k.id, ad: k.ad })), acikMi: (d) => d === kipler?.acik,
     yap: (t) => kipAc(kipler.liste.find((k) => k.id === t.d)) },
-  medya: { ad: "Medya", simge: "⏯", evde: true, hedefler: () => [["oynat", "Oynat / Duraklat"], ["onceki", "Önceki"], ["sonraki", "Sonraki"], ["ses_ac", "Ses aç"], ["ses_kis", "Ses kıs"]].map(([d, ad]) => ({ d, ad })),
+  medya: { ad: "Medya", simge: "⏯", hedefler: () => [["oynat", "Oynat / Duraklat"], ["onceki", "Önceki"], ["sonraki", "Sonraki"], ["ses_ac", "Ses aç"], ["ses_kis", "Ses kıs"]].map(([d, ad]) => ({ d, ad })),
     tekrar: (d) => d === "ses_ac" || d === "ses_kis", yap: (t) => eylem("medya", t.d) },
-  sessiz: { ad: "Sessiz", simge: "🔇", evde: true, acikMi: () => !!sesDurum?.ana?.sessiz, yap: async () => { await eylem("ses_ayar", "ana", null, !sesDurum?.ana?.sessiz); sesYokla(); } },
-  cikis: { ad: "Ses çıkışı", simge: "🎧", evde: true, hedefler: () => sesDurum?.cihazlar.map((c) => ({ d: c.id, ad: c.ad })),
+  sessiz: { ad: "Sessiz", simge: "🔇", acikMi: () => !!sesDurum?.ana?.sessiz, yap: async () => { await eylem("ses_ayar", "ana", null, !sesDurum?.ana?.sessiz); sesYokla(); } },
+  cikis: { ad: "Ses çıkışı", simge: "🎧", hedefler: () => sesDurum?.cihazlar.map((c) => ({ d: c.id, ad: c.ad })),
     acikMi: (d) => !!sesDurum?.cihazlar.find((c) => c.id === d)?.secili, simdi: () => sesDurum?.cihazlar.find((c) => c.secili)?.id, yap: async (t) => sesCiz(await eylem("ses_cihaz", t.d)) },
-  ac: { ad: "Uygulama ya da site", simge: "🌐", evde: true, yap: async (t) => {
+  ac: { ad: "Uygulama ya da site", simge: "🌐", yap: async (t) => {
     if (await eylem("ekranda_ac", t.d, t.ekran < ekranlar.length ? t.ekran : 0, true) === false) uyar(new Error(`${t.ad} hâlâ açılıyor; penceresi gelince ekranına geçer.`));
   } },
-  tus: { ad: "Klavye kısayolu", simge: "⌨", evde: true, yap: (t) => eylem("tel_kisayol", t.d),
+  tus: { ad: "Klavye kısayolu", simge: "⌨", yap: (t) => eylem("tel_kisayol", t.d),
     tekrar: (d) => !d.includes("+") && !["sc:1D", "sc:2A", "sc:38", "sc:E05B"].includes(d) },      // Alt + F4 gibi birleşimler ve tek başına Ctrl, Shift, Alt, Windows yinelenmez
-  makro: { ad: "Makro", simge: "🔁", evde: true, hedefler: () => klavye?.makrolar?.map((d) => ({ d, ad: d })), acikMi: (d) => !!klavye?.calisan.includes(d),
+  makro: { ad: "Makro", simge: "🔁", hedefler: () => klavye?.makrolar?.map((d) => ({ d, ad: d })), acikMi: (d) => !!klavye?.calisan.includes(d),
     yap: async (t) => { await eylem("tel_makro", t.d); await klavyeOku(); } },
   bilgisayar: { ad: "Bilgisayar", simge: "💤", hedefler: () => [{ d: "uyut", ad: "Uyut" }, { d: "kapat", ad: "Kapat" }], yap: (t) => bilgisayar(t.d, t.d === "kapat" || UZAK) },
   kaydirici: { ad: "Kaydırıcı", simge: "🎚", hedefler: () => ["parlaklik", "hiz", ...(sesDurum && !$("medya").hidden ? [...(sesDurum.ana ? ["ses:ana"] : []), ...sesDurum.uygulamalar.map((u) => "ses:" + u.k)] : []),
@@ -223,7 +223,6 @@ const ISLER = {
 function desteEngel(t) {
   const is = ISLER[t.is], hedefler = is.hedefler?.();
   const sesW = t.is === "widget" && WIDGETLAR[t.d].ses;
-  if (UZAK && (is.evde || sesliKay(t) || sesW)) return "Yalnızca evdeki ağda çalışır";
   if (!isik.bolumler) return "";                       // bilgisayarın durumu henüz okunmadı
   if (KLAVYELI.includes(t.is) && !fareAcik || t.is === "bilgisayar" && $("pc-bolum").hidden) return IZIN_YOK;
   if ((sesW || ["medya", "sessiz", "cikis"].includes(t.is)) && $("medya").hidden) return SES_KAPALI;
@@ -374,7 +373,7 @@ function desteCiz() {
     $("deste").classList.toggle("duzen", desteDuzen);
     $("deste-duzenle").textContent = desteDuzen ? "Bitti" : "Düzenle";
     $("deste-duzenle").classList.toggle("secili", desteDuzen);
-    $("deste-ayar").hidden = UZAK || desteDuzen;
+    $("deste-ayar").hidden = desteDuzen;
     $("deste-sayfa-is").hidden = !desteDuzen;
   });
   for (const b of $("deste-sayfalar").querySelectorAll(".deste-tus")) {
@@ -387,7 +386,7 @@ function desteCiz() {
   for (const b of $("deste-orta").querySelectorAll(".deste-kay, .deste-widget")) b.yenile();
 }
 function bosYer(ekle) {
-  const b = el("button", { className: "dugme tus deste-tus bos-yer", textContent: "+", ariaLabel: "Tuş ekle", disabled: UZAK });
+  const b = el("button", { className: "dugme tus deste-tus bos-yer", textContent: "+", ariaLabel: "Tuş ekle" });
   b.onclick = ekle;
   return b;
 }
@@ -490,7 +489,6 @@ function desteNokta() {
   [...$("deste-noktalar").children].forEach((b, k) => b.toggleAttribute("aria-current", j === k));
 }
 $("deste-sayfalar").addEventListener("scroll", desteNokta, { passive: true });
-$("deste-duzenle").hidden = UZAK;
 $("deste-duzenle").onclick = () => { desteDuzen = !desteDuzen; desteCiz(); };
 
 // yanıt beklenmeden çizilir; kaydedilemezse eski düzene döner
@@ -801,7 +799,7 @@ function desteYon() {
   $("deste").hidden = !desteAcik;
   document.body.classList.toggle("deste-acik", desteAcik);
   if (bagli) $("ana").hidden = $("alt-menu").hidden = desteAcik;
-  $("deste-bolum").hidden = UZAK || !deste || !DOKUNMATIK.matches;
+  $("deste-bolum").hidden = !deste || !DOKUNMATIK.matches;
   if (deste) {
     $("deste-yatay").classList.toggle("secili", deste.yatay); $("deste-yatay").setAttribute("aria-pressed", deste.yatay);
     $("deste-yatay-durum").textContent = deste.yatay ? "Açık" : "Kapalı";

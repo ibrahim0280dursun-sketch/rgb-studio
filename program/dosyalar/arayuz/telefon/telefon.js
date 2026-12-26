@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 14;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 16;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -394,8 +394,8 @@ if (sesTuslu) { sesTusuCiz(); $("ses-tusu").onclick = () => { KABUK.yaz("ses_tus
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
-// ---- telefonu bilgisayarın kamerası yap (uygulama 2.8, Kamera.java; evde) ----
-$("kamera-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < 11 || UZAK;
+// ---- telefonu bilgisayarın kamerası yap (uygulama 2.8, Kamera.java; ev dışında 2.13) ----
+$("kamera-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 16 : 11);
 window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera ("" yok) ve bittiyse nedeni
   for (const b of document.querySelectorAll("[data-kamera]")) {
     const secili = !!yon && b.dataset.kamera === yon;
@@ -407,8 +407,8 @@ window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera (""
 };
 for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KABUK.kamera(b.dataset.kamera);
 
-// ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; evde) ----
-$("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < 12 || UZAK;
+// ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; ev dışında 2.13) ----
+$("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 16 : 12);
 let ekEkranAcik = false;                  // ek ekran telefonu yan çevirir: tuş ızgarası altında açılmasın (desteYon)
 window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıcı kapatmadıysa) nedeni
   $("ek-ekran-yazi").textContent = yazi;
@@ -519,9 +519,9 @@ function girdiYolla(zorla) {
   girdiler = [];
 }
 function kanalAc() {
-  const k = kanal = new WebSocket(`ws://${location.host}/girdi`);
+  const k = kanal = new WebSocket(`${UZAK ? "wss" : "ws"}://${location.host}/girdi`);
   let acildi = false;
-  const sure = setTimeout(() => { if (!acildi) kanalKapat(k); }, 3000);
+  const sure = setTimeout(() => { if (!acildi) kanalKapat(k); }, UZAK ? 8000 : 3000);
   k.onopen = () => { acildi = true; k.send(JSON.stringify(anahtar)); girdiYolla(); };
   k.onmessage = (o) => uyar(new Error(JSON.parse(o.data).hata));
   k.onclose = () => { clearTimeout(sure); kanalKapat(k, !acildi); };
@@ -538,15 +538,14 @@ function uyar(e) { hataBitis = Date.now() + 4000; serit(e.message, e.message ===
 setInterval(() => { if (basili.size) girdiYolla(true); }, 1000);     // "hâlâ basılı": susarsak bilgisayar düğmeyi bırakır
 
 function fareIzni(acik) {
-  acik = acik && !UZAK;
   if (acik === fareAcik) return;
   fareAcik = acik;
   $("fare-kutu").hidden = !acik;
   $("fare-izin").hidden = acik;
   $("ekran-kutu").hidden = !acik;
   $("ekran-izin").hidden = acik;
-  $("fare-izin").textContent = $("ekran-izin").textContent = UZAK ? "Bu sayfa yalnızca evdeki ağda çalışır."
-    : "Bu sayfa için bilgisayarda izin ver: Telefon > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
+  $("fare-izin").textContent = $("ekran-izin").textContent =
+    "Bu sayfa için bilgisayarda izin ver: Telefon > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
   if (acik) ekranOku();
 }
 // her yoklamada: ekran sonradan takılıp çıkarılabilir
@@ -706,8 +705,7 @@ $("ekle-yazi").oninput = adayCiz;
 
 // ---- Modlar sayfası (studio/kipler.py; kodda "kip": "mod" ışık efektidir) ----
 let kipler = null, kipDuzen = false;      // kipler: {liste, acik, ekranlar, semalar, oto}; kipDuzen: dokununca düzenlensin
-$("kip-uzak").hidden = !UZAK;
-$("kip-liste").hidden = UZAK;
+$("uzak-uyari").hidden = !UZAK;
 function kipYaz(d) {
   if (!d) return;
   kipler = d; gucAcik = d.guc;
@@ -820,7 +818,7 @@ async function yokla() {
     $("pc-bolum").hidden = !d.kapatma;
     $("pc-izin").hidden = !!d.kapatma;
     zamanCiz(d.zaman);
-    $("medya").hidden = $("ses-bolum").hidden = !d.ses || UZAK;             // evde; bilgisayarda Sistem > Özellikler'den kapatılabilir
+    $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
     fareIzni(!!d.fare);
     ekranListesi(d.ekranlar);
     gucAcik = d.guc;

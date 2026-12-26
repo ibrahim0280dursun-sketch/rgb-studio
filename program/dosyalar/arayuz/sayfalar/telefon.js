@@ -67,11 +67,12 @@ sayfalar.telefon = (() => {
         izinler.append(
           onayKutusu("Telefon başka ağdayken de bağlanabilsin", v.uzak, async a => ciz(await py("telefon_uzak", a))),
           aciklama(v.uzak ? "Durum: " + v.uzak_durum : "Cloudflare ve ntfy.sh üzerinden geçer; ilk açılışta 56 MB indirilir."),
+          aciklama("Telefon bilgisayarla aynı Wi-Fi ağındayken performans daha iyidir."),
           ipucu("Bağlantı Cloudflare üzerinden şifreli geçer, adres ntfy.sh'a imzalı not olarak bırakılır; yalnızca eşleşmiş telefon komut verebilir.\n\nAndroid uygulaması gerekir. Açtıktan sonra uygulamayı evde bir kez aç; gerisini kendisi bulur. Kapalı bilgisayar ev dışından bu uygulamayla açılamaz; modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) oradan açılır."),
           onayKutusu("Telefon bilgisayarı uyutabilsin ve kapatabilsin", v.kapatma, a => py("ayar", "phone_power", a)),
           ipucu("Kapalı bilgisayarı açmak için Android uygulaması gerekir: telefonda kumanda sayfasını açıp PC > Telefon > \"Uygulamayı indir\"e bas. BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."),
           onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
-          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir. Yalnızca evdeki ağda çalışır."),
+          aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir; başka ağdan bağlanmaya izin verdiysen ev dışından da."),
           onayKutusu("Yönetici izni ekranında da çalışsın", v.uac, a => py("ayar", "phone_uac", a)),
           aciklama("Windows'un izin sorularını da o telefon onaylayabilir."));
         izgara.append(bagla, izinler);
@@ -106,7 +107,7 @@ sayfalar.telefon = (() => {
 
   // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes); yayını telefon başlatır, burada izlenir ----
   function kameraKarti() {
-    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. Yalnızca evdeki ağda ve RGB Studio açıkken çalışır; ses gelmez, görüntü kaydedilmez."));
+    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. RGB Studio açıkken çalışır; ses gelmez, görüntü kaydedilmez."));
     const govde = el("div");
     k.append(govde);
     let cizili = "", mesgul = false;
@@ -140,7 +141,7 @@ sayfalar.telefon = (() => {
 
   // ---- Ek ekran (Python: ek_ekran, ek_ekran_kur, ek_ekran_kes); telefon açar, burada kurulur ve izlenir ----
   function ekEkranKarti() {
-    const k = kart("Ek ekran", ipucu("Eşleşmiş Android telefon bilgisayarın yeni bir monitörü olur: pencereleri ona sürükle, dokunarak kullan (fare izni gerekir). Yalnızca evdeki ağda çalışır, ses gitmez. Telefon çıkınca monitör kapanır, pencereler öteki ekranlara döner."));
+    const k = kart("Ek ekran", ipucu("Eşleşmiş Android telefon bilgisayarın yeni bir monitörü olur: pencereleri ona sürükle, dokunarak kullan (fare izni gerekir). Ses gitmez. Telefon çıkınca monitör kapanır, pencereler öteki ekranlara döner."));
     const govde = el("div");
     k.append(govde);
     let cizili = "", mesgul = false;
