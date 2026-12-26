@@ -3,6 +3,7 @@ package com.rgbstudio.kumanda;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
 import android.os.Build;
@@ -10,8 +11,10 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.TextureView;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -30,7 +33,7 @@ import org.json.JSONObject;
  * Gelen: 4 bayt boy, 1 bayt tür (0 H.264 karesi, 1 yazı), veri. Giden: 2 bayt boy ve fare olayları (JSON); boy 0: bir kare alındı.
  * Görüntüyü "oku" iş parçacığı okur, yazılanların hepsi "yaz" iş parçacığından gider.
  */
-class EkEkran extends FrameLayout implements SurfaceHolder.Callback {
+class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView.SurfaceTextureListener {
     interface Bitti { void bitti(String yazi); }           // yazi "": kullanıcı kapattı
 
     private static final int EN_BUYUK = 4 << 20;
@@ -56,9 +59,15 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback {
         yazan.start();
         yaz = new Handler(yazan.getLooper());
         setBackgroundColor(Color.BLACK);
-        SurfaceView g = new SurfaceView(a);
-        g.getHolder().addCallback(this);
-        addView(g);
+        if (Build.VERSION.SDK_INT < 29) {                  // eski tabletin görüntü donanımı (Unisoc SC9863A) dönük videoyu bozuyor: ekran kartı çizsin
+            TextureView g = new TextureView(a);
+            g.setSurfaceTextureListener(this);
+            addView(g);
+        } else {                                           // gecikmesi daha az
+            SurfaceView g = new SurfaceView(a);
+            g.getHolder().addCallback(this);
+            addView(g);
+        }
         yazi = new TextView(a);
         yazi.setText("Bilgisayarda ekran açılıyor…");
         yazi.setTextColor(Color.WHITE);
@@ -70,13 +79,36 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback {
 
     @Override
     public void surfaceCreated(SurfaceHolder h) {
+        basla(h.getSurface());
+    }
+
+    @Override
+    public void onSurfaceTextureAvailable(SurfaceTexture t, int en, int boy) {
+        basla(new Surface(t));
+    }
+
+    @Override
+    public void onSurfaceTextureSizeChanged(SurfaceTexture t, int en, int boy) {
+    }
+
+    @Override
+    public void onSurfaceTextureUpdated(SurfaceTexture t) {
+    }
+
+    @Override
+    public boolean onSurfaceTextureDestroyed(SurfaceTexture t) {
+        surfaceDestroyed(null);
+        return true;
+    }
+
+    private void basla(Surface yuzey) {
         if (oku != null || kapandi) return;
         Point p = new Point();
         a.getWindowManager().getDefaultDisplay().getRealSize(p);
         oku = new Thread(() -> {
             String son = "";
             try {
-                calis(h, p);
+                calis(yuzey, p);
             } catch (Hata e) {
                 son = e.getMessage();
             } catch (IOException e) {
@@ -125,7 +157,7 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback {
         Hata(String yazi) { super(yazi); }
     }
 
-    private void calis(SurfaceHolder h, Point p) throws Exception {
+    private void calis(Surface yuzey, Point p) throws Exception {
         Socket s = soket = new Socket();
         MediaCodec c = null;
         try {
@@ -155,7 +187,7 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback {
             f.setInteger(MediaFormat.KEY_PRIORITY, 0);
             if (Build.VERSION.SDK_INT >= 30) f.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
             c = MediaCodec.createDecoderByType("video/avc");
-            c.configure(f, h.getSurface(), null, 0);
+            c.configure(f, yuzey, null, 0);
             c.start();
             MediaCodec oynat = c;
             boolean[] dur = {false};
