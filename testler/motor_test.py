@@ -385,8 +385,8 @@ app.layout_groups=[{"id":"g1","name":"G","members":["x","y"]}]; app.layout_prese
 app._autosave(); a2=r.App(); farkli=[k for k in r.App.FIELDS if getattr(a2,k)!=getattr(app,k)]; assert not farkli, farkli
 # --- ekolayzır: bozuk ayar temizlenir; yazılamayan kayıt yazılmış sayılmaz
 assert app.s["eq"]==r.eq_temizle(None) and r.DEFAULTS["eq"]=={}
-yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["yukselt"]=True; app._save_now(); assert app._autosave() is False
-r.SETTINGS_FILE=yol; assert app._autosave() is True and r.load_settings()["eq"]["yukselt"] is True
+yol=r.SETTINGS_FILE; r.SETTINGS_FILE=os.path.join(kd,"yok","a.json"); app.s["eq"]["acik"]=True; app._save_now(); assert app._autosave() is False
+r.SETTINGS_FILE=yol; assert app._autosave() is True and r.load_settings()["eq"]["acik"] is True
 app._quit(); pompala(app); time.sleep(0.3); assert not hatalar, hatalar
 # --- bütün modlar: 1, 2, 12, 60 LED, 3 hız (motor durduktan sonra)
 with r.AUDIO.lock:

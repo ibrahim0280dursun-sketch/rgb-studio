@@ -245,9 +245,11 @@ def audio_rows(s, view):
             hidden = [dev if i == old else i for i in hidden]
     drop = {i for i in names if i not in active and names[i] in active.values()}
     eq = s.get("eq") or {}
-    if tasinan := {i: b for i, b in eq.get("cihaz", {}).items() if i in drop}:      # ekolayzır ayarı da
-        kalan = {i: b for i, b in eq["cihaz"].items() if i not in drop}
-        eq["cihaz"] = {**{next(i for i in active if active[i] == names[old]): b for old, b in tasinan.items()}, **kalan}
+    for k in ("guc", "cihaz"):                      # ekolayzır ayarı da
+        if not (tasinan := {i: b for i, b in eq.get(k, {}).items() if i in drop}):
+            continue
+        kalan = {i: b for i, b in eq[k].items() if i not in drop}
+        eq[k] = {**{next(i for i in active if active[i] == names[old]): b for old, b in tasinan.items()}, **kalan}
     names = {i: n for i, n in names.items() if i not in drop}
     order, hidden = [i for i in order if i not in drop], [i for i in hidden if i not in drop]
     s["audio_names"], s["audio_order"], s["audio_hidden"] = names, order, hidden
@@ -269,7 +271,8 @@ def audio_forget(s, active):
         return
     for k in ("audio_order", "audio_hidden"):
         s[k] = [i for i in s.get(k) or [] if i in active]
-    eq = (s.get("eq") or {}).get("cihaz", {})       # adı kalsın: aynı cihaz yeni kimlikle gelirse ekolayzır ayarı ona geçer
+    eq = s.get("eq") or {}
+    eq = {*eq.get("cihaz", {}), *eq.get("guc", {})}       # adı kalsın: aynı cihaz yeni kimlikle gelirse ekolayzır ayarı ona geçer
     s["audio_names"] = {i: n for i, n in (s.get("audio_names") or {}).items() if i in active or i in eq}
 
 

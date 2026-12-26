@@ -174,29 +174,29 @@ function modelSec(o) {
 }
 
 function ogeAyar(o) {
-  const m = modeli(o), yaz2 = () => { yenile(); panel(); }, ses = o.tur === "cubuk", resim = o.tur === "resim", oto = o.otoRenk !== "yok", kartIki = m.kart && m.iki, ciftRenk = m.yazi && !m.kart && o.tur !== "muzik" || ses;
+  const m = modeli(o), ef = EFEKT[o.efekt] || EFEKT.yok, yaz2 = () => { yenile(); panel(); }, ses = o.tur === "cubuk", resim = o.tur === "resim", oto = o.otoRenk !== "yok", kartIki = m.kart && m.iki, ciftRenk = m.yazi && !m.kart && o.tur !== "muzik" || ses;
   return [
     ...(resim ? [] : [baslik("Model"), modelSec(o)]),
     ...(o.tur === "metin" ? [baslik("İçerik"), ...(o.model === "selam" ? [yaziGir("İsim", o, "isim"), yeniEl("p", "soluk", "Saate göre değişir: Günaydın, İyi günler, İyi akşamlar, İyi geceler.")]
       : [yaziGir("Yazı", o, "metin", true), secim("Satırları hizala", o, "hiza", [["left", "Sola"], ["center", "Ortaya"], ["right", "Sağa"]])])] : []),
     ...(resim ? [baslik("Resim"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")] : []),
-    ...(o.tur === "saat" ? [...(o.model === "yaziyla" || o.model === "halka" ? [] : [kutucuk("Saniyeyi göster", o, "saniye")]), ...(o.model === "analog" ? [] : [kutucuk("12 saatlik", o, "saat12")]),
-      ...(["duz", "led", "nixie"].includes(o.model) ? [kutucuk("Ayraç yanıp sönsün", o, "yanson")] : [])] : []),
+    ...(o.tur === "saat" ? [...(["yaziyla", "halka", "yorunge"].includes(o.model) ? [] : [kutucuk("Saniyeyi göster", o, "saniye")]), ...(o.model === "analog" ? [] : [kutucuk("12 saatlik", o, "saat12")]),
+      ...(["duz", "kontur", "led", "matris", "nixie"].includes(o.model) ? [kutucuk("Ayraç yanıp sönsün", o, "yanson")] : [])] : []),
     ...(o.tur === "tarih" && o.model === "duz" ? [secim("Biçim", o, "bicim", Object.entries(TARIH_BICIM).map(([k, v]) => [k, v[0]])), kutucuk("Büyük harf", o, "buyuk")] : []),
     ...(ses ? [kaydirici("Çubuk sayısı", o, "sayi", 8, 96, 2, ""), kaydirici("Duyarlılık", o, "duyar", 20, 300, 5, "%"), kaydirici("Yumuşaklık", o, "yumusak", 0, 95, 5, "%"),
-      ...(o.model === "dalga" ? [] : [kaydirici("Aralık", o, "bosluk", 0, 85, 5, "%"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 100, 5, "%")]), kutucuk("Bas ortada, iki yana açılsın", o, "simetri")] : []),
-    ...(o.tur === "muzik" ? [...(o.model === "yazi" && !o.zemin ? [] : [kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")]), kutucuk("Kart zemini", o, "zemin", yaz2)] : []),
+      ...(["dalga", "ikiz", "daire"].includes(o.model) ? [] : [kaydirici("Aralık", o, "bosluk", 0, 85, 5, "%"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 100, 5, "%")]), kutucuk("Bas ortada, iki yana açılsın", o, "simetri")] : []),
+    ...(o.tur === "muzik" ? [...(["yazi", "baslik", "plak", "mini"].includes(o.model) && !o.zemin ? [] : [kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")]), ...(m.kart ? [] : [kutucuk("Kart zemini", o, "zemin", yaz2)])] : []),
     baslik(resim ? "Görünüm" : "Renk"),
     ...(resim ? [] : [secim("Rengi nereden alsın", o, "otoRenk", [["yok", "Ben seçerim"], ...(t.arkaRenk ? [["arka", "Duvar kağıdından"]] : []), ["sarki", "Çalan şarkının kapağından"]], yaz2)]),
     ...(!resim && (!oto || kartIki) ? [renkSec("Renk", o, "renk")] : []),
     ...(ciftRenk ? [kutucuk("İki renk geçişli", o, "ikirenk", yaz2)] : []),
-    ...(oto ? [] : ciftRenk && o.ikirenk || m.iki && !ses || o.model === "analog" || o.tur === "saat" && o.model === "halka" ? [renkSec("İkinci renk", o, "renk2")] : []),
+    ...(oto ? [] : ciftRenk && o.ikirenk || m.iki && !ses ? [renkSec("İkinci renk", o, "renk2")] : []),
     ...(m.kart || o.zemin ? [renkSec("Kart rengi", o, "kart")] : []),
     kaydirici("Görünürlük", o, "gorunurluk", 5, 100, 1, "%"),
     ...(m.yazi ? [baslik("Yazı"), secim("Yazı tipi", o, "font", FONT.map(f => [f, f])), kaydirici("Harf aralığı", o, "aralik", -10, 60, 1, ""), kutucuk("Kalın", o, "kalin")] : []),
-    baslik("Efekt"), secim("Efekt", o, "efekt", Object.entries(EFEKT).filter(([k]) => !resim || k !== "gokkusagi"), yaz2),
-    ...(EFEKT_RENKLI.includes(o.efekt) && !oto ? [renkSec("Efekt rengi", o, "efektRenk")] : []),
-    ...(["parlama", "nabiz", "titreme", "isilti"].includes(o.efekt) ? [kaydirici("Efekt gücü", o, "guc", 10, 100, 5, "%")] : []),
+    baslik("Efekt"), secim("Efekt", o, "efekt", Object.entries(EFEKT).filter(([k]) => !resim || k !== "gokkusagi").map(([k, v]) => [k, v.ad]), yaz2),
+    ...(ef.renk && !oto ? [renkSec("Efekt rengi", o, "efektRenk")] : []),
+    ...(ef.guc ? [kaydirici("Efekt gücü", o, "guc", 10, 100, 5, "%")] : []), ...(ef.sure ? [kaydirici("Efekt hızı", o, "efektHiz", 5, 200, 5, "%")] : []),
     kutucuk("Gölge", o, "golge"),
     baslik("Boyut ve yer"), kaydirici("Boyut", o, "boyut", .5, 60, .1, ""), kaydirici("Döndürme", o, "aci", -180, 180, 1, "°"),
     ...(t.on ? [kutucuk("Öndeki katmanın arkasında kalsın", o, "arkada")] : []),
@@ -469,12 +469,17 @@ $("kutuphane").onclick = () => dene(async () => {
 });
 
 $("hizala").onchange = () => { t.hizala = $("hizala").checked; if (t.arka) { kirlet(); yenile(); } };
-$("ekran-oku").onclick = () => dene(async () => {
-  t = ekranKoy(t, await py("ekranlar"));
-  ekranBilgi();
-  if (t.arka) { kirlet(); sahne.t = t; sahne.kur(); sec(-1); }
-  mesaj("Ekranlar yeniden okundu.");
-});
+// Windows'ta ekran düzeni değiştiyse editör ona uyar; değişmediyse false döner.
+async function ekranOku() {
+  const yeni = await py("ekranlar");
+  if (!yeni.length || surukle || JSON.stringify(yeni) === JSON.stringify(t.ekranlar)) return false;
+  t = ekranKoy(t, yeni); ekranBilgi();
+  if (t.arka) { kirlet(); sahne.t = t; sahne.kur(); sec(secili); }
+  mesaj("Ekran düzeni değişti, önizleme yenilendi." + (t.arka ? " Masaüstünde de değişmesi için yeniden uygula." : ""));
+  return true;
+}
+$("ekran-oku").onclick = () => dene(async () => { if (!await ekranOku()) mesaj("Ekran düzeni Windows'takiyle aynı."); });
+setInterval(() => !gizli && !kaydediyor && ekranOku().catch(() => {}), 2000);
 $("ad").oninput = () => t.arka && kirlet();
 
 const kaydet = uygula => dene(async () => {

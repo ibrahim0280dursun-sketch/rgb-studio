@@ -2,7 +2,7 @@
 Sesi eklenti işler, RGB Studio kapalıyken de. Bu modül onu kurar, çıkışlara takar, kaldırır (`calistir`: ses_eklentisi.ps1,
 yönetici izniyle), ayarını yazar (`yaz`), durumunu okur (`durum`) ve sesi bozarsa çıkarır (`izle`).
 
-Bağlı olduğu modüller: fan, kayit, ozellikler, sistem
+Bağlı olduğu modüller: ekolayzir, fan, kayit, ozellikler, sistem
 """
 
 from collections import deque
@@ -18,6 +18,7 @@ import time
 import uuid
 
 from . import ozellikler
+from .ekolayzir import DUZ, filtre
 from .fan import is_admin
 from .kayit import gunluk, write_log
 from .sistem import NO_WINDOW
@@ -109,19 +110,23 @@ def yaz(s, once=None):
     """Bütün çıkışların ekolayzır ayarını (s["eq"]) eklentinin okuduğu dosyaya yazar (kurallar: ses-eklentisi/eklenti.h). once: sığmazsa kalması
     gereken çıkış. Dönüş: hata metni ya da ""; eklenti kurulu değilse bir şey yapmaz."""
     with _yazma:                # hazırlık da içeride: çakışan iki yazımdan eski olan sona kalmasın
-        eq, kayit, ara = s["eq"], [], []
-        cihaz, acik = eq["cihaz"], eq["acik"] and ozellikler.acik(s, "ses")
+        eq, kayit, ara, guc, suz = s["eq"], [], [], [], []
+        cihaz, acik = {**eq["cihaz"], **{d: DUZ for d in eq["guc"] if d not in eq["cihaz"]}}, eq["acik"] and ozellikler.acik(s, "ses")
         for dev in sorted(cihaz, key=lambda d: d != once):
-            try:
-                kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *cihaz[dev][::2], eq["yukselt"], acik))
+            g = eq["guc"].get(dev, 0)
+            try:            # bantların kendisi ve ara bantlar yalnızca yenilenmemiş eklenti için: ona ses eskisi gibi gelsin
+                kayit.append(uuid.UUID(_guid(dev)).bytes_le + struct.pack("<10f2i", *cihaz[dev][::2], g >= 0, acik))
             except ValueError:                      # ses çıkışı kimliği değil
                 continue
             ara.append(struct.pack("<9f", *cihaz[dev][1::2]))
-        kayit, ara = kayit[:EN_COK], ara[:EN_COK]
+            guc.append(struct.pack("<f", g))
+            suz.append(struct.pack("<19f", *filtre(tuple(cihaz[dev]))))
+        kayit = kayit[:EN_COK]
+        dizi = lambda v, boy: b"".join(v[:EN_COK]).ljust(EN_COK * boy, b"\0")
         try:
             with open(os.path.join(VERI, "ayar.bin"), "r+b", buffering=0) as f:
                 sira = (struct.unpack("<4xI", f.read(8))[0] | 1) & 0xFFFFFFFF       # tek: yazılıyor
-                for yer, veri in ((4, struct.pack("<I", sira)), (0, struct.pack("<I", IMZA)), (8, struct.pack("<2i", len(kayit), 1) + b"".join(kayit).ljust(EN_COK * 64, b"\0") + b"".join(ara)),
+                for yer, veri in ((4, struct.pack("<I", sira)), (0, struct.pack("<I", IMZA)), (8, struct.pack("<2i", len(kayit), 1) + dizi(kayit, 64) + dizi(ara, 36) + struct.pack("<i", 1) + dizi(guc, 4) + dizi(suz, 76)),
                                   (4, struct.pack("<I", (sira + 1) & 0xFFFFFFFF))):
                     f.seek(yer)
                     f.write(veri)

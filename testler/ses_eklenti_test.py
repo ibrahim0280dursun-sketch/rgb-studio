@@ -7,7 +7,7 @@ import winreg
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 from studio import ses_eklenti as se
-from studio.ekolayzir import eq_temizle
+from studio.ekolayzir import eq_temizle, filtre
 
 se.KOK, se.VERI = rf"Software\RGBStudioDeneme{os.getpid()}", tempfile.mkdtemp(prefix="rgb_ses_")
 se.DLL = os.path.join(se.VERI, "yok.dll")        # bu bilgisayarda kurulu eklenti (başka sürüm olabilir) sonucu değiştirmesin
@@ -121,19 +121,25 @@ try:
 
     # --- ayar dosyası (eklenti.h'nin düzeni)
     ayar, durum = (os.path.join(se.VERI, a) for a in ("ayar.bin", "durum.bin"))
-    s = {"eq": eq_temizle({"acik": True, "yukselt": True, "cihaz": {D1: [1] * 10, D2: [-3] * 10, "bozuk": [2] * 10}})}
+    s = {"eq": eq_temizle({"acik": True, "guc": {D2: -4}, "cihaz": {D1: [1] * 10, D2: [-3] * 10, "bozuk": [2] * 10}})}
     assert se.yaz(s) == "", "kurulu değilken sessizce geçer"
     with open(ayar, "wb") as f: f.write(bytes(4096))
-    araBant = []
+    araBant, guc, suz = [], [], []
     def ayar_oku():
         with open(ayar, "rb") as f: b = f.read()
         assert len(b) == 4096, "dosya boyu değişmez"
         imza, sira, adet, ara = struct.unpack_from("<4I", b)
         assert ara == 1 or not adet
         araBant.clear(); araBant.extend(struct.unpack_from("<9f", b, 1040 + 36 * i) for i in range(adet))
+        assert struct.unpack_from("<i", b, 1616) == (1,) and not any(b[2900:])
+        guc[:] = struct.unpack_from(f"<{adet}f", b, 1620); suz[:] = [struct.unpack_from("<19f", b, 1684 + 76 * i) for i in range(adet)]
         return imza, sira, [(str(uuid.UUID(bytes_le=b[y:y + 16])), *struct.unpack_from("<10f2i", b, y + 16)) for y in range(16, 16 + 64 * adet, 64)]
-    assert se.yaz(s) == "" and ayar_oku() == (0x31455352, 2, [(C1[1:-1], *[1.0] * 10, 1, 1), (C2[1:-1], *[-3.0] * 10, 1, 1)])
-    assert araBant == [(0.0,) * 9] * 2
+    assert se.yaz(s) == "" and ayar_oku() == (0x31455352, 2, [(C1[1:-1], *[1.0] * 10, 1, 1), (C2[1:-1], *[-3.0] * 10, 0, 1)])
+    assert araBant == [(0.0,) * 9] * 2 and guc == [0, -4]
+    assert all(abs(x - y) < 1e-5 for d, z in ((D1, suz[0]), (D2, suz[1])) for x, y in zip(z, filtre(tuple(s["eq"]["cihaz"][d]))))
+    s["eq"]["guc"]["{0.0.0.00000000}.{%08d-0000-0000-0000-000000000000}" % 7] = 6; se.yaz(s); ayar_oku()      # yalnızca Ses gücü ayarlanmış çıkış da yazılır
+    assert guc[-1] == 6 and not any(suz[-1]); s["eq"]["guc"] = {D2: -4}
+    with open(ayar, "r+b") as f: f.seek(4); f.write(struct.pack("<I", 2))
     s["eq"]["cihaz"][D2] = list(range(-9, 10)); se.yaz(s); assert ayar_oku()[2][1][1:11] == tuple(range(-9, 10, 2)) and araBant[1] == tuple(range(-8, 9, 2))
     with open(ayar, "r+b") as f: f.seek(4); f.write(struct.pack("<I", 2))
     s["kapali"] = ["ses"]; assert se.yaz(s) == "" and ayar_oku()[1] == 4 and all(c[-1] == 0 for c in ayar_oku()[2]), "Ses özelliği kapalı: işlenmez"
