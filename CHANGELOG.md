@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.71
+- Tuş ızgarasında dokunulan tuşun ve kaydırıcının üst çizgisi artık kesilmiyor.
+- Büyük ve küçük bütün widget'lar kendi alanına sığıyor; telefonun yazı boyutu büyütülmüşse sıcaklık ve fan değerleri sığana kadar küçülüyor.
+- Tuş ekleme sayfası üç sekmeye toplandı: İş, Seçim, Görünüm. Vazgeç, Sil ve Kaydet hep üstte, aynı satırda. Widget'ın eni ve boyu ayrı seçiliyor.
+- Müzik widget'ında sayfa, şarkı sözlerinin üstünden de çevriliyor.
+- İşe yaramayan Spotify ses kaydırıcısı telefondan kaldırıldı.
+
 ## 14.70
 - Değer girilen pencerelerde (ör. Kaydırıcı sınırları, Yeni mod, Makro, Kural ekle, Renk seç) Enter artık Kaydet / Tamam düğmesine basar: kaydeder ve pencereyi kapatır. Telefonda şema adı yazarken de öyle.
 - Telefon uygulaması artık Windows'ta da derlenebiliyor (geliştirme için; kullanımda değişiklik yok).
