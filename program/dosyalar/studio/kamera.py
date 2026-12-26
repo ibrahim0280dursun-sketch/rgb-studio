@@ -25,11 +25,9 @@ DLL = os.path.join(os.environ.get("ProgramFiles", ""), "RGB Studio Kamera", "kam
 
 
 @functools.cache
-def _tablolar():
-    """JPEG tam aralıklı (0-255), video 16-235 / 16-240 bekler."""
-    import numpy as np
-    x = np.arange(256.0)
-    return (16 + x * 219 / 255).round().astype(np.uint8), (128 + (x - 128) * 224 / 255).round().astype(np.uint8)
+def _tablo():
+    """JPEG tam aralıklı (0-255), video 16-235 / 16-240 bekler: Y, Cb, Cr için PIL tablosu."""
+    return [round(16 + x * 219 / 255) for x in range(256)] + 2 * [round(128 + (x - 128) * 224 / 255) for x in range(256)]
 
 
 def kurulu():
@@ -66,16 +64,21 @@ def nv12(jpeg, donus, hedef):
     im.draft("YCbCr", im.size)                         # renk çevrimi yapılmasın
     if im.mode != "YCbCr":
         im = im.convert("YCbCr")
+    yan = donus % 2                                    # önce küçült, sonra çevir: dik telefonda çevrilecek nokta üçte bire iner
+    en, boy = im.size[::-1] if yan else im.size
+    oran = min(EN / en, BOY / boy)
+    en, boy = max(1, round(en * oran)), max(1, round(boy * oran))
+    if im.size != (yeni := (boy, en) if yan else (en, boy)):
+        im = im.resize(yeni, Image.Resampling.BILINEAR)
     if donus % 4:
         im = im.transpose((Image.Transpose.ROTATE_270, Image.Transpose.ROTATE_180, Image.Transpose.ROTATE_90)[donus % 4 - 1])
+    im = im.point(_tablo())
     if im.size != (EN, BOY):
-        oran = min(EN / im.width, BOY / im.height)
-        kucuk = im.resize((max(1, round(im.width * oran)), max(1, round(im.height * oran))), Image.Resampling.BILINEAR)
-        im = Image.new("YCbCr", (EN, BOY), (0, 128, 128))
-        im.paste(kucuk, ((EN - kucuk.width) // 2, (BOY - kucuk.height) // 2))
-    a, (y, c) = np.asarray(im), _tablolar()
-    hedef[:EN * BOY].reshape(BOY, EN)[:] = y[a[..., 0]]
-    hedef[EN * BOY:].reshape(BOY // 2, EN // 2, 2)[:] = c[a[::2, ::2, 1:]]
+        kucuk, im = im, Image.new("YCbCr", (EN, BOY), (16, 128, 128))
+        im.paste(kucuk, ((EN - en) // 2, (BOY - boy) // 2))
+    a = np.asarray(im)
+    hedef[:EN * BOY].reshape(BOY, EN)[:] = a[..., 0]
+    hedef[EN * BOY:].reshape(BOY // 2, EN // 2, 2)[:] = a[::2, ::2, 1:]
 
 
 def kapali_resmi():

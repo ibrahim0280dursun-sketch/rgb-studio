@@ -26,7 +26,7 @@ Kurulum yeniden başlatma istemedi; 60 kare/sn, atlanan yok, tek çekirdeğin ~%
 - Bilgisayar → telefon: 4 bayt boy, 1 bayt tür (0 video: Annex B H.264 karesi, 1 yazı: gösterilecek hata), veri.
 - Telefon → bilgisayar: 2 bayt boy, `fare.py` olaylarının JSON listesi; boy 0 = bir kare alındı.
   `["p", x, y]` (0..65535, ekranın kesri) bilgisayarda o monitörün pikseline çevrilir.
-- `SINIR` kareden çoğu onaysızsa sonraki anahtar kareye kadar atlanır: yavaş ağda gecikme birikmez.
+- `SINIR` kareden çoğu onaysızsa telefon yetişene kadar beklenir ve yakalama baştan başlar (ilk kare anahtar karedir): yavaş ağda gecikme birikmez.
 
 ## Klavye (İbrahim aynı gün istedi: "bir buton olsun, klavye açılsın, süzülebilsin, büyütüp küçültebileyim")
 - Uygulamanın kendi klavyesi (`Klavye.java`). Android'in klavyesi seçilmedi: süzülmesi ve boyu telefona bağlı, Ctrl / Alt / F tuşları yok.
