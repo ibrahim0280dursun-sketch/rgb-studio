@@ -6,7 +6,7 @@ Bağlı olduğu modüller: ayarlar, ekolayzir, ozellikler, ses, ses_cikis, ses_d
 
 from . import ayarlar
 from .ayarlar import tr_key
-from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, HAZIR
+from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, guc_temizle, HAZIR
 from .ses import AUDIO, com_init
 from . import ses_duzey, ses_eklenti
 from .ses_cikis import audio_forget, audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
@@ -18,7 +18,7 @@ EQ_DURUM = {
     "bekliyor": ("Kuruldu. Bilgisayarı yeniden başlatınca çalışmaya başlar.", False, ""),
     "kapandi": ("Eklenti, Windows'un ses motoru çöktüğü için devreden çıkarıldı. Sesin olduğu gibi çalar.", True, "Yeniden dene"),
     "takisiz": ("Ekolayzır bu ses çıkışına takılı değil.", True, "Çıkışa tak"),
-    "eski": ("Eklentinin yeni sürümü var. Yenileyene kadar ara bantlar çalışmaz.", False, "Yenile"),
+    "eski": ("Eklentinin yeni sürümü var. Yenileyene kadar ses eskisi gibi çalar, Ses gücü çalışmaz.", False, "Yenile"),
 }
 
 
@@ -79,7 +79,7 @@ class KopruSes:
                     yazi, sorun = "Ses çalıyor ama ekolayzırdan geçmiyor. Bilgisayarı yeniden başlat; düzelmezse eklentiyi kaldır.", True
             except OSError:
                 pass                                # çıkış o an değişiyor
-        return {"acik": acik, "yukselt": eq["yukselt"], "kurulu": durum != "yok", "takili": durum in ("takili", "eski", "bekliyor"),
+        return {"acik": acik, "guc": eq["guc"].get(hedef, 0), "kurulu": durum != "yok", "takili": durum in ("takili", "eski", "bekliyor"),
                 "yazi": hata or yazi, "sorun": bool(hata) or sorun, "dugme": dugme,
                 "hedef": {"id": hedef, "ad": ad} if hedef else None, "bant": list(eq["cihaz"].get(hedef, DUZ)), "bantlar": list(BANTLAR),
                 "hazir": [{"ad": a, "bant": list(b)} for a, b in HAZIR.items()], "benim": eq["benim"]}
@@ -131,10 +131,21 @@ class KopruSes:
         eq["cihaz"] = {**eq["cihaz"], simdiki: b}
         return self._eq_yaz(bitti)
 
-    def eq_yukselt(self, acik):
-        """"Sesi yükselt": açıkken bantlar ön kısma olmadan yükseltir (bütün çıkışlar için tek seçenek)."""
-        self._app.s["eq"]["yukselt"] = bool(acik)
-        return self._eq_yaz()
+    def eq_guc(self, guc, bitti=True, hedef=None):
+        """Ses gücü (dB, -12..12): o anki çıkışın bütün sesi. bitti ve hedef: eq_bant gibi."""
+        g, eq, simdiki = guc_temizle(guc), self._app.s["eq"], self._eq_hedef()
+        if g is None:
+            return {"hata": "Ses gücü geçersiz"}
+        if hedef and hedef != simdiki:
+            return self.eq()
+        if not simdiki:
+            return {"hata": "Ses çıkışı bulunamadı"}
+        eq["guc"] = {**eq["guc"], simdiki: g}
+        return self._eq_yaz(bitti)
+
+    def eq_canli(self):
+        """Çalan sesin bantlardaki düzeyi (dB, 0 en yüksek); yalnızca sayfa sordukça dinlenir. Dinlenemiyorsa boş liste."""
+        return AUDIO.canli(BANTLAR) if self._acik("ses") else []
 
     def eq_kaydet(self, ad, bant=None):
         """Ayarı adıyla saklar; aynı ad kendi ayarının üstüne yazar.
