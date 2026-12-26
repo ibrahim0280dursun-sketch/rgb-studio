@@ -8,11 +8,19 @@ assert e.bant_temizle([20, -20, 1.4] + [0] * 7) == [12, 0, -12, 0, 1] + [0] * 14
 assert len(e.BANTLAR) == 19 and all(e.bant_temizle(b) == b for b in e.HAZIR.values())
 for b in (None, "x", [0] * 9, [0] * 11, [0] * 9 + [float("nan")], [0] * 9 + [float("inf")], [0] * 9 + ["a"], [0] * 18 + [True]):
     assert e.bant_temizle(b) is None, b
-bos = {"acik": False, "yukselt": False, "cihaz": {}, "benim": []}
+bos = {"acik": False, "cihaz": {}, "guc": {}, "benim": []}
 for b in (None, 5, "x", [], {}, {"acik": 1, "bos": 3, "hedef": [], "cihaz": [], "benim": {}}):
     assert e.eq_temizle(b) == bos, b
 v = e.eq_temizle({"acik": True, "cihaz": {"a": [1] * 19, "b": [1]}, "benim": [{"ad": "Bas", "bant": [0] * 19}, {"ad": " Ev ", "bant": [2] * 19}, {"ad": "Ev", "bant": [3] * 19}, {"ad": "x" * 31, "bant": [0] * 19}, 7]})
-assert e.eq_temizle({"yukselt": True})["yukselt"] is True and e.eq_temizle({"yukselt": 1})["yukselt"] is False
+# Ses gücü: bozuk atılır, sınırlanır; 14.49 ve öncesinin ayarında o sesin yüksekliği ona geçer, bantlar kalır
+assert e.eq_temizle({"cihaz": {"a": [1] * 19}, "guc": {"a": 20, "b": -3.4, "c": None, "": 1, "d": float("nan"), "e": True}})["guc"] == {"a": 12, "b": -3}
+eski = {"cihaz": {"tam": [12] * 19, "ana": [12, 0] * 9 + [12], "bas": e.HAZIR["Bas"], "duz": [0] * 19}}
+cev = e.eq_temizle({**eski, "yukselt": True}); assert cev["guc"] == {"tam": 12, "ana": 9, "bas": 1, "duz": 0} and cev["cihaz"] == eski["cihaz"]
+assert e.eq_temizle(eski)["guc"] == {"tam": -12, "ana": -9, "bas": -6, "duz": 0} and e.eq_temizle(cev) == cev, "ikinci açılışta yeniden çevrilmez"
+# süzgeç: komşu bantlar birbirini yükseltse de her bant tam kaydırıcı kadar
+for b in (*e.HAZIR.values(), [12] * 19, [6] * 19, [-12] * 19, [12, 0] * 9 + [12], [0] * 8 + [12] + [0] * 10):
+    g = e.filtre(tuple(b)); assert max(abs(e._egri(g, f) - h) for f, h in zip(e.BANTLAR, b)) < .1 and max(map(abs, g)) <= 24, b
+assert max(map(abs, e.filtre((12, -12) * 9 + (12,)))) <= 24
 assert v["cihaz"] == {"a": [1] * 19} and v["benim"] == [{"ad": "Ev", "bant": [2] * 19}] and v["acik"] is True
 assert [x["ad"] for x in e.eq_temizle({"benim": [{"ad": a, "bant": [0] * 19} for a in ("Ev", "EV", "BAS", "IŞIK", "ışık")]})["benim"]] == ["Ev", "IŞIK"]      # Türkçe büyük / küçük harf aynı ad
 assert "bos" not in e.eq_temizle({"bos": "x", "hedef": "y"})
@@ -73,7 +81,11 @@ for bozuk in (5, ["hop"], "", True):
 gec("hop"); n = len(yazilan); v = k.eq_bant([9] * 19, True, "kulak")           # sayfanın gösterdiği çıkış artık o değil: hiçbir şey yazılmaz
 assert v["hedef"]["id"] == "hop" and v["bant"] == [2] * 19 and len(yazilan) == n and ayar()["cihaz"]["kulak"] == [4] * 19; gec("kulak")
 hal["yaz"] = "yazılamadı"; v = k.eq_bant([5] * 19); assert v["sorun"] and v["yazi"] == "yazılamadı" and v["bant"] == [5] * 19; hal["yaz"] = ""
-v = k.eq_yukselt(True); assert v["yukselt"] is True and diskte()["yukselt"] is True and yazilan[-1][0]["yukselt"] is True
+v = k.eq_guc(5, False); assert v["guc"] == 5 and yazilan[-1][0]["guc"] == {"kulak": 5} and diskte()["guc"] == {}
+assert k.eq_guc(-20, True, "kulak")["guc"] == -12 and diskte()["guc"] == {"kulak": -12}
+for bozuk in (None, "x", float("nan"), True): assert "hata" in k.eq_guc(bozuk) and ayar()["guc"] == {"kulak": -12}, bozuk
+gec("hop"); n = len(yazilan); assert k.eq_guc(3, True, "kulak")["guc"] == 0 and len(yazilan) == n; gec("kulak"); k.eq_guc(0)
+app.s["kapali"] = ["ses"]; assert k.eq_canli() == []; app.s["kapali"] = []      # özellik kapalıyken dinlenmez
 
 # kendi ayarları
 assert k.eq_kaydet("Bas") == {"hata": "Bu ad hazır ayarlarda var."}
@@ -130,8 +142,8 @@ hal["kulak"] = "takili"
 # kapatınca eklentiye de yazılır; Ses özelliği kapanınca / açılınca ve çıkışın kimliği değişince de
 v = k.eq_ac(False); assert not v["acik"] and v["yazi"] == "" and yazilan[-1][0]["acik"] is False and diskte()["acik"] is False
 assert k.eq_ac(True)["acik"]; n = len(yazilan); k._ozellik_ses(False); assert len(yazilan) == n + 1
-app.s["audio_names"] = {"eski": "Kulaklık"}; ayar()["cihaz"] = {"eski": [6] * 19}; n = len(yazilan)
-k.ses(); assert ayar()["cihaz"] == {"kulak": [6] * 19} and len(yazilan) == n + 1; k.ses(); assert len(yazilan) == n + 1
+app.s["audio_names"] = {"eski": "Kulaklık"}; ayar()["cihaz"] = {"eski": [6] * 19}; ayar()["guc"] = {"eski": 4}; n = len(yazilan)
+k.ses(); assert ayar()["cihaz"] == {"kulak": [6] * 19} and ayar()["guc"] == {"kulak": 4} and len(yazilan) == n + 1; k.ses(); assert len(yazilan) == n + 1
 hal["hata"] = "olmadı"; assert k.eq_kaldir() == {"hata": "olmadı"} and ayar()["acik"]; hal["hata"] = ""
 v = k.eq_kaldir(); assert isler[-1] == ("onar", []) and not v["kurulu"] and not v["acik"] and ayar()["cihaz"] == {"kulak": [6] * 19}
 ayar()["acik"] = True; assert k.eq()["acik"] is False                  # eklenti dışarıdan kaldırılmış

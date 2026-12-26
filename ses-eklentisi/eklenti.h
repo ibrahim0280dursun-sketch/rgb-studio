@@ -30,13 +30,17 @@ struct Durum {
 constexpr LONG AYAR_IMZA = 0x31455352;      // "RSE1"
 struct AyarCikis {
     GUID cikis;         // çıkışın kimliğindeki ikinci {…}
-    float bant[10];     // ana bantlar, dB, -12..12
-    LONG yukselt, acik;
+    float bant[10];     // 14.49 ve öncesinin eklentisi okur: ana bantlar, dB, -12..12
+    LONG yukselt;       // yine eski eklenti için
+    LONG acik;
 };
 struct Ayar {
     LONG imza, sira, adet;
-    LONG ara;           // 1: araBant dolu (14.29 ve öncesi RGB Studio 0 yazar)
+    LONG ara;           // 1: araBant dolu (eski eklenti için)
     AyarCikis cikislar[16];
-    float araBant[16][9];       // aynı sıradaki çıkışın ara bantları; 14.29'un eklentisi yalnızca buraya kadarını okur
+    float araBant[16][9];       // eski eklenti için: aynı sıradaki çıkışın ara bantları; buradan sonrasını okumaz
+    LONG yeni;                  // 1: aşağısı dolu (14.49 ve öncesi RGB Studio yazmaz)
+    float guc[16];              // aynı sıradaki çıkışın ses gücü, dB, -12..12
+    float suzgec[16][19];       // süzgeç kazançları, dB, -24..24 (ekolayzir.filtre)
 };
-static_assert(sizeof(AyarCikis) == 64 && sizeof(Ayar) == 1040 + 576);
+static_assert(sizeof(AyarCikis) == 64 && sizeof(Ayar) == 1040 + 576 + 4 + 64 + 1216);

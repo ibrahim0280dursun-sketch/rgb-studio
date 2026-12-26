@@ -39,6 +39,7 @@ def friendly_audio_error(e):
 
 BLOCK = 512            # her okumada gelen örnek (48 kHz'de ~11 ms)
 WINDOW = 2048          # frekans analizi penceresi (bas için yeterli çözünürlük)
+CANLI = 4096           # ekolayzırın canlı çubukları: en pes bantlar ayrılsın
 ONSET = 1024           # vuruş tespiti için kısa pencere (~21 ms): bas başlar başlamaz yakalar
 
 
@@ -175,6 +176,7 @@ class AudioAnalyzer:
         self.bad = set()
         self.backend = ""
         self.rebind = False
+        self.izle, self.izlenen, self.duzey = 0.0, (), []      # canli(): bu ana kadar dinle, bant ortaları (Hz), son düzeyler (dB)
         self.wake = None          # motorun uyandırma olayı (threading.Event)
         # bas ve tiz vuruşları, her hassasiyet eşiği için ayrı sayılır (modlar kendi eşiğini seçer)
         self.ev = {b: {"count": [0] * len(THR_STEPS), "time": [-10.0] * len(THR_STEPS)} for b in ("bass", "treble")}
@@ -184,12 +186,25 @@ class AudioAnalyzer:
 
     def start(self):
         self.active = True
+        self._basla()
+
+    def _basla(self):
         if not self.started:
             self.started = True
             threading.Thread(target=self._run, daemon=True).start()
 
     def stop(self):
         self.active = False
+
+    def _dinle(self):
+        return self.active or time.perf_counter() < self.izle
+
+    def canli(self, bantlar):
+        """Ekolayzır kartı: çalan sesin bu bantlardaki düzeyi (dB; tam ses 0). Işıklar dinlemese de son sorudan sonra 1,5 sn dinler."""
+        self.izlenen, self.izle = bantlar, time.perf_counter() + 1.5
+        self._basla()
+        with self.lock:
+            return self.duzey if time.perf_counter() - self.updated < .4 else []
 
     def snapshot(self, focus="Tümü", sens=1.0, thr=1.5):
         """focus: Tümü / Bas / Tiz.  sens: duyarlılık (ses değerlerini büyütür).  thr: vuruş eşiği (düşük = daha
@@ -245,10 +260,19 @@ class AudioAnalyzer:
                 cache[rate] = (band_idx, masks, (sf >= 30) & (sf < 160), (sf >= 3000) & (sf < 12000))
             return cache[rate]
 
+        def bant_db(ring, rate):
+            spec = np.abs(np.fft.rfft(ring * uzun))
+            orta, adim = np.array(self.izlenen, dtype=float), rate / CANLI
+            sinir = np.sqrt(orta[1:] * orta[:-1])
+            kenar = np.concatenate(([orta[0] ** 2 / sinir[0]], sinir, [orta[-1] ** 2 / sinir[-1]])) / adim
+            guc = [float((spec[a:max(b, a + 1)] ** 2).sum()) for a, b in zip(kenar[:-1].round().astype(int), kenar[1:].round().astype(int))]
+            return [round(10 * math.log10(g * (4 / CANLI) ** 2 / 1.5 + 1e-9)) for g in guc]
+
+        uzun = np.hanning(CANLI).astype(np.float32)
         window = np.hanning(WINDOW).astype(np.float32)
         swin = np.hanning(ONSET).astype(np.float32)
         while True:
-            if not self.active:
+            if not self._dinle():
                 time.sleep(0.1)
                 continue
             cap = None
@@ -258,13 +282,13 @@ class AudioAnalyzer:
                 self.backend = cap.name
                 band_idx, masks, smask, tmask = analyser(cap.rate)
                 self.error = None
-                ring = np.zeros(WINDOW, dtype=np.float32)
+                ring = np.zeros(CANLI, dtype=np.float32)
                 peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
                 band_peak = np.full(self.BANDS, 1e-6)
                 ehist = deque(maxlen=90)                # ~1 sn bas enerjisi geçmişi
                 onset = {b: {"hist": deque(maxlen=90), "prev": 0.0, "last": 0.0} for b in ("bass", "treble")}
                 prev_e, last_beat = 0.0, 0.0
-                while self.active and not self.rebind:
+                while self._dinle() and not self.rebind:
                     data = cap.read(BLOCK)
                     if data.ndim > 1:
                         data = data.mean(axis=1)
@@ -274,7 +298,8 @@ class AudioAnalyzer:
                         continue
                     ring = np.roll(ring, -k)
                     ring[-k:] = data
-                    spec = np.abs(np.fft.rfft(ring * window))
+                    spec = np.abs(np.fft.rfft(ring[-WINDOW:] * window))
+                    duzey = bant_db(ring, cap.rate) if time.perf_counter() < self.izle else []
                     raw = {"level": float(np.sqrt(np.mean(data ** 2)))}
                     for name, m in masks.items():
                         raw[name] = float(spec[m].mean())
@@ -312,7 +337,7 @@ class AudioAnalyzer:
                         o["hist"].append(en)
                         o["prev"] = en
                     with self.lock:
-                        self.state, self.updated = out, now
+                        self.state, self.updated, self.duzey = out, now, duzey
                         if beat:
                             self.beat_time, self.beats = now, self.beats + 1
                         for band, ratio in events:

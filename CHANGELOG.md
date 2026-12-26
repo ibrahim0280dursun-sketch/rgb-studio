@@ -1,7 +1,14 @@
 # Sürüm geçmişi
 
-## 14.51
+## 14.52
 - Telefon uygulaması 2.5 (Android): birden fazla bilgisayar. PC sayfasındaki "Bilgisayar değiştir" ağdaki ve eşleştiğin bilgisayarları listeler; her birinin eşleşmesi ayrı saklanır, geri dönünce yeniden kod istenmez. Kapalı olanı da seçip uyandırabilirsin. Bildirim panelindeki düğmeler son bağlandığın bilgisayarı yönetir.
+
+## 14.51
+- Ekolayzır bantları artık gösterdiği kadar çalışıyor. Eskiden komşu bantlar üst üste biniyordu: hepsi +12'deyken ses bazı yerlerde +30 dB'ye kadar yükselip eziliyordu.
+- Yeni: Ses gücü (Ses > Ekolayzır, "Sesi yükselt" kutusunun yerine). Tona dokunmadan bütün sesi 12 dB'ye kadar açar ya da kısar; her ses çıkışında ayrı. Kayıtlı ayarların durur, eski sesin yüksekliği sığdığı kadar Ses gücü'ne geçer.
+- Yüksek seste cızırtı azaldı: sesin tepeleri artık bir anda kesilmiyor, yumuşakça kısılıyor. Ekolayzır açıkken ses 1,5 milisaniye gecikir (duyulmaz).
+- Bantların arkasında canlı çubuklar: o an hangi bandın çaldığını görürsün.
+- Bunlar için Ses > Ekolayzır'da "Yenile"ye bir kez bas (yönetici izni ister, sesler birkaç saniye kesilir). Basana kadar ses eskisi gibi çalar.
 
 ## 14.50
 - Düzeltme: Duvar kağıdı editörü ekran düzenini yalnızca açılırken okuyordu; Windows'ta bir ekranı kaydırınca önizleme eski düzende kalıyordu. Artık düzen değişince önizleme birkaç saniyede kendiliğinden uyar. Masaüstüne uygulanmış duvar kağıdını yeni düzen için yeniden uygula.
