@@ -376,6 +376,8 @@ function desteCiz() {
     $("deste-duzenle").classList.toggle("secili", desteDuzen);
     $("deste-ayar").hidden = UZAK || desteDuzen;
     $("deste-sayfa-is").hidden = !desteDuzen;
+    $("deste-ek-ekran").hidden = desteDuzen || $("ek-ekran-bolum").hidden;
+    $("deste-kamera").hidden = desteDuzen || $("kamera-bolum").hidden;
   });
   for (const b of $("deste-sayfalar").querySelectorAll(".deste-tus")) {
     const t = deste.tuslar[b.dataset.yer];
@@ -745,6 +747,17 @@ $("deste-ayar").onclick = async () => {
   }
   if (l) desteKaydet({ ...yeni, tuslar: l, yan });
   else uyar(new Error("Bütün tuşlar bu düzene sığmıyor"));
+};
+// ---- alt satırdaki geçişler: ek ekran ve kamera (telefon.js'teki kartların yaptığı) ----
+$("deste-ek-ekran").onclick = () => $("ek-ekran-ac").onclick();
+$("deste-kamera").onclick = async () => {
+  if ($("deste-kamera").classList.contains("secili")) return KABUK.kamera("");
+  let yon = localStorage.getItem("kamera-yon") || "on";
+  const govde = el("div"), cizYon = () => govde.replaceChildren(desteSira([["on", "Ön kamera"], ["arka", "Arka kamera"]], yon, (d) => { yon = d; cizYon(); }));
+  cizYon();
+  if (!await pencere("Bu telefon bilgisayarın kamerası olsun", "Başlat", govde)) return;
+  localStorage.setItem("kamera-yon", yon);
+  KABUK.kamera(yon);
 };
 // ---- sayfalar: temizleme ve şemalar (adla saklanan düzen; bilgisayarda durur) ----
 $("deste-sayfa-is").onclick = async () => {
