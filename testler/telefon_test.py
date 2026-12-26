@@ -293,7 +293,7 @@ if shutil.which("node"):
     # uygulamanın güncellemesi (2.7): yeni sürüm kendiliğinden bir kez, düğmeyle her seferinde sorulur; onaysız yüklenmez
     _DENE = r"""
 const vm = require("vm"), esit = require("assert").deepStrictEqual;
-const kod = require("fs").readFileSync(process.argv[1], "utf8").match(/async function surumDenetle[\s\S]*?\n}\n/)[0];
+const kod = require("fs").readFileSync(process.argv[1], "utf8").match(/async function surumDenetle[\s\S]*?\n}\r?\n/)[0];
 const kayit = {}, og = {}; let sunulan = 10, evet = false, soru = 0, yukle = 0;
 const c = vm.createContext({ AbortSignal, ULASILMIYOR: "yok", $: k => og[k] ??= { click() { yukle++; } }, pencere: async () => (soru++, evet),
   fetch: async () => { if (!sunulan) throw new Error(); return { text: async () => `const KABUK_SURUM = ${sunulan};` }; },
