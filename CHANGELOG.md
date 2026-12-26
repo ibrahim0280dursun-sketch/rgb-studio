@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.58
+- Tuş ızgarasında sayfalar yukarı aşağı da geçilebilir: ızgaranın ayarları > Sayfa geçişi > Dikey.
+
 ## 14.57
 - Telefon: ikiden fazla ekranı olan bilgisayarlarda ekranların yeri de yazar ("3. ekran (sağda)"). Sonradan takılan ekran listeye kendiliğinden gelir.
 - Telefonda uygulama ararken kurulu Steam oyunları da çıkar (Counter-Strike 2 gibi); aramada tire ve boşluk fark etmez. Modlar sayfasında da seçilebilirler.
