@@ -7,29 +7,45 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGB Studio</title>
 <style>
-:root { --zemin: #0d0817; --yuzey: #21163a; --cizgi: #33245a; --vurgu: #8b5cf6; --yazi: #f1ebff; --tehlike: #d7434f; --kose-kucuk: 3px; }
+:root { --zemin: #0d0817; --yuzey: #21163a; --cizgi: #33245a; --vurgu: #8b5cf6; --vurgu2: #38bdf8; --yazi: #f1ebff; --tehlike: #d7434f; --kose-kucuk: 3px; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; padding: 24px 14px; display: flex; flex-direction: column; justify-content: center; gap: 12px;
-  font: 14px/1.4 var(--yazi-tipi, sans-serif); color: var(--yazi); background: linear-gradient(var(--zemin) 0 0), #000; user-select: none; -webkit-tap-highlight-color: transparent; }
-h1, p { margin: 0; text-align: center; }
-p { opacity: .7; min-height: 2.8em; }
+body { position: relative; margin: 0; min-height: 100vh; min-height: 100svh; padding: 0 16px 20px; display: flex; flex-direction: column;
+  font: 15px/1.45 var(--yazi-tipi, sans-serif); color: var(--yazi); background: linear-gradient(var(--zemin) 0 0), #000; user-select: none; -webkit-tap-highlight-color: transparent; }
+#yer { flex: 1; min-height: 130px; }      /* halka (halka.js) bu boşluğun ortasında durur */
+#alt { width: 100%; max-width: 560px; margin: 0 auto; }
+h1, p { margin: 0; text-align: center; text-wrap: balance; }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+p { margin: 8px 0 20px; opacity: .8; }
+ul { list-style: none; margin: 16px 0 20px; padding: 0; }
+li { padding: 11px 0; border-top: 1px solid var(--cizgi); }
+li:last-child { border-bottom: 1px solid var(--cizgi); }
+#secim, #form { display: grid; gap: 8px; }
+#liste:empty { display: none; }
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) { body { flex-direction: row; align-items: center; gap: 16px; padding: 16px; } #yer { align-self: stretch; } #alt { flex: 1; } }
 #liste { display: grid; gap: 8px; }
 button, input { width: 100%; height: 60px; padding: 4px 12px; font: inherit; color: var(--yazi); background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); text-align: center; }
 button:active { filter: brightness(.78); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--yazi); outline-offset: 2px; }
 button:disabled { opacity: .5; }
-button.ana { background: var(--vurgu); border-color: var(--vurgu); font-weight: 700; }
+button.ana { color: #fff; background: var(--vurgu); border-color: var(--vurgu); font-weight: 700; }
 small { display: block; opacity: .7; }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-<h1>RGB Studio</h1>
-<p id="yazi" role="status"></p>
-<div id="liste"></div>
-<button id="ac" class="ana" hidden>Bilgisayarı aç</button>
-<button id="ara">Yeniden ara</button>
-<button id="elle">IP adresini elle yaz</button>
-<form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button style="margin-top:8px">Bağlan</button></form>
+<div id="yer"></div>
+<div id="alt">
+  <div role="status"><h1 id="baslik">RGB Studio</h1><p id="yazi"></p></div>
+  <ul id="kontrol" hidden><li>İlk kez bağlanıyorsan evdeki ağda mısın?</li><li>Bilgisayar ve RGB Studio açık mı?</li><li>Telefon sayfasında “Telefondan kontrol” açık mı?</li></ul>
+  <div id="secim">
+    <div id="liste"></div>
+    <button id="ac" class="ana" hidden>Bilgisayarı aç</button>
+    <button id="ara">Yeniden ara</button>
+    <button id="elle">IP adresini elle yaz</button>
+  </div>
+  <form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button class="ana">Bağlan</button><button type="button" id="vazgec">Vazgeç</button></form>
+</div>
+<script src="halka.js"></script>
 <script>
 "use strict";
 const IOS = Kabuk.ios;               // iPhone uygulaması da bu sayfayı kullanır (ios/derle.sh)
@@ -39,11 +55,12 @@ for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.
 const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
 const pcler = json("pcler", {});     // eşleşilmiş öteki bilgisayarlar: ad -> KAYIT alanları
 const KAYIT = ["pc", "anahtar", "uzak", "son_kip"];      // bilgisayara ait kayıtlar; doğrudan bu adlarda duran, son bağlanılanınki (Karo.java, uzakSor onu okur)
+const halka = halkaKur(document.body, $("yer"));
 const sec = Kabuk.oku("sec") === "1";      // "Bilgisayar değiştir"den gelindi: kendiliğinden bağlanma, listeyi göster
 Kabuk.yaz("sec", "");
 const son = json("kapanis", null);     // {is, an}: bilgisayar az önce buradan kapatıldı / uyutuldu (telefon.js basaDon)
 Kabuk.yaz("kapanis", "");
-let bitis = 0, elleIp = "", araniyor = false, sira = 0, tut = 0;      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
+let bitis = 0, elleIp = "", araniyor = false, aranan = "", sira = 0, tut = 0, basladi = 0, dugmeSaat = 0, formda = false;      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
 
 // Son bağlanılan bilgisayarın kaydını saklar, ad'ınkini yerine koyar (yeni bilgisayarsa boş: kod ister)
 function gecis(ad) {
@@ -57,23 +74,44 @@ function git(b) {                    // uzaktan bağlanınca evdeki IP saklı ka
   if (pc && pc.ad !== b.ad && !(b.mac && pc.mac === b.mac)) gecis(b.ad);      // MAC aynıysa bilgisayarın adı değişmiştir: eşleşme sürer
   const eski = json("pc", {});
   Kabuk.yaz("pc", JSON.stringify({ ad: b.ad, mac: b.mac || eski.mac || "", ip: b.uzak ? eski.ip || "" : b.ip }));
+  goster("bulundu", b.ad, "Bağlanıyor");
+  $("secim").hidden = true;
   Kabuk.git(b.ip);
 }
 function kapandi() { return !son ? "kapalı ya da ulaşılamıyor" : son.is === "uyut" ? "uyudu" : "kapandı"; }
-function ara(yazi) {                 // yazi verilmezse sessiz: ekran durumu göstermeyi sürdürür
+function goster(durum, baslik, yazi, kontrol = false) {      // durum: halka.js
+  halka.yaz(durum);
+  $("baslik").textContent = baslik;
+  $("yazi").textContent = yazi;
+  $("yazi").hidden = !yazi;
+  $("kontrol").hidden = !kontrol;
+}
+function ara() {                     // sessiz: ekran durumu göstermeyi sürdürür
   clearTimeout(sira);
-  if (yazi) $("yazi").textContent = yazi;
   if (araniyor) return;
   araniyor = true;
+  aranan = elleIp;
   Kabuk.bul(elleIp || (pc ? pc.ip : ""), elleIp || !pc ? "" : sec ? "?" : pc.ad);      // "?" hiçbir ada uymaz: son bilgisayar yanıt verse de ağın tamamı aranır
+}
+function yeniAra(baslik = pc && !sec && !elleIp ? `${pc.ad} aranıyor` : "Bilgisayarın aranıyor") {
+  goster("ara", baslik, pc && Kabuk.oku("uzak") ? "Evde ya da dışarıda olman fark etmez." : "Bilgisayarda RGB Studio açık olmalı.");
+  $("secim").hidden = true;
+  clearTimeout(dugmeSaat);
+  dugmeSaat = setTimeout(() => { $("secim").hidden = formda; }, 4000);      // ev dışında yanıt 20 saniyeyi bulabilir: düğmeler beklemesin
+  basladi = Date.now();
+  ara();
 }
 // Bulunamayınca arama kendiliğinden sürer: bilgisayar açılınca dokunmadan bağlanır
 function bulundu(liste) {            // Kabuk.bul'un yanıtı
   araniyor = false;
+  if (elleIp !== aranan) return ara();      // adres, önceki arama sürerken yazıldı: bu yanıt onun değil
   const b = liste.find(x => elleIp ? x.ip === elleIp : !sec && pc && x.ad === pc.ad);
   if (b) return git(b);
   if (!document.hidden) sira = setTimeout(ara, 1000);
-  if (Date.now() < bitis) return;
+  if (Date.now() < bitis || formda) return;
+  if (!pc && !elleIp && !liste.length && Date.now() - basladi < 3000) return;      // ilk turda hemen "bulunamadı" denmesin
+  clearTimeout(dugmeSaat);
+  $("secim").hidden = false;
   $("ac").hidden = sec || !(pc && pc.mac);
   $("ac").disabled = false;
   const yok = [...(sec && pc ? [pc.ad] : []), ...Object.keys(pcler)].filter(ad => !liste.some(x => x.ad === ad));      // eşleşilmiş ama şu an bulunamayanlar
@@ -89,29 +127,45 @@ function bulundu(liste) {            // Kabuk.bul'un yanıtı
     $("liste").replaceChildren(...liste.map(x => dugme(x.ad, x.uzak ? "ev dışından" : x.ip, "ana", () => git(x))),
       ...yok.map(ad => dugme(ad, "şu an bulunamadı", "", () => { if (ad !== pc?.ad) gecis(ad); Kabuk.basaDon(); })));      // o seçili açılır: uyandırma ve tünel onun kaydıyla
   }
+  $("ara").className = $("ac").hidden && !liste.length ? "ana" : "";
   if (elleIp || bitis) tut = 0;
   if (Date.now() < tut) return;
   if (elleIp || bitis) tut = Date.now() + 10000;
-  $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length || sec ? "Bağlanacağın bilgisayarı seç."
-    : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; ${IOS ? "iPhone uygulamaları yalnızca uyuyan bilgisayarı uyandırabiliyor; kapalıyı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan." : "BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."}`
-    : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Telefon > Telefondan kontrol açık mı?";
+  const hal = liste.length ? "bulundu" : "yok";
+  if (elleIp) goster(hal, "Bilgisayar bulunamadı", `${elleIp} adresinde RGB Studio yanıt vermedi.`);
+  else if (liste.length || sec) goster(hal, liste.length === 1 && !sec ? "Bilgisayarın bulundu" : "Bilgisayarını seç", liste.length ? "Bağlanmak için dokun." : "Şu an açık bilgisayar bulunamadı.");
+  else if (bitis) goster(hal, `${pc.ad} açılmadı`, `RGB Studio henüz başlamamış da olabilir. Uyandırma yalnızca ev ağında çalışır; ${IOS ? "iPhone uygulamaları yalnızca uyuyan bilgisayarı uyandırabiliyor; kapalıyı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan." : "BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."}`);
+  else if (pc) goster(hal, `${pc.ad} ${kapandi()}`, "Açılınca kendiliğinden bağlanır.");
+  else goster(hal, "Bilgisayar bulunamadı", "", true);
   elleIp = ""; bitis = 0;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ara(); });
-$("ara").onclick = () => ara("Bilgisayar aranıyor…");
+$("ara").onclick = () => yeniAra();
 $("ac").onclick = () => {
   if (!Kabuk.evde(pc.ip)) {            // uyandırma paketi yalnızca ev ağında yayılır: boşuna "açılıyor" yazılmasın
     tut = Date.now() + 60000;
-    $("yazi").textContent = "Ev ağında değilsin: uyandırma paketi buradan eve ulaşmaz. Modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) bilgisayarı oradan aç; açılınca burası kendiliğinden bağlanır.";
+    goster("yok", "Ev ağında değilsin", "Uyandırma paketi buradan eve ulaşmaz. Modeminin uygulamasında uzaktan uyandırma varsa (TP-Link Deco: Diğer > Gelişmiş > WOL) bilgisayarı oradan aç; açılınca burası kendiliğinden bağlanır.");
     return;
   }
-  $("ac").disabled = true; Kabuk.uyandir(pc.mac); bitis = Date.now() + 120000; ara(`${pc.ad} açılıyor…`);
+  $("ac").disabled = true; Kabuk.uyandir(pc.mac); bitis = Date.now() + 120000; yeniAra(`${pc.ad} açılıyor`);
 };
-$("elle").onclick = () => { $("form").hidden = !$("form").hidden; if (!$("form").hidden) $("ip").focus(); };
-$("form").onsubmit = e => { e.preventDefault(); elleIp = $("ip").value.trim(); if (elleIp) ara("Bilgisayar aranıyor…"); };
-if (pc && son && son.is === "yeniden") bitis = Date.now() + 180000;
-else if (pc && son) $("ac").hidden = !pc.mac;
-ara(sec || !pc || !son ? "Bilgisayar aranıyor…" : bitis ? `${pc.ad} yeniden başlıyor…` : `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.`);
+function formAc(acik) {
+  formda = acik;
+  $("form").hidden = !acik;
+  $("secim").hidden = acik;
+}
+$("elle").onclick = () => { formAc(true); goster("yok", "IP adresini yaz", "Adres, RGB Studio'nun Telefon sayfasında yazar."); $("ip").focus(); };
+$("vazgec").onclick = () => { formAc(false); yeniAra(); };
+$("form").onsubmit = e => {
+  e.preventDefault();
+  if (!$("ip").value.trim()) return;
+  elleIp = $("ip").value.trim();
+  formAc(false);
+  yeniAra();
+};
+if (pc && son && son.is === "yeniden") { bitis = Date.now() + 180000; yeniAra(`${pc.ad} yeniden başlıyor`); }
+else if (pc && son && !sec) { $("ac").hidden = !pc.mac; goster("yok", `${pc.ad} ${kapandi()}`, "Açılınca kendiliğinden bağlanır."); ara(); }
+else yeniAra();
 </script>
 </body>
 </html>

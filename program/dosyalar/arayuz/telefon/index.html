@@ -18,15 +18,12 @@
 <script>{ const g = /*GORUNUM*/null; if (g) gorunumYaz(g); }</script>
 <div id="serit" hidden><span id="serit-yazi"></span><button id="bilgisayari-ac" class="dugme tus" hidden>Bilgisayarı aç</button><button id="vazgec" class="dugme tus" hidden>Vazgeç</button></div>
 
-<main id="kod-ekran" class="kart" hidden>
-  <h1>RGB Studio</h1>
-  <p>Bilgisayardaki 6 haneli kodu gir.</p>
-  <input id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-  <input id="ad" value="Telefon" maxlength="40" aria-label="Telefonun adı">
-  <button id="esles" class="dugme tus secili">Eşleş</button>
-  <p id="kod-hata" class="hata"></p>
-  <p class="ipucu">Bilgisayarda: Telefon &gt; Telefondan kontrol &gt; Telefon ekle</p>
-  <button data-pc-degistir class="dugme tus" hidden>Bilgisayar değiştir</button>
+<main id="kod-ekran" hidden>
+  <div id="kod-yer"></div>
+  <div id="kod-alt">
+    <div role="status"><h1 id="kod-baslik"></h1><p id="kod-yazi"></p></div>
+    <div id="kod-giris"><div id="haneler" role="img"></div><div id="kod-tuslar"></div></div>
+  </div>
 </main>
 
 <main id="ana" hidden>
@@ -173,6 +170,7 @@
 
 <dialog id="pencere"><p id="pencere-yazi"></p><div id="pencere-govde"></div>
   <div class="satir"><button id="pencere-hayir" class="dugme tus">Vazgeç</button><button id="pencere-evet" class="dugme tus secili">Tamam</button></div></dialog>
+<script src="/halka.js"></script>
 <script src="/telefon.js"></script>
 <script src="/deste.js"></script>
 </body>
