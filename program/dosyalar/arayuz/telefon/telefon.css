@@ -127,12 +127,13 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 #deste-govde { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
 #deste-orta { flex: 1; min-height: 0; display: flex; gap: 8px; }
 #deste-sayfalar { flex: 1; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+#deste-sayfalar.dikey { flex-direction: column; overflow: hidden auto; scroll-snap-type: y mandatory; --kaydir: pan-y; }
 #deste-sayfalar::-webkit-scrollbar { display: none; }
 .deste-sayfa {
-  flex: 0 0 100%; box-sizing: border-box; padding: 2px; scroll-snap-align: start; scroll-snap-stop: always; display: grid; gap: 8px;
+  flex: 0 0 100%; min-height: 0; box-sizing: border-box; padding: 2px; scroll-snap-align: start; scroll-snap-stop: always; display: grid; gap: 8px;
   grid-template-columns: repeat(var(--s), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr));
 }
-.deste-tus { width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 4px 6px; gap: 4px; touch-action: pan-x; -webkit-touch-callout: none; }
+.deste-tus { width: 100%; height: 100%; min-width: 0; min-height: 0; margin: 0; padding: 4px 6px; gap: 4px; touch-action: var(--kaydir, pan-x); -webkit-touch-callout: none; }
 .deste-tus .simge, .deste-kay .simge { font-size: clamp(18px, 8vh, 34px); line-height: 1.1; }
 .simge img { display: block; width: auto; height: clamp(24px, 11vh, 48px); }
 .deste-secim .simge img { height: 32px; }
@@ -141,7 +142,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-tus.renkli.secili { background: color-mix(in srgb, var(--renk) 65%, transparent); border-color: var(--renk); }
 .deste-tus.secili { box-shadow: 0 0 14px color-mix(in srgb, var(--renk, var(--vurgu)) calc(var(--parilti) * 100%), transparent); }
 .deste-tus.bos-yer { opacity: .3; border-style: dashed; background: none; font-size: 1.4em; }
-#deste.duzen #deste-sayfalar { overflow-x: hidden; }
+#deste.duzen #deste-sayfalar { overflow: hidden; }
 #deste.duzen .deste-tus { touch-action: none; }
 #deste.duzen .deste-tus:not(.bos-yer) { border-style: dashed; }
 /* kaydırıcı: alt alta iki yer; dolu kısmı alttan yükselir. Görünmez çubuk klavye ve ekran okuyucu içindir */

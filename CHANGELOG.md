@@ -1,8 +1,11 @@
 # Sürüm geçmişi
 
-## 14.58
+## 14.59
 - Telefondaki tuş ızgarasına kaydırıcı eklenebilir: ışık parlaklığı, efekt hızı, bilgisayarın sesi, tek bir uygulamanın sesi ve fan hızı. Yukarı aşağı sürüklenir, simgesine dokununca ses susar ya da ışıklar kapanır.
 - Yeri Ayarlar > Kaydırıcılar'dan seçilir: "Izgarada" tuşların arasında durur ve taşınır, "Sağda sabit" iki kaydırıcıyı her sayfada sağda tutar. Adı, simgesi ve rengi tuşlar gibi değişir.
+
+## 14.58
+- Tuş ızgarasında sayfalar yukarı aşağı da geçilebilir: ızgaranın ayarları > Sayfa geçişi > Dikey.
 
 ## 14.57
 - Telefon: ikiden fazla ekranı olan bilgisayarlarda ekranların yeri de yazar ("3. ekran (sağda)"). Sonradan takılan ekran listeye kendiliğinden gelir.
