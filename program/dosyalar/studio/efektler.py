@@ -1,5 +1,5 @@
 """Işık efektleri. Her efekt Effect'ten türer: name, setup(n), frame(t, dt, p) -> n adet (r, g, b).
-Yeni efekt: sınıfı yaz, EFFECTS listesine ekle. p.c1/p.c2/palette(p): renkler, p.speed: hız.
+Yeni efekt: sınıfı yaz, EFFECTS listesine ve vitrin.GRUPLAR'a ekle. p.c1/p.c2/palette(p): renkler, p.speed: hız.
 
 Bağlı olduğu modüller: temel
 """

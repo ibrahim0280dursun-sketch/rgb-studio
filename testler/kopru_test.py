@@ -46,6 +46,14 @@ v=k.sema_kaydet("Deneme"); assert [s["ad"] for s in v["semalar"]]==["Deneme"]
 assert k.grup_dagit(gid)["gruplar"]==[]
 assert len(k.sema_yukle("Deneme")["gruplar"])==1 and k.sema_sil("Deneme")["semalar"]==[]
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
+# efekt vitrini: her modun önizlemesi gelir ve hareketlidir; palet yansır; bilinmeyen anahtar atlanır; sesi dinlemeye başlamaz
+import base64
+hepsi=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]]; t0=time.perf_counter(); vt=k.vitrin(hepsi+["b:Yok"]); sure=time.perf_counter()-t0
+print(f"vitrin: {len(vt['kareler'])} önizleme {sure*1000:.0f} ms"); assert set(vt["kareler"])==set(hepsi), set(hepsi)^set(vt["kareler"])
+kare=lambda a: (lambda h: [h[i:i+vt["led"]*3] for i in range(0,len(h),vt["led"]*3)])(base64.b64decode(k.vitrin([a])["kareler"][a]))
+durgun={a for a in hepsi if len(set(kare(a)))<2}; assert durgun<={"b:Sabit renk","b:Günün saati","b:İşlemci yükü"}, durgun
+assert all(any(map(any,kare(a))) for a in hepsi if a!="b:İşlemci yükü")      # kapkara kart yok
+eski=k.isiklar()["palet"]; k.palet([{"rgb":"#0000ff","on":True}]); assert kare("b:Sabit renk")[0][:3]==bytes((0,0,255)); k.palet(eski)
 # telefondaki cihaz seçimi (13.16): bolgeler listesi, seçiliye uygulanan mod yalnızca o cihazın modu olur
 v=k.sec([]); bl=[b["id"] for b in v["bolgeler"]]; assert set(bl)>=set(ids[:2]) and all(b["ad"] for b in v["bolgeler"]), v["bolgeler"]
 genel=v["mod"]; mod2=next(m["k"] for b in v["bolumler"] for m in b["modlar"] if m["k"]!=genel)

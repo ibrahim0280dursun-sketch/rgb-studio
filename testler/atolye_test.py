@@ -65,6 +65,11 @@ m1=mod("Kırmızı", kat("duz","#FF0000")); assert app.mode_key=="c:"+m1["id"]
 assert bekle(lambda: all(renk(z)==(255,0,0) for z in (ram,kb,fare,fan1)))
 assert [k for k in app.instances if k.startswith("_atolye:")]==["_atolye:"] and all(k.startswith("_atolye:") for k in app.instances)
 assert "c:"+m1["id"] in dict(app._mode_sections())["✦  MODLARIM"]
+import base64, types; from studio.vitrin import onizleme      # vitrin kartı: yalnızca RAM'e ait katman da görünür, ses deseni örnek ritimle oynar
+assert base64.b64decode(r.Kopru(app).vitrin(["c:"+m1["id"]])["kareler"]["c:"+m1["id"]])[:3]==bytes((255,0,0))
+_p=lambda k: types.SimpleNamespace(speed=1.0, focus="Tümü", sens=1.0, thr=1.5, tarif=r.hazirla(tarif(k)))
+assert base64.b64decode(onizleme(r.KatmanliEfekt, _p(kat("duz","#0000FF",kapsam=["ram"]))))[:3]==bytes((0,0,255))
+_b=base64.b64decode(onizleme(r.KatmanliEfekt, _p(kat("ses","#00FF00")))); assert len(set(_b))>3, set(_b)
 m2=mod("Yeşil dolgu", kat("duz","#00FF00")); app._apply_mode("c:"+m1["id"])
 app.layout_multi={ram}; app._apply_mode("c:"+m2["id"]); app.layout_multi=set()
 assert bekle(lambda: renk(ram)==(0,255,0) and renk(kb)==(255,0,0))

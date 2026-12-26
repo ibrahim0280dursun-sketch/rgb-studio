@@ -130,9 +130,11 @@ app.layout_multi=set(); app._apply_mode("b:Okyanus"); app._toggle_favorite()
 assert app._mode_sections()[0]==("★  FAVORİLER",["b:Okyanus"]) and "b:Okyanus" in app._mode_sections()[1][1]
 palet((1,2,3),(4,5,6)); m=app._add_custom_mode("Gece mavisi","Okyanus"); assert app.mode_key=="c:"+m["id"]
 palet((200,0,0)); app._apply_mode("b:Sabit renk"); app._apply_mode("c:"+m["id"]); assert app.palette[0]["rgb"]==(1,2,3)
+assert [a for a,_ in app._mode_sections()]==["★  FAVORİLER","✦  MODLARIM","SAKİN","ENERJİK","OYUN","♪  MÜZİK"]
+from studio.vitrin import GRUPLAR; adlar=[a for _,l in GRUPLAR for a in l]; assert sorted(adlar)==sorted(e.name for e in r.EFFECTS), set(adlar)^{e.name for e in r.EFFECTS}      # her efekt tek bir grupta
 app._update_custom_mode(m["id"],"Gece",True); assert app._mode_name("c:"+m["id"])=="Gece"
 app._toggle_favorite(); app._remove_custom_mode(m["id"]); assert app.mode_key=="b:Okyanus" and app.favorites==["b:Okyanus"]
-sarki=dict(app._mode_sections())["♪  ŞARKI MODLARI"]; assert len(sarki)==3*len(r.MUSIC_EFFECTS) and app._mode_cls("b:Okyanus|Bas") is None
+sarki=dict(app._mode_sections())["♪  MÜZİK"]; assert len(sarki)==3*len(r.MUSIC_EFFECTS) and app._mode_cls("b:Okyanus|Bas") is None
 app._apply_mode(next(k for k in sarki if k.endswith("|Tiz"))); assert app.params.focus=="Tiz"; onceki=app.mode_key; app._next_mode()
 assert app.mode_key!=onceki and app.mode_key in sarki
 m=app._add_custom_mode("Bas kalbi", r.MUSIC_EFFECTS[0].name, {"palette":[{"rgb":[255,0,0],"on":True}],"focus":"Bas","sens":2.0,"thr":1.3})

@@ -1,12 +1,12 @@
 """Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, tepkiler, kısayollar, LED yerleşimi.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, efektler, modlar, sahne, ses, tarif, tema, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, efektler, modlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import json
 
-from . import atolye, tarif
+from . import atolye, tarif, vitrin
 from .ayarlar import to_hex, tr_key
 from .efektler import color_badge
 from .modlar import DENEME
@@ -121,6 +121,11 @@ class KopruIsik:
     def mod_uygula(self, k):
         self._app._apply_mode(k)
         return self._isik()
+
+    def vitrin(self, anahtarlar):
+        """Görünen kartların önizleme döngüleri: {"led", "fps", "kareler": {anahtar: base64 r g b}}."""
+        a = self._app
+        return {"led": vitrin.ONIZ_LED, "fps": vitrin.ONIZ_FPS, "kareler": {k: a._onizleme(k) for k in anahtarlar if a._mode_acik(k)}}
 
     def mod_favori(self):
         self._app._toggle_favorite()

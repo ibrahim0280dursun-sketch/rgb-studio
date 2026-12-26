@@ -4,7 +4,7 @@
 > Ayrıntılı proje geçmişi, donanım bilgisi ve öğrenilen dersler için `PROJE NOTLARI.md` dosyasına bak.
 
 ## Kullanımı az tutma kuralları (önce bunlar)
-1. Kod `program/dosyalar/studio/` içinde 49 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
+1. Kod `program/dosyalar/studio/` içinde 50 küçük dosyada. **Sadece işle ilgili dosyayı (ya da dosyaları) oku.**
    Aşağıdaki tablodan dosyayı bul. Dosya büyükse `grep -n "def _fonksiyon_adı"` ile yeri bulup yalnızca o aralığı oku.
 2. Her dosyanın başındaki not, dosyanın ne yaptığını ve **hangi modüllere bağlı olduğunu** söyler. Başka dosyayı
    açmadan önce o notla ve `from .x import ...` satırlarıyla yetinmeyi dene.
@@ -103,6 +103,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `atolye.py` | 344 | Efekt Atölyesi'nin motoru: katmanlı efektler (`efektler`, `ses`, `tarif`, `yerlesim`'e bağlı; numpy ilk kullanımda yüklenir, `yukle`) | `KatmanliEfekt` (`EFFECTS`'te yok; kendi modunun `base`'i "Atölye", katmanları `tarif`), `DESENLER`, `KARISIMLAR`, `hazirla` (`tarif.temizle`'den geçirir, motor bozuk tarifte durmaz), `adim` (zaman adımları), `Yer` (bir modu gösteren bütün LED'lerin konumu ve akış sırası) |
 | `kanal.py` | 109 | OpenRGB cihaz kanalları | `_send_pkt`, `_ping`, `pack_leds`, `Lane`, `rgb_of` |
 | `sahne.py` | 119 | Kaydırıcı hesapları, sahnedeki noktalar | `SLIDER_INFO`, `SLIDER_MAX` / `set_slider_max` (kaydırıcıların en büyük `speed_ms` / `bright` / `intensity_ms` ve en küçük `speed_min_ms` / `bright_min` / `intensity_min_ms` ucu), `intensity_tau`, `speed_from_pct`, `bright_from_pct`, `dot_radius`, `fit_dots` (noktaları kutuya sığdırır) |
+| `vitrin.py` | 81 | Efekt kartlarının önizlemesi (`atolye`, `temel`, `yerlesim`e bağlı): efektin kendi koduyla 5 sn'lik döngü, önbellekli | `GRUPLAR` (Sakin / Enerjik / Oyun: **yeni efektin adı buraya da yazılır**, yoksa `motor_test` düşer), `onizleme(cls, p)`; `Modlar._onizleme` → `Kopru.vitrin` → `isiklar.js` `vitrinKur` / `vitrinCiz` |
 | `modlar.py` | 240 | Mod yönetimi (App mixin'i) | `Modlar`: anahtar `b:<ad>[\|Bas/Tiz]` / `c:<id>`, `_mode_cls`, `_apply_mode`, `_next_mode`, `_target_key`, kendi modların `_add/_update/_remove_custom_mode`, `_mode_own`, `_sync_zone_ov` |
 | `isik_ayar.py` | 148 | Palet, kaydırıcılar, tepkiler, kısayollar, kilit tuşları (App mixin'i) | `IsikAyarlari`: `_sync_palette`, `_set_sliders(speed, bright, intensity)` (%), `_set_slider_max`, `_set_reaction`, `_add_hotkey(keys, action, index)`, `_save_key_diag` → loglar/tus_tani_*.txt, `_update_lock_info`, `_show_lock_leds` |
 | `duzen.py` | 214 | Akış / yön, gruplar, şemalar, taşıma (App mixin'i) | `Duzen`: `_set_flow`, `_set_direction`, `_make_group`, `_save_groups`, `_store_preset` / `_load_preset`, `_move_boxes`, `_layout_tool`, `_move_center`, `_set_custom_pos`, `_merge_old_presets` (12.5 öncesi ayrı Önizleme listeleri) |

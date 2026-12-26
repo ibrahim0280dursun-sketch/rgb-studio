@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.46
+- Canlı efekt vitrini: Işıklar > Efektler'deki liste artık hareketli önizlemeli kartlardan oluşuyor. Efekti denemeden ne yaptığını görürsün; kendi paletin, hızın ve kendi modların da önizlemeye yansır.
+- Efektler gruplandı: Sakin, Enerjik, Oyun ve Müzik. Favoriler ve Modlarım üstte. Müzik kartları şarkı açık olmasa da örnek bir ritimle oynar. Telefondaki liste de aynı gruplarla gelir.
+
 ## 14.45
 - Kurulum artık programın denendiği paket sürümlerini kuruyor: bir paketin yeni sürümü çıktı diye kurulum bozulmaz.
 - Güncellemeler artık imzalı: program, bizim imzalamadığımız bir güncellemeyi kurmaz. Bu sürümden sonraki güncellemelerde geçerli.
