@@ -127,10 +127,10 @@ ok.append("fan halkası: iç / dış, sıra, yön, tek LED")
 
 # --- modlar: favori, kendi modun, cihaza özel mod
 app.layout_multi=set(); app._apply_mode("b:Okyanus"); app._toggle_favorite()
-assert app._mode_sections()[0]==("★  FAVORİLER",["b:Okyanus"]) and "b:Okyanus" in app._mode_sections()[1][1]
+assert app._mode_sections()[0]==("★  FAVORİLER",["b:Okyanus"]) and "b:Okyanus" in dict(app._mode_sections())["DOĞA"]
 palet((1,2,3),(4,5,6)); m=app._add_custom_mode("Gece mavisi","Okyanus"); assert app.mode_key=="c:"+m["id"]
 palet((200,0,0)); app._apply_mode("b:Sabit renk"); app._apply_mode("c:"+m["id"]); assert app.palette[0]["rgb"]==(1,2,3)
-assert [a for a,_ in app._mode_sections()]==["★  FAVORİLER","✦  MODLARIM","SAKİN","ENERJİK","OYUN","♪  MÜZİK"]
+assert [a for a,_ in app._mode_sections()]==["✦  MODLARIM","★  FAVORİLER","EKRAN TAKİBİ","BİLGİSAYAR","OYUNLAR","SAKİN","DOĞA","ENERJİK","NEON","♪  MÜZİK"]      # kendi modları hep en üstte
 from studio.vitrin import GRUPLAR; adlar=[a for _,l in GRUPLAR for a in l]; _e=[e.name for e in r.ALL_EFFECTS if e not in r.MUSIC_EFFECTS]; assert sorted(adlar)==sorted(_e), set(adlar)^set(_e)      # her efekt tek bir grupta
 app._update_custom_mode(m["id"],"Gece",True); assert app._mode_name("c:"+m["id"])=="Gece"
 app._toggle_favorite(); app._remove_custom_mode(m["id"]); assert app.mode_key=="b:Okyanus" and app.favorites==["b:Okyanus"]
@@ -278,7 +278,8 @@ gercek=sys.modules.get("psutil"); sys.modules["psutil"]=NS(process_iter=lambda a
 assert [x["app"] for x in r.find_conflicts()]==["Gigabyte RGB Fusion","SteelSeries GG"]
 if gercek: sys.modules["psutil"]=gercek
 else: del sys.modules["psutil"]
-r.App._conflict_watch=None; palet((9,9,9)); time.sleep(0.4)
+r.find_conflicts=lambda: app.conflicts; palet((9,9,9))      # izleyici bu bilgisayarda gerçekten açık olan programı görmesin
+time.sleep(0.4)
 def yazim(sn):
     with srv.lock: n=len(srv.log)
     time.sleep(sn)
@@ -318,6 +319,8 @@ e=E.EkranRengi(); e.kaynak=NS(izgara=b,siyah=False); p=NS(c1=(9,9,9),c2=(9,9,9),
 k=e.kare([{"id":"a","n":2,"pos":[(0,0),(100,0)]},{"id":"b","n":2,"pos":[(400,300),(500,300)]},{"id":"t","n":1,"pos":[(50,0)]}],.01,p); assert k["a"]==k["b"]==[K,M] and k["t"]==[(100,0,100)], k
 e=E.EkranRengi(); e.kaynak=NS(izgara=E.bolgeler(resim(lambda x,y: K if y<E.BOY//2 else M)),siyah=False)        # dikey şerit: satırların ortalaması
 k=e.kare([{"id":"d","n":2,"pos":[(7,0),(7,90)]}],.01,p)["d"]; assert k==[K,M], k
+assert E.KOPYA.oku((-9,-9,-8,-8),E.EN,E.BOY) is None and E.KOPYA._bekle>time.perf_counter() and E.KOPYA.kutu is None      # ekran kartından okunamıyor: hata çıkmaz, sırayı GDI alır
+E.KOPYA.kapat(); E.KOPYA._bekle=0.0
 resimler=[resim(yari)]; E._yakala=lambda: resimler[0]; app.layout_multi=set(); app.zone_modes={}; app._sync_zone_ov(); app.power=True; app._set_sliders(bright=100); app._apply_mode("b:Ekran rengi")
 def renkli(): c=[renk(z) for z in (ram,gpu,kb,fan1,c2)]; return all(any(x) for x in c) and any(x[0]>x[2] for x in c)
 assert bekle(renkli) and not r.AUDIO.active
@@ -344,8 +347,17 @@ for _ in range(9000):
     k=e.kare([mat],.02,p)["k"]; oy=e.oyunlar["k"]; silinen+=bool(oy.sil) and len(oy.sil)<6
     if len(satir)<20 and not oy.dolu: satir.append(max([i//22 for i,c in enumerate(k) if any(c)],default=-1))
 assert satir==sorted(satir) and satir[-1]>satir[0] and silinen, (satir,silinen)
+# Yılan oyunu, Tuğla kırma, Uzay savaşı, Pong: her boyda (LED'siz, tek LED, şerit, klavye) renkler geçerli, tur bitince yenisi başlar
+serit=[{"id":str(n),"n":n,"pos":[(0,i) for i in range(n)]} for n in (0,1,2,20)]
+for ad in ("Yılan oyunu","Tuğla kırma","Uzay savaşı","Pong"):
+    e=O.OYUNLAR[ad](); tur=dict.fromkeys(["k","1","2","20"],0); hizli=NS(c1=(255,0,0),c2=(0,0,255),speed=4.0)
+    for _ in range(6000):
+        once={i:o.bitti for i,o in e.oyunlar.items()}; k=e.kare([mat]+serit,.02,hizli)
+        for i in tur: tur[i]+=once.get(i,0)>0==e.oyunlar[i].bitti
+        assert k["0"]==[] and len(k["k"])==132 and all(0<=v<=255 for c in k["k"]+k["20"] for v in c), ad
+    assert min(tur.values())>1, (ad,tur)
 # --- Animasyondan ışıklara: hazır animasyon sahneye yayılır; dosya kaydedilir, yeniden açılınca sürer; bozuk veri reddedilir
-import base64; kp=r.Kopru(app); app.layout_multi=set(); app._apply_mode("b:Animasyondan ışıklara"); g=kp.isiklar()["goruntu"]; assert g["secim"]=="Pacman" and g["hazir"]==["Pacman","Tetris"]
+import base64; kp=r.Kopru(app); app.layout_multi=set(); app._apply_mode("b:Animasyondan ışıklara"); g=kp.isiklar()["goruntu"]; assert g["secim"]=="Pacman" and g["hazir"]==["Pacman","Pong","Tetris","Tuğla kırma","Uzay savaşı","Yılan oyunu"]
 assert bekle(lambda: any(renk(kb)) or any(renk(ram)))
 kare=lambda c: bytes(c)*(E.SATIR*E.SUTUN)
 assert "hata" in kp.isik_dosya("x",base64.b64encode(b"123").decode()) and "hata" in kp.isik_dosya("x","?") and "hata" in kp.isik_animasyon("yok")
@@ -356,7 +368,7 @@ E._yakala=lambda duvar=False: resim(lambda x,y: M) if duvar else resim(yari)
 kp.isik_animasyon("duvar"); assert bekle(lambda: E.DUVAR.active.is_set() and renk(kb)[2]>150 and renk(kb)[0]<9) and not E.EKRAN.active.is_set()
 kp.isik_ekran(1); assert E.SECIM.ekran==1; kp.isik_ekran(0)
 app._apply_mode("b:Okyanus"); assert bekle(lambda: not E.DUVAR.active.is_set()) and kp.isiklar()["goruntu"] is None
-ok.append("Pacman, Tetris, animasyondan ışıklara")
+ok.append("oyunlar, animasyondan ışıklara")
 
 # --- hata kaydı
 r.messagebox=NS(showerror=lambda *a, **k: None); r.tk=None; r.report_crash("Traceback: deneme")

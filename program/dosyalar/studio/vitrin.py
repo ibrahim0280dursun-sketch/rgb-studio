@@ -15,16 +15,20 @@ from .temel import hsv, mix
 from .yerlesim import linear_u
 
 GRUPLAR = (
-    ("SAKİN", ("Ateş böcekleri", "Buz", "Galaksi", "Gökkuşağı dalgası", "Gökkuşağı nefes", "Gün batımı", "Günün saati", "İki renk geçiş",
-               "İki renk nefes", "İpek", "Kar yağışı", "Kiraz çiçeği", "Kutup ışıkları", "Lav", "Merkezden dalga", "Mum ışığı", "Nefes",
-               "Nefes dalgası", "Okyanus", "Orman", "Palet dalgası", "Palet döngüsü", "Pastel döngü", "Renk döngüsü", "Sabit renk",
-               "Sinüs dalgası", "Su halkası", "Yıldız parıltısı", "Yıldız tozu")),
+    ("EKRAN TAKİBİ", ("Animasyondan ışıklara", "Ekran rengi")),
+    ("BİLGİSAYAR", ("Günün saati", "İşlemci yükü")),
+    ("OYUNLAR", ("Pacman", "Pong", "Tetris", "Tuğla kırma", "Uzay savaşı", "Yılan oyunu")),
+    ("SAKİN", ("Gökkuşağı dalgası", "Gökkuşağı nefes", "İki renk geçiş", "İki renk nefes", "İpek", "Merkezden dalga", "Nefes",
+               "Nefes dalgası", "Palet dalgası", "Palet döngüsü", "Pastel döngü", "Renk döngüsü", "Sabit renk", "Sinüs dalgası")),
+    ("DOĞA", ("Ateş", "Ateş böcekleri", "Buz", "Fırtına", "Galaksi", "Gün batımı", "Kar yağışı", "Kayan yıldız", "Kiraz çiçeği",
+              "Kutup ışıkları", "Lav", "Mavi alev", "Meteor", "Mum ışığı", "Okyanus", "Orman", "Su halkası", "Şelale", "Yıldırım",
+              "Yıldız parıltısı", "Yıldız tozu")),
     ("ENERJİK", ("Çarpışan yıldızlar", "Çift kuyruklu yıldız", "Çift renk dönüşü", "Disko", "Dolum", "Flaş", "Gökkuşağı flaşı",
-                 "Gökkuşağı kuyruklu yıldız", "Gökkuşağı takibi", "Havai fişek", "Işıltılı zemin", "Kayan yıldız", "Kesişen dalgalar",
+                 "Gökkuşağı kuyruklu yıldız", "Gökkuşağı takibi", "Havai fişek", "Işıltılı zemin", "Kesişen dalgalar",
                  "Kırmızı beyaz dalga", "Konfeti", "Kuyruklu yıldız", "Perde", "Plazma", "Renk adımları", "Renk blokları", "Renk mozaiği",
-                 "Renk silme", "Renkli yıldızlar", "Şelale", "Tiyatro takibi", "Yığılan ışıklar", "Yılbaşı", "Zıplayan toplar")),
-    ("OYUN", ("Animasyondan ışıklara", "Ateş", "Çift tarayıcı", "Ekran rengi", "Elektrik arkı", "Fırtına", "Glitch", "İşlemci yükü", "Kalp atışı", "Matrix yağmuru", "Mavi alev",
-              "Meteor", "Nabız dalgası", "Neon tabela", "Pacman", "Polis", "Radar", "Siberpunk", "Tarayıcı (KITT)", "Tetris", "Yılan", "Yıldırım")),
+                 "Renk silme", "Renkli yıldızlar", "Tiyatro takibi", "Yığılan ışıklar", "Yılan", "Yılbaşı", "Zıplayan toplar")),
+    ("NEON", ("Çift tarayıcı", "Elektrik arkı", "Glitch", "Kalp atışı", "Matrix yağmuru", "Nabız dalgası", "Neon tabela", "Polis",
+              "Radar", "Siberpunk", "Tarayıcı (KITT)")),
 )
 
 ONIZ_LED, ONIZ_FPS, SURE = 20, 20, 5                    # önizlemedeki LED sayısı, kare/sn, döngünün süresi (sn)

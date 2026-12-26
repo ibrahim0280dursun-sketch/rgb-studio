@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.50
+- Ekran rengi çok daha hızlı: ekrandaki değişiklik ışıklara ~100 ms yerine ~17 ms'de hesaplanıyor (ekran kartının kendi kopyalama yolu kullanılıyor; desteklenmezse eski yönteme döner).
+- Dört yeni oyun efekti: Yılan oyunu (yem yiyip uzar), Tuğla kırma, Uzay savaşı ve Pong. Klavyede tuş satırlarında, öteki cihazlarda LED sırasıyla oynar; Animasyondan ışıklara'da da seçilebilir.
+- Efekt listesi baştan sıralandı: kendi modların en üstte, sonra favoriler, Ekran takibi, Bilgisayar (İşlemci yükü, Günün saati), Oyunlar, Sakin, Doğa, Enerjik, Neon ve Müzik.
+
 ## 14.49
 - Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.
 - Yeni ışık modu: Animasyondan ışıklara. Işıklar hazır bir animasyonu (Pacman, Tetris), Wallpaper Engine duvar kağıdını (pencerelerin arkasındayken de) ya da seçtiğin bir GIF / videoyu oynatır. Işıklar > Efektler > Oyun.
