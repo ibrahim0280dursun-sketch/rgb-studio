@@ -1,5 +1,0 @@
-- Ek ekranda klavye: telefonun kenarındaki ⌨ düğmesine dokununca bilgisayar klavyesi açılır. Altta durur; üstteki çubuğundan sürükleyince süzülür, ⇅ yeniden alta yaslar.
-- Klavyenin sağ üstündeki ⤢ köşesini sürükleyerek büyütüp küçültürsün. Yeri ve boyu bir sonraki açılışta aynı kalır.
-- Tuşların yazısı bilgisayarın klavye düzeninden gelir. Shift, Ctrl, Alt, AltGr ve Fn'ye bir dokunuş sonraki tuş için, iki dokunuş sürekli açar; Fn açıkken sayılar F1–F12 olur.
-- Telefonda fare izni açık olmalı. Geri tuşu önce klavyeyi, sonra ek ekranı kapatır.
-- Telefon uygulaması 2.11 (Android): klavye için gerekir. Uygulama yeni sürümü kendisi sorar.
