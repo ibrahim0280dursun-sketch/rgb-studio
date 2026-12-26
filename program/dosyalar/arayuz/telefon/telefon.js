@@ -261,8 +261,10 @@ function ciz() {
   });
 }
 
+const fanKontrol = () => fan && !fan.hata ? (fan.fanlar || []).filter((f) => f.kontrol) : [];
+async function fanHepsine(veri) { await Promise.all(fanKontrol().map((f) => eylem("fan_ayar", f.ad, veri))); fan = await py("fan"); fanCiz(); }
 function fanCiz() {
-  const kontrol = fan && !fan.hata ? (fan.fanlar || []).filter((f) => f.kontrol) : [];
+  const kontrol = fanKontrol();
   fanGorunur = kontrol.length > 0 && (fan.hazirlar || []).length > 0;
   const isi = fan && !fan.hata ? (fan.kaynaklar || []).filter((k) => ["CPU", "Ekran kartı"].includes(k.ad) && k.derece != null) : [];
   $("isi").textContent = isi.map((k) => `${k.ad === "CPU" ? "İşlemci" : k.ad} ${Math.round(k.derece)}°`).join(" · ");
@@ -272,12 +274,11 @@ function fanCiz() {
   if (!fanGorunur) return;
   degistiyse("fan", [kontrol.map((f) => [f.ad, f.baslik, f.cfg]), fan.hazirlar], () => {
     const hepsiSabit = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_SABIT);
-    const hepsine = async (veri) => { await Promise.all(kontrol.map((f) => eylem("fan_ayar", f.ad, veri))); fan = await py("fan"); fanCiz(); };
     $("fanlar").replaceChildren(...fan.hazirlar.map((p) => {
       const secili = kontrol.every((f) => f.cfg && f.cfg.mode === FAN_MOD && f.cfg.preset === p);
-      return tus(p, secili, () => hepsine({ mode: FAN_MOD, preset: p }));
-    }), tus("Sabit değer", hepsiSabit, () => hepsine({ mode: FAN_SABIT })));
-    $("fan-sabit").replaceChildren(...(hepsiSabit ? [yuzde(kontrol[0].cfg.pct ?? 60, (pct) => hepsine({ mode: FAN_SABIT, pct }))] : []));
+      return tus(p, secili, () => fanHepsine({ mode: FAN_MOD, preset: p }));
+    }), tus("Sabit değer", hepsiSabit, () => fanHepsine({ mode: FAN_SABIT })));
+    $("fan-sabit").replaceChildren(...(hepsiSabit ? [yuzde(kontrol[0].cfg.pct ?? 60, (pct) => fanHepsine({ mode: FAN_SABIT, pct }))] : []));
     // her fan ayrı: BIOS, ön ayarlar, bilgisayarda çizildiyse özel eğri
     $("tek-fanlar").replaceChildren(...kontrol.map((f) => {
       const c = f.cfg || {}, ayar = async (veri) => { fan = (await eylem("fan_ayar", f.ad, veri)) || fan; fanCiz(); };
