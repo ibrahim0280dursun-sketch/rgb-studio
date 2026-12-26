@@ -373,6 +373,21 @@ esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tus
 esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # değer girilen pencerede Enter ana düğmeye basar: önce alan yazılanı işler (change), Enter açılan uyarıya geçmez
+    _js = open(_os.path.join(r.APP_DIR, "arayuz", "kopru.js"), encoding="utf-8").read()
+    _js = _js[_js.index("function pencereAc"):_js.index("function bilgi")] + """
+const olan = [], ana = { click: () => olan.push("kaydet") };
+const el = (ad) => ({ ad, on: {}, append() {}, addEventListener(k, f) { this.on[k] = f; }, showModal() {}, querySelectorAll: () => dugmeler });
+const document = { body: el("body") };
+let dugmeler = [{ click: () => olan.push("uygula") }, ana];
+const d = pencereAc("x").d;
+const bas = (tur, ek) => { olan.length = 0; d.on.keydown({ key: "Enter", target: { matches: (s) => s === tur, blur: () => olan.push("blur"), focus: () => olan.push("focus") }, preventDefault: () => olan.push("dur"), ...ek }); return olan.join(); };
+const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
+esit(bas("input"), "dur,blur,focus,kaydet");
+esit(bas("textarea") + bas("button") + bas("input", { key: "a" }) + bas("input", { repeat: true }), "");
+dugmeler = []; esit(bas("input"), "");
+"""
+    _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
 v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
 assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v

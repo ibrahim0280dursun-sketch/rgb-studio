@@ -297,7 +297,7 @@ function gizliPanel(kok, anahtar, baslik, ogeler, goster, bosYazi) {
 }
 
 // ---- Pencereler ----
-// p = pencereAc("Başlık"); p.govde ve p.alt doldurulur; p.kapat(sonuç); await p.bitti (Esc: null).
+// p = pencereAc("Başlık"); p.govde ve p.alt doldurulur; p.kapat(sonuç); await p.bitti (Esc: null). Alandayken Enter, alttaki son onay düğmesine basar.
 function pencereAc(baslik, genis) {
   const d = el("dialog", "pencere" + (genis ? " genis" : ""));
   const govde = el("div", "govde"), alt = el("div", "alt");
@@ -307,6 +307,13 @@ function pencereAc(baslik, genis) {
   const bitti = new Promise(r => { coz = r; });
   const kapat = s => { if (!d.isConnected) return; d.close(); d.remove(); coz(s); };
   d.addEventListener("cancel", e => { e.preventDefault(); kapat(null); });
+  d.addEventListener("keydown", e => {
+    const ana = [...alt.querySelectorAll(".dugme.onay")].pop();
+    if (e.key !== "Enter" || e.repeat || !ana || !e.target.matches("input")) return;
+    e.preventDefault();                      // açılan uyarının düğmesine de basılmasın
+    e.target.blur(); e.target.focus();       // alanın "change" olayı kaydetmeden önce çalışsın
+    ana.click();
+  });
   d.showModal();
   return { d, govde, alt, kapat, bitti };
 }
@@ -315,6 +322,7 @@ function bilgi(metin, baslik) {
   const p = pencereAc(baslik || "RGB Studio");
   p.govde.append(el("p", "metin", metin));
   p.alt.append(dugme("Tamam", "onay", () => p.kapat(true)));
+  p.alt.lastChild.focus();                 // Enter kapatsın
   return p.bitti;
 }
 
@@ -328,7 +336,6 @@ async function onayla(metin, evet, tehlikeli, hayir) {
 async function sor(baslik, deger) {
   const p = pencereAc(baslik), g = el("input");
   g.type = "text"; g.value = deger || "";
-  g.addEventListener("keydown", e => { if (e.key === "Enter") p.kapat(g.value.trim()); });
   p.govde.append(g);
   p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", () => p.kapat(g.value.trim())));
   g.select();
