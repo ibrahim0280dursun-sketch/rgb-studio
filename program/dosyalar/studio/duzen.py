@@ -1,4 +1,5 @@
-"""App'in sahne işlemleri: akış ve yön, gruplar, şemalar, cihazları taşıma / döndürme / büyütme, elle LED konumu, merkez.
+"""App'in sahne işlemleri: akış ve yön, gruplar, şemalar, cihazları taşıma / döndürme / büyütme, elle LED konumu, merkez,
+LED'in çizim şekli (kutuda `sekil`) ve ışıksız eşyalar (ekran, kasa; ayar `sahne_esya`).
 
 Bağlı olduğu modüller: yerlesim
 """
@@ -6,7 +7,24 @@ Bağlı olduğu modüller: yerlesim
 import json
 import time
 
-from .yerlesim import DIRECTIONS, FLOWS, SCENE
+from .yerlesim import DIRECTIONS, FLOWS, SCENE, SCENE_LIMIT, set_scene_size
+
+SEKILLER = ("daire", "kare", "dikdortgen", "ampul")
+AMPUL = (100.0, 135.0)       # ampul çiziminin kutusu (duy yukarıda ya da aşağıda; yan duruşta en ve boy yer değiştirir)
+
+
+def esya_temizle(liste):
+    """Sayfadan gelen eşya listesi -> ayara yazılacak biçim."""
+    cikti = []
+    for e in list(liste or [])[:20]:
+        if e.get("tur") not in ("ekran", "kasa"):
+            continue
+        x, y, w, h = (float(v) for v in e["kutu"])
+        w, h = (max(60.0, min(sinir, v)) for v, sinir in zip((w, h), SCENE_LIMIT))
+        x, y = (max(0.0, min(sinir - boy, v)) for v, boy, sinir in zip((x, y), (w, h), SCENE_LIMIT))
+        cikti.append({"tur": e["tur"], "ad": str(e.get("ad") or "").strip()[:30] or {"ekran": "Ekran", "kasa": "Kasa"}[e["tur"]],
+                      "boyut": str(e.get("boyut") or "")[:20], "dik": bool(e.get("dik")), "kutu": [x, y, w, h]})
+    return cikti
 
 
 class Duzen:
@@ -113,13 +131,41 @@ class Duzen:
             self.layout_ver += 1
         self.wake.set()
 
+    def _set_shape(self, ids, tur, en=100, boy=100, yon=180):
+        """LED'lerin sahnedeki çizimi. en, boy: dikdörtgenin dairenin çapına göre yüzdesi; yon: ampulün dönüşü (0 duy aşağıda, 180 yukarıda)."""
+        if tur not in SEKILLER or yon not in (0, 90, 180, 270):
+            return
+        en, boy = (max(20, min(600, int(v))) for v in (en, boy))
+        with self.lock:
+            for b in (self.layout[z] for z in ids if z in self.layout):
+                eski = b.get("sekil") or {}
+                once, w, h = eski.get("once"), b["w"], b["h"]
+                if tur == "ampul":
+                    if eski.get("tur") != "ampul":
+                        once, (w, h) = [w, h], AMPUL if yon % 180 == 0 else AMPUL[::-1]
+                    elif (yon - eski["yon"]) % 180:
+                        w, h = h, w
+                elif once:                       # ampulden dönünce kutu eski boyutuna gelir
+                    (w, h), once = once, None
+                b["x"] = max(0.0, min(SCENE[0] - w, b["x"] + (b["w"] - w) / 2))
+                b["y"] = max(0.0, min(SCENE[1] - h, b["y"] + (b["h"] - h) / 2))
+                b["w"], b["h"] = w, h
+                b["sekil"] = {"tur": tur, "en": en, "boy": boy, "yon": yon, **({"once": once} if once else {})}
+            self.layout_ver += 1
+        self.wake.set()
+
+    def _set_items(self, liste):
+        """Işıksız eşyalar; sahne hepsini alacak kadar büyür."""
+        self.s["sahne_esya"] = liste = esya_temizle(liste)
+        self.s["scene_size"] = set_scene_size(*(max([SCENE[i]] + [e["kutu"][i] + e["kutu"][i + 2] for e in liste]) for i in (0, 1)))
+
     def _preset_data(self):
-        """Şu anki yerleşim, akış, yön, gruplar ve modlar (şemanın içeriği)."""
+        """Şu anki yerleşim, akış, yön, gruplar, modlar ve eşyalar (şemanın içeriği)."""
         with self.lock:
             return {"layout": json.loads(json.dumps(self.layout)), "flow": self.flow,
                     "direction": self.direction, "center": list(self.layout_center),
                     "groups": json.loads(json.dumps(self.layout_groups)), "mode": self.mode_key,
-                    "zone_modes": dict(self.zone_modes)}
+                    "zone_modes": dict(self.zone_modes), "esyalar": json.loads(json.dumps(self.s.get("sahne_esya") or []))}
 
     def _store_preset(self, name):
         data = {"name": name, **self._preset_data()}
@@ -151,6 +197,8 @@ class Duzen:
                 self.layout_groups = json.loads(json.dumps(p.get("groups") or []))
             self.layout_ver += 1
             self.instances = {}
+        if "esyalar" in p:                     # eski şemada eşya yok: sahnedekiler kalır
+            self._set_items(p["esyalar"])
         if "zone_modes" in p:                  # 12.5 öncesi şemada mod yok
             self.layout_multi = set()          # genel mod değişsin, seçili cihazların modu değil
             self.zone_modes = dict(p["zone_modes"] or {})
@@ -191,7 +239,7 @@ class Duzen:
                 if not boxes:
                     return
                 for b in boxes:
-                    cp = b.get("custom_pos")
+                    cp, sekil = b.get("custom_pos"), b.get("sekil")
                     if action == "rotate":
                         b["vertical"] = not b.get("vertical", False)
                         b["rot"] = not b.get("rot", False)
@@ -200,10 +248,14 @@ class Duzen:
                         b["x"], b["y"] = cx - b["w"] / 2, cy - b["h"] / 2
                         if cp:                       # elle yerleştirilen LED'ler de 90° döner
                             b["custom_pos"] = [[1 - fy, fx] for fx, fy in cp]
+                        if sekil:
+                            b["sekil"] = {**sekil, "en": sekil["boy"], "boy": sekil["en"], "yon": (sekil["yon"] + 90) % 360}
                     elif action == "reverse":
                         b["rev"] = not b.get("rev", False)
                         if cp:                       # elle yerleştirilenler yatayda aynalanır
                             b["custom_pos"] = [[1 - fx, fy] for fx, fy in cp]
+                        if sekil:
+                            b["sekil"] = {**sekil, "yon": (sekil["yon"] + 180) % 360}
                     elif action in ("grow", "shrink"):
                         k = 1.2 if action == "grow" else 1 / 1.2
                         b["w"] = max(30.0, min(SCENE[0], b["w"] * k))

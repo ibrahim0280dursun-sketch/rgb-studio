@@ -1,0 +1,1 @@
+- Telefondaki tuş ızgarasının alt satırına **Ek ekran** ve **Kamera** düğmeleri geldi: telefonu dikeye çevirmeden ek ekrana geçilir, kamera yayını başlatılıp durdurulur. Yalnızca Android uygulamasında ve evdeki ağda görünürler.

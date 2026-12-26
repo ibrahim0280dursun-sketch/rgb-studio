@@ -42,10 +42,12 @@ class KopruIsik:
         with a.lock:
             scene = a.scene_ui
             center = list(a.layout_center)
+            sekil = {z: b["sekil"] for z, b in a.layout.items() if b.get("sekil")}
         self._son_sahne = scene
         return {"en": SCENE[0], "boy": SCENE[1], "merkez": center, "gizli": list(a.s.get("hidden_zones") or []),
+                "esyalar": a.s.get("sahne_esya") or [],
                 "kutular": [{"id": t["id"], "ad": t["label"], "kutu": [round(v, 1) for v in t["box4"]],
-                             "pos": [[round(x, 1), round(y, 1)] for x, y in pos], "r": round(r, 2),
+                             "pos": [[round(x, 1), round(y, 1)] for x, y in pos], "r": round(r, 2), "sekil": sekil.get(t["id"]),
                              "daire": [[round(v, 1) for v in c] for c in t.get("circles") or []]}
                             for t in scene for pos, r in [fit_dots(t["pos"], t["box4"])]]}   # noktalar kutudan / başlıktan taşmaz
 
@@ -349,15 +351,34 @@ class KopruIsik:
             self._app._layout_tool(eylem)
         return self._isik()
 
-    def tasi(self, idler, dx, dy):
-        self._app._move_boxes(list(idler), float(dx), float(dy))
+    def tasi(self, idler, dx, dy, esya=None):
+        """esya: birlikte taşınan ekranın / kasanın sırası."""
+        a, dx, dy = self._app, float(dx), float(dy)
+        a._move_boxes(list(idler), dx, dy)
+        if esya is not None:
+            a._set_items([{**e, "kutu": [e["kutu"][0] + dx, e["kutu"][1] + dy, *e["kutu"][2:]]} if i == esya else e
+                          for i, e in enumerate(a.s["sahne_esya"])])
+        self._kaydet()
+
+    def esyalar(self, liste):
+        """Sahnedeki ekranlar ve kasalar (hepsi birden yazılır)."""
+        self._app._set_items(liste)
+        self._kaydet()
+        return self.sahne()
+
+    def sekil(self, idler, s):
+        """LED'lerin sahnedeki çizimi: daire, kare, dikdörtgen ya da (tek LED'li cihazda) ampul."""
+        idler = list(idler)
+        if s["tur"] == "ampul":
+            idler = [z for z in idler if len((self._hedef(z) or {"pos": ()})["pos"]) == 1]
+        self._app._set_shape(idler, s["tur"], s["en"], s["boy"], s["yon"])
         self._kaydet()
 
     def alan(self, en, boy):
-        """Sahnenin boyutu (çerçeve sürüklenince). Cihazların ve MERKEZ'in kapladığı yerden küçük olamaz."""
+        """Sahnenin boyutu (çerçeve sürüklenince). Cihazların, eşyaların ve MERKEZ'in kapladığı yerden küçük olamaz."""
         a = self._app
         with a.lock:
-            kutular = [t["box4"] for t in a.scene_ui]
+            kutular = [t["box4"] for t in a.scene_ui] + [e["kutu"] for e in a.s.get("sahne_esya") or []]
             mx, my = a.layout_center
         en = max([float(en), mx] + [b[0] + b[2] for b in kutular])
         boy = max([float(boy), my] + [b[1] + b[3] for b in kutular])
