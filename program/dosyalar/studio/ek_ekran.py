@@ -35,9 +35,11 @@ OZET = "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
 EXE = os.path.join(APP_DIR, "runtime", "ffmpeg.exe")
 KISA_KENAR = 720                 # telefonun küçük ekranında yazılar okunsun
 SINIR = 20                       # bu kadar kare onaysızsa (~1/3 sn) sonraki anahtar kareye kadar atlanır
-KODLAR = (["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-zerolatency", "1"],
-          ["-c:v", "h264_amf", "-usage", "ultralowlatency"],
-          ["-vf", "hwdownload,format=bgra,format=nv12", "-c:v", "h264_mf", "-scenario", "display_remoting"])      # Intel ve ötekiler
+_NV12 = ["-vf", "hwdownload,format=bgra,format=nv12", "-c:v", "h264_mf"]
+# sırayla denenir: NVIDIA, AMD, Windows'un bulduğu donanım (Intel), yazılım. delay / async_depth: kodlayıcı kare biriktirmesin (gecikme)
+KODLAR = (["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-zerolatency", "1", "-delay", "0"],
+          ["-c:v", "h264_amf", "-usage", "ultralowlatency", "-async_depth", "1"],
+          [*_NV12, "-hw_encoding", "1"], _NV12)
 
 
 def kurulu():

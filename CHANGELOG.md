@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.66
+- Android telefon bilgisayarın ek ekranı olabilir: Windows onu gerçek bir monitör olarak görür, pencereleri telefona sürükleyebilirsin.
+- Kurmak için Sistem > Ek ekran > "Ek ekranı kur" (Windows sürücü için izin sorar, 120 MB iner). Sonra telefondaki uygulamada PC > Ek ekran > "Ek ekranı aç".
+- Dokunmak tıklar, sürüklemek taşır, uzun basmak sağ tıklar, iki parmak kaydırır (telefonun fare izni açık olmalı). Telefonun geri tuşu kapatır; pencereler öteki ekranlara döner.
+- Yalnızca evdeki ağda çalışır, aynı anda tek telefon bağlanır, ses telefona gitmez.
+- Telefon uygulaması 2.9 (Android): ek ekran için gerekir. Uygulama yeni sürümü kendisi sorar.
+
 ## 14.65
 - Android telefonun bilgisayarın kamerası olabilir (Windows 11): Discord gibi uygulamaların kamera listesinde "RGB Studio Kamera" çıkar. Ön ya da arka kamera seçilir, telefonu yan çevirince görüntü düz kalır.
 - Kurmak için Sistem > Telefon kamerası > "Kamerayı kur" (Windows bir kez yönetici izni sorar). Sonra telefondaki uygulamada PC > Kamera'dan yayını başlat.

@@ -11,7 +11,7 @@ $Klasor = "$env:ProgramFiles\RGB Studio Ekran"
 $Kayit = "HKLM:\SOFTWARE\MikeTheTech\VirtualDisplayDriver"      # sürücü ayar klasörünü buradan okur (VDDPATH)
 $Kimlik = "Root\MttVDD"
 
-function Get-Aygit { @(Get-PnpDevice -Class Display -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $Kimlik }) }
+function Get-Aygit { Get-PnpDevice -Class Display -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -contains $Kimlik } }
 
 function Remove-Hepsi {
     foreach ($a in Get-Aygit) {
@@ -56,7 +56,7 @@ try {
     if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")) { throw "Yönetici izni gerekli" }
     $bizim = Test-Path "$Klasor\aygit.txt"
     if ($Adim -eq "kur") {
-        if (-not $bizim -and ((Get-Aygit).Count -or (Test-Path $Kayit))) { throw "Virtual Display Driver bu bilgisayarda başka bir programla kurulmuş. Önce onu kaldır." }
+        if (-not $bizim -and (@(Get-Aygit).Count -or (Test-Path $Kayit))) { throw "Virtual Display Driver bu bilgisayarda başka bir programla kurulmuş. Önce onu kaldır." }
         foreach ($d in "MttVDD.cat", "MttVDD.dll") {
             if ((Get-AuthenticodeSignature "$PSScriptRoot\$d").Status -ne "Valid") { throw "Sürücünün imzası geçersiz: $d" }
         }
@@ -68,7 +68,7 @@ try {
         Set-ItemProperty $Kayit VDDPATH $Klasor
         [EkEkran]::Aygit($Kimlik)
         [EkEkran]::Surucu($Kimlik, "$PSScriptRoot\MttVDD.inf")      # Windows yayıncıya güvenilip güvenilmediğini sorar
-        $a = (Get-Aygit)[0].InstanceId
+        $a = @(Get-Aygit)[0].InstanceId
         pnputil /disable-device $a | Out-Null
         if ($LASTEXITCODE) { throw "Sürücü kapatılamadı ($LASTEXITCODE)" }
         [IO.File]::WriteAllText("$Klasor\aygit.txt", $a)
