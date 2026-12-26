@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 14;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 15;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -39,11 +39,13 @@ function basaDon() {
 }
 $("bilgisayari-ac").onclick = basaDon;
 // açılış ekranı bu kez kendiliğinden bağlanmaz, bilgisayarları listeler (2.5)
+const PC_DEGISIR = KABUK && !KABUK.ios && KABUK.surum() >= 8;
+function pcDegistir() { KABUK.yaz("sec", "1"); KABUK.basaDon(); }
 for (const b of document.querySelectorAll("[data-pc-degistir]")) {
-  b.hidden = !(KABUK && !KABUK.ios && KABUK.surum() >= 8);
+  b.hidden = !PC_DEGISIR;
   if (b.hidden) continue;
   b.append(el("small", { textContent: "Şimdiki: " + JSON.parse(KABUK.oku("pc") || "{}").ad }));
-  b.onclick = () => { KABUK.yaz("sec", "1"); KABUK.basaDon(); };
+  b.onclick = pcDegistir;
 }
 
 const sonYanit = {};                 // yoklama -> [imza, yanıt metni]: değişmediyse bilgisayar boş yanıt (204) yollar
@@ -93,24 +95,52 @@ async function eylem(ad, ...args) {
   }
 }
 
+// ---- eşleşme: 6 haneli kod; her hane halkanın (halka.js) altıda birini yakar ----
+let kod = "", kodHalka = null;
 function kodEkrani() {
+  if (kodHalka && !$("kod-ekran").hidden) return;      // zaten açık: yazılan haneler silinmesin
   $("ana").hidden = $("alt-menu").hidden = true;
-  $("kod-ekran").hidden = false;
+  $("kod-ekran").hidden = $("kod-giris").hidden = false;
+  if (!kodHalka) {
+    kodHalka = halkaKur($("kod-ekran"), $("kod-yer"));
+    const dugme = (yazi, tikla, sinif = "") => el("button", { className: "dugme tus " + sinif, onclick: tikla }, yazi);
+    $("kod-tuslar").append(...[..."123456789"].map((r) => dugme(r, () => kodBas(r))), ...(PC_DEGISIR ? [dugme("Geri", pcDegistir, "yazi")] : []),
+      dugme("0", () => kodBas("0"), "sifir"), dugme("Sil", kodSil, "yazi"));
+  }
+  kodYaz("", "kod", "Kodu gir", "Bilgisayarda: Telefon > Telefondan kontrol > Telefon ekle");
   window.desteYon?.();
 }
-
-$("esles").onclick = async () => {
-  $("kod-hata").textContent = "";
+function kodYaz(yeni, durum = "kod", baslik, yazi) {
+  kod = yeni;
+  if (baslik) { $("kod-baslik").textContent = baslik; $("kod-yazi").textContent = yazi; }
+  $("haneler").className = durum;
+  $("haneler").setAttribute("aria-label", `6 haneden ${kod.length} tanesi girildi`);
+  $("haneler").replaceChildren(...Array.from({ length: 6 }, (_, i) => el("span", { className: i < kod.length ? "dolu" : i === kod.length ? "sira" : "" }, kod[i] || "")));
+  kodHalka.yaz(durum, kod.length);
+}
+function kodBas(r) {
+  if (kod.length === 6) return;        // yanıt bekleniyor
+  kodYaz(kod + r);
+  if (kod.length === 6) esles();
+}
+function kodSil() { if (kod.length < 6) kodYaz(kod.slice(0, -1)); }
+document.addEventListener("keydown", (o) => {
+  if ($("kod-ekran").hidden || o.ctrlKey || o.metaKey || o.altKey) return;
+  if (/^\d$/.test(o.key)) kodBas(o.key); else if (o.key === "Backspace") kodSil();
+});
+async function esles() {
   try {
-    const yanit = await fetch("/esles", { method: "POST", body: JSON.stringify({ kod: $("kod").value.trim(), ad: $("ad").value }) });
+    const yanit = await fetch("/esles", { method: "POST", body: JSON.stringify({ kod, ad: "Telefon" }) });      // ad bilgisayardaki Telefon sayfasından değişir
     const veri = await yanit.json();
-    if (!yanit.ok) { $("kod-hata").textContent = veri.hata || "Eşleşilemedi"; return; }
+    if (!yanit.ok) return kodYaz("", "yanlis", "Kodu gir", (veri.hata || "Eşleşilemedi") + ". Bilgisayardaki kodu yaz.");
     anahtarYaz(veri.anahtar);
-    baslat();
   } catch (e) {
-    $("kod-hata").textContent = "Bilgisayara ulaşılamıyor";
+    return kodYaz("", "yanlis", "Kodu gir", ULASILMIYOR + ". Kodu yeniden yaz.");
   }
-};
+  kodYaz(kod, "bagli", "Bağlandı", "Kumanda açılıyor.");
+  $("kod-giris").hidden = true;
+  setTimeout(baslat, 1800);            // halkanın renklenmesi görünsün
+}
 
 // ---- çizim ----
 function degistiyse(bolum, veri, ciz) {
@@ -847,6 +877,7 @@ async function fanYokla() {
 }
 
 function baslat() {
+  kodHalka?.dur();
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
   window.desteOku?.();
@@ -899,5 +930,4 @@ $("uygulama-yazi").textContent = iphone
 // QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
 const qrKod = location.hash.slice(1);
 history.replaceState(null, "", location.pathname);
-if (/^\d{6}$/.test(qrKod)) $("kod").value = qrKod;
-if (anahtar) baslat(); else { kodEkrani(); if ($("kod").value) $("esles").click(); }
+if (anahtar) baslat(); else { kodEkrani(); if (/^\d{6}$/.test(qrKod)) { kodYaz(qrKod); esles(); } }

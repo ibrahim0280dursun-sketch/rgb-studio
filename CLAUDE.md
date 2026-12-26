@@ -45,9 +45,10 @@
   Eski Tkinter arayüzü kaldırıldı (git geçmişinde: v13.23 ve öncesi). tkinter yalnızca pencere açılmadan önceki soru / hata kutularında
   (`baslat._kutu`, `kayit.report_crash`) ve `damlalik.py`'de kalır; `kurulum.py`'deki Tcl ayarı bu yüzden gerekli.
   Güncelleme zip'i paket kurmaz: pywebview yoksa `baslat._paket_kur` sorup kurar; pencere açılamazsa (`WebView2`) neden kutuda yazılır.
-  Telefon kumandası (13.15): `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`; `kopru.js` yüklemez, `ortak.css`, `stil.css` ve `gorunum.js` ortaktır; elle denenir). Tema `GET /` yanıtında sayfaya yazılır (`/*GORUNUM*/`), sonra yoklamayla (`durum`) güncellenir.
+  Telefon kumandası (13.15): `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`, `halka.js`; `kopru.js` yüklemez, `ortak.css`, `stil.css` ve `gorunum.js` ortaktır; elle denenir). Tema `GET /` yanıtında sayfaya yazılır (`/*GORUNUM*/`), sonra yoklamayla (`durum`) güncellenir.
   Evde HTTP bağlantısı açık kalır (14.61, `_Istek.setup`; tünel kapısında kalmaz): gövdesi okunmadan verilen yanıt bağlantıyı kapatmalı (`_yanit` 400 ve üstünde kapatır), yoksa artan gövde sonraki istek sanılır.
   Android uygulaması (13.21): `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP, ağ, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `basaDon` / `surum` / `guncelle` (2.7, `Guncelleme.java`: bilgisayardaki APK'yı indirir, Android'in kurulum onayını açar; soran `telefon.js` `surumDenetle`)).
+  Bağlanma ekranı (2.12): ışıklı fan halkası `arayuz/telefon/halka.js` (`halkaKur(kap, yer)` → `yaz(durum, hane)`); açılış ekranı (`assets/index.html` `goster`) ve kod ekranı (`telefon.js` `kodYaz`) ortak kullanır, `derle.sh` APK'ya kopyalar: değişince APK da yeniden derlenir.
   Push etmeden burada denemek için: `bash android/derle.sh <çıktı.apk>` (~7 sn, deneme anahtarıyla; Java ve SDK `~/android-araclari`'nda).
   `.github/workflows/kumanda.yml` derler ve imzalar (Secrets `KUMANDA_KEYSTORE`, `KUMANDA_KEYSTORE_PASS`; asıl anahtar `android/imza.*`, git'te yok); çıkan APK elle
   `arayuz/telefon/rgb-studio.apk` yapılır. Uygulama değişince `versionCode` ile `telefon.js` `KABUK_SURUM` birlikte artar.
