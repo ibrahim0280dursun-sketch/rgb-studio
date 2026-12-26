@@ -26,8 +26,8 @@ INSTANCE_PORT = 46769
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0                  # CREATE_NO_WINDOW
 DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETACHED_PROCESS | NEW_PROCESS_GROUP
 PACKAGES = {   # import adı -> pip paketi
-    "openrgb": "openrgb-python", "psutil": "psutil", "numpy": "numpy", "soundcard": "soundcard",
-    "pyaudiowpatch": "PyAudioWPatch", "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
+    "openrgb": "openrgb-python", "psutil": "psutil", "numpy": "numpy",
+    "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
     "pystray": "pystray", "PIL": "pillow", "webview": "pywebview",
 }
 
@@ -35,8 +35,6 @@ PACKAGES = {   # import adı -> pip paketi
 def missing_packages():
     out = []
     for mod, pkg in PACKAGES.items():
-        if mod == "pyaudiowpatch" and sys.platform != "win32":
-            continue
         try:
             if importlib.util.find_spec(mod) is None:
                 out.append(pkg)
