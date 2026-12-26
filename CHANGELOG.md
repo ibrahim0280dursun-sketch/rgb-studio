@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.67
+- Telefon ek ekranken tuş ızgarası artık arkada açılmaz: ek ekran birkaç dakika sonra kararmaz. Ek ekran kapanınca telefon yan duruyorsa ızgara geri gelir.
+- Ek ekran bir hatayla kapanırsa nedeni ızgaranın üstünde de yazar.
+- Telefon uygulaması 2.10: Android 9 ve öncesindeki bazı tabletlerde ek ekranın görüntüsü bozuk çiziliyordu, düzeltildi. Uygulama yeni sürümü kendisi sorar.
+
 ## 14.66
 - Android telefon bilgisayarın ek ekranı olabilir: Windows onu gerçek bir monitör olarak görür, pencereleri telefona sürükleyebilirsin.
 - Kurmak için Sistem > Ek ekran > "Ek ekranı kur" (Windows sürücü için izin sorar, 120 MB iner). Sonra telefondaki uygulamada PC > Ek ekran > "Ek ekranı aç".
