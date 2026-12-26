@@ -1,7 +1,12 @@
 # Sürüm geçmişi
 
-## 14.50
+## 14.51
 - Telefon uygulaması 2.5 (Android): birden fazla bilgisayar. PC sayfasındaki "Bilgisayar değiştir" ağdaki ve eşleştiğin bilgisayarları listeler; her birinin eşleşmesi ayrı saklanır, geri dönünce yeniden kod istenmez. Kapalı olanı da seçip uyandırabilirsin. Bildirim panelindeki düğmeler son bağlandığın bilgisayarı yönetir.
+
+## 14.50
+- Düzeltme: Duvar kağıdı editörü ekran düzenini yalnızca açılırken okuyordu; Windows'ta bir ekranı kaydırınca önizleme eski düzende kalıyordu. Artık düzen değişince önizleme birkaç saniyede kendiliğinden uyar. Masaüstüne uygulanmış duvar kağıdını yeni düzen için yeniden uygula.
+- Duvar kağıdı: 9 yeni yazı efekti (renk değiştiren neon, alev, uçuşan ışıklar, yükselen kıvılcımlar, glitch, sönüp yanma, süzülme, sallanma, kalp atışı) ve hareketli efektlerin hepsine hız ayarı. Hava efektlerine kiraz çiçeği yaprakları, kıvılcımlar, kabarcıklar ve kayan yıldızlar eklendi.
+- Duvar kağıdı: 21 yeni hazır model. Saat: Kontur, İki ton, Kutulu, Nokta matris, Terminal, İkili, Yörünge, Gün çubuğu. Tarih: Ay takvimi, Gün şeridi, Rozet, Gün / ay, Yıl çubuğu. Müzik: Kapak sağda, Kapak üstünde yazı, Dönen plak, Mini, Büyük başlık. Ses çubukları: İkiz dalga, Yansıma, Dalgalı daire.
 
 ## 14.49
 - Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.
