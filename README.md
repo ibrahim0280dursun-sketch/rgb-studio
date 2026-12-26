@@ -16,4 +16,4 @@ Ayrıntılar: `program/dosyalar/KURULUM REHBERİ.txt`.
 - Sürüm geçmişi: `CHANGELOG.md` (eski sürümler git geçmişinde)
 
 ## Lisans
-[GNU GPL v3](LICENSE). İçindeki üçüncü taraf programlar kendi lisanslarıyla gelir (TranslucentTB: `program/dosyalar/translucenttb/LICENSE.md`).
+[GNU GPL v3](LICENSE). İçindeki üçüncü taraf programlar kendi lisanslarıyla gelir (TranslucentTB: `program/dosyalar/translucenttb/LICENSE.md`; Virtual Display Driver: `program/dosyalar/ek_ekran/LICENSE.txt`).

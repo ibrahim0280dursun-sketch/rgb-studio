@@ -1,0 +1,9 @@
+Virtual Display Driver 26.12.3 (x64)
+Copyright (c) 2024 Virtual Display
+
+MttVDD.cat, MttVDD.dll ve MttVDD.inf, RGB Studio'dan ayrı bir programın sürücüsüdür; değiştirilmeden dağıtılır.
+Lisansı: MIT (LICENSE.txt).
+
+Kaynak kodu:   https://github.com/VirtualDrivers/Virtual-Display-Driver/tree/26.12.3
+Özgün paket:   https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/26.12.3 (VirtualDisplayDriver-x64.Driver.Only.zip)
+SHA-256 (zip): 9238068c6288e05445381e7bfb111d71e1a554d44f5f9293d5156d181c83c066

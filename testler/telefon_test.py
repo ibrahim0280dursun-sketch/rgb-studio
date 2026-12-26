@@ -310,6 +310,65 @@ _k5, _f5, _kod = _yayin("ikinci"); t.unut("İkinci"); _kare(_k5, _f5, b"e"); ass
 _bekle(lambda: not _kam.yayin)
 for _x in (_k1, _k2, _k3, _k4, _k5): _x.close()
 
+# --- ek ekran: FFmpeg çıktısından kareler, tek telefon, geride kalınca atlama, dokunma, kopunca ekran kapanır
+from studio import ek_ekran as ek, kopru_telefon as kt
+def _flv(*kareler):
+    et = lambda g: bytes([9]) + len(g).to_bytes(3, "big") + bytes(7) + g + bytes(4)
+    avcc = b"\1dAA\xff\xe1\0\3SPS\1\0\3PPS"
+    return b"FLV\1\1\0\0\0\x09" + bytes(4) + bytes([18, 0, 0, 2]) + bytes(7) + b"xx" + bytes(4) + et(b"\x17\0\0\0\0" + avcc) + b"".join(
+        et(bytes([0x17 if ana else 0x27, 1, 0, 0, 0]) + b"".join(len(n).to_bytes(4, "big") + n for n in nal)) for ana, *nal in kareler)
+_b4 = b"\0\0\0\1"
+assert list(ek.flv_kareler(io.BytesIO(_flv((True, b"ab", b"c"), (False, b"d"))).read)) == [
+    (_b4 + b"SPS" + _b4 + b"PPS" + _b4 + b"ab" + _b4 + b"c", True), (_b4 + b"d", False)]
+assert len(list(ek.flv_kareler(io.BytesIO(_flv((True, b"ab"), (False, b"defg"))[:-6]).read))) == 1 and not list(ek.flv_kareler(io.BytesIO(b"").read))      # yarım kare verilmez
+assert ek.boyut(1080, 2400) == ek.boyut(2400, 1080) == (1600, 720) and ek.boyut(1440, 3088)[0] % 8 == 0
+for _x in ((0, 0), (5, 9000), (100000, 1080)):
+    try:
+        ek.boyut(*_x); assert False, _x
+    except ValueError: pass
+
+_ekran, _girdi = [], []
+ek.kurulu = lambda: True; ek.ekrani_ac = lambda en, boy: _ekran.append((en, boy)) or ""; ek.ekrani_kapat = lambda: _ekran.append("kapat")
+ek.yer = lambda: (2560, 0, 4160, 720)
+class _Ek(ek.EkEkran):
+    def _yakala(self):
+        for i in range(10 ** 6):
+            _z.sleep(.001); yield b"%d" % i, i % 50 == 0
+_ek = K._ek_ekran = _Ek()
+K._fare_izni = lambda s: None; K.girdi = lambda s, o: _girdi.append(o)
+K._ek_ekran_girdi = kt.KopruTelefon._ek_ekran_girdi
+def _ekrana(anahtar, boyut="en=1080&boy=2400", port=None):
+    k = socket.create_connection(("127.0.0.1", port or t.port), 10); f = k.makefile("rb")
+    k.sendall(f"POST /ekran?{boyut} HTTP/1.1\r\nHost: x\r\nX-Anahtar: {anahtar}\r\n\r\n".encode())
+    kod = int(f.readline().split()[1])
+    while f.readline() not in (b"\r\n", b""): pass
+    return k, f, kod
+def _paket(f):
+    b = f.read(5); return b[4], f.read(int.from_bytes(b[:4], "big"))
+s["phone_tokens"] = [*s["phone_tokens"], {"ad": "Üçüncü", "ozet": hashlib.sha256(b"ucuncu").hexdigest()}]
+assert _ekrana("yanlis")[2] == 401 and _ekrana(A, "en=1080")[2] == _ekrana(A, "en=5&boy=5")[2] == 400 and not _ekran
+_k1, _f1, _kod = _ekrana(A); assert _kod == 200 and _ek.yayin == "Telefon" and _ekran == [(1600, 720)]
+_no = [int(_paket(_f1)[1]) for _ in range(ek.SINIR + 1)]; assert _no == list(range(ek.SINIR + 1))
+_z.sleep(.2); _k1.sendall(b"\0\0" * len(_no))                      # telefon geride kaldı, sonra yetişti
+_sonra = int(_paket(_f1)[1]); assert _sonra > _no[-1] + 1 and _sonra % 50 == 0, _sonra      # aradaki kareler gitmez, anahtar kareden sürer
+def _dokun(k, o): h = json.dumps(o).encode(); k.sendall(len(h).to_bytes(2, "big") + h)
+_dokun(_k1, [["p", 0, 0], ["b", "mouse:left", True], ["p", 65535, 99999]]); _bekle(lambda: _girdi)
+assert _girdi == [[["m", 2560, 0], ["b", "mouse:left", True], ["m", 4159, 719]]], _girdi
+def _izinsiz(s): raise PermissionError("izin yok")
+K._fare_izni = _izinsiz; _dokun(_k1, [["p", 1, 1]]); _dokun(_k1, [["p", 2, 2]]); _k1.sendall(b"\0\0" * 5); _yazi = []
+for _ in range(20):
+    _tur, _v = _paket(_f1); _yazi += [_v] * _tur; _k1.sendall(b"\0\0")
+assert _yazi == [b"izin yok"] and len(_girdi) == 1                    # yazı bir kez gider, dokunuş uygulanmaz
+_k2, _f2, _kod = _ekrana("ucuncu"); assert _kod == 409 and '"Telefon"' in json.loads(_f2.read())["hata"]
+_k3, _f3, _kod = _ekrana(A); assert _kod == 200 and _ekran == [(1600, 720), "kapat", (1600, 720)]      # aynı telefon: önce eskisi kapanır
+_k3.close(); _f3.close(); _bekle(lambda: not _ek.yayin); assert _ekran[-1] == "kapat"
+_k4, _f4, _kod = _ekrana("ucuncu"); t.unut("Üçüncü"); _bekle(lambda: not _ek.yayin); assert _kod == 200 and _ekran[-1] == "kapat"
+_k5, _f5, _kod = _ekrana(A); _ek.durdur(); assert _kod == 200 and not _ek.yayin and _ekran[-1] == "kapat"      # program kapanırken ekran kapanmış olur
+ek.ekrani_ac = lambda en, boy: "açılmadı"
+_k6, _f6, _kod = _ekrana(A); assert _kod == 409 and json.loads(_f6.read()) == {"hata": "açılmadı"} and not _ek.yayin
+for _x in (_k1, _k2, _k4, _k5, _k6): _x.close()
+K.girdi = _eski_girdi
+
 # --- bozuk istekler: yanıt gelir, sunucu ayakta kalır
 def ham_ist(yol, baslik, govde=b"", anahtar=None):
     k = socket.create_connection(("127.0.0.1", t.port), timeout=15)
@@ -443,6 +502,7 @@ except ConnectionError: pass
 assert _y.count(b" 200 OK") == 1                       # tünelde bağlantı açık kalmaz: ziyaretçiler aynı bağlantıyı paylaşabilir
 assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == ist("/api/medya", ["oynat"], A)[0] == ist("/api/tel_eq", ["Bas"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
 _k, _f, _kod = _yayin(A, _tun.port); assert _kod == 403 and not _kam.yayin; _k.close()      # kamera da internete açılmaz
+_k, _f, _kod = _ekrana(A, port=_tun.port); assert _kod == 403 and not _ek.yayin; _k.close()
 _k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek

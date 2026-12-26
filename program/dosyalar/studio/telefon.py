@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 from http.server import ThreadingHTTPServer
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .ayarlar import APP_DIR
 from .duvar import DosyaIstegi
@@ -349,6 +349,75 @@ class _Istek(DosyaIstegi):
         finally:
             kamera.birak(kes)
 
+    def _ekran_kanali(self):
+        """Telefon ek ekran (android/…/EkEkran.java): bilgisayardan 4 bayt boy, 1 bayt tür (0 video karesi, 1 hata yazısı), veri;
+        telefondan 2 bayt boy ve dokunma olayları (JSON), boy 0 ise bir kare alındı (ek_ekran.EkEkran.onay)."""
+        self.close_connection = True
+        if self.server.uzak:
+            return self._yanit(403, {"hata": "Ek ekran yalnızca ev ağında çalışır"})
+        if not self._anahtarli():
+            return
+        tel, anahtar, ekran = self.server.telefon, self.headers["X-Anahtar"], self.server.telefon.kopru._ek_ekran
+        try:
+            en, boy = (int(parse_qs(urlsplit(self.path).query)[k][0]) for k in ("en", "boy"))
+        except (KeyError, ValueError):
+            return self._yanit(400, {"hata": "Ekran boyu gerekli"})
+        bitti, yaz = threading.Event(), threading.Lock()
+
+        def kes():
+            bitti.set()
+            try:
+                self.connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+        def yolla(tur, ham):
+            with yaz:
+                self.wfile.write(len(ham).to_bytes(4, "big") + bytes([tur]) + ham)
+
+        def dokunma():
+            try:
+                son_hata = ""
+                while len(bas := self.rfile.read(2)) == 2:
+                    n = int.from_bytes(bas, "big")
+                    if not n:
+                        ekran.onay()
+                        continue
+                    ham = self.rfile.read(n)
+                    if len(ham) < n or not tel.acik or not tel._anahtar_gecerli(anahtar):
+                        break
+                    try:
+                        tel.kopru._ek_ekran_girdi(json.loads(ham))
+                    except Exception as e:
+                        if str(e) != son_hata:         # aynı yazı her parmak hareketinde gitmesin
+                            son_hata = str(e)
+                            yolla(1, son_hata[:200].encode())
+            except (OSError, ValueError):
+                pass                                   # koptu
+            kes()
+        try:
+            hata = ekran.ac(tel.anahtarin_adi(anahtar), kes, en, boy)
+        except ValueError as e:
+            return self._yanit(400, {"hata": str(e)})
+        if hata:
+            return self._yanit(409, {"hata": hata})
+        try:
+            self.send_response(200)
+            self.end_headers()
+            threading.Thread(target=dokunma, daemon=True).start()
+            for kare in ekran.kareler(lambda: not bitti.is_set() and tel.acik and tel._anahtar_gecerli(anahtar)):
+                yolla(0, kare)
+        except (OSError, ValueError) as e:
+            if not isinstance(e, (ConnectionError, TimeoutError)) and not bitti.is_set():
+                write_log(f"Ek ekran: {e!r}")
+                try:
+                    yolla(1, str(e)[:200].encode())
+                except OSError:
+                    pass
+        finally:
+            kes()
+            ekran.kapat(kes)
+
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""
         try:
@@ -369,6 +438,8 @@ class _Istek(DosyaIstegi):
         yol = urlsplit(self.path).path
         if yol == "/kamera":
             return self._kamera_kanali()
+        if yol == "/ekran":
+            return self._ekran_kanali()
         try:
             self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
         except ValueError:

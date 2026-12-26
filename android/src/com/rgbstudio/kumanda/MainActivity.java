@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -11,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -50,6 +52,7 @@ public class MainActivity extends Activity {
     private SharedPreferences kayit;
     private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
     private String kameraIstek = "";                       // izin sorulurken seçilen kamera
+    private EkEkran ekEkran;                               // telefon ek ekran (Kabuk.ekEkran); yalnızca arayüz iş parçacığı dokunur
     private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
     private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
     private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
@@ -72,6 +75,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageStarted(WebView w, String adres, Bitmap simge) {
                 kameraDur();
+                ekEkranDur();
                 ekranAyarla(false, false, false);          // bağlantı koptu / yenilendi: karanlık ya da tam ekran kalmasın
             }
 
@@ -148,6 +152,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         kameraDur();                                       // Android arka plandaki uygulamaya kamerayı vermez
+        ekEkranDur();
         super.onStop();
     }
 
@@ -155,6 +160,34 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int no, String[] izinler, int[] yanit) {
         if (yanit.length > 0 && yanit[0] == PackageManager.PERMISSION_GRANTED) kameraBasla(kameraIstek);
         else kameraYaz("", "Kamera izni verilmedi. Telefonun ayarlarından RGB Studio'ya kamera izni ver.");
+    }
+
+    /** Telefonu bilgisayarın ek ekranı yapar: sayfanın üstünü kaplar, geri tuşu kapatır. Yalnızca ev ağında. */
+    private void ekEkranBasla() {
+        Uri u = Uri.parse(String.valueOf(web.getUrl()));
+        if (ekEkran != null || !"http".equals(u.getScheme()) || !bilgisayarMi(u)) return;
+        boolean tam = tamEkran, acik = ekranAcik, kisik = ekranKisik;
+        ekEkran = new EkEkran(this, u.getHost(), PORT, kayit.getString("anahtar", ""), yazi -> {
+            EkEkran e = ekEkran;
+            ekEkran = null;
+            web.post(() -> ((ViewGroup) e.getParent()).removeView(e));      // yüzey yok olurken çağrılmış olabilir: görünüm sonra kalkar
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            ekranAyarla(tam, acik, kisik);
+            web.evaluateJavascript("window.ekEkranBitti&&ekEkranBitti(" + JSONObject.quote(yazi) + ")", null);
+        });
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        ekranAyarla(true, true, false);
+        addContentView(ekEkran, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    private void ekEkranDur() {
+        if (ekEkran != null) ekEkran.kapat("");
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (ekEkran != null) ekEkranDur();
+        else super.onBackPressed();
     }
 
     /** yon: "on" / "arka". Yalnızca ev ağındaki bilgisayara yollar. */
@@ -411,6 +444,12 @@ public class MainActivity extends Activity {
                 if (yon.isEmpty()) kameraDur();
                 else kameraBasla(yon);
             });
+        }
+
+        /** Telefonu bilgisayarın ek ekranı yapar (EkEkran.java); bitince sayfadaki ekEkranBitti(yazi) çağrılır. */
+        @JavascriptInterface
+        public void ekEkran() {
+            runOnUiThread(MainActivity.this::ekEkranBasla);
         }
 
         /** Bağlı bilgisayarın sunduğu APK'yı indirir ve kurar (onayı Android sorar). */

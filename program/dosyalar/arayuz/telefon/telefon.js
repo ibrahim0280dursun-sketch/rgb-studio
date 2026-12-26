@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 11;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 12;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -407,6 +407,14 @@ window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera (""
   $("kamera-yazi").hidden = !$("kamera-yazi").textContent;
 };
 for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KABUK.kamera(b.dataset.kamera);
+
+// ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; evde) ----
+$("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < 12 || UZAK;
+window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıcı kapatmadıysa) nedeni
+  $("ek-ekran-yazi").textContent = yazi;
+  $("ek-ekran-yazi").hidden = !yazi;
+};
+$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); KABUK.ekEkran(); };
 
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz

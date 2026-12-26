@@ -33,6 +33,7 @@ from . import dpi as _dpi
 from .telefon import guvenlik_duvari
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import FPS_CHOICES
+from .ek_ekran import EkEkran
 from .kamera import Kamera
 from .kopru_cihaz import KopruCihaz
 from .kopru_gorunum import KopruGorunum
@@ -64,6 +65,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)
         self._telefon_hata = ""
         self._kamera = Kamera()
+        self._ek_ekran = EkEkran()
         self._ozellik_kilit = threading.Lock()
         self._pawnio_kilit = threading.Lock()
         self._renk_kilit = threading.RLock()      # görev çubuğunun dosyasına ve renk_* ayarlarına aynı anda tek iş yazar

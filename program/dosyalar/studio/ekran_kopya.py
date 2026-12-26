@@ -76,6 +76,7 @@ class EkranKopya:
                 if (y.left, y.top, y.right, y.bottom) == tuple(kutu):
                     if bilgi.donus > 1:                             # shortcut: çevrilmiş ekranı GDI okur, dik monitörde de gecikme istenirse çevir
                         raise OSError("çevrilmiş ekran")
+                    self.no = k, c                              # FFmpeg ekranı bu sıralarla seçer (ek_ekran.py)
                     return kart, cikis
         raise OSError("ekran bulunamadı")
 

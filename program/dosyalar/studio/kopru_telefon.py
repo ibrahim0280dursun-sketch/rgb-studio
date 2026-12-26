@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import subprocess
@@ -10,7 +10,7 @@ import time
 
 from . import deste as deste_mod, duvar, ozellikler
 from .ekolayzir import HAZIR
-from . import ekranda
+from . import ek_ekran as ek_mod, ekranda
 from .fare import ekranlar
 from . import izin_ekrani, kamera as kam_mod
 from .kayit import gunluk
@@ -37,12 +37,14 @@ class KopruTelefon:
         self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
         if self._telefon.acik:
             self._kamera.baslat()                # kurulu değilse bir şey yapmaz
+            self._ek_ekran.baslat()
         if self._telefon.acik and a.s.get("phone_tunnel"):
             self._telefon.uzak_ac(a.s["phone_note"])
         return self._telefon_hata or None
 
     def _telefon_durdur(self):
         self._kamera.durdur()
+        self._ek_ekran.durdur()
         if self._telefon:
             self._telefon.durdur()
 
@@ -64,6 +66,34 @@ class KopruTelefon:
     def kamera_kes(self):
         self._kamera.kes()
         return self.kamera()
+
+    # ---- ek ekran (ek_ekran.py): bilgisayardaki kart; telefon bağlanınca monitör açılır ----
+    def ek_ekran(self):
+        var = ek_mod.kurulu()
+        return {"engel": "" if var else ek_mod.engel(), "kurulu": var, "acik": bool(self._telefon and self._telefon.acik),
+                "yayin": self._ek_ekran.yayin}
+
+    def ek_ekran_kur(self, kur):
+        """Kurar (FFmpeg iner, sürücü yüklenir) ya da kaldırır; Windows sorar."""
+        hata = ek_mod.engel() if kur else ""
+        if not hata:
+            self._ek_ekran.durdur()
+            hata = ek_mod.calistir("kur" if kur else "kaldir")
+        return {**self.ek_ekran(), "uyari": hata}
+
+    def ek_ekran_kes(self):
+        self._ek_ekran.durdur()
+        return self.ek_ekran()
+
+    def _ek_ekran_girdi(self, olaylar):
+        """Ek ekrana dokunuş: ["p", x, y] (0..65535, ekranın kesri) masaüstündeki noktaya çevrilir, gerisi `girdi`nin olaylarıdır."""
+        self._fare_izni()
+        kutu = ek_mod.yer()
+        if not kutu:
+            return
+        sol, ust, sag, alt = kutu
+        nokta = lambda v, a, b: a + max(0, min(65535, int(v))) * (b - a - 1) // 65535
+        self.girdi([["m", nokta(o[1], sol, sag), nokta(o[2], ust, alt)] if o[0] == "p" else o for o in olaylar])
 
     def telefon_uzak(self, acik):
         """Ev dışından erişimi açar / kapatır."""

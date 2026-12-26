@@ -2,7 +2,7 @@
 tam ekran oyunu öne getirir. İzin denetimi köprüdedir (`Kopru.girdi`, ayar `phone_mouse`).
 
 Olaylar: ["g", dx, dy] gezdir | ["t", miktar] tekerlek (120 = bir diş) | ["b", "mouse:left", basıldı mı] | ["k", tuş adı]
-| ["y", yazı] | ["e", ekran sırası] imleci o ekranın ortasına götür
+| ["y", yazı] | ["e", ekran sırası] imleci o ekranın ortasına götür | ["m", x, y] imleci masaüstünün o noktasına götür (ek ekran)
 
 Bağlı olduğu modüller: tuslar (send_key, girdi_turleri)
 """
@@ -150,6 +150,8 @@ class Fare:
                     send_key(TUSLAR[d[0]], False)
                 elif tur == "y":
                     yazi_yolla(str(d[0])[:1000])
+                elif tur == "m":
+                    U.SetCursorPos(sinir(d[0], 100000), sinir(d[1], 100000))
                 elif tur == "e":
                     imlec_goturu(int(d[0]))
             if self._sayac:
