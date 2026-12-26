@@ -73,4 +73,10 @@ g = sd.grupla([("", False, 1.0, False), ("spotify.exe", False, 0.2, True), ("çi
                ("spotify.exe", True, 0.55, False)])
 assert [x["ad"] for x in g] == ["Çizim", "Discord", "Spotify", "Sistem sesleri"], g
 assert g[2] == {"k": "spotify.exe", "ad": "Spotify", "duzey": 55, "sessiz": False} and g[0]["duzey"] == 33 and sd.grupla([]) == []
+import contextlib
+_sd = sd._nesneler, sd._ana, sd._oturumlar, sd._oku       # Spotify'ın düzeyi duyulan sesi değiştirmez: kaydırıcısı hiç çıkmaz
+sd._nesneler, sd._ana, sd._oku = contextlib.nullcontext, lambda al: None, lambda *a: 1
+sd._oturumlar = lambda al: [("spotify.exe", True, 0), ("discord.exe", True, 0)]
+assert [x["k"] for x in sd.durum()["uygulamalar"]] == ["discord.exe"]
+sd._nesneler, sd._ana, sd._oturumlar, sd._oku = _sd
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")

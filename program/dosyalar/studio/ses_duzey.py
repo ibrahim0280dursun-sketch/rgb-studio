@@ -12,6 +12,7 @@ from .ayarlar import tr_key
 from .ses_cikis import _com_call, _com_create
 
 ANA = "ana"                 # ana sesin anahtarı; uygulamalarınki exe adı ("spotify.exe"), sistem sesleri ""
+TUTMAYAN = ("spotify.exe",)      # karıştırıcıdaki düzeyi duyulan sesi değiştirmeyenler: listede çıkmaz
 _ETKIN, _BITMIS = 1, 2      # AudioSessionState
 
 
@@ -109,7 +110,7 @@ def durum():
         ana = _ana(al)
         return {"ana": ana and {"duzey": round(_oku(ana, 9, ctypes.c_float) * 100), "sessiz": bool(_oku(ana, 15, ctypes.c_int))},
                 "uygulamalar": grupla([(exe, etkin, _oku(v, 4, ctypes.c_float), bool(_oku(v, 6, ctypes.c_int)))
-                                       for exe, etkin, v in _oturumlar(al)])}
+                                       for exe, etkin, v in _oturumlar(al) if exe not in TUTMAYAN])}
 
 
 def ayarla(k, duzey=None, sessiz=None):
