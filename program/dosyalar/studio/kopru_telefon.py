@@ -195,7 +195,10 @@ class KopruTelefon:
         return True
 
     def tel_makro(self, ad):
-        self._klavye_izni()
+        if ad in KEYS.playing:
+            self._fare_izni()                # durdurmak yönetici sorusu açıkken de olur
+        else:
+            self._klavye_izni()
         if not self._acik("tuslar"):
             raise PermissionError(KAPALI)
         return KEYS.play(ad)
@@ -283,6 +286,7 @@ class KopruTelefon:
             a.s["phone_remote"], self._telefon_hata = False, ""
             if self._telefon:
                 self._telefon.durdur()
+            KEYS.stop_all()
             guvenlik_duvari(False)
         self._kaydet()
         return self.telefon()
@@ -305,4 +309,5 @@ class KopruTelefon:
     def telefon_unut(self, ad):
         if self._telefon:
             self._telefon.unut(ad)
+        KEYS.stop_all()                      # çalışan makroyu o telefon başlatmış olabilir
         return self.telefon()

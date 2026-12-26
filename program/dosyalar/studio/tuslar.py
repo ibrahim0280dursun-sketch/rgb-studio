@@ -334,8 +334,7 @@ class KeyMap:
         self.profiles, self.macros = cfg["profiles"], {m["name"]: m for m in cfg["macros"]}
         self.hid_keys = frozenset(x["k"] for x in cfg["extra"] if x["k"].startswith("hid:"))
         self.on = cfg["on"] and self.izin
-        for stop in list(self.playing.values()):          # ayar değişti: çalışan makrolar durur
-            stop.set()
+        self.stop_all()                                   # ayar değişti: çalışan makrolar durur
         self.pick_profile()
         self.scan()
         if self.needed():
@@ -582,6 +581,14 @@ class KeyMap:
         t.daemon = True
         t.start()
         return True
+
+    def stop_all(self, wait=0):
+        """Çalışan bütün makroları durdurur; `wait`: basılı tuşlar bırakılsın diye en çok bu kadar bekler (sn)."""
+        for stop in list(self.playing.values()):
+            stop.set()
+        end = time.monotonic() + wait
+        while self.playing and time.monotonic() < end:
+            time.sleep(0.005)
 
     def combo(self, codes):
         """Kısayol: sırayla basar, ters sırayla bırakır."""

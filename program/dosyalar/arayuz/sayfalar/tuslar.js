@@ -53,7 +53,7 @@ sayfalar.tuslar = (() => {
   const TURLER = [{ k: "", ad: "Varsayılan" }, { k: "key", ad: "Başka tuş" }, { k: "medya", ad: "Medya tuşu" }, { k: "macro", ad: "Makro" },
                   { k: "run", ad: "Program aç" }, { k: "dpi", ad: "DPI değiştir" }, { k: "off", ad: "Devre dışı" }];
 
-  let v = null, sekme = "klavye", pi = 0, kayitta = false;
+  let v = null, sekme = "klavye", pi = 0, kayitta = false, makroAd = null;
   const cihaz = { klavye: "", fare: "" };      // sekmede seçili cihaz ("": bütün klavyeler / fareler)
   const HEPSI_AD = { klavye: "Bütün klavyeler", fare: "Bütün fareler" };
 
@@ -126,7 +126,8 @@ sayfalar.tuslar = (() => {
   const eylemYazi = e => !e ? "" : e.t === "key" ? "→ " + tusAdi(e.k) : e.t === "macro" ? "▶ " + e.m : e.t === "run" ? "🗔 " + dosyaAdi(e.p) : e.t === "dpi" ? "🎯 DPI" : "✕ kapalı";
 
   async function kaydet() {
-    const r = await py("tuslar_kaydet", { acik: v.acik, profiller: v.profiller, makrolar: v.makrolar, ekler: v.ekler, harfler: HARFLER });
+    const r = await py("tuslar_kaydet", { acik: v.acik, profiller: v.profiller, makrolar: v.makrolar, ekler: v.ekler, harfler: HARFLER, makro_ad: makroAd });
+    makroAd = null;
     if (hataVarsa(r)) return;
     v = r;
     ciz();
@@ -450,6 +451,7 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
       if (kayitta) return bilgi("Önce kaydı bitir.");
       if (eski && eski.name !== yeniAd) {             // ad değişti: bu makroya atanmış tuşlar yeni adı izler
         for (const pr of v.profiller) for (const e of Object.values(pr.map)) if (e.t === "macro" && e.m === eski.name) e.m = yeniAd;
+        makroAd = [eski.name, yeniAd];                // telefondaki makro tuşu da izler
       }
       m.name = yeniAd;
       if (eski) v.makrolar[i] = m; else v.makrolar.push(m);

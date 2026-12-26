@@ -231,7 +231,11 @@ function tusFormu(i) {
     const engel = KLAVYELI.includes(t.is) && !fareAcik;
     hedefKart.replaceChildren(hedefKart.firstChild, ...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
     if (ac && !engel && !liste) eylem("uygulamalar").then((l) => { liste = l || []; if (t.is === "ac") hedefCiz(); });
-    if (klavyeli && !engel && !klavyeTaze) klavyeOku().then(() => { klavyeTaze = true; if (t.is === "tus" || t.is === "makro") isCiz(); });
+    if (klavyeli && !engel && !klavyeTaze) klavyeOku().then(() => {
+      if (t.is !== "tus" && t.is !== "makro") return;
+      klavyeTaze = !!klavye;
+      if (klavye) isCiz(); else ipucu.textContent = "Tuşlar bilgisayardan okunamadı. Başka bir iş seçip yeniden dene.";
+    });
     if (t.is === "cikis" && !sesDurum) sesYokla(true).then(() => { if (t.is === "cikis") hedefCiz(); });
     hedefCiz();
   };

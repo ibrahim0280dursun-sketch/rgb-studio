@@ -274,6 +274,7 @@ assert k.deste_kaydet(None)["tuslar"] == [] and r.DEFAULTS["deste"]["tuslar"]
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
 v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
 assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v
+from studio import izin_ekrani as izin_e
 _ts, r.KEYS.send = r.KEYS.send, lambda *a: _gy.append(a)
 app.s["keys"] = r.KEYS.configure({"macros": [{"name": "m", "mode": "once", "steps": [{"k": "sc:1E", "d": True}, {"k": "sc:1E", "d": False}]}]})
 k.ayar("phone_mouse", False); _gy.clear()
@@ -286,6 +287,20 @@ k.tel_kisayol("sc:1D+sc:32"); assert _gy == [("sc:1D", True), ("sc:32", True), (
 _gy.clear(); assert k.tel_makro("m") is True; assert k.tel_tuslar()["calisan"] == []; _t.sleep(.2); assert _gy == [("sc:1E", True), ("sc:1E", False)], _gy
 r.KEYS.configure({"macros": [{"name": "t", "mode": "hold", "steps": [{"k": "sc:1E", "d": True, "w": 9}]}]})
 assert k.tel_makro("t") and k.tel_tuslar()["calisan"] == ["t"] and k.tel_makro("t") is False
+# izin kapanınca, telefon unutulunca ve kumanda kapanınca çalışan makro durur, basılı tuş kalmaz
+for _f in (lambda: k.ayar("phone_mouse", False), lambda: k.telefon_unut("yok"), lambda: k.telefon_ac(False)):
+    k.ayar("phone_mouse", True); _t.sleep(.1); _gy.clear(); assert k.tel_makro("t"); _t.sleep(.05); _f(); _t.sleep(.1)
+    assert not r.KEYS.playing and _gy[-1] == ("sc:1E", False), _gy
+k.telefon_ac(True); k.ayar("phone_mouse", True); assert k.tel_makro("t")
+_iz, izin_e.acik = izin_e.acik, lambda: True                 # yönetici sorusu açıkken makro başlatılamaz ama durdurulur
+assert k.tel_makro("t") is False; _t.sleep(.1)
+for _f in (lambda: k.tel_makro("t"), lambda: k.tel_kisayol("sc:1D")):
+    try: _f(); assert False
+    except PermissionError: pass
+izin_e.acik = _iz
+k.deste_kaydet({"tuslar": [{"is": "makro", "d": "t", "ad": "t"}, {"is": "makro", "d": "t", "ad": "Zıpla"}, {"is": "kip", "d": "t", "ad": "t"}]})
+k.tuslar_kaydet({"makrolar": [{"name": "u", "mode": "hold", "steps": []}], "makro_ad": ["t", "u"]})      # makronun adı değişti: tuşu da izler
+assert [(t["d"], t["ad"]) for t in k.deste()["tuslar"]] == [("u", "u"), ("u", "Zıpla"), ("t", "t")]
 for _f in (lambda: k.tel_kisayol("mouse:left"), lambda: k.tel_makro("yok")):
     try: _f(); assert False
     except ValueError: pass

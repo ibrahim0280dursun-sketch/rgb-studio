@@ -40,9 +40,9 @@ def _tus(t, uygulama_mi):
             "renk": renk if re.fullmatch(r"#[0-9a-fA-F]{6}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {})}
 
 
-def sema_ad(d, eski, yeni):
-    """Şemanın adı değişti: tuşu da izler; kullanıcının verdiği ad kalır."""
-    return {**d, "tuslar": [{**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]} if t and t["is"] == "sema" and t["d"] == eski else t
+def ad_degisti(d, is_, eski, yeni):
+    """Şemanın / makronun adı değişti: tuşu da izler; kullanıcının verdiği ad kalır."""
+    return {**d, "tuslar": [{**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]} if t and t["is"] == is_ and t["d"] == eski else t
                             for t in d["tuslar"]]}
 
 
