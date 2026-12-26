@@ -322,7 +322,8 @@ class _Istek(DosyaIstegi):
         tel, anahtar = self.server.telefon, self.headers["X-Anahtar"]
         kamera = tel.kopru._kamera
 
-        def kes():                                     # başka iş parçacığından: bekleyen okuma hemen biter
+        def kes():                                     # başka iş parçacığından; Windows bekleyen okumayı hemen uyandırmaz: yayın burada bırakılır
+            kamera.birak(kes)
             try:
                 self.connection.shutdown(socket.SHUT_RDWR)
             except OSError:
