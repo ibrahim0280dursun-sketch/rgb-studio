@@ -7,6 +7,8 @@ Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
 müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü.
 
+Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
+
 Bağlı olduğu modüller: ekranda (ADRES), tuslar (combo_codes)
 """
 import re
@@ -18,6 +20,7 @@ ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis",
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 EN_COK = 120                       # 6x4'te 5 sayfa
+SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
 WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat")}
@@ -48,10 +51,12 @@ def _tus(t, uygulama_mi):
             **({"kapak": t.get("kapak") is not False, "soz": t.get("soz") is True} if is_ == "widget" and d == "muzik" else {})}
 
 
-def ad_degisti(d, is_, eski, yeni):
-    """Şemanın / makronun adı değişti: tuşu da izler; kullanıcının verdiği ad kalır."""
-    return {**d, "tuslar": [{**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]} if t and t["is"] == is_ and t["d"] == eski else t
-                            for t in d["tuslar"]]}
+def ad_degisti(s, is_, eski, yeni):
+    """Işık şemasının / makronun adı değişti: ızgaradaki ve kayıtlı düzenlerdeki tuşu da izler; kullanıcının verdiği ad kalır. s: ayarlar."""
+    def izle(d):
+        return {**d, "tuslar": [{**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]} if t and t["is"] == is_ and t["d"] == eski else t
+                                for t in d["tuslar"]]}
+    s["deste"], s["deste_semalar"] = izle(s["deste"]), [izle(x) for x in s["deste_semalar"]]
 
 
 def temizle(d, uygulama_mi):

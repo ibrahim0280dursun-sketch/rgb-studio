@@ -95,6 +95,7 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
 # tuş ızgarası: okumak ev dışından da olur, düzenlemek yalnızca evde
+assert {"deste_semalar", "deste_sema_kaydet", "deste_sema_sil"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
 assert {"deste", "deste_kaydet"} <= _tm.IZINLI and "deste" not in _tm.EVDE and "deste_kaydet" in _tm.EVDE and "deste" in _tm.OKUMA
 assert {"tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler"} <= _tm.IZINLI & _tm.EVDE & _tm.OKUMA
 

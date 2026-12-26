@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import subprocess
@@ -9,6 +9,7 @@ import threading
 import time
 
 from . import deste as deste_mod, duvar, ozellikler
+from .ayarlar import tr_key
 from .ekolayzir import HAZIR
 from . import ek_ekran as ek_mod, ekranda
 from .fare import ekranlar
@@ -123,7 +124,7 @@ class KopruTelefon:
     def bilgisayar(self, eylem):
         """Telefondan: uyut / kapat / yeniden (30 sn sonra) / iptal. Yalnızca Sistem kartında izin verildiyse."""
         if not self._app.s.get("phone_power"):
-            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+            raise PermissionError("Bilgisayarda izin verilmedi: Telefon > Telefondan kontrol")
         if eylem == "uyut":
             threading.Timer(1, bilgisayari_uyut).start()      # önce telefona yanıt gitsin
             return True
@@ -133,7 +134,7 @@ class KopruTelefon:
     def zamanla(self, eylem, dakika=0):
         """Telefondan uyku zamanlayıcısı: dakika sonra uyut / kapat; eylem "" ise iptal. RGB Studio kapanırsa zamanlayıcı da biter."""
         if eylem and not self._app.s.get("phone_power"):      # iptal izinsiz de olur: izin sonradan kapatılmış olabilir
-            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+            raise PermissionError("Bilgisayarda izin verilmedi: Telefon > Telefondan kontrol")
         if eylem not in ("", "uyut", "kapat") or eylem and not 1 <= dakika <= 720:
             raise ValueError("Geçersiz zamanlayıcı")
         eski, self._zamanli = self._zamanli, None
@@ -161,7 +162,7 @@ class KopruTelefon:
     def _fare_izni(self):
         if not self._app.s.get("phone_mouse"):
             self._fare.birak()
-            raise PermissionError("Bilgisayarda izin verilmedi: Sistem > Telefondan kontrol")
+            raise PermissionError("Bilgisayarda izin verilmedi: Telefon > Telefondan kontrol")
 
     def girdi(self, olaylar):
         """Telefondan fare / klavye olayları (fare.py). Yalnızca Sistem kartında izin verildiyse."""
@@ -171,7 +172,7 @@ class KopruTelefon:
         elif self._app.s.get("phone_uac"):
             self._izin_ekrani.yolla(olaylar)
         else:
-            raise PermissionError("Bilgisayar yönetici izni soruyor. Telefondan yanıtlamak için: Sistem > Telefondan kontrol")
+            raise PermissionError("Bilgisayar yönetici izni soruyor. Telefondan yanıtlamak için: Telefon > Telefondan kontrol")
         return True
 
     def oyuna_don(self):
@@ -226,7 +227,8 @@ class KopruTelefon:
     # ---- telefondaki tuş ızgarası (deste.py) ----
     def _uygulama_ekli(self, ac):
         s = self._app.s
-        return any(k["ac"] == ac for k in s["screen_items"]) or any(t and t["is"] == "ac" and t["d"] == ac for t in s["deste"]["tuslar"])
+        return any(k["ac"] == ac for k in s["screen_items"]) or any(
+            t and t["is"] == "ac" and t["d"] == ac for d in (s["deste"], *s["deste_semalar"]) for t in d["tuslar"])
 
     @staticmethod
     def _listede(ac):
@@ -235,13 +237,36 @@ class KopruTelefon:
     def deste(self):
         return self._app.s["deste"]
 
-    def deste_kaydet(self, d):
+    def _deste_temiz(self, d):
         """Yeni uygulama yalnızca listeden (`ekranda.uygulamalar`) ve fare izniyle eklenir; eldekiler izin kapansa da kalır."""
-        s = self._app.s
-        yeni = lambda ac: bool(s.get("phone_mouse")) and self._listede(ac)
-        s["deste"] = deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
+        yeni = lambda ac: bool(self._app.s.get("phone_mouse")) and self._listede(ac)
+        return deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
+
+    def deste_kaydet(self, d):
+        self._app.s["deste"] = self._deste_temiz(d)
         self._kaydet()
-        return s["deste"]
+        return self._app.s["deste"]
+
+    def deste_semalar(self):
+        return self._app.s["deste_semalar"]
+
+    def deste_sema_kaydet(self, ad, tum, d):
+        """Düzeni adla saklar (tum: bütün sayfalar, değilse d tek sayfadır); aynı adlı eskisinin yerine geçer. Yeni listeyi döndürür."""
+        ad, tum, d = str(ad or "").strip()[:40], bool(tum), self._deste_temiz(d)
+        if not ad:
+            raise ValueError("Şemanın adı boş olamaz")
+        oteki = [x for x in self._app.s["deste_semalar"] if (x["ad"], x["tum"]) != (ad, tum)]
+        if len(oteki) >= deste_mod.SEMA_EN_COK:
+            raise ValueError(f"En çok {deste_mod.SEMA_EN_COK} şema saklanır: önce birini sil")
+        yeni = {"ad": ad, "tum": tum, **{k: d[k] for k in ("boy", "boylar", "yan", "tuslar")}}
+        self._app.s["deste_semalar"] = sorted([*oteki, yeni], key=lambda x: (tr_key(x["ad"]), x["tum"]))
+        self._kaydet()
+        return self._app.s["deste_semalar"]
+
+    def deste_sema_sil(self, ad, tum):
+        self._app.s["deste_semalar"] = [x for x in self._app.s["deste_semalar"] if (x["ad"], x["tum"]) != (ad, tum)]
+        self._kaydet()
+        return self._app.s["deste_semalar"]
 
     def tel_tuslar(self):
         """Tuş formundaki klavye tuşları ve makrolar ("Tuş atamaları" kapalıysa makrolar None)."""

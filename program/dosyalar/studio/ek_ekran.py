@@ -171,7 +171,7 @@ def ekrani_ac(en, boy):
     if yer():                                          # önceki yayından açık kalmış: yeni boyu okusun
         _aygit("disable")
     if not _aygit("enable"):
-        return "Ek ekran açılamadı. Bilgisayarda Sistem > Ek ekran kartından kaldırıp yeniden kur."
+        return "Ek ekran açılamadı. Bilgisayarda Telefon > Ek ekran kartından kaldırıp yeniden kur."
     son = time.monotonic() + 12
     while not yer():
         if time.monotonic() > son:
@@ -247,7 +247,7 @@ class EkEkran:
     def ac(self, ad, kesen, en, boy):
         """Yayını `ad` telefonuna verir ve ekranı açar; hata metni ya da "". Sonunda `kapat(kesen)` çağrılmalı."""
         if not kurulu():
-            return "Bilgisayarda ek ekran kurulu değil: Sistem > Ek ekran"
+            return "Bilgisayarda ek ekran kurulu değil: Telefon > Ek ekran"
         en, boy = boyut(en, boy)
         if self.yayin == ad:                           # aynı telefon yeniden bağlandı: eski bağlantısı düşer
             self.durdur()

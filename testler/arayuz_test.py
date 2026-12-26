@@ -59,7 +59,7 @@ k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is Tru
 assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
 assert [(p["id"], p["ad"]) for p in d["sayfalar"]] == [("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"),
     ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"),
-    ("tema", "Tema"), ("sistem", "Sistem")]
+    ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem")]
 _kapali = app.s.get("kapali"); app.s["kapali"] = ["modlar"]; assert k.durum()["sayfa"] == "isiklar"; app.s["kapali"] = _kapali
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
@@ -325,6 +325,17 @@ assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enu
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
 assert k.deste_kaydet({"boylar": "x"})["boylar"] == []
+# şemalar: tek sayfa ve bütün sayfalar ayrı saklanır, aynı ad üstüne yazar; şemadaki uygulama düzenden silinse de yüklenebilir
+k.deste_kaydet({"tuslar": [_o]})
+assert [(x["ad"], x["tum"]) for x in k.deste_sema_kaydet(" İş ", False, {"boy": "3x3", "tuslar": [_o, {"is": "yok"}]})] == [("İş", False)]
+k.deste_sema_kaydet("İş", True, {"boylar": ["6x4"], "yan": [_ky()], "tuslar": [None] * 24 + [{"is": "guc"}]}); v = k.deste_sema_kaydet("Çay", False, {"tuslar": [{"is": "sema", "d": "A", "ad": "A"}]})
+assert [(x["ad"], x["tum"]) for x in v] == [("Çay", False), ("İş", False), ("İş", True)] and v[2]["boylar"] == ["6x4"] and len(v[2]["tuslar"]) == 25 and v[2]["yan"][0]["d"] == "hiz", v
+assert (v[1]["boy"], len(v[1]["tuslar"])) == ("3x3", 1) and len(k.deste_sema_kaydet("İş", False, {"boy": "4x2", "tuslar": [_o]})) == 3
+k.deste_kaydet(None); k.ayar("phone_mouse", False); assert k.deste_kaydet(k.deste_semalar()[1])["tuslar"][0]["d"] == _o["d"]; k.ayar("phone_mouse", True)
+for ad in ("", "  ", None):
+    try: k.deste_sema_kaydet(ad, False, {}); assert False
+    except ValueError: pass
+assert [(x["ad"], x["tum"]) for x in k.deste_sema_sil("İş", False)] == [("Çay", False), ("İş", True)] and k.deste_semalar() == app.s["deste_semalar"] and r.DEFAULTS["deste_semalar"] == []
 # telefondaki yer hesabı (deste.js): taşıma ve tuş boyu değişince hiçbir tuş kaybolmaz, kaydırıcının altı hep boştur
 import shutil, subprocess
 if shutil.which("node"):
@@ -354,6 +365,11 @@ esit(buyuk.findIndex((t) => t?.n === 2), 6); esit(buyuk.findIndex((t) => t?.n ==
 esit(sayfasi(23, K1).no + "" + sayfasi(24, K1).no, "01"); esit(desteTasi([W(1, 6, 4)], 0, 24, K1), null);      // 6x4 widget 5x3 sayfaya sığmaz
 // sıcaklık / fan kareleri: 4 değer 2x2 dizilir, yazı kareden taşmaz; yer yoksa 16 pikselin altına iner (sıkışık liste)
 esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 3); esit(wYay(8, 100, 40)[1] < 16, true); esit(wYay(0, 100, 100)[1], 0);
+// sayfa temizleme ve şema yükleme: öteki sayfalar yerinde kalır, sona sığmayan geri çevrilir
+const D3 = { ...B, tuslar: [T(1), ...Array(14).fill(null), T(2), W(3, 2, 2), ...Array(13).fill(null), T(4)] }, bos1 = desteSayfaKoy(D3, 1, { boy: "5x3", tuslar: [] }), kucuk1 = desteSayfaKoy(D3, 1, { boy: "3x3", tuslar: [T(9)] });
+esit(bos1.tuslar[0].n + "" + bos1.tuslar[30].n + bos1.tuslar.filter(Boolean).length, "142"); esit(desteSayfaKoy(D3, 2, { boy: "5x3", tuslar: [] }).tuslar.length, 17);
+esit([kucuk1.tuslar[0].n, kucuk1.tuslar[15].n, kucuk1.tuslar[24].n, kucuk1.boylar.join()].join(" "), "1 9 4 5x3,3x3"); esit(saglam(kucuk1.tuslar, kucuk1), true);
+esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tuslar: [] }), null);
 esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
@@ -384,8 +400,10 @@ for _f in (lambda: k.tel_makro("t"), lambda: k.tel_kisayol("sc:1D")):
     try: _f(); assert False
     except PermissionError: pass
 izin_e.acik = _iz
+k.deste_sema_kaydet("M", False, {"tuslar": [{"is": "makro", "d": "t", "ad": "t"}]})
 k.deste_kaydet({"tuslar": [{"is": "makro", "d": "t", "ad": "t"}, {"is": "makro", "d": "t", "ad": "Zıpla"}, {"is": "kip", "d": "t", "ad": "t"}]})
 k.tuslar_kaydet({"makrolar": [{"name": "u", "mode": "hold", "steps": []}], "makro_ad": ["t", "u"]})      # makronun adı değişti: tuşu da izler
+assert next(x for x in k.deste_semalar() if x["ad"] == "M")["tuslar"][0]["d"] == "u"      # kayıtlı düzendeki tuş da izler
 assert [(t["d"], t["ad"]) for t in k.deste()["tuslar"]] == [("u", "u"), ("u", "Zıpla"), ("t", "t")]
 for _f in (lambda: k.tel_kisayol("mouse:left"), lambda: k.tel_makro("yok")):
     try: _f(); assert False

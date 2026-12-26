@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.68
+- Tuş ızgarasında bir sayfanın ya da bütün sayfaların tuşları tek seferde temizlenir: Düzenle > Sayfalar > "Tuşları temizle". Önce sorar; sayfaların tuş boyu ve sağdaki sabit kaydırıcılar kalır.
+- Izgaranın düzeni şema olarak saklanır: tek sayfa ya da bütün sayfalar, istediğin adla. Kayıtlı şemaya dokununca yüklenir. Şemalar bilgisayarda durur, eşleşmiş bütün telefonlarda görünür.
+- Telefondaki PC sayfası dört sekmeye ayrıldı: Ses, Güç, Fanlar, Telefon. Kamera ve Ek ekran artık PC > Telefon'da.
+- Bilgisayarda telefonla ilgili her şey (Telefondan kontrol, Telefon kamerası, Ek ekran) Sistem'den çıktı, menüdeki yeni Telefon sayfasında. "Telefondan kontrol" özelliği kapatılınca bu sayfa menüden kalkar.
+
 ## 14.67
 - Telefon ek ekranken tuş ızgarası artık arkada açılmaz: ek ekran birkaç dakika sonra kararmaz. Ek ekran kapanınca telefon yan duruyorsa ızgara geri gelir.
 - Ek ekran bir hatayla kapanırsa nedeni ızgaranın üstünde de yazar.

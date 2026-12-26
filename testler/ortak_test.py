@@ -59,7 +59,7 @@ assert not [k for k in stil if "soru" in k or "data-ipucu" in k], "'?' kurallarÄ
 with open(os.path.join(_KOK, "program", "dosyalar", "studio", "uygulama.py"), encoding="utf-8") as f:
     sayfalar = re.findall(r'\("(\w+)", "', re.search(r"PAGES = (.*?)\)\)", f.read(), re.S)[1])
 arama = re.findall(r'^  \["(\w+)", "([^"]*)", "([^"]*)"', re.search(r"const ARAMA = \[(.*?)\n\];", oku("kopru.js"), re.S)[1], re.M)
-assert len(sayfalar) == 11 and {s for s, _, _ in arama} == set(sayfalar)
+assert len(sayfalar) == 12 and {s for s, _, _ in arama} == set(sayfalar)
 for sayfa, panel, _ in arama:
     kaynak = oku(f"sayfalar/{sayfa}.html") + oku(f"sayfalar/{sayfa}.js")
     assert not panel or f'"{panel}"' in kaynak or f">{panel}<" in kaynak, f"aramadaki panel yok: {sayfa} > {panel}"

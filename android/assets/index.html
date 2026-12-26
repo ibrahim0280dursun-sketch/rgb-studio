@@ -94,7 +94,7 @@ function bulundu(liste) {            // Kabuk.bul'un yanıtı
   if (elleIp || bitis) tut = Date.now() + 10000;
   $("yazi").textContent = elleIp ? `${elleIp} adresinde RGB Studio bulunamadı.` : liste.length || sec ? "Bağlanacağın bilgisayarı seç."
     : bitis ? `${pc.ad} açılmadı ya da RGB Studio henüz başlamadı. Uyandırma yalnızca ev ağında çalışır; ${IOS ? "iPhone uygulamaları yalnızca uyuyan bilgisayarı uyandırabiliyor; kapalıyı açmak için App Store'dan bir \"Wake on LAN\" uygulaması kullan." : "BIOS'ta ağdan uyandırma (Wake on LAN) açık olmalı."}`
-    : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Sistem > Telefondan kontrol açık mı?";
+    : pc ? `${pc.ad} ${kapandi()}. Açılınca kendiliğinden bağlanır.` : "Bilgisayar bulunamadı. Telefon aynı Wi-Fi'da mı, RGB Studio'da Telefon > Telefondan kontrol açık mı?";
   elleIp = ""; bitis = 0;
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) ara(); });

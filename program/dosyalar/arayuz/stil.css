@@ -374,7 +374,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .gc-ust { margin: 10px 0; }
 .gc-uc { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--bosluk); margin-top: 10px; }
 
-/* ---- Sistem > Telefondan kontrol: solda bağlanma, sağda izinler, altta telefonlar; düğmeler eşit ---- */
+/* ---- Telefon > Telefondan kontrol: solda bağlanma, sağda izinler, altta telefonlar; düğmeler eşit ---- */
 .telefon-kart { display: grid; gap: 12px; justify-items: start; }
 .telefon-kart > * { margin: 0 !important; }
 .telefon-kart > .satir, .telefon-kart > .baslik-alt { width: 100%; box-sizing: border-box; }

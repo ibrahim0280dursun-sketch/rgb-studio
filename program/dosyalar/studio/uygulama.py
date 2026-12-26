@@ -41,7 +41,7 @@ from .duzen import Duzen
 from .motor import Motor
 
 PAGES = (("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"),
-         ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("tema", "Tema"), ("sistem", "Sistem"))      # telefondaki sırayla
+         ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem"))      # telefondaki sırayla
 
 
 class App(Modlar, IsikAyarlari, Duzen, Motor):

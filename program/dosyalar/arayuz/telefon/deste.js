@@ -4,7 +4,7 @@ let deste = null, desteAcik = false;      // deste: {yatay, gecis_dikey, boy, bo
 let desteDuzen = false;                   // düzenleniyor: dokununca form açılır, sürükleyince yer değişir
 const DESTE_EN_COK = 120;                 // deste.py EN_COK
 const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekranı açık tutabiliyor mu (2.6)
-const IZIN_YOK = "Bilgisayarda izin ver: Sistem > Telefondan kontrol";
+const IZIN_YOK = "Bilgisayarda izin ver: Telefon > Telefondan kontrol";
 const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕"];
 
 // bilgisayardaki tuşlar ve makrolar: {tuslar: [[kod, ad]] (ilk dördü Ctrl, Shift, Alt, Windows), makrolar: [ad] | null (özellik kapalı), calisan: [ad]}
@@ -325,6 +325,15 @@ function desteDiz(l, b0, b, no) {
   while (y.length && !y.at(-1)) y.pop();
   return doldur(y);
 }
+// no. sayfanın yerine {boy, tuslar} koyar (boş liste: sayfayı temizler); öteki sayfalar yerinde kalır, sona sığmazlarsa null
+function desteSayfaKoy(d, no, { boy, tuslar }) {
+  const p = sayfalar(d)[no], boylar = Array.from({ length: Math.max(no + 1, d.boylar?.length || 0) }, (_, j) => j === no ? boy : d.boylar?.[j] || d.boy);
+  const yeni = { ...d, boylar }, n = sayfalar(yeni)[no].n;
+  const l = [...Array.from({ length: p.bas }, (_, i) => d.tuslar[i]), ...Array.from({ length: n }, (_, i) => tuslar[i]), ...d.tuslar.slice(p.bas + p.n)];
+  if (l.some((t, i) => t && !yerler(i, olcu(t), yeni))) return null;
+  while (l.length && !l.at(-1)) l.pop();
+  return { ...yeni, tuslar: doldur(l) };
+}
 // i'deki tuşu j'ye taşır, yerler takas edilir; küçük tuş büyüğün üstüne bırakılınca büyük olan onun yerine geçer
 function desteTasi(l, i, j, b) {
   const hedef = sahipler(l, b)[j];
@@ -360,6 +369,7 @@ function desteCiz() {
     $("deste-duzenle").textContent = desteDuzen ? "Bitti" : "Düzenle";
     $("deste-duzenle").classList.toggle("secili", desteDuzen);
     $("deste-ayar").hidden = UZAK || desteDuzen;
+    $("deste-sayfa-is").hidden = !desteDuzen;
   });
   for (const b of $("deste-sayfalar").querySelectorAll(".deste-tus")) {
     const t = deste.tuslar[b.dataset.yer];
@@ -721,6 +731,48 @@ $("deste-ayar").onclick = async () => {
   }
   if (l) desteKaydet({ ...yeni, tuslar: l, yan });
   else uyar(new Error("Bütün tuşlar bu düzene sığmıyor"));
+};
+// ---- sayfalar: temizleme ve şemalar (adla saklanan düzen; bilgisayarda durur) ----
+$("deste-sayfa-is").onclick = async () => {
+  let semalar = await eylem("deste_semalar"), tum = false, sil = false;
+  if (!semalar) return;
+  const no = desteSayfa(), p = sayfalar(deste)[no], buSayfa = { ...deste, boy: `${p.s}x${p.r}`, boylar: [], yan: null, tuslar: deste.tuslar.slice(p.bas, p.bas + p.n) };
+  const dolu = () => (tum ? deste : buSayfa).tuslar.some(Boolean), neresi = () => tum ? "Bütün sayfalar" : `${no + 1}. sayfa`;
+  const ad = el("input", { type: "text", maxLength: 40, ariaLabel: "Yeni şemanın adı", autocomplete: "off" }), govde = el("div", { className: "deste-ayarlar" });
+  let is = null;                          // seçilen iş, pencere kapanınca yapılır
+  const sec = (f) => { is = f; $("pencere").close(""); };
+  const bizim = () => semalar.filter((x) => x.tum === tum);
+  const temizle = async () => {
+    if (!await pencere(tum ? "Bütün sayfalardaki tuşlar silinsin mi?" + (deste.yan ? " Sağdaki sabit kaydırıcılar kalır." : "") : `${no + 1}. sayfadaki tuşlar silinsin mi?`, "Temizle")) return;
+    desteKaydet(tum ? { ...deste, tuslar: [] } : desteSayfaKoy(deste, no, { ...buSayfa, tuslar: [] }));
+  };
+  const yukle = async (x) => {
+    if (dolu() && !await pencere(`${neresi()} silinip yerine "${x.ad}" gelsin mi?`, "Yükle")) return;
+    const yeni = tum ? { ...deste, boy: x.boy, boylar: x.boylar, yan: x.yan, tuslar: x.tuslar } : desteSayfaKoy(deste, no, x);
+    if (yeni) desteKaydet(yeni); else uyar(new Error("Sığmıyor: sonraki sayfalarda yer kalmıyor"));
+  };
+  const cizGovde = () => {
+    const l = bizim();
+    let n = l.length + 1;
+    while (l.some((x) => x.ad === `Şema ${n}`)) n++;
+    ad.placeholder = `Şema ${n}`;
+    const temiz = tus("Tuşları temizle", false, () => sec(temizle));
+    temiz.disabled = !dolu();
+    govde.replaceChildren(
+      desteSira([[false, `Bu sayfa (${no + 1}.)`], [true, "Tüm sayfalar"]], tum, (x) => { tum = x; sil = false; cizGovde(); }), temiz,
+      el("b", { textContent: tum ? "Tüm sayfalar şemaları" : "Sayfa şemaları" }),
+      ...(l.length ? [desteIzgara(...l.map((x) => tus((sil ? "✕  " : "") + x.ad, false, async () => {
+        if (!sil) return sec(() => yukle(x));
+        semalar = await eylem("deste_sema_sil", x.ad, x.tum) || semalar;
+        sil = bizim().length > 0; cizGovde();
+      }))), desteAnahtar("Şema sil", sil, () => { sil = !sil; cizGovde(); })] : [el("p", { className: "ipucu", textContent: "Henüz yok. Aşağıdan şu anki tuşları kaydedersen burada görünür, dokununca yüklenir." })]),
+      el("b", { textContent: `Şu anki tuşları kaydet (${neresi().toLocaleLowerCase("tr")})` }), ad);
+  };
+  cizGovde();
+  if (!await pencere("Sayfalar ve şemalar", "Şemayı kaydet", govde)) return is?.();
+  const yeniAd = ad.value.trim() || ad.placeholder;
+  if (bizim().some((x) => x.ad === yeniAd) && !await pencere(`"${yeniAd}" şemasının üstüne yazılsın mı?`, "Üstüne yaz")) return;
+  if (await eylem("deste_sema_kaydet", yeniAd, tum, tum ? deste : buSayfa)) $("deste-sayfa-is").onclick();      // listede görünsün
 };
 $("deste-yatay").onclick = () => { if (deste) desteKaydet({ ...deste, yatay: !deste.yatay }); };
 
