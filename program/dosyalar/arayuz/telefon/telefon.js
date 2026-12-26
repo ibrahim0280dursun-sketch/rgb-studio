@@ -127,6 +127,32 @@ function tus(yazi, secili, tikla, alt) {
   return b;
 }
 
+// basılı tutulan düğme işini yineler; yap() false dönünce durur. Bırakınca gelen tıklama ayrıca saymasın: tutuldu()
+let tutmaSon = -1e9;
+const tutuldu = () => performance.now() - tutmaSon < 100;
+function tekrarla(b, yap) {
+  b.addEventListener("pointerdown", (o) => {
+    if (!o.isPrimary) return;
+    let basili = true, basladi = false;
+    const sayac = setTimeout(async () => {
+      basladi = true;
+      while (basili && !document.hidden) {
+        const an = performance.now();
+        if (await yap() === false) return;
+        await new Promise((bitti) => setTimeout(bitti, 120 - (performance.now() - an)));
+      }
+    }, 450);
+    const birak = (e) => {                // pencerede dinlenir: düğme o arada yeniden çizilmiş olabilir
+      if (e.pointerId !== o.pointerId) return;
+      basili = false; clearTimeout(sayac);
+      if (basladi) tutmaSon = performance.now();
+      removeEventListener("pointerup", birak, true); removeEventListener("pointercancel", birak, true);
+    };
+    addEventListener("pointerup", birak, true); addEventListener("pointercancel", birak, true);
+  });
+  b.oncontextmenu = (o) => o.preventDefault();         // uzun basınca telefonun menüsü açılmasın
+}
+
 // ---- pencere: onay ve renk seçici (Android uygulamasındaki tarayıcı, sistemin renk seçicisini açmaz) ----
 function pencere(yazi, evet, ...govde) {
   $("pencere-yazi").textContent = yazi; $("pencere-evet").textContent = evet;
@@ -478,10 +504,15 @@ function fareIzni(acik) {
   $("fare-izin").textContent = $("ekran-izin").textContent = UZAK ? "Bu sayfa yalnızca evdeki ağda çalışır."
     : "Bu sayfa için bilgisayarda izin ver: Sistem > Telefondan kontrol > \"Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin\".";
   if (acik) ekranOku();
-  if (acik) py("ekranlar").then((l) => {
+}
+// her yoklamada: ekran sonradan takılıp çıkarılabilir
+function ekranListesi(l) {
+  degistiyse("ekranlar", l, () => {
+    ekranlar = l;
     $("ekranlar").hidden = l.length < 2;
     $("ekranlar").replaceChildren(...l.map((ad, i) => tus(ad, false, () => girdi("e", i))));
-  }).catch(() => { fareAcik = null; });      // sonraki yoklamada yeniden denenir
+    ekranCiz();
+  });
 }
 
 const hiz = $("imlec-hizi");
@@ -542,7 +573,9 @@ $("oyuna-don").onclick = async () => {
   if (await eylem("oyuna_don") === false) uyar(new Error("Ana ekranda tam ekran bir oyun bulunamadı"));
 };
 $("tuslar").append(...[["Esc", "esc"], ["↑", "yukari"], ["Sil", "sil"], ["←", "sol"], ["Enter", "enter"], ["→", "sag"], ["Tab", "tab"], ["↓", "asagi"], ["Windows", "win"]].map(([ad, k]) => {
-  const b = tus(ad, false, () => { girdi("k", k); if (k !== "sil") yaziSil(); else if ($("yazi").value) yaziSil([...$("yazi").value].slice(0, -1).join("")); });
+  const bas = () => { girdi("k", k); if (k !== "sil") yaziSil(); else if ($("yazi").value) yaziSil([...$("yazi").value].slice(0, -1).join("")); };
+  const b = tus(ad, false, () => { if (!tutuldu()) bas(); });
+  if (["sil", "yukari", "asagi", "sol", "sag"].includes(k)) tekrarla(b, bas);
   b.onpointerdown = (o) => o.preventDefault();         // telefonun klavyesi kapanmasın
   return b;
 }));
@@ -745,6 +778,7 @@ async function yokla() {
     zamanCiz(d.zaman);
     $("medya").hidden = $("ses-bolum").hidden = !d.ses || UZAK;             // evde; bilgisayarda Sistem > Özellikler'den kapatılabilir
     fareIzni(!!d.fare);
+    ekranListesi(d.ekranlar);
     gucAcik = d.guc;
     kipYaz(d.kipler);
     if (!d.kipler) kipler = null;

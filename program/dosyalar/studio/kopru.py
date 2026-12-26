@@ -53,6 +53,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
     def __init__(self, app):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
+        self._sema_geri = None        # telefondaki şema tuşunun döneceği ışıklar (sema_degistir)
         self._zamanli = None          # telefondan uyku zamanlayıcısı: (eylem, dolacağı an, Timer)
         self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
         self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir
@@ -292,7 +293,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
-                **({"ses": self._acik("ses"), "zaman": self._zaman()} if telefondan
+                **({"ses": self._acik("ses"), "zaman": self._zaman(), "ekranlar": self.ekranlar()} if telefondan
                    else {"ikon": "data:image/png;base64," + "".join(ICON_B64.split())}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}

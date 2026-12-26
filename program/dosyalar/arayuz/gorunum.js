@@ -60,13 +60,14 @@ document.addEventListener("animationend", e => e.target.classList.remove("basild
 
 // ---- Modlar sayfası (bilgisayar ve telefon; Python: kipler.py) ----
 const kucuk = s => s.toLocaleLowerCase("tr").replace(/ı/g, "i");      // "disc" ve "DISC" aynı sonucu bulsun
+const aramaMetni = s => kucuk(s).replace(/[^\p{L}\p{N}]+/gu, "");      // "counter strike", "Counter-Strike 2"yi bulsun
 // Yazılana uyan uygulamalar ve (adres yazıldıysa) site: {liste: [{ad, ac, alt}], ipucu}. varMi(ac): zaten ekli
 function adayBul(yazi, uygulamalar, varMi) {
   const y = yazi.trim(), liste = [];
   if (/^(https?:\/\/)?[\w-]+(\.[\w-]+)+([\/?#]\S*)?$/i.test(y)) {
     try { const u = new URL(/^https?:/i.test(y) ? y : "https://" + y); liste.push({ ad: u.hostname.replace(/^www\./, ""), ac: u.href.replace(/'/g, "%27"), alt: "Site" }); } catch (e) { /* adres değil */ }
   }
-  const bulunan = (uygulamalar || []).filter(u => kucuk(u.ad).includes(kucuk(y)) && !varMi(u.ac));
+  const bulunan = (uygulamalar || []).filter(u => aramaMetni(u.ad).includes(aramaMetni(y)) && !varMi(u.ac));
   liste.push(...bulunan.slice(0, 10));
   return { liste, ipucu: !uygulamalar ? "Uygulamalar okunuyor…" : bulunan.length > 10 ? `${bulunan.length - 10} uygulama daha var; adını yazarak daralt.` : liste.length ? "" : "Bulunamadı." };
 }

@@ -103,7 +103,7 @@ class KopruIsik:
             "yonler": list(DIRECTIONS), "yon_secili": len(sel),
             "yon_ozel": any((a.layout.get(z) or {}).get("dir") or (a._group_of(z) or {}).get("dir") for z in sel),
             "gruplar": groups,
-            "semalar": [{"ad": p["name"], "fav": bool(p.get("fav"))} for p in a.layout_presets],
+            "semalar": [{"ad": p["name"], "fav": bool(p.get("fav"))} for p in a.layout_presets], "sema_acik": self._sema_acik(),
             "tepki": {"kb": a.react_kb, "ms": a.react_ms, "kb_sec": list(KB_REACTIONS), "ms_sec": list(MOUSE_REACTIONS),
                       "isik": {k: to_hex(c) if c else "" for k, c in a.react_light.items()},
                       "sure": {"kb": [react_life(a.react_kb, a.react_time["kb"]), bool(a.react_time["kb"])],
@@ -407,6 +407,26 @@ class KopruIsik:
         a._load_preset(ad)
         self.sec([])
         return self._isik()
+
+    def sema_degistir(self, ad):
+        """Telefondaki şema tuşu: yükler; o şema hâlâ yüklüyken yeniden basınca önceki ışıklara döner."""
+        a = self._app
+        if ad == self._sema_acik():
+            geri, self._sema_geri = self._sema_geri, None
+            a._apply_preset(geri["once"])
+            self.sec([])
+            return self._isik()
+        if not any(p["name"] == ad for p in a.layout_presets):
+            raise ValueError("Bu şema silinmiş")
+        once = a._preset_data()
+        self.sema_yukle(ad)
+        self._sema_geri = {"ad": ad, "once": once, "sonra": a._preset_data()}
+        return self._isik()
+
+    def _sema_acik(self):
+        """sema_degistir'in yüklediği şemanın adı; sonradan bir şey değiştiyse "" (geri dönmek o değişikliği silerdi)."""
+        g = self._sema_geri
+        return g["ad"] if g and g["sonra"] == self._app._preset_data() else ""
 
     def sema_sil(self, ad):
         a = self._app

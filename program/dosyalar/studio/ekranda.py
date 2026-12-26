@@ -1,12 +1,16 @@
-"""Uygulamayı ya da siteyi seçilen ekranda açar (14.4): Başlat menüsündeki uygulamalar listelenir, açılan pencere bulunur,
+"""Uygulamayı ya da siteyi seçilen ekranda açar (14.4): Başlat menüsündeki uygulamalar ve Steam oyunları listelenir, açılan pencere bulunur,
 o ekrana taşınır ve büyütülür (site: ayrı tarayıcı penceresi, F11 ile tam ekran). İzin denetimi köprüdedir (`phone_mouse`).
 
-Açılacak şey ("ac"): "https://…" ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
+Açılacak şey ("ac"): "https://…", "steam://rungameid/…" ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
 olarak çalışır, açtığı uygulamaya bu hak geçmemeli.
 
-Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), fare (ekranlar, pencereler), kayit (write_log), tuslar (send_key)
+Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), duvar (steam_kutuphaneleri), fare (ekranlar, pencereler), kayit (write_log), tuslar (send_key)
 """
+import base64
 import ctypes
+import functools
+import glob
+import io
 import json
 import os
 import re
@@ -17,12 +21,14 @@ import time
 
 from . import fare
 from .ayarlar import APP_DIR, tr_key
+from .duvar import steam_kutuphaneleri
 from .kayit import write_log
 from .tuslar import send_key
 
 ADRES = re.compile(r"https?://[^\s\"'<>`]{3,900}")      # kısayolun seçenek alanı ~1000 karakter
 YOUTUBE = re.compile(r"https://(www\.)?youtube\.com/")
-SITE_SN, UYGULAMA_SN = 20, 60          # pencere bu kadar beklenir
+STEAM = "steam://rungameid/"           # Başlat menüsündeki Steam oyunlarının kimliği de böyledir
+SITE_SN, UYGULAMA_SN, STEAM_SN = 20, 60, 180      # pencere bu kadar beklenir (Steam önce kendisi açılır, oyunu eşitler)
 YERLESME_SN = 10                       # açılış resmi (splash) kapanıp asıl pencere gelebilir: bu kadar izlenir
 _KABUK = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow"}
 _ELE = re.compile(r"\.(chm|html?|txt|url|pdf)$|^https?:|uninstall|unins\d+|kaldır", re.I)        # yardım dosyası, bağlantı, kaldırıcı
@@ -36,15 +42,101 @@ def _powershell(komut, sure=30):
                           capture_output=True, encoding="utf-8", errors="replace", timeout=sure, creationflags=_NO_WINDOW).stdout
 
 
+def steam_oyunlari():
+    """Kurulu Steam oyunları [{"ad", "ac"}]."""
+    cikti = []
+    for kutuphane in steam_kutuphaneleri():
+        for yol in glob.glob(os.path.join(glob.escape(kutuphane), "steamapps", "appmanifest_*.acf")):
+            try:
+                with open(yol, encoding="utf-8", errors="replace") as f:
+                    d = dict(re.findall(r'"(appid|name|StateFlags)"\s+"([^"]*)"', f.read()))
+                if int(d["StateFlags"]) & 4 and d["appid"].isdigit() and d["appid"] != "228980":      # 4: kurulu; 228980: Steam'in ortak paketi
+                    cikti.append({"ad": d["name"].strip(), "ac": STEAM + d["appid"]})
+            except (OSError, KeyError, ValueError):      # yarım yazılmış dosya
+                pass
+    return cikti
+
+
 def uygulamalar(yenile=False):
-    """Başlat menüsündeki uygulamalar [{"ad", "ac"}], Türkçe sıralı."""
+    """Başlat menüsündeki uygulamalar ve Steam oyunları [{"ad", "ac"}], Türkçe sıralı."""
     global _liste
     if _liste is None or yenile:
         ham = json.loads(_powershell("ConvertTo-Json @(Get-StartApps | Select-Object Name,AppID)") or "[]")
-        _liste = sorted(({"ad": u["Name"], "ac": u["AppID"]} for u in ham
-                         if u["Name"] and '"' not in u["AppID"] and not _ELE.search(u["AppID"]) and not _ELE.search(u["Name"])),
-                        key=lambda u: tr_key(u["ad"]))
+        liste = [{"ad": u["Name"], "ac": u["AppID"]} for u in ham
+                 if u["Name"] and '"' not in u["AppID"] and not _ELE.search(u["AppID"]) and not _ELE.search(u["Name"])]
+        _liste = sorted({u["ac"]: u for u in [*liste, *steam_oyunlari()]}.values(), key=lambda u: tr_key(u["ad"]))      # Başlat menüsünde de olan oyun bir kez
     return _liste
+
+
+# ---- uygulamanın simgesi (telefondaki tuş) ----
+def _steam_simgesi(no):
+    """Oyunun simge dosyası: Windows'un kaldırma listesindeki .ico, yoksa Steam'in küçük resmi; bulunamazsa ""."""
+    import winreg
+    for gorunum in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+        try:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App {no}", 0, winreg.KEY_READ | gorunum) as k:
+                yol = winreg.QueryValueEx(k, "DisplayIcon")[0]
+            if os.path.isfile(yol):
+                return yol
+        except OSError:
+            pass
+    # steam_kutuphaneleri'nin ilki Steam'in kendi klasörüdür; adı 40 haneli olan 32 x 32 simgedir, ötekiler afiş
+    klasor = os.path.join(next(iter(steam_kutuphaneleri()), ""), "appcache", "librarycache", no)
+    return next((y for y in glob.glob(os.path.join(glob.escape(klasor), "*.jpg")) if re.fullmatch(r"[0-9a-f]{40}\.jpg", os.path.basename(y))), "")
+
+
+def _kabuk_resmi(ac, boy):
+    """Başlat menüsündeki uygulamanın simgesi (PIL); Windows'un Başlat'ta gösterdiği resim."""
+    from ctypes import wintypes as W
+    from PIL import Image
+    ole, shell, gdi = ctypes.OleDLL("ole32"), ctypes.OleDLL("shell32"), ctypes.WinDLL("gdi32")
+    com = lambda p, i, *a: ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *[type(x) for x in a])(
+        ctypes.cast(p, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents[i])(p, *a)
+    iid, nesne, resim = (ctypes.c_byte * 16)(), ctypes.c_void_p(), ctypes.c_void_p()
+    ole.CoUninitialize.restype = None
+    ole.CoInitializeEx.restype = ctypes.c_long          # S_FALSE / başka kipte açılmış: hata değil
+    acildi = ole.CoInitializeEx(None, 0) >= 0
+    try:
+        ole.IIDFromString("{bcc18b79-ba16-442f-80c4-8a59c30c463b}", iid)      # IShellItemImageFactory
+        shell.SHCreateItemFromParsingName(ctypes.c_wchar_p("shell:AppsFolder\\" + ac), None, iid, ctypes.byref(nesne))
+        com(nesne, 3, W.SIZE(boy, boy), ctypes.c_int(4), ctypes.pointer(resim))      # GetImage, SIIGBF_ICONONLY
+        gdi.GetDIBits.argtypes = [W.HDC, W.HANDLE, W.UINT, W.UINT, ctypes.c_void_p, ctypes.c_void_p, W.UINT]
+        gdi.CreateCompatibleDC.restype, gdi.DeleteDC.argtypes = W.HDC, [W.HDC]
+        bilgi = (ctypes.c_byte * 40)()                  # BITMAPINFOHEADER: 32 bit, yukarıdan aşağı
+        ctypes.memmove(bilgi, b"".join(int(v).to_bytes(n, "little", signed=True) for v, n in ((40, 4), (boy, 4), (-boy, 4), (1, 2), (32, 2))), 16)
+        ham, dc = ctypes.create_string_buffer(boy * boy * 4), gdi.CreateCompatibleDC(None)
+        try:
+            if gdi.GetDIBits(dc, resim, 0, boy, ham, bilgi, 0) != boy:
+                raise OSError("simge okunamadı")
+        finally:
+            gdi.DeleteDC(dc)
+        return Image.frombytes("RGBA", (boy, boy), ham.raw, "raw", "BGRa")      # BGRa: saydamlıkla çarpılmış renk
+    finally:
+        if resim:
+            gdi.DeleteObject(resim)
+        if nesne:
+            com(nesne, 2)
+        if acildi:
+            ole.CoUninitialize()
+
+
+@functools.lru_cache(200)
+def simge(ac, boy=96):
+    """Uygulamanın simgesi "data:image/png;base64,…"; bulunamazsa ""."""
+    from PIL import Image
+    try:
+        if ac.startswith(STEAM):
+            with Image.open(_steam_simgesi(ac[len(STEAM):])) as r:      # .ico: en büyük boyu açılır
+                r = r.convert("RGBA")
+        else:
+            r = _kabuk_resmi(ac, boy)
+        r.thumbnail((boy, boy))
+        b = io.BytesIO()
+        r.save(b, "PNG")
+        return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+    except (OSError, ValueError) as e:
+        write_log(f"Uygulama simgesi ({ac}): {e!r}")
+        return ""
 
 
 def tarayici():
@@ -57,6 +149,8 @@ def tarayici():
 
 def baslat(ac):
     """Uygulamayı ya da siteyi (ayrı pencerede) açar; taşımaz."""
+    if ac.startswith(STEAM):
+        return subprocess.Popen(["explorer.exe", ac])
     if not ADRES.fullmatch(ac):
         return subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + ac])
     exe = tarayici()
@@ -179,6 +273,14 @@ class Ekranda:
         threading.Thread(target=self._is, args=(ac, ekran, self._sira, bitti), name="ekranda", daemon=True).start()
         return bitti.wait(bekle)
 
+    def kucult(self, ac):
+        """Buradan açılan pencere öndeyse simge durumuna küçültür (kapatmaz: kaydedilmemiş iş kaybolmasın); değilse False."""
+        h = self._onceki(ac)
+        if not h or U.GetForegroundWindow() != h:
+            return False
+        U.ShowWindowAsync(h, 6)
+        return True
+
     def _is(self, ac, ekran, sira, bitti):
         try:
             site = bool(ADRES.fullmatch(ac))
@@ -196,10 +298,11 @@ class Ekranda:
             exe = os.path.basename(tarayici()).lower() if site else ""
             once, on = set(fare._pencereler()), U.GetForegroundWindow()
             baslat(ac)
-            son = time.time() + (SITE_SN if site else UYGULAMA_SN)
+            steam = ac.startswith(STEAM)
+            son = time.time() + (SITE_SN if site else STEAM_SN if steam else UYGULAMA_SN)
             while time.time() < son and sira == self._sira:
                 time.sleep(.2)
-                h = self._bul(once, on, exe)
+                h = self._bul(once, on, exe, ("steam.exe", "steamwebhelper.exe") if steam else ())      # oyun beklenir, Steam'in "Başlatılıyor" penceresi değil
                 if not h:
                     continue
                 time.sleep(.5)             # pencere kendi yerini ayarlasın, sonra taşınsın
@@ -219,9 +322,9 @@ class Ekranda:
             write_log(f"Ekranda aç ({ac}): {e!r}")
 
     @staticmethod
-    def _bul(once, on, exe):
+    def _bul(once, on, exe, haric=()):
         """Açılıştan sonra beliren pencere; yoksa zaten açıkken öne gelen (tek kopya çalışan uygulama)."""
-        uygun = lambda h: _asil_pencere(h) and (not exe or _exe(h) == exe)
+        uygun = lambda h: _asil_pencere(h) and (not exe or _exe(h) == exe) and not (haric and _exe(h) in haric)
         yeni = next((h for h in fare._pencereler() if h not in once and uygun(h)), None)
         if yeni or exe:
             return yeni
