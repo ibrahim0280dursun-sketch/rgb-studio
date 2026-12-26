@@ -6,6 +6,7 @@
 - Tuş ızgarasında uygulamanın kendi simgesi kullanılabilir. Uygulama seçince kendiliğinden gelir, istersen başka simge seçersin.
 - Yanan tuşa yeniden basınca önceki seçime döner: efekt, şema, parlaklık ve ses çıkışı. Penceresi önde olan uygulamanın tuşu onu küçültür, kapatmaz.
 - Ses aç / kıs, tek tuşluk klavye kısayolları ve Fare sayfasındaki oklarla Sil, basılı tutunca yinelenir. Alt + F4 gibi birleşimler yinelenmez.
+- Tuş ızgarasında sayfalar yukarı aşağı da geçilebilir: ızgaranın ayarları > Sayfa geçişi > Dikey.
 - Tuş ızgarasında her zaman en az üç sayfa var: sağa sola kaydır ya da alttaki noktalara dokun.
 
 ## 14.56

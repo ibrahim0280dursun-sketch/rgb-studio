@@ -38,7 +38,7 @@ DEFAULTS = {
     "phone_uac": False,      # ... yönetici izni (UAC) ekranında da (izin_ekrani.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)
-    "deste": {"yatay": True, "boy": "5x3", "acik": True, "karart": 5, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
+    "deste": {"yatay": True, "gecis_dikey": False, "boy": "5x3", "acik": True, "karart": 5, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
         {"is": "guc", "d": "", "ad": "Işıklar", "simge": "💡", "renk": ""},
         {"is": "kip", "d": "oyun", "ad": "Oyun modu", "simge": "🎮", "renk": ""},
         {"is": "ac", "d": "https://www.youtube.com/", "ad": "YouTube", "simge": "📺", "renk": "", "ekran": 1},
