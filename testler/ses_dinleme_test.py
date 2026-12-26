@@ -54,6 +54,13 @@ Synth.mode="drone"; time.sleep(0.6); b0=r.AUDIO.snapshot()["beats"]; time.sleep(
 print("sürekli basta yanlış vuruş:", b1-b0); assert b1-b0<=1
 r.AUDIO.stop(); time.sleep(0.5)
 
+# --- ekolayzır kartının canlı çubukları: ışıklar dinlemezken de çalışır, sorulmayınca dinleme durur
+from studio.ekolayzir import BANTLAR
+for _ in range(20): db=r.AUDIO.canli(BANTLAR); time.sleep(.05)
+print("canlı bantlar (dB):", db)
+assert len(db)==19 and not r.AUDIO.active and abs(db[10]+26)<=1 and db[2]>-7 and db[2]-max(db[0],db[4])>10 and max(db[13:])<-60      # 1 kHz'de 0,05'lik ton, 60 Hz'de 0,6
+time.sleep(1.7); t=Synth.t; time.sleep(.3); assert Synth.t==t, "sorulmayınca dinleme durur"
+
 # --- ses: soundcard okurken bozulursa PyAudioWPatch'e geçmeli
 class BadSC:
     name="soundcard"

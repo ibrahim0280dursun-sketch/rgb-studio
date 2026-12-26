@@ -63,13 +63,15 @@ sayfalar.ses = (() => {
   // hedef: bantları ekranda duran çıkış; ses bu arada başkasına geçtiyse (kulaklık açıldı) köprü yazmaz, güncel durumu verir
   const eqGonder = tekTek(a => eqIs("eq_bant", ...a));
   const eqBant = () => eqKart.bantlar.map(k => +k.giris.value);
+  const eqGucGonder = tekTek(a => eqIs("eq_guc", ...a));
+  function eqGucYolla(bitti) { eqNo++; eqGucGonder([+eqKart.guc.value, bitti, eqKart.hedef]); }
   function eqYolla(bitti) { eqNo++; eqIsaret(); eqGonder([eqBant(), bitti, eqKart.hedef]); }
   function eqBantYaz(bant) { eqKart.bantlar.forEach((k, i) => k.giris.value = bant[i]); eqCiz(eqKart); }
   function eqUygula(ad, bant) { eqSecim = ad; eqBantYaz(bant); eqYolla(true); }
   const isaretli = x => (x > 0 ? "+" : "") + x;
 
-  // Dikey bantlar: gerçek kaydırıcılar (tek sıradakiler dar ara bant); arkalarında bantların birlikte verdiği eğri; en yüksek ve en alçak kaydırıcının dışına çıkmaz: hepsi +12 ise çizgi de +12'de düz (hesap: ses-eklentisi/suzgec.h)
-  const EQ_CIZIM = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+  // Dikey bantlar: gerçek kaydırıcılar (tek sıradakiler dar ara bant); arkalarında sesin eğrisi ve canlı çubuklar
+  const EQ_CIZIM = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="ses-eq-canli"/>
     <linearGradient id="ses-eq-gecis" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>
     <line x1="0" x2="100" y1="50" y2="50"/><polygon fill="url(#ses-eq-gecis)"/><polyline/></svg>`;
   function eqBantKur(f, i) {
@@ -83,26 +85,33 @@ sayfalar.ses = (() => {
     kutu.append(giris, ad);
     return { kutu, giris, deger, f };
   }
-  const eqDb = (bantlar, f) => bantlar.reduce((t, { giris, f: orta }, i) => {
-    const db = +giris.value;
-    if (!db) return t;
-    const x = f / orta, a = 10 ** (db / 40), q = i % 2 ? 2 : 1.41, u = (1 - x * x) ** 2;
-    return t + 10 * Math.log10((u + (a * x / q) ** 2) / (u + (x / (a * q)) ** 2));
-  }, 0);
   function eqCiz({ bantlar, alan }) {
-    const n = bantlar.length, egri = [];
-    for (const { giris, deger } of bantlar) {
-      deger.textContent = isaretli(+giris.value);
-      giris.setAttribute("aria-valuetext", isaretli(+giris.value) + " dB");
+    const v = bantlar.map(k => +k.giris.value), n = v.length, nokta = [];
+    bantlar.forEach(({ giris, deger }, i) => {
+      deger.textContent = isaretli(v[i]);
+      giris.setAttribute("aria-valuetext", isaretli(v[i]) + " dB");
+    });
+    for (let t = 0; t <= n - 1; t += .125) {              // ses tam kaydırıcılardan geçer (ekolayzir.filtre), arası yumuşak geçiş
+      const i = Math.min(Math.floor(t), n - 2), k = (1 - Math.cos(Math.PI * (t - i))) / 2;
+      nokta.push(`${(t + .5) * 100 / n},${(12 - v[i] - (v[i + 1] - v[i]) * k) / .24}`);
     }
-    for (let t = 0; t <= n - 1; t += .25) {
-      const i = Math.min(Math.floor(t), n - 2), f = bantlar[i].f * (bantlar[i + 1].f / bantlar[i].f) ** (t - i);
-      egri.push([(t + .5) * 100 / n, eqDb(bantlar, f)]);
-    }
-    const v = bantlar.map(k => +k.giris.value), ust = Math.max(0, ...v), alt = Math.min(0, ...v);
-    const nokta = egri.map(([x, db]) => `${x},${(12 - Math.max(alt, Math.min(ust, db))) / .24}`);
     alan.querySelector("polyline").setAttribute("points", nokta.join(" "));
     alan.querySelector("polygon").setAttribute("points", `${nokta.join(" ")} ${100 - 50 / n},100 ${50 / n},100`);
+  }
+
+  // Canlı çubuklar: çalan sesin bantlardaki düzeyi. Yalnızca kart görünürken ve ekolayzır açıkken sorulur, sorulmayınca dinleme durur.
+  let canliZaman = null, canliBoy = [];
+  async function canliOku() {
+    clearTimeout(canliZaman);
+    const k = eqKart;
+    if (!k?.kok.isConnected) return;
+    const goster = eqSon?.acik && eqSon.hedef && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let db = [];
+    if (goster) try { db = await py("eq_canli") || []; } catch (e) { console.error(e); }
+    const n = k.bantlar.length, g = 100 / n;
+    canliBoy = k.bantlar.map((_, i) => goster ? Math.max(0, Math.min(100, ((db[i] ?? -90) + 66) / .66), (canliBoy[i] || 0) - 7) : 0);      // -66..0 dB; yavaş iner
+    k.canli.setAttribute("d", canliBoy.map((b, i) => b ? `M${i * g + g * .14},100v${-b}h${g * .72}v${b}z` : "").join(""));
+    if (k === eqKart && k.kok.isConnected) { clearTimeout(canliZaman); canliZaman = setTimeout(canliOku, goster ? 60 : 1000); }
   }
   const eqSecili = () => {
     const b = eqBant(), uyan = [...eqSon.hazir, ...eqSon.benim].filter(h => h.bant.every((x, i) => x === b[i]));
@@ -153,16 +162,20 @@ sayfalar.ses = (() => {
     const kaydet = dugme("Kaydet", "onay", async () => { const bant = eqBant(), ad = await sor("Ayarın adı"); if (ad) { eqSecim = ad; eqIs("eq_kaydet", ad, bant); } });      // bantlar sormadan önce: pencere açıkken çıkış değişebilir
     const sil = dugme("Sil", "tehlike", async () => { const { ad } = eqSecili(); if (await onayla(`"${ad}" ayarı silinsin mi?`, "Sil", true)) eqIs("eq_sil", ad); });
     const sifirla = dugme("Sıfırla", "", () => eqUygula("Düz", eqSon.hazir[0].bant));
-    const yukselt = onayKutusu("Sesi yükselt", v.yukselt, a => eqIs("eq_yukselt", a));
+    const guc = kaydirici("Ses gücü", -12, 12, v.guc, x => isaretli(x) + " dB", () => eqGucYolla(false), () => eqGucYolla(true));
+    guc.giris.setAttribute("aria-label", "Ses gücü (dB)");
+    guc.giris.addEventListener("dblclick", () => { eqGucYaz(0); eqGucYolla(true); });
     const tak = dugme("", "onay", () => eqKurSor(true)), kaldir = dugme("Eklentiyi kaldır", "tehlike", eqKaldir);
     const sur = el("div", "ses-eq-bantlar");
     ac.querySelector("input").setAttribute("aria-label", "Ekolayzır açık");
     durum.setAttribute("role", "status");
     alt.append(kaydet, sil, sifirla);
     sur.append(eksen, alan);
-    kok.replaceChildren(ac, durum, ayarlar, sur, yukselt, ipucu("Bantları açınca ses de yükselir. Kapalıyken yalnızca ton değişir. Çok açarsan ses ezilebilir."), alt);
-    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, tak, kaldir, yukselt: yukselt.querySelector("input") };
+    kok.replaceChildren(ac, durum, ayarlar, sur, guc, ipucu("Bütün sesi yükseltir ya da kısar, ton değişmez. Tam seviyeyi aşan yerler yumuşakça kısılır; çok açarsan ses yine de ezilir. Sıfırlamak için çift tıkla."), alt);
+    eqKart = { kok, ac: ac.querySelector("input"), durum, ayarlar, sur, alan, bantlar, kaydet, sil, sifirla, tak, kaldir, guc: guc.giris, gucYazi: guc.yazi, canli: alan.querySelector(".ses-eq-canli") };
+    canliOku();
   }
+  function eqGucYaz(g) { eqKart.guc.value = g; eqKart.gucYazi.textContent = isaretli(g) + " dB"; dolu(eqKart.guc); }
 
   function eqYaz(v) {
     const kok = document.getElementById("ses-eq");
@@ -170,7 +183,6 @@ sayfalar.ses = (() => {
     if (eqKart?.kok !== kok) eqKur(kok, v);
     const k = eqKart, yazi = eqBekle || (v.yazi && v.hedef ? `${v.hedef.ad}: ${v.yazi}` : v.yazi) || (v.hedef ? v.hedef.ad + " için" : "Ses çıkışı bulunamadı.");
     k.ac.checked = v.acik;
-    k.yukselt.checked = v.yukselt;
     k.durum.className = v.sorun && !eqBekle ? "kotu" : "aciklama";
     k.tak.textContent = v.dugme;
     if (k.tak.isConnected !== !!v.dugme) v.dugme ? k.sifirla.after(k.tak) : k.tak.remove();      // gizlenmez, çıkarılır: tek kalan düğme satırı doldursun
@@ -181,8 +193,8 @@ sayfalar.ses = (() => {
       k.ayarOzu = ayarOzu;
       k.ayarlar.replaceChildren(...ayarlar.map(h => Object.assign(dugme(h.ad, "", () => eqUygula(h.ad, h.bant)), { title: h.ad })));
     }
-    if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
-    for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, k.yukselt, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
+    if (!kok.querySelector("input[type=range]:active")) { eqBantYaz(v.bant); eqGucYaz(v.guc); k.hedef = v.hedef?.id ?? null; }      // sürüklenen kaydırıcı oynatılmaz
+    for (const b of [...k.ayarlar.children, k.kaydet, k.sifirla, k.guc, ...k.bantlar.map(x => x.giris)]) b.disabled = !v.hedef;
     for (const b of [k.ac, k.tak, k.kaldir]) b.disabled = !!eqBekle;
     k.sur.classList.toggle("kapali", !v.hedef);
     eqIsaret();
@@ -239,7 +251,7 @@ sayfalar.ses = (() => {
       });
       ciz(await py("ses"));
     },
-    kapat() { clearInterval(zaman); },
+    kapat() { clearInterval(zaman); clearTimeout(canliZaman); },
     async olay(ad) {                                      // cihaz takıldı / çıkarıldı / kulaklık açıldı
       if (ad === "ses") ciz(await py("ses"));
     },

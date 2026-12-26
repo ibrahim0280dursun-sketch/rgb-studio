@@ -343,6 +343,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .ses-eq-alan { position: relative; flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(19, minmax(0, 1fr)); }
 .ses-eq-alan > svg { position: absolute; left: 0; top: 4px; width: 100%; height: 182px; color: var(--vurgu); overflow: visible; pointer-events: none; }      /* 4 px: tutamağın yarısı */
 .ses-eq-alan :is(line, polyline) { fill: none; vector-effect: non-scaling-stroke; }
+.ses-eq-canli { fill: currentColor; opacity: .22; }
 .ses-eq-alan line { stroke: var(--cizgi); }
 .ses-eq-alan polyline { stroke: currentColor; opacity: .8; }
 .ses-eq-bant { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; }

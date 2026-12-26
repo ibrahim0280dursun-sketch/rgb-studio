@@ -26,7 +26,7 @@ const ARAMA = [
   ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik"],
   ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
   ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
-  ["ses", "Ekolayzır", "eq bas tiz bant hazır ayar vokal oyun film gece"],
+  ["ses", "Ekolayzır", "eq bas tiz bant hazır ayar vokal oyun film gece ses gücü yükselt"],
   ["ses", "Uygulama sesleri", "ses düzeyi karıştırıcı sessiz kıs"],
   ["ses", "", "ses düzeyi"],
   ["fan", "", "soğutma"],

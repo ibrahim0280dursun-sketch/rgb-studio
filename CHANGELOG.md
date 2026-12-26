@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.50
+- Ekolayzır bantları artık gösterdiği kadar çalışıyor. Eskiden komşu bantlar üst üste biniyordu: hepsi +12'deyken ses bazı yerlerde +30 dB'ye kadar yükselip eziliyordu.
+- Yeni: Ses gücü (Ses > Ekolayzır, "Sesi yükselt" kutusunun yerine). Tona dokunmadan bütün sesi 12 dB'ye kadar açar ya da kısar; her ses çıkışında ayrı. Kayıtlı ayarların durur, eski sesin yüksekliği sığdığı kadar Ses gücü'ne geçer.
+- Yüksek seste cızırtı azaldı: sesin tepeleri artık bir anda kesilmiyor, yumuşakça kısılıyor. Ekolayzır açıkken ses 1,5 milisaniye gecikir (duyulmaz).
+- Bantların arkasında canlı çubuklar: o an hangi bandın çaldığını görürsün.
+- Bunlar için Ses > Ekolayzır'da "Yenile"ye bir kez bas (yönetici izni ister, sesler birkaç saniye kesilir). Basana kadar ses eskisi gibi çalar.
+
 ## 14.49
 - Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.
 - Yeni ışık modu: Animasyondan ışıklara. Işıklar hazır bir animasyonu (Pacman, Tetris), Wallpaper Engine duvar kağıdını (pencerelerin arkasındayken de) ya da seçtiğin bir GIF / videoyu oynatır. Işıklar > Efektler > Oyun.
