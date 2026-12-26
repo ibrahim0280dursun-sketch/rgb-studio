@@ -2,6 +2,7 @@ package com.rgbstudio.kumanda;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -9,6 +10,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -189,6 +192,15 @@ public class MainActivity extends Activity {
         if (ekEkran != null) {
             if (!ekEkran.klavyeKapat()) ekEkranDur();       // önce klavye, sonra ek ekran kapanır
         } else super.onBackPressed();
+    }
+
+    /** Yayın sürerken (kamera, ek ekran) Wi-Fi'nin güç tasarrufunu kapatır: açıkken kareler öbek öbek, geç gelir. Bırakan: release(). */
+    static WifiManager.WifiLock wifiTut(Context c) {
+        WifiManager.WifiLock k = ((WifiManager) c.getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createWifiLock(
+            Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "rgb-studio");
+        k.setReferenceCounted(false);
+        k.acquire();
+        return k;
     }
 
     /** yon: "on" / "arka". */

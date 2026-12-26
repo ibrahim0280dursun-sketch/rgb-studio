@@ -352,7 +352,9 @@ class _Istek(DosyaIstegi):
 
     def _kamera_kanali(self):
         """Telefonun kamerası (android/…/Kamera.java): kareler açık kalan tek bağlantıdan akar. Kare: 4 bayt boy, 1 bayt dönüş
-        (x 90 derece, saat yönünde), JPEG. Her kareye 1 bayt onay gider; telefon onaysız yenisini yollamaz: yavaş ağda gecikme birikmez."""
+        (x 90 derece, saat yönünde), JPEG. Her kareye 1 bayt onay gider; telefon evde onaysız yenisini, ev dışında 4'ten
+        fazlasını yollamaz: yavaş ağda gecikme birikmez.
+        Onay kare çözülmeden gider: burada çözülürken sonraki yola çıkar."""
         self.close_connection = True
         if not self._anahtarli():
             return
@@ -377,8 +379,8 @@ class _Istek(DosyaIstegi):
                 ham = giris.read(boy)
                 if len(ham) < boy:
                     return
-                kamera.kare(kes, ham, bas[4])
                 cikis.write(b"\1")
+                kamera.kare(kes, ham, bas[4])
         except (OSError, ValueError, SyntaxError) as e:      # koptu ya da bozuk kare (PIL)
             if not isinstance(e, (ConnectionError, TimeoutError)):
                 write_log(f"Telefon kamerası: {e!r}")

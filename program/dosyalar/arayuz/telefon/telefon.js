@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 16;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 17;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -424,8 +424,8 @@ if (sesTuslu) { sesTusuCiz(); $("ses-tusu").onclick = () => { KABUK.yaz("ses_tus
 
 $("guc-dugme").onclick = async () => { gucAcik = (await eylem("guc", !gucAcik)) ?? gucAcik; ciz(); };
 
-// ---- telefonu bilgisayarın kamerası yap (uygulama 2.8, Kamera.java; ev dışında 2.13) ----
-$("kamera-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 16 : 11);
+// ---- telefonu bilgisayarın kamerası yap (uygulama 2.8, Kamera.java; ev dışında 2.14) ----
+$("kamera-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 17 : 11);
 window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera ("" yok) ve bittiyse nedeni
   for (const b of document.querySelectorAll("[data-kamera]")) {
     const secili = !!yon && b.dataset.kamera === yon;
@@ -439,8 +439,8 @@ window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera (""
 };
 for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KABUK.kamera(b.dataset.kamera);
 
-// ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; ev dışında 2.13) ----
-$("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 16 : 12);
+// ---- telefonu bilgisayarın ek ekranı yap (uygulama 2.9, EkEkran.java; ev dışında 2.14) ----
+$("ek-ekran-bolum").hidden = !KABUK || !!KABUK.ios || KABUK.surum() < (UZAK ? 17 : 12);
 let ekEkranAcik = false;                  // ek ekran telefonu yan çevirir: tuş ızgarası altında açılmasın (desteYon)
 window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıcı kapatmadıysa) nedeni
   $("ek-ekran-yazi").textContent = yazi;

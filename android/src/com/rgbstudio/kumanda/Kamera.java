@@ -13,6 +13,7 @@ import android.hardware.camera2.CaptureRequest;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
+import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Range;
@@ -22,10 +23,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Collections;
+import java.util.concurrent.ArrayBlockingQueue;
 
 /**
  * Telefonun kamerasını bilgisayara yollar (2.8; studio/telefon.py _kamera_kanali). Kare: 4 bayt boy, 1 bayt dönüş, JPEG; bilgisayar her
- * kareyi 1 baytla onaylar. Evde onay gelmeden yenisi yollanmaz; ev dışında yanıt geç geldiği için en çok YOLDA kare onay bekler. Bağlantı, kamera ve kareler tek iş parçacığında (el) işlenir.
+ * kareyi 1 baytla onaylar. Evde onay gelmeden yenisi yollanmaz; ev dışında yanıt geç geldiği için en çok YOLDA kare onay bekler.
+ * Bağlantı, kamera ve JPEG'e çevirme "el"de; kareler "yollayan"dan gider: biri yoldayken sonraki hazırlanır.
  */
 class Kamera {
     interface Bitti { void bitti(String yazi); }      // yazi "": kullanıcı durdurdu
@@ -40,7 +43,9 @@ class Kamera {
     private final ByteArrayOutputStream jpeg = new ByteArrayOutputStream(1 << 18);
     private volatile int aci;                          // telefonun doğal duruşundan dönüşü: 0, 90, 180, 270
     private volatile boolean kapandi;
-    private int onaysiz;
+    private final ArrayBlockingQueue<byte[]> sirada = new ArrayBlockingQueue<>(1);      // yollanmayı bekleyen en yeni kare
+    private Thread yollayan;
+    private WifiManager.WifiLock wifi;
     private CameraDevice kamera;
     private ImageReader okur;
     private int sensor;
@@ -67,6 +72,9 @@ class Kamera {
         el.post(() -> {
             try {
                 baglan();
+                wifi = MainActivity.wifiTut(c);
+                yollayan = new Thread(this::yolla, "kamera-yolla");
+                yollayan.start();
                 ac();
             } catch (Exception e) {
                 kapat(e instanceof Baglanti.Hata ? e.getMessage() : "Kamera açılamadı");
@@ -180,18 +188,32 @@ class Kamera {
             if (g == null) return;
             int w = g.getWidth(), h = g.getHeight();
             jpeg.reset();
+            jpeg.write(new byte[5], 0, 5);             // başlığın yeri
             new YuvImage(cevir(g, w, h), ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), ag.uzak ? 60 : 80, jpeg);
-            int boy = jpeg.size(), donus = (sensor + (on ? 360 - aci : aci)) % 360 / 90;
-            ag.cikis.write(new byte[] {(byte) (boy >> 24), (byte) (boy >> 16), (byte) (boy >> 8), (byte) boy, (byte) donus});
-            jpeg.writeTo(ag.cikis);
-            if (++onaysiz < (ag.uzak ? YOLDA : 1)) return;
-            onaysiz--;
-            if (ag.giris.read() < 0) kapat("Bilgisayar yayını durdurdu");
-        } catch (IOException e) {
-            kapat("Bilgisayarla bağlantı koptu");
+            byte[] paket = jpeg.toByteArray();
+            ByteBuffer.wrap(paket).putInt(paket.length - 5).put((byte) ((sensor + (on ? 360 - aci : aci)) % 360 / 90));
+            sirada.poll();                             // gidemeden eskiyen kare atılır
+            sirada.offer(paket);
         } catch (RuntimeException e) {
             kapat("Kamera durdu");
         }
+    }
+
+    private void yolla() {
+        String son = "Bilgisayar yayını durdurdu";
+        try {
+            int onaysiz = 0;
+            do {
+                ag.cikis.write(sirada.take());
+                onaysiz++;
+            } while (onaysiz < (ag.uzak ? YOLDA : 1) || onaysiz-- > 0 && ag.giris.read() >= 0);
+        } catch (IOException e) {
+            son = "Bilgisayarla bağlantı koptu";
+        } catch (InterruptedException e) {
+            return;                                    // kapat() durdurdu
+        }
+        String s = son;
+        el.post(() -> kapat(s));
     }
 
     /** YUV_420_888 -> NV21; satır ve örnek aralığı telefondan telefona değişir. */
@@ -225,6 +247,8 @@ class Kamera {
         bittiMi = true;
         kapandi = true;
         yon.disable();
+        if (yollayan != null) yollayan.interrupt();
+        if (wifi != null) wifi.release();
         if (kamera != null) kamera.close();
         if (okur != null) okur.close();
         ag.kapat();

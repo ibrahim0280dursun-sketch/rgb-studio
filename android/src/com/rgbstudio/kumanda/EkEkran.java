@@ -6,9 +6,11 @@ import android.graphics.Point;
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Process;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Surface;
@@ -142,6 +144,8 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
 
     private void calis(Surface yuzey, Point p) throws Exception {
         MediaCodec c = null;
+        WifiManager.WifiLock wifi = MainActivity.wifiTut(a);
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
         try {
             if (kapandi) return;
             ag.ac("/ekran?en=" + p.x + "&boy=" + p.y, 30000);      // monitörün açılması birkaç saniye sürer
@@ -189,19 +193,22 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
                 ciz.join(1000);
             }
         } finally {
+            wifi.release();
             if (c != null) c.release();
             ag.kapat();
         }
     }
 
-    /** Çözülen kareleri beklemeden ekrana verir. */
+    /** Çözülen kareleri beklemeden ekrana verir; birikmişse yalnızca en yenisini: hepsi sırayla gösterilirse gecikme kalıcı olur. */
     private void ciz(MediaCodec c, boolean[] dur) {
         MediaCodec.BufferInfo b = new MediaCodec.BufferInfo();
         boolean ilk = true;
+        Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY);
         try {
             while (!dur[0] && !kapandi) {
                 int i = c.dequeueOutputBuffer(b, 20000);
                 if (i < 0) continue;
+                for (int yeni; (yeni = c.dequeueOutputBuffer(b, 0)) >= 0; i = yeni) c.releaseOutputBuffer(i, false);
                 c.releaseOutputBuffer(i, true);
                 if (ilk) {
                     ilk = false;

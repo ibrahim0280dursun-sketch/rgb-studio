@@ -5,6 +5,7 @@ Tasarım ve bağlantının biçimi: docs/superpowers/specs/2026-12-26-ek-ekran-d
 Bağlı olduğu modüller: ayarlar (APP_DIR), ekran_kopya, fan (is_admin), fare (U), kayit, ses_eklenti (betik_calistir), uzak (_ozet)
 """
 
+import contextlib
 import ctypes
 import os
 import platform
@@ -34,7 +35,10 @@ ZIP_OZET = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 OZET = "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
 EXE = os.path.join(APP_DIR, "runtime", "ffmpeg.exe")
 KISA_KENAR = 720                 # telefonun küçük ekranında yazılar okunsun
-SINIR = 20                       # bu kadar kare onaysızsa (~1/3 sn) sonraki anahtar kareye kadar atlanır
+SINIR = 20                       # bu kadar kare onaysızsa (~1/3 sn) telefon yetişene kadar beklenir, yayın yeni anahtar kareyle sürer
+# anahtar kare ötekilerin ~10 katıdır, her gelişi Wi-Fi'de takılma demek: 10 sn'de bir. Küçültmek (dar -bufsize) yazıları bulandırıyor.
+# 600 kareden uzun aralığı AMD kodlayıcısı kabul etmeyebilir
+ANAHTAR_SN = 10
 _NV12 = ["-vf", "hwdownload,format=bgra,format=nv12", "-c:v", "h264_mf"]
 # sırayla denenir: NVIDIA, AMD, Windows'un bulduğu donanım (Intel), yazılım. delay / async_depth: kodlayıcı kare biriktirmesin (gecikme)
 KODLAR = (["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-zerolatency", "1", "-delay", "0"],
@@ -229,7 +233,7 @@ def _komut(kod, kart, cikis, uzak=False):
     hz, hiz = (30, "4M") if uzak else (60, "12M")     # ev dışında evin yükleme hızı dar
     return [EXE, "-hide_banner", "-loglevel", "error", "-nostdin", "-init_hw_device", f"d3d11va=e:{kart}", "-filter_hw_device", "e",
             "-filter_complex", f"ddagrab=output_idx={cikis}:framerate={hz}" + ("," + kod[1] if kod[0] == "-vf" else ""),
-            *(kod[2:] if kod[0] == "-vf" else kod), "-b:v", hiz, "-bf", "0", "-g", str(hz), "-flush_packets", "1", "-f", "flv", "pipe:1"]
+            *(kod[2:] if kod[0] == "-vf" else kod), "-b:v", hiz, "-bf", "0", "-g", str(hz * ANAHTAR_SN), "-flush_packets", "1", "-f", "flv", "pipe:1"]
 
 
 class EkEkran:
@@ -292,21 +296,23 @@ class EkEkran:
         self._bekleyen -= 1
 
     def kareler(self, surer):
-        """Yayın sürdükçe (surer()) kareler. Yakalama düşerse (izin ekranı, çözünürlük değişimi) yeniden başlar."""
-        atla, kisa = False, 0
+        """Yayın sürdükçe (surer()) kareler. Yakalama düşerse (izin ekranı, çözünürlük değişimi) ya da telefon geride kalırsa yeniden başlar."""
+        kisa = 0
         while surer():
-            basla, sayi = time.monotonic(), 0
-            for kare, ana in self._yakala():
-                sayi += 1
-                if not surer():
-                    return
-                if self._bekleyen > SINIR:
-                    atla = True
-                elif ana:
-                    atla = False
-                if not atla:
+            basla, sayi, geride = time.monotonic(), 0, False
+            with contextlib.closing(self._yakala()) as yakalanan:
+                for kare, _ana in yakalanan:
+                    sayi += 1
+                    if not surer():
+                        return
+                    if geride := self._bekleyen > SINIR:
+                        break
                     self._bekleyen += 1
                     yield kare
+            if geride:                                 # sıradaki anahtar kareyi beklemek 10 sn sürebilir; yeni yakalama ~0,3 sn'de onunla başlar
+                while surer() and self._bekleyen > 2:
+                    time.sleep(.01)
+                continue
             if not surer():
                 return
             kisa = kisa + 1 if time.monotonic() - basla < 3 else 0
