@@ -7,6 +7,7 @@
 #include <wrl.h>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 using namespace Microsoft::WRL;
 #define OLSUN(x) do { HRESULT h_ = (x); if (FAILED(h_)) { printf("OLMADI %d: %s -> 0x%08lx\n", __LINE__, #x, h_); exit(1); } } while (0)
 #define DOGRU(x) do { if (!(x)) { printf("OLMADI %d: %s\n", __LINE__, #x); exit(1); } } while (0)
