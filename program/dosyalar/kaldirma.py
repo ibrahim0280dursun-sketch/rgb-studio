@@ -203,7 +203,7 @@ def remove_packages(pkgs):
 
 # Silinecek klasörde bunlardan başka bir şey varsa klasör kullanıcınındır: yalnızca içindeki "dosyalar" silinir
 KOK_BIZIM = {"dosyalar", "rgb studio.exe", "kurulum.bat", "rgb_studio.py", "rgb studio.lnk", "__pycache__", "desktop.ini"}
-DEPO_BIZIM = {"program", "testler", "docs", "android", "ses-eklentisi", "kurucu", ".github", ".claude", ".gitignore", "readme.md", "changelog.md", "claude.md", "license",
+DEPO_BIZIM = {"program", "testler", "docs", "android", "ses-eklentisi", "kurucu", "notlar", ".github", ".claude", ".gitignore", "readme.md", "changelog.md", "claude.md", "license",
               "proje notlari.md", "desktop.ini"}
 
 

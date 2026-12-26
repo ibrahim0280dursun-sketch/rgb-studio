@@ -1,0 +1,1 @@
+- Sürüm notları artık kendiliğinden toplanıyor. Programda görünen bir değişiklik yok.
