@@ -1,19 +1,38 @@
 """App'in ışık ayarları: renk paleti, hız / parlaklık / yoğunluk, klavye-fare tepkileri, kısayol tuşları, kilit tuşları.
 
-Bağlı olduğu modüller: ham_girdi, kayit, sahne, tepkiler
+Bağlı olduğu modüller: ayarlar, ekran_rengi, ham_girdi, kayit, oyunlar, sahne, tepkiler
 """
 
 import os
 import threading
 import time
 
+from .ayarlar import animasyon_dosyasi
+from .ekran_rengi import SATIR, SECIM, SUTUN
 from .ham_girdi import RAW
+from .oyunlar import OYUNLAR
 from .tepkiler import HOTKEY_ACTIONS, INPUT, lock_led_index
 from .kayit import LOG_DIR, write_log
 from .sahne import bright_from_pct, set_slider_max, speed_from_pct
 
 
 class IsikAyarlari:
+    def _animasyon_yukle(self):
+        """Ekran ve animasyon seçimini ayarlardan motorun okuduğu yere (SECIM) taşır; tanınmayan değer varsayılana döner."""
+        no, a = self.s.get("isik_ekran"), self.s.get("animasyon")
+        a = a if isinstance(a, dict) else {}
+        secim = a.get("secim") if a.get("secim") in (*OYUNLAR, "duvar", "dosya") else "Pacman"
+        self.s["animasyon"] = {"secim": secim, "dosya": str(a.get("dosya") or "")}
+        SECIM.ekran = no if isinstance(no, int) and no >= 0 else 0
+        try:
+            with open(animasyon_dosyasi(), "rb") as f:
+                veri = f.read()
+        except OSError:
+            veri = b""
+        SECIM.kareler = b"" if len(veri) % (SATIR * SUTUN * 3) else veri
+        SECIM.animasyon = secim
+        self.wake.set()
+
     # ---- kilit tuşları ----
     def _show_lock_leds(self, step=0):
         """Bulunan kilit LED'lerini cihazda sırayla 1,5 sn beyaz yakar (diğer LED'ler söner)."""

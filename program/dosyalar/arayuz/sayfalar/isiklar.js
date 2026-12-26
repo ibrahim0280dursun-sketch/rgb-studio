@@ -192,7 +192,7 @@ sayfalar.isiklar = (() => {
     return [
       el("p", "aciklama", (n ? `${n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır.` : "Seçili cihaz yok: mod bütün cihazlara uygulanır.")
         + (v.ozel ? `  Kendi modu olan cihaz: ${v.ozel}.` : "")),
-      ara, liste, yeni, araclar,
+      ara, liste, yeni, araclar, ...(v.goruntu ? goruntu(v.goruntu) : []),
       ...(v.hedef_atolye ? [] : [baslik("Renk paleti"),
       ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
       renkListesi(v.palet, async l => { await py("palet", l); vitrinTazele(); })]),      // katmanlı efektin renkleri katmanlarındadır
@@ -201,6 +201,82 @@ sayfalar.isiklar = (() => {
       bilgiYazi,
       dugme("⚙  Kaydırıcı sınırları", "kucuk tam ust-bosluk", yuzde100Penceresi),
     ];
+  }
+
+  // ---- Ekran rengi / Animasyondan ışıklara: neyin izleneceği ----
+  function goruntu(g) {
+    const ekranSec = g.ekranlar.length > 1 && (!g.animasyon || g.secim === "duvar")
+      ? [baslik("Hangi ekran?"), secenekler(g.ekranlar.map((ad, k) => ({ k, ad })), g.ekran < g.ekranlar.length ? g.ekran : 0, k => uygula("isik_ekran", k), "kucuk")] : [];
+    if (!g.animasyon) return ekranSec;
+    const girdi = el("input"), durum = not(g.secim === "dosya" ? g.dosya || "Bir GIF ya da video seç." : "");
+    durum.hidden = !durum.textContent;
+    girdi.type = "file"; girdi.accept = "image/gif,image/webp,video/*"; girdi.hidden = true;
+    girdi.addEventListener("change", async () => {
+      const d = girdi.files[0];
+      if (!d) return;
+      durum.hidden = false;
+      try {
+        durum.textContent = "Okunuyor…";
+        const kareler = await animasyonCoz(d, g, y => { durum.textContent = `Okunuyor… %${y}`; });
+        await uygula("isik_dosya", d.name, kareler);
+      } catch (e) { durum.textContent = "Bu dosya okunamadı. Başka bir GIF ya da video dene."; }
+    });
+    const secim = [...g.hazir.map(k => ({ k, ad: k })), { k: "duvar", ad: "Duvar kağıdım" }, { k: "dosya", ad: "GIF / video…" }];
+    return [baslik("Hangi animasyon?"),
+      ipucu(`Hazır animasyonlar bütün cihazlara tek bir ekranmış gibi yayılır. Duvar kağıdın pencerelerin arkasındayken de ışıklara gelir. GIF ya da videonun ilk ${g.sn} saniyesi döner; dosya sonradan silinse de çalışır.`),
+      secenekler(secim, g.secim, k => k === "dosya" ? girdi.click() : uygula("isik_animasyon", k), "kucuk"), girdi, durum,
+      ...(g.dosya && g.secim !== "dosya" ? [dugme(`▶  ${g.dosya}`, "kucuk tam", () => uygula("isik_animasyon", "dosya"))] : []), ...ekranSec];
+  }
+
+  // GIF / video -> g.en x g.boy'luk r g b kareler (base64), saniyede g.fps kare, en çok g.sn saniye. Çözme tarayıcınındır.
+  async function animasyonCoz(dosya, g, ilerle) {
+    const t = el("canvas"), kareler = [];
+    t.width = g.en; t.height = g.boy;
+    const c = t.getContext("2d", { willReadFrequently: true });
+    c.imageSmoothingQuality = "high";
+    const ekle = (resim, sayi) => {
+      c.fillRect(0, 0, g.en, g.boy);                  // saydam yerler siyah
+      c.drawImage(resim, 0, 0, g.en, g.boy);
+      const k = c.getImageData(0, 0, g.en, g.boy).data.filter((_, i) => i % 4 !== 3);
+      while (sayi-- > 0) kareler.push(k);
+    };
+    const enCok = g.fps * g.sn;
+    if (dosya.type.startsWith("image/")) {
+      const coz = new ImageDecoder({ data: await dosya.arrayBuffer(), type: dosya.type });
+      await coz.tracks.ready;
+      const n = coz.tracks.selectedTrack.frameCount;
+      for (let i = 0, sn = 0; i < n && kareler.length < enCok; i++) {
+        const { image } = await coz.decode({ frameIndex: i });
+        sn += (image.duration || 1e5) / 1e6;
+        ekle(image, Math.min(enCok, Math.max(i ? 0 : 1, Math.round(sn * g.fps))) - kareler.length);
+        image.close();
+        ilerle(Math.round((i + 1) / n * 100));
+      }
+      coz.close();
+    } else {
+      const video = el("video"), adres = URL.createObjectURL(dosya);
+      const bekle = olay => new Promise((tamam, hata) => {
+        video.addEventListener(olay, tamam, { once: true });
+        video.addEventListener("error", hata, { once: true });
+      });
+      try {
+        video.muted = true; video.preload = "auto";
+        const hazir = bekle("loadeddata");
+        video.src = adres;
+        await hazir;
+        const n = Math.min(enCok, Math.max(1, Math.floor((Number.isFinite(video.duration) ? video.duration : g.sn) * g.fps)));
+        for (let i = 0; i < n; i++) {
+          const geldi = bekle("seeked");
+          video.currentTime = (i + .5) / g.fps;       // karenin ortası: sınırda öncekine düşmesin
+          await geldi;
+          ekle(video, 1);
+          ilerle(Math.round((i + 1) / n * 100));
+        }
+      } finally { video.removeAttribute("src"); video.load(); URL.revokeObjectURL(adres); }
+    }
+    let yazi = "";
+    for (const k of kareler) yazi += String.fromCharCode(...k);
+    return btoa(yazi);
   }
 
   async function modPenceresi(duzenle) {

@@ -77,6 +77,8 @@ DEFAULTS = {
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
+    "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
+    "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı
     "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]; katmanlı modda base "Atölye" + "tarif" (atolye.py)
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
@@ -129,6 +131,11 @@ DEVICE_TR = {"MOTHERBOARD": "Anakart", "DRAM": "RAM", "GPU": "Ekran kartı", "CO
 def _read_json(path):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def animasyon_dosyasi():
+    """Animasyondan ışıklara modunda seçilen GIF / videonun küçültülmüş kareleri."""
+    return os.path.join(os.path.dirname(SETTINGS_FILE), "runtime", "animasyon.bin")
 
 
 def load_settings():

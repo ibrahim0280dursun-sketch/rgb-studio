@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.49
+- Ekran rengi düzeldi: hangi ekranın izleneceği seçilebiliyor, her cihaz ekranın tamamını gösteriyor (eskiden klavye yalnızca ekranın alt kısmını görüyordu) ve renk ekranda neyse o geliyor: doygunluk eklenmiyor, Hız ve Yoğunluk ayarı renkleri geciktirmiyor.
+- Yeni ışık modu: Animasyondan ışıklara. Işıklar hazır bir animasyonu (Pacman, Tetris), Wallpaper Engine duvar kağıdını (pencerelerin arkasındayken de) ya da seçtiğin bir GIF / videoyu oynatır. Işıklar > Efektler > Oyun.
+- Yeni klavye efektleri: Pacman tuş satırlarında yem yer, hayaletlerden kaçar, sonra onları kovalar; Tetris'te parçalar yukarıdan düşer, dolan satır silinir. Öteki cihazlarda LED sırasıyla oynar.
+
 ## 14.48
 - Yeni kurulum yolu: tek dosya. `RGB-Studio-Kurulum.exe` indirilip çift tıklanır, zip ayıklamak gerekmez (~3 MB; Python ve OpenRGB yoksa internetten kurulur). Kurulu programlar için bir şey değişmez.
 
