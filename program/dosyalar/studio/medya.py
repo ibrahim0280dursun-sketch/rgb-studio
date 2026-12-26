@@ -127,8 +127,35 @@ def kapak_adresi(ham, boy=320):
         return ""
 
 
+def _zaman(s, caliyor):
+    """Parçanın süresi ve şu anki yeri (sn); uygulama bildirmiyorsa ikisi de 0."""
+    z = None
+    try:
+        z = _out(s, 8)                       # GetTimelineProperties
+        bas, son, konum, an = (ctypes.c_int64() for _ in range(4))
+        for sira, v in ((6, bas), (7, son), (10, konum), (11, an)):
+            _com_call(z, sira, ctypes.pointer(v))
+        return zaman_hesapla(bas.value, son.value, konum.value, an.value, caliyor, time.time())
+    except OSError:
+        return {"sure": 0, "konum": 0}
+    finally:
+        if z:
+            _com_call(z, 2)
+
+
+def zaman_hesapla(bas, son, konum, an, caliyor, simdi):
+    """Windows'un değerlerinden (100 ns; `an`: konumun bildirildiği an, 1601'den beri) saniye. Uygulamalar konumu seyrek bildirir:
+    çalıyorsa o andan beri geçen süre eklenir. shortcut: 1x hız varsayılır, hızlandırılmış video kayarsa PlaybackRate okunur."""
+    sure, yer = (son - bas) / 1e7, (konum - bas) / 1e7
+    if sure <= 0:
+        return {"sure": 0, "konum": 0}
+    if caliyor and an > 0:
+        yer += max(0, simdi + 11644473600 - an / 1e7)
+    return {"sure": round(sure, 1), "konum": round(max(0, min(sure, yer)), 1)}
+
+
 def calan():
-    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor", "kapak"}; medya oturumu yoksa None."""
+    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor", "kapak", "sure", "konum"}; medya oturumu yoksa None."""
     s = op = None
     bilgi = ctypes.c_void_p()
     try:
@@ -138,7 +165,8 @@ def calan():
         op = _out(s, 7)                      # TryGetMediaPropertiesAsync
         if not _result(op, bilgi) or not bilgi:
             return None
-        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": status(s) == PLAYING,
+        caliyor = status(s) == PLAYING
+        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": caliyor, **_zaman(s, caliyor),
                 "kapak": kapak_adresi(_kapak_oku(bilgi))}      # her yoklamada okunur: uygulama resmi addan sonra değiştirir
     except OSError:
         return None                          # uygulama bu arada kapandı

@@ -821,7 +821,7 @@ setInterval(() => {
   if (!anahtar) return;
   yokla();
   sesYokla();
-  if (++tur % (window.desteFanli?.() || $("fan-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden ? 3 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+  if (++tur % (window.desteFanli?.() || $("fan-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); if (anahtar) surumDenetle(); } });
 

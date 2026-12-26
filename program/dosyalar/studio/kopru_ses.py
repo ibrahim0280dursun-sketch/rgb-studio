@@ -1,14 +1,15 @@
 """Kopru'nun Ses sayfası, ekolayzır kartı ve ses düzeyleri.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, ekolayzir, medya, ozellikler, ses, ses_cikis, ses_duzey, ses_eklenti, tuslar
+Bağlı olduğu modüller: ayarlar, ekolayzir, medya, ozellikler, ses, ses_cikis, ses_duzey, ses_eklenti, sozler, tuslar
 """
+import hashlib
 
 from . import ayarlar
 from .ayarlar import tr_key
 from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, guc_temizle, HAZIR
 from .ses import AUDIO, com_init
-from . import medya, ses_duzey, ses_eklenti
+from . import medya, ses_duzey, ses_eklenti, sozler
 from .ses_cikis import audio_forget, audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
 from .tuslar import send_key
 from .ozellikler import KAPALI
@@ -248,10 +249,20 @@ class KopruSes:
         AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
         return self.ses_durum()
 
-    def calan(self):
-        """Telefondaki müzik widget'ı: çalan parça ya da None."""
+    def calan(self, elde=""):
+        """Telefondaki müzik widget'ı: çalan parça ya da None. Resmi telefondakiyle (elde: kapak_no) aynıysa yeniden gitmez: `kapak` None."""
         self._ses_izni()
-        return medya.calan()
+        c = medya.calan()
+        if c and c.get("kapak"):
+            c["kapak_no"] = hashlib.md5(c["kapak"].encode()).hexdigest()[:12]
+            if c["kapak_no"] == elde:
+                c["kapak"] = None
+        return c
+
+    def sozler(self, ad, sanatci, sure=0):
+        """Telefondaki müzik widget'ı: çalan parçanın sözleri [[saniye | None, satır]]; bulunamazsa []."""
+        self._ses_izni()
+        return sozler.bul(str(ad)[:200], str(sanatci)[:200], float(sure or 0))
 
     def medya(self, is_):
         """Telefondan: o an çalan uygulamaya komut (tuşlardaki medya eylemiyle aynı yol)."""
