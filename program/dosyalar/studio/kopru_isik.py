@@ -1,14 +1,14 @@
 """Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, tepkiler, kısayollar, LED yerleşimi.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import base64
 import json
 import os
 
-from . import atolye, tarif, vitrin
+from . import atolye, deste, tarif, vitrin
 from .ayarlar import animasyon_dosyasi, to_hex, tr_key
 from .efektler import color_badge
 from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, SATIR, SECIM, SUTUN
@@ -424,6 +424,7 @@ class KopruIsik:
             if p["name"] == eski:
                 p["name"] = yeni
         self._kipler.sema_ad(eski, yeni)
+        self._app.s["deste"] = deste.sema_ad(self._app.s["deste"], eski, yeni)
         return self._isik()
 
     def sema_fav(self, ad):

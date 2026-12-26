@@ -44,7 +44,9 @@ k.kip_ac(film["id"]); assert isik() != once and app.s["kip_onceki"]
 k = kopru(); z = k._kipler._zemin; assert isik() == once and k.kipler()["acik"] is None and not app.s["kip_onceki"]
 
 # açık mod düzenlenince yeni hâli görünür, kapanınca yine ilk ışıklar döner; şemanın yeni adı izlenir
-k.kip_ac(film["id"]); k.sema_ad("Film", "Sinema"); film = k.kipler()["liste"][1]; assert film["isik"] == "sema:Sinema"
+app.s["deste"] = {**app.s["deste"], "tuslar": [None, {"is": "sema", "d": "Film", "ad": "Film"}, {"is": "sema", "d": "Film", "ad": "Gece"}, {"is": "efekt", "d": "Film", "ad": "Film"}]}
+k.kip_ac(film["id"]); k.sema_ad("Film", "Sinema"); assert [t and (t["d"], t["ad"]) for t in k.deste()["tuslar"]] == [None, ("Sinema", "Sinema"), ("Sinema", "Gece"), ("Film", "Film")]      # telefondaki tuş da izler
+film = k.kipler()["liste"][1]; assert film["isik"] == "sema:Sinema"
 v = k.kip_kaydet({**film, "duvar": ["#ff0000"]}); assert z.renkler == ["#ff0000"] and v["acik"] == film["id"] and len(v["liste"]) == 2
 k.kip_ac(film["id"]); assert isik() == once
 # şema silinmiş: açık olan mod bozulmaz, hata söylenir

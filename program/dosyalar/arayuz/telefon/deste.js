@@ -95,10 +95,12 @@ $("deste-sayfalar").addEventListener("scroll", desteNokta, { passive: true });
 $("deste-duzenle").hidden = UZAK;
 $("deste-duzenle").onclick = () => { desteDuzen = !desteDuzen; desteCiz(); };
 
+// yanıt beklenmeden çizilir; kaydedilemezse eski düzene döner
 async function desteKaydet(yeni) {
+  const eski = deste;
+  deste = yeni; desteCiz();
   const d = await eylem("deste_kaydet", yeni);
-  if (d) deste = d;
-  delete imza.deste;                      // kaydedilemediyse eski düzen geri çizilir
+  deste = d || eski;
   desteYon();
   return !!d;
 }
@@ -107,7 +109,7 @@ async function desteKaydet(yeni) {
 let surukle = null, surukleSon = -1e9;    // surukle: {i, x, y, hayalet, kenar}
 const surukleBitti = () => performance.now() - surukleSon < 100;      // bırakınca gelen tıklama formu açmasın
 function surukleBasla(o, b, i) {
-  if (surukle) return;                    // ikinci parmak
+  if (surukle || !o.isPrimary) return;    // ikinci parmak
   const s = { i, x: o.clientX, y: o.clientY, hayalet: null, kenar: 0 };
   b.setPointerCapture(o.pointerId);
   const kenar = () => {                   // kenarda bekleyince komşu sayfa
@@ -116,6 +118,7 @@ function surukleBasla(o, b, i) {
     s.kenar = setTimeout(kenar, 900);
   };
   b.onpointermove = (e) => {
+    if (e.pointerId !== o.pointerId) return;
     if (!s.hayalet) {
       if (Math.hypot(e.clientX - s.x, e.clientY - s.y) < DOKUNMA_PX) return;
       const k = b.getBoundingClientRect();
@@ -131,6 +134,7 @@ function surukleBasla(o, b, i) {
     if (yon !== s.yon) { clearTimeout(s.kenar); s.yon = yon; if (yon) s.kenar = setTimeout(kenar, 600); }
   };
   const birak = (e) => {
+    if (e.pointerId !== o.pointerId) return;
     b.onpointermove = b.onpointerup = b.onpointercancel = null;
     clearTimeout(s.kenar);
     if (!s.hayalet) return;
@@ -142,7 +146,6 @@ function surukleBasla(o, b, i) {
     while (l.length <= j) l.push(null);
     [l[i], l[j]] = [l[j], l[i]];
     desteKaydet({ ...deste, tuslar: l });
-    deste = { ...deste, tuslar: l }; desteCiz();      // yanıt beklenmeden yeni yerinde görünsün
   };
   b.onpointerup = b.onpointercancel = birak;
 }
@@ -170,7 +173,9 @@ function tusFormu(i) {
   const ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
   const sonuc = el("div"), ipucu = el("p", { className: "ipucu" });
 
-  const sec = (d) => { t.d = d; hata.textContent = ""; hedefCiz(); };
+  let adElle = false;                     // hedef değişince eski ad kalmasın; bu formda elle yazılan kalır
+  ad.oninput = () => { adElle = true; };
+  const sec = (d) => { if (d !== t.d && !adElle) ad.value = ""; t.d = d; hata.textContent = ""; hedefCiz(); };
   const hedefCiz = () => {
     ad.placeholder = hedefAd() || "Tuşun adı";
     const y = kucuk(ara.value.trim());
@@ -191,6 +196,7 @@ function tusFormu(i) {
     isler.replaceChildren(desteSira(Object.entries(ISLER).map(([k, v]) => [k, v.ad]), t.is, (k) => {
       if (k === t.is) return;
       if (t.simge === ISLER[t.is].simge) t.simge = ISLER[k].simge;
+      if (!adElle) ad.value = "";
       t.is = k; t.d = ""; ara.value = ""; hata.textContent = "";
       isCiz(); simgeCiz();
     }));
@@ -218,7 +224,7 @@ function tusFormu(i) {
   ara.oninput = hedefCiz;
   isCiz(); simgeCiz(); renkCiz();
 
-  const kapat = () => { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; desteCiz(); };
+  const kapat = () => { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; uyandir(); desteCiz(); };
   const yaz = async (yeni) => {
     const l = [...deste.tuslar];
     while (l.length <= i) l.push(null);
@@ -235,6 +241,7 @@ function tusFormu(i) {
     })));
   $("deste-form").hidden = false; $("deste-govde").hidden = true;
   $("deste-form").scrollTop = 0;
+  uyandir();
 }
 
 // ---- ayarlar ----
@@ -289,7 +296,8 @@ function desteSesli() { return desteAcik && deste.tuslar.some((t) => t && (t.is 
 // ---- kararma: ekran açık kalırken bir süre dokunulmazsa ----
 let karartSayac = 0, kabukHali = "";
 function kabukEkran(kisik) {
-  const hal = [desteAcik, desteAcik && deste.acik, desteAcik && kisik];
+  // formda tam ekran değil: Android tam ekranda sayfayı klavyenin üstüne sığdırmaz
+  const hal = [desteAcik && $("deste-form").hidden, desteAcik && deste.acik, desteAcik && kisik];
   if (!EKRANLI || kabukHali === String(hal)) return;
   kabukHali = String(hal);
   KABUK.ekran(...hal);
@@ -306,6 +314,12 @@ function karart() {
   kabukEkran(true);
 }
 document.addEventListener("pointerdown", () => { if (desteAcik) uyandir(); }, true);
+// arkadayken sayaç durur, dönünce ekran aydınlık gelir
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return clearTimeout(karartSayac);
+  $("deste-karanlik").hidden = true;
+  uyandir();
+});
 // katman biraz geç kalkar: karanlıktaki dokunuşun tıklaması alttaki tuşa düşmesin
 $("deste-karanlik").onpointerup = $("deste-karanlik").onpointercancel = () => setTimeout(() => { $("deste-karanlik").hidden = true; }, 350);
 
