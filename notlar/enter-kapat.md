@@ -1,1 +1,0 @@
-- Değer girilen pencerelerde (ör. Kaydırıcı sınırları, Yeni mod, Makro, Kural ekle, Renk seç) Enter artık Kaydet / Tamam düğmesine basar: kaydeder ve pencereyi kapatır. Telefonda şema adı yazarken de öyle.

@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.70
+- Değer girilen pencerelerde (ör. Kaydırıcı sınırları, Yeni mod, Makro, Kural ekle, Renk seç) Enter artık Kaydet / Tamam düğmesine basar: kaydeder ve pencereyi kapatır. Telefonda şema adı yazarken de öyle.
+- Telefon uygulaması artık Windows'ta da derlenebiliyor (geliştirme için; kullanımda değişiklik yok).
+
 ## 14.69
 - Sürüm notları artık kendiliğinden toplanıyor. Programda görünen bir değişiklik yok.
 

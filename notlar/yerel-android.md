@@ -1,1 +1,0 @@
-- Telefon uygulaması artık Windows'ta da derlenebiliyor (geliştirme için; kullanımda değişiklik yok).
