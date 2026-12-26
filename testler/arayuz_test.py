@@ -271,6 +271,27 @@ k.deste_kaydet({"tuslar": []}); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"
 try: k.ekranda_ac(_o["d"], 1); assert False
 except ValueError: pass
 assert k.deste_kaydet(None)["tuslar"] == [] and r.DEFAULTS["deste"]["tuslar"]
+# klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
+v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
+assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v
+_ts, r.KEYS.send = r.KEYS.send, lambda *a: _gy.append(a)
+app.s["keys"] = r.KEYS.configure({"macros": [{"name": "m", "mode": "once", "steps": [{"k": "sc:1E", "d": True}, {"k": "sc:1E", "d": False}]}]})
+k.ayar("phone_mouse", False); _gy.clear()
+for _f in (k.tel_tuslar, lambda: k.tel_kisayol("sc:1D+sc:32"), lambda: k.tel_makro("m")):
+    try: _f(); assert False
+    except PermissionError: assert not _gy
+k.ayar("phone_mouse", True); v = k.tel_tuslar()
+assert v["makrolar"] == ["m"] and v["calisan"] == [] and ["sc:1C", "Enter"] in v["tuslar"] and r.combo_codes("+".join(x for x, _ in v["tuslar"][:5])) and len({x for x, _ in v["tuslar"]}) == len(v["tuslar"])
+k.tel_kisayol("sc:1D+sc:32"); assert _gy == [("sc:1D", True), ("sc:32", True), ("sc:32", False), ("sc:1D", False)], _gy
+_gy.clear(); assert k.tel_makro("m") is True; _t.sleep(.2); assert _gy == [("sc:1E", True), ("sc:1E", False)], _gy
+for _f in (lambda: k.tel_kisayol("mouse:left"), lambda: k.tel_makro("yok")):
+    try: _f(); assert False
+    except ValueError: pass
+_ac2, k._acik = k._acik, lambda o: o != "tuslar"      # "Tuş atamaları" özelliği kapalı: makro yok, kısayol çalışır
+assert k.tel_tuslar()["makrolar"] is None and k.tel_kisayol("sc:1D")
+try: k.tel_makro("m"); assert False
+except PermissionError: pass
+k._acik, r.KEYS.send = _ac2, _ts; k.deste_kaydet(None)
 from studio import deste as _de
 assert _de.temizle(r.DEFAULTS["deste"], lambda ac: False) == r.DEFAULTS["deste"]       # hazır düzen kendi denetiminden geçer
 # varsayılan tarayıcıyı Windows söyler (UserChoice kaydı eski kalabiliyor); dosyası yoksa ""

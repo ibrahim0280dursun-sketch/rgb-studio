@@ -4,13 +4,14 @@ Tuşların işini telefon yapar (arayuz/telefon/deste.js), bilgisayarda yeni bir
 Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran". Boş yer: None. `tuslar` tek düz listedir,
 telefon onu tuş boyuna göre sayfalara böler: boy küçülünce tuş kaybolmaz.
 
-Bağlı olduğu modüller: ekranda (ADRES)
+Bağlı olduğu modüller: ekranda (ADRES), tuslar (combo_codes)
 """
 import re
 
 from .ekranda import ADRES
+from .tuslar import combo_codes
 
-ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "bilgisayar")
+ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar")
 BOYLAR = ("4x2", "5x3", "6x3")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 EN_COK = 90                        # 6x3'te 5 sayfa
@@ -32,7 +33,7 @@ def _tus(t, uygulama_mi):
         d = _sayi(d, 100)
     elif not isinstance(d, str) or not d or len(d) > (900 if is_ == "ac" else 200):
         return None
-    elif d not in _SECENEK.get(is_, (d,)) or is_ == "ac" and not (ADRES.fullmatch(d) or uygulama_mi(d)):
+    elif d not in _SECENEK.get(is_, (d,)) or is_ == "ac" and not (ADRES.fullmatch(d) or uygulama_mi(d)) or is_ == "tus" and not combo_codes(d):
         return None
     renk = str(t.get("renk") or "")
     return {"is": is_, "d": d, "ad": str(t.get("ad") or "").strip()[:40], "simge": str(t.get("simge") or "").strip()[:8],

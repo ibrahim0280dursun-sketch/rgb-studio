@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, uzak
+Bağlı olduğu modüller: deste, duvar, ekolayzir, ekranda, fare, izin_ekrani, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import subprocess
@@ -19,6 +19,7 @@ from .sistem import bilgisayari_uyut
 from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .ozellikler import KAPALI
+from .tuslar import combo_codes, combo_keys, KEYS
 
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 
@@ -173,6 +174,30 @@ class KopruTelefon:
         s["deste"] = deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
         self._kaydet()
         return s["deste"]
+
+    def tel_tuslar(self):
+        """Tuş formundaki klavye tuşları ve makrolar ("Tuş atamaları" kapalıysa makrolar None)."""
+        self._fare_izni()
+        return {"tuslar": combo_keys(), "makrolar": list(KEYS.macros) if self._acik("tuslar") else None, "calisan": list(KEYS.playing)}
+
+    def _klavye_izni(self):
+        self._fare_izni()
+        if izin_ekrani.acik():               # Windows bu ekrana tuş geçirmez
+            raise PermissionError("Bilgisayar yönetici izni soruyor; tuş gönderilemedi")
+
+    def tel_kisayol(self, d):
+        self._klavye_izni()
+        kodlar = combo_codes(d)
+        if not kodlar:
+            raise ValueError("Bu kısayol geçersiz")
+        KEYS.combo(kodlar)
+        return True
+
+    def tel_makro(self, ad):
+        self._klavye_izni()
+        if not self._acik("tuslar"):
+            raise PermissionError(KAPALI)
+        return KEYS.play(ad)
 
     # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
     def kipler(self):
