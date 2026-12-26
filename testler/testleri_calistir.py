@@ -26,7 +26,7 @@ TESTS = [
     ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
     ("openrgb_test", "OpenRGB'yi bulma ve bekçisi", "baglanti"),
     ("fan_test", "fan süreci: hız hedefi, yeniden yazma, ölünce geri gelme, kapanınca BIOS'a verme", "fan"),
-    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı", "telefon uzak"),
+    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı; telefon kamerası: kare çevirme, tek yayın", "telefon uzak kamera"),
     ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni", "kipler"),
     ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir", "ozellikler"),
     ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar", "pawnio"),

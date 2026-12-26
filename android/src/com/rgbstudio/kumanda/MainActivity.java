@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private SharedPreferences kayit;
     private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
     private String kameraIstek = "";                       // izin sorulurken seçilen kamera
+    private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
     private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
     private volatile String uzakAdres = "";                // imzası doğrulanmış tünel adresi (studio/uzak.py)
     private volatile long notAni = -NOT_ARA;               // notun son okunduğu an
@@ -115,13 +116,15 @@ public class MainActivity extends Activity {
                 | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0));
     }
 
-    /** tam: çubuklar gizli; acik: ekran kendiliğinden kapanmaz; kisik: en düşük parlaklık. */
+    /** tam: çubuklar gizli; acik: ekran kendiliğinden kapanmaz; kisik: en düşük parlaklık. Kamera yayınında ekran hep açık ve kısıktır. */
     private void ekranAyarla(boolean tam, boolean acik, boolean kisik) {
+        ekranAcik = acik;
+        ekranKisik = kisik;
         Window w = getWindow();
         if (acik || kamera != null) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams p = w.getAttributes();
-        p.screenBrightness = kisik ? 0.01f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+        p.screenBrightness = kisik ? 0.01f : kamera != null ? 0.1f : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         if (android.os.Build.VERSION.SDK_INT >= 28)        // çentiğin yanı da kullanılsın: sayfa safe-area ile boşluk bırakır
             p.layoutInDisplayCutoutMode = tam ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
@@ -168,10 +171,10 @@ public class MainActivity extends Activity {
         yeni[0] = kamera = new Kamera(this, yazi -> runOnUiThread(() -> {
             if (kamera != yeni[0]) return;                 // bu arada öteki kameraya geçildi
             kamera = null;
-            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            ekranAyarla(tamEkran, ekranAcik, ekranKisik);
             kameraYaz("", yazi);
         }));
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ekranAyarla(tamEkran, ekranAcik, ekranKisik);
         kamera.basla(u.getHost(), PORT, kayit.getString("anahtar", ""), "on".equals(yon));
         kameraYaz(yon, "");
     }
@@ -181,7 +184,7 @@ public class MainActivity extends Activity {
         kamera = null;
         if (k == null) return;
         k.dur();
-        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ekranAyarla(tamEkran, ekranAcik, ekranKisik);
         kameraYaz("", "");
     }
 

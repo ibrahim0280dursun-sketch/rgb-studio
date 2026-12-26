@@ -86,9 +86,16 @@ for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True,
          mock.patch.object(k, "line", lambda s="": yazi.append(s)):
         k.ses_eklentisini_kaldir()
     assert cagri == ["onar"] * var and len(yazi) == var and beklenen in "".join(yazi), (var, hata)
+from studio import kamera
+for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True, "izin yok", "izin yok")):
+    cagri, yazi = [], []
+    with mock.patch.object(kamera, "kurulu", lambda: var), mock.patch.object(kamera, "calistir", lambda a: cagri.append(a) or hata), \
+         mock.patch.object(k, "line", lambda s="": yazi.append(s)):
+        k.kamerayi_kaldir()
+    assert cagri == ["kaldir"] * var and len(yazi) == var and beklenen in "".join(yazi), (var, hata)
 with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
-     mock.patch.object(k, "ses_eklentisini_kaldir") as g:
-    k.close_app(); assert g.called
+     mock.patch.object(k, "ses_eklentisini_kaldir") as g, mock.patch.object(k, "kamerayi_kaldir") as g2:
+    k.close_app(); assert g.called and g2.called
 # --- RGB Studio.exe program klasörünün izinlerini alır (12.18: geçici klasörden taşınan exe yalnızca yöneticiye açıktı)
 import rgb_studio as r
 if sys.platform == "win32" and r._csc():

@@ -252,6 +252,64 @@ for _ham in (cerceve("yanlis") + cerceve([["g", 9, 9]]), cerceve(A) + b"\x81\x02
 assert len(_gelen) == 2 and ist("/girdi", yontem="GET")[0] == 404
 K.girdi = _eski_girdi
 
+# --- telefon kamerası: kareler çevrilir, tek telefon yayınlar, unutulan / durdurulan telefonun bağlantısı düşer
+import io, threading, time as _z
+import numpy as np
+from PIL import Image
+from studio import kamera as km
+def _jpeg(im):
+    o = io.BytesIO(); im.save(o, "JPEG", quality=95); return o.getvalue()
+_im = Image.new("RGB", (1280, 720), "white"); _im.paste("black", (0, 0, 640, 720))      # solu siyah
+_h = np.zeros(km.KARE, np.uint8)
+def _y(jpeg, donus):
+    km.nv12(jpeg, donus, _h); return _h[:1280 * 720].reshape(720, 1280)
+assert [int(_y(_jpeg(_im), 0)[360, x]) for x in (5, 1270)] == [16, 235] and [int(_y(_jpeg(_im), 2)[360, x]) for x in (5, 1270)] == [235, 16]
+assert [int(_y(_jpeg(_im), 1)[y, 640]) for y in (5, 715)] == [16, 235] and [int(_y(_jpeg(_im), 3)[y, 640]) for y in (5, 715)] == [235, 16]
+assert _y(_jpeg(Image.new("RGB", (720, 1280), "white")), 0)[360, [5, 640, 1270]].tolist() == [16, 235, 16]      # dik kare: yanlar siyah
+km.nv12(_jpeg(Image.new("RGB", (640, 480), (255, 0, 0))), 0, _h)
+assert abs(int(_h[360 * 1280 + 640]) - 81) < 4 and np.abs(_h[1280 * 720:].reshape(360, 640, 2)[180, 320].astype(int) - (90, 240)).max() < 4
+for bozuk in (b"x", _jpeg(Image.new("RGB", (4000, 10)))):
+    try:
+        km.nv12(bozuk, 0, _h); assert False
+    except (OSError, ValueError):
+        pass
+
+class _SahteBellek:
+    def __init__(s): s.kareler = []
+    izleniyor = lambda s: True
+    yaz = lambda s, j, d=0: s.kareler.append((j, d))
+    kapat = lambda s: None
+_bel = _SahteBellek()
+class _Kam(km.Kamera):
+    acik = True
+_kam = _Kam(lambda: _bel); K._kamera = _kam
+_kam._bak(); assert len(_bel.kareler) == 1 and not _kam.yayin; _kam._bak(); assert len(_bel.kareler) == 1      # "Kamera kapalı" bir kez yazılır
+def _yayin(anahtar, port=None):
+    k = socket.create_connection(("127.0.0.1", port or t.port), 5); f = k.makefile("rb")
+    k.sendall(f"POST /kamera HTTP/1.1\r\nHost: x\r\nX-Anahtar: {anahtar}\r\n\r\n".encode())
+    kod = int(f.readline().split()[1])
+    while f.readline() not in (b"\r\n", b""): pass
+    return k, f, kod
+def _kare(k, f, j, d=0):
+    k.sendall(len(j).to_bytes(4, "big") + bytes([d]) + j); return f.read(1)
+def _bekle(ne):
+    son = _z.time() + 5
+    while not ne():
+        assert _z.time() < son; _z.sleep(.01)
+assert _yayin("yanlis")[2] == 401
+s["phone_tokens"] = [*s["phone_tokens"], {"ad": "İkinci", "ozet": hashlib.sha256(b"ikinci").hexdigest()}]
+_k1, _f1, _kod = _yayin(A); assert _kod == 200 and _kam.yayin == "Telefon"
+assert _kare(_k1, _f1, b"abc", 3) == b"\1" and _bel.kareler[-1] == (b"abc", 3)
+_k2, _f2, _kod = _yayin("ikinci"); assert _kod == 409 and '"Telefon"' in json.loads(_f2.read())["hata"] and _kam.yayin == "Telefon"
+_k3, _f3, _kod = _yayin(A); assert _kod == 200 and _f1.read(1) == b"" and _kare(_k3, _f3, b"d") == b"\1"      # aynı telefon yeniden bağlandı: eskisi düşer
+_kam.kes(); assert _f3.read(1) == b""; _bekle(lambda: not _kam.yayin)
+_k4, _f4, _kod = _yayin("ikinci"); assert _kod == 200
+_k4.sendall((km.KARE * 9).to_bytes(4, "big") + b"\0"); assert _f4.read(1) == b""                               # aşırı kare okunmaz
+_bekle(lambda: not _kam.yayin)
+_k5, _f5, _kod = _yayin("ikinci"); t.unut("İkinci"); _kare(_k5, _f5, b"e"); assert _f5.read(1) == b""         # unutulan telefon en çok bir kare daha yollar
+_bekle(lambda: not _kam.yayin)
+for _x in (_k1, _k2, _k3, _k4, _k5): _x.close()
+
 # --- bozuk istekler: yanıt gelir, sunucu ayakta kalır
 def ham_ist(yol, baslik, govde=b"", anahtar=None):
     k = socket.create_connection(("127.0.0.1", t.port), timeout=15)
@@ -384,6 +442,7 @@ try:
 except ConnectionError: pass
 assert _y.count(b" 200 OK") == 1                       # tünelde bağlantı açık kalmaz: ziyaretçiler aynı bağlantıyı paylaşabilir
 assert ist("/api/girdi", [[]], A)[0] == ist("/api/oyuna_don", [], A)[0] == ist("/api/ekranda_ac", ["x", 0], A)[0] == ist("/api/tel_kip_ac", ["oyun"], A)[0] == ist("/api/ses_ayar", ["ana", 5], A)[0] == ist("/api/ses_cihaz", ["x"], A)[0] == ist("/api/medya", ["oynat"], A)[0] == ist("/api/tel_eq", ["Bas"], A)[0] == 403      # fare ve klavye internete açılan kapıdan çalışmaz
+_k, _f, _kod = _yayin(A, _tun.port); assert _kod == 403 and not _kam.yayin; _k.close()      # kamera da internete açılmaz
 _k, _b = kanal(_tun.port); assert b" 404 " in _b.split(b"\r\n")[0]; _k.close()      # fare kanalı da
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
