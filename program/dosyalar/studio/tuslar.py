@@ -266,6 +266,27 @@ def key_labels(codes):
     return out
 
 
+def klavye_yazilari():
+    """Ek ekrandaki klavyenin yazıları: {"sc:03": ["2", "'", "£"]} (yalın, Shift, AltGr). Tuşlar Windows'a tarama koduyla gittiği
+    için seçili çizim düzenine (`_layout`) değil, Windows'un düzenine bakılır."""
+    if not sys.platform.startswith("win"):
+        return {}
+    import ctypes
+    u = ctypes.WinDLL("user32")
+    u.GetKeyboardLayout.restype = ctypes.c_void_p
+    u.MapVirtualKeyExW.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p]
+    u.ToUnicodeEx.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_char_p, ctypes.c_wchar_p, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p]
+    hkl, out = u.GetKeyboardLayout(0), {}
+
+    def yazi(sc, *basili):
+        buf = ctypes.create_unicode_buffer(8)
+        n = u.ToUnicodeEx(u.MapVirtualKeyExW(sc, 1, hkl), sc, bytes(128 * (i in basili) for i in range(256)), buf, 8, 4, hkl)      # 4: klavyenin durumunu bozma
+        return buf[0] if n and buf[0] > " " else ""                # n < 0: ölü tuş (^)
+    for sc in _LAYOUT_SCANS:
+        out[f"sc:{sc:02X}"] = [yazi(sc), yazi(sc, 0x10), yazi(sc, 0x11, 0x12)]
+    return out
+
+
 def foreground_exe():
     """Öndeki pencerenin program adı ("oyun.exe"); okunamazsa ""."""
     if not sys.platform.startswith("win"):

@@ -241,6 +241,10 @@ k.girdi([["g", 3, -4], ["t", -120], ["y", "ığ"], ["e", 1], ["k", "enter"], ["k
 assert _gy == [(3, -4), (0, 0, -120), "ığ", 1, ("sc:1C", True), ("sc:1C", False)], _gy
 _gy.clear(); k.girdi([["b", "mouse:left", True]]); _t.sleep(.5); assert _gy == [("mouse:left", True), ("mouse:left", False)], _gy
 _gy.clear(); k.girdi([["b", "mouse:right", True], ["b", "mouse:right", False]]); _t.sleep(.4); assert len(_gy) == 2
+# ek ekrandaki klavye: kısayol sırayla basılır, ters sırayla bırakılır; fare düğmesi ve bozuk kod geçmez
+_fr.KEYS.send, _ks = lambda c, b: _gy.append((c, b)), _fr.KEYS.send; _gy.clear()
+k.girdi([["c", "sc:1D+sc:2E"], ["c", "mouse:left"], ["c", "sc:1D+yok"], ["c", 5]]); _fr.KEYS.send = _ks
+assert _gy == [("sc:1D", True), ("sc:2E", True), ("sc:2E", False), ("sc:1D", False)], _gy
 # hareket küçük adımlara yayılır (14.24), toplam yol değişmez; tıklama yolun tamamlanmasını bekletmez
 _gy.clear(); k.girdi([["g", 83, -41]]); k.girdi([["g", 40, 3]]); _t.sleep(.3)
 assert len(_gy) >= 8 and (sum(a[0] for a in _gy), sum(a[1] for a in _gy)) == (123, -38) and max(a[0] for a in _gy) < 40, _gy

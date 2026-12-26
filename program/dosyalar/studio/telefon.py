@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from .ayarlar import APP_DIR
 from .duvar import DosyaIstegi
 from .kayit import write_log
+from .tuslar import klavye_yazilari
 from .uzak import Tunel
 from .yazitipi import eklenenler
 
@@ -403,6 +404,7 @@ class _Istek(DosyaIstegi):
             return self._yanit(409, {"hata": hata})
         try:
             self.send_response(200)
+            self.send_header("X-Tuslar", json.dumps(klavye_yazilari()))      # uygulamadaki klavye; 2.10 ve öncesi okumaz
             self.end_headers()
             threading.Thread(target=dokunma, daemon=True).start()
             for kare in ekran.kareler(lambda: not bitti.is_set() and tel.acik and tel._anahtar_gecerli(anahtar)):

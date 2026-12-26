@@ -186,8 +186,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (ekEkran != null) ekEkranDur();
-        else super.onBackPressed();
+        if (ekEkran != null) {
+            if (!ekEkran.klavyeKapat()) ekEkranDur();       // önce klavye, sonra ek ekran kapanır
+        } else super.onBackPressed();
     }
 
     /** yon: "on" / "arka". Yalnızca ev ağındaki bilgisayara yollar. */

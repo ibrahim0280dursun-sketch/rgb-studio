@@ -28,6 +28,11 @@ Kurulum yeniden başlatma istemedi; 60 kare/sn, atlanan yok, tek çekirdeğin ~%
   `["p", x, y]` (0..65535, ekranın kesri) bilgisayarda o monitörün pikseline çevrilir.
 - `SINIR` kareden çoğu onaysızsa sonraki anahtar kareye kadar atlanır: yavaş ağda gecikme birikmez.
 
+## Klavye (İbrahim aynı gün istedi: "bir buton olsun, klavye açılsın, süzülebilsin, büyütüp küçültebileyim")
+- Uygulamanın kendi klavyesi (`Klavye.java`). Android'in klavyesi seçilmedi: süzülmesi ve boyu telefona bağlı, Ctrl / Alt / F tuşları yok.
+- Tuş tarama koduyla gider (`["c", "sc:1D+sc:2E"]`), yazıları bilgisayar yanıtın `X-Tuslar` başlığında yollar; başlık yoksa (eski program) düğme çıkmaz.
+- Altta yapışık açılır, çubuğundan sürüklenince süzülür; yeri ve boyu telefonda saklanır.
+
 ## Yapılmayacaklar
 Ses, ev dışından kullanım, iPhone, dik kullanım, ekran yansıtma, HDR.
 

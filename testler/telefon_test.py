@@ -1,5 +1,5 @@
 """Telefon kumandası sunucusu: ağ süzgeci, anahtar, beyaz liste, yol güvenliği, eşleşme kodu."""
-import hashlib, json, os as _os, socket, sys, urllib.error, urllib.request
+import hashlib, json, os as _os, re, socket, sys, urllib.error, urllib.request
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
 sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
@@ -338,17 +338,26 @@ class _Ek(ek.EkEkran):
 _ek = K._ek_ekran = _Ek()
 K._fare_izni = lambda s: None; K.girdi = lambda s, o: _girdi.append(o)
 K._ek_ekran_girdi = kt.KopruTelefon._ek_ekran_girdi
+_bas = []
 def _ekrana(anahtar, boyut="en=1080&boy=2400", port=None):
     k = socket.create_connection(("127.0.0.1", port or t.port), 10); f = k.makefile("rb")
     k.sendall(f"POST /ekran?{boyut} HTTP/1.1\r\nHost: x\r\nX-Anahtar: {anahtar}\r\n\r\n".encode())
     kod = int(f.readline().split()[1])
-    while f.readline() not in (b"\r\n", b""): pass
+    _bas.clear()
+    while (x := f.readline()) not in (b"\r\n", b""): _bas.append(x.decode("ascii"))
     return k, f, kod
 def _paket(f):
     b = f.read(5); return b[4], f.read(int.from_bytes(b[:4], "big"))
 s["phone_tokens"] = [*s["phone_tokens"], {"ad": "Üçüncü", "ozet": hashlib.sha256(b"ucuncu").hexdigest()}]
 assert _ekrana("yanlis")[2] == 401 and _ekrana(A, "en=1080")[2] == _ekrana(A, "en=5&boy=5")[2] == 400 and not _ekran
 _k1, _f1, _kod = _ekrana(A); assert _kod == 200 and _ek.yayin == "Telefon" and _ekran == [(1600, 720)]
+_yz = json.loads(next(x for x in _bas if x.startswith("X-Tuslar: "))[10:]); assert sum(map(len, _bas)) < 8192      # EkEkran.java başlığın bu kadarını okur
+if sys.platform == "win32":
+    assert len(_yz) == 48 and _yz["sc:02"][0] == "1" and all(len(v) == 3 and all(len(c) < 2 for c in v) for v in _yz.values()), _yz
+    # Klavye.java'da yazısı olmayan her tuşun yazısı bilgisayardan gelir, gönderdiği her kod geçerlidir
+    from studio.tuslar import combo_codes
+    _jk = re.findall(r'"(sc:[0-9A-F]+)", [\d.]+f, (null|")', open(_os.path.join(_KOK, "android/src/com/rgbstudio/kumanda/Klavye.java"), encoding="utf-8").read())
+    assert {c for c, y in _jk if y == "null"} == set(_yz) and all(combo_codes(c) for c, _ in _jk), set(_yz) ^ {c for c, y in _jk if y == "null"}
 _no = [int(_paket(_f1)[1]) for _ in range(ek.SINIR + 1)]; assert _no == list(range(ek.SINIR + 1))
 _z.sleep(.2); _k1.sendall(b"\0\0" * len(_no))                      # telefon geride kaldı, sonra yetişti
 _sonra = int(_paket(_f1)[1]); assert _sonra > _no[-1] + 1 and _sonra % 50 == 0, _sonra      # aradaki kareler gitmez, anahtar kareden sürer
