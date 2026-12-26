@@ -308,19 +308,25 @@ function yuzde(deger, bitti) {
   return l;
 }
 
-// ---- kaydırıcılar: sürerken en çok 100 ms'de bir, bırakınca son değer ----
+// ---- kaydırıcılar: sürerken önceki yanıt gelince ve en çok 40 ms'de bir, bırakınca son değer ----
+// yanıt beklenir: yavaş ağda istekler birikmez, eski değer yenisinin üstüne yazılmaz
 function kaydirici(g, gonder) {
-  let son = 0, bekle = null;
-  const yolla = (bitti) => { son = performance.now(); gonder(+g.value, bitti); };
-  g.oninput = () => {
-    dolu(g);
-    surukleme = true;
-    const kalan = 100 - (performance.now() - son);
-    if (kalan <= 0) yolla(false);
-    else if (!bekle) bekle = setTimeout(() => { bekle = null; yolla(false); }, kalan);
+  let son = -1e9, bekle = null, yolda = false, sira = null;      // sira: yanıt beklerken istenen sonraki gönderim ("ara" / "son")
+  const yolla = async (bitti) => {
+    son = performance.now(); yolda = true;
+    await gonder(+g.value, bitti);
+    yolda = false;
+    const s = sira;
+    sira = null;
+    if (s === "son") yolla(true); else if (s) ara();
   };
+  const ara = () => {
+    if (yolda) sira ??= "ara";
+    else bekle ??= setTimeout(() => { bekle = null; yolla(false); }, 40 - (performance.now() - son));
+  };
+  g.oninput = () => { dolu(g); surukleme = true; ara(); };
   // change değer değişmeden bırakınca / dokunuş iptalinde gelmez: bayrak takılmasın, son değer bir kez gitsin
-  const bitir = () => { if (!surukleme) return; clearTimeout(bekle); bekle = null; surukleme = false; yolla(true); };
+  const bitir = () => { if (!surukleme) return; clearTimeout(bekle); bekle = null; surukleme = false; if (yolda) sira = "son"; else yolla(true); };
   for (const o of ["change", "pointerup", "pointercancel", "touchend"]) g.addEventListener(o, bitir);
 }
 for (const ad of ["parlaklik", "hiz"]) kaydirici($(ad), (deger, bitti) => eylem("kaydirici", ad, deger, bitti));

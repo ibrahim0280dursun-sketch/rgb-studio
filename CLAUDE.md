@@ -38,6 +38,7 @@
   (`baslat._kutu`, `kayit.report_crash`) ve `damlalik.py`'de kalır; `kurulum.py`'deki Tcl ayarı bu yüzden gerekli.
   Güncelleme zip'i paket kurmaz: pywebview yoksa `baslat._paket_kur` sorup kurar; pencere açılamazsa (`WebView2`) neden kutuda yazılır.
   Telefon kumandası (13.15): `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`; `kopru.js` yüklemez, `ortak.css`, `stil.css` ve `gorunum.js` ortaktır; elle denenir). Tema `GET /` yanıtında sayfaya yazılır (`/*GORUNUM*/`), sonra yoklamayla (`durum`) güncellenir.
+  Evde HTTP bağlantısı açık kalır (14.59, `_Istek.setup`; tünel kapısında kalmaz): gövdesi okunmadan verilen yanıt bağlantıyı kapatmalı (`_yanit` 400 ve üstünde kapatır), yoksa artan gövde sonraki istek sanılır.
   Android uygulaması (13.21): `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP, ağ, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `basaDon` / `surum` / `guncelle` (2.7, `Guncelleme.java`: bilgisayardaki APK'yı indirir, Android'in kurulum onayını açar; soran `telefon.js` `surumDenetle`)).
   `.github/workflows/kumanda.yml` derler ve imzalar (Secrets `KUMANDA_KEYSTORE`, `KUMANDA_KEYSTORE_PASS`; asıl anahtar `android/imza.*`, git'te yok); çıkan APK elle
   `arayuz/telefon/rgb-studio.apk` yapılır. Uygulama değişince `versionCode` ile `telefon.js` `KABUK_SURUM` birlikte artar.

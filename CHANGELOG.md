@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.59
+- Telefon kumandası evdeki ağda daha hızlı: telefon her istekte yeniden bağlanmaz, bağlantı açık kalır. Dokunuşun bilgisayara gidip gelmesi yaklaşık yarı sürede biter.
+- Telefondaki kaydırıcılar (parlaklık, hız, ses) daha akıcı: saniyede 10 yerine 25'e kadar güncellenir. Yavaş bağlantıda istekler birikmez.
+- Duvar kağıdı ve videosu değişmediyse telefon her açılışta yeniden indirmez.
+
 ## 14.58
 - Tuş ızgarasında sayfalar yukarı aşağı da geçilebilir: ızgaranın ayarları > Sayfa geçişi > Dikey.
 
