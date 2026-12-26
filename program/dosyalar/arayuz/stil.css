@@ -75,7 +75,11 @@ textarea { width: 100%; min-height: 90px; resize: vertical; }
 
 /* ---- Pencereler (<dialog>) ---- */
 dialog.pencere { min-width: 380px; max-width: min(720px, 92vw); }
+dialog.pencere { outline: none; }      /* içindeki seçili düğme yeniden çizilince odak pencereye geçer */
 dialog.pencere.genis { width: 680px; }
+/* sahneyi canlı değiştiren pencere: solda durur, sahneyi karartmaz */
+dialog.pencere.yanda { width: 420px; margin-left: 24px; }
+dialog.pencere.yanda::backdrop { background: transparent; }
 /* ilk açılış (karsilama.js) */
 dialog.karsilama .alt > .dizi { flex: 1; }
 dialog.karsilama label.onay { margin: 10px 0; }
@@ -141,8 +145,8 @@ dialog.pencere input[type=text] { width: 100%; }
 .mod.etkin { background: color-mix(in srgb, var(--vurgu) 45%, transparent); }
 .mod .ad { flex: 1; }
 .mod .rozet-yazi { opacity: .5; font-size: .85em; }
-.sahne-ust { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.sahne-ust .aciklama { margin: 0; flex: 1; text-align: right; }
+.sahne-ust { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; }
+.sahne-ust .aciklama { margin: 0; flex: 1 1 240px; text-align: right; }
 #is-sahne { flex: 1; min-height: 0; width: 100%; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .28); }
 .ipucu { min-height: 1.4em; margin-top: 8px; color: var(--vurgu); }
 .led-duzen { display: flex; gap: 16px; align-items: center; }

@@ -222,10 +222,9 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .w-liste.yay span { max-width: 100%; box-sizing: border-box; padding: 0 4px; font-size: max(11px, calc(var(--f) * .32)); line-height: 1.25; }
 .deste-tus.tasiniyor { opacity: .25; }
 .deste-tus.hayalet { position: fixed; z-index: 20; pointer-events: none; opacity: .9; }
-#deste-alt { flex: none; margin: 0 6px; display: grid; grid-template-columns: 104px 1fr 104px; align-items: center; height: 40px; }
-#deste-alt .dugme { width: 104px; height: 36px; padding: 0; }
-#deste-ayar, #deste-sayfa-is { grid-column: 3; }
-#deste-noktalar { grid-column: 2; grid-row: 1; display: flex; justify-content: center; }
+#deste-alt { flex: none; margin: 0 6px; display: flex; gap: 8px; align-items: center; height: 40px; }
+#deste-alt .dugme { flex: none; width: clamp(80px, 14vw, 104px); height: 36px; margin: 0; padding: 0; }
+#deste-noktalar { flex: 1; min-width: 0; display: flex; justify-content: center; }
 #deste-noktalar button { width: 32px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
 #deste-noktalar button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yazi); opacity: .35; }
 #deste-noktalar button[aria-current]::before { opacity: 1; background: var(--vurgu); }

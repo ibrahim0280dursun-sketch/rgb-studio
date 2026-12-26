@@ -401,9 +401,11 @@ window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera (""
     const secili = !!yon && b.dataset.kamera === yon;
     if (b.dataset.kamera) { b.classList.toggle("secili", secili); b.setAttribute("aria-pressed", secili); } else b.hidden = !yon;
   }
+  $("deste-kamera").classList.toggle("secili", !!yon); $("deste-kamera").setAttribute("aria-pressed", !!yon);
   $("kamera-adi").textContent = yon ? "Yayında" : "";
   $("kamera-yazi").textContent = yazi || (yon ? "Uygulama açık kalsın: başka uygulamaya geçince ya da ekran kapanınca yayın durur." : "");
   $("kamera-yazi").hidden = !$("kamera-yazi").textContent;
+  if (yazi && desteAcik) { hataBitis = Date.now() + 6000; serit(yazi); }      // kart ızgaranın altında kaldı
 };
 for (const b of document.querySelectorAll("[data-kamera]")) b.onclick = () => KABUK.kamera(b.dataset.kamera);
 
@@ -417,7 +419,7 @@ window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıc
   window.desteYon?.();
   if (yazi && desteAcik) { hataBitis = Date.now() + 6000; serit(yazi); }      // kart ızgaranın altında kaldı
 };
-$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; KABUK.ekEkran(); };
+$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; window.desteYon?.(); KABUK.ekEkran(); };
 
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz
