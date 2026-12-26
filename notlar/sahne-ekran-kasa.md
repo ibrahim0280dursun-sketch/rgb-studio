@@ -1,0 +1,2 @@
+- Işıklar: sahneye "＋ Ekran" ve "＋ Kasa" ile ışığı olmayan ekranlar ve bilgisayar kasası eklenir; cihazlar onlara göre dizilir. Ekranlar gerçek boyutlarıyla orantılıdır, kasa içindeki parçalarla birlikte taşınır; hepsi şemalara da kaydedilir
+- Işıklar: LED'ler sahnede daire, kare ya da eni ve boyu ayarlanan dikdörtgen olarak çizilir (LED şeritte tek bir bant olur); tek LED'li cihaz dört yöne dönebilen LED ampul olarak gösterilebilir. Ayar cihazın ⚙ düğmesinde ve Yerleşim > LED şekli'nde
