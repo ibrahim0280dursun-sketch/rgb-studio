@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 9;               // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 10;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -771,6 +771,7 @@ function baslat() {
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
   window.desteOku?.();
+  surumDenetle();
   yokla().then(() => { sesYokla(); fanYokla(); });
 }
 
@@ -781,11 +782,35 @@ setInterval(() => {
   sesYokla();
   if (++tur % ($("fan-bolum").open && !document.querySelector('[data-sayfa="pc"]').hidden ? 3 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); if (anahtar) surumDenetle(); } });
 
 // ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yenisi varsa her sayfanın üstünde düğme ----
 const android = /Android/i.test(navigator.userAgent), iphone = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-$("yeni-surum").hidden = !(KABUK && !KABUK.ios && KABUK.surum() < KABUK_SURUM);
+$("surum-denetle").hidden = !KABUK || !!KABUK.ios;
+$("surum-denetle").onclick = () => surumDenetle(true);
+// 2.7'den eskisi kendini kuramaz: bağlantı APK'yı tarayıcıda indirir
+$("yeni-surum").onclick = (o) => { if (KABUK.surum() >= 10) { o.preventDefault(); KABUK.guncelle(); } };
+window.guncelleHata = (yazi) => { hataBitis = Date.now() + 6000; serit(yazi, false); };      // Kabuk.guncelle'den
+
+// uygulamanın yeni sürümü var mı? Kendiliğinden her sürümü bir kez sorar, düğmeyle (elle) her seferinde
+async function surumDenetle(elle) {
+  if (!KABUK || KABUK.ios) return;
+  const yazi = $("surum-yazi");
+  if (elle) yazi.textContent = "Denetleniyor…";
+  let son;
+  try {                              // sayfa açıkken bilgisayar güncellenmiş olabilir: numara dosyadan taze okunur
+    son = +(await (await fetch("/telefon.js", { cache: "no-cache", signal: AbortSignal.timeout?.(8000) })).text()).match(/KABUK_SURUM = (\d+)/)[1];
+  } catch (e) {
+    if (elle) yazi.textContent = ULASILMIYOR;
+    return;
+  }
+  const yeni = KABUK.surum() < son;
+  $("yeni-surum").hidden = !yeni;
+  yazi.textContent = yeni ? "Yeni sürüm var" : "Uygulama güncel";
+  if (!yeni || (!elle && KABUK.oku("guncelle_sor") === String(son)) || $("pencere").open) return;
+  KABUK.yaz("guncelle_sor", String(son));
+  if (await pencere("Telefon uygulamasının yeni sürümü var. Şimdi yüklensin mi?", "Yükle")) $("yeni-surum").click();
+}
 $("uygulama").hidden = !(!KABUK && (android || (iphone && !navigator.standalone)));
 $("apk").hidden = iphone;
 $("uygulama-yazi").textContent = iphone
