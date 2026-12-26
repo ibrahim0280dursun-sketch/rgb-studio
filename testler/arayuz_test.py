@@ -314,7 +314,7 @@ for (let i = 0; i < 14; i++) for (let j = 0; j < 45; j++) {
 }
 esit(red > 0, true);
 for (const b of [[4, 2], [6, 3], [5, 3]]) { const y = desteDiz(ilk, 5, b); esit(sira(y), sira(ilk)); esit(saglam(y, b), true); }
-esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(90).fill(T(1)), K(2), B), null); esit(desteDiz([K(0), null, null, null, null, null, ...Array(84).fill(T(1))], 5, [4, 2]), null);
+esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(90).fill(T(1)), K(2), B), null); esit(desteDiz([...Array(80).fill(T(1)), ...Array(5).fill(K(2))], 5, [4, 2]), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
