@@ -773,6 +773,23 @@ function hedefSecimi(t, yaz) {
     ...bolum("Gruplar", isik.gruplar?.map((g) => ["g:" + g.id, g.ad])), ...bolum("Cihazlar", isik.bolgeler?.map((z) => ["z:" + z.id, z.ad])),
     ...(isik.semalar?.length ? [b("Şemalar"), desteSira(isik.semalar.map((x) => ["s:" + x.ad, x.ad]), h[0], (d) => yaz([d])), p("Şema yüklü değilse önce o yüklenir.")] : [])];
 }
+// tam ekran form: üstte sabit duran Vazgeç, sekmeler ve Kaydet; altta seçili bölüm. gizli(k): o sekme şu an yok
+function formSekmeleri(adlar, bolumler, gizli) {
+  const sekmeler = adlar.map(([k, yazi]) => { const b = tus(yazi, false, () => sekmeAc(k)); b.classList.add("sekme"); b.dataset.k = k; return b; });
+  const sekmeAc = (k) => {
+    for (const b of sekmeler) { b.hidden = gizli(b.dataset.k); b.setAttribute("aria-pressed", b.dataset.k === k); }
+    for (const x in bolumler) bolumler[x].hidden = x !== k;
+    $("deste-form").scrollTop = 0;
+  };
+  return [sekmeler, sekmeAc];
+}
+function formAc(dugmeler, hata, bolumler) {
+  $("deste-form").replaceChildren(el("div", { className: "deste-bas" }, el("div", {}, ...dugmeler), hata), ...Object.values(bolumler));
+  $("deste-form").hidden = false; $("deste-govde").hidden = true;
+  $("deste-form").scrollTop = 0;
+  uyandir();
+}
+function formKapat() { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; uyandir(); desteCiz(); }
 const TURLER = [["tus", "Butonlar"], ["kaydirici", "Kaydırıcılar"], ["widget", "Widgetlar"]];
 // yan: sağdaki sabit şeridin i. yeri (yalnızca kaydırıcı)
 function tusFormu(i, yan = false) {
@@ -913,18 +930,12 @@ function tusFormu(i, yan = false) {
   };
   // sekmeler: iş seçilince Seçim'e geçilir; ad, simge ve renk hazır gelir, isteyen Görünüm'den değiştirir
   const bolumler = { is: el("div", { className: "deste-sekme" }, isler), secim: el("div", { className: "deste-sekme" }, hedefKart, boyutKart, gorunen), nerede, gorunum: el("div", { className: "deste-sekme" }, el("div", { className: "deste-ikili" }, ad, renk), simgeler) };
-  const sekmeler = [["is", "İş"], ["secim", "Seçim"], ["nerede", "Hedef"], ["gorunum", "Görünüm"]].map(([k, yazi]) => { const b = tus(yazi, false, () => sekmeAc(k)); b.classList.add("sekme"); b.dataset.k = k; return b; });
-  const sekmeAc = (k) => {
-    for (const b of sekmeler) { b.hidden = b.dataset.k === "secim" && !secmeli() || b.dataset.k === "nerede" && !hedefli(); b.setAttribute("aria-pressed", b.dataset.k === k); }
-    for (const x in bolumler) bolumler[x].hidden = x !== k;
-    $("deste-form").scrollTop = 0;
-  };
+  const [sekmeler, sekmeAc] = formSekmeleri([["is", "İş"], ["secim", "Seçim"], ["nerede", "Hedef"], ["gorunum", "Görünüm"]], bolumler, (k) => k === "secim" && !secmeli() || k === "nerede" && !hedefli());
   ara.oninput = hedefCiz;
   for (const g of [ara, ad]) g.onkeydown = (o) => { if (o.key === "Enter") g.blur(); };      // klavye kapansın
   isCiz(); simgeCiz(); renkCiz();
   if (eski) sonrakiSekme(); else sekmeAc("is");
 
-  const kapat = () => { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; uyandir(); desteCiz(); };
   const yaz = async (yeni) => {
     const nerede = yan ? "yan" : "tuslar";
     let l = [...deste[nerede]];
@@ -938,28 +949,26 @@ function tusFormu(i, yan = false) {
     const j = l.indexOf(yeni);
     if (!await desteKaydet({ ...deste, [nerede]: doldur(l) })) return;
     if (yeni && !deste[nerede][j]) { hata.textContent = "Bu tuş kaydedilemedi: seçimi değiştirip yeniden dene."; return; }
-    kapat();
+    formKapat();
   };
   const kaydet = () => {
     if (!t.d && t.d !== 0 && (ISLER[t.is].hedefler || KLAVYELI.includes(t.is))) { hata.textContent = "Önce tuşun ne yapacağını seç."; return sekmeAc(secmeli() ? "secim" : "is"); }
     if (sesliKay(t) && !t.hedef.length) { hata.textContent = "En az bir ses seç."; return sekmeAc("nerede"); }
     yaz({ ...t, ad: ad.value.trim() || hedefAd() });
   };
-  $("deste-form").replaceChildren(el("div", { className: "deste-bas" }, el("div", {}, tus("Vazgeç", false, kapat), ...sekmeler, ...(eski ? [tus("Sil", false, () => yaz(null))] : []), tus("Kaydet", true, kaydet)), hata), ...Object.values(bolumler));
-  $("deste-form").hidden = false; $("deste-govde").hidden = true;
-  $("deste-form").scrollTop = 0;
-  uyandir();
+  formAc([tus("Vazgeç", false, formKapat), ...sekmeler, ...(eski ? [tus("Sil", false, () => yaz(null))] : []), tus("Kaydet", true, kaydet)], hata, bolumler);
 }
 
 // ---- ayarlar ----
 const desteAnahtar = (ad, acik, tikla) => { const b = tus(ad, acik, tikla, acik ? "Açık" : "Kapalı"); b.setAttribute("aria-pressed", acik); return b; };
-$("deste-ayar").onclick = async () => {
-  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...SAAT, ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan, programlar: [...(deste.programlar || [])] }, govde = el("div", { className: "deste-ayarlar" }), baslik = (ad) => el("b", { textContent: ad });
-  const yaz = (k, d) => { y[k] = d; cizAyar(); };
+$("deste-ayar").onclick = () => {
+  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...SAAT, ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan, gecis_dikey: !!deste.gecis_dikey, programlar: [...(deste.programlar || [])] };
+  const baslik = (ad) => el("b", { textContent: ad }), ipucu = (yazi) => el("p", { className: "ipucu", textContent: yazi }), hata = el("p", { className: "hata", role: "alert" });
+  const yaz = (k, d) => { y[k] = d; hata.textContent = ""; cizAyar(); };
   let acikOlan = null;                    // bilgisayarda açık programlar; null: henüz okunmadı
   const programlar = () => {
     const bagli = y.programlar[no] || [], l = [...new Set([...bagli, ...(acikOlan || [])])].sort();
-    if (!l.length) return el("p", { className: "ipucu", textContent: !fareAcik ? IZIN_YOK : acikOlan ? "Bilgisayarda açık program yok. Önce programı aç." : "Okunuyor…" });
+    if (!l.length) return ipucu(!fareAcik ? IZIN_YOK : acikOlan ? "Bilgisayarda açık program yok. Önce programı aç." : "Okunuyor…");
     return desteIzgara(...l.map((ad) => desteAnahtar(ad.replace(/\.exe$/, ""), bagli.includes(ad), () => {
       const secili = bagli.includes(ad);
       yaz("programlar", Array.from({ length: Math.max(no + 1, y.programlar.length) }, (_, j) => {      // bir program tek sayfayı açar
@@ -968,47 +977,54 @@ $("deste-ayar").onclick = async () => {
       }));
     })));
   };
-  const saatAyar = () => {
-    const satir = (ad, k, l) => [baslik(ad), desteSira(l, y[k], (d) => yaz(k, d))];
-    return [
-      ...satir("Saatin hareketi", "saat_kay", [["sabit", "Sabit"], ["yatay", "Sağa sola"], ["dikey", "Yukarı aşağı"]]),
-      el("p", { className: "ipucu", textContent: y.saat_kay === "sabit" ? "AMOLED ekranda saatlerce aynı yerde duran saat iz bırakabilir; sönük ışık bunu azaltır." : "Saat bir kenardan öteki kenara yavaşça gider, sonra döner." }),
-      ...(y.saat_kay === "yatay" ? [] : satir("Saatin yatay yeri", "saat_x", [[0, "Sol"], [50, "Orta"], [100, "Sağ"]])),
-      ...(y.saat_kay === "dikey" ? [] : satir("Saatin dikey yeri", "saat_y", [[0, "Üst"], [50, "Orta"], [100, "Alt"]])),
-      ...satir("Saatin boyu", "saat_boy", [[14, "Küçük"], [22, "Orta"], [36, "Büyük"]]),
-      ...satir("Saatin ışığı", "saat_isik", [[30, "Sönük"], [54, "Orta"], [85, "Parlak"]])];
+  const satir = (ad, k, l) => el("div", { className: "deste-sekme" }, baslik(ad), desteSira(l, y[k], (d) => yaz(k, d)));
+  const anahtar = (ad, k, acik = !!y[k]) => desteAnahtar(ad, acik, () => yaz(k, !acik));
+  const bolumler = Object.fromEntries(["sayfa", "kullanim", "ekran", "saat"].map((k) => [k, el("div", { className: "deste-sekme" })]));
+  const [sekmeler, sekmeAc] = formSekmeleri([["sayfa", "Bu sayfa"], ["kullanim", "Kullanım"], ["ekran", "Ekran"], ["saat", "Saat"]], bolumler,
+    (k) => k === "ekran" && !EKRANLI || k === "saat" && !(EKRANLI && y.karart && y.karanlik_saat));
+  const cizAyar = () => {
+    const kaydi = $("deste-form").scrollTop;      // seçim yapınca liste başa atlamasın
+    bolumler.sayfa.replaceChildren(
+      baslik(`Tuş boyu (${no + 1}. sayfa)`), desteSira(["3x3", "4x2", "5x3", "6x3", "6x4"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
+      baslik("Öndeyken bu sayfayı açan programlar"), programlar(),
+      ipucu("Her sayfanın boyu ve programları ayrıdır: başka sayfa için önce o sayfaya geç."));
+    bolumler.kullanim.replaceChildren(
+      el("div", { className: "deste-ikili" }, satir("Sayfa geçişi", "gecis_dikey", [[false, "Yatay"], [true, "Dikey"]]), satir("Kaydırıcılar", "yan", [[false, "Izgarada"], [true, "Sağda sabit"]])),
+      desteIzgara(anahtar("Sonsuz geçiş", "dongu", y.dongu !== false), anahtar("Kapatmadan önce sor", "onay", y.onay !== false)),
+      desteIzgara(anahtar("Titreşim", "titre"), anahtar("Yatayda tuşlar açılsın", "yatay")),
+      ipucu("Uyut ve kapat tuşları önce sorarken süreyi de seçtirir; zamanlayıcı kuruluyken aynı tuş iptal eder." + (y.yan ? "" : " Kaydırıcı eklemek için ızgarada boş bir yere dokun.")),
+      ...(EKRANLI ? [] : [ipucu(KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır.")]));
+    bolumler.ekran.replaceChildren(
+      baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d)),
+      desteIzgara(...(y.karart ? [anahtar("Kararınca saat görünsün", "karanlik_saat")] : []), anahtar("Ekran açık kalsın", "acik")));
+    bolumler.saat.replaceChildren(el("div", { className: "deste-ikili" },
+      satir("Hareketi", "saat_kay", [["sabit", "Sabit"], ["yatay", "Sağa sola"], ["dikey", "Yukarı aşağı"]]),
+      ...(y.saat_kay === "yatay" ? [] : [satir("Yatay yeri", "saat_x", [[0, "Sol"], [50, "Orta"], [100, "Sağ"]])]),
+      ...(y.saat_kay === "dikey" ? [] : [satir("Dikey yeri", "saat_y", [[0, "Üst"], [50, "Orta"], [100, "Alt"]])]),
+      satir("Boyu", "saat_boy", [[14, "Küçük"], [22, "Orta"], [36, "Büyük"]]),
+      satir("Işığı", "saat_isik", [[30, "Sönük"], [54, "Orta"], [85, "Parlak"]]),
+      ipucu(y.saat_kay === "sabit" ? "AMOLED ekranda saatlerce aynı yerde duran saat iz bırakabilir; sönük ışık bunu azaltır." : "Saat bir kenardan öteki kenara yavaşça gider, sonra döner.")));
+    sekmeAc(sekmeler.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.k || "sayfa");
+    $("deste-form").scrollTop = kaydi;
   };
-  const cizAyar = () => govde.replaceChildren(
-    baslik(`Bu sayfanın tuş boyu (${no + 1}. sayfa)`), desteSira(["3x3", "4x2", "5x3", "6x3", "6x4"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
-    el("p", { className: "ipucu", textContent: "Her sayfanın boyu ayrıdır: başka sayfanınkini değiştirmek için önce o sayfaya geç." }),
-    baslik("Öndeyken bu sayfayı açan programlar"), programlar(),
-    baslik("Sayfa geçişi"), desteSira([[false, "Yatay"], [true, "Dikey"]], !!y.gecis_dikey, (d) => yaz("gecis_dikey", d)),
-    desteIzgara(desteAnahtar("Sonsuz geçiş: son sayfadan sonra ilk sayfa", y.dongu !== false, () => yaz("dongu", y.dongu === false))),
-    baslik("Uyut, yeniden başlat ve kapat tuşları"), desteIzgara(desteAnahtar("Basınca önce sor", y.onay !== false, () => yaz("onay", y.onay === false))),
-    el("p", { className: "ipucu", textContent: "Açıkken sorulan pencerede ne kadar sonra olacağını da seçebilirsin. Zamanlayıcı kuruluyken aynı tuş onu iptal eder." }),
-    baslik("Kaydırıcılar"), desteSira([[false, "Izgarada"], [true, "Sağda sabit"]], y.yan, (d) => yaz("yan", d)),
-    ...(y.yan ? [] : [el("p", { className: "ipucu", textContent: "Eklemek için boş bir yere dokun, Kaydırıcı'yı seç." })]),
-    ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d)),
-      ...(y.karart ? [desteIzgara(desteAnahtar("Kararınca saat görünsün", !!y.karanlik_saat, () => yaz("karanlik_saat", !y.karanlik_saat))), ...(y.karanlik_saat ? saatAyar() : [])] : [])] : []),
-    desteIzgara(...(EKRANLI ? [desteAnahtar("Ekran açık kalsın", y.acik, () => yaz("acik", !y.acik))] : []),
-      desteAnahtar("Titreşim", y.titre, () => yaz("titre", !y.titre)), desteAnahtar("Yatayda tuşlar açılsın", y.yatay, () => yaz("yatay", !y.yatay))),
-    ...(EKRANLI ? [] : [el("p", { className: "ipucu", textContent: KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır." })]));
   cizAyar();
   if (fareAcik) eylem("tel_programlar").then((l) => { acikOlan = l || []; cizAyar(); });
-  if (!await pencere("Tuş ızgarası", "Kaydet", govde)) return;
-  const boylar = Array.from({ length: Math.max(no + 1, deste.boylar?.length || 0) }, (_, j) => j === no ? y.boy : deste.boylar?.[j] || deste.boy);
-  const yeni = { ...y, boy: deste.boy, boylar };
-  let l = desteDiz(deste.tuslar, deste, yeni, no), yan = deste.yan || null;
-  if (l && y.yan && !yan) {               // ızgaradaki ilk iki kaydırıcı şeride geçer
-    yan = l.filter(kayMi).slice(0, 2);
-    l = l.map((t) => yan.includes(t) ? null : t);
-    if (!yan.length) yan = [yeniKay("parlaklik"), yeniKay("ses")];
-  } else if (!y.yan && yan) {
-    for (const t of yan) if (t && l) l = desteKoy(l, t, yeni);
-    yan = null;
-  }
-  if (l) desteKaydet({ ...yeni, tuslar: l, yan });
-  else uyar(new Error("Bütün tuşlar bu düzene sığmıyor"));
+  const kaydet = async () => {
+    const boylar = Array.from({ length: Math.max(no + 1, deste.boylar?.length || 0) }, (_, j) => j === no ? y.boy : deste.boylar?.[j] || deste.boy);
+    const yeni = { ...y, boy: deste.boy, boylar };
+    let l = desteDiz(deste.tuslar, deste, yeni, no), yan = deste.yan || null;
+    if (l && y.yan && !yan) {               // ızgaradaki ilk iki kaydırıcı şeride geçer
+      yan = l.filter(kayMi).slice(0, 2);
+      l = l.map((t) => yan.includes(t) ? null : t);
+      if (!yan.length) yan = [yeniKay("parlaklik"), yeniKay("ses")];
+    } else if (!y.yan && yan) {
+      for (const t of yan) if (t && l) l = desteKoy(l, t, yeni);
+      yan = null;
+    }
+    if (!l) { hata.textContent = "Bütün tuşlar bu düzene sığmıyor."; return; }
+    if (await desteKaydet({ ...yeni, tuslar: l, yan })) formKapat();
+  };
+  formAc([tus("Vazgeç", false, formKapat), ...sekmeler, tus("Kaydet", true, kaydet)], hata, bolumler);
 };
 // ---- alt satırdaki geçişler: ek ekran ve kamera (telefon.js'teki kartların yaptığı) ----
 $("deste-ek-ekran").onclick = () => $("ek-ekran-ac").onclick();

@@ -51,6 +51,23 @@ CERCEVE = """<!doctype html><meta charset="utf-8"><body style="margin:0;backgrou
     }
     return l.map((x) => `${boy}, ${no + 1}. sayfa: ${x}`);
   })));
+  // ayarlar: bütün sekmeler kaydırmadan sığar, düğmeler eşit yükseklikte
+  sorun.push(...await Promise.all(boylar.map(async (boy) => {
+    const f = document.body.appendChild(document.createElement("iframe")), [en, yuk] = boy.split("x"), l = [];
+    Object.assign(f, { width: en, height: yuk, src: "/telefon?kabuk" }); f.style = "border:0;display:block;margin-bottom:8px";
+    for (let i = 0; !f.contentDocument?.querySelector(".deste-sayfa"); i++) { if (i > 100) return [`${boy}: ayarlar açılmadı`]; await bekle(200); }
+    const d = f.contentDocument, bas = (yazi) => [...d.querySelectorAll("#deste-form button")].find((b) => b.offsetParent && b.textContent.startsWith(yazi))?.click();
+    d.getElementById("deste-ayar").click(); await bekle(1500);
+    bas("Ekran"); bas("1 dk"); if (!d.querySelector(".sekme[data-k=saat]").offsetParent) bas("Kararınca");
+    for (const k of ["sayfa", "kullanim", "ekran", "saat"]) for (const hareket of k === "saat" ? ["Sağa sola", "Sabit"] : [""]) {
+      d.querySelector(`.sekme[data-k=${k}]`).click(); if (hareket) bas(hareket);
+      const form = d.getElementById("deste-form"), acik = [...form.querySelectorAll(":scope > .deste-sekme")].find((e) => !e.hidden), dugmeler = [...acik.querySelectorAll("button")];
+      if (acik.getBoundingClientRect().bottom > form.getBoundingClientRect().bottom + 1) l.push(`${k} ${hareket} sığmıyor: ${Math.round(acik.getBoundingClientRect().bottom)} > ${yuk}`);
+      if (!dugmeler.length || new Set(dugmeler.map((b) => b.offsetHeight)).size !== 1) l.push(`${k}: düğmeler eşit yükseklikte değil`);
+      for (const b of form.querySelectorAll("button")) if (b.offsetParent && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1)) l.push(`${k} taşıyor: "${b.innerText}"`);
+    }
+    return l.map((x) => `${boy}, ayarlar: ${x}`);
+  })));
   fetch("/olcum", { method: "POST", body: JSON.stringify({ sorun: sorun.flat() }) });
 })();</script>""" % json.dumps(EKRANLAR)
 

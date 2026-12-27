@@ -305,6 +305,8 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .deste-bas .sekme[aria-pressed=true] { border-bottom-color: var(--vurgu); font-weight: 700; }
 .deste-sekme { display: flex; flex-direction: column; gap: 8px; }
 .deste-ikili { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.deste-ikili > .ipucu { align-self: center; margin: 0; }
+.deste-ikili > .ipucu:nth-child(odd) { grid-column: 1 / -1; }
 .deste-satir { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; }
 body.deste-acik #pencere { width: min(620px, calc(100vw - 32px)); max-height: calc(var(--tam-boy) - 16px); overflow-y: auto; }
 #deste-karanlik { position: fixed; inset: 0; z-index: 99; background: #000; touch-action: none; }
