@@ -4,7 +4,7 @@ Explorer'ın içine kod yüklemeyi gerektirir; bunu TranslucentTB yapar (GPL-3.0
 çalışan programın dosyalarına takılmasın. RGB Studio onun settings.json'ını okuyup yazar (TranslucentTB dosyayı
 izler, değişiklik hemen uygulanır), RGB Studio ile açıp kapatır. Bilinmeyen anahtarlar korunur.
 
-Bağlı olduğu modüller: ayarlar (APP_DIR)
+Bağlı olduğu modüller: ayarlar (APP_DIR), surec
 """
 
 import copy
@@ -15,6 +15,7 @@ import subprocess
 import sys
 import zipfile
 
+from . import surec
 from .ayarlar import APP_DIR
 
 EXE = "TranslucentTB.exe"
@@ -55,11 +56,7 @@ def hazirla():
 
 
 def surecler():
-    try:
-        import psutil
-        return [p for p in psutil.process_iter(["name"]) if (p.info.get("name") or "").lower() == EXE.lower()]
-    except Exception:
-        return []
+    return surec.surecler(EXE)
 
 
 def _gorunum(g, eski=None, ek=()):
@@ -178,10 +175,7 @@ def durum():
 
 def _bizim(p):
     """Bu süreç RGB Studio'nun açtığı kopya mı (Store'dan kurulan değil)?"""
-    try:
-        return os.path.normcase(p.exe()) == os.path.normcase(os.path.join(KLASOR, EXE))
-    except Exception:
-        return False
+    return os.path.normcase(surec.yol(p.pid)) == os.path.normcase(os.path.join(KLASOR, EXE))
 
 
 def baslat():
@@ -198,10 +192,5 @@ def baslat():
 
 
 def kapat():
-    import psutil
-    ps = surecler()
-    if not ps:
-        return
-    subprocess.run(["taskkill", "/IM", EXE], capture_output=True, creationflags=0x08000000)     # önce kibarca: çubuğu eski hâline döndürsün
-    for p in psutil.wait_procs(ps, timeout=3)[1]:
-        p.kill()
+    surec.kapat([p.pid for p in surecler()], 3,                   # önce kibarca: çubuğu eski hâline döndürsün
+                once=lambda: subprocess.run(["taskkill", "/IM", EXE], capture_output=True, creationflags=0x08000000))

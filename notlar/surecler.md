@@ -1,0 +1,2 @@
+- Açık programları izleme ve kapatma artık programın kendi koduyla yapılıyor; `psutil` paketi kalktı (dışarıdan gelen 4 paket kaldı).
+- Sıfırdan kurulumda "RGB Studio.exe" yerine düz Python ile açılma hatası düzeltildi (14.77'den beri vardı; kurulu programları etkilemiyordu).

@@ -2,7 +2,7 @@
 Ses sayfası ve telefon kullanır (`Kopru.ses_durum` / `ses_ayar`). Uygulama exe adıyla tanınır: bir programın bütün
 süreçleri ve ses çıkışları tek satırdır, ayar hepsine yazılır.
 
-Bağlı olduğu modüller: ayarlar, ses, ses_cikis
+Bağlı olduğu modüller: ayarlar, ses, ses_cikis, surec
 """
 import ctypes
 from contextlib import contextmanager
@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from .ses import _guid, com_init
 from .ayarlar import tr_key
 from .ses_cikis import _com_call, _com_create
+from .surec import exe_adi
 
 ANA = "ana"                 # ana sesin anahtarı; uygulamalarınki exe adı ("spotify.exe"), sistem sesleri ""
 TUTMAYAN = ("spotify.exe",)      # karıştırıcıdaki düzeyi duyulan sesi değiştirmeyenler: listede çıkmaz
@@ -62,7 +63,6 @@ def caliyor():
 
 def _oturumlar(al):
     """Bütün etkin çıkışlardaki ses oturumları: (exe adı, ses çalıyor mu, ISimpleAudioVolume)."""
-    import psutil
     cihazlar = al(al.kok, 3, ctypes.c_int(0), ctypes.c_int(1))               # EnumAudioEndpoints: çıkış, etkin
     for i in range(_oku(cihazlar, 3, ctypes.c_uint)):
         try:
@@ -79,9 +79,11 @@ def _oturumlar(al):
                 if durum == _BITMIS:
                     continue
                 pid = _oku(al(o, 0, _guid("{bfb7ff88-7239-4fc9-8fa2-07c950be9c6d}")), 14, ctypes.c_uint)
-                exe = psutil.Process(pid).name().lower() if pid else ""
+                exe = exe_adi(pid) if pid else ""
+                if pid and not exe:                                          # program bu arada kapandı
+                    continue
                 yield exe, durum == _ETKIN, al(o, 0, _guid("{87CE5498-68D6-44E5-9215-6DA47EF883D8}"))
-            except (OSError, psutil.Error):                                  # program bu arada kapandı
+            except OSError:                                                  # program bu arada kapandı
                 continue
 
 

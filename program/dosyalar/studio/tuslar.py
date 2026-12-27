@@ -294,23 +294,12 @@ def foreground_exe():
     try:
         import ctypes
         from ctypes import wintypes as W
-        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        u = ctypes.windll.user32
         u.GetForegroundWindow.restype = W.HWND
         u.GetWindowThreadProcessId.argtypes = [W.HWND, ctypes.POINTER(W.DWORD)]
-        k.OpenProcess.restype = W.HANDLE
-        k.OpenProcess.argtypes = [W.DWORD, W.BOOL, W.DWORD]
-        k.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
-        k.CloseHandle.argtypes = [W.HANDLE]
         pid = W.DWORD()
         u.GetWindowThreadProcessId(u.GetForegroundWindow(), ctypes.byref(pid))
-        h = k.OpenProcess(0x1000, False, pid.value)          # PROCESS_QUERY_LIMITED_INFORMATION
-        if not h:
-            return ""
-        try:
-            buf, n = ctypes.create_unicode_buffer(520), W.DWORD(520)
-            return os.path.basename(buf.value).lower() if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
-        finally:
-            k.CloseHandle(h)
+        return exe_adi(pid.value) if pid.value else ""
     except Exception:
         return ""
 

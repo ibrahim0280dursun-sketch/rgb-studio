@@ -19,7 +19,7 @@ TESTS = [
     ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız", "atolye tarif"),
     ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), tuş ızgarasının düzeni, eksik paket, açılamayan pencere, tepsi simgesi", "tepsi anahtarlar kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda deste izin_ekrani"),
     ("ortak_test", "arayüz dosyalarının denetimi: ortak.css ile stil.css çakışmaz, Finans Studio ile aynı; aramadaki paneller sayfalarda var", ""),
-    ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış", "sistem baslat kayit"),
+    ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış; süreç işleri (ad, yol, kapatma)", "sistem baslat kayit surec"),
     ("ses_dinleme_test", "şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, sessizlik, kopunca yeniden açma", "ses"),
     ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları", "ses_cikis ses_duzey"),
     ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü", "ekolayzir kopru_ses"),

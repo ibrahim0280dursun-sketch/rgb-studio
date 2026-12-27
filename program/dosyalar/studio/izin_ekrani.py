@@ -5,7 +5,7 @@ Soru ekrandayken ilk olayda SYSTEM hesabıyla küçük bir yardımcı başlatıl
 yardımcı da biter. Olaylar adlı kanaldan satır satır JSON gider: kanala yalnızca SYSTEM bağlanabilir. Kilit ekranına girdi gitmez.
 
 Yardımcı süreç bu dosyayı da yükler: üstte yalnızca hafif modüller; programın geri kalanı `_calis` içinde alınır.
-Bağlı olduğu modüller: fare (Fare); _calis: fan (is_admin), kayit (write_log), sistem (görev)
+Bağlı olduğu modüller: fare (Fare), surec; _calis: fan (is_admin), kayit (write_log), sistem (görev)
 """
 import ctypes
 import json
@@ -15,6 +15,7 @@ import sys
 import threading
 import time
 
+from . import surec
 from .fare import Fare
 
 KLASOR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -42,8 +43,7 @@ def _masaustu():
 
 
 def _surecler():
-    import psutil
-    return {p.info["name"].lower() for p in psutil.process_iter(["name"]) if p.info["name"]}
+    return {p.ad.lower() for p in surec.surecler()}
 
 
 def acik():

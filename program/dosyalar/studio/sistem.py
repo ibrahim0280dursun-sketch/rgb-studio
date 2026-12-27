@@ -1,7 +1,7 @@
 """Sistem otomasyonu: eksik paketler, OpenRGB'yi bulma/başlatma/durdurma, çakışan ışık programları,
 Windows açılışında başlatma, yönetici olarak yeniden açma ve tek kopya kilidi (claim_single_instance).
 
-Bağlı olduğu modüller: ayarlar, kayit
+Bağlı olduğu modüller: ayarlar, kayit, surec
 """
 
 import importlib.util
@@ -13,7 +13,7 @@ import threading
 import time
 
 from .ayarlar import APP_DIR, APP_VERSION, ROOT_DIR, tr_key
-from . import guncelleme
+from . import guncelleme, surec
 from .kayit import _force_exit_later
 
 
@@ -26,7 +26,7 @@ INSTANCE_PORT = 46769
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0                  # CREATE_NO_WINDOW
 DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETACHED_PROCESS | NEW_PROCESS_GROUP
 PACKAGES = {   # import adı -> pip paketi
-    "psutil": "psutil", "numpy": "numpy",
+    "numpy": "numpy",
     "HardwareMonitor": "HardwareMonitor",
     "PIL": "pillow", "webview": "pywebview",
 }
@@ -136,11 +136,7 @@ def server_up(host, port, timeout=0.4):
 
 
 def openrgb_processes():
-    try:
-        import psutil
-        return [p for p in psutil.process_iter(["name"]) if (p.info.get("name") or "").lower() == "openrgb.exe"]
-    except Exception:
-        return []
+    return surec.surecler("OpenRGB.exe")
 
 
 def find_openrgb(saved=""):
@@ -196,59 +192,19 @@ CONFLICT_APPS = (
 
 def find_conflicts():
     """Açık olan çakışan ışık programları: [{"app", "procs": [(pid, ad)]}] (alfabetik)."""
-    try:
-        import psutil
-    except Exception:
-        return []
     found = {}
     lookup = {exe: app for app, exes in CONFLICT_APPS for exe in exes}
-    for p in psutil.process_iter(["name"]):
-        name = (p.info.get("name") or "").lower()
-        app = lookup.get(name)
+    for p in surec.surecler():
+        app = lookup.get(p.ad.lower())
         if app:
-            found.setdefault(app, []).append((p.pid, p.info.get("name") or name))
+            found.setdefault(app, []).append((p.pid, p.ad))
     return [{"app": a, "procs": sorted(found[a], key=lambda x: x[1].lower())} for a in sorted(found, key=tr_key)]
 
 
-def close_processes(pids, timeout=4.0):
-    """Verilen işlemleri kapatır (önce nazikçe, kapanmazsa zorla). Kapatılan sayısını döndürür."""
-    try:
-        import psutil
-    except Exception:
-        return 0
-    procs = []
-    for pid in pids:
-        try:
-            pr = psutil.Process(pid)
-            pr.terminate()
-            procs.append(pr)
-        except Exception:
-            pass
-    gone, alive = psutil.wait_procs(procs, timeout=timeout) if procs else ([], [])
-    for pr in alive:
-        try:
-            pr.kill()
-        except Exception:
-            pass
-    return len(procs)
-
-
-def raise_priority(pids=None):
+def raise_priority(pids=()):
     """Bu programın (ve verilen işlemlerin, ör. OpenRGB) Windows önceliğini 'Yüksek' yapar: başka ışık
     programları ve oyunlar işlemciyi doldurduğunda bile ışık kareleri zamanında gider."""
-    if sys.platform != "win32":
-        return False
-    try:
-        import psutil
-        for p in [psutil.Process()] + [psutil.Process(x) for x in (pids or [])]:
-            try:
-                if p.nice() != psutil.HIGH_PRIORITY_CLASS:
-                    p.nice(psutil.HIGH_PRIORITY_CLASS)
-            except Exception:
-                pass
-        return True
-    except Exception:
-        return False
+    surec.one_al([os.getpid(), *pids])
 
 
 def launch_openrgb(exe, port, hidden=False):
@@ -262,18 +218,7 @@ def launch_openrgb(exe, port, hidden=False):
 
 
 def stop_openrgb():
-    procs = openrgb_processes()
-    for pr in procs:
-        try:
-            pr.terminate()
-        except Exception:
-            pass
-    try:
-        import psutil
-        psutil.wait_procs(procs, timeout=6)
-    except Exception:
-        time.sleep(2)
-    return procs
+    surec.kapat([p.pid for p in openrgb_processes()], 6)
 
 
 # ---- Windows açılışında başlatma ----

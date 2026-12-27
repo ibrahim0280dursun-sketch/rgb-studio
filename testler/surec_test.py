@@ -1,6 +1,6 @@
 """Süreç: tek kopya (eski sürüm, takılı kopya, ikinci açılış), çökme / donma kaydı, temiz kapanış.
-46770 test portunu kullanır (açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin); psutil kurulu olmalı."""
-import os, shutil, socket, subprocess, sys, tempfile, textwrap, threading, time
+46770 test portunu kullanır (açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin)."""
+import os, re, shutil, socket, subprocess, sys, tempfile, textwrap, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
 r.INSTANCE_PORT = 46770
@@ -40,6 +40,21 @@ assert r.claim_single_instance(lambda: gosterilen.append(1), 10.0, on_replace=la
 assert r.claim_single_instance(lambda: None) is False
 time.sleep(0.3); assert gosterilen == [1]
 c = socket.create_connection(("127.0.0.1", r.INSTANCE_PORT), 1); c.sendall(f"show:{r.APP_VERSION}".encode()); assert c.recv(16) == b"same"; c.close()
+
+# --- süreç işleri (psutil'in yerine): ad, yol, liste, öncelik, kibar ve zorla kapatma, kapıyı dinleyen, işlemci süresi, ağ kartı
+from studio import surec as sr
+uyuyan = lambda: subprocess.Popen([sys.executable, "-I", "-c", "print(1, flush=True); import time; time.sleep(60)"], stdout=subprocess.PIPE)
+p1, p2 = uyuyan(), uyuyan(); p1.stdout.readline(); p2.stdout.readline(); ad = os.path.basename(sys.executable).lower()
+try:
+    assert sr.exe_adi(p1.pid) == ad and os.path.samefile(sr.yol(p1.pid), sys.executable)
+    assert {p1.pid, p2.pid, os.getpid()} <= {p.pid for p in sr.surecler(ad.upper())} and not sr.surecler("yok.exe")
+    sr.one_al([p1.pid, 0, 999999]); assert sr._k.GetPriorityClass(int(p1._handle)) == 0x80 != sr._k.GetPriorityClass(int(p2._handle))
+    t0 = time.monotonic(); assert sr.kapat([p1.pid], 10, once=p1.kill) == 1 and time.monotonic() - t0 < 5          # kibarca kapanan beklenmez
+    assert sr.kapat([p2.pid, 0, 999999], 5) == 1 and p2.wait(1) == 15 and sr.kapat([]) == 0
+finally: p1.kill(); p2.kill()
+assert sr.dinleyen(r.INSTANCE_PORT) == {os.getpid()} and not sr.dinleyen(1) and sr.yol(999999) == sr.exe_adi(999999) == ""
+b0, t0 = sr.islemci_suresi(); time.sleep(.3); b1, t1 = sr.islemci_suresi(); assert 0 <= b1 - b0 <= t1 - t0 and t1 > t0
+assert sr.mac("192.0.2.1") == "" and re.fullmatch("|([0-9A-F]{2}:){5}[0-9A-F]{2}", r.mac_adresi())
 
 # --- iş parçacığı hatası ve donma yeri kaydedilir, temiz kapanışta boş çökme dosyası silinir
 r.LOG_DIR = os.path.join(tempfile.mkdtemp(prefix="rgb_surec_"), "log")

@@ -1,18 +1,14 @@
 """Işık efektleri. Her efekt Effect'ten türer: name, setup(n), frame(t, dt, p) -> n adet (r, g, b).
 Yeni efekt: sınıfı yaz, EFFECTS listesine ve vitrin.GRUPLAR'a ekle. p.c1/p.c2/palette(p): renkler, p.speed: hız.
 
-Bağlı olduğu modüller: temel
+Bağlı olduğu modüller: surec, temel
 """
 
 import math
 import random
 import time
 
-try:
-    import psutil
-except ImportError:
-    psutil = None
-
+from . import surec
 from .temel import add, BLACK, hsv, mix, scale, WHITE
 
 
@@ -428,12 +424,14 @@ class CPULoad(Effect):
         self.load = 0.0
         self.shown = 0.0
         self.last = -1.0
+        self.sure = surec.islemci_suresi()
 
     def frame(self, t, dt, p):
-        if psutil is None:
-            return [p.c1] * self.n
         if t - self.last > 0.5:
-            self.load = psutil.cpu_percent(interval=None) / 100.0
+            bos, toplam = surec.islemci_suresi()
+            if toplam > self.sure[1]:
+                self.load = 1 - (bos - self.sure[0]) / (toplam - self.sure[1])
+            self.sure = bos, toplam
             self.last = t
         self.shown += (self.load - self.shown) * min(1.0, dt * 3)
         hue = 0.33 * (1 - self.shown)  # yeşil -> kırmızı

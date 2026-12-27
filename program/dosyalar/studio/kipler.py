@@ -9,7 +9,7 @@ Kendiliğinden açılma (Sistem > Özellikler'deki "oto_program" ve "oto_saat" a
 kapanır; program saatten önce gelir. Elle açılan kipe dokunulmaz, elle kapatılan kip koşulu bitip yeniden başlayana dek açılmaz.
 Kendiliğinden açılan kip "ac" listesini açmaz: öne gelen pencere oyunu böler.
 
-Bağlı olduğu modüller: ayarlar, ekolayzir, ekranda, ozellikler, sahne, zemin
+Bağlı olduğu modüller: ayarlar, ekolayzir, ekranda, ozellikler, sahne, surec, zemin
 """
 
 import os
@@ -21,6 +21,7 @@ import uuid
 from . import ekolayzir, ekranda, ozellikler
 from .ayarlar import tr_key
 from .sahne import pct_from_speed
+from .surec import surecler
 from .zemin import Zemin
 
 EN_COK = 8                                 # bir kipte en çok kaç ekran / açılacak
@@ -30,15 +31,8 @@ BEKLE_SN = 15                              # sıradaki, öncekinin penceresi yer
 
 
 def calisanlar():
-    """Çalışan programların adları ("oyun.exe"). psutil adları saklar: ilkinden sonra ~0,1 ms."""
-    import psutil
-    adlar = set()
-    for p in psutil.process_iter():
-        try:
-            adlar.add(p.name().lower())
-        except psutil.Error:               # o arada kapandı
-            pass
-    return adlar
+    """Çalışan programların adları ("oyun.exe")."""
+    return {p.ad.lower() for p in surecler()}
 
 
 def saatinde(oto, simdi):

@@ -7,7 +7,7 @@ Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. Evde yapılan her şey
 orada da yapılır; bilgisayarın adı da anahtar ister, eşleşme 6 haneli kodla değil yalnızca QR'daki uzun kodla olur (`kod_uret(uzak=True)`).
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), uzak (Tunel), yazitipi (eklenenler)
+Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), surec (mac), uzak (Tunel), yazitipi (eklenenler)
 """
 
 import base64
@@ -29,6 +29,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 from .ayarlar import APP_DIR
 from .duvar import DosyaIstegi
 from .kayit import write_log
+from .surec import mac
 from .tuslar import klavye_yazilari
 from .uzak import Tunel
 from .yazitipi import eklenenler
@@ -72,15 +73,7 @@ def yerel_ip():
 
 def mac_adresi():
     """Yerel ağa bağlı ağ kartının adresi ("AA:BB:CC:DD:EE:FF"): telefon uygulaması bilgisayarı bununla uyandırır."""
-    try:
-        import psutil
-        ip = yerel_ip()
-        for kart in psutil.net_if_addrs().values():
-            if any(a.address == ip for a in kart):
-                return next((a.address.replace("-", ":").upper() for a in kart if a.family == psutil.AF_LINK), "")
-    except Exception as e:
-        write_log(f"Ağ kartı adresi okunamadı: {e!r}")
-    return ""
+    return mac(yerel_ip())
 
 
 def adresler():
