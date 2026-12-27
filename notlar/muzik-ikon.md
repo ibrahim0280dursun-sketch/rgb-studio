@@ -1,1 +1,0 @@
-- Telefon tuş ızgarasındaki müzik widget'ının önceki, oynat / duraklat ve sonraki ikonları yenilendi: üçü aynı çizim takımından, her telefonda aynı görünür

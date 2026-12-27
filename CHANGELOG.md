@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.101
+- Telefon tuş ızgarasındaki müzik widget'ının önceki, oynat / duraklat ve sonraki ikonları yenilendi: üçü aynı çizim takımından, her telefonda aynı görünür
+
 ## 14.100
 - Hex kodu görünürlüğü de içeriyor: `#0e101480` gibi 8 haneli kod görünürlük kaydırıcısını da ayarlar
 - Telefondaki renk seçiciye "Hex kodu" alanı eklendi
