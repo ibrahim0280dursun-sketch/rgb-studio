@@ -102,7 +102,7 @@ def sahte_telefon(kopru):
     kopru.ses_durum, kopru.ses_cihaz, kopru.ses_giris = lambda: sesler, sec("cihazlar"), sec("girisler")
     kopru.tel_birlikte = lambda dev, ac: [c.update(birlikte=ac) for c in sesler["cihazlar"] if c["id"] == dev] and sesler
     parca = {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "kaynak": "", "renk": "", "sure": 200, "konum": 62}
-    kopru.calan = lambda elde="": parca
+    kopru.calan = lambda elde="": parca if parca["ad"] else None      # adı boş: çalan yok
     kopru.dene_calan = parca.update        # denerken: POST /api/dene_calan [{"kaynak": "spotify", "renk": "#246f80"}]
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
 

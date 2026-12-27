@@ -9,6 +9,7 @@
 - Tema ve şarkı rengi üst üste biner: üstte şarkı rengi, aşağı doğru uygulamanın siyahı.
 - Oynat düğmesi: Spotify yeşil, YouTube Music kırmızı, YouTube videosu beyaz (kırmızı ilerleme çizgisiyle).
 - Normal YouTube videosunda kapak bütün widget'ı kaplar, söz gösterilmez (`video` açıksa).
+- `son_kapak` (seçmeli): şarkı ya da video kapanınca, yenisi çalana dek son kapak ve görünüm kalır; başka uygulamadaki duraklatılmış parça yerine geçmez.
 - Sözler ortalı. Başlık kayması hata olduğu için ayara bağlı değil: resmin yeri hep ayrılır.
 
 **Yaklaşımlar:** Spotify / YouTube API'si (kesin renk, ama hesap ve anahtar ister) yerine Windows'un medya oturumu seçildi: Spotify uygulama

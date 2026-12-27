@@ -5,7 +5,7 @@ Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", s
 telefon onu sayfalara böler. Her sayfanın tuş boyu ayrıdır: `boylar` (sayfa sırasıyla), orada olmayan sayfa `boy`dadır. `gecis_dikey`: sayfalar yan yana değil alt alta.
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
-müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü, `tema` (çalan uygulamanın görünümü), `sarki_renk`, `video` (YouTube videosunun kapağı) açık mı; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
+müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü, `tema` (çalan uygulamanın görünümü), `sarki_renk`, `video` (YouTube videosunun kapağı), `son_kapak` (kapanınca son parça görünsün) açık mı; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
 `hedef` (yoksa hepsi): ışık işlerinde `Kopru._isik_hedef` biçimi, fan kaydırıcısında fan adları, ses kaydırıcısında ses_duzey anahtarları ("ana", "spotify.exe").
 `bilgisayar` işinde `dk`: basınca hemen değil o kadar dakika sonra. `onay`: bu tuşlar önce sorsun mu. `dongu`: son sayfadan sonra ilk sayfa gelsin mi.
 
@@ -56,7 +56,7 @@ def _ek(t, is_, d):
     elif is_ == "widget" and d in _LISTELI:
         ek = {"goster": _yazilar(t.get("goster"))}
     elif is_ == "widget" and d == "muzik":
-        ek = {k: t.get(k) is True for k in ("tema", "sarki_renk", "video")}
+        ek = {k: t.get(k) is True for k in ("tema", "sarki_renk", "video", "son_kapak")}
     else:
         ek = {"dk": _sayi(t.get("dk"), 720)} if is_ == "bilgisayar" else {}
     return {k: v for k, v in ek.items() if v}
