@@ -237,8 +237,9 @@ class KopruSes:
                 **ses_duzey.durum()}
 
     def ses_ayar(self, k, duzey=None, sessiz=None):
+        """k: ses_duzey anahtarı ya da (birden çok uygulamayı ayarlayan kaydırıcı) anahtar listesi."""
         self._ses_izni()
-        return ses_duzey.ayarla(k, duzey, sessiz)
+        return any([ses_duzey.ayarla(x, duzey, sessiz) for x in (k[:40] if isinstance(k, list) else [k])])
 
     def ses_cihaz(self, dev):
         """Ses çıkışını elle seçer; otomatik geçiş açıksa cihazlar değişene kadar bu seçim kalır (OutputSwitch.step)."""

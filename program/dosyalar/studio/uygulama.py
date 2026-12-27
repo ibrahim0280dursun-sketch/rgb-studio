@@ -49,7 +49,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
     # Bellekte aynı adla tutulan ayarlar. Yalnızca _collect_settings self.s'e yazar; değiştiren kod alanı değiştirir, _autosave der.
     FIELDS = ("color_order", "color_switch", "custom_modes", "direction", "favorites", "flow", "fps", "hotkeys", "layout",
               "layout_center", "layout_groups", "layout_presets", "lock_color", "lock_flash", "lock_flash_color", "lock_keys",
-              "react_colors", "react_kb", "react_light", "react_ms", "react_time", "user_themes", "zone_cfg", "zone_modes")
+              "react_colors", "react_kb", "react_light", "react_ms", "react_time", "user_themes", "zone_bright", "zone_cfg", "zone_modes", "ortak_hiz")
 
     def __init__(self):
         """Ayarları okur, motorla paylaşılan alanları kurar. İş parçacıklarını başlatmaz: çağıran _start_background() der."""
@@ -102,6 +102,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.effect_cls = self._mode_cls(self.mode_key)
         # cihaza özel mod
         self.zone_modes = {k: v for k, v in (self.s.get("zone_modes") or {}).items() if self._mode_cls(v)}
+        self.zone_bright = {str(z): max(0, min(100, int(b))) for z, b in (self.s.get("zone_bright") or {}).items() if isinstance(b, (int, float))}
+        self.ortak_hiz, self.yuklu_sema = self.s.get("ortak_hiz") is True, None
         self._merge_old_presets()
         self.zone_ov, self.deneme = {}, None
         self._sync_zone_ov()
@@ -309,7 +311,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         elif action.startswith("mode:"):
             self._apply_mode(action[5:])
         elif action.startswith("bright:"):
-            self._set_sliders(bright=action[7:])
+            self._parlaklik_ver(action[7:])
         elif action == "orgb":
             self._restart_openrgb()
         self._autosave()

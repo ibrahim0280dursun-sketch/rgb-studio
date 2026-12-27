@@ -334,7 +334,7 @@ del k._ekranda.kucult
 # telefondaki tuş ızgarası (deste.py): bozuk tuş boş yer olur, öteki tuşların yeri kaymaz; uygulama yalnızca izinli listeden
 _o = {"is": "ac", "d": "C:\\Oyun Yeri\\o.exe", "ad": "Oyun", "ekran": 1}
 v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac", "d": "calc.exe"}, {"is": "yok"}, "çöp", {"is": "parlaklik", "d": 500},
-                    {"is": "medya", "d": "sil"}, {"is": "bilgisayar", "d": "yeniden"}, {"is": "guc", "ad": "x" * 99, "renk": "red"}, None, None]})
+                    {"is": "medya", "d": "sil"}, {"is": "bilgisayar", "d": "bitir"}, {"is": "guc", "ad": "x" * 99, "renk": "red"}, None, None]})
 assert (v["boy"], v["karart"]) == ("5x3", 5) and v["yatay"] is v["acik"] is v["titre"] is True and v["gecis_dikey"] is False
 assert k.deste_kaydet({"gecis_dikey": True})["gecis_dikey"] is True and k.deste_kaydet({"gecis_dikey": "x"})["gecis_dikey"] is False
 k.deste_kaydet(v)
@@ -358,7 +358,14 @@ assert k.deste_kaydet(None)["tuslar"] == [] and r.DEFAULTS["deste"]["tuslar"]
 # kaydırıcı alt alta iki yer ister: altı dolu, son satırda ya da bilinmeyen değerli olan atılır; sağdaki şerit yalnızca iki kaydırıcı alır
 _ky = lambda d="hiz": {"is": "kaydirici", "d": d, "ad": "K"}
 v = k.deste_kaydet({"boy": "4x2", "tuslar": [_ky(), _ky("ses:ana"), _ky("yok"), None, None, {"is": "guc"}, _ky()], "yan": [_ky("ses:spotify.exe"), {"is": "guc"}, _ky()]})
-assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""] and [t and t["d"] for t in v["yan"]] == ["ses:spotify.exe", None], v
+assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""] and [t and (t["d"], t["hedef"]) for t in v["yan"]] == [("ses", ["spotify.exe"]), None], v
+# hedefler, widget'ta gösterilenler ve zamanlayıcı süresi: bozuk değer atılır, boşsa yazılmaz; şemanın adı değişince hedef de izler
+_hd = lambda t: k.deste_kaydet({"tuslar": [{"ad": "A", **t}]})["tuslar"][0]
+assert _hd({"is": "efekt", "d": "b:X", "hedef": ["z:1", 5, "yok", "z:1", "g:2"]})["hedef"] == ["z:1", "g:2"] and "hedef" not in _hd({"is": "parlaklik", "d": 30, "hedef": []})
+assert _hd(_ky("ses"))["hedef"] == ["ana"] and _hd({**_ky("ses"), "hedef": ["a.exe", "", "b.exe"]})["hedef"] == ["a.exe", "", "b.exe"] and "hedef" not in _hd({**_ky(), "hedef": ["z:1"]})
+assert _hd({"is": "widget", "d": "isi", "goster": ["GPU", "CPU", "GPU"]})["goster"] == ["GPU", "CPU"] and _hd({"is": "bilgisayar", "d": "uyut", "dk": 9999})["dk"] == 720
+_hd({"is": "parlaklik", "d": 5, "hedef": ["s:Eski"]}); r.ad_degisti(app.s, "sema", "Eski", "Yeni"); assert app.s["deste"]["tuslar"][0]["hedef"] == ["s:Yeni"]
+assert (lambda v: (v["dongu"], v["onay"]))(k.deste_kaydet({"dongu": False, "onay": "x"})) == (False, True)
 assert k.deste_kaydet({"tuslar": [None] * 10 + [_ky()]})["tuslar"] == [] and k.deste_kaydet({"yan": "x"})["yan"] is None
 # widget en x boy yer ister: boyutu sınırlanır, taşan, başkasıyla çakışan ve bilinmeyen atılır
 _w = lambda d, en=2, boy=1: {"is": "widget", "d": d, "ad": "W", "en": en, "boy": boy}
@@ -412,7 +419,7 @@ const K1 = { boy: "5x3", boylar: ["6x4"] }, buyuk = desteDiz([T(1), null, null, 
 esit(buyuk.findIndex((t) => t?.n === 2), 6); esit(buyuk.findIndex((t) => t?.n === 3), 24 + 2);
 esit(sayfasi(23, K1).no + "" + sayfasi(24, K1).no, "01"); esit(desteTasi([W(1, 6, 4)], 0, 24, K1), null);      // 6x4 widget 5x3 sayfaya sığmaz
 // sıcaklık / fan kareleri: 4 değer 2x2 dizilir, yazı kareden taşmaz; yer yoksa 16 pikselin altına iner (sıkışık liste)
-esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 3); esit(wYay(8, 100, 40)[1] < 16, true); esit(wYay(0, 100, 100)[1], 0);
+esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 2); esit(wYay(3, 600, 60)[0], 3); esit(wYay(8, 100, 40)[1] < 16, true); esit(wYay(0, 100, 100)[1], 0);
 // sayfa temizleme ve şema yükleme: öteki sayfalar yerinde kalır, sona sığmayan geri çevrilir
 const D3 = { ...B, tuslar: [T(1), ...Array(14).fill(null), T(2), W(3, 2, 2), ...Array(13).fill(null), T(4)] }, bos1 = desteSayfaKoy(D3, 1, { boy: "5x3", tuslar: [] }), kucuk1 = desteSayfaKoy(D3, 1, { boy: "3x3", tuslar: [T(9)] });
 esit(bos1.tuslar[0].n + "" + bos1.tuslar[30].n + bos1.tuslar.filter(Boolean).length, "142"); esit(desteSayfaKoy(D3, 2, { boy: "5x3", tuslar: [] }).tuslar.length, 17);

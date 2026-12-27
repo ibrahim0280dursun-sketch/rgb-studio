@@ -41,7 +41,7 @@ CERCEVE = """<!doctype html><meta charset="utf-8"><body style="margin:0;backgrou
     }
     w.eval(`desteSayfaya(${no}, "instant")`);
     await bekle(2500);                    // o sayfanın verisi gelsin
-    const sayfa = f.contentDocument.querySelectorAll(".deste-sayfa")[no], tasan = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
+    const sayfa = f.contentDocument.querySelectorAll(".deste-sayfa:not([inert])")[no], tasan = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
     const tekler = [...sayfa.querySelectorAll(".deste-tus:not(.deste-widget, .deste-kay)")].map((b) => b.getBoundingClientRect());
     if (tekler.some((k) => Math.abs(k.width - tekler[0].width) > 1 || Math.abs(k.height - tekler[0].height) > 1)) l.push("tuşlar eşit boyda değil");
     for (const b of sayfa.querySelectorAll(".deste-tus")) if (tasan(b)) l.push(`taşıyor: ${b.className} "${b.innerText.replace(/\\s+/g, " ").slice(0, 50)}"`);

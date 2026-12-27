@@ -39,7 +39,7 @@ DEFAULTS = {
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)
     "deste_semalar": [],     # tuş ızgarasının kayıtlı düzenleri: tek sayfa ya da bütün sayfalar (deste.py)
-    "deste": {"yatay": True, "gecis_dikey": False, "boy": "5x3", "boylar": [], "programlar": [], "yan": None, "acik": True, "karart": 5, "karanlik_saat": False, "saat_kay": "yatay", "saat_x": 50, "saat_y": 50, "saat_boy": 22, "saat_isik": 54, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
+    "deste": {"yatay": True, "gecis_dikey": False, "boy": "5x3", "boylar": [], "programlar": [], "yan": None, "acik": True, "karart": 5, "karanlik_saat": False, "saat_kay": "yatay", "saat_x": 50, "saat_y": 50, "saat_boy": 22, "saat_isik": 54, "titre": True, "dongu": True, "onay": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
         {"is": "guc", "d": "", "ad": "Işıklar", "simge": "💡", "renk": ""},
         {"is": "kip", "d": "oyun", "ad": "Oyun modu", "simge": "🎮", "renk": ""},
         {"is": "ac", "d": "https://www.youtube.com/", "ad": "YouTube", "simge": "📺", "renk": "", "ekran": 1},
@@ -98,6 +98,8 @@ DEFAULTS = {
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
     "zone_modes": {},      # cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
+    "zone_bright": {},     # telefondan bir cihaza / gruba verilen parlaklık {bölge: %}: modun kendi parlaklığının yerine geçer
+    "ortak_hiz": False,    # telefondan verilen hız cihaza özel modlarda da geçerli mi
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,

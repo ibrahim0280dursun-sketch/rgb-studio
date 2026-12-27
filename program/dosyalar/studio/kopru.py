@@ -56,6 +56,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
         self._sema_geri = None        # telefondaki şema tuşunun döneceği ışıklar (sema_degistir)
+        self._isik_geri = {}          # telefondaki efekt / parlaklık tuşu -> basılmadan önceki ışıklar (isik_tusu)
         self._zamanli = None          # telefondan uyku zamanlayıcısı: (eylem, dolacağı an, Timer)
         self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
         self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir

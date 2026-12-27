@@ -98,6 +98,30 @@ class IsikAyarlari:
             self.brightness = bright_from_pct(self.bright_pct)
         self.wake.set()
 
+    def _own_pct(self, z):
+        """Bölgeyi gösteren cihaza özel modun kendi parlaklığı (%); yoksa None."""
+        m = self._custom(self.zone_modes.get(z))
+        return int(m.get("brightness", 100)) if m else None
+
+    def _zone_pct(self, z):
+        """Bölgenin şu anki parlaklığı (%): telefondan verilen, yoksa cihaza özel modunki, yoksa genel."""
+        own = self._own_pct(z)
+        return self.zone_bright.get(z, self.bright_pct if own is None else own)
+
+    def _parlaklik_ver(self, pct, zones=None, en_cok=False):
+        """Parlaklığı verilen bölgelere, None ise bütün cihazlara uygular. Kendi modunda parlaklığı 0 olan (kapatılmış) cihaz
+        yalnızca adıyla istenince yanar. en_cok: yalnızca kısar, daha kısık olan öyle kalır."""
+        pct = max(0, min(100, int(pct)))
+        deger = lambda z: min(pct, self._zone_pct(z)) if en_cok else pct
+        if zones is None:
+            yeni = {z: deger(z) for z in self.zone_modes if self._own_pct(z)}
+            genel = min(pct, self.bright_pct) if en_cok else pct
+        else:
+            yeni, genel = {**self.zone_bright, **{z: deger(z) for z in zones}}, None
+        with self.lock:
+            self.zone_bright = yeni
+        self._set_sliders(bright=genel)
+
     def _sync_palette(self):
         if not self.palette:
             self.palette = [{"rgb": (139, 92, 246), "on": True}]

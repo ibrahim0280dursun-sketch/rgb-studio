@@ -125,11 +125,11 @@ class Kipler:
         if k["isik"] != "ayni":
             self._guc = a.power
             if sema:
-                a.s["kip_onceki"] = {**a._preset_data(), "genel": a._current_settings()}
+                a.s["kip_onceki"] = {**a._preset_data(), "zone_bright": dict(a.zone_bright), "ortak_hiz": a.ortak_hiz, "genel": a._current_settings()}
                 a._apply_preset(sema)
             elif k["isik"] == "kisik":
-                a.s["kip_onceki"] = {"parlaklik": a.bright_pct}
-                a._set_sliders(bright=min(KISIK, a.bright_pct))
+                a.s["kip_onceki"] = {"parlaklik": a.bright_pct, "zone_bright": dict(a.zone_bright)}
+                a._parlaklik_ver(KISIK, en_cok=True)
             if k["isik"] != "kisik":       # kapalı ışık kısılınca yanmasın
                 self._gucu_yaz(bool(sema))
         self._zemin.goster(k["duvar"])
@@ -159,6 +159,7 @@ class Kipler:
             return
         a.s["kip_onceki"] = None
         if "parlaklik" in p:               # kısılmıştı: o arada değişen efekt ve renkler kalır
+            a.zone_bright = dict(p.get("zone_bright") or {})
             return a._set_sliders(bright=p["parlaklik"])
         a._apply_preset(p)
         g = p["genel"]

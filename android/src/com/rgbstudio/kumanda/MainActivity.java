@@ -107,6 +107,16 @@ public class MainActivity extends Activity {
         });
         web.setDownloadListener((adres, ua, yer, tur, boy) -> tarayicidaAc(Uri.parse(adres)));    // yeni APK
         setContentView(web);
+        // tam ekranda sistem sayfayı klavyenin üstüne sığdırmaz: yer burada açılır (ince pay gizli çubuğundur, sayılmaz)
+        web.setOnApplyWindowInsetsListener((v, pay) -> {
+            int alt = tamEkran && pay.getSystemWindowInsetBottom() > getResources().getDisplayMetrics().heightPixels / 5 ? pay.getSystemWindowInsetBottom() : 0;
+            ViewGroup.MarginLayoutParams yer = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+            if (yer.bottomMargin != alt) {
+                yer.bottomMargin = alt;
+                v.setLayoutParams(yer);
+            }
+            return v.onApplyWindowInsets(pay);
+        });
         if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) davetAl(getIntent());
         web.loadUrl(BAS + basEk);
     }

@@ -126,6 +126,8 @@ class Modlar:
         if cls is None:
             return
         if self.layout_multi:                  # sahnede cihaz seçiliyse mod yalnızca seçililere
+            if self._custom(key):               # kendi parlaklığı geçerli olsun
+                self.zone_bright = {z: b for z, b in self.zone_bright.items() if z not in self.layout_multi}
             for z in self.layout_multi:
                 if key == self.mode_key:
                     self.zone_modes.pop(z, None)
@@ -139,6 +141,7 @@ class Modlar:
             self.palette = [{"rgb": tuple(c["rgb"]), "on": bool(c.get("on", True))} for c in m["palette"]] or self.palette
             self._sync_palette()
             self._set_sliders(pct_from_speed(m.get("speed", 1.0)), m.get("brightness"), m.get("intensity", 100))
+            self.ortak_hiz = False
         au, tarif = self._mode_audio(key), self._mode_tarif(key)
         with self.lock:
             self.effect_cls = cls
@@ -146,6 +149,18 @@ class Modlar:
             self.params.tarif = tarif
             self.instances = {}
         self.wake.set()
+
+    def _mod_ver(self, key, zones):
+        """Telefondan: modu verilen bölgelere, None ise bütün cihazlara uygular (cihaza özel modlar kalkar). Mod yoksa False."""
+        if not self._mode_acik(key):
+            return False
+        multi, self.layout_multi = self.layout_multi, set(zones or ())
+        if zones is None:
+            self.zone_modes, self.zone_bright = {}, {}
+        self._apply_mode(key)
+        self.layout_multi = multi
+        self._sync_zone_ov()
+        return True
 
     def _next_mode(self):
         cur = self._mode_cls(self.mode_key)

@@ -5,7 +5,9 @@ Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", s
 telefon onu sayfalara böler. Her sayfanın tuş boyu ayrıdır: `boylar` (sayfa sırasıyla), orada olmayan sayfa `boy`dadır. `gecis_dikey`: sayfalar yan yana değil alt alta.
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
-müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü.
+müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
+`hedef` (yoksa hepsi): ışık işlerinde `Kopru._isik_hedef` biçimi, fan kaydırıcısında fan adları, ses kaydırıcısında ses_duzey anahtarları ("ana", "spotify.exe").
+`bilgisayar` işinde `dk`: basınca hemen değil o kadar dakika sonra. `onay`: bu tuşlar önce sorsun mu. `dongu`: son sayfadan sonra ilk sayfa gelsin mi.
 
 `karanlik_saat`: ekran kararınca loş saat görünsün. Görünüşü `SAAT`: `saat_kay` (kendiliğinden kayma: yatay bir kenardan ötekine, dikey, sabit), `saat_x` / `saat_y` (yeri, %; kaydığı yönde kullanılmaz), `saat_boy`, `saat_isik`.
 `programlar`: sayfa sırasıyla program adları ([["fc27.exe"], [], ...]); o program öne gelince ızgara o sayfaya geçer. Bir program tek sayfadadır.
@@ -21,19 +23,41 @@ from .anahtarlar import ADLAR
 from .ekranda import ADRES
 from .tuslar import combo_codes
 
-ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "anahtar", "kaydirici", "widget")
+ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "giris", "ac", "tus", "makro", "bilgisayar", "anahtar", "kaydirici", "widget")
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y": (50, 0, 100), "saat_boy": (22, 14, 36), "saat_isik": (54, 30, 85)}      # ilki varsayılan (deste.js `SAAT` ile aynı); boy ve ışık: %
 EN_COK = 120                       # 6x4'te 5 sayfa
 SEMA_EN_COK = 50
-KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1}      # widget -> en az kaç sütun
-_SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat"), "anahtar": ADLAR}
+KAYAN = ("parlaklik", "hiz", "fan", "ses")
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1}      # widget -> en az kaç sütun
+_SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
+_ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
+_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler")
 
 
 def _sayi(x, en_cok):
     return max(0, min(en_cok, int(x))) if isinstance(x, (int, float)) and x == x else 0
+
+
+def _yazilar(l, uygun=lambda x: True):
+    """Yinelenmeyen kısa yazılar, sırasıyla."""
+    return list(dict.fromkeys(x for x in (l if isinstance(l, list) else [])[:40] if isinstance(x, str) and len(x) <= 200 and uygun(x)))
+
+
+def _ek(t, is_, d):
+    """Tuşun yalnızca doluysa yazılan alanları."""
+    if is_ == "kaydirici" and d == "ses":
+        return {"hedef": _yazilar(t.get("hedef")) or ["ana"]}
+    if is_ in ("efekt", "parlaklik") or is_ == "kaydirici" and d == "parlaklik":
+        ek = {"hedef": _yazilar(t.get("hedef"), _ISIK_HEDEF.fullmatch)}
+    elif is_ == "kaydirici" and d == "fan":
+        ek = {"hedef": _yazilar(t.get("hedef"))}
+    elif is_ == "widget" and d in _LISTELI:
+        ek = {"goster": _yazilar(t.get("goster"))}
+    else:
+        ek = {"dk": _sayi(t.get("dk"), 720)} if is_ == "bilgisayar" else {}
+    return {k: v for k, v in ek.items() if v}
 
 
 def _tus(t, uygulama_mi):
@@ -41,20 +65,21 @@ def _tus(t, uygulama_mi):
     if not isinstance(t, dict) or t.get("is") not in ISLER:
         return None
     is_, d = t["is"], t.get("d")
+    if is_ == "kaydirici" and isinstance(d, str) and d.startswith("ses:"):      # 14.88 ve öncesi: her uygulamanın ayrı kaydırıcısı vardı
+        t, d = {**t, "hedef": [d[4:]]}, "ses"
     if is_ in ("guc", "sessiz"):
         d = ""
     elif is_ == "parlaklik":
         d = _sayi(d, 100)
     elif not isinstance(d, str) or not d or len(d) > (900 if is_ == "ac" else 200):
         return None
-    elif d not in _SECENEK.get(is_, (d,)) or is_ == "ac" and not (ADRES.fullmatch(d) or uygulama_mi(d)) or is_ == "tus" and not combo_codes(d) \
-            or is_ == "kaydirici" and d not in KAYAN and not d.startswith("ses:"):
+    elif d not in _SECENEK.get(is_, (d,)) or is_ == "ac" and not (ADRES.fullmatch(d) or uygulama_mi(d)) or is_ == "tus" and not combo_codes(d):
         return None
     renk = str(t.get("renk") or "")
     return {"is": is_, "d": d, "ad": str(t.get("ad") or "").strip()[:40], "simge": str(t.get("simge") or "").strip()[:8],
             "renk": renk if re.fullmatch(r"#[0-9a-fA-F]{6}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {}),
             **({"en": max(WIDGET[d], _sayi(t.get("en"), 6)), "boy": max(1, _sayi(t.get("boy"), 4))} if is_ == "widget" else {}),
-            **({"kapak": t.get("kapak") is not False, "soz": t.get("soz") is True} if is_ == "widget" and d == "muzik" else {})}
+            **({"kapak": t.get("kapak") is not False, "soz": t.get("soz") is True} if is_ == "widget" and d == "muzik" else {}), **_ek(t, is_, d)}
 
 
 def _programlar(ham):
@@ -70,9 +95,15 @@ def _programlar(ham):
 
 def ad_degisti(s, is_, eski, yeni):
     """Işık şemasının / makronun adı değişti: ızgaradaki ve kayıtlı düzenlerdeki tuşu da izler; kullanıcının verdiği ad kalır. s: ayarlar."""
+    def tus(t):
+        if t and t["is"] == is_ and t["d"] == eski:
+            return {**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]}
+        if t and is_ == "sema" and "s:" + eski in t.get("hedef", ()):
+            return {**t, "hedef": ["s:" + yeni if x == "s:" + eski else x for x in t["hedef"]]}
+        return t
+
     def izle(d):
-        return {**d, "tuslar": [{**t, "d": yeni, "ad": yeni if t["ad"] == eski else t["ad"]} if t and t["is"] == is_ and t["d"] == eski else t
-                                for t in d["tuslar"]]}
+        return {**d, "tuslar": [tus(t) for t in d["tuslar"]], **({"yan": [tus(t) for t in d["yan"]]} if d.get("yan") else {})}
     s["deste"], s["deste_semalar"] = izle(s["deste"]), [izle(x) for x in s["deste_semalar"]]
 
 
@@ -104,7 +135,7 @@ def temizle(d, uygulama_mi):
         yan = [t if t and t["is"] == "kaydirici" else None for t in (_tus(t, uygulama_mi) for t in (yan + [None, None])[:2])]
     else:
         yan = None
-    return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True,
+    return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True, "dongu": d.get("dongu") is not False, "onay": d.get("onay") is not False,
             "boy": boy, "boylar": boylar, "programlar": _programlar(d.get("programlar")), "yan": yan, "acik": bool(d.get("acik", True)),
             **{k: d.get(k) if d.get(k) in l else l[0] for k, l in SAAT.items()},
             "karanlik_saat": d.get("karanlik_saat") is True, "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}
