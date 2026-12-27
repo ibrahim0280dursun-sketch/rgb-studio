@@ -12,6 +12,7 @@ import os
 import threading
 import time
 import webbrowser
+import zlib
 
 from . import ayarlar, deste, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, tr_key
@@ -47,7 +48,7 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
-SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
+SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap", "audio_mic",
                    "phone_power", "phone_mouse", "phone_uac")
 
 
@@ -56,6 +57,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
         self._sema_geri = None        # telefondaki şema tuşunun döneceği ışıklar (sema_degistir)
+        self._isik_geri = {}          # telefondaki efekt / parlaklık tuşu -> basılmadan önceki ışıklar (isik_tusu)
         self._zamanli = None          # telefondan uyku zamanlayıcısı: (eylem, dolacağı an, Timer)
         self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
         self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir
@@ -72,6 +74,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._renk_bozuk = False
         self._renk_iz = self._renk_klasor = None  # _renk_bak: son bakılan dosya tarihleri, açık duvar kağıdının klasörü
         self._renk_hata = ""
+        self._duzen_iz = self._duzen_son = None   # _duzen_bak: son görülen ekranlar; son işlenen (ekranlar, WE ayarının tarihi)
         self._fare = Fare()
         self._izin_ekrani = izin_ekrani.IzinEkrani()
         self._ekranda = ekranda.Ekranda()
@@ -250,7 +253,9 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not taslak and self._renk_kaynagi() == "duvar":
             t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
-             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
+             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), "kendi": t["kendi"]}
+        if t["kendi"]:                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
+            d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([t["kendi"], t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))
         if t["arkaplan"] == "we":
             we = (duvar.son() if taslak or telefondan else duvar.liste()).get(t["duvar"])
             if we:
@@ -506,10 +511,13 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not self._guncelleme:
             return
         ver, url = self._guncelleme
-        a._set_status(f"{ver} indiriliyor…", "ok")
+        a._bildir(f"{ver} indiriliyor…", sn=0)
         threading.Thread(target=guncelleme.install_async,
                          args=(ver, url, lambda v: a.uiq.put(("updated", v)),
                                lambda e: a.uiq.put(("update_failed", e))), daemon=True).start()
+
+    def surum_notlari(self):
+        return guncelleme.tum_notlar()
 
     def kisayol_olustur(self):
         ok, msg = create_shortcut()

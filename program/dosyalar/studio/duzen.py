@@ -185,7 +185,7 @@ class Duzen:
                     "zone_modes": dict(self.zone_modes), "esyalar": json.loads(json.dumps(self.s.get("sahne_esya") or []))}
 
     def _store_preset(self, name):
-        data = {"name": name, **self._preset_data()}
+        data = {"name": name, **self._preset_data(), "zone_bright": dict(self.zone_bright), "ortak_hiz": self.ortak_hiz}
         old = next((p for p in self.layout_presets if p["name"] == name), None)
         if old:
             old.update(data)
@@ -198,7 +198,7 @@ class Duzen:
         if not p:
             return
         self._apply_preset(p)
-        self._set_status(f"'{name}' şeması yüklendi", "ok")
+        self._bildir(f"'{name}' şeması yüklendi")
 
     def _apply_preset(self, p):
         with self.lock:
@@ -222,6 +222,8 @@ class Duzen:
             if self._mode_cls(p.get("mode")):
                 self._apply_mode(p["mode"])
             self._sync_zone_ov()
+            self.zone_bright, self.ortak_hiz = dict(p.get("zone_bright") or {}), p.get("ortak_hiz") is True
+        self.yuklu_sema = p.get("name")
         self.wake.set()
 
     def _fav_preset(self, name):

@@ -1,0 +1,4 @@
+- Duvar kağıdı: ekran takılınca (telefonu ek ekran yapmak da sayılır) masaüstünde o sayıda ekran için kaydettiğin en yakın duvar kağıdı kendiliğinden açılır, ekran çıkınca önceki düzenin geri gelir. Yalnızca masaüstünde RGB Studio ile yaptığın bir duvar kağıdı varken çalışır; Duvar kağıdı sayfasındaki "Ekran sayısına göre değiştir" ile kapatılır
+- Duvar kağıdı: bir tasarımı farklı sayıda ekranla açıp kaydedince eskisinin üstüne yazılmaz, yeni düzen ayrıca kaydedilir
+- Duvar kağıdı: "Kütüphaneden aç" penceresinde RGB Studio ile yaptıkların ve indirdiklerin ayrı sekmelerde; seninkilerin altında kaç ekranlı olduğu yazar
+- Duvar kağıdı: videolu tasarımların önizlemesi çıkmıyordu, düzeldi; eskiden kaydettiklerinin önizlemesi pencere ilk açıldığında oluşur

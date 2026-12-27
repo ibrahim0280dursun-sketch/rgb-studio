@@ -1,0 +1,9 @@
+- Duvar kağıdı: sekiz yeni saat modeli: Kelime ızgarası, Güneş yolu, Dönen makara, Roma rakamlı, Dergi kapağı, Dolan rakamlar, 3B kabartma, Kayan cetvel.
+- Duvar kağıdı: yedi yeni tarih modeli: Gün başlığı, Dikey şerit, Cümle, Ay halkası, Yıl haritası, Ayın evresi, Posta damgası.
+- Duvar kağıdı: sekiz yeni müzik kartı: Süre çubuğu, Kılıfından çıkan plak, Kaset, Şipşak fotoğraf, Konser bileti, Bulanık kapak, Oynayan çubuklar, Kayan yazı.
+- Duvar kağıdı: sekiz yeni ses çubuğu modeli: Düşen tepeler, Yarım halka, Titreşim, Katmanlı dalga, Sivri dağlar, Nokta ızgarası, Nabız halkaları, Sarmal.
+- Duvar kağıdında yazı: altı kalınlık, italik, altı / üstü çizili, büyük / küçük harf, satır aralığı, kenar çizgisi, içi boş harf, arkasına kutu, renk geçişinin yönü, kavis ve altı canlandırma (daktilo, dalgalanma, renk akışı…).
+- Duvar kağıdında yazının içine canlı bilgi konabiliyor: {saat}, {gün}, {tarih}, {şarkı}, {sanatçı}; {kalan:2027-06-01} o güne kaç gün kaldığını yazar.
+- Duvar kağıdında resim: 12 şekil (daire, altıgen, yıldız, kalp…), en boy oranı ve kırpma, çerçeve, eriyen kenar, yansıma, çevirme, renk ayarları, bulanıklık ve sepya.
+- Duvar kağıdında yazı ve resim: gölgenin rengi ve yeri, arka planla karışım, 3B eğim. Yeni efektler: zıplama, kendi çevresinde dönme, 3B dönme; resimde yavaşça yakınlaşma.
+- Duvar kağıdına on yeni hava efekti: Şimşekli fırtına, Camda yağmur damlaları, Dolu, Kar kristalleri, Kum fırtınası, Sonbahar yaprakları, Karahindiba tohumları, Kutup ışığı, Güneş huzmeleri, Konfeti.

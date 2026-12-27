@@ -1,6 +1,7 @@
 """Ses çıkışı önceliği: Windows'un varsayılan ses çıkışını, kullanıcının sıraladığı listede kullanılabilir olan
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
-USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Tekil nesne: OUTPUTS.
+USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Otomatik geçişte aynı aygıtın mikrofonu da
+varsayılan ses girişi olur, ses o aygıttan ayrılınca önceki giriş döner. Tekil nesne: OUTPUTS.
 
 Bağlı olduğu modüller: dpi, kayit, ozellikler, ses
 """
@@ -57,8 +58,8 @@ def _com_call(p, index, *args):
     return ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *[type(a) for a in args])(vt[index])(p, *args)
 
 
-def set_default_speaker(dev_id):
-    """Windows'un varsayılan ses çıkışını değiştirir. Resmî API yok: Ses panelinin de kullandığı IPolicyConfig."""
+def _varsayilan_yap(dev_id):
+    """Ses çıkışını / girişini Windows'un varsayılanı yapar. Resmî API yok: Ses panelinin de kullandığı IPolicyConfig."""
     p = _com_create("{870af99c-171d-4f9e-af0d-e63df40c2bc9}", "{f8679f50-850a-41cf-9c72-430f290290c8}")
     try:
         for role in (0, 1, 2):          # oyun/sistem, müzik, iletişim (Discord vb.)
@@ -67,12 +68,20 @@ def set_default_speaker(dev_id):
         _com_call(p, 2)
 
 
-def default_speaker_id():
-    """Şu anki varsayılan ses çıkışının kimliği (küçük harf); hiç ses çıkışı yoksa ''."""
+def set_default_speaker(dev_id):
+    _varsayilan_yap(dev_id)
+
+
+def set_default_mic(dev_id):
+    _varsayilan_yap(dev_id)
+
+
+def _varsayilan(akis):
+    """Şu anki varsayılan cihazın kimliği (küçük harf); akis: 0 ses çıkışı, 1 ses girişi. Hiç yoksa ''."""
     enum = _com_create("{BCDE0395-E52F-467C-8E3D-C4579291692E}", "{A95664D2-9614-4F35-A746-DE8DB63617E6}")
     dev, text = ctypes.c_void_p(), ctypes.c_void_p()
     try:
-        _com_call(enum, 4, ctypes.c_int(0), ctypes.c_int(0), ctypes.pointer(dev))   # GetDefaultAudioEndpoint
+        _com_call(enum, 4, ctypes.c_int(akis), ctypes.c_int(0), ctypes.pointer(dev))   # GetDefaultAudioEndpoint
         try:
             _com_call(dev, 5, ctypes.pointer(text))                                 # IMMDevice.GetId
             return ctypes.wstring_at(text.value).lower()
@@ -85,12 +94,24 @@ def default_speaker_id():
         _com_call(enum, 2)
 
 
-def list_speakers():
-    """Windows'ta etkin ses çıkışları: {kimlik (küçük harf): ad}. Kayıt defterinden okunur."""
+def default_speaker_id():
+    return _varsayilan(0)
+
+
+def default_mic_id():
+    return _varsayilan(1)
+
+
+SES_KAYDI = r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio"
+AKIS = (("{0.0.0.00000000}.", "Render"), ("{0.0.1.00000000}.", "Capture"))      # kimliğin başı, kayıt defterindeki klasör
+
+
+def _etkinler(akis):
+    """Windows'ta etkin ses çıkışları (0) / girişleri (1): {kimlik (küçük harf): ad}. Kayıt defterinden okunur."""
     import winreg
+    bas, klasor = AKIS[akis]
     out = {}
-    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
-                        r"SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render") as root:
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, SES_KAYDI + "\\" + klasor) as root:
         for k in range(winreg.QueryInfoKey(root)[0]):
             guid = winreg.EnumKey(root, k)
             try:
@@ -105,10 +126,37 @@ def list_speakers():
                         except OSError:
                             pass
                     name = f"{part[0]} ({part[1]})" if len(part) == 2 else (part[0] if part else guid)
-                    out[("{0.0.0.00000000}." + guid).lower()] = name
+                    out[(bas + guid).lower()] = name
             except OSError:
                 continue
     return out
+
+
+def list_speakers():
+    return _etkinler(0)
+
+
+def list_mics():
+    return _etkinler(1)
+
+
+def _aygit(akis, dev_id):
+    """Ses cihazının ait olduğu aygıt (Windows'un kapsayıcı kimliği): kulaklığın çıkışı ile mikrofonunda aynıdır, aynı modelden iki
+    kulaklıkta ayrıdır. Anakartın ve sanal ses kartlarının ortak kimliği sayılmaz; bilinmiyorsa None."""
+    import winreg
+    bas, klasor = AKIS[akis]
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{SES_KAYDI}\{klasor}\{dev_id[len(bas):]}\Properties") as k:
+            kimlik = bytes(winreg.QueryValueEx(k, "{8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c},2")[0])[-16:]
+    except OSError:
+        return None
+    return None if kimlik == bytes(8) + b"\xff" * 8 else kimlik
+
+
+def mic_of(speaker, mics):
+    """Ses çıkışıyla aynı aygıttaki mikrofon; yoksa None."""
+    aygit = _aygit(0, speaker)
+    return next((m for m in mics if _aygit(1, m) == aygit), None) if aygit else None
 
 
 class OutputSwitch:
@@ -120,12 +168,14 @@ class OutputSwitch:
         self.view = None          # arayüz için son durum {"active", "cur", "head", "head_on"}
         self.avail = None
         self.get_s = self.on_change = None
+        self.kaydet = lambda: None
         self.started = False
         self.error = None
 
-    def start(self, get_s, on_change):
-        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca okunur). on_change: durum değişince çağrılır."""
-        self.get_s, self.on_change = get_s, on_change
+    def start(self, get_s, on_change, kaydet):
+        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca `audio_mic_once` yazılır, ardından kaydet çağrılır).
+        on_change: durum değişince çağrılır."""
+        self.get_s, self.on_change, self.kaydet = get_s, on_change, kaydet
         if sys.platform == "win32" and not self.started:
             self.started = True
             threading.Thread(target=self._watch, daemon=True, name="ses çıkışı").start()
@@ -138,12 +188,14 @@ class OutputSwitch:
     def step(self, forced=False):
         s = self.get_s()
         active, cur = list_speakers(), default_speaker_id()
+        onceki = self.view["cur"] if self.view else cur
         head = next((i for i, n in active.items() if HEADSET_SPEAKER in n), None)
         # durumu bilinmeyen kulaklık: ses şu an ondaysa açık say, değilse kapalı
         head_on = self.head_on if self.head_on is not None else cur == head
         avail = (tuple(sorted(active)), self.head_on)
         # yalnızca kullanılabilir cihazlar değişince geç: kullanıcının Windows'tan elle seçtiği cihaza dokunma
-        if (forced or avail != self.avail) and otomatik(s):
+        degisti = forced or avail != self.avail
+        if degisti and otomatik(s):
             order = list(s.get("audio_order") or [])
             order += [i for i in active if i not in order]
             target = pick_speaker(order, s.get("audio_hidden") or [], active, head, head_on)
@@ -156,6 +208,32 @@ class OutputSwitch:
         if view != self.view:
             self.view = view
             self.on_change()
+        self._mikrofon(s, cur, degisti, degisti and cur != onceki)
+
+    def _mikrofon(self, s, cur, degisti, gecti):
+        """Ses otomatik geçişle mikrofonlu bir aygıta geçtiyse (gecti) girişi de ona alır, ayrılınca önceki girişe döner.
+        Önceki giriş ayarda durur (`audio_mic_once`): program kulaklık açıkken yeniden başlayabilir.
+        shortcut: mikrofonu çıkışından saniyeler sonra görünen aygıtta (bazı Bluetooth) giriş değişmez; gerekirse birkaç adım beklet."""
+        kayit, acik = s.get("audio_mic_once"), otomatik(s) and s.get("audio_mic", True)
+        if not kayit and not (acik and gecti):
+            return
+        simdi, mics, yeni = default_mic_id(), list_mics(), kayit      # bu sırayla: arada çıkarılan mikrofon elle değişmiş sanılmasın
+        if kayit and (not acik or kayit["mic"] in mics and simdi != kayit["mic"]):
+            yeni = None                         # ayar kapandı ya da giriş arada elle değiştirildi: dokunma
+        if acik and degisti:
+            mic = mic_of(cur, mics)
+            if gecti and mic:
+                if mic != simdi:
+                    set_default_mic(mic)
+                    yeni = yeni or {"once": simdi}
+                yeni = yeni and {**yeni, "mic": mic}
+            elif yeni and mic != yeni["mic"]:
+                if yeni["once"] in mics:
+                    set_default_mic(yeni["once"])
+                yeni = None
+        if yeni != kayit:
+            s["audio_mic_once"] = yeni
+            self.kaydet()
 
     def _watch(self):
         com_init()

@@ -97,7 +97,7 @@ class KopruCihaz:
         def work():
             surec.kapat(pids)
             a.conflicts = find_conflicts()
-            a.uiq.put(("status", (f"Kapatıldı: {names}", "ok")))
+            a._bildir(f"Kapatıldı: {names}")
         if pids:
             threading.Thread(target=work, daemon=True).start()
 

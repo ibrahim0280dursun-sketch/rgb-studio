@@ -122,6 +122,15 @@ try:
     assert oku(dp, "CHANGELOG.md") == "# Sürüm geçmişi\n\n## 1.1\n- birinci\n- ikinci ş\n\n## 1.0\n- eski\n"
     yaz(dp, "notlar", "c.md", metin="- sonradan")                 # bölüm elle yazılmışsa ona eklenir
     assert topla("1.1") == "- sonradan\n- birinci\n- ikinci ş" and oku(dp, "CHANGELOG.md").count("## 1.1") == 1
+    # Sürüm notları sayfası: zip'e giren dosya, depoda kökteki; ikisi de varsa yenisi. Kurulu programın üst klasöründeki başka dosya okunmaz
+    assert re.search(r"cp .*CHANGELOG\.md.* \"\$D/dosyalar/\"", yml)
+    _yer = r.APP_DIR, r.ROOT_DIR
+    r.ROOT_DIR = os.path.join(dp, "program"); r.APP_DIR = os.path.join(r.ROOT_DIR, "dosyalar")
+    yaz(dp, "CHANGELOG.md", metin="# Sürüm geçmişi\n\n## 1.1\n- **bir** `iki`\n  üç\n- dört\n\n## 1.0 ve öncesi\n- eski\n")
+    assert r.tum_notlar() == [{"surum": "1.1", "notlar": ["bir iki üç", "dört"]}, {"surum": "1.0 ve öncesi", "notlar": ["eski"]}]
+    yaz(r.APP_DIR, "CHANGELOG.md", metin="## 1.2\n- yeni\n"); os.utime(os.path.join(dp, "CHANGELOG.md"), (1, 1)); assert r.tum_notlar()[0]["surum"] == "1.2"
+    os.remove(os.path.join(r.APP_DIR, "CHANGELOG.md")); r.ROOT_DIR = os.path.join(dp, "RGB Studio"); assert r.tum_notlar() == []
+    r.APP_DIR, r.ROOT_DIR = _yer
     assert "eski_duzen" in oku(_PROG, "eski_duzen.py") and r.STUBS["rgb_studio.py"] == "eski_duzen"
 finally:
     shutil.rmtree(td, ignore_errors=True)

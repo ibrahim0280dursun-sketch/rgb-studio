@@ -133,10 +133,10 @@ class KopruTelefon:
         return subprocess.run(["shutdown", *komut], capture_output=True, creationflags=0x08000000).returncode == 0
 
     def zamanla(self, eylem, dakika=0):
-        """Telefondan uyku zamanlayıcısı: dakika sonra uyut / kapat; eylem "" ise iptal. RGB Studio kapanırsa zamanlayıcı da biter."""
+        """Telefondan uyku zamanlayıcısı: dakika sonra uyut / kapat / yeniden; eylem "" ise iptal. RGB Studio kapanırsa zamanlayıcı da biter."""
         if eylem and not self._app.s.get("phone_power"):      # iptal izinsiz de olur: izin sonradan kapatılmış olabilir
             raise PermissionError("Bilgisayarda izin verilmedi: Telefon > Telefondan kontrol")
-        if eylem not in ("", "uyut", "kapat") or eylem and not 1 <= dakika <= 720:
+        if eylem not in ("", "uyut", "kapat", "yeniden") or eylem and not 1 <= dakika <= 720:
             raise ValueError("Geçersiz zamanlayıcı")
         eski, self._zamanli = self._zamanli, None
         if eski:
@@ -256,7 +256,9 @@ class KopruTelefon:
         return any(u["ac"] == ac for u in ekranda.uygulamalar())
 
     def deste(self):
-        return self._app.s["deste"]
+        s = self._app.s
+        s["deste"] = deste_mod.temizle(s["deste"], lambda ac: True)      # eski sürümde kaydedilmiş düzen yeni biçime geçer
+        return s["deste"]
 
     def _ondeki(self):
         """Öndeki programın adı; ızgarada hiçbir sayfa programa bağlı değilse None (telefona boşuna gitmesin)."""
@@ -278,7 +280,9 @@ class KopruTelefon:
         return self._app.s["deste"]
 
     def deste_semalar(self):
-        return self._app.s["deste_semalar"]
+        s = self._app.s
+        s["deste_semalar"] = [{**x, "tuslar": t["tuslar"], "yan": t["yan"]} for x in s["deste_semalar"] for t in [deste_mod.temizle(x, lambda ac: True)]]
+        return s["deste_semalar"]
 
     def deste_sema_kaydet(self, ad, tum, d):
         """Düzeni adla saklar (tum: bütün sayfalar, değilse d tek sayfadır); aynı adlı eskisinin yerine geçer. Yeni listeyi döndürür."""

@@ -41,7 +41,7 @@ CERCEVE = """<!doctype html><meta charset="utf-8"><body style="margin:0;backgrou
     }
     w.eval(`desteSayfaya(${no}, "instant")`);
     await bekle(2500);                    // o sayfanın verisi gelsin
-    const sayfa = f.contentDocument.querySelectorAll(".deste-sayfa")[no], tasan = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
+    const sayfa = f.contentDocument.querySelectorAll(".deste-sayfa:not([inert])")[no], tasan = (e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1;
     const tekler = [...sayfa.querySelectorAll(".deste-tus:not(.deste-widget, .deste-kay)")].map((b) => b.getBoundingClientRect());
     if (tekler.some((k) => Math.abs(k.width - tekler[0].width) > 1 || Math.abs(k.height - tekler[0].height) > 1)) l.push("tuşlar eşit boyda değil");
     for (const b of sayfa.querySelectorAll(".deste-tus")) if (tasan(b)) l.push(`taşıyor: ${b.className} "${b.innerText.replace(/\\s+/g, " ").slice(0, 50)}"`);
@@ -75,9 +75,11 @@ def izgaralar(adres, klasor, sonuc, geldi):
     assert sonuc, "ızgara ölçümü gelmedi"
     sorun = sonuc["sorun"]                # görüntü alınırken açılan sayfalar da ölçüm yollar, üstüne yazmasın
     os.makedirs(klasor, exist_ok=True)
-    for boy in EKRANLAR:
+    def cek(boy):
         en, yuk = map(int, boy.split("x"))
         edge(f"--window-size={en},{6 * (yuk + 8) + 100}", "--virtual-time-budget=9000", f"--screenshot={os.path.join(os.path.abspath(klasor), f'izgara_{boy}.png')}", f"{adres}?en={boy}")
+    with ThreadPoolExecutor(len(EKRANLAR)) as havuz:
+        list(havuz.map(cek, EKRANLAR))
     print(*sorun or ["ızgara: taşan ya da eşit olmayan tuş yok"], sep="\n")
     return 1 if sorun else 0
 

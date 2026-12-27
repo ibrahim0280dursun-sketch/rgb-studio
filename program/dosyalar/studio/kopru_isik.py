@@ -95,6 +95,8 @@ class KopruIsik:
             "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
                                                "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
+            "hal": {t["id"]: [a.zone_modes.get(t["id"], a.mode_key), a._zone_pct(t["id"]), a._own_pct(t["id"]) == 0 and t["id"] not in a.zone_bright]
+                    for t in scene}, "yuklu_sema": a.yuklu_sema or "",      # telefonda tuşun yanması: [mod, parlaklık, kendi modunda kapatılmış mı]
             "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), "ipucu": hint, "ses_hata": bool(AUDIO.error),
             "palet": [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette],
             "hiz": a.speed_pct, "parlaklik": a.bright_pct, "yogunluk": int(round(a.intensity * 100)),
@@ -175,9 +177,76 @@ class KopruIsik:
             a._sync_zone_ov()          # denenen efekt yeni seçime geçer
         return self.isiklar()
 
-    def mod_uygula(self, k):
-        self._app._apply_mode(k)
+    def mod_uygula(self, k, hedef=None):
+        """hedef (telefondan, `_isik_hedef`): None ise bu sayfadaki gibi seçili cihazlara, seçim yoksa genel moda."""
+        if hedef is None:
+            self._app._apply_mode(k)
+        else:
+            self._app._mod_ver(k, self._isik_hedef(hedef))
         return self._isik()
+
+    # ---- telefondan: hedefli ışık. hedef: ["z:<bölge>", "g:<grup>", "s:<şema>"]; boşsa hepsi, ["sec"]: seçili cihazlar (seçim yoksa hepsi) ----
+    def _isik_hedef(self, hedef):
+        """Hedefteki bölgeler; None: bütün cihazlar. Şema hedefse ve yüklü değilse önce o yüklenir."""
+        a, hedef = self._app, [str(x) for x in hedef or []]
+        sema = next((x[2:] for x in hedef if x.startswith("s:")), None)
+        if sema is not None:
+            if not any(p["name"] == sema for p in a.layout_presets):
+                raise ValueError("Bu şema silinmiş")
+            if a.yuklu_sema != sema:
+                self.sema_yukle(sema)
+            return None
+        if not hedef:
+            return None
+        if hedef == ["sec"]:
+            return {z for z in a.layout_multi if z in a.layout} or None
+        zones = {x[2:] for x in hedef if x.startswith("z:")}.union(*(g["members"] for g in a.layout_groups if "g:" + g["id"] in hedef)) & set(a.layout)
+        if not zones:
+            raise ValueError("Bu cihaz ya da grup artık yok")
+        return zones
+
+    def isik_tusu(self, is_, d, hedef=None):
+        """Telefondaki "efekt" ya da "parlaklik" tuşu: hedefe uygular ve ışıkları açar; hedef zaten öyleyse tuştan önceki hâline döner."""
+        a, zones, efekt = self._app, self._isik_hedef(hedef), is_ == "efekt"
+        with a.lock:
+            hepsi = [t["id"] for t in a.scene_ui]
+        yerler = zones or [z for z in hepsi if efekt or a._own_pct(z) != 0 or z in a.zone_bright]
+        oyle = a.power and all((a.zone_modes.get(z, a.mode_key) if efekt else a._zone_pct(z)) == d for z in yerler) and \
+            (bool(yerler) or d == (a.mode_key if efekt else a.bright_pct))
+        k = json.dumps([is_, d, sorted(zones or ())])
+        if oyle:
+            once = self._isik_geri.pop(k, None)
+            if once is None:
+                raise ValueError("Zaten açık; dönülecek önceki seçim yok")
+            self._isik_don(once, zones, efekt)
+            return self._isik()
+        once = {"mod": a.mode_key, "zone_modes": dict(a.zone_modes), "zone_bright": dict(a.zone_bright), "ortak_hiz": a.ortak_hiz, "genel": a._current_settings()}
+        if not efekt:
+            a._parlaklik_ver(d, zones)
+        elif not a._mod_ver(d, zones):
+            raise ValueError("Bu efekt artık yok")
+        self._isik_geri[k] = once
+        if efekt or d:
+            self.guc(True)
+        return self._isik()
+
+    def _isik_don(self, once, zones, efekt):
+        a = self._app
+        geri = lambda simdi, eski: dict(eski) if zones is None else {**{z: v for z, v in simdi.items() if z not in zones}, **{z: v for z, v in eski.items() if z in zones}}
+        if efekt:
+            a.zone_modes = geri(a.zone_modes, once["zone_modes"])
+            if zones is None and a._mode_acik(once["mod"]):
+                multi, a.layout_multi = a.layout_multi, set()
+                a._apply_mode(once["mod"])
+                a.layout_multi = multi
+                a.palette = [{"rgb": tuple(c["rgb"]), "on": c["on"]} for c in once["genel"]["palette"]]
+                a._sync_palette()
+                a._set_sliders(pct_from_speed(once["genel"]["speed"]), None, once["genel"]["intensity"])
+                a.ortak_hiz = once["ortak_hiz"]
+            a._sync_zone_ov()
+        a.zone_bright = geri(a.zone_bright, once["zone_bright"])
+        if zones is None:
+            a._set_sliders(bright=once["genel"]["brightness"])
 
     def vitrin(self, anahtarlar):
         """Görünen kartların önizleme döngüleri: {"led", "fps", "kareler": {anahtar: base64 r g b}}."""
@@ -316,13 +385,21 @@ class KopruIsik:
         self._kaydet()
         return [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette]
 
-    def kaydirici(self, ad, deger, bitti=False):
-        """ad: hiz / parlaklik / yogunluk. Sürüklerken kaydetmez; bırakınca (bitti) kaydeder."""
+    def kaydirici(self, ad, deger, bitti=False, hedef=None):
+        """ad: hiz / parlaklik / yogunluk. Sürüklerken kaydetmez; bırakınca (bitti) kaydeder.
+        hedef (telefondan, `_isik_hedef`): parlaklık o cihazlara, hız cihaza özel modlara da uygulanır; None (bu sayfa): genel ayar."""
         a = self._app
         ad = {"hiz": "speed", "parlaklik": "bright", "yogunluk": "intensity"}.get(ad)
         if ad is None:
             return
-        a._set_sliders(**{ad: max(0 if ad == "bright" else 1, min(100, int(deger)))})
+        if ad == "bright" and hedef is not None:
+            a._parlaklik_ver(deger, self._isik_hedef(hedef))
+        else:
+            if ad == "bright":
+                a.zone_bright = {}
+            elif ad == "speed":
+                a.ortak_hiz = hedef is not None
+            a._set_sliders(**{ad: max(0 if ad == "bright" else 1, min(100, int(deger)))})
         if bitti:
             self._kaydet()
 
@@ -446,7 +523,7 @@ class KopruIsik:
             return self._isik()
         if not any(p["name"] == ad for p in a.layout_presets):
             raise ValueError("Bu şema silinmiş")
-        once = a._preset_data()
+        once = {**a._preset_data(), "zone_bright": dict(a.zone_bright)}
         self.sema_yukle(ad)
         self._sema_geri = {"ad": ad, "once": once, "sonra": a._preset_data()}
         return self._isik()

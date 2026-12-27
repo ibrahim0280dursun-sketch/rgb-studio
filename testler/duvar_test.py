@@ -1,5 +1,6 @@
 """Duvar Kağıdı sayfası: ekranlar, kütüphane, scene.pkg, kaydet / aç, dosya sunucusu; Node varsa çizim ve video testleri de çalışır."""
 
+import base64
 import json
 import os
 import re
@@ -8,7 +9,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -17,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(TEST), "program", "dosyalar"))
 from PIL import Image
 from studio import duvar, duvar_studio
 from studio.duvar_studio import ekran, kutuphane, proje
+from studio.kopru_gorunum import KopruGorunum
 
 
 def _s(b):
@@ -64,6 +68,47 @@ hale: Math.max(...say(148, 159, y => Math.max(...say(180, 280, x => son(x, y) - 
 } catch (e) { c = e.message; }
 document.body.innerHTML = "<pre>" + c + "</pre>";
 """
+
+
+# Bütün modeller ve hava efektleri gerçek tarayıcıda, duvar kağıdındaki gibi kurulur; eski tasarımın öğeleri yeni ayarlardan etkilenmez.
+MODEL_DENE = r"""
+const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEventListener("unhandledrejection", e => sorun.push(String(e.reason)));
+(async () => { try {
+  const R = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><path fill="#38bdf8" d="M0 0h64v36H0z"/></svg>');
+  const kok = document.body.appendChild(document.createElement("div")), s = new Sahne(kok, false), ses = Array.from({ length: 128 }, (_, i) => i % 7 / 7);
+  const ogeler = Object.entries(MODEL).flatMap(([tur, m]) => Object.keys(m).map(model => ({ tur, model, ekran: 0, ...(tur === "resim" ? { dosya: R } : {}) })));
+  ogeler.push({ tur: "metin", metin: "a b\nc", ekran: 0, egri: 40, canli: "dalga", ikirenk: true }, { tur: "resim", dosya: R, ekran: 0, maske: "kalp", cer: 5, erime: 20, sepya: 40 });
+  await s.yukle({ ekranlar: [{ x: 0, y: 0, w: 1280, h: 720, yogunluk: 4 }], arka: { tur: "resim" }, parallax: 0, net: false, ogeler }, R);
+  s.olay("MediaProperties", { title: "Şarkı", artist: "Kişi" }); s.olay("MediaThumbnail", { thumbnail: R }); s.olay("MediaPlayback", { state: 1 }); s.olay("MediaTimeline", { position: 30, duration: 120 }); s.olay("Audio", ses);
+  s.olay("MediaPlayback", { state: 2 });
+  await Promise.all([...kok.querySelectorAll("img")].map(i => i.decode().catch(() => 0)));
+  s.t.ogeler.forEach((o, i) => { const e = s.ogeler[i]; if (e.offsetWidth < 8 || e.offsetHeight < 8) sorun.push(`${o.tur} ${o.model}: boş`); });
+  const bul = (t, m) => s.ogeler[s.t.ogeler.findIndex(o => o.tur === t && o.model === m)], y = bul("metin", "duz"), r = bul("resim", "duz").querySelector("img");
+  if (bul("muzik", "sure").querySelector(".sureler s").textContent !== "0:30") sorun.push("süre");
+  if (y.firstChild.childElementCount || y.firstChild.className !== "ds-ic ds-metin ds-suz") sorun.push("düz yazı bölündü");
+  if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
+  if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
+  for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
+    const c = s.hava.tuval[0]; if (!c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(v => v)) sorun.push("hava boş: " + tur); }
+} catch (e) { sorun.push(e.stack); }
+document.body.innerHTML = "<pre>" + JSON.stringify(sorun).replace(/</g, "&lt;") + "</pre>"; })();
+"""
+
+
+def edge_calistir(dosyalar, betik, *secenek):
+    """Editörün js dosyalarını ve betiği Edge'de çalıştırır; betiğin <pre> içine yazdığını verir."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as k:
+        kod = ""
+        for js in dosyalar:
+            with open(os.path.join(TEST, "..", "program", "dosyalar", "arayuz", "duvar", js), encoding="utf-8") as f:
+                kod += f"<script>{f.read()}</script>"
+        with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
+            f.write(f"<!doctype html><meta charset=utf-8><body>{kod}<script>{betik}</script>")
+        r = subprocess.run([EDGE, "--headless=new", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"), *secenek,
+                            "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
+    m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"), re.S)
+    assert m, r.stderr[-500:]
+    return m[1]
 
 
 class Testler(unittest.TestCase):
@@ -224,6 +269,130 @@ class Testler(unittest.TestCase):
             with self.assertRaises(ValueError):
                 kutuphane.web_sayfasi(w)
 
+    def _we(self):
+        """Sahte Wallpaper Engine klasörü; içindeki projeler kutuphane.liste'den çıkar."""
+        we = os.path.join(self.k, "steamapps", "common", "wallpaper_engine")
+        os.makedirs(os.path.join(we, "projects", "myprojects"))
+        open(os.path.join(we, "wallpaper64.exe"), "w").close()
+        for ad, deger in (("steam_kutuphaneleri", lambda: [self.k]), ("OZEL", "")):
+            y = mock.patch.object(duvar, ad, deger)
+            y.start()
+            self.addCleanup(y.stop)
+        return we
+
+    def test_onizleme(self):
+        """Videolu tasarımın önizlemesini sayfa çeker; önizlemesiz kaydedilmiş olana listelenince sonradan konur."""
+        self._we()
+        a, v = os.path.join(self.k, "a.png"), os.path.join(self.k, "v.webm")
+        Image.new("RGB", (640, 360), "red").save(a)
+        with open(v, "wb") as f:
+            f.write(b"video")
+        with open(a, "rb") as f:
+            kare = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        k = duvar_studio.Duvar(None)
+        self.addCleanup(k._kapat)
+        t = {"ad": "V", "ekranlar": [{}, {}], "ogeler": [], "arka": {}}
+        p = proje.kaydet(t, v)
+        tasarim = proje.oku(p)[0]
+        d, = k.kutuphane()
+        self.assertEqual((d["onizleme"], d["ekran"], d["kare"]["video"]), ("", 2, True))
+        k.onizleme(d["kimlik"], "data:,bozuk")
+        k.onizleme(d["kimlik"], "")
+        d, = k.kutuphane()
+        self.assertEqual(d["onizleme"], "")
+        k.onizleme(d["kimlik"], kare)
+        d, = k.kutuphane()
+        with urllib.request.urlopen(d["onizleme"]) as c, Image.open(c) as im:
+            self.assertEqual(im.size, (512, 288))
+        self.assertEqual((d["kare"], proje.oku(p)[0]), (None, tasarim))
+        os.remove(os.path.join(p, "preview.jpg"))
+        proje.kaydet(t, v, p, kare=k._resim(kare))                    # yeni kayıtta hemen
+        self.assertTrue(k.kutuphane()[0]["onizleme"])
+        # ekran sayısı değişince kaydedilen, ötekinin üstüne yazmaz; geri dönünce yine kendi klasörüne yazılır
+        r = k.ac(k.kutuphane()[0]["kimlik"])
+        kaydet = lambda n: k.kaydet({**r["tasarim"], "ekranlar": [{}] * n}, r["arka"]["kimlik"], False)["mesaj"]
+        self.assertIn("3 ekranlı düzen ayrıca", kaydet(3))
+        self.assertNotIn("ayrıca", kaydet(2) + kaydet(3))
+        self.assertEqual(sorted(d["ekran"] for d in k.kutuphane()), [2, 3])
+        self.assertEqual(len(proje.oku(p)[0]["ekranlar"]), 2)
+
+    def test_ekran_takilinca(self):
+        """Ekran sayısı değişince o düzene uyan tasarım açılır, geri dönünce önceki; başkasının duvar kağıdına dokunulmaz."""
+        we = self._we()
+        e = lambda x, y, w, h: {"x": x, "y": y, "w": w, "h": h, "birincil": not (x or y)}
+        ana, ust, alt, sag = e(0, 0, 2560, 1440), e(344, -1080, 1920, 1080), e(495, 1440, 1560, 720), e(2560, 0, 1920, 1080)
+        self.assertEqual(ekran.anahtar([ana, ust, alt]), "3:alt,üst")
+        self.assertEqual(ekran.anahtar([e(0, 0, 1280, 720), ust]), ekran.anahtar([ana, ust]))
+        self.assertEqual(ekran.uzaklik([ana, ust, alt], [ana, alt, ust]), 0)
+        a = os.path.join(self.k, "a.png")
+        Image.new("RGB", (8, 8)).save(a)
+
+        def yap(ad, zaman, *ekranlar):
+            p = proje.kaydet({"ad": ad, "ekranlar": ekranlar, "ogeler": [], "arka": {}}, a)
+            os.utime(os.path.join(p, "tasarim.js"), (zaman, zaman))
+            return p
+        iki, eski, yeni, yanda, uc = yap("A", 1, ana, ust), yap("B", 2, ana, ust), yap("C", 3, ana, ust), yap("A", 9, ana, sag), yap("A", 4, ana, ust, alt)
+        yan3 = yap("A", 9, ana, ust, sag)
+        self.assertEqual([proje.uygun(x, acik, "") for x, acik in (([ana, ust], uc), ([ana, ust], ""), ([ana, sag], uc), ([ana], uc))], [iki, yeni, yanda, ""])
+        self.assertEqual([proje.uygun([ana, ust], uc, os.path.basename(p)) for p in (eski, uc)], [eski, iki])      # son kullanılan; ekran sayısı tutmuyorsa sayılmaz
+
+        simdi, acilan, acik, saat = [[ana, ust]], [], [True], [0]
+
+        def sec(klasor, duzen=1):
+            saat[0] += 1
+            yol = os.path.join(we, "config.json")
+            with open(yol, "w") as f:
+                json.dump({"u": {"general": {"wallpaperconfig": {"layout": duzen, "selectedwallpapers": {"Monitor0": {"file": klasor + "/index.html"}}}}}}, f)
+            os.utime(yol, (saat[0], saat[0]))
+
+        def uygula(klasor):
+            acilan.append(klasor)
+            sec(klasor)
+        s = {"duvar_oto": True, "duvar_duzen": {}}
+        k = KopruGorunum()
+        k._app, k._acik, k._kaydet, k._duzen_iz, k._duzen_son = types.SimpleNamespace(s=s), lambda ad: "duvar" not in s.get("kapali", ()), lambda: None, None, None
+
+        def tak(*ekranlar):
+            """Ekranlar değişti: bir tur beklenir, sonra ne açıldığı döner."""
+            simdi[0] = list(ekranlar)
+            acilan.clear()
+            k._duzen_bak()
+            self.assertEqual(acilan, [])
+            for _ in range(3):
+                k._duzen_bak()
+            return acilan[:]
+        for yer, ad, deger in ((ekran, "ekranlar", lambda: simdi[0]), (ekran, "iz", lambda: (len(simdi[0]), simdi[0][0]["w"])), (ekran, "ana_sira", lambda: 0),
+                               (proje, "uygula", uygula), (proje, "acik_mi", lambda: acik[0]), (sys.modules["studio.kopru_gorunum"], "gunluk", lambda m: None)):
+            y = mock.patch.object(yer, ad, deger)
+            y.start()
+            self.addCleanup(y.stop)
+        sec(eski)
+        self.assertEqual(tak(ana, ust), [])
+        self.assertEqual(tak(e(0, 0, 1280, 720), ust), [])            # oyun çözünürlüğü değiştirdi
+        self.assertEqual(tak(ana, ust, alt), [uc])
+        self.assertEqual(tak(ana, ust), [eski])                       # en yakını değil, önceki
+        sec(yan3)                                                     # iki ekranda üç ekranlıyı elle açtı: ekran sayısı değişmedikçe kalır
+        self.assertEqual(tak(ana, ust), [])
+        self.assertEqual(tak(ana, ust, alt), [])
+        self.assertEqual(tak(ana, ust), [eski])
+        self.assertEqual(tak(ana), [])                                # tek ekranlı tasarım yok
+        self.assertEqual(tak(ana, ust), [])
+        acik[0] = False
+        self.assertEqual(tak(ana, ust, alt), [])
+        acik[0] = True
+        k._duzen_bak()                                                # Wallpaper Engine sonradan açıldı
+        self.assertEqual(acilan, [yan3])
+        for kapa in ({"duvar_oto": False}, {"kapali": ["duvar"]}):
+            onceki = dict(s)
+            s.update(kapa)
+            self.assertEqual(tak(ana, ust), [])
+            s.clear()
+            s.update(onceki)
+        sec(self.k + "/baskasi")
+        self.assertEqual(tak(ana, ust), [])
+        sec(eski, 0)                                                  # her ekranda ayrı duvar kağıdı
+        self.assertEqual(tak(ana, ust, alt), [])
+
     def test_baskasinin_klasorune_yazmaz(self):
         a = os.path.join(self.k, "a.png")
         Image.new("RGB", (4, 4)).save(a)
@@ -241,23 +410,19 @@ class Testler(unittest.TestCase):
     @unittest.skipUnless(EDGE, "Edge yok")
     def test_netlestirme_gercek(self):
         """Gerçek WebGL: dağ kenarı keskinleşir; yıldız silinmez, kenarda hale ve kara nokta olmaz, renk basamağı yayılır."""
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as k:
-            with open(os.path.join(TEST, "..", "program", "dosyalar", "arayuz", "duvar", "net.js"), encoding="utf-8") as f:
-                kod = f.read()
-            with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
-                f.write(f"<!doctype html><meta charset=utf-8><body><script>{kod}</script><script>{NET_DENE}</script>")
-            r = subprocess.run([EDGE, "--headless=new", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"),
-                                "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
-        m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"))
-        self.assertTrue(m, r.stderr[-500:])
-        if m[1] == "WebGL2 yok":
-            self.skipTest(m[1])
-        s = json.loads(m[1])
+        m = edge_calistir(["net.js"], NET_DENE)
+        if m == "WebGL2 yok":
+            self.skipTest(m)
+        s = json.loads(m)
         self.assertGreater(s["kenar"][1], s["kenar"][0] * 1.15, s)
         self.assertGreaterEqual(s["yildiz"][1], s["yildiz"][0] - 3, s)
         self.assertLessEqual(s["hale"], 3, s)
         self.assertGreaterEqual(s["enKoyu"], 17, s)
         self.assertLess(s["basamak"][1], s["basamak"][0] * .6, s)
+
+    @unittest.skipUnless(EDGE, "Edge yok")
+    def test_modeller_gercek(self):
+        self.assertEqual(edge_calistir(["ogeler.js", "hava.js", "net.js", "cizim.js"], MODEL_DENE, "--virtual-time-budget=8000"), "[]")
 
     @unittest.skipUnless(shutil.which("node"), "Node yok")
     def test_js(self):

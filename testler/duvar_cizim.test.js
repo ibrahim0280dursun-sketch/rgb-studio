@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
+vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -94,4 +94,31 @@ test("ay takvimi: pazartesiyle başlar, artık yılda 29 gün", () => {
 test("nokta matris: her rakam başka, 5×7 nokta", () => {
   const r = Array.from({ length: 10 }, (_, i) => c.matrisNokta(i).map(Number).join(""));
   assert.ok(r.every(x => x.length === 35)); assert.equal(new Set(r).size, 10); assert.equal(r[1].slice(0, 10), "0010001100");
+});
+test("kelime ızgarası: her saat ve dakika doğru okunur", () => {
+  assert.ok(c.KELIME.every(r => r.length === 12));
+  const oku = (s, d) => { const y = c.kelimeYanan(s, d); return c.KELIME.map((r, i) => [...r].map((h, j) => y.has(i * 12 + j) ? h : " ").join("")).join(" ").trim().split(/ +/).join(" "); };
+  for (let s = 0; s < 24; s++) for (let d = 0; d < 60; d++)
+    assert.equal(oku(s, d), `SAAT ${c.yaziyla(s)}${d && d < 10 ? " sıfır" : ""} ${c.yaziyla(d)}`.toLocaleUpperCase("tr"));
+});
+test("ayın evresi, yılın günü ve haftası", () => {
+  const ev = (...a) => c.evreAd(c.ayEvresi(new Date(Date.UTC(...a))));
+  assert.deepEqual([ev(2024, 3, 8, 18), ev(2024, 3, 23, 23), ev(2024, 3, 15, 19), ev(2024, 4, 1, 11)], ["Yeni ay", "Dolunay", "İlk dördün", "Son dördün"]);
+  assert.deepEqual([[2026, 0, 1], [2026, 11, 27], [2027, 0, 3], [2024, 11, 31]].map(t => [c.yilGunu(new Date(...t)), c.haftaNo(new Date(...t))]), [[1, 1], [361, 52], [3, 53], [366, 1]]);
+});
+test("yazıda canlı bilgi: bilinmeyen ayraç olduğu gibi kalır", () => {
+  const n = new Date(2026, 11, 27, 9, 5), y = m => c.jetonlu(m, n, { ad: "$& A" });
+  assert.equal(y("{saat} {Gün} {şarkı}|{sanatçı}|{kalan:2027-01-01}"), "09:05 Pazar $& A||5");
+  assert.equal(y("{yok} {} {kalan} {toString} { a"), "{yok} {} {kalan} {toString} { a"); assert.equal(y("{kalan:2020-01-01}"), "0");
+});
+test("harf canlandırması: en uzun yazıda da süreler sıralı", () => {
+  for (const v of Object.values(c.CANLI)) if (v.kare) for (const [i, n] of [[0, 1], [499, 500], [60, 120]]) {
+    const o = v.kare(i, n).map(k => k.offset).filter(x => x !== undefined);
+    assert.ok(o.every((x, j) => x >= 0 && x <= 1 && (!j || x >= o[j - 1])) && v.sure(n) > 0);
+  }
+});
+test("şimşek saniyede en çok birkaç kez parlar", () => {
+  let gecis = 0, onceki = 0;
+  for (let T = 0; T < 450; T += .02) { const g = c.simsek(T)?.g || 0; if (g > .5 && onceki <= .5) gecis++; onceki = g; }
+  assert.ok(gecis > 90 && gecis <= 300, gecis);              // hız en çok 4 katına çıkar: 450 sn / 4'te bile saniyede 3'ün altı
 });

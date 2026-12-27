@@ -39,7 +39,7 @@ DEFAULTS = {
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)
     "deste_semalar": [],     # tuş ızgarasının kayıtlı düzenleri: tek sayfa ya da bütün sayfalar (deste.py)
-    "deste": {"yatay": True, "gecis_dikey": False, "boy": "5x3", "boylar": [], "programlar": [], "yan": None, "acik": True, "karart": 5, "karanlik_saat": False, "saat_kay": "yatay", "saat_x": 50, "saat_y": 50, "saat_boy": 22, "saat_isik": 54, "titre": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
+    "deste": {"yatay": True, "gecis_dikey": False, "boy": "5x3", "boylar": [], "programlar": [], "yan": None, "acik": True, "karart": 5, "karanlik_saat": False, "saat_kay": "yatay", "saat_x": 50, "saat_y": 50, "saat_boy": 22, "saat_isik": 54, "titre": True, "dongu": True, "onay": True, "tuslar": [      # telefondaki tuş ızgarası (deste.py)
         {"is": "guc", "d": "", "ad": "Işıklar", "simge": "💡", "renk": ""},
         {"is": "kip", "d": "oyun", "ad": "Oyun modu", "simge": "🎮", "renk": ""},
         {"is": "ac", "d": "https://www.youtube.com/", "ad": "YouTube", "simge": "📺", "renk": "", "ekran": 1},
@@ -85,6 +85,8 @@ DEFAULTS = {
     "renk_kaynak": "",       # renk uyumu: "" kapalı | "duvar" | "tema" (Kopru._renk_uygula)
     "renk_son": None,        # duvar kağıdında bulunan son [birinci, ikinci] renk; açılışta tema hemen o renkte gelsin
     "renk_gorev": None,      # görev çubuğunun boyanmadan önceki renkleri; None = boyalı değil
+    "duvar_oto": True,       # ekran takılıp çıkarılınca o ekran sayısına uyan duvar kağıdına geçilir (Kopru._duzen_bak)
+    "duvar_duzen": {},       # {"son": ekran sayısı, ekran.anahtar: o dizilişte son kullanılan duvar-studio-* klasörü}
     "we_path": "",           # Wallpaper Engine klasörü (Tema sayfası); boş = Steam'den bulunur
     "dpi": {},               # fare DPI kademeleri (dpi.py)
     "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)
@@ -98,16 +100,21 @@ DEFAULTS = {
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
     "zone_modes": {},      # cihaza özel mod {bölge: mod anahtarı} (yoksa genel mod)
+    "zone_bright": {},     # telefondan bir cihaza / gruba verilen parlaklık {bölge: %}: modun kendi parlaklığının yerine geçer
+    "ortak_hiz": False,    # telefondan verilen hız cihaza özel modlarda da geçerli mi
     "hidden_fans": [],
     "orgb_mode": "Tepside küçültülmüş",
     "orgb_watch": True,
     "priority_mode": True,         # ışıkta öncelik bizde: çakışan program varken renkleri sürekli yeniden yaz
     "auto_close_conflicts": False, # çakışan ışık programlarını otomatik kapat
     "audio_auto": False,           # ses çıkışını öncelik sırasına göre otomatik seç (ses_cikis.py)
+    "audio_mic": True,             # otomatik geçişte aynı aygıtın mikrofonu da ses girişi olsun
+    "audio_mic_once": None,        # {"mic": geçilen mikrofon, "once": ondan önceki giriş}; ses o aygıttan ayrılınca geri alınır
     "audio_order": [],             # ses çıkışı kimlikleri, öncelik sırasıyla
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
+    "kendi_dugmeler": [],      # Tema > Kendi düğmelerim: [{"ad", "html", "css"}] (tema.dugme_temizle)
     "user_themes": [],         # [{"name", "colors": tema.theme_full biçimi: renkler + bütün görünüm ayarları}]
     "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (Project Ads hazırlığı)
     "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)

@@ -307,6 +307,9 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 /* ================= 13.19: Tema sayfası ================= */
 .tema-sayfa > .kart:first-child { display: flex; flex-direction: column; }
 .tema-dugmeler.tek { grid-template-columns: 1fr; }      /* Wallpaper Engine klasörü: alt alta */
+.kendi-alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }      /* Kendi düğmelerim: düğme ekleme penceresi */
+.kendi-alan textarea { font-family: Consolas, monospace; font-size: .9em; }
+.kendi-ornek { padding: 12px; margin-bottom: 8px; }
 
 /* ================= 13.20: düğmeler aynı boyda ================= */
 /* Işıklar paneli: bütün düğmeler (uzun yazı iki satıra iner), renk kareleri ve renk listesi aynı yükseklikte */
@@ -414,3 +417,10 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .kip-pencere .alt .dugme { min-width: 110px; }
 .kip-pencere input[type=time] { height: var(--dugme-boy); }
 .kip-pencere input[type=time]::-webkit-calendar-picker-indicator { display: none; }      /* siyah simge koyu temada görünmüyor; saat yazılarak girilir */
+
+/* Sürüm notları sayfası */
+.notlar-ust { display: flex; gap: 8px; margin-bottom: 12px; }
+.notlar-ust > input { flex: 1; min-width: 0; }
+#notlar-liste summary { font-weight: 600; cursor: pointer; }
+#notlar-liste ul { margin: 10px 0 0; padding-left: 22px; }
+#notlar-liste li { margin: 5px 0; line-height: 1.5; user-select: text; }

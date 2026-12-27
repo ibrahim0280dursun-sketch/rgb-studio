@@ -254,7 +254,7 @@ class Motor:
                 kb_life=react_life(self.react_kb, self.react_time.get("kb")),
                 ms_life=react_life(self.react_ms, self.react_time.get("ms")),
                 lock_cfg=dict(self.lock_keys), lock_col=self.lock_color, lock_flash=self.lock_flash,
-                lock_flash_col=self.lock_flash_color, zone_ov=dict(self.zone_ov), color_seq=self.color_seq,
+                lock_flash_col=self.lock_flash_color, zone_ov=dict(self.zone_ov), zone_bright=self.zone_bright, ortak_hiz=self.ortak_hiz, color_seq=self.color_seq,
                 flow=self.flow, direction=self.direction, ver=self.layout_ver)
             if old is not None and old.ver == c.ver:
                 c.zone_cfg, c.layout, c.zone_key = old.zone_cfg, old.layout, old.zone_key
@@ -287,7 +287,8 @@ class Motor:
                     if c.color_seq:      # Renk değiştir kendi renkli modları da değiştirir
                         p.colors = [c.color_seq[j % len(c.color_seq)] for j in range(len(p.colors))]
                     p.c1, p.c2 = p.colors[0], p.colors[1 if len(p.colors) > 1 else 0]
-                p.speed = own["speed"]
+                if not c.ortak_hiz:
+                    p.speed = own["speed"]
                 owns[key] = own
             params[key] = (cls, p)
         return params, owns
@@ -574,6 +575,8 @@ class Motor:
                     if hs and not issubclass(mcls, EkranRengi):
                         raw = [hue_rotate(x, hs) for x in raw]
                     b, a_dn, a_up = own_look.get(mk, general)
+                    if tg["id"] in c.zone_bright:
+                        b = bright_from_pct(c.zone_bright[tg["id"]]) if c.power else 0.0
                     b *= tg["mul"]
                     cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
                     if a_dn < 1.0 and mcls is not EkranRengi:     # ekranın rengi gecikmesin

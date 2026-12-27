@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 20;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 21;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -245,13 +245,38 @@ function bolum(ad, ...dugmeler) {
 }
 document.querySelectorAll("details").forEach(katlanir);
 
+// ---- ışık hedefleri (tuş ızgarası da kullanır); hedef biçimi: Kopru._isik_hedef; isik.hal: {bölge: [mod, parlaklık, kendi modunda kapatılmış mı]} ----
+// hedefteki bölgeler; hedef artık yoksa null
+function isikYerler(hedef = []) {
+  const hal = isik.hal || {}, hepsi = Object.keys(hal), sema = hedef.find((h) => h.startsWith("s:"));
+  if (!hepsi.length || !hedef.length) return hepsi;
+  if (sema) return isik.semalar.some((s) => "s:" + s.ad === sema) ? hepsi : null;
+  const l = hepsi.filter(hedef[0] === "sec" ? (z) => isik.secili.includes(z)
+    : (z) => hedef.includes("z:" + z) || isik.gruplar.some((g) => hedef.includes("g:" + g.id) && g.uyeler.includes(z)));
+  return l.length ? l : hedef[0] === "sec" ? hepsi : null;
+}
+const isikHepsi = (hedef = []) => isikYerler(hedef)?.length === Object.keys(isik.hal || {}).length && !hedef.some((h) => /^[zg]:/.test(h));
+// parlaklığı sayılan bölgeler: bütün cihazlarda kapatılmış olan sayılmaz
+const isikYananlar = (hedef) => (isikYerler(hedef) || []).filter((z) => !isikHepsi(hedef) || !isik.hal[z][2]);
+const isikParlaklik = (hedef) => { const l = isikYananlar(hedef).map((z) => isik.hal[z][1]); return l.length ? Math.max(...l) : isik.parlaklik ?? 0; };
+function isikParlaklikYaz(hedef, v) {
+  for (const z of isikYananlar(hedef)) isik.hal[z] = [isik.hal[z][0], v, false];
+  if (isikHepsi(hedef)) isik.parlaklik = v;
+}
+// hedefin tamamı i. değerde (0 mod, 1 parlaklık) d mi: tuş yansın mı
+function isikOyle(hedef = [], i, d) {
+  const l = i ? isikYananlar(hedef) : isikYerler(hedef) || [], sema = hedef.find((h) => h.startsWith("s:"));
+  return gucAcik && (!sema || sema === "s:" + isik.yuklu_sema) && (l.length ? l.every((z) => isik.hal[z][i] === d) : d === (i ? isik.parlaklik : isik.mod));
+}
+const isikHedefAd = (hedef) => hedef.map((h) => h === "sec" ? "seçili" : h.startsWith("s:") ? h.slice(2) : (h.startsWith("g:") ? isik.gruplar : isik.bolgeler)?.find((x) => x.id === h.slice(2))?.ad || "?").join(", ");
+
 function ciz() {
   if (!isik.bolumler) return;
   const guc = gucAcik;
   $("guc-dugme").className = "dugme tus" + (guc ? " secili" : "");
   $("guc-dugme").textContent = guc ? "Işıklar açık" : "Işıklar kapalı";
   if (!surukleme) {
-    $("parlaklik").value = isik.parlaklik;
+    $("parlaklik").value = isikParlaklik(["sec"]);
     $("hiz").value = isik.hiz;
     dolu($("parlaklik")); dolu($("hiz"));
   }
@@ -271,11 +296,11 @@ function ciz() {
     $("cihazlar").replaceChildren(...gruplar.map((g) => dugmesi(g.ad, g.uyeler, g.adlar.join(", "))),
       ...isik.bolgeler.filter((b) => !gruplu.has(b.id)).map((b) => dugmesi(b.ad, [b.id])));
   });
-  const simdiki = isik.hedef ?? isik.mod, aranan = $("efekt-ara").value.trim().toLocaleLowerCase("tr");
+  const modlar = new Set((isikYerler(["sec"]) || []).map((z) => isik.hal[z][0])), simdiki = !modlar.size ? isik.mod : modlar.size === 1 ? [...modlar][0] : null, aranan = $("efekt-ara").value.trim().toLocaleLowerCase("tr");
   degistiyse("modlar", [simdiki, isik.bolumler, aranan], () => {
     const kap = $("modlar"), hepsi = isik.bolumler.flatMap((b) => b.modlar);
-    const dugmeler = (l) => l.map((m) => tus(m.ad, m.k === simdiki, async () => { isik = (await eylem("mod_uygula", m.k)) || isik; ciz(); }));
-    $("simdiki").textContent = hepsi.find((m) => m.k === simdiki)?.ad || "";
+    const dugmeler = (l) => l.map((m) => tus(m.ad, m.k === simdiki, async () => { isik = (await eylem("mod_uygula", m.k, ["sec"])) || isik; ciz(); }));
+    $("simdiki").textContent = hepsi.find((m) => m.k === simdiki)?.ad || (modlar.size > 1 ? "Cihazlarda farklı" : "");
     if (aranan) {
       const bulunan = hepsi.filter((m) => m.ad.toLocaleLowerCase("tr").includes(aranan));
       return kap.replaceChildren(bulunan.length ? el("div", { className: "satir" }, ...dugmeler(bulunan)) : el("p", { className: "ipucu", textContent: "Bu adda efekt yok." }));
@@ -372,16 +397,16 @@ function kaydirici(g, gonder) {
   const bitir = () => { if (!surukleme) return; clearTimeout(bekle); bekle = null; surukleme = false; if (yolda) sira = "son"; else yolla(true); };
   for (const o of ["change", "pointerup", "pointercancel", "touchend"]) g.addEventListener(o, bitir);
 }
-for (const ad of ["parlaklik", "hiz"]) kaydirici($(ad), (deger, bitti) => eylem("kaydirici", ad, deger, bitti));
+for (const ad of ["parlaklik", "hiz"]) kaydirici($(ad), (deger, bitti) => { if (ad === "hiz") isik.hiz = deger; else isikParlaklikYaz(["sec"], deger); return eylem("kaydirici", ad, deger, bitti, ["sec"]); });
 $("efekt-ara").oninput = ciz;
 
 // ---- bilgisayarı uyut / kapat (bilgisayarda izin verildiyse) ----
-// [soru, düğme, geri sayım yazısı, bağlantı kopunca, süre dolunca]
+// [soru, düğme, ne olacağı, bağlantı kopunca, süre dolunca]
 const SURE = 30;                     // kopru.bilgisayar: shutdown /t 30
 const PC = {
-  uyut: ["Bilgisayar uyusun mu?", "Uyut", "", "Bilgisayar uyudu", "Bilgisayar uyuyor…"],
-  yeniden: [`Bilgisayar ${SURE} saniye sonra yeniden başlasın mı? Hemen başlamaz; o sürede vazgeçebilirsin.`, "Yeniden başlat", "yeniden başlayacak", "Bilgisayar yeniden başlıyor", "Windows kapanıyor…"],
-  kapat: [`Bilgisayar ${SURE} saniye sonra kapansın mı? Hemen kapanmaz; o sürede vazgeçebilirsin.`, "Kapat", "kapanacak", "Bilgisayar kapandı", "Windows kapanıyor…"],
+  uyut: ["Bilgisayar uyusun mu?", "Uyut", "uyuyacak", "Bilgisayar uyudu", "Bilgisayar uyuyor…"],
+  yeniden: ["Bilgisayar yeniden başlasın mı?", "Yeniden başlat", "yeniden başlayacak", "Bilgisayar yeniden başlıyor", "Windows kapanıyor…"],
+  kapat: ["Bilgisayar kapansın mı?", "Kapat", "kapanacak", "Bilgisayar kapandı", "Windows kapanıyor…"],
 };
 const UZAK_UYARI = " Ev dışındasın: bilgisayarı buradan yeniden açamazsın; modeminin uygulamasında uzaktan uyandırma (WOL) varsa oradan açılır.";
 // kapatma istendi: şeritte geri sayım; Windows da o sırada "1 dakikadan kısa süre içinde kapatılacak" der
@@ -394,25 +419,34 @@ function kapanisCiz() {
 }
 setInterval(kapanisCiz, 500);
 $("vazgec").onclick = async () => { if (await eylem("bilgisayar", "iptal")) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; } };
-async function bilgisayar(is, sor = true) {
-  if (sor && !(await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1]))) return;
+const PC_SURE = [[0, "Hemen"], [5, "5 dk"], [10, "10 dk"], [15, "15 dk"], [30, "30 dk"], [45, "45 dk"], [60, "1 saat"], [90, "1,5 saat"], [120, "2 saat"], [180, "3 saat"]];
+let zaman = null;                    // kurulu zamanlayıcı {is, dk: kalan} ya da null (kopru.zamanla)
+// zamanlayıcısı kuruluysa iptal eder; değilse (sor: pencerede süresi de seçilerek) dk dakika sonra, 0 ise hemen yapar
+async function bilgisayar(is, sor = true, dk = 0) {
+  if (zaman?.is === is) {
+    if (!sor || await pencere(`Zamanlayıcı kurulu: bilgisayar ${zaman.dk} dk sonra ${PC[is][2]}. İptal edilsin mi?`, "İptal et")) await zamanIptal();
+    return;
+  }
+  if (sor) {
+    const govde = el("div", { className: "deste-ayarlar" }), cizSure = () => govde.replaceChildren(desteSira(PC_SURE, dk, (d) => { dk = d; cizSure(); }),
+      el("p", { className: "ipucu", textContent: dk ? `${PC_SURE.find((x) => x[0] === dk)?.[1] ?? dk + " dk"} sonra ${PC[is][2]}. O zamana kadar aynı düğmeyle iptal edebilirsin.`
+        : is === "uyut" ? "Hemen uyur." : `${SURE} saniye sonra ${PC[is][2]}; o sürede vazgeçebilirsin.` }));
+    cizSure();
+    if (!await pencere(PC[is][0] + (UZAK && is !== "yeniden" ? UZAK_UYARI : ""), PC[is][1], govde)) return;
+  }
+  if (dk) { const z = await eylem("zamanla", is, dk); if (z) zamanCiz(z); return; }
   if (await eylem("bilgisayar", is)) { kapanis = { is, an: Date.now() + (is === "uyut" ? 0 : SURE * 1000) }; kapanisCiz(); }
 }
 for (const b of document.querySelectorAll("[data-pc]")) b.onclick = () => bilgisayar(b.dataset.pc);
 
-// ---- uyku zamanlayıcısı (kopru.zamanla) ----
-let zamanIs = "uyut";
 function zamanCiz(z) {
-  const yazi = z ? `${z.dk} dk sonra ${z.is === "uyut" ? "uyuyacak" : "kapanacak"}` : "";
+  zaman = z;
   $("zaman-iptal").hidden = !z;
-  $("zaman-yazi").textContent = yazi;
+  $("zaman-yazi").textContent = z ? `${z.dk} dk sonra ${PC[z.is][2]}` : "";
+  window.desteVeri?.();
 }
-for (const b of document.querySelectorAll("[data-zaman-is]")) b.onclick = () => {
-  zamanIs = b.dataset.zamanIs;
-  for (const x of document.querySelectorAll("[data-zaman-is]")) { x.classList.toggle("secili", x === b); x.setAttribute("aria-pressed", x === b); }
-};
-for (const b of document.querySelectorAll("[data-dk]")) b.onclick = async () => { const z = await eylem("zamanla", zamanIs, +b.dataset.dk); if (z) zamanCiz(z); };
-$("zaman-iptal").onclick = async () => { await eylem("zamanla", ""); yokla(); };
+async function zamanIptal() { await eylem("zamanla", ""); zamanCiz(null); yokla(); }
+$("zaman-iptal").onclick = zamanIptal;
 
 for (const b of document.querySelectorAll("[data-medya]")) b.onclick = () => eylem("medya", b.dataset.medya);
 
@@ -485,12 +519,15 @@ let sesDurum = null;                 // son okunan: tuş ızgarası da kullanır
 function sesCiz(d) {
   if (!d) return;
   sesDurum = d;
-  $("cikis-adi").textContent = d.cihazlar.find((c) => c.secili)?.ad || "";
-  degistiyse("cikislar", d.cihazlar, () => $("cikislar").replaceChildren(...d.cihazlar.map((c) => {
-    const b = tus(c.ad, c.secili, async () => sesCiz(await eylem("ses_cihaz", c.id)));
-    b.setAttribute("aria-pressed", c.secili);
-    return b;
-  })));
+  for (const [bolum, liste, komut] of [["cikis", d.cihazlar, "ses_cihaz"], ["giris", d.girisler || [], "ses_giris"]]) {
+    $(bolum + "-adi").textContent = liste.find((c) => c.secili)?.ad || "";
+    degistiyse(bolum, liste, () => $(bolum + "ler").replaceChildren(...liste.map((c) => {
+      const b = tus(c.ad, c.secili, async () => sesCiz(await eylem(komut, c.id)));
+      b.setAttribute("aria-pressed", c.secili);
+      return b;
+    })));
+    $(bolum + "-bolum").hidden = !liste.length;
+  }
   $("tel-eq").hidden = !d.eq;
   if (d.eq) degistiyse("eq", d.eq, () => {
     const { acik, secili, ayarlar, yazi } = d.eq;

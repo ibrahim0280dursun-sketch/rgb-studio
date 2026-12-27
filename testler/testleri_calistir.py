@@ -21,7 +21,7 @@ TESTS = [
     ("ortak_test", "arayüz dosyalarının denetimi: ortak.css ile stil.css çakışmaz, Finans Studio ile aynı; aramadaki paneller sayfalarda var", ""),
     ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış; süreç işleri (ad, yol, kapatma)", "sistem baslat kayit surec"),
     ("ses_dinleme_test", "şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, sessizlik, kopunca yeniden açma", "ses"),
-    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları", "ses_cikis ses_duzey"),
+    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı, onunla değişen ses girişi; telefondaki ses satırları", "ses_cikis ses_duzey"),
     ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü", "ekolayzir kopru_ses"),
     ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
     ("openrgb_test", "OpenRGB: cihazları okuyan istemci, programı bulma ve bekçisi", "baglanti kanal"),
@@ -34,7 +34,7 @@ TESTS = [
     ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı, klavye / fare kancası", "tuslar dpi ham_girdi kanca tepkiler"),
     ("klasor_duzeni_test", "klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş, sürüm zip'i", "guncelleme eski_duzen rgb_studio"),
     ("kurulum_test", "kurulum / kaldırma: silinecek klasör, sorular, açık programı kapatma, Uygulamalar kaydı, kısayol, exe'nin izinleri, tek dosyalık kurucu", "kurulum kaldirma ikon"),
-    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
+    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, önizleme, ekran takılınca düzen değişmesi, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
     ("gercek_pencere", "GERÇEK pencere: bütün sayfalar açılır, JavaScript hatası yok, tepsiden sayfa açma ve çıkış", "pencere"),
 ]
 TESTSIZ = "damlalik reklam zemin temel"      # ekran / Windows ister ya da örnek veridir, testlerde sahtesi kullanılır; temel her testte dolaylı çalışır

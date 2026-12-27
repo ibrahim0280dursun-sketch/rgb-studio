@@ -49,7 +49,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
     # Bellekte aynı adla tutulan ayarlar. Yalnızca _collect_settings self.s'e yazar; değiştiren kod alanı değiştirir, _autosave der.
     FIELDS = ("color_order", "color_switch", "custom_modes", "direction", "favorites", "flow", "fps", "hotkeys", "layout",
               "layout_center", "layout_groups", "layout_presets", "lock_color", "lock_flash", "lock_flash_color", "lock_keys",
-              "react_colors", "react_kb", "react_light", "react_ms", "react_time", "user_themes", "zone_cfg", "zone_modes")
+              "react_colors", "react_kb", "react_light", "react_ms", "react_time", "user_themes", "zone_bright", "zone_cfg", "zone_modes", "ortak_hiz")
 
     def __init__(self):
         """Ayarları okur, motorla paylaşılan alanları kurar. İş parçacıklarını başlatmaz: çağıran _start_background() der."""
@@ -102,6 +102,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.effect_cls = self._mode_cls(self.mode_key)
         # cihaza özel mod
         self.zone_modes = {k: v for k, v in (self.s.get("zone_modes") or {}).items() if self._mode_cls(v)}
+        self.zone_bright = {str(z): max(0, min(100, int(b))) for z, b in (self.s.get("zone_bright") or {}).items() if isinstance(b, (int, float))}
+        self.ortak_hiz, self.yuklu_sema = self.s.get("ortak_hiz") is True, None
         self._merge_old_presets()
         self.zone_ov, self.deneme = {}, None
         self._sync_zone_ov()
@@ -168,7 +170,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
-        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
+        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
         ses_eklenti.yaz(self.s)
         threading.Thread(target=ses_eklenti.izle, args=(lambda: self.running, lambda: self.uiq.put(("audio", None))), daemon=True, name="ses eklentisi").start()
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
@@ -204,6 +206,10 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
     def _set_status(self, text, state):
         self._status_now = (text, state)
         self.uiq.put(("status", (text, state)))
+
+    def _bildir(self, text, state="ok", sn=6):
+        """Geçici ileti: sn saniye sonra (0: sıradaki iletiye kadar) sayfa asıl duruma, kaç cihaz bağlı olduğuna döner (kopru.js: durumYaz)."""
+        self.uiq.put(("bildiri", (text, state, sn)))
 
     # ================= Cihazlar =================
     def _hide_zone(self, zid, hide):
@@ -309,7 +315,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         elif action.startswith("mode:"):
             self._apply_mode(action[5:])
         elif action.startswith("bright:"):
-            self._set_sliders(bright=action[7:])
+            self._parlaklik_ver(action[7:])
         elif action == "orgb":
             self._restart_openrgb()
         self._autosave()
@@ -417,8 +423,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 if conf and self.s.get("auto_close_conflicts"):
                     n = surec.kapat([pid for c in conf for pid, _ in c["procs"]])
                     if n:
-                        self.uiq.put(("status", (f"Çakışan ışık programı kapatıldı: "
-                                                 f"{', '.join(c['app'] for c in conf)}", "ok")))
+                        self._bildir(f"Çakışan ışık programı kapatıldı: {', '.join(c['app'] for c in conf)}")
                         self.conflicts = find_conflicts()
             except Exception:
                 pass
@@ -459,7 +464,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._set_status("OpenRGB durduruldu", "wait")
 
     def _install_deps(self, pkgs):
-        self._set_status("Paketler kuruluyor…", "wait")
+        self._bildir("Paketler kuruluyor…", "wait", sn=0)
         threading.Thread(target=lambda: self.uiq.put(("deps_done", pip_install(pkgs))), daemon=True).start()
 
     def _quit(self):

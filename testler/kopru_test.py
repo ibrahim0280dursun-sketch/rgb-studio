@@ -66,6 +66,29 @@ k.kutu_boyu({duz: [30,240], "yok": [50,50]}); assert (q["x"],q["y"],q["w"],q["h"
 k.kutu_boyu({duz: [80,80]}); assert q["vertical"]; k.kutu_boyu({duz: [200,1]}); assert (q["w"],q["h"],q["vertical"])==(200,20,False), q
 mt=mats[0]; d0=app.layout[mt].get("vertical"); k.kutu_boyu({mt: [90,300]}); assert app.layout[mt].get("vertical")==d0
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
+# telefondaki ışık tuşları ve kaydırıcıları cihaza özel modlara da işler; hedef yalnızca kendi cihazını değiştirir; ikinci basış öncekine döner
+k.sec([]); once=(dict(app.zone_modes), dict(app.zone_bright), app.bright_pct, app.mode_key, list(app.palette), app.speed_pct, app.intensity)
+hal=lambda: k.isiklar()["hal"]; a0,a1=list(hal())[:2]; m1,m2,m3=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]][:3]
+app.zone_modes={z: m1 for z in hal()}; app.zone_bright={}; app._sync_zone_ov(); k.kaydirici("parlaklik", 100, True, [])
+k.guc(False); k.isik_tusu("efekt", m2); assert {h[0] for h in hal().values()}=={m2} and app.power, hal()
+k.isik_tusu("efekt", m2); assert {h[0] for h in hal().values()}=={m1}, hal()
+k.isik_tusu("efekt", m3, ["z:"+a0]); assert hal()[a0][0]==m3 and hal()[a1][0]==m1
+k.isik_tusu("parlaklik", 30); assert {h[1] for h in hal().values()}=={30}
+k.isik_tusu("parlaklik", 30); assert {h[1] for h in hal().values()}=={100}, hal()
+# kendi parlaklığı olan mod (60): genel ayar onu değiştirmiyordu; kapatılmış cihaz (0) "bütün cihazlar"la yanmaz
+ozel=[time.sleep(.005) or app._add_custom_mode("P%d" % p, "Sabit renk", {"palette":[{"rgb":[255,0,0],"on":True}], "speed":1.0, "brightness":p, "intensity":100}) for p in (60, 0)]      # kimlik milisaniyedir
+app.zone_modes={a0: "c:"+ozel[0]["id"], a1: "c:"+ozel[1]["id"]}; app._sync_zone_ov(); k.isik_tusu("parlaklik", 30); assert (hal()[a0][1], hal()[a1][1:])==(30, [0, True]), hal()
+assert app._frame_settings(None).zone_bright=={a0: 30}; k.isik_tusu("parlaklik", 30); assert hal()[a0][1]==60; k.isik_tusu("parlaklik", 40, ["z:"+a1]); assert hal()[a1][1:]==[40, False]
+for m in ozel: app._remove_custom_mode(m["id"])
+app.zone_modes={z: m1 for z in hal()}; app.zone_bright={}; app._sync_zone_ov(); app._set_sliders(bright=100)
+k.kaydirici("parlaklik", 55, True, ["z:"+a1]); assert (hal()[a0][1], hal()[a1][1])==(100, 55)
+k.sec([a0]); k.kaydirici("parlaklik", 20, True, ["sec"]); assert (hal()[a0][1], hal()[a1][1])==(20, 55); k.sec([])
+gid=next(g["id"] for g in (k.sec([a0,a1]), k.grupla())[1]["gruplar"]); k.sec([]); k.isik_tusu("parlaklik", 80, ["g:"+gid]); assert {hal()[a0][1], hal()[a1][1]}=={80}; k.grup_dagit(gid)
+k.sema_kaydet("Tel"); k.isik_tusu("parlaklik", 10); app.yuklu_sema=None; k.isik_tusu("efekt", m2, ["s:Tel"]); assert k.isiklar()["yuklu_sema"]=="Tel" and hal()[a0]==[m2, 80, False], hal(); k.sema_sil("Tel")
+for bozuk in (["z:yok"], ["s:yok"]):
+    try: k.isik_tusu("parlaklik", 5, bozuk); assert 0, bozuk
+    except ValueError: pass
+app.zone_modes,app.zone_bright=once[:2]; app._sync_zone_ov(); app._set_sliders(bright=once[2]); app._apply_mode(once[3]); app.palette=once[4]; app._sync_palette(); app._set_sliders(once[5], None, round(once[6]*100))
 # efekt vitrini: her modun önizlemesi gelir ve hareketlidir; palet yansır; bilinmeyen anahtar atlanır; sesi dinlemeye başlamaz
 import base64
 hepsi=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]]; t0=time.perf_counter(); vt=k.vitrin(hepsi+["b:Yok"]); sure=time.perf_counter()-t0

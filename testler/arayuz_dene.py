@@ -62,13 +62,16 @@ class Istek(SimpleHTTPRequestHandler):
 
 
 def sahte_ses(r, app):
-    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve eklenti sahte."""
+    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, girişler, varsayılanlar ve eklenti sahte."""
     import studio.kopru_ses as km, studio.ses_cikis as sc
     from studio import ses_eklenti as se
-    varsayilan, hal = ["b"], {"v": "yok"}
+    varsayilan, mikrofon, hal = ["b"], ["m2"], {"v": "yok"}
     for m in (km, sc):
         m.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}
         m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], lambda dev: varsayilan.__setitem__(0, dev)
+        m.list_mics = lambda: {"m1": "Mikrofon (Kulaklık)", "m2": "Mikrofon (Webcam)"}
+        m.default_mic_id, m.set_default_mic = lambda: mikrofon[0], lambda dev: mikrofon.__setitem__(0, dev)
+    sc.mic_of = lambda cikis, mics: "m1" if cikis == "b" else None
     def calistir(adim, cikislar=()):
         time.sleep(2); hal["v"] = {"kur": "bekliyor", "onar": "yok"}[adim]; return ""
     se.calistir, se.kurulu, se.durum = calistir, lambda: hal["v"] != "yok", lambda dev: hal["v"]
@@ -83,7 +86,7 @@ def sahte_telefon(kopru):
     """Telefondan gelen işler bilgisayarda hiçbir şey yapmaz; ızgarada her tuş boyundan bir sayfa durur."""
     s, bos = kopru._app.s, [None]
     s["phone_mouse"] = s["phone_power"] = True
-    for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ses_ayar", "zamanla", "oyuna_don"):
+    for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ses_ayar", "oyuna_don"):
         setattr(kopru, ad, lambda *a: time.sleep(.6) or True)      # gecikme: bekleyen tuş görünsün
     anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
     kopru.tel_anahtarlar, kopru.tel_anahtar = lambda: anahtar, lambda ad, acik: anahtar.update({ad: acik}) or anahtar
@@ -91,22 +94,25 @@ def sahte_telefon(kopru):
     kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
     onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
     kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
-    kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None, "ana": {"duzey": 42, "sessiz": False},
-                               "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
+    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False}], "eq": None,
+              "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
+              "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
+    sec = lambda liste: lambda dev: [c.update(secili=c["id"] == dev) for c in sesler[liste]] and sesler
+    kopru.ses_durum, kopru.ses_cihaz, kopru.ses_giris = lambda: sesler, sec("cihazlar"), sec("girisler")
     kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
 
     def tus(is_, d="", ad="", simge="", **ek):
         return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
-    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat"}[d], en=en, boy=boy, **ek)
-    kay, guc, uzun = tus("kaydirici", "ses:ana", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "cikislar": "Ses çıkışı", "girisler": "Ses girişi"}[d], en=en, boy=boy, **ek)
+    kay, guc, uzun = tus("kaydirici", "ses", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
     s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4", "6x4"], "tuslar":
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
         + [w("isi", 1, 1), w("fanlar", 1, 1), w("ses", 2, 1), None, guc, uzun, kay | {"d": "parlaklik"}, guc]
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
         + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
         + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
-        + [w("saat", 2, 2), None, w("yuk", 2, 2), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("saat", 2, 1), None, w("yuk", 2, 1), None, w("yuk", 1, 2), w("saat", 1, 2)]})
+        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("girisler", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("saat", 1, 2)]})
 
 
 if __name__ == "__main__":

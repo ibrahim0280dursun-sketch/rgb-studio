@@ -57,6 +57,7 @@ const ARAMA = [
   ["tema", "Yazı tipi", "font"],
   ["tema", "Köşeler", "yuvarlak çerçeve"],
   ["tema", "Düğme animasyonları", "hareket parlama"],
+  ["tema", "Kendi düğmelerim", "html css buton tasarım ekle uiverse"],
   ["tema", "Kaydırıcılar", "çubuk"],
   ["tema", "Arka plan", "aurora spektrum wallpaper engine"],
   ["telefon", "", "mobil android kumanda"],
@@ -67,7 +68,7 @@ const ARAMA = [
   ["sistem", "", "ayarlar"],
   ["sistem", "Özellikler", "kapat aç menü pawnio sürücü ram"],
   ["sistem", "Görünüm: açıklamalar", "soru işareti yardım yazı ipucu"],
-  ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm"],
+  ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm notları"],
   ["sistem", "Kısayol", "ikon simge masaüstü"],
   ["sistem", "Kare hızı", "fps performans hız"],
   ["sistem", "Paketler", "python eksik kur"],
@@ -391,6 +392,7 @@ async function surumNotu(v) {
 // Python'dan gelen olaylar (pencere.py çağırır)
 window.olay = async (ad, veri) => {
   if (ad === "durum") durumYaz(veri.metin, veri.durum);
+  else if (ad === "bildiri") bildir(veri.metin, veri.durum, veri.sn);
   else if (ad === "guc") gucYaz(veri);
   else if (ad === "hata") bilgi(veri);
   else if (ad === "gorunum") { if (!sayfalar.tema?.taslak()) gorunumYaz(await py("tema_onizle", null)); }      // renk uyumu: duvar kağıdı değişti
@@ -399,6 +401,7 @@ window.olay = async (ad, veri) => {
     await bilgi("OpenRGB.exe bulunamadı. Sunucu sayfasındaki 'Konumu değiştir' ile OpenRGB.exe dosyasını seç; konumu kaydedilir ve bir daha sorulmaz.");
     sayfaAc("sunucu");
   } else if (ad === "paketler") {
+    durumDon();
     if (!veri.tamam) bilgi("Kurulum başarısız oldu:\n\n" + veri.cikti);
     else if (await onayla("Paketler kuruldu. Program yeniden başlatılsın mı?")) py("yeniden_baslat");
   }
@@ -406,7 +409,16 @@ window.olay = async (ad, veri) => {
   if (s && s.olay) s.olay(ad, veri);
 };
 
-function durumYaz(metin, tur) {
+// Sol alttaki yazı: asıl durum (kaç cihaz bağlı, bağlantı koptu…) kalıcıdır; bildiri sn saniye sonra (0: sıradakine kadar) ona döner
+let asilDurum = null, durumZaman = null;
+function durumYaz(metin, tur) { asilDurum = [metin, tur]; durumDon(); }
+function durumDon() { clearTimeout(durumZaman); if (asilDurum) durumCiz(...asilDurum); }
+function bildir(metin, tur, sn) {
+  clearTimeout(durumZaman);
+  durumCiz(metin, tur);
+  if (sn) durumZaman = setTimeout(durumDon, sn * 1000);
+}
+function durumCiz(metin, tur) {
   const d = document.getElementById("durum");
   d.replaceChildren(el("span", null, "●"), el("span", "ad", "  " + metin));
   d.title = metin;
@@ -438,13 +450,14 @@ const betikYukle = yol => new Promise((tamam, hata) => {
   document.head.append(s);
 });
 
+const MENUSUZ = { notlar: { id: "notlar", ad: "Sürüm notları", ust: "sistem" } };      // menüde, aramada ve telefonda olmayan sayfa; menüde üstündeki seçili kalır
 async function sayfaAc(istenen) {
-  const sayfa = durumu.sayfalar.find(p => p.id === istenen) || durumu.sayfalar.find(p => p.id === "sistem"), id = sayfa.id;      // kapatılan özelliğin sayfası menüde yoktur
+  const sayfa = MENUSUZ[istenen] || durumu.sayfalar.find(p => p.id === istenen) || durumu.sayfalar.find(p => p.id === "sistem"), id = sayfa.id;      // kapatılan özelliğin sayfası menüde yoktur
   const eski = sayfalar[acikSayfa];
   if (eski && eski.ayril && !(await eski.ayril())) return;        // kaydedilmemiş değişiklik: kullanıcı sayfada kaldı
   if (eski && eski.kapat) eski.kapat();
   acikSayfa = id;
-  for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === id);
+  for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === (sayfa.ust || id));
   const kok = document.getElementById("sayfa");
   const html = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
   if (acikSayfa !== id) return;                                          // bu arada başka sayfa açıldı
@@ -540,7 +553,7 @@ window.addEventListener("pywebviewready", async () => {
   if (durumu.reklam.length > 1) document.getElementById("menu-reklam").append(reklamKarti(1));
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
-  if (!document.getElementById("durum").textContent) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
+  if (!asilDurum) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
   await sayfaAc(durumu.sayfa);
   if (durumu.karsilama) { await betikYukle("karsilama.js"); await karsilama(); }
   else await pawnioSor();

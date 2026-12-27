@@ -1,0 +1,4 @@
+- Tema > Düğme animasyonları: üzerine gelince için beş yeni tasarım (Alt çizgi, Sert gölge, Üç boyut, Zıpla, Gökkuşağı), tıklayınca için beş yeni tasarım (Göm, Dön, Sek, Negatif, Tara).
+- Tema > Kaydırıcılar: hem sayfaların kaydırma çubuğuna hem yüzde kaydırıcılarına altışar yeni tasarım (Noktalı, Basamak, Kabartma, Halka, Elmas, Isı).
+- Tema > Kendi düğmelerim: bir siteden kopyaladığın düğmenin HTML ve CSS'ini yapıştır, önizle, kaydet; seçince bilgisayardaki ve telefondaki düğmeler o görünümü alır. Renkleri, köşesi ve hareketi istersen tasarımdan, istersen temadan gelir.
+- Kendi düğmen temayla birlikte saklanır ve paylaşım koduyla arkadaşına gider. Yapıştırılan kod çalıştırılmaz, yalnızca görünüşü alınır; Kendi düğmelerim bölümü hep programın düğmeleriyle çizilir, beğenmezsen "Programın düğmesi"ni seçip geri dönersin.

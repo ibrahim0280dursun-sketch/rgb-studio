@@ -24,6 +24,8 @@ sayfalar.ses = (() => {
       return;
     }
     document.getElementById("ses-otomatik").checked = v.otomatik;
+    const mik = document.getElementById("ses-mikrofon");
+    mik.checked = v.mikrofon; mik.disabled = !v.otomatik;      // yalnızca otomatik geçişle çalışır
     eqIs("eq");
     v.shown.forEach((d, i) => {
       const s = el("div", "satir");
@@ -242,6 +244,7 @@ sayfalar.ses = (() => {
       zaman = setInterval(() => { duzeyOku(); eqIs("eq"); }, 2000);      // ekolayzır kendisi kapanınca "ses" olayı gelmeyebilir
       duzeyOku();
       document.getElementById("ses-otomatik").addEventListener("change", async e => ciz(await py("ses_otomatik", e.target.checked)));
+      document.getElementById("ses-mikrofon").addEventListener("change", e => py("ayar", "audio_mic", e.target.checked));
       document.getElementById("ses-tara").addEventListener("click", async e => {
         const b = e.currentTarget;
         b.disabled = true;
