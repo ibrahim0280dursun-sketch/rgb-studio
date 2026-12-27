@@ -443,7 +443,7 @@ function zamanCiz(z) {
   zaman = z;
   $("zaman-iptal").hidden = !z;
   $("zaman-yazi").textContent = z ? `${z.dk} dk sonra ${PC[z.is][2]}` : "";
-  window.desteTazele?.();
+  window.desteVeri?.();
 }
 async function zamanIptal() { await eylem("zamanla", ""); zamanCiz(null); yokla(); }
 $("zaman-iptal").onclick = zamanIptal;
