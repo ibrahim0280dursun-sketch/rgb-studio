@@ -94,9 +94,11 @@ def sahte_telefon(kopru):
     kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
     onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
     kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
-    kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None,
-                               "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
-                               "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
+    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False}], "eq": None,
+              "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
+              "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
+    sec = lambda liste: lambda dev: [c.update(secili=c["id"] == dev) for c in sesler[liste]] and sesler
+    kopru.ses_durum, kopru.ses_cihaz, kopru.ses_giris = lambda: sesler, sec("cihazlar"), sec("girisler")
     kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
 

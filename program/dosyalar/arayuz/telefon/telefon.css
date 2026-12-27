@@ -210,6 +210,8 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .basik .w-dugmeler { flex: 0 0 50%; height: 100%; gap: 4px; }
 .basik .w-ust { flex: 1; min-width: 0; flex-direction: column; gap: 0; }
 .basik .w-cubuk { display: none; }
+.basik:is(.w-cikislar, .w-girisler) .w-baslik { display: none; }
+.basik .w-cihazlar { min-width: 0; height: 100%; grid-auto-rows: 100%; }
 @container (max-height: 36px) { .w-parca .w-alt { display: none; } }
 @container (max-height: 75px) { .uzun .w-yazi:has(.w-soz) .w-alt { display: none; } }
 /* resim yokken yazı ortada; söz de yoksa alanı dolduracak kadar büyür */
