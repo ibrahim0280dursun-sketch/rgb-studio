@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.81
+- Ek ekranda sürüklenen **✕** ve **⌨** düğmeleri artık kaybolmaz.
+- Telefon uygulaması 2.17 (Android): bu düzeltme için gerekir. Uygulama yeni sürümü kendisi sorar.
+- Telefon: Fare sayfası tablet gibi büyük ekranlarda ortada dar kalmıyor, dokunmatik yüzey ekranı enine de dolduruyor
+
 ## 14.80
 - Telefon: tuş düzenleme ekranında üst çubuğun koyu zemini artık Vazgeç'in kenarında kesilmiyor, ekranın bir kenarından ötekine uzanıyor
 
