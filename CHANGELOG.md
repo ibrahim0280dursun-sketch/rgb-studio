@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.96
+- Telefondaki müzik widget'ı: şarkı değişirken başlık artık yerinden kaymaz, sözler ortalı durur, söylenen satır büyür.
+- Müzik widget'ına dört yeni seçenek geldi (widget'ı eklerken ya da düzenlerken seçilir, kapalı gelir): Uygulama teması (Spotify / YouTube Music / YouTube görünümü), Şarkı rengi (zemin şarkının kapağının rengini alır; temayla üst üste biner), Video kapağı (YouTube videosunun kapağı bütün widget'ı kaplar) ve Son kapak kalsın (şarkı ya da video kapanınca, yenisi çalana dek son görünüm durur).
+
 ## 14.95
 - Tema > Kendi kaydırıcılarım: dikey tasarımın artık programdaki ekolayzır bantlarında da görünür. Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük kalır, canlı ses çubukları görünmeye devam eder.
 - Aynı dikey tasarım listelerin ve sayfaların kaydırma çubuklarında da görünür.
