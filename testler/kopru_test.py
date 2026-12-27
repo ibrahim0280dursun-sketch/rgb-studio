@@ -67,7 +67,7 @@ k.kutu_boyu({duz: [80,80]}); assert q["vertical"]; k.kutu_boyu({duz: [200,1]}); 
 mt=mats[0]; d0=app.layout[mt].get("vertical"); k.kutu_boyu({mt: [90,300]}); assert app.layout[mt].get("vertical")==d0
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
 # telefondaki ışık tuşları ve kaydırıcıları cihaza özel modlara da işler; hedef yalnızca kendi cihazını değiştirir; ikinci basış öncekine döner
-k.sec([]); once=(dict(app.zone_modes), dict(app.zone_bright), app.bright_pct, app.mode_key)
+k.sec([]); once=(dict(app.zone_modes), dict(app.zone_bright), app.bright_pct, app.mode_key, list(app.palette), app.speed_pct, app.intensity)
 hal=lambda: k.isiklar()["hal"]; a0,a1=list(hal())[:2]; m1,m2,m3=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]][:3]
 app.zone_modes={z: m1 for z in hal()}; app.zone_bright={}; app._sync_zone_ov(); k.kaydirici("parlaklik", 100, True, [])
 k.guc(False); k.isik_tusu("efekt", m2); assert {h[0] for h in hal().values()}=={m2} and app.power, hal()
@@ -88,7 +88,7 @@ k.sema_kaydet("Tel"); k.isik_tusu("parlaklik", 10); app.yuklu_sema=None; k.isik_
 for bozuk in (["z:yok"], ["s:yok"]):
     try: k.isik_tusu("parlaklik", 5, bozuk); assert 0, bozuk
     except ValueError: pass
-app.zone_modes,app.zone_bright=once[:2]; app._sync_zone_ov(); app._set_sliders(bright=once[2]); app._apply_mode(once[3])
+app.zone_modes,app.zone_bright=once[:2]; app._sync_zone_ov(); app._set_sliders(bright=once[2]); app._apply_mode(once[3]); app.palette=once[4]; app._sync_palette(); app._set_sliders(once[5], None, round(once[6]*100))
 # efekt vitrini: her modun önizlemesi gelir ve hareketlidir; palet yansır; bilinmeyen anahtar atlanır; sesi dinlemeye başlamaz
 import base64
 hepsi=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]]; t0=time.perf_counter(); vt=k.vitrin(hepsi+["b:Yok"]); sure=time.perf_counter()-t0

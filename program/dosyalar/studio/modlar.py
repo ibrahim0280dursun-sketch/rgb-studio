@@ -156,7 +156,9 @@ class Modlar:
             return False
         multi, self.layout_multi = self.layout_multi, set(zones or ())
         if zones is None:
-            self.zone_modes, self.zone_bright = {}, {}
+            self.zone_modes = {}
+            if self._custom(key):               # kendi parlaklığı geçerli olsun; hazır modda cihazların kısıklığı kalır
+                self.zone_bright = {}
         self._apply_mode(key)
         self.layout_multi = multi
         self._sync_zone_ov()
