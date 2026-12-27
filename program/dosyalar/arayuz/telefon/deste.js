@@ -167,8 +167,16 @@ function wSozler(t) {
   return d;
 }
 setInterval(() => { if (!document.hidden && desteAcik && desteGorunen("muzik")) for (const d of $("deste-sayfalar").querySelectorAll(".w-soz")) d.yenile(); }, 400);
+// müzik düğmelerinin çizimleri: ⏸ ⏮ ⏭ yazı karakterleri her telefonda başka durur (emoji kutusu, ince çizgi)
+const MEDYA_CIZIM = { oynat: "M8.5 6v12l9.5-6z", duraklat: "M7.5 6h2v12h-2zM14.5 6h2v12h-2z", onceki: "M6.5 6.5v11M17.5 6.5v11L10 12z", sonraki: "M17.5 6.5v11M6.5 6.5v11L14 12z" };
+const medyaCiz = (d) => {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), yol = document.createElementNS(s.namespaceURI, "path");
+  s.setAttribute("viewBox", "3 3 18 18"); s.setAttribute("aria-hidden", "true"); s.setAttribute("class", "w-ikon"); yol.setAttribute("d", MEDYA_CIZIM[d]);
+  s.append(yol);
+  return s;
+};
 function wDugme(t, simge, ad, yap, tekrar) {
-  const b = el("button", { className: "dugme", textContent: simge, ariaLabel: ad });
+  const b = el("button", { className: "dugme", ariaLabel: ad }, simge);
   const bas = async () => {
     const engel = desteEngel(t);
     if (engel) { uyar(new Error(engel)); return false; }
@@ -242,9 +250,9 @@ const WIDGETLAR = {
     const ad = el("b", { className: "w-ad" }), kim = el("span", { className: "w-alt" }), kapak = el("img", { alt: "", hidden: true }), sozler = t.soz ? wSozler(t) : null;
     const yer = el("div", { className: "w-kapak", hidden: t.kapak === false }, kapak);      // resmin yeri hep ayrılır: şarkı değişirken yazı kaymaz
     const komut = (d) => async () => { const y = await eylem("medya", d); if (y !== null) setTimeout(() => calanOku().then(desteCiz), 400); return y; };      // uygulama parçayı biraz geç bildirir
-    const oynat = wDugme(t, "⏯", "Oynat", async () => { const y = await komut("oynat")(); if (y !== null && calan) calanYaz({ ...calan, konum: calanYer(calan), an: performance.now(), caliyor: !calan.caliyor }); return y; });
+    const oynat = wDugme(t, medyaCiz("oynat"), "Oynat", async () => { const y = await komut("oynat")(); if (y !== null && calan) calanYaz({ ...calan, konum: calanYer(calan), an: performance.now(), caliyor: !calan.caliyor }); return y; });
     oynat.classList.add("w-oynat");
-    const geri = wDugme(t, "⏮", "Önceki", komut("onceki")), ileri = wDugme(t, "⏭", "Sonraki", komut("sonraki")), parca = el("div", { className: "w-parca" }, yer, el("div", { className: "w-yazi" }, ad, kim, ...(sozler ? [sozler] : [])));
+    const geri = wDugme(t, medyaCiz("onceki"), "Önceki", komut("onceki")), ileri = wDugme(t, medyaCiz("sonraki"), "Sonraki", komut("sonraki")), parca = el("div", { className: "w-parca" }, yer, el("div", { className: "w-yazi" }, ad, kim, ...(sozler ? [sozler] : [])));
     let son = "||false";
     const gorunum = (calan) => {
       const h = muzikHali(t, calan), k = [h.tema, h.renk, h.video].join("|"), w = parca.closest(".deste-widget");
@@ -256,7 +264,7 @@ const WIDGETLAR = {
       w.style.setProperty("--sarki", h.renk || "transparent");
       w.classList.toggle("sarki-renk", !!h.renk); w.classList.toggle("video-kapak", h.video);
       w.classList.toggle("boyali", k !== "||false"); w.lastChild.classList.toggle("kendisiz", k !== "||false");      // kullanıcının düğme tasarımı temanın rengini örtmesin
-      geri.textContent = "⏮"; ileri.textContent = "⏭";      // tasarımın süsleri de gitsin / gelsin (gorunum.js gözcüsü)
+      for (const b of [geri, oynat, ileri]) b.replaceChildren(b.querySelector(".w-ikon"));      // tasarımın süsleri de gitsin / gelsin (gorunum.js gözcüsü)
     };
     return { ic: [parca, el("div", { className: "w-dugmeler" }, geri, oynat, ileri)],
       yenile: () => {
@@ -267,7 +275,7 @@ const WIDGETLAR = {
         kapak.hidden = !calan?.kapak;
         sozler?.yenile();
         if (!kapak.hidden && kapak.src !== calan.kapak) kapak.src = calan.kapak;
-        oynat.textContent = calan?.caliyor ? "⏸\uFE0E" : "▶"; oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
+        oynat.querySelector(".w-ikon path").setAttribute("d", MEDYA_CIZIM[calan?.caliyor ? "duraklat" : "oynat"]); oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
       } };
   } },
   isi: { ad: "Sıcaklık", en: 1, ilk: [2, 2], degerler: isiListe, kur: (t) => {
