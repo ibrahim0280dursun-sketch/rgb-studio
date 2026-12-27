@@ -1,0 +1,3 @@
+- Hex kodu görünürlüğü de içeriyor: `#0e101480` gibi 8 haneli kod görünürlük kaydırıcısını da ayarlar
+- Telefondaki renk seçiciye "Hex kodu" alanı eklendi
+- Telefonda renk seçerken üstteki yazının seçilmesi düzeltildi

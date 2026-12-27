@@ -217,14 +217,24 @@ function hexHsv(hex) {
 }
 async function renkSec(hex) {
   const [h, s, v] = hexHsv(hex), onizle = el("div", { className: "onizle" });
-  const cubuk = (ad, max, deger) => { const g = el("input", { type: "range", min: 0, max, value: Math.round(deger) }); return [el("label", {}, ad, g), g]; };
+  const cubuk = (ad, max, deger) => { const g = el("input", { type: "range", min: 0, max, step: "any", value: deger }); return [el("label", {}, ad, g), g]; };
   const [l1, ton] = cubuk("Renk", 359, h), [l2, doy] = cubuk("Doygunluk", 100, s * 100), [l3, par] = cubuk("Parlaklık", 100, v * 100);
   ton.className = "rs-ton";
   const renk = () => hsvHex(+ton.value, doy.value / 100, par.value / 100);
-  const ciz = () => { onizle.style.background = renk(); dolu(doy); dolu(par); };
+  const kod = el("input", { type: "text", spellcheck: false, autocapitalize: "off", autocomplete: "off" });
+  const ciz = () => { onizle.style.background = renk(); dolu(doy); dolu(par); if (document.activeElement !== kod) kod.value = renk(); };
+  kod.oninput = () => {
+    const c = hexOku(kod.value);
+    if (!c || c.length > 7) return;      // ışık ve tuş renginde görünürlük yok
+    const [h, s, v] = hexHsv(c);
+    if (s) ton.value = h;                // gri renkte ton yerinde kalır
+    doy.value = s * 100; par.value = v * 100;
+    ciz();
+  };
+  kod.onblur = ciz;                      // yarım kalan kod seçili renge döner
   for (const g of [ton, doy, par]) g.oninput = ciz;
   ciz();
-  return (await pencere("Renk seç", "Tamam", onizle, l1, l2, l3)) ? renk() : null;
+  return (await pencere("Renk seç", "Tamam", onizle, l1, l2, l3, el("label", {}, "Hex kodu", kod))) ? renk() : null;
 }
 
 // başlığa dokununca kapanan bölümler: kullanıcının seçimi hatırlanır; seçmediyse yalnızca bunlar açık gelir (uzun listeler kapalı)

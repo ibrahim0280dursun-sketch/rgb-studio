@@ -53,6 +53,7 @@ body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yo
 .satir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; background: none; border: 0; }
 .satir > :last-child:nth-child(odd) { grid-column: 1 / -1; }      /* satırında tek kalan düğme satırı doldurur */
 .yuzde { margin-top: 12px; }
+dialog { user-select: none; }      /* Chrome <dialog> içinde yazı seçimini açar: kaydırıcı sürüklenirken üstündeki yazı seçilmesin */
 #pencere { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 18px; color: var(--yazi); background: var(--kart-dolu); border: 1px solid var(--cizgi); border-radius: var(--kose); }
 #pencere::backdrop { background: rgba(0, 0, 0, .6); }
 #pencere-yazi { text-align: center; font-weight: 600; margin-bottom: 14px; }
