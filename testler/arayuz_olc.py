@@ -1,7 +1,7 @@
 """Bütün sayfaların ekran görüntüsünü alır, en ağır sayfanın çizim süresini ölçer (geliştirme aracı; Edge gerekir).
 
     python testler/arayuz_olc.py rgb 8766 <klasör>       (önce: python testler/arayuz_dene.py)
-    python testler/arayuz_olc.py telefon 8766 <klasör>   (yatay tuş ızgarası: beş tuş boyu, dört ekran boyu; taşan yazı ve eşit olmayan tuş varsa düşer)
+    python testler/arayuz_olc.py telefon 8766 <klasör>   (yatay tuş ızgarası: her tuş boyu ve widget, dört ekran boyu; taşan yazı ve eşit olmayan tuş varsa düşer)
     python testler/arayuz_olc.py finans 8765 <klasör>    (önce: Finans Studio'da python tools/arayuz_dene.py)
 
 Sunucunun önünde küçük bir vekil durur: sayfayı açan ve süreyi geri gönderen betiği index.html'e o ekler."""
@@ -30,13 +30,13 @@ EKRANLAR = ("640x320", "732x360", "915x412", "1280x752")      # küçük telefon
 # her ızgara sayfası kendi çerçevesinde; ?en=732x360 yalnızca o boy (görüntü için)
 CERCEVE = """<!doctype html><meta charset="utf-8"><body style="margin:0;background:#444"><script>(async () => {
   const boylar = new URLSearchParams(location.search).get("en")?.split(",") || %s, bekle = (ms) => new Promise((r) => setTimeout(r, ms));
-  const sorun = await Promise.all(boylar.flatMap((boy) => [0, 1, 2, 3, 4].map(async (no) => {
+  const sorun = await Promise.all(boylar.flatMap((boy) => [0, 1, 2, 3, 4, 5].map(async (no) => {
     const f = document.body.appendChild(document.createElement("iframe")), [en, yuk] = boy.split("x");
     Object.assign(f, { width: en, height: yuk, src: "/telefon" }); f.style = "border:0;display:block;margin-bottom:8px";
     const l = [], w = f.contentWindow;
     for (let i = 0; ; i++) {
       await bekle(200);
-      if (f.contentDocument?.querySelectorAll(".deste-sayfa").length >= 5) break;
+      if (f.contentDocument?.querySelectorAll(".deste-sayfa").length >= 6) break;
       if (i > 100) return [`${boy}: ızgara açılmadı`];
     }
     w.eval(`desteSayfaya(${no}, "instant")`);
@@ -77,7 +77,7 @@ def izgaralar(adres, klasor, sonuc, geldi):
     os.makedirs(klasor, exist_ok=True)
     for boy in EKRANLAR:
         en, yuk = map(int, boy.split("x"))
-        edge(f"--window-size={en},{5 * (yuk + 8) + 100}", "--virtual-time-budget=9000", f"--screenshot={os.path.join(os.path.abspath(klasor), f'izgara_{boy}.png')}", f"{adres}?en={boy}")
+        edge(f"--window-size={en},{6 * (yuk + 8) + 100}", "--virtual-time-budget=9000", f"--screenshot={os.path.join(os.path.abspath(klasor), f'izgara_{boy}.png')}", f"{adres}?en={boy}")
     print(*sorun or ["ızgara: taşan ya da eşit olmayan tuş yok"], sep="\n")
     return 1 if sorun else 0
 

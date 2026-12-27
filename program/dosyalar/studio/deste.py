@@ -7,6 +7,7 @@ Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
 müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü.
 
+`karanlik_saat`: ekran kararınca loş saat görünsün.
 `programlar`: sayfa sırasıyla program adları ([["fc27.exe"], [], ...]); o program öne gelince ızgara o sayfaya geçer. Bir program tek sayfadadır.
 
 Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
@@ -26,7 +27,7 @@ KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 EN_COK = 120                       # 6x4'te 5 sayfa
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2}      # widget -> en az kaç sütun
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat"), "anahtar": ADLAR}
 
 
@@ -104,4 +105,4 @@ def temizle(d, uygulama_mi):
         yan = None
     return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True,
             "boy": boy, "boylar": boylar, "programlar": _programlar(d.get("programlar")), "yan": yan, "acik": bool(d.get("acik", True)),
-            "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}
+            "karanlik_saat": d.get("karanlik_saat") is True, "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}

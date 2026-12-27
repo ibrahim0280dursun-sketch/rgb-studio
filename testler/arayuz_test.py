@@ -369,6 +369,7 @@ v = k.deste_kaydet({"boylar": ["9x9", "6x4"], "tuslar": [None] * 14 + [_w("isi")
 assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enumerate(v["tuslar"]) if t] == [(15, 6, 4)], v
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
+assert [t and (t["en"], t["boy"]) for t in k.deste_kaydet({"karanlik_saat": True, "tuslar": [_w("saat", 0, 0), _w("yuk", 2, 1)]})["tuslar"]] == [(1, 1), (2, 1)] and app.s["deste"]["karanlik_saat"]
 assert k.deste_kaydet({"boylar": "x"})["boylar"] == []
 # şemalar: tek sayfa ve bütün sayfalar ayrı saklanır, aynı ad üstüne yazar; şemadaki uygulama düzenden silinse de yüklenebilir
 k.deste_kaydet({"tuslar": [_o]})

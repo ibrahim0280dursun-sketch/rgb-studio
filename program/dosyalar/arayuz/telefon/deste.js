@@ -163,6 +163,7 @@ function wListe() {
   }];
 }
 const fanBos = (yok) => !fan || !fan.hata && fan.bos && !fan.kaynaklar?.some((k) => k.derece != null) ? "Okunuyor…" : fan.hata || yok;
+const saatYazi = () => new Date().toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" });
 const WIDGETLAR = {
   muzik: { ad: "Müzik", en: 2, ilk: [2, 2], ses: true, kur: (t) => {
     const ad = el("b", { className: "w-ad" }), kim = el("span", { className: "w-alt" }), kapak = el("img", { alt: "", hidden: true }), sozler = t.soz ? wSozler() : null;
@@ -175,7 +176,7 @@ const WIDGETLAR = {
         kapak.hidden = t.kapak === false || !calan?.kapak;
         sozler?.yenile();
         if (!kapak.hidden && kapak.src !== calan.kapak) kapak.src = calan.kapak;
-        oynat.textContent = calan?.caliyor ? "⏸" : "▶"; oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
+        oynat.textContent = calan?.caliyor ? "⏸\uFE0E" : "▶"; oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
       } };
   } },
   isi: { ad: "Sıcaklık", en: 1, ilk: [2, 2], kur: (t) => {
@@ -186,6 +187,14 @@ const WIDGETLAR = {
   fanlar: { ad: "Fanlar", en: 1, ilk: [2, 1], kur: (t) => {
     const [liste, yaz] = wListe();
     return { ic: [el("span", { className: "w-baslik", textContent: t.ad + " (RPM)" }), liste], yenile: () => yaz((fan?.fanlar || []).filter((f) => parseInt(f.rpm) > 0).map((f) => [f.baslik, f.rpm.split(" ")[0]]), fanBos("Dönen fan yok.")) };      // boş fan girişleri 0 yazar
+  } },
+  yuk: { ad: "Sistem yükü", en: 1, ilk: [2, 1], kur: (t) => {
+    const [liste, yaz] = wListe();
+    return { ic: [el("span", { className: "w-baslik", textContent: t.ad }), liste], yenile: () => yaz(Object.entries(fan?.yuk || {}).sort().map(([k, v]) => [k === "CPU" ? "İşlemci" : k, "%" + v]), fanBos("Yük okunamadı.")) };
+  } },
+  saat: { ad: "Saat", en: 1, ilk: [2, 1], kur: () => {
+    const saat = el("b"), tarih = el("span");
+    return { ic: [saat, tarih], yenile: () => { saat.textContent = saatYazi(); tarih.textContent = new Date().toLocaleDateString("tr", { day: "numeric", month: "long", weekday: "long" }); } };
   } },
   ses: { ad: "Ses", en: 2, ilk: [2, 1], ses: true, kur: (t) => {
     const duzey = el("b"), cikis = el("span", { className: "w-alt" }), cubuk = el("i", { className: "w-cubuk" }), ana = () => sesDurum?.ana;
@@ -771,7 +780,8 @@ $("deste-ayar").onclick = async () => {
     baslik("Sayfa geçişi"), desteSira([[false, "Yatay"], [true, "Dikey"]], !!y.gecis_dikey, (d) => yaz("gecis_dikey", d)),
     baslik("Kaydırıcılar"), desteSira([[false, "Izgarada"], [true, "Sağda sabit"]], y.yan, (d) => yaz("yan", d)),
     ...(y.yan ? [] : [el("p", { className: "ipucu", textContent: "Eklemek için boş bir yere dokun, Kaydırıcı'yı seç." })]),
-    ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d))] : []),
+    ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d)),
+      ...(y.karart ? [desteIzgara(desteAnahtar("Kararınca saat görünsün", !!y.karanlik_saat, () => yaz("karanlik_saat", !y.karanlik_saat)))] : [])] : []),
     desteIzgara(...(EKRANLI ? [desteAnahtar("Ekran açık kalsın", y.acik, () => yaz("acik", !y.acik))] : []),
       desteAnahtar("Titreşim", y.titre, () => yaz("titre", !y.titre)), desteAnahtar("Yatayda tuşlar açılsın", y.yatay, () => yaz("yatay", !y.yatay))),
     ...(EKRANLI ? [] : [el("p", { className: "ipucu", textContent: KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır." })]));
@@ -898,7 +908,7 @@ function desteKaranlik() { return !$("deste-karanlik").hidden; }
 const desteGorunur = (f) => desteAcik && $("deste-form").hidden && !desteKaranlik()
   && (deste.tuslar.some((t, i) => t && f(t) && sayfasi(i, deste).no === desteSayfa()) || !!deste.yan?.some((t) => t && f(t)));
 const desteGorunen = (...d) => desteGorunur((t) => t.is === "widget" && d.includes(t.d));
-function desteFanli() { return desteGorunen("isi", "fanlar"); }
+function desteFanli() { return desteGorunen("isi", "fanlar", "yuk"); }
 function desteSesli() { return desteGorunen("ses") || desteGorunur((t) => t.is === "sessiz" || t.is === "cikis" || sesliKay(t)); }
 
 // ---- kararma: ekran açık kalırken bir süre dokunulmazsa ----
@@ -916,9 +926,19 @@ function uyandir() {
   if (!desteAcik) $("deste-karanlik").hidden = true;
   if (desteAcik && EKRANLI && deste.acik && deste.karart) karartSayac = setTimeout(karart, deste.karart * 60000);
 }
+// kararan ekranda loş saat: her dakika yer değiştirir, AMOLED ekranda iz bırakmasın
+function karanlikSaat() {
+  if (!desteKaranlik()) return;
+  const t = $("deste-karanlik").firstChild, yazi = deste?.karanlik_saat ? saatYazi() : "";
+  if (t.textContent === yazi) return;
+  t.textContent = yazi;
+  t.style.left = 5 + Math.random() * 45 + "%"; t.style.top = 8 + Math.random() * 60 + "%";
+}
+setInterval(karanlikSaat, 5000);
 function karart() {
   if ($("pencere").open || desteDuzen || !$("deste-form").hidden) return uyandir();
   $("deste-karanlik").hidden = false;
+  karanlikSaat();
   kabukEkran(true);
 }
 document.addEventListener("pointerdown", () => { if (desteAcik) uyandir(); }, true);
