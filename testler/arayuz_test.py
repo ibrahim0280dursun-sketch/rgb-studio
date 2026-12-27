@@ -149,8 +149,75 @@ _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
 _css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
-assert [len(x) for _, x in r.UI_CHOICES[:2]] == [10, 10]
+    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu")] == [15, 15, 12, 12]
+# kendi düğme tasarımı: temada saklanır, kodla taşınır, listede değişince / silinince temalar da değişir
+_dg = lambda ad="Neon", css=".b { color: red }", html="<button class=b>x</button>": {"ad": ad, "html": html, "css": css}
+for kotu in (None, "x", [], {}, _dg(css=5), _dg(css="a" * 20001), _dg(html="a" * 4001), _dg(ad="a" * 41), _dg(css=" "), _dg(html="\0"), {"ad": "x"}): assert r.theme_full({**_mor, "kendi": kotu})["kendi"] is None, kotu
+assert _mor["kendi"] is None and _mor["kendi_renk"] == "tasarim" and "--kendi" not in k.durum()["tema"]
+assert k.dugme_kaydet(None, " Neon ", _dg()["html"], _dg()["css"]) == {"dugme": _dg()} and "hata" in k.dugme_kaydet(None, "Neon", "<b>x</b>", "a{}") and "hata" in k.dugme_kaydet(None, "Boş", "", "a{}")
+g = k.tema_kaydet(None, "Düğmeli", {**_mor, "kendi": _dg(), "kendi_renk": "tema"}); assert g["kendi"] == _dg() and g["kendi_renk"] == "tema" and g["tema"]["--kendi"]
+_kod = k.tema_kod("Düğmeli"); assert r.theme_from_text(_kod)[1]["kendi"] == _dg()
+k.dugme_kaydet("Neon", "Neon 9", _dg()["html"], "i{}"); assert k._gorunum()["kendi"] == _dg("Neon 9", "i{}") and k._gorunum()["tema"]["--kendi"] != g["tema"]["--kendi"]
+k.dugme_kaydet(None, "Neon", "<b>x</b>", "b{}"); _ad = k.tema_ice(_kod)["ad"]      # paylaşılan temanın düğmesi: aynı adla başkası var
+assert [x["ad"] for x in k.temalar()["dugmeler"]] == ["Neon", "Neon 2", "Neon 9"] and app.user_themes[-1]["colors"]["kendi"] == _dg("Neon 2")
+k.dugme_sil("Neon 9"); assert k._gorunum()["kendi"] is None and [x["ad"] for x in json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["kendi_dugmeler"]] == ["Neon", "Neon 2"]
+app.s["kendi_dugmeler"] = "bozuk"; assert k.temalar()["dugmeler"] == []; app.s["kendi_dugmeler"] = []
+for x in ("Düğmeli", _ad): k.tema_sil(x)
+# ayıklama (gorunum.js: kendiKur) gerçek tarayıcı motorunda, penceresiz: yapıştırılan HTML çalışmaz, CSS düğmenin dışına çıkamaz
+import shutil, subprocess
+_edge = next((p for p in (_os.path.join(_os.environ.get(x, ""), r"Microsoft\Edge\Application\msedge.exe") for x in ("ProgramFiles(x86)", "ProgramFiles")) if _os.path.exists(p)), None)
+if _edge:
+    _kl = tempfile.mkdtemp(prefix="rgb_dugme_"); shutil.copy(_os.path.join(_ui, "gorunum.js"), _kl); shutil.copy(_os.path.join(_ui, "ortak.css"), _kl)
+    open(_os.path.join(_kl, "d.html"), "w", encoding="utf-8").write(r"""<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ortak.css"><body style="--gecis:0ms;display:block"><div id="a"><button class="dugme">Bir</button><button class="dugme tehlike"><i>✕</i> Sil</button></div>
+<div class="kendisiz"><button class="dugme">Panel</button></div><p id="p">yazı</p><pre id="sonuc">bitmedi</pre><script>
+window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</script><script src="gorunum.js"></script><script>
+(async () => { try {
+  const olmali = (x, ne) => { if (!x) throw new Error(ne); }, q = s => document.querySelector(s), b = q("#a .dugme"), g = { ustune: "yuksel", basinca: "kucul", kendi_renk: "tasarim", kendi_kose: "tasarim", kendi_hareket: "tasarim", tema: { "--vurgu": "#8b5cf6", "--onay": "#2fa36b", "--tehlike": "#d7434f" } };
+  const giy = (html, css, ek) => kendiYaz(document.body, "kendi", { ad: "x", html, css }, { ...g, ...ek }), kurallar = () => [...kendiler.kendi.sayfa.cssRules].map(r => r.cssText).join("\n");
+  const onceki = q("#a").innerHTML, boy = [b.offsetWidth, b.offsetHeight].join();
+  // sıradan tasarım: yazı korunur, boy değişmez, sonradan eklenen ve yazısı değişen düğme de giyinir
+  olmali(giy('<button class="btn"><span class="t">Hover</span><i class="s"></i></button>', '.btn{background:rgb(1,2,3);padding:40px;width:900px;font-size:40px;display:none;margin:50px}.btn:hover .t{color:red}.s{position:absolute;inset:0;background:lime}.btn::after{content:"Kaydet";inset:0}'), "giyilmedi");
+  const cs = e => getComputedStyle(e);
+  olmali(cs(b).backgroundColor === "rgb(1, 2, 3)" && b.textContent === "Bir" && q("#a .kd.kd1"), "görünüm"); olmali([b.offsetWidth, b.offsetHeight].join() === boy, "boy değişti");
+  olmali(!/Kaydet|900px|40px|display: none/.test(kurallar()) && kurallar().includes("attr(data-yazi)"), "boy ya da yazı kuralı"); olmali(/@media[^{]*hover: hover[^{]*{[^{]*:hover/.test(kurallar().replace(/\n/g, " ")), "hover dokunmatikte kalır");
+  olmali(!q(".kendisiz .dugme.kendi") && q("#a .tehlike").textContent === "✕ Sil", "panel ya da simgeli düğme");
+  b.textContent = "İki"; const yeni = document.createElement("button"); yeni.className = "dugme"; yeni.textContent = "Üç"; q("#a").append(yeni); await 0; await new Promise(r => setTimeout(r));
+  olmali(b.querySelector(".kd-yazi").textContent === "İki" && yeni.matches(".kendi") && yeni.querySelector(".kd1"), "gözcü"); yeni.className = "dugme secili"; await new Promise(r => setTimeout(r)); olmali(yeni.matches(".kendi"), "sınıf silindi");
+  yeni.remove(); b.textContent = "Bir"; await new Promise(r => setTimeout(r));
+  kendiYaz(document.body, "kendi", null); olmali(q("#a").innerHTML.replace(/ class="dugme( tehlike)?"| style="[^"]*"/g, "") === onceki.replace(/ class="dugme( tehlike)?"/g, "") && !document.adoptedStyleSheets.length, "eski hâline dönmedi: " + q("#a").innerHTML);
+  // kötü niyetli
+  const p0 = JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])), html = `<button class="btn" id="p" onclick="kacti=1" style="position:fixed" name="pywebview"><img src=x onerror="kacti=1"><script>kacti=1<\/script><svg class="s" onload="kacti=1"><use href="//kotu.test/a"/><path class="y" d="M0 0" fill="url(//kotu.test/b)" onclick="kacti=1"/><foreignObject><iframe srcdoc="x"></iframe></foreignObject><style>#p{color:red}</style></svg><a class="s" href="javascript:kacti=1">git</a><b class="s"><input name="x">y</b>Ad</button><script>kacti=1<\/script>`;
+  const css = `@import url(//kotu.test/i.css); @font-face{font-family:q;src:url(//kotu.test/f)} @property --z{syntax:"*";inherits:true} @layer a{body{color:red}}
+    #p,p,body,html,*,:root,.kart,.dugme,div,#sayfa > *{color:rgb(9,9,9)!important;display:none!important} body:has(input[value^="a"]) .btn{color:red} p .btn, .kendisiz .btn, .btn + p, .btn ~ div, .btn:not(p):is(:hover) p{color:rgb(9,9,9)}
+    .btn{position:fixed;inset:0;z-index:99999;opacity:0;visibility:hidden;transform:scale(50);pointer-events:none;zoom:9;width:100vw;font:900 90px x;--vurgu:red;--dugme-cerceve:900px;--u:u\\72l(//kotu.test/c);--b:0 0 0 9999px red;--k:calc(100px * 99);
+      background:url(//kotu.test/d);background-image:image-set("//kotu.test/e" 1x);box-shadow:0 0 0 9999px red;outline:9999px solid red;border:300px solid red;filter:drop-shadow(0 0 100vw red);animation:a 1s infinite;list-style:url(//kotu.test/g);cursor:url(//kotu.test/h),auto;mask:url("data:text/html,x");color:rgb(1,2,3)}
+    .btn::before{content:url(//kotu.test/j);position:fixed;inset:-9999px;background:red;pointer-events:auto} .s{position:absolute;inset:-9999px;background:url("data:image/png;base64,AAAA");z-index:99999;pointer-events:auto} .y{position:absolute}
+    @keyframes a{from{opacity:0;transform:scale(90);width:9999px;background:url(//kotu.test/k)}to{color:red}} @media (min-width:1px){body{display:none} .btn{position:fixed;font-weight:700}} @supports (color:red){p{color:rgb(9,9,9)}}
+    .btn{&:hover{position:fixed} & p{color:rgb(9,9,9)} p &{color:rgb(9,9,9)}} .btn{--q:"} body{display:none} x{`;
+  for (const ek of [{}, { kendi_renk: "tema", kendi_kose: "tema", kendi_hareket: "tema" }]) {
+    olmali(giy(html, css, ek), "kötü niyetli tasarım uygulanamadı"); await new Promise(r => setTimeout(r, 50));
+    const k = kurallar().replace(/inset: -9999px/g, ""), ic = q("#a").innerHTML;
+    olmali(!/kotu|fixed|9999px|99999|100vw|300px|image-set|calc|text\/html|zoom|visibility|has\(input|\\72/i.test(k), "CSS: " + k.match(/.{0,80}(kotu|fixed|9999px|99999|100vw|300px|image-set|calc|text\/html|zoom|visibility|has\(input|\\72).{0,40}/i)?.[0]);
+    olmali(!/<(img|script|a|input|iframe|use|style|foreignobject)\b| (on\w+|href|src|id|name|style)=|url/i.test(ic), "HTML: " + ic);
+    const gezin = l => { for (const r of l) if (r.selectorText) olmali(kdBol(r.selectorText, ",").every(x => /^(body \.dugme\.kendi|:where\(body \.dugme\.kendi\))/.test(x.trim())), "seçici: " + r.selectorText); else if (r instanceof CSSMediaRule) gezin(r.cssRules); else olmali(r instanceof CSSKeyframesRule && r.name.startsWith("kendi-kare-"), r.cssText); };
+    gezin(kendiler.kendi.sayfa.cssRules);
+    olmali(JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])) === p0 && cs(document.body).display !== "none", "sayfa değişti: " + [...cs(q("#p"))].map(x => cs(q("#p"))[x]).map((x, i) => x === JSON.parse(p0)[i] ? "" : cs(q("#p"))[i] + ": " + JSON.parse(p0)[i] + " > " + x + "; ").join(""));
+    olmali(cs(b).position === "relative" && cs(b).opacity === "1" && cs(b).transform === "none" && cs(b).overflow === "clip" && b.offsetHeight < 80 && document.elementFromPoint(...(r => [r.x + r.width / 2, r.y + r.height / 2])(q("#p").getBoundingClientRect())) === q("#p"), "düğme taştı ya da gizlendi");
+    olmali(!window.kacti && !performance.getEntriesByType("resource").some(r => /kotu/.test(r.name)), "çalıştı ya da adrese gitti");
+  }
+  for (const [h, c] of [["", ".x{}"], ["düz yazı", "a{}"], ["<script>1<\/script>", "a{}"]]) olmali(!giy(h, c) && !q(".kendi") && !document.adoptedStyleSheets.length, "düğmesiz HTML");
+  olmali(giy("<button>a</button>", "}}}{{{ ;;; @media{ <!-- :is(") && b.textContent === "Bir", "bozuk CSS");
+  // uzunluk sınırı ve renk
+  olmali(kdKis("0 0 9999px #1e90ff", 40) === "0 0 40px #1e90ff" && kdKis("0 0 1e9px red", 40) === "0 0 40px red" && kdKis("-99em 2px", 40) === "-2.5em 2px" && kdKis("5vw", 40) === null && kdKis("calc(9px*9)", 40) === null && kdKis("0-9999px", 40) === null, "kdKis");
+  olmali(kdDonusum("translateY(-6px)") && !kdDonusum("scale(0)") && !kdDonusum("translateX(900px)") && !kdDonusum("rotateY(90deg)") && !kdDonusum("translate(100vw)"), "kdDonusum"); olmali(kdBoya("1px solid #808080", "#ff0000") === "1px solid #808080" && kdBoya("0 0 #00f", "#ff0000").includes("oklch("), "kdBoya");
+  q("#sonuc").textContent = "tamam";
+} catch (h) { document.getElementById("sonuc").textContent = "HATA " + h.stack; } })();
+</script>""")
+    _n = subprocess.run([_edge, "--headless=new", "--no-first-run", "--disable-gpu", "--virtual-time-budget=5000", "--user-data-dir=" + _os.path.join(_kl, "profil"), "--dump-dom", "file:///" + _kl.replace("\\", "/") + "/d.html"],
+                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
+    assert '<pre id="sonuc">tamam</pre>' in _n.stdout, _n.stdout[_n.stdout.find('<pre id="sonuc">'):][:1500] or _n.stderr[-500:]
+    shutil.rmtree(_kl, ignore_errors=True)
 from studio import yazitipi
 yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
 _f = _os.path.join(_we, "Güzel 'Yazı'.ttf"); open(_f, "wb").write(b"\x00\x01\x00\x00veri")

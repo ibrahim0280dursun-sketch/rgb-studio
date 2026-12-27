@@ -307,6 +307,9 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 /* ================= 13.19: Tema sayfası ================= */
 .tema-sayfa > .kart:first-child { display: flex; flex-direction: column; }
 .tema-dugmeler.tek { grid-template-columns: 1fr; }      /* Wallpaper Engine klasörü: alt alta */
+.kendi-alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }      /* Kendi düğmelerim: düğme ekleme penceresi */
+.kendi-alan textarea { font-family: Consolas, monospace; font-size: .9em; }
+.kendi-ornek { padding: 12px; margin-bottom: 8px; }
 
 /* ================= 13.20: düğmeler aynı boyda ================= */
 /* Işıklar paneli: bütün düğmeler (uzun yazı iki satıra iner), renk kareleri ve renk listesi aynı yükseklikte */

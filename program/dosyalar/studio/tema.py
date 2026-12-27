@@ -1,5 +1,5 @@
 """Temalar: 10 temel renk ("#rrggbb" ya da şeffaflıkla "#rrggbbaa") ve görünüm ayarları; Kopru._css stil.css değişkenlerine çevirir.
-Tema arayüzün bütün görünümünü taşır: köşeler, animasyonlar, yazı tipi, arka plan (UI_NUMS, UI_CHOICES).
+Tema arayüzün bütün görünümünü taşır: köşeler, animasyonlar, yazı tipi, arka plan (UI_NUMS, UI_CHOICES), kullanıcının düğme tasarımı (kendi).
 
 Bağlı olduğu modüller: yok
 """
@@ -29,14 +29,27 @@ THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
               ("outline", "Düğme çerçevesi (px)", 0, 6, 1))
 # Öteki görünüm ayarları: (anahtar, en az, en çok, varsayılan) ve (anahtar, seçenekler; ilki varsayılan)
 UI_NUMS = (("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14))
-UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "yok")),
-              ("basinca", ("kucul", "bas", "sisir", "cevir", "halka", "dalga", "yaylan", "titre", "flas", "yok")),
+CUBUKLAR = ("klasik", "neon", "hap", "ince", "cam", "cizgili", "noktali", "basamak", "kabartma", "halka", "elmas", "isi")
+UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "altcizgi", "golge", "ucboyut", "zipla", "gokkusagi", "yok")),
+              ("basinca", ("kucul", "bas", "sisir", "cevir", "halka", "dalga", "yaylan", "titre", "flas", "gom", "don", "sek", "negatif", "tara", "yok")),
               ("arkaplan", ("duz", "aurora", "spektrum", "we")),
-              ("cubuk", ("klasik", "neon", "hap", "ince", "cam", "cizgili")),       # dikey: sayfaların kaydırma çubuğu
-              ("surgu", ("klasik", "neon", "hap", "ince", "cam", "cizgili")))       # yatay: yüzde kaydırıcıları
+              ("cubuk", CUBUKLAR),       # dikey: sayfaların kaydırma çubuğu
+              ("surgu", CUBUKLAR),       # yatay: yüzde kaydırıcıları
+              # kullanıcının kendi düğmesi ("kendi") seçiliyken bu özellikler ondan mı gelir, temadan mı
+              ("kendi_renk", ("tasarim", "tema")), ("kendi_kose", ("tasarim", "tema")), ("kendi_hareket", ("tasarim", "tema")))
+DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
 FONT_RE = re.compile(r"[\w .,+&()-]{1,60}")          # CSS'e tırnak içinde yazılır: tırnak, ters bölü, ; olamaz
+
+
+def dugme_temizle(d):
+    """Kullanıcının düğme tasarımı {"ad", "html", "css"}: tür ve boy denetimi; geçersizse None.
+    İçerik burada güvenli sayılmaz: sayfa her kullanımda ayıklar (gorunum.js: kendiKur)."""
+    if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and len(d[k]) <= n and "\0" not in d[k] for k, n in DUGME_SINIR.items()):
+        return None
+    out = {k: d[k].strip() for k in DUGME_SINIR}
+    return out if all(out.values()) else None
 
 
 def theme_full(colors):
@@ -65,6 +78,7 @@ def theme_full(colors):
         out[k] = c[k] if c.get(k) in choices else choices[0]
     font, duvar = str(c.get("font") or ""), str(c.get("duvar") or "")
     out["font"] = font if FONT_RE.fullmatch(font) else DEFAULT_FONT
+    out["kendi"] = dugme_temizle(c.get("kendi"))
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
     return out
 
