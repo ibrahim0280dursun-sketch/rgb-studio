@@ -497,6 +497,8 @@ _tl.Tunel, _T0 = _T, _tl.Tunel
 assert k.telefon()["uzak"] is False and k.durum()["uzak"] is None
 d = k.telefon_uzak(True); json.dumps(d); _n = app.s["phone_note"]
 assert d["uzak"] and d["uzak_durum"] == "Bağlanıyor…" and not d["uzak_hazir"] and k._telefon.tunel.notu == _n == k.durum()["uzak"]
+assert "hazır değil" in k.telefon_kod(True)["hata"]
+k._telefon.tunel.adres = "https://dort-kelimelik-tunel-adresi.trycloudflare.com"; _u = k.telefon_kod(True); assert len(_u["kod"]) == 16 and _u["sure"] == 600 and len(_u["qr"]) == 37
 k.telefon_uzak(False); assert cagri[-1] == "tunel" and k._telefon.tunel is None and k.durum()["uzak"] is None
 k.telefon_uzak(True); assert app.s["phone_note"] == _n
 d = k.telefon_ac(False); assert cagri[-2] == "tunel"; _tl.Tunel = _T0; app.s["phone_tunnel"] = False

@@ -383,11 +383,15 @@ class KopruTelefon:
         self._kaydet()
         return self.telefon()
 
-    def telefon_kod(self):
+    def telefon_kod(self, uzak=False):
         if not (self._telefon and self._telefon.acik):
             return {"hata": "Telefon kumandası kapalı"}
-        kod = self._telefon.kod_uret()
-        return {"kod": kod, "sure": tel_mod.KOD_SURE, "qr": qr(f"{self.telefon()['adres']}/#{kod}")}   # okutunca kod kendiliğinden girilir
+        t = self._telefon
+        adres = (t.tunel.adres if t.tunel else "") if uzak else self.telefon()["adres"]
+        if not adres:
+            return {"hata": "Ev dışından bağlantı henüz hazır değil"}
+        kod = t.kod_uret(bool(uzak))
+        return {"kod": kod, "sure": tel_mod.UZAK_KOD_SURE if uzak else tel_mod.KOD_SURE, "qr": qr(f"{adres}/#{kod}")}   # okutunca kod kendiliğinden girilir
 
     def telefon_adres(self, adres):
         self._app.s["phone_host"] = adres if adres in tel_mod.adresler() else ""

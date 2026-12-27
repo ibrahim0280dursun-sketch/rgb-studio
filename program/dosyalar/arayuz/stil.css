@@ -390,6 +390,8 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .telefon-bagla > div { flex: 1 1 200px; min-width: 0; }
 .telefon-bagla select { display: block; width: 100%; max-width: 320px; }
 .telefon-bagla .dugme { display: block; margin-top: 12px; }
+.telefon-ekle { display: grid; width: max-content; max-width: 100%; }
+.telefon-ekle .dugme { width: auto; }      /* ikisi de uzun yazının eninde */
 .telefon-kod { font-size: 32px; font-weight: 700; letter-spacing: 6px; user-select: text; }
 .telefon-izgara .onay ~ .onay { margin-top: 14px; }
 .telefon-izgara .onay ~ .aciklama { margin: 2px 0 0 35px; }      /* kutucuğun yazısıyla aynı hizada */

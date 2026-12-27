@@ -35,6 +35,7 @@ import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -51,7 +52,11 @@ public class MainActivity extends Activity {
     static volatile MainActivity acik;             // Guncelleme sonucu buradaki sayfaya yazar
     static final int PORT = 46771;                 // studio/telefon.py PORT
     private static final String BAS = "file:///android_asset/index.html";
+    // Açılış ekranının adresine eklenir: öteki bilgisayarların anahtarlarını (pcler) yalnızca o okur, bağlanılan bilgisayarın sayfası okuyamaz
+    private final String basEk = "#" + new java.math.BigInteger(128, new SecureRandom()).toString(16);
     private WebView web;
+    private volatile String davetAdres = "", davetKod = "";      // okutulan QR (ev dışından ilk eşleşme); kullanıcı onaylayınca kullanılır
+    private volatile String yeniAdres = "";                // davetle az önce eşleşilen tünel adresi: git() açabilsin
     private SharedPreferences kayit;
     private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
     private String kameraIstek = "";                       // izin sorulurken seçilen kamera
@@ -92,17 +97,33 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView w, WebResourceRequest istek, WebResourceError hata) {
-                if (istek.isForMainFrame()) w.loadUrl(BAS);
+                if (istek.isForMainFrame()) w.loadUrl(BAS + basEk);
             }
 
             @Override
             public void onReceivedHttpError(WebView w, WebResourceRequest istek, WebResourceResponse yanit) {
-                if (istek.isForMainFrame()) w.loadUrl(BAS);       // tünel ayakta, bilgisayar değil (Cloudflare hata sayfası)
+                if (istek.isForMainFrame()) w.loadUrl(BAS + basEk);       // tünel ayakta, bilgisayar değil (Cloudflare hata sayfası)
             }
         });
         web.setDownloadListener((adres, ua, yer, tur, boy) -> tarayicidaAc(Uri.parse(adres)));    // yeni APK
         setContentView(web);
-        web.loadUrl(BAS);
+        if (b == null && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) davetAl(getIntent());
+        web.loadUrl(BAS + basEk);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (davetAl(i)) web.loadUrl(BAS + basEk);
+    }
+
+    /** rgbstudio://<tünel>/<kod>: tarayıcıda açılan QR sayfasından (telefon.js davetEkrani). Bağlantıyı herkes yazabilir: açılış ekranı sormadan hiçbir yere bağlanılmaz. */
+    private boolean davetAl(Intent i) {
+        String[] p = String.valueOf(i.getDataString()).split("/");
+        if (p.length != 4 || !"rgbstudio:".equals(p[0]) || !p[2].matches("[a-z0-9-]+\\.trycloudflare\\.com") || !p[3].matches("[\\w-]{16}")) return false;
+        davetAdres = "https://" + p[2];
+        davetKod = p[3];
+        return true;
     }
 
     /** Sayfanın dışında kalan yerler (durum / gezinme çubuğu, sayfa yüklenirkenki zemin) bilgisayardaki temanın zemin renginde. */
@@ -333,6 +354,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Davetteki tek kullanımlık kodla eşleşir: {"ip", "uzak", "ad", "mac", "anahtar"} ya da {"hata"}. */
+    private static JSONObject davetEsles(String adres, String kod) {
+        String hata = "Bilgisayara ulaşılamadı";
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(adres + "/esles").openConnection();
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(15000);
+            c.setInstanceFollowRedirects(false);
+            c.setDoOutput(true);
+            try {
+                c.getOutputStream().write(new JSONObject().put("kod", kod).put("ad", "Telefon").toString().getBytes("UTF-8"));
+                boolean oldu = c.getResponseCode() == 200;
+                JSONObject y = new JSONObject(metin(oldu ? c.getInputStream() : c.getErrorStream(), 4096));
+                if (oldu) return new JSONObject().put("anahtar", y.getString("anahtar")).put("ad", y.getString("ad"))
+                    .put("mac", y.optString("mac")).put("ip", adres).put("uzak", true);
+                hata = y.optString("hata", hata);
+            } finally {
+                c.disconnect();
+            }
+        } catch (Exception e) {
+            // ulaşılamadı ya da yanıt RGB Studio'nun değil
+        }
+        try {
+            return new JSONObject().put("hata", hata);
+        } catch (org.json.JSONException e) {
+            return new JSONObject();
+        }
+    }
+
     static String metin(InputStream giris, int sinir) throws Exception {
         try (InputStream i = giris) {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -434,11 +484,18 @@ public class MainActivity extends Activity {
         // shortcut: anahtar, bulunan bilgisayarın sayfasına kimliği doğrulanmadan açıktır (bağlantı zaten şifresiz HTTP); TLS gelirse sertifikaya bağla
         @JavascriptInterface
         public String oku(String ad) {
-            return kayit.getString(ad, "");
+            ad = kayitAdi(ad);
+            return ad == null ? "" : kayit.getString(ad, "");
+        }
+
+        private String kayitAdi(String ad) {
+            return !ad.startsWith("pcler") ? ad : ad.equals("pcler" + basEk) ? "pcler" : null;
         }
 
         @JavascriptInterface
         public void yaz(String ad, String deger) {
+            ad = kayitAdi(ad);
+            if (ad == null) return;
             if ("uzak".equals(ad) && !deger.equals(kayit.getString(ad, ""))) notAni = -NOT_ARA;      // başka bilgisayara geçildi: onun notu hemen okunsun
             kayit.edit().putString(ad, deger).apply();
             if ("tema".equals(ad)) runOnUiThread(MainActivity.this::renkle);
@@ -477,11 +534,31 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void basaDon() {
-            runOnUiThread(() -> web.loadUrl(BAS));
+            runOnUiThread(() -> web.loadUrl(BAS + basEk));
+        }
+
+        /** Onay bekleyen davetin adresi; yoksa "". */
+        @JavascriptInterface
+        public String davet() {
+            return davetAdres;
+        }
+
+        /** Daveti kabul eder (eşleşir, sonuç sayfadaki eslesti(yanit)'a gider) ya da siler. */
+        @JavascriptInterface
+        public void davetYanit(boolean evet) {
+            String adres = davetAdres, kod = davetKod;
+            davetAdres = davetKod = "";
+            if (!evet || adres.isEmpty()) return;
+            new Thread(() -> {
+                JSONObject y = davetEsles(adres, kod);
+                if (y.has("anahtar")) yeniAdres = adres;
+                runOnUiThread(() -> web.evaluateJavascript("window.eslesti&&eslesti(" + y + ")", null));
+            }).start();
         }
 
         @JavascriptInterface
         public void git(String ip) {
+            if (!yeniAdres.isEmpty() && ip.equals(yeniAdres)) uzakAdres = yeniAdres;
             if (ozelIp(ip)) runOnUiThread(() -> web.loadUrl("http://" + ip + ":" + PORT + "/"));
             else if (!uzakAdres.isEmpty() && ip.equals(uzakAdres)) runOnUiThread(() -> web.loadUrl(uzakAdres + "/"));
         }

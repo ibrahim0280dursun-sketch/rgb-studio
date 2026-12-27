@@ -17,8 +17,10 @@ _q = r.qr("http://192.168.1.23:46771/#123456")
 assert len(_q) == 29 and all(len(x) == 29 and set(x) <= {"0", "1"} for x in _q)
 assert _q[0] == "11111110001000100001101111111" and _q[28] == "11111110101100100110111001011"
 assert hashlib.sha256("".join(_q).encode()).hexdigest()[:16] == "370b422e7c26af1b", hashlib.sha256("".join(_q).encode()).hexdigest()[:16]
+_q = r.qr("https://satisfied-example-tunnel-words.trycloudflare.com/#Ab-_567890123456")      # sürüm 5-L (tünel adresi): aynı kitaplıkla karşılaştırıldı
+assert len(_q) == 37 and hashlib.sha256("".join(_q).encode()).hexdigest()[:16] == "ce053790d06c35af"
 try:
-    r.qr("a" * 54); assert False
+    r.qr("a" * 107); assert False
 except ValueError:
     pass
 
@@ -432,12 +434,13 @@ const kod = fs.readFileSync(process.argv[1], "utf8").match(/<script>([\s\S]*)<\/
 const kayit = {}, A = { ad: "A", mac: "M1", ip: "10.0.0.1" }, B = { ad: "B", mac: "M2", ip: "10.0.0.2" };
 let gidilen, aranan, og, c, an = 1e6;
 const oge = () => ({ dataset: {}, style: { setProperty() {} }, cocuk: [], append() {}, replaceChildren(...c) { this.cocuk = c; } });
+let davet = "", yanit = [];
 function ac(liste, sec) {              // uygulama açılır, ağda liste bulunur -> düğmeler
   gidilen = aranan = null; og = {};
   if (sec) kayit.sec = "1";
   c = vm.createContext({ setTimeout() {}, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; } }), document: { hidden: false, documentElement: oge(), addEventListener() {},
     getElementById: k => og[k] ??= oge(), createElement: oge },
-    Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; } } });
+    Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; }, davet: () => davet, davetYanit: e => yanit.push(e) }, location: { hash: "" } });
   vm.runInContext(kod, c); c.bulundu(liste);
   return og.liste?.cocuk;
 }
@@ -459,6 +462,15 @@ c.document.getElementById("ip").focus = () => {}; og.elle.onclick(); c.bulundu([
 c.ara(); og.ip.value = "10.0.0.2"; og.form.onsubmit({ preventDefault() {} });
 c.bulundu([]); esit([og.halka, aranan[0]], ["ara", "10.0.0.2"]);      // süren eski aramanın yanıtı "bulunamadı" saydırmaz
 c.bulundu([B]); esit(gidilen, B.ip);
+// ev dışında okutulan QR: sorulmadan aranmaz ve bağlanılmaz; eklenince eski bilgisayarın kaydı saklanır, olmazsa hiçbir şey değişmez
+for (const k in kayit) delete kayit[k];
+bas(ac([A], true), "A"); kayit.anahtar = "aa"; davet = "https://x.trycloudflare.com";
+ac([A]); esit([gidilen, aranan, og.davet.hidden, og.secim.hidden, yanit], [null, null, false, true, []]);
+og["davet-evet"].onclick(); esit([yanit, gidilen, og.davet.hidden], [[true], null, true]);
+c.eslesti({ hata: "Kod yanlış" }); esit([gidilen, kayit.anahtar, JSON.parse(kayit.pc).ad, og.secim.hidden], [null, "aa", "A", false]);
+ac([A]); og["davet-evet"].onclick(); c.eslesti({ ad: "C", mac: "M3", ip: davet, uzak: true, anahtar: "cc" });
+esit([gidilen, kayit.anahtar, JSON.parse(kayit.pc), JSON.parse(kayit.pcler).A.anahtar], [davet, "cc", { ad: "C", mac: "M3", ip: "" }, "aa"]);
+ac([A]); og["davet-hayir"].onclick(); esit([yanit.pop(), aranan !== null], [false, true]);
 """
 import shutil, subprocess
 if shutil.which("node"):
@@ -468,14 +480,20 @@ if shutil.which("node"):
     _DENE = r"""
 const vm = require("vm"), esit = require("assert").deepStrictEqual;
 const js = require("fs").readFileSync(process.argv[1], "utf8"), kod = js.slice(js.indexOf("// ---- eşleşme: 6 haneli kod"), js.indexOf("// ---- çizim ----"));
-const og = {}, giden = []; let dogru = false, halka, anahtar = null, acildi = 0;
+const og = {}, giden = [], uzak = process.argv[2] === "uzak"; let dogru = false, halka, anahtar = null, acildi = 0;
 const oge = (o = {}) => Object.assign({ append() {}, setAttribute() {}, replaceChildren() {} }, o);
 const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, window: {}, ULASILMIYOR: "yok",
-  PC_DEGISIR: false, pcDegistir() {}, halkaKur: () => ({ yaz(d, n) { halka = [d, n]; } }), anahtarYaz: a => { anahtar = a; }, baslat: () => acildi++, setTimeout: f => f(),
+  UZAK: uzak, android: true, location: { host: "x.trycloudflare.com" }, PC_DEGISIR: false, pcDegistir() {}, halkaKur: () => ({ yaz(d, n) { halka = [d, n]; } }), anahtarYaz: a => { anahtar = a; }, baslat: () => acildi++, setTimeout: f => f(),
   fetch: async (y, i) => { giden.push(JSON.parse(i.body).kod); return { ok: dogru, json: async () => dogru ? { anahtar: "k" } : { hata: "Kod yanlış" } }; } });
 vm.runInContext(kod, c);
 const yaz = (...t) => { for (const key of t) c.tusla({ key }); };
 (async () => {
+  if (uzak) {                            // ev dışı: elle kod yok; QR'daki kod önce uygulamaya önerilir, tarayıcıda istenince kullanılır
+    c.davetEkrani("Ab-_567890123456"); yaz(..."123456");
+    esit([og["kod-giris"].hidden, og.davet.hidden, og["davet-ac"].href, giden], [true, false, "intent://x.trycloudflare.com/Ab-_567890123456#Intent;scheme=rgbstudio;package=com.rgbstudio.kumanda;end", []]);
+    dogru = true; og["davet-tarayici"].onclick(); await new Promise(setImmediate);
+    return esit([giden, anahtar, acildi], [["Ab-_567890123456"], "k", 1]);
+  }
   c.kodEkrani(); yaz("1", "2", "Backspace", "a", "3"); esit(halka, ["kod", 2]);
   c.kodEkrani(); esit(halka, ["kod", 2]);                                  // yoklama yeniden açarsa haneler kalır
   yaz("4", "5", "6", "7", "8"); esit(giden, ["134567"]);                   // yanıt beklerken basılan sayılmaz
@@ -484,8 +502,9 @@ const yaz = (...t) => { for (const key of t) c.tusla({ key }); };
   esit([giden[1], halka[0], anahtar, acildi], ["987654", "bagli", "k", 1]);
 })().catch(e => { console.error(e); process.exit(1); });
 """
-    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
-    assert _s.returncode == 0, _s.stderr
+    for _yer in ("ev", "uzak"):
+        _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js"), _yer], capture_output=True, text=True, encoding="utf-8")
+        assert _s.returncode == 0, _s.stderr
     # uygulamanın güncellemesi (2.7): yeni sürüm kendiliğinden bir kez, düğmeyle her seferinde sorulur; onaysız yüklenmez
     _DENE = r"""
 const vm = require("vm"), esit = require("assert").deepStrictEqual;
@@ -561,6 +580,13 @@ URL = f"http://127.0.0.1:{_tun.port}"
 assert _tun.port != t.port and _tun.notu["konu"] == "k"
 assert ist("/adres", yontem="GET")[0] == 401 and ist("/adres", anahtar=A, yontem="GET")[1]["ad"] == _tm.socket.gethostname()
 _kod = t.kod_uret(); assert ist("/esles", {"kod": _kod})[0] == 403 and t._kod == _kod and t._kod_deneme == 0
+# ev dışından ilk eşleşme: yalnızca QR'daki uzun kod, yalnızca tünel kapısında, bir kez; yanlış denemeler onu iptal ettirmez
+_kod = t.kod_uret(uzak=True); assert re.fullmatch(r"[\w-]{16}", _kod)
+URL = _ev; assert ist("/esles", {"kod": _kod})[0] == 403; URL = f"http://127.0.0.1:{_tun.port}"
+for _ in range(6): assert ist("/esles", {"kod": "123456"})[0] == 403
+_d, _j = ist("/esles", {"kod": _kod, "ad": "Dış"}); assert _d == 200 and _j["ad"] == _tm.socket.gethostname() and "mac" in _j and t.anahtarin_adi(_j["anahtar"]) == "Dış"
+assert ist("/esles", {"kod": _kod})[0] == 403; t.unut("Dış")
+_kod = t.kod_uret(uzak=True); t._kod_bitis = 0; assert ist("/esles", {"kod": _kod})[0] == 403
 assert ist("/api/guc", [True])[0] == 401 and ist("/api/guc", [True], A) == (200, True) and ist("/")[0] == 200
 _k = socket.create_connection(("127.0.0.1", _tun.port), timeout=5); _k.sendall(b"GET /telefon.css HTTP/1.1\r\nHost: x\r\n\r\n" * 2); _y = b""
 try:

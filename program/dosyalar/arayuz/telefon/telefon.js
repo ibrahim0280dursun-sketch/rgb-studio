@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 17;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 18;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -95,19 +95,21 @@ async function eylem(ad, ...args) {
   }
 }
 
-// ---- eşleşme: 6 haneli kod; her hane halkanın (halka.js) altıda birini yakar ----
+// ---- eşleşme: 6 haneli kod (ev dışında yalnızca QR'daki uzun kod); her hane halkanın (halka.js) altıda birini yakar ----
 let kod = "", kodHalka = null;
 function kodEkrani() {
   if (kodHalka && !$("kod-ekran").hidden) return;      // zaten açık: yazılan haneler silinmesin
   $("ana").hidden = $("alt-menu").hidden = true;
-  $("kod-ekran").hidden = $("kod-giris").hidden = false;
+  $("kod-ekran").hidden = false;
+  $("kod-giris").hidden = UZAK;
   if (!kodHalka) {
     kodHalka = halkaKur($("kod-ekran"), $("kod-yer"));
     const dugme = (yazi, tikla, sinif = "") => el("button", { className: "dugme tus " + sinif, onclick: tikla }, yazi);
     $("kod-tuslar").append(...[..."123456789"].map((r) => dugme(r, () => kodBas(r))), ...(PC_DEGISIR ? [dugme("Geri", pcDegistir, "yazi")] : []),
       dugme("0", () => kodBas("0"), "sifir"), dugme("Sil", kodSil, "yazi"));
   }
-  kodYaz("", "kod", "Kodu gir", "Bilgisayarda: Telefon > Telefondan kontrol > Telefon ekle");
+  if (UZAK) kodYaz("", "kod", "QR kodu okut", "Bilgisayarda: Telefon > Telefondan kontrol > Ev dışından telefon ekle. Çıkan QR kodu telefonun kamerasıyla okut.");
+  else kodYaz("", "kod", "Kodu gir", "Bilgisayarda: Telefon > Telefondan kontrol > Telefon ekle");
   window.desteYon?.();
 }
 function kodYaz(yeni, durum = "kod", baslik, yazi) {
@@ -125,21 +127,31 @@ function kodBas(r) {
 }
 function kodSil() { if (kod.length < 6) kodYaz(kod.slice(0, -1)); }
 document.addEventListener("keydown", (o) => {
-  if ($("kod-ekran").hidden || o.ctrlKey || o.metaKey || o.altKey) return;
+  if ($("kod-ekran").hidden || $("kod-giris").hidden || o.ctrlKey || o.metaKey || o.altKey) return;
   if (/^\d$/.test(o.key)) kodBas(o.key); else if (o.key === "Backspace") kodSil();
 });
 async function esles() {
   try {
     const yanit = await fetch("/esles", { method: "POST", body: JSON.stringify({ kod, ad: "Telefon" }) });      // ad bilgisayardaki Telefon sayfasından değişir
     const veri = await yanit.json();
-    if (!yanit.ok) return kodYaz("", "yanlis", "Kodu gir", (veri.hata || "Eşleşilemedi") + ". Bilgisayardaki kodu yaz.");
+    if (!yanit.ok) return kodYaz("", "yanlis", UZAK ? "QR kodu yeniden okut" : "Kodu gir", (veri.hata || "Eşleşilemedi") + (UZAK ? ". Bilgisayarda yeni bir QR kod aç." : ". Bilgisayardaki kodu yaz."));
     anahtarYaz(veri.anahtar);
   } catch (e) {
-    return kodYaz("", "yanlis", "Kodu gir", ULASILMIYOR + ". Kodu yeniden yaz.");
+    return kodYaz("", "yanlis", UZAK ? "QR kodu yeniden okut" : "Kodu gir", ULASILMIYOR + (UZAK ? "." : ". Kodu yeniden yaz."));
   }
   kodYaz(kod, "bagli", "Bağlandı", "Kumanda açılıyor.");
   $("kod-giris").hidden = true;
   setTimeout(baslat, 1800);            // halkanın renklenmesi görünsün
+}
+// ev dışında okutulan QR (tarayıcıda açılır): kod uygulamaya verilir; tünelin adresi her açılışta değiştiği için kalıcı bağlantı uygulamada olur
+function davetEkrani(gizli) {
+  const esle = () => { $("davet").hidden = true; kodYaz("", "ara", "Bağlanıyor", ""); kod = gizli; esles(); };
+  kodEkrani();
+  if (!android) return esle();
+  kodYaz("", "bulundu", "Bilgisayarın bulundu", "Uygulama açılmazsa önce son sürümünü indir.");
+  $("davet").hidden = false;
+  $("davet-ac").href = `intent://${location.host}/${gizli}#Intent;scheme=rgbstudio;package=com.rgbstudio.kumanda;end`;
+  $("davet-tarayici").onclick = esle;
 }
 
 // ---- çizim ----
@@ -930,4 +942,5 @@ $("uygulama-yazi").textContent = iphone
 // QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
 const qrKod = location.hash.slice(1);
 history.replaceState(null, "", location.pathname);
-if (anahtar) baslat(); else { kodEkrani(); if (/^\d{6}$/.test(qrKod)) { kodYaz(qrKod); esles(); } }
+if (UZAK && !KABUK && /^[\w-]{16}$/.test(qrKod)) davetEkrani(qrKod);      // telefon.kod_uret(uzak=True)
+else if (anahtar) baslat(); else { kodEkrani(); if (/^\d{6}$/.test(qrKod)) { kodYaz(qrKod); esles(); } }
