@@ -1,0 +1,1 @@
+- Ek ekran: görüntüyü artık programın kendi kodu yakalıyor ve ekran kartında kodluyor; kurarken 120 MB FFmpeg inmiyor, eskiden inen dosya kendiliğinden siliniyor.

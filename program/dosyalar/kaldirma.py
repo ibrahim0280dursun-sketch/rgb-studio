@@ -136,7 +136,7 @@ def ek_ekrani_kaldir():
     """Ek ekran kurulduysa Windows'tan sürücüsünü kaldırır. Program silinmeden önce: betik onun klasöründe."""
     try:
         from studio import ek_ekran
-        if not os.path.isfile(ek_ekran.AYGIT):       # FFmpeg silinmiş olsa da sürücü kalkmalı
+        if not os.path.isfile(ek_ekran.AYGIT):
             return
         hata = ek_ekran.calistir("kaldir")
     except Exception as e:

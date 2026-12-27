@@ -165,7 +165,7 @@ sayfalar.telefon = (() => {
     let cizili = "", mesgul = false;
     const kur = (yazi, sinif, a) => dugme(yazi, sinif, async () => {
       mesgul = true;
-      govde.replaceChildren(aciklama(a ? "FFmpeg indiriliyor (120 MB), sonra sürücü kuruluyor. Windows'un sorularını yanıtla; ekranlar bir an kararabilir…" : "Kaldırılıyor…"));
+      govde.replaceChildren(aciklama(a ? "Sürücü kuruluyor. Windows'un sorularını yanıtla; ekranlar bir an kararabilir…" : "Kaldırılıyor…"));
       const r = await py("ek_ekran_kur", a);
       mesgul = false;
       if (r.uyari) bilgi(r.uyari);
@@ -176,7 +176,7 @@ sayfalar.telefon = (() => {
       if (!zorla && imza === cizili) return;
       cizili = imza;
       if (v.engel) return govde.replaceChildren(aciklama(v.engel));
-      if (!v.kurulu) return govde.replaceChildren(aciklama("Sanal monitör sürücüsü (Virtual Display Driver) ve FFmpeg kurulur. Windows, sürücünün yayıncısını (SignPath Foundation) sorar."),
+      if (!v.kurulu) return govde.replaceChildren(aciklama("Sanal monitör sürücüsü (Virtual Display Driver) kurulur. Windows, sürücünün yayıncısını (SignPath Foundation) sorar."),
         sira(kur("Ek ekranı kur", "ana", true)));
       const dugmeler = (v.yayin ? esit : sira)(...(v.yayin ? [dugme("Ekranı kapat", "", async () => ciz(await py("ek_ekran_kes")))] : []), kur("Ek ekranı kaldır", "tehlike", false));
       dugmeler.classList.add("ust-bosluk");

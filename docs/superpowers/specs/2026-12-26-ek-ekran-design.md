@@ -8,7 +8,8 @@ Android uygulamasında "Ek ekran"a basınca Windows'ta gerçek bir monitör aç�
 ## Kararlar
 - Ekranı Windows'a [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) 26.12.3 (MIT, imzalı) gösterir.
   Dosyaları `dosyalar/ek_ekran/` ile gelir; Sistem > Ek ekran kartından, onayla kurulur. Program kaldırılınca kalkar.
-- Görüntüyü FFmpeg yakalar ve ekran kartında H.264'e çevirir (`ddagrab`). Kurarken `runtime/`a iner, SHA-256'sı sabittir.
+- Görüntüyü `studio/ekran_yayin.py` yakalar ve ekran kartında H.264'e çevirir (2026-12-27; öncesinde inen FFmpeg yapıyordu, İbrahim kaldırmamızı istedi).
+  Aynı 1560 x 720 kayan yazı denemesinde FFmpeg ile eş kalite ve boyut (SSIM 0,944 / 0,941), kodlama ~2 ms.
 - Dokunmak tıklama, sürüklemek fareyle sürükleme, iki parmak kaydırma, uzun basmak sağ tıklama. İzin: var olan `phone_mouse`.
 - Telefon çıkınca ya da bağlantı kopunca ekran kapanır, pencereler öteki ekranlara döner. Program çökerse bir sonraki açılışta kapatılır.
 - Aynı anda tek telefon. Yalnızca ev ağı ve Android uygulaması. Ses gitmez.
