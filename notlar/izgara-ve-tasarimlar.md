@@ -1,0 +1,11 @@
+- Telefon ızgarası: "Işık efekti" ve "Parlaklık" tuşları ile parlaklık kaydırıcısı artık kendi modu olan cihazlara da işliyor (önce hiçbir şey değişmiyordu). İkinci basış önceki hâline döndürür.
+- Işık tuşu ve parlaklık kaydırıcısında neyin değişeceğini seçebilirsin: bütün cihazlar, seçili cihazlar, bir grup, tek tek cihazlar ya da bir şema.
+- Uyut, yeniden başlat ve kapat tuşları önce sorar (Ayarlar'dan kapatılabilir), kaç dakika sonra olacağını seçtirir. Zamanlayıcı kuruluyken tuşta kalan süre yazar, yeniden basınca iptal olur. PC sayfasındaki Güç bölümü sadeleşti.
+- Izgarada sonsuz geçiş: son sayfadan sonra ilk sayfa gelir (Ayarlar'dan kapatılabilir). Sonda her zaman boş bir sayfa durur.
+- Tuş eklerken önce Butonlar, Kaydırıcılar ya da Widgetlar seçilir.
+- Tek bir "Ses" kaydırıcısı var: hangi uygulamaları ayarlayacağını içinden seçersin. Eski uygulama kaydırıcıların kendiliğinden dönüşür.
+- Fan kaydırıcısı bir, birkaç ya da bütün fanları ayarlar; simgesine dokununca sıfırlar, yeniden dokununca eski ayarına döner.
+- Sıcaklık, Fanlar ve Sistem yükü widget'larında hangi değerlerin hangi sırayla görüneceğini seçebilirsin. Değerler ikişerli iner, tek kalan ortada durur.
+- Ses girişi telefondan da değişir (PC > Ses, ızgarada "Ses girişi" tuşu). Yeni "Ses çıkışı" ve "Ses girişi" widget'larında cihaza dokunman yeter.
+- Tuşu komşu sayfaya sürüklerken kullanılan kenar genişledi ve parlıyor.
+- Android uygulaması 2.18: tuş eklerken geri ve ana ekran çubukları çıkmaz, sayfa kaymaz.
