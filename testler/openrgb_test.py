@@ -7,10 +7,10 @@ import rgb_studio as r
 import socket, struct
 from studio.kanal import _recv_exact, Istemci
 yz=lambda s: struct.pack("<H", len(s.encode())+1)+s.encode()+b"\0"
-def paket(v, etkin):
+def paket(v, etkin):      # tür 5: klavye, 19: dizüstü (ASUS TUF); ikisi de klavye sayılır
     mod=lambda ad, i: yz(ad)+struct.pack("<12I" if v>=3 else "<9I", *range(i, i+(12 if v>=3 else 9)))+struct.pack("<H4B", 1, 9, 8, 7, 0)
     bol=lambda ad, tur, n, mat=b"\0\0": yz(ad)+struct.pack("<iIII", tur, 0, 200, n)+mat+(struct.pack("<H", 1)+yz("bölüm")+struct.pack("<iII", 1, 0, n) if v>=4 else b"")
-    g=struct.pack("<i", 5)+yz("Klavye")+b"".join(yz(x) for x in ["Üretici"]*(v>=1)+["açıklama", "1.0", "", "HID: ı"])+struct.pack("<Hi", 2, etkin)+mod("Static", 1)+mod("Direct", 50)
+    g=struct.pack("<i", 5 if v else 19)+yz("Klavye")+b"".join(yz(x) for x in ["Üretici"]*(v>=1)+["açıklama", "1.0", "", "HID: ı"])+struct.pack("<Hi", 2, etkin)+mod("Static", 1)+mod("Direct", 50)
     g+=struct.pack("<H", 2)+bol("Tuşlar", 2, 3, struct.pack("<HII4I", 4, 2, 2, 0, 1, 0xFFFFFFFF, 2))+bol("Şerit", 1, 1)
     g+=struct.pack("<H", 4)+b"".join(yz(f"Key: {k}")+struct.pack("<I", 0) for k in "ABCD")+struct.pack("<H", 4)+bytes(range(16))
     return struct.pack("<I", len(g)+4)+g, mod("Direct", 50)

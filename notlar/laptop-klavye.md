@@ -1,0 +1,1 @@
+- Dizüstü bilgisayarın klavyesi (ASUS TUF gibi) artık Kasa içi altında "Cihaz" değil, Çevre birimleri altında "Klavye"; klavyeye verilen efekt ve tepkiler onu da kapsar
