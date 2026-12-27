@@ -502,6 +502,20 @@ function desteTusu(i) {
   return b;
 }
 function desteSayfaya(j, behavior = "smooth") { const k = $("deste-sayfalar"); k.scrollTo({ [desteDikey() ? "top" : "left"]: j * (desteDikey() ? k.clientHeight : k.clientWidth), behavior }); }
+// öndeki programın sayfası: gecis {no: programın açtığı sayfa, geri: önceki sayfa} | null; hedef: programın sayfası, bağlı değilse -1 -> [yeni gecis, gidilecek sayfa | null]
+function desteGecisi(gecis, simdi, hedef) {
+  if (hedef >= 0) return simdi === hedef ? [gecis?.no === hedef ? gecis : null, null] : [{ no: hedef, geri: gecis?.no === simdi ? gecis.geri : simdi }, hedef];
+  return [null, gecis?.no === simdi ? gecis.geri : null];      // sayfa bu arada elle değiştiyse orada kalır
+}
+let ondeki = null, gecis = null;
+function desteProgram(ad) {
+  if (ad === ondeki || !desteAcik || desteDuzen || surukle || !$("deste-form").hidden || $("pencere").open) return;      // iş bitince sonraki yoklamada geçer
+  ondeki = ad;
+  const hedef = ad ? (deste.programlar || []).findIndex((l) => l.includes(ad)) : -1;
+  let git;
+  [gecis, git] = desteGecisi(gecis, desteSayfa(), hedef < $("deste-sayfalar").children.length ? hedef : -1);
+  if (git !== null) desteSayfaya(git);
+}
 let sonSayfa = -1;
 function desteNokta() {
   const j = desteSayfa();
@@ -736,11 +750,24 @@ function tusFormu(i, yan = false) {
 // ---- ayarlar ----
 const desteAnahtar = (ad, acik, tikla) => { const b = tus(ad, acik, tikla, acik ? "Açık" : "Kapalı"); b.setAttribute("aria-pressed", acik); return b; };
 $("deste-ayar").onclick = async () => {
-  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan }, govde = el("div", { className: "deste-ayarlar" }), baslik = (ad) => el("b", { textContent: ad });
+  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan, programlar: [...(deste.programlar || [])] }, govde = el("div", { className: "deste-ayarlar" }), baslik = (ad) => el("b", { textContent: ad });
   const yaz = (k, d) => { y[k] = d; cizAyar(); };
+  let acikOlan = null;                    // bilgisayarda açık programlar; null: henüz okunmadı
+  const programlar = () => {
+    const bagli = y.programlar[no] || [], l = [...new Set([...bagli, ...(acikOlan || [])])].sort();
+    if (!l.length) return el("p", { className: "ipucu", textContent: !fareAcik ? IZIN_YOK : acikOlan ? "Bilgisayarda açık program yok. Önce programı aç." : "Okunuyor…" });
+    return desteIzgara(...l.map((ad) => desteAnahtar(ad.replace(/\.exe$/, ""), bagli.includes(ad), () => {
+      const secili = bagli.includes(ad);
+      yaz("programlar", Array.from({ length: Math.max(no + 1, y.programlar.length) }, (_, j) => {      // bir program tek sayfayı açar
+        const kalan = (y.programlar[j] || []).filter((x) => x !== ad);
+        return j === no && !secili ? [...kalan, ad] : kalan;
+      }));
+    })));
+  };
   const cizAyar = () => govde.replaceChildren(
     baslik(`Bu sayfanın tuş boyu (${no + 1}. sayfa)`), desteSira(["3x3", "4x2", "5x3", "6x3", "6x4"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
     el("p", { className: "ipucu", textContent: "Her sayfanın boyu ayrıdır: başka sayfanınkini değiştirmek için önce o sayfaya geç." }),
+    baslik("Öndeyken bu sayfayı açan programlar"), programlar(),
     baslik("Sayfa geçişi"), desteSira([[false, "Yatay"], [true, "Dikey"]], !!y.gecis_dikey, (d) => yaz("gecis_dikey", d)),
     baslik("Kaydırıcılar"), desteSira([[false, "Izgarada"], [true, "Sağda sabit"]], y.yan, (d) => yaz("yan", d)),
     ...(y.yan ? [] : [el("p", { className: "ipucu", textContent: "Eklemek için boş bir yere dokun, Kaydırıcı'yı seç." })]),
@@ -749,6 +776,7 @@ $("deste-ayar").onclick = async () => {
       desteAnahtar("Titreşim", y.titre, () => yaz("titre", !y.titre)), desteAnahtar("Yatayda tuşlar açılsın", y.yatay, () => yaz("yatay", !y.yatay))),
     ...(EKRANLI ? [] : [el("p", { className: "ipucu", textContent: KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır." })]));
   cizAyar();
+  if (fareAcik) eylem("tel_programlar").then((l) => { acikOlan = l || []; cizAyar(); });
   if (!await pencere("Tuş ızgarası", "Kaydet", govde)) return;
   const boylar = Array.from({ length: Math.max(no + 1, deste.boylar?.length || 0) }, (_, j) => j === no ? y.boy : deste.boylar?.[j] || deste.boy);
   const yeni = { ...y, boy: deste.boy, boylar };

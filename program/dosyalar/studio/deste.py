@@ -7,10 +7,13 @@ Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
 müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü.
 
+`programlar`: sayfa sırasıyla program adları ([["fc27.exe"], [], ...]); o program öne gelince ızgara o sayfaya geçer. Bir program tek sayfadadır.
+
 Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
 
 Bağlı olduğu modüller: anahtarlar (ADLAR), ekranda (ADRES), tuslar (combo_codes)
 """
+import os
 import re
 
 from .anahtarlar import ADLAR
@@ -52,6 +55,17 @@ def _tus(t, uygulama_mi):
             **({"kapak": t.get("kapak") is not False, "soz": t.get("soz") is True} if is_ == "widget" and d == "muzik" else {})}
 
 
+def _programlar(ham):
+    gorulen, l = set(), []
+    for sayfa in (ham if isinstance(ham, list) else [])[:EN_COK // 8]:
+        adlar = {os.path.basename(x).strip().lower()[:100] for x in (sayfa if isinstance(sayfa, list) else [])[:20] if isinstance(x, str)}
+        l.append(sorted(x for x in adlar - gorulen if x.endswith(".exe")))
+        gorulen |= adlar
+    while l and not l[-1]:
+        l.pop()
+    return l
+
+
 def ad_degisti(s, is_, eski, yeni):
     """Işık şemasının / makronun adı değişti: ızgaradaki ve kayıtlı düzenlerdeki tuşu da izler; kullanıcının verdiği ad kalır. s: ayarlar."""
     def izle(d):
@@ -89,5 +103,5 @@ def temizle(d, uygulama_mi):
     else:
         yan = None
     return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True,
-            "boy": boy, "boylar": boylar, "yan": yan, "acik": bool(d.get("acik", True)),
+            "boy": boy, "boylar": boylar, "programlar": _programlar(d.get("programlar")), "yan": yan, "acik": bool(d.get("acik", True)),
             "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}

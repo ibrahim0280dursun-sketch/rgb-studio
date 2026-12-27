@@ -88,6 +88,9 @@ def sahte_telefon(kopru):
     anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
     kopru.tel_anahtarlar, kopru.tel_anahtar = lambda: anahtar, lambda ad, acik: anahtar.update({ad: acik}) or anahtar
     kopru.uygulama_simge = lambda ac: ""
+    kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
+    onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
+    kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
     kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None, "ana": {"duzey": 42, "sessiz": False},
                                "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
     kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}

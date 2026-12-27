@@ -872,6 +872,7 @@ async function yokla() {
     kipGoster(!!d.kipler);
     isik = i;
     ciz();
+    window.desteProgram?.(d.ondeki);
     window.desteYokla?.();
     pcSekme();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı

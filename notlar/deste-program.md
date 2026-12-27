@@ -1,0 +1,1 @@
+- Telefon tuş ızgarası: bir sayfa programlara bağlanabiliyor (o sayfadayken Ayarlar > "Öndeyken bu sayfayı açan programlar"). Program bilgisayarda öne gelince ızgara o sayfaya geçer, arkaya geçince ya da kapanınca önceki sayfaya döner; sayfayı bu arada elle değiştirdiysen dokunmaz
