@@ -166,9 +166,12 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .simge img { display: block; width: auto; height: clamp(24px, 11vh, 48px); }
 .deste-secim .simge img { height: 32px; }
 .deste-tus .ad, .deste-kay .ad { max-width: 100%; font-size: .9em; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.deste-tus .ad, .deste-kay .ad { flex: none; }      /* sıkışınca yarım satır kalmasın */
+@media (max-height: 480px) { .sik .ad { -webkit-line-clamp: 1; } }
 .deste-tus.renkli { background: color-mix(in srgb, var(--renk) 30%, transparent); border-color: color-mix(in srgb, var(--renk) 70%, transparent); }
 .deste-tus.renkli.secili { background: color-mix(in srgb, var(--renk) 65%, transparent); border-color: var(--renk); }
 .deste-tus.secili { box-shadow: 0 0 14px color-mix(in srgb, var(--renk, var(--vurgu)) calc(var(--parilti) * 100%), transparent); }
+#deste .deste-tus.bekliyor { opacity: .5; transition: opacity .1s .15s; }      /* yanıt hemen gelirse hiç solmaz */
 .deste-tus.bos-yer { opacity: .3; border-style: dashed; background: none; font-size: 1.4em; }
 #deste.duzen #deste-sayfalar { overflow: hidden; }
 #deste.duzen .deste-tus { touch-action: none; }

@@ -1,6 +1,7 @@
 """Arayüzü pencere açmadan, sahte cihazlarla tarayıcıda dener (geliştirme aracı; test takımında değildir).
 
     python testler/arayuz_dene.py [port]   ->  http://127.0.0.1:8766/index.html
+                                               http://127.0.0.1:8766/telefon   (telefon sayfası; ?sayfa=2: yatay ızgaranın o sayfası)
 
 Ayarlar geçici klasördedir. Kopru gerçektir: sayfaya bakmak içindir, dosya seçen ve bilgisayarı değiştiren düğmelere basma."""
 import json, os, sys, threading, time
@@ -12,6 +13,12 @@ UI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "
 KOPRU = b"""<script>window.pywebview = { api: new Proxy({}, { get: (_, ad) => async (...a) =>
   (await fetch("/api/" + ad, { method: "POST", body: JSON.stringify(a) })).json() }) };
 addEventListener("load", () => dispatchEvent(new Event("pywebviewready")));</script></body>"""
+
+
+# telefon sayfası: eşleşmiş sayılır, bilgisayarda da dokunmatik görünür
+TELEFON = b"""<script>localStorage.setItem("anahtar", "dene");
+{ const eski = matchMedia.bind(window); window.matchMedia = (s) => s === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : eski(s); }</script>
+<script src="/gorunum.js">"""
 
 
 class Istek(SimpleHTTPRequestHandler):
@@ -27,6 +34,12 @@ class Istek(SimpleHTTPRequestHandler):
         self.wfile.write(govde)
 
     def do_GET(self):
+        yol = self.path.split("?")[0]
+        if yol == "/telefon":
+            with open(os.path.join(UI, "telefon", "index.html"), "rb") as f:
+                return self._yaz(f.read().replace(b'<script src="/gorunum.js">', TELEFON), "text/html")
+        if os.path.isfile(os.path.join(UI, "telefon", yol[1:])) and yol != "/index.html":      # sayfa dosyalarını kökten ister
+            self.path = "/telefon" + yol
         if self.path.split("?")[0] not in ("/", "/index.html"):
             return super().do_GET()
         with open(os.path.join(UI, "index.html"), "rb") as f:
@@ -66,6 +79,32 @@ def sahte_ses(r, app):
     o.step()
 
 
+def sahte_telefon(kopru):
+    """Telefondan gelen işler bilgisayarda hiçbir şey yapmaz; ızgarada her tuş boyundan bir sayfa durur."""
+    s, bos = kopru._app.s, [None]
+    s["phone_mouse"] = s["phone_power"] = True
+    for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ses_ayar", "zamanla", "oyuna_don"):
+        setattr(kopru, ad, lambda *a: time.sleep(.6) or True)      # gecikme: bekleyen tuş görünsün
+    anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
+    kopru.tel_anahtarlar, kopru.tel_anahtar = lambda: anahtar, lambda ad, acik: anahtar.update({ad: acik}) or anahtar
+    kopru.uygulama_simge = lambda ac: ""
+    kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None, "ana": {"duzey": 42, "sessiz": False},
+                               "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
+    kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}
+    kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
+
+    def tus(is_, d="", ad="", simge="", **ek):
+        return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses"}[d], en=en, boy=boy, **ek)
+    kay, guc, uzun = tus("kaydirici", "ses:ana", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
+    s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4"], "tuslar":
+        [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
+        + [w("isi", 1, 1), w("fanlar", 1, 1), w("ses", 2, 1), None, guc, uzun, kay | {"d": "parlaklik"}, guc]
+        + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
+        + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
+        + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6})
+
+
 if __name__ == "__main__":
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
@@ -73,6 +112,7 @@ if __name__ == "__main__":
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
     Istek.kopru = r.Kopru(app)
+    sahte_telefon(Istek.kopru)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
     threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), partial(Istek, directory=UI)).serve_forever, daemon=True).start()
     print(f"http://127.0.0.1:{port}/index.html", flush=True)

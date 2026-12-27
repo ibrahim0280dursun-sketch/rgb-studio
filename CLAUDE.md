@@ -17,7 +17,7 @@
    uymayan yeni konu için açılır. Yeni modülü de haritaya yaz; haritada olmayan dosya ya da modül takımı düşürür (`harita_eksigi`).
    Motor / App denetimi için `testler/sahte.py` (`kur`, `bekle`) kullan. HTML tarafını yalnızca `gercek_pencere` görür (gerçek pencere açar;
    sayfaların açıldığına ve JavaScript hatası olmadığına bakar): görünüş ve tıklamayı gerçek pencerede dene.
-   Görünüşü pencere açmadan denemek için `testler/arayuz_dene.py` (sahte cihazlarla tarayıcıda), bütün sayfaların görüntüsü ve çizim süresi için `testler/arayuz_olc.py`.
+   Görünüşü pencere açmadan denemek için `testler/arayuz_dene.py` (sahte cihazlarla tarayıcıda; telefon sayfası `/telefon`), bütün sayfaların görüntüsü ve çizim süresi için `testler/arayuz_olc.py` (`telefon`: yatay tuş ızgarası dört ekran boyunda; taşan ya da eşit olmayan tuşu bulur).
    Elle denemeden önce program tepsiden **tamamen kapatılmalı** (tek kopya: açık kalan eski kod bellekte çalışır).
 5. Yeni dosya, taşınan fonksiyon ya da yeni bağımlılık olursa bu dosyayı ve dosyanın başındaki notu güncelle.
 6. Arayüz metinleri ve kullanıcı mesajları **Türkçe**. Seçenek listeleri `tr_key` ile Türkçe alfabeye göre sıralı.

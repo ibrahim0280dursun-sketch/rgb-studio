@@ -899,11 +899,13 @@ function baslat() {
 }
 
 // shortcut: yoklama, gecikme rahatsız ederse WebSocket
+const KARANLIK_TUR = UZAK ? 5 : 10;     // ızgara kararmışken 10 saniyede bir: telefon masada bütün gün açık durabilir
 setInterval(() => {
-  if (!anahtar) return;
+  tur++;
+  if (!anahtar || window.desteKaranlik?.() && tur % KARANLIK_TUR) return;
   yokla();
   sesYokla();
-  if (++tur % (window.desteFanli?.() || ekranda("fan-bolum") ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+  if (tur % (window.desteFanli?.() || ekranda("fan-bolum") ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
 }, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); if (anahtar) surumDenetle(); } });
 

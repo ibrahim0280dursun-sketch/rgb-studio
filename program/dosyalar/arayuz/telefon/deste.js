@@ -277,7 +277,7 @@ async function desteBas(i) {
   const yapilacak = desteGeri(t);
   if (!yapilacak) { uyar(new Error("Zaten açık; dönülecek önceki seçim yok")); return false; }
   if (deste.titre) navigator.vibrate?.(15);
-  desteMesgul.add(i);
+  desteMesgul.add(i); desteCiz();
   try { return await ISLER[t.is].yap(yapilacak) !== null; } finally { desteMesgul.delete(i); desteCiz(); }
 }
 
@@ -374,7 +374,7 @@ function desteCiz() {
     const kap = $("deste-sayfalar"), acikSayfa = desteSayfa(), dolu = sahipler(deste.tuslar, deste);
     const son = deste.tuslar.length ? sayfasi(deste.tuslar.length - 1, deste).no + 1 : 0, liste = sayfalar(deste).slice(0, Math.max(3, son + (desteDuzen ? 1 : 0))), sayfa = liste.length;      // boş da olsa üç sayfa
     kap.replaceChildren(...liste.map((p) => {
-      const kare = el("div", { className: "deste-sayfa" }, ...sayfaYerleri(p).filter((i) => i < DESTE_EN_COK && (dolu[i] ?? i) === i).map((i) => {
+      const kare = el("div", { className: "deste-sayfa" + (p.r > 3 ? " sik" : "") }, ...sayfaYerleri(p).filter((i) => i < DESTE_EN_COK && (dolu[i] ?? i) === i).map((i) => {
         const b = desteTusu(i), [en, boy] = olcu(deste.tuslar[i]);
         b.style.gridArea = `${Math.floor((i - p.bas) / p.s) + 1} / ${(i - p.bas) % p.s + 1} / span ${boy} / span ${en}`;
         return b;
@@ -400,7 +400,7 @@ function desteCiz() {
     const t = deste.tuslar[b.dataset.yer];
     if (!t) continue;
     const acikMi = ISLER[t.is].acikMi, engel = !!desteEngel(t), yanik = !desteDuzen && !engel && !!acikMi?.(t.d);
-    b.classList.toggle("secili", yanik); b.classList.toggle("soluk", engel);
+    b.classList.toggle("secili", yanik); b.classList.toggle("soluk", engel); b.classList.toggle("bekliyor", desteMesgul.has(+b.dataset.yer));
     if (acikMi) b.setAttribute("aria-pressed", yanik);
   }
   for (const b of $("deste-orta").querySelectorAll(".deste-kay, .deste-widget")) b.yenile();
@@ -505,7 +505,7 @@ function desteSayfaya(j, behavior = "smooth") { const k = $("deste-sayfalar"); k
 let sonSayfa = -1;
 function desteNokta() {
   const j = desteSayfa();
-  if (j !== sonSayfa) { sonSayfa = j; if (deste && desteFanli()) fanYokla(); }      // sıcaklık / fan sayfasına gelince beklemeden okunur
+  if (j !== sonSayfa) { sonSayfa = j; if (deste) desteTazele(); }      // gelinen sayfanın verisi beklemeden okunur
   [...$("deste-noktalar").children].forEach((b, k) => b.toggleAttribute("aria-current", j === k));
 }
 $("deste-sayfalar").addEventListener("scroll", desteNokta, { passive: true });
@@ -853,14 +853,25 @@ async function desteOku() {
 function desteYokla() {
   if (!deste) return desteOku();
   desteCiz();
-  if (desteAcik && deste.tuslar.some((t) => t?.is === "makro")) klavyeOku().then(desteCiz);
-  if (desteAcik && deste.tuslar.some((t) => t?.is === "anahtar")) anahtarOku().then(desteCiz);
+  desteVeri();
+}
+// ana yoklamada gelmeyen veri: yalnızca görünen sayfada onu kullanan tuş varken okunur
+function desteVeri() {
+  if (desteGorunur((t) => t.is === "makro")) klavyeOku().then(desteCiz);
+  if (desteGorunur((t) => t.is === "anahtar")) anahtarOku().then(desteCiz);
   if (desteGorunen("muzik")) calanOku().then(desteCiz);
 }
-// şu an ekrandaki sayfada bu widget var mı: verisi yalnızca o zaman sık okunur
-const desteGorunen = (...d) => desteAcik && $("deste-form").hidden && $("deste-karanlik").hidden && deste.tuslar.some((t, i) => t?.is === "widget" && d.includes(t.d) && sayfasi(i, deste).no === desteSayfa());
+function desteTazele() {
+  desteVeri(); sesYokla();
+  if (desteFanli()) fanYokla();
+}
+function desteKaranlik() { return !$("deste-karanlik").hidden; }
+// şu an ekrandaki sayfada (sağdaki sabit şerit her sayfadadır) f'ye uyan tuş var mı
+const desteGorunur = (f) => desteAcik && $("deste-form").hidden && !desteKaranlik()
+  && (deste.tuslar.some((t, i) => t && f(t) && sayfasi(i, deste).no === desteSayfa()) || !!deste.yan?.some((t) => t && f(t)));
+const desteGorunen = (...d) => desteGorunur((t) => t.is === "widget" && d.includes(t.d));
 function desteFanli() { return desteGorunen("isi", "fanlar"); }
-function desteSesli() { return desteAcik && deste.tuslar.some((t) => t && (t.is === "sessiz" || t.is === "cikis" || sesliKay(t))) || desteAcik && !!deste.yan?.some(sesliKay) || desteGorunen("ses"); }
+function desteSesli() { return desteGorunen("ses") || desteGorunur((t) => t.is === "sessiz" || t.is === "cikis" || sesliKay(t)); }
 
 // ---- kararma: ekran açık kalırken bir süre dokunulmazsa ----
 let karartSayac = 0, kabukHali = "";
@@ -890,6 +901,9 @@ document.addEventListener("visibilitychange", () => {
   uyandir();
 });
 // katman biraz geç kalkar: karanlıktaki dokunuşun tıklaması alttaki tuşa düşmesin
-$("deste-karanlik").onpointerup = $("deste-karanlik").onpointercancel = () => setTimeout(() => { $("deste-karanlik").hidden = true; }, 350);
+$("deste-karanlik").onpointerup = $("deste-karanlik").onpointercancel = () => setTimeout(() => {
+  $("deste-karanlik").hidden = true;
+  yokla(); if (deste) desteTazele();      // karanlıkta seyrek okunuyordu
+}, 350);
 
 desteOku();
