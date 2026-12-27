@@ -49,7 +49,7 @@ def diskte():
 v = k.eq()                                                            # cihazlar okunmadan önce
 assert v["hedef"] is None and v["bant"] == [0] * 19 and not v["acik"] and not v["kurulu"] and v["yazi"] == ""
 assert "hata" in k.eq_bant([1] * 19) and "hata" in k.eq_kaydet("Ev") and "hata" in k.eq_kur() and ayar() == e.eq_temizle({}) and not isler
-def gec(cur): r.OUTPUTS.view = {"active": {"kulak": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}, "cur": cur, "head": None, "head_on": True}
+def gec(cur): r.OUTPUTS.view = {"active": {"kulak": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}, "cur": cur, "off": set()}
 gec("kulak"); v = k.eq(); json.dumps(v)
 assert v["hedef"] == {"id": "kulak", "ad": "Kulaklık"} and v["bantlar"] == list(e.BANTLAR) and [x["ad"] for x in v["hazir"]] == list(e.HAZIR)
 

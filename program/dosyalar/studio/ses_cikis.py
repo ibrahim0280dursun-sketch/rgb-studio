@@ -1,6 +1,6 @@
 """Ses çıkışı önceliği: Windows'un varsayılan ses çıkışını, kullanıcının sıraladığı listede kullanılabilir olan
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
-USB alıcısı dinlenerek anlaşılır; alıcıya yalnızca açılışta tek bir durum sorgusu yazılır. Otomatik geçişte aynı aygıtın mikrofonu da
+USB alıcısından anlaşılır: alıcı dinlenir, açılışta (Nova 3P'de 3 sn'de bir) durum sorgusu yazılır. Otomatik geçişte aynı aygıtın mikrofonu da
 varsayılan ses girişi olur, ses o aygıttan ayrılınca önceki giriş döner. Tekil nesne: OUTPUTS.
 
 Bağlı olduğu modüller: dpi, kayit, ozellikler, ses
@@ -16,13 +16,14 @@ from .dpi import hid_path
 from .ses import AUDIO, com_init
 from .kayit import write_log
 
-# shortcut: açık / kapalı bilgisi yalnızca Arctis Nova 4 için (raporları dinlenerek bulundu); başka kablosuz
-# kulaklık gelince tabloya çevir. Diğer cihazlar Windows'un "etkin" bilgisine göre değerlendirilir.
-HEADSET_HID = "vid_1038&pid_12f2&mi_05"            # USB alıcının durum kanalı
-HEADSET_SPEAKER = "Arctis Nova 4"                  # Windows ses cihazı adında geçen parça
+# Açık / kapalı bilgisi alıcısından okunan kulaklıklar: {Windows ses cihazı adında geçen parça: (USB kimliği, sürekli sorulsun mu)}.
+# Nova 3P'nin açılıp kapanınca kendiliğinden haber verdiği doğrulanmadı (sorgusu HeadsetControl'den), o yüzden sorulur.
+# Diğer cihazlar Windows'un "etkin" bilgisine göre değerlendirilir.
+HEADSETS = {"Arctis Nova 4": ("vid_1038&pid_12f2", False), "Arctis Nova 3P": ("vid_1038&pid_2269", True)}
+HEADSET_HID = "&mi_05"                             # USB alıcının durum kanalı
 HEADSET_ON, HEADSET_OFF = b"\xb9\x03", b"\xb9\x02"   # rapor[1:3]: kulaklık bağlandı / koptu
 HEADSET_REPORT = 65
-HEADSET_ASK_HID = "vid_1038&pid_12f2&mi_03"        # durum sorgusu kanalı
+HEADSET_ASK_HID = "&mi_03"                         # durum sorgusu kanalı
 HEADSET_ASK = b"\x00\xb0"                          # cevap rapor[1:3]: b0 03 açık / b0 02 kapalı (denenerek bulundu)
 
 
@@ -30,17 +31,27 @@ def otomatik(s):
     return bool(s.get("audio_auto")) and ozellikler.acik(s, "ses")
 
 
-def pick_speaker(order, hidden, active, head=None, head_on=True):
-    """Öncelik sırasında kullanılabilir ilk cihaz: gizli değil, Windows'ta etkin, kulaklıksa açık. Yoksa None."""
+def headset_name(name):
+    """Ses cihazının adındaki tanınan kulaklık (HEADSETS anahtarı); değilse None."""
+    return next((h for h in HEADSETS if h in name), None)
+
+
+def yeni_yer(order, dev, name):
+    """İlk kez görülen cihazı sıraya koyar: tanınan kulaklık en üste (açılınca ses ona geçsin), öteki sona."""
+    order.insert(0 if headset_name(name) else len(order), dev)
+
+
+def pick_speaker(order, hidden, active, off=()):
+    """Öncelik sırasında kullanılabilir ilk cihaz: gizli değil, Windows'ta etkin, kapalı kulaklık (off) değil. Yoksa None."""
     for i in order:
-        if i in active and i not in hidden and (i != head or head_on):
+        if i in active and i not in hidden and i not in off:
             return i
     return None
 
 
-def headset_path(tag=None):
-    """Alıcının HID yolu (Raw Input cihaz listesinden); takılı değilse None. tag: aranan kanal (varsayılan durum kanalı)."""
-    return hid_path(tag or HEADSET_HID)
+def headset_path(head, kanal=HEADSET_HID):
+    """Kulaklığın alıcısının HID yolu (Raw Input cihaz listesinden); takılı değilse None."""
+    return hid_path(HEADSETS[head][0] + kanal)
 
 
 def _com_create(clsid, iid):
@@ -160,12 +171,13 @@ def mic_of(speaker, mics):
 
 
 class OutputSwitch:
-    """İki kalıcı iş parçacığı: 'ses çıkışı' cihazları izleyip geçişi yapar, 'kulaklık' alıcıyı dinler."""
+    """Kalıcı iş parçacıkları: 'ses çıkışı' cihazları izleyip geçişi yapar, her kulaklığınki onun alıcısını dinler."""
 
     def __init__(self):
         self.kick = threading.Event()
-        self.head_on = None       # None: durumu bilinmiyor (alıcı yok, ayar kapalı ya da sorguya cevap gelmedi)
-        self.view = None          # arayüz için son durum {"active", "cur", "head", "head_on"}
+        self.heads = {}           # {kulaklık: açık mı}; yoksa durumu bilinmiyor (alıcı yok, ayar kapalı ya da sorguya cevap gelmedi)
+        self.mic_ayar = None      # `audio_mic`in son adımdaki hâli
+        self.view = None          # arayüz için son durum {"active", "cur", "off": kapalı kulaklıklar}
         self.avail = None
         self.get_s = self.on_change = None
         self.kaydet = lambda: None
@@ -179,7 +191,8 @@ class OutputSwitch:
         if sys.platform == "win32" and not self.started:
             self.started = True
             threading.Thread(target=self._watch, daemon=True, name="ses çıkışı").start()
-            threading.Thread(target=self._listen, daemon=True, name="kulaklık").start()
+            for head in HEADSETS:
+                threading.Thread(target=self._listen, args=(head,), daemon=True, name=f"kulaklık {head}").start()
 
     def refresh(self):
         """Sıra / gizleme / ayar değişti: listeyi hemen yeniden değerlendir."""
@@ -189,22 +202,23 @@ class OutputSwitch:
         s = self.get_s()
         active, cur = list_speakers(), default_speaker_id()
         onceki = self.view["cur"] if self.view else cur
-        head = next((i for i, n in active.items() if HEADSET_SPEAKER in n), None)
+        heads = dict(self.heads)
         # durumu bilinmeyen kulaklık: ses şu an ondaysa açık say, değilse kapalı
-        head_on = self.head_on if self.head_on is not None else cur == head
-        avail = (tuple(sorted(active)), self.head_on)
+        off = {i for i, n in active.items() if (h := headset_name(n)) and not heads.get(h, i == cur)}
+        avail = (tuple(sorted(active)), heads)
         # yalnızca kullanılabilir cihazlar değişince geç: kullanıcının Windows'tan elle seçtiği cihaza dokunma
         degisti = forced or avail != self.avail
         if degisti and otomatik(s):
             order = list(s.get("audio_order") or [])
-            order += [i for i in active if i not in order]
-            target = pick_speaker(order, s.get("audio_hidden") or [], active, head, head_on)
+            for i in [i for i in active if i not in order]:
+                yeni_yer(order, i, active[i])
+            target = pick_speaker(order, s.get("audio_hidden") or [], active, off)
             if target and target != cur:
                 set_default_speaker(target)
                 cur = target
                 AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
         self.avail = avail
-        view = {"active": active, "cur": cur, "head": head, "head_on": head_on}
+        view = {"active": active, "cur": cur, "off": off}
         if view != self.view:
             self.view = view
             self.on_change()
@@ -213,11 +227,18 @@ class OutputSwitch:
     def _mikrofon(self, s, cur, degisti, gecti):
         """Ses otomatik geçişle mikrofonlu bir aygıta geçtiyse (gecti) girişi de ona alır, ayrılınca önceki girişe döner.
         Önceki giriş ayarda durur (`audio_mic_once`): program kulaklık açıkken yeniden başlayabilir.
+        `audio_mic` kulaklık kullanılırken değişirse hemen uygulanır: mikrofon bazen takılı olmaz.
         shortcut: mikrofonu çıkışından saniyeler sonra görünen aygıtta (bazı Bluetooth) giriş değişmez; gerekirse birkaç adım beklet."""
-        kayit, acik = s.get("audio_mic_once"), otomatik(s) and s.get("audio_mic", True)
+        kayit, istenir = s.get("audio_mic_once"), bool(s.get("audio_mic", True))
+        acik = otomatik(s) and istenir
+        if istenir and self.mic_ayar is False:
+            degisti = gecti = True
+        self.mic_ayar = istenir
         if not kayit and not (acik and gecti):
             return
         simdi, mics, yeni = default_mic_id(), list_mics(), kayit      # bu sırayla: arada çıkarılan mikrofon elle değişmiş sanılmasın
+        if kayit and not istenir and simdi == kayit["mic"] and kayit["once"] in mics:
+            set_default_mic(kayit["once"])      # "Ses girişi de değişsin" kapatıldı: önceki mikrofona dön
         if kayit and (not acik or kayit["mic"] in mics and simdi != kayit["mic"]):
             yeni = None                         # ayar kapandı ya da giriş arada elle değiştirildi: dokunma
         if acik and degisti:
@@ -248,27 +269,41 @@ class OutputSwitch:
                     self.error = repr(e)
                     write_log(f"Ses çıkışı değiştirilemedi: {e!r}", "ses çıkışı")
 
-    def _ask(self, k32):
-        """Açılışta kulaklık açık mı: alıcıya tek bir durum sorgusu yazar (ayar değiştirmez), cevabı okur.
-        Ayrı iş parçacığında çalışır: alıcı cevap vermezse okuma sonsuza kadar bekler, dinleyiciyi tutmasın."""
-        path = headset_path(HEADSET_ASK_HID)
+    def _ask_loop(self, k32, head):
+        """Açılışta bir kez, gerekiyorsa alıcı takılı kaldıkça 3 sn'de bir sorar. Ayrı iş parçacığında çalışır: alıcı cevap
+        vermezse okuma sonsuza kadar bekler, dinleyiciyi tutmasın."""
+        while self._ask(k32, head) and HEADSETS[head][1]:
+            time.sleep(3)
+            while not otomatik(self.get_s()):
+                time.sleep(2)
+
+    def _ask(self, k32, head):
+        """Kulaklık açık mı: alıcıya bir durum sorgusu yazar (ayar değiştirmez), cevabı okur. Alıcıya ulaşılamadıysa False."""
+        path = headset_path(head, HEADSET_ASK_HID)
         h = k32.CreateFileW(path, 0xC0000000, 3, None, 3, 0, None) if path else None
         if h in (None, ctypes.c_void_p(-1).value):
-            return
+            return False
         out, buf = ctypes.create_string_buffer(HEADSET_ASK, HEADSET_REPORT), ctypes.create_string_buffer(HEADSET_REPORT)
         got = ctypes.c_uint()
-        if k32.WriteFile(h, out, HEADSET_REPORT, ctypes.byref(got), None):
+        ok = k32.WriteFile(h, out, HEADSET_REPORT, ctypes.byref(got), None)
+        if ok:
             for _ in range(5):                         # araya giren başka raporları atla
-                if not k32.ReadFile(h, buf, HEADSET_REPORT, ctypes.byref(got), None):
+                if not (ok := k32.ReadFile(h, buf, HEADSET_REPORT, ctypes.byref(got), None)):
                     break
                 if buf.raw[1] == HEADSET_ASK[1]:
-                    if self.head_on is None:           # bu arada açma / kapama olayı geldiyse o geçerli
-                        self.head_on = buf.raw[2] == 3
-                        self.kick.set()
+                    # tek sorguda, bu arada açma / kapama olayı geldiyse o geçerli
+                    if head not in self.heads or HEADSETS[head][1]:
+                        self._durum(head, buf.raw[2] != 2)
                     break
         k32.CloseHandle(h)
+        return bool(ok)
 
-    def _listen(self):
+    def _durum(self, head, on):
+        if self.heads.get(head) != on:
+            self.heads[head] = on
+            self.kick.set()
+
+    def _listen(self, head):
         k32 = ctypes.WinDLL("kernel32")
         k32.CreateFileW.restype = ctypes.c_void_p
         k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
@@ -281,20 +316,19 @@ class OutputSwitch:
             if not otomatik(self.get_s()):     # ayar kapalıyken alıcıya hiç dokunma
                 time.sleep(2)
                 continue
-            path = headset_path()
+            path = headset_path(head)
             # yalnızca okuma + paylaşımlı: GG ya da başka program aynı anda açabilir
             h = k32.CreateFileW(path, 0x80000000, 3, None, 3, 0, None) if path else None
             if h in (None, ctypes.c_void_p(-1).value):
                 time.sleep(10)                         # alıcı takılı değil: ara sıra yeniden bak
                 continue
-            threading.Thread(target=self._ask, args=(k32,), daemon=True, name="kulaklık sorgusu").start()
+            threading.Thread(target=self._ask_loop, args=(k32, head), daemon=True, name=f"kulaklık sorgusu {head}").start()
             while k32.ReadFile(h, buf, HEADSET_REPORT, ctypes.byref(got), None):
                 ev = buf.raw[1:3]
                 if ev in (HEADSET_ON, HEADSET_OFF):
-                    self.head_on = ev == HEADSET_ON
-                    self.kick.set()
+                    self._durum(head, ev == HEADSET_ON)
             k32.CloseHandle(h)
-            self.head_on = None                        # alıcı çıkarıldı
+            self.heads.pop(head, None)                 # alıcı çıkarıldı
             time.sleep(10)
 
 
@@ -303,7 +337,7 @@ OUTPUTS = OutputSwitch()
 
 # ---- arayüz için (kopru) ----
 def audio_rows(s, view):
-    """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıranın sonuna,
+    """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıraya (`yeni_yer`),
     adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.
     Dönüş: {"shown": [{"id", "name", "state", "active"}], "hidden": [{"id", "name"}]};
     state: "current" (şu an kullanılan) / "missing" (bağlı değil) / "off" (kulaklık kapalı) / "ready"."""
@@ -317,7 +351,7 @@ def audio_rows(s, view):
     for dev in [i for i in active if i not in order]:
         old = next((i for i in order if i not in active and names.get(i) == active[dev]), None)
         if old is None:
-            order.append(dev)
+            yeni_yer(order, dev, active[dev])
         else:
             order[order.index(old)] = dev
             hidden = [dev if i == old else i for i in hidden]
@@ -337,14 +371,14 @@ def audio_rows(s, view):
             return "current"
         if dev not in active:
             return "missing"
-        return "off" if dev == view["head"] and not view["head_on"] else "ready"
+        return "off" if dev in view["off"] else "ready"
     return {"shown": [{"id": d, "name": names.get(d, d), "state": state(d), "active": d in active}
                       for d in order if d not in hidden],
             "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names]}
 
 
 def audio_forget(s, active):
-    """Yenile: Windows'un artık etkin görmediği çıkışları görünen ve gizlenen listeden siler. Cihaz yeniden takılırsa sona eklenir."""
+    """Yenile: Windows'un artık etkin görmediği çıkışları görünen ve gizlenen listeden siler. Cihaz yeniden takılırsa yeni gibi eklenir."""
     if not active:                    # ses hizmeti yeniden başlıyor olabilir: bütün sıra silinmesin
         return
     for k in ("audio_order", "audio_hidden"):
