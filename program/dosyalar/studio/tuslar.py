@@ -59,7 +59,7 @@ def key_id(vk, sc, ext):
 
 # Durum raporu gönderen düğmeler: rapor düğmeden başka şey de taşır (Rival 5 DPI düğmesi: kademe sayısı, etkin sıra ve
 # kademelerin baytları; kademeler değişince rapor da değişir, eski kimlikle eşleşmez). Kimlik raporun sabit başıdır (13.10).
-_STATUS = ("hid:1038:183C:FFC1:00ad",)
+_STATUS = ("hid:1038:183C:FFC1:00ad", "hid:1038:184C:FFC0:001b", "hid:1038:184C:FF00:001b")     # Rival 5; Rival 3 (iki üretici koleksiyonu)
 
 
 def canon_key(k):
@@ -130,12 +130,15 @@ def clean_keys(cfg):
     extra = []
     for x in cfg.get("extra") or []:
         x = {**x, "k": canon_key(x.get("k"))} if isinstance(x, dict) else x
-        if isinstance(x, dict) and _SOURCE.match(str(x.get("k"))) and x["k"] != "mouse:left" and all(e["k"] != x["k"] for e in extra):
+        if isinstance(x, dict) and _SOURCE.match(str(x.get("k"))) and x["k"] != "mouse:left":
             dev = ":".join(x["k"].split(":")[1:3]) if x["k"].startswith("hid:") else x.get("dev")
+            dev = dev if _DEVICE.match(str(dev)) else ""
+            if any(e["k"] == x["k"] and e["dev"] == dev for e in extra):       # iki cihaz aynı kodu gönderebilir: ayrı tuşlardır
+                continue
             pos = [max(0.0, min(1.0, float(v))) if isinstance(v, (int, float)) else None for v in (x.get("x"), x.get("y"))]
             extra.append({"k": x["k"], "name": str(x.get("name") or "").strip()[:40] or x["k"],
                           "kind": "fare" if x.get("kind") == "fare" else "klavye",
-                          "dev": dev if _DEVICE.match(str(dev)) else "", "x": pos[0], "y": pos[1]})
+                          "dev": dev, "x": pos[0], "y": pos[1]})
     return {"on": bool(cfg.get("on")), "profiles": profiles, "macros": macros, "extra": extra}
 
 
@@ -317,6 +320,7 @@ class KeyMap:
         self.active_dev = {}         # geçerli profilin cihaza özel atamaları: cihaz -> {kimlik: eylem}
         self.dev_keys = frozenset()  # cihaza özel ataması olan kimlikler (bunların cihazı beklenir)
         self.hid_keys = frozenset()  # tanılamayla eklenmiş cihaz düğmeleri (tepkiler._hid_button raporları bunlara eşler)
+        self.shared = frozenset()    # birden çok cihaza eklenmiş tuşlar (ikisi de F13 gönderen iki fare)
         self.devices = input_devices     # takılı klavyeler / fareler (testler değiştirir)
         self.sole = {}               # türünün takılı tek cihazı: {"klavye": kimlik, "fare": kimlik}
         self.hook_at = {}            # kimlik -> kancada son görüldüğü an (Raw Input'tan çalıştırma çift olmasın)
@@ -343,6 +347,8 @@ class KeyMap:
         cfg = clean_keys(cfg)
         self.profiles, self.macros = cfg["profiles"], {m["name"]: m for m in cfg["macros"]}
         self.hid_keys = frozenset(x["k"] for x in cfg["extra"] if x["k"].startswith("hid:"))
+        codes = [x["k"] for x in cfg["extra"]]
+        self.shared = frozenset(k for k in codes if codes.count(k) > 1)
         self.on = cfg["on"] and self.izin
         self.stop_all()                                   # ayar değişti: çalışan makrolar durur
         self.pick_profile()
@@ -423,7 +429,7 @@ class KeyMap:
         penceresi öndeyken çalışıyordu)."""
         if kid in _EXTRA_KEYS:
             devs = [d for d, m in self.active_dev.items() if kid in m]
-            return devs[0] if len(devs) == 1 else None
+            return devs[0] if len(devs) == 1 and kid not in self.shared else None
         dev = self.sole.get("fare" if kid.startswith(("mouse:", "wheel:")) else "klavye")
         return dev if kid in self.active_dev.get(dev, ()) else None
 

@@ -146,6 +146,14 @@ TAK["klavye"].pop()
 # farenin F13-F24 gönderen düğmesi (Rival 5): program arka plandayken, yani yalnızca kancadan; birden çok klavye olsa da
 K.configure({"on": True, "profiles": [{"map": {}, "dev": {"1038:183C": {"sc:66": {"t": "key", "k": "vk:B3"}}}}]}); giden.clear()
 assert K.event("sc:66", True) and K.event("sc:66", False); bekle(); assert giden == [("vk:B3", True), ("vk:B3", False)], giden
+# aynı kodu gönderen iki fare: tuşları ayrı kayıttır, öteki farenin basışı ilkinin atamasını çalıştırmaz
+iki = r.clean_keys({"on": True, "extra": [{"k": "sc:66", "name": "5", "kind": "fare", "dev": d} for d in ("1038:183C", "1038:184C", "1038:184C")],
+                    "profiles": [{"map": {}, "dev": {"1038:183C": {"sc:66": {"t": "key", "k": "vk:B3"}}}}]})
+assert [x["dev"] for x in iki["extra"]] == ["1038:183C", "1038:184C"], iki["extra"]
+K.configure(iki); giden.clear()
+for d in ("1038:184C", "1038:183C"):
+    assert K.event("sc:66", True) is False; K.raw(d, "sc:66", True); K.event("sc:66", False); K.raw(d, "sc:66", False); bekle()
+    assert giden == ([] if d == "1038:184C" else [("vk:B3", True), ("vk:B3", False)]), (d, giden)
 K.configure({"on": True, "extra": t["extra"], "profiles": [{"map": {"sc:10": {"t": "key", "k": B}, H: {"t": "key", "k": "vk:B3"}}}]})
 # cihaz düğmesi (HID raporu): yutulamaz, ataması çalışır; tanılama: tuşlar yutulur, tuş ve cihazı görülür
 giden.clear(); K.hid(H); K.hid(H); K.hid("hid:1038:183C:FFC0:0200"); bekle()                                                 # bas / bırak iki rapor: bir kez çalışır
@@ -238,6 +246,9 @@ L, C = "hid:1038:183C:FFC1:00ad02001f2c0000", "hid:1038:183C:FFC1:00ad"
 cf = r.clean_keys({"on": True, "profiles": [{"name": "a", "map": {L: {"t": "dpi"}}}], "extra": [{"k": L, "name": "dpi", "kind": "fare"}]})
 assert cf["profiles"][0]["map"] == {C: {"t": "dpi"}} and cf["extra"][0]["k"] == C and r.INPUT._hid_button("hid:1038:183C:FFC1:00ad02011f280000") == C
 r.KEYS.configure({"on": True, "profiles": [{"name": "a", "map": {C: {"t": "dpi"}}}]}); hit.clear(); r.KEYS.hid(C); time.sleep(0.1); assert hit == []
+# Rival 3'ün kendi DPI düğmesi de durum raporudur: "DPI değiştir" atanınca Rival 5'in kademesini değiştirmesin
+R3 = r.canon_key("hid:1038:184C:FFC0:001b000201121b00"); assert R3 == "hid:1038:184C:FFC0:001b"
+r.KEYS.configure({"on": True, "profiles": [{"name": "a", "map": {R3: {"t": "dpi"}}}]}); r.KEYS.hid(R3); time.sleep(0.1); assert hit == []
 r.KEYS.configure({"on": True, "profiles": [{"name": "a", "map": {C: {"t": "key", "k": "sc:1E"}}}]}); got = []; r.KEYS.send = lambda *a: got.append(a)
 r.KEYS.hid(C); time.sleep(0.2); assert got == [("sc:1E", True), ("sc:1E", False)], got
 r.KEYS.send = lambda *a: None
