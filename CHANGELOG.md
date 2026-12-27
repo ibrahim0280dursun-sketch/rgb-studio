@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.106
+- SteelSeries Rival 3 bazı bilgisayarlarda ilk renklerden sonra donup kalıyordu. Işıkları artık OpenRGB üzerinden değil, doğrudan ve farenin kaldırdığı hızda yazılıyor.
+
 ## 14.105
 - Tuşlar: program açıkken takılan farenin ya da klavyenin düğmesi artık doğru cihaza kaydedilir (önceden cihazı bilinmiyordu, ör. Rival 3'ün DPI düğmesi)
 - Tuşlar: tanılanan yeni tuş, basıldığı cihazın listesinde açılır; aynı kodu gönderen iki fare ya da klavyenin tuşları ayrı ayrı eklenir
