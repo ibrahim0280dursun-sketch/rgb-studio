@@ -370,6 +370,8 @@ assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enu
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
 assert [t and (t["en"], t["boy"]) for t in k.deste_kaydet({"karanlik_saat": True, "tuslar": [_w("saat", 0, 0), _w("yuk", 2, 1)]})["tuslar"]] == [(1, 1), (2, 1)] and app.s["deste"]["karanlik_saat"]
+v = k.deste_kaydet({"saat_kay": "dikey", "saat_x": 100, "saat_y": 7, "saat_boy": [], "saat_isik": 85})      # kararınca saat: seçenek dışı değer varsayılana döner
+assert [v[x] for x in ("saat_kay", "saat_x", "saat_y", "saat_boy", "saat_isik")] == ["dikey", 100, 50, 22, 85], v
 assert k.deste_kaydet({"boylar": "x"})["boylar"] == []
 # şemalar: tek sayfa ve bütün sayfalar ayrı saklanır, aynı ad üstüne yazar; şemadaki uygulama düzenden silinse de yüklenebilir
 k.deste_kaydet({"tuslar": [_o]})
@@ -438,6 +440,17 @@ const esit = (a, b) => { if (String(a) !== String(b)) throw new Error(a + " != "
 esit(bak(), "false,false"); sayfa = 1; esit(bak(), "true,true");
 gizli["deste-karanlik"] = false; esit(bak(), "false,false"); gizli["deste-karanlik"] = true; gizli["deste-form"] = false; esit(bak(), "false,false"); gizli["deste-form"] = true;
 sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); desteAcik = false; esit(bak(), "false,false");
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # kararınca saat: bir kenardan ötekine düzenli gider gelir, öteki yönde seçilen yerde durur; sabitse hiç kımıldamaz. Varsayılanlar iki tarafta aynı
+    import studio.deste as _ds
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = _d[_d.index("const SAAT ="):_d.index("function karanlikSaat")] + "const V = " + json.dumps({x: l[0] for x, l in _ds.SAAT.items()}) + """;
+const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
+esit(SAAT, V);
+const yerler = (kay) => [0, .5, 1, 1.5, 2].map((n) => saatYeri({ saat_kay: kay, saat_x: 0, saat_y: 100 }, n * SAAT_TUR));
+esit(yerler("yatay"), [[0, 100], [50, 100], [100, 100], [50, 100], [0, 100]]);
+esit(yerler("dikey"), [[0, 0], [0, 50], [0, 100], [0, 50], [0, 0]]); esit(yerler("sabit"), Array(5).fill([0, 100]));
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # değer girilen pencerede Enter ana düğmeye basar: önce alan yazılanı işler (change), Enter açılan uyarıya geçmez
