@@ -92,6 +92,37 @@ for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True,
          mock.patch.object(k, "line", lambda s="": yazi.append(s)):
         k.kamerayi_kaldir()
     assert cagri == ["kaldir"] * var and len(yazi) == var and beklenen in "".join(yazi), (var, hata)
+# DLL kullanımdayken (yüklüyken) kaldırma ve yeniden kurma da biter; yarım kurulum kurulu sayılmaz (14.89: kayıt silinip dosya kalıyordu)
+import ctypes, uuid, winreg
+_kd = tempfile.mkdtemp(dir=td); _hedef = os.path.join(_kd, "RGB Studio Kamera", "kamera.dll"); _anahtar = rf"Software\RGBStudioDeneme{uuid.uuid4().hex}"
+_ps = open(os.path.join(kamera.KAYNAK, "kamera_eklentisi.ps1"), encoding="utf-8-sig").read()
+for _a, _b in ((r"HKLM:\SOFTWARE\Classes\CLSID", "HKCU:\\" + _anahtar), ("if (-not ([Security", "if ($false -and -not ([Security"), ("$env:ProgramFiles", _kd), ('"FrameServer", "FrameServerMonitor"', '"RGBYokHizmet"')):
+    assert _a in _ps, _a; _ps = _ps.replace(_a, _b)      # gerçek kayda, klasöre ve kamera hizmetine dokunulmaz
+open(os.path.join(_kd, "b.ps1"), "w", encoding="utf-8-sig").write(_ps); shutil.copy(os.path.join(kamera.KAYNAK, "kamera.dll"), _kd)
+def _kam_adim(adim):
+    _s = os.path.join(_kd, "sonuc.txt")
+    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(_kd, "b.ps1"), "-Adim", adim, "-Sonuc", _s],
+                   creationflags=0x08000000, capture_output=True, timeout=60)
+    return open(_s, encoding="utf-8").read()
+def _kam_kayit():
+    try: winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CURRENT_USER, rf"{_anahtar}\{kamera.CLSID}\InprocServer32")); return True
+    except OSError: return False
+_k32 = ctypes.WinDLL("kernel32"); _k32.LoadLibraryW.restype = ctypes.c_void_p; _k32.LoadLibraryW.argtypes = [ctypes.c_wchar_p]; _k32.FreeLibrary.argtypes = [ctypes.c_void_p]
+_yuklu = []
+try:
+    assert (_kam_adim("kur"), os.path.isfile(_hedef), _kam_kayit()) == ("tamam", True, True)
+    for _adim, _var in (("kur", True), ("kaldir", False), ("kur", True)):
+        if os.path.isfile(_hedef): _yuklu.append(_k32.LoadLibraryW(_hedef)); assert _yuklu[-1]
+        _oldu = _kam_adim(_adim), os.path.isfile(_hedef), _kam_kayit(); assert _oldu == ("tamam", _var, _var), (_adim, _oldu)
+finally:
+    for _h in _yuklu: _k32.FreeLibrary(_h)
+    _son = _kam_adim("kaldir")
+    try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, _anahtar)
+    except OSError: pass
+assert _son == "tamam" and not os.path.exists(os.path.dirname(_hedef))      # kilit kalkınca eski kopyalar da silinir
+with mock.patch.object(kamera, "DLL", __file__):
+    for _c, _var in (("{00021401-0000-0000-C000-000000000046}", True), ("{%s}" % uuid.uuid4(), False)):      # ilki her Windows'ta kayıtlı
+        with mock.patch.object(kamera, "CLSID", _c): assert kamera.kurulu() is _var
 from studio import ek_ekran
 for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True, "izin yok", "izin yok")):
     cagri, yazi = [], []

@@ -16,21 +16,28 @@ function Stop-Kamera {                      # DLL'i kamera hizmetleri tutar; kam
         if ($s -and $s.Status -ne "Stopped") { Stop-Service $h -Force -NoWait; $s.WaitForStatus("Stopped", [TimeSpan]::FromSeconds(15)) }
     }
 }
+function Clear-Dll {                        # yüklü DLL silinemez ve üstüne yazılamaz ama adı değişir: yol hemen boşalır
+    if (Test-Path "$Klasor\kamera.dll") {
+        Rename-Item "$Klasor\kamera.dll" "$([guid]::NewGuid()).eski"
+        try { Stop-Kamera } catch { Write-Host "Kamera hizmeti durmadı: $_" }
+    }
+    Remove-Item "$Klasor\*.eski" -Force -ErrorAction SilentlyContinue      # hâlâ yüklü olan kalır, sonraki kurma / kaldırma siler
+}
 $metin, $kod = "tamam", 0
 try {
     if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole("Administrators")) { throw "Yönetici izni gerekli" }
     if ($Adim -eq "kur") {
         New-Item -ItemType Directory -Force $Klasor | Out-Null
-        if (Test-Path "$Klasor\kamera.dll") { Stop-Kamera }
+        Clear-Dll
         [IO.File]::WriteAllBytes("$Klasor\kamera.dll", [IO.File]::ReadAllBytes("$PSScriptRoot\kamera.dll"))      # klasörün izinlerini alsın
         New-Item -Force "$Kayit\InprocServer32" | Out-Null
         Set-Item $Kayit "RGB Studio Kamera"
         Set-Item "$Kayit\InprocServer32" "$Klasor\kamera.dll"
         Set-ItemProperty "$Kayit\InprocServer32" ThreadingModel Both
     } else {
+        Clear-Dll
         if (Test-Path $Kayit) { Remove-Item $Kayit -Recurse -Force }
-        Stop-Kamera
-        if (Test-Path $Klasor) { Remove-Item $Klasor -Recurse -Force }
+        if (Test-Path $Klasor) { Remove-Item $Klasor -Recurse -Force -ErrorAction SilentlyContinue }
     }
 } catch { $metin, $kod = "$_", 1 }
 if ($Sonuc) { [IO.File]::WriteAllText($Sonuc, $metin) }
