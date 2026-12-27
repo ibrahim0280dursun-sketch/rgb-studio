@@ -378,33 +378,54 @@ sayfalar.isiklar = (() => {
     araclar.append(dugme("⚙  LED yerleşimi", "kucuk", () => ledPenceresi(v.secili.length === 1 ? v.secili[0] : null)),
       dugme("⟲  Varsayılan yerleşim", "kucuk", async () => {
         if (await onayla("Bütün cihazlar varsayılan yerlerine dönsün mü?", "Döndür", true)) uygula("arac", "reset");
-      }), dugme("◼  LED şekli", "kucuk", gerek(() => sekilPenceresi(v.secili[0]))));
+      }), dugme("◼  Şekil", "kucuk", gerek(() => sekilPenceresi(v.secili[0]))));
     cikti.push(baslik(v.secili.length ? `Seçili ${v.secili.length} cihaz` : "Seçili cihazlar"), araclar,
       ipucu("Sahnenin üstünde Taşı açıkken cihazları sürükleyebilirsin; seçili birden fazla cihaz birlikte taşınır. Bir cihaza tıklamak onu (grubuyla birlikte) seçer.\nÜstteki ＋ Ekran ve ＋ Kasa ışığı olmayan eşya ekler: cihazları onlara göre dizersin, kasa içindekilerle birlikte taşınır."));
     return cikti;
   }
 
-  // ---- LED şekli: seçimdeyse bütün seçili cihazlara; sahnede hemen görünür ----
+  // ---- Şekil (kutunun ve LED'in): seçimdeyse bütün seçili cihazlara; sahnede hemen görünür ----
   const DURUSLAR = [{ k: 180, ad: "Duy yukarıda" }, { k: 0, ad: "Duy aşağıda" }, { k: 90, ad: "Duy solda" }, { k: 270, ad: "Duy sağda" }];
+  const ORANLAR = { kare: 1, dikdortgen: 1.8, yatay: 8, dikey: 1 / 8 };       // kutunun eni / boyu
   function sekilPenceresi(id) {
     const idler = v.secili.includes(id) ? v.secili : [id], bul = () => geo.kutular.filter(k => idler.includes(k.id)), ilk = bul().find(k => k.id === id);
     if (!ilk) return;
-    const p = pencereAc("LED şekli  ·  " + (idler.length > 1 ? `${idler.length} cihaz` : ilk.ad)), tek = bul().every(k => k.pos.length === 1);
+    const p = pencereAc("Şekil  ·  " + (idler.length > 1 ? `${idler.length} cihaz` : ilk.ad)), tek = bul().every(k => k.pos.length === 1);
     p.d.classList.add("yanda");
     // dikdörtgenin ilk ölçüsü: tek sıra LED'de (şerit) sıra boyunca birleşir
     const yatay = ilk.pos.length > 1 && ilk.pos.every(q => q[1] === ilk.pos[0][1]), dikey = ilk.pos.length > 1 && ilk.pos.every(q => q[0] === ilk.pos[0][0]);
     const [en0, boy0] = yatay ? [120, 60] : dikey ? [60, 120] : [110, 70];
     let s = { tur: "daire", en: en0, boy: boy0, yon: 180, ...ilk.sekil };
     const goster = () => { for (const k of bul()) k.sekil = { ...s }; };
-    const kaydet = async () => { await py("sekil", idler, s); sahneAl(); };
-    const yaz = yeni => { s = { ...s, ...yeni }; ciz(); return kaydet(); };
+    const kaydet = async () => { goster(); const b = await py("sekil", idler, s); for (const k of kutular()) if (b[k.id]) k.kutu = b[k.id]; };
+    const yaz = async yeni => { s = { ...s, ...yeni }; await kaydet(); ciz(); };
     const olcu = (alan, etiket) => kaydirici(etiket, 20, 600, s[alan], x => "%" + x, x => { s[alan] = x; goster(); }, kaydet);
-    const ciz = () => p.govde.replaceChildren(
+    const kutular = () => bul().filter(k => !k.daire.length);                   // fan kutusu halkaları sarar
+    const boyutla = (k, w, h) => {      // ortası yerinde; LED'ler kutuyla birlikte ölçeklenir, kesin yerleri motordan gelir (kare)
+      w = Math.max(20, Math.min(geo.en, w)); h = Math.max(20, Math.min(geo.boy, h));
+      const [x, y, w0, h0] = k.kutu, x1 = x + (w0 - w) / 2, y1 = y + (h0 - h) / 2;
+      k.pos = k.pos.map(([a, b]) => [x1 + (a - x) / w0 * w, y1 + (b - y) / h0 * h]);
+      k.kutu = [x1, y1, w, h];
+    };
+    const kutuKaydet = () => { ciz(); return py("kutu_boyu", Object.fromEntries(kutular().map(k => [k.id, k.kutu.slice(2)]))); };
+    const kutuKenari = (i, etiket) => kaydirici(etiket, 20, i === 2 ? geo.en : geo.boy, Math.round(kutular()[0].kutu[i]), x => x, x => {
+      for (const k of kutular()) boyutla(k, i === 2 ? x : k.kutu[2], i === 3 ? x : k.kutu[3]);
+    }, () => { kutuKaydet(); p.govde.querySelectorAll("input")[i - 2].focus(); });      // çizim yenilenince ok tuşları çalışmayı sürdürsün
+    const kutuBolumu = () => {
+      if (s.tur === "ampul" || !kutular().length) return [];
+      const [, , w, h] = kutular()[0].kutu, o = w / h;
+      return [baslik("Kutunun biçimi"), ikili(secenekler([{ k: "kare", ad: "Kare" }, { k: "dikdortgen", ad: "Dikdörtgen" }, { k: "yatay", ad: "Yatay şerit" }, { k: "dikey", ad: "Dikey şerit" }],
+        Math.abs(o - 1) < .03 ? "kare" : o >= 4 ? "yatay" : o <= .25 ? "dikey" : "dikdortgen", b => {      // kapladığı alan aynı kalır
+          for (const k of kutular()) { const a = k.kutu[2] * k.kutu[3]; boyutla(k, Math.sqrt(a * ORANLAR[b]), Math.sqrt(a / ORANLAR[b])); }
+          return kutuKaydet();
+        })), kutuKenari(2, "En"), kutuKenari(3, "Boy")];
+    };
+    const ciz = () => p.govde.replaceChildren(...kutuBolumu(), baslik("LED'in şekli"),
       ikili(secenekler([{ k: "daire", ad: "Daire" }, { k: "kare", ad: "Kare" }, { k: "dikdortgen", ad: "Dikdörtgen" }, ...(tek ? [{ k: "ampul", ad: "LED ampul" }] : [])], s.tur, tur => yaz({ tur }))),
       ...(s.tur === "dikdortgen" ? [baslik("Dikdörtgenin ölçüsü"), olcu("en", "En"), olcu("boy", "Boy"),
         el("p", "aciklama", "%100 dairenin çapıdır. LED şeritte LED'ler birbirine değene kadar büyüt: tek bir bant olur.")] : []),
       ...(s.tur === "ampul" ? [baslik("Ampulün duruşu"), ikili(secenekler(DURUSLAR, s.yon, yon => yaz({ yon })))] : []),
-      el("p", "aciklama", "Yalnızca sahnedeki çizimi değiştirir, ışık aynı kalır."));
+      el("p", "aciklama", "LED'in şekli yalnızca sahnedeki çizimi değiştirir, ışık aynı kalır."));
     ciz();
     p.alt.append(altSatir(dugme("⚙  LED yerleşimi", "", () => { p.kapat(); ledPenceresi(id); }), dugme("Tamam", "onay", () => p.kapat())));
   }
@@ -798,7 +819,7 @@ sayfalar.isiklar = (() => {
       ["⟲  Genel yöne dönsün", v.yon_ozel ? () => uygula("yon_sifirla") : null],
       ["Efekt akışı", v.akislar.map(f => [tik((f.k ?? f) === v.akis, f.ad ?? f), () => uygula("akis", f.k ?? f)])], null,
       ...[["↕  Döndür", "rotate"], ["⇄  Ters çevir", "reverse"], ["＋  Büyüt", "grow"], ["－  Küçült", "shrink"]].map(([yazi, is]) => [yazi, varsa(() => uygula("arac", is))]),
-      ...grup, ["◼  LED şekli", varsa(() => sekilPenceresi(v.secili[0]))], ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], temizle,
+      ...grup, ["◼  Şekil", varsa(() => sekilPenceresi(v.secili[0]))], ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], temizle,
     ];
     menuAc(e.clientX, e.clientY, ogeler);
   }
