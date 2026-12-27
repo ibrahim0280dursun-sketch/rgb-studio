@@ -71,6 +71,24 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         addView(yazi, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         kayma = ViewConfiguration.get(a).getScaledTouchSlop();
         yogunluk = getResources().getDisplayMetrics().density;
+        TextView kapat = kenarDugme("✕", "Ek ekranı kapat");
+        kapat.setTranslationY(-60 * yogunluk);             // ⌨ düğmesinin üstünde, 12 dp arayla
+        kapat.setOnClickListener(v -> kapat(""));
+    }
+
+    /** Sağ kenarın ortasında duran, parmakla gezdirilen düğme: altındakini örtüyorsa kenara çekilir. */
+    private TextView kenarDugme(String ad, String aciklama) {
+        TextView d = new TextView(a);
+        d.setText(ad);
+        d.setTextSize(22);
+        d.setGravity(Gravity.CENTER);
+        d.setContentDescription(aciklama);
+        Klavye.boya(d);
+        d.setAlpha(.7f);
+        int boy = (int) (48 * yogunluk);
+        addView(d, new LayoutParams(boy, boy, Gravity.CENTER_VERTICAL | Gravity.RIGHT));
+        d.setOnTouchListener(Klavye.gezdir(d, () -> { }, () -> { }));
+        return d;
     }
 
     @Override
@@ -236,23 +254,13 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
 
     private void klavyeKur(JSONObject yazilar) {
         if (kapandi) return;
-        TextView dugme = new TextView(a);
+        TextView dugme = kenarDugme("⌨", "Klavyeyi aç");
         klavye = new Klavye(a, yazilar, kodlar -> olay(new JSONArray().put("c").put(kodlar)), () -> dugme.setVisibility(VISIBLE));
-        dugme.setText("⌨");
-        dugme.setTextSize(22);
-        dugme.setGravity(Gravity.CENTER);
-        dugme.setContentDescription("Klavyeyi aç");
-        klavye.boya(dugme);
-        dugme.setAlpha(.7f);
-        int boy = (int) (48 * yogunluk);
-        addView(dugme, new LayoutParams(boy, boy, Gravity.TOP | Gravity.LEFT));
         addView(klavye, new LayoutParams(0, 0, Gravity.TOP | Gravity.LEFT));
-        Klavye.yerlestir(dugme, getWidth(), (getHeight() - boy) / 2f);
         dugme.setOnClickListener(v -> {
             dugme.setVisibility(GONE);
             klavye.ac();
         });
-        dugme.setOnTouchListener(Klavye.gezdir(dugme, () -> { }, () -> { }));      // altındakini örtüyorsa kenara çekilir
     }
 
     /** Klavye açıksa kapatır; açık değilse false. */
