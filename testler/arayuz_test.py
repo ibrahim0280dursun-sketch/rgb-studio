@@ -398,6 +398,18 @@ finally: _ur.urlopen, _ek.write_log = _uo, _wl
 _ek.simge = _sm; _ac.clear(); k._ekranda.kucult = lambda ac: True
 assert k.ekranda_ac("https://a.b/c", 0, True) and not _ac and k.ekranda_ac("https://a.b/c", 0) and _ac
 del k._ekranda.kucult
+# basılı tutunca kapatma: açık değilse hata; çarpıya basılmış gibi kapanır, kapanmayan pencere hatırlanır
+try: k.ekranda_kapat("https://a.b/c"); assert False
+except ValueError: pass
+from types import SimpleNamespace as _SN
+_u, _on, _acikp, _posta = _ek.U, k._ekranda._onceki, [True], []
+k._ekranda._onceki, k._ekranda._acik["x"] = lambda ac: 7, (7, 1)
+_ek.U = _SN(IsWindow=lambda h: _acikp[0], IsWindowVisible=lambda h: _acikp[0], PostMessageW=lambda *a: _posta.append(a))
+try:
+    assert k._ekranda.kapat("x", .2) is False and k._ekranda._acik["x"] == (7, 1) and _posta == [(7, 0x10, 0, 0)]
+    _acikp[0] = False
+    assert k.ekranda_kapat("x") is True and "x" not in k._ekranda._acik
+finally: _ek.U, k._ekranda._onceki = _u, _on
 # telefondaki tuş ızgarası (deste.py): bozuk tuş boş yer olur, öteki tuşların yeri kaymaz; uygulama yalnızca izinli listeden
 _o = {"is": "ac", "d": "C:\\Oyun Yeri\\o.exe", "ad": "Oyun", "ekran": 1}
 v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac", "d": "calc.exe"}, {"is": "yok"}, "çöp", {"is": "parlaklik", "d": 500},

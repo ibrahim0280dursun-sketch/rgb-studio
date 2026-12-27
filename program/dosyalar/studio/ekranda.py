@@ -430,6 +430,21 @@ class Ekranda:
         U.ShowWindowAsync(h, 6)
         return True
 
+    def kapat(self, ac, bekle=3):
+        """Buradan açılan pencereyi arkada da olsa kapatır: çarpısına basmak gibidir, program kaydetmeyi sorabilir. Dönüş: kapandı mı; açık değilse None."""
+        h = self._onceki(ac)
+        if not h:
+            return None
+        kayit = self._acik.pop(ac)         # önce silinir: açılışı izleyen _is, kapananı açılış resmi sanmasın
+        U.PostMessageW(h, 0x10, 0, 0)      # WM_CLOSE
+        son = time.time() + bekle
+        while time.time() < son:
+            if not (U.IsWindow(h) and U.IsWindowVisible(h)):
+                return True
+            time.sleep(.1)
+        self._acik.setdefault(ac, kayit)
+        return False
+
     def _is(self, ac, ekran, sira, bitti):
         try:
             site = bool(ADRES.fullmatch(ac))
@@ -462,7 +477,7 @@ class Ekranda:
                 izle = time.time() + YERLESME_SN
                 while not site and time.time() < izle and sira == self._sira and U.IsWindow(h):
                     time.sleep(.2)
-                if site or U.IsWindow(h):
+                if site or U.IsWindow(h) or ac not in self._acik:      # sonuncusu: telefondan kapatıldı
                     return
                 once.discard(h)            # açılış resmiymiş: asıl pencereyi aramayı sürdür
             if not bitti.is_set():
