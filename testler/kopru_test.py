@@ -84,7 +84,7 @@ app.zone_modes={z: m1 for z in hal()}; app.zone_bright={}; app._sync_zone_ov(); 
 k.kaydirici("parlaklik", 55, True, ["z:"+a1]); assert (hal()[a0][1], hal()[a1][1])==(100, 55)
 k.sec([a0]); k.kaydirici("parlaklik", 20, True, ["sec"]); assert (hal()[a0][1], hal()[a1][1])==(20, 55); k.sec([])
 gid=next(g["id"] for g in (k.sec([a0,a1]), k.grupla())[1]["gruplar"]); k.sec([]); k.isik_tusu("parlaklik", 80, ["g:"+gid]); assert {hal()[a0][1], hal()[a1][1]}=={80}; k.grup_dagit(gid)
-k.sema_kaydet("Tel"); k.isik_tusu("parlaklik", 10); k.isik_tusu("efekt", m2, ["s:Tel"]); assert k.isiklar()["yuklu_sema"]=="Tel" and hal()[a0]==[m2, 80, False], hal(); k.sema_sil("Tel")
+k.sema_kaydet("Tel"); k.isik_tusu("parlaklik", 10); app.yuklu_sema=None; k.isik_tusu("efekt", m2, ["s:Tel"]); assert k.isiklar()["yuklu_sema"]=="Tel" and hal()[a0]==[m2, 80, False], hal(); k.sema_sil("Tel")
 for bozuk in (["z:yok"], ["s:yok"]):
     try: k.isik_tusu("parlaklik", 5, bozuk); assert 0, bozuk
     except ValueError: pass
