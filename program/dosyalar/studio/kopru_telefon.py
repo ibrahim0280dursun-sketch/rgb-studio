@@ -76,7 +76,7 @@ class KopruTelefon:
                 "yayin": self._ek_ekran.yayin}
 
     def ek_ekran_kur(self, kur):
-        """Kurar (FFmpeg iner, sürücü yüklenir) ya da kaldırır; Windows sorar."""
+        """Kurar (sürücü yüklenir) ya da kaldırır; Windows sorar."""
         hata = ek_mod.engel() if kur else ""
         if not hata:
             self._ek_ekran.durdur()

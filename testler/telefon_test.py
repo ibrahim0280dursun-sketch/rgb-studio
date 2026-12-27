@@ -315,17 +315,19 @@ except ConnectionError: pass                           # sunucu ilk kareyi bekle
 _bekle(lambda: not _kam.yayin)
 for _x in (_k1, _k2, _k3, _k4, _k5): _x.close()
 
-# --- ek ekran: FFmpeg çıktısından kareler, tek telefon, geride kalınca atlama, dokunma, kopunca ekran kapanır
+# --- ek ekran: yayın sürecinin kareleri, tek telefon, geride kalınca atlama, dokunma, kopunca ekran kapanır
 from studio import ek_ekran as ek, kopru_telefon as kt
-def _flv(*kareler):
-    et = lambda g: bytes([9]) + len(g).to_bytes(3, "big") + bytes(7) + g + bytes(4)
-    avcc = b"\1dAA\xff\xe1\0\3SPS\1\0\3PPS"
-    return b"FLV\1\1\0\0\0\x09" + bytes(4) + bytes([18, 0, 0, 2]) + bytes(7) + b"xx" + bytes(4) + et(b"\x17\0\0\0\0" + avcc) + b"".join(
-        et(bytes([0x17 if ana else 0x27, 1, 0, 0, 0]) + b"".join(len(n).to_bytes(4, "big") + n for n in nal)) for ana, *nal in kareler)
-_b4 = b"\0\0\0\1"
-assert list(ek.flv_kareler(io.BytesIO(_flv((True, b"ab", b"c"), (False, b"d"))).read)) == [
-    (_b4 + b"SPS" + _b4 + b"PPS" + _b4 + b"ab" + _b4 + b"c", True), (_b4 + b"d", False)]
-assert len(list(ek.flv_kareler(io.BytesIO(_flv((True, b"ab"), (False, b"defg"))[:-6]).read))) == 1 and not list(ek.flv_kareler(io.BytesIO(b"").read))      # yarım kare verilmez
+from studio import ekran_yayin as ey, fare as fare_mod
+_akis = lambda *k: io.BytesIO(b"".join(len(v).to_bytes(4, "big") + bytes([a]) + v for v, a in k))
+_iki = [(b"ab" * 9, True), (b"c", False)]
+assert list(ek.kareleri_oku(_akis(*_iki).read)) == _iki and not list(ek.kareleri_oku(io.BytesIO(b"").read))
+assert list(ek.kareleri_oku(io.BytesIO(_akis(*_iki, _iki[0]).getvalue()[:-1]).read)) == _iki                 # yarım kare verilmez
+_n = lambda *t: b"".join(b"\0\0\1" + bytes([0x60 | x]) + b"xx" for x in t)
+assert [ey.bak(_n(*t)) for t in ((9, 7, 8, 5), (9, 5, 7), (6, 1), (7, 8), ())] == [(True, True), (True, False), (False, False), (False, True), (False, False)]
+if sys.platform == "win32" and not _os.environ.get("CI"):       # gerçek yakalama ve kodlama (GitHub'ın sunucusunda ekran kartı yok): ana ekrandan birkaç kare
+    _gr = ek.EkEkran(); _yer, ek.yer = ek.yer, lambda: fare_mod.ekranlar()[0]
+    _gk = _gr._yakala(); _kr = [next(_gk) for _ in range(30)]; _gk.close(); ek.yer = _yer
+    assert _gr._surec.poll() is not None and [a for _, a in _kr] == [True] + [False] * 29 and ey.bak(_kr[0][0]) == (True, True)
 assert ek.boyut(1080, 2400) == ek.boyut(2400, 1080) == (1600, 720) and ek.boyut(1440, 3088)[0] % 8 == 0
 for _x in ((0, 0), (5, 9000), (100000, 1080)):
     try:
@@ -629,7 +631,7 @@ assert [_al(_f)[4:] for _ in range(2)] == [b"\0%d" % (_ek.tur * 10 ** 6 + i) for
 K._fare_izni = lambda s: None; _girdi2 = []; K.girdi = lambda s, o: _girdi2.append(o)
 _h = json.dumps([["t", 3]]).encode(); _k.sendall(_iki(b"\0\0") + _iki(len(_h).to_bytes(2, "big") + _h)); _bekle(lambda: _girdi2); assert _girdi2 == [[["t", 3]]]
 _k.close(); _f.close(); _bekle(lambda: not _ek.yayin); K.girdi = _eski_girdi
-assert "4M" in ek._komut(ek.KODLAR[0], 0, 0, True) and "12M" in ek._komut(ek.KODLAR[0], 0, 0)      # evin yükleme hızı dar
+assert ek._komut(1, 2, True)[-5:] == ["1", "2", "30", "4000000", "300"] and ek._komut(1, 2)[-3:] == ["60", "12000000", "600"]      # evin yükleme hızı dar
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
 # telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı

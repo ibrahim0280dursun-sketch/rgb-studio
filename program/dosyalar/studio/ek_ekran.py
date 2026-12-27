@@ -1,8 +1,8 @@
 """Ek ekran: telefon bağlanınca Windows'ta sanal bir monitör açar, görüntüsünü H.264 olarak telefona verir.
-Monitörü dosyalar/ek_ekran/'daki imzalı sürücü (Virtual Display Driver) gösterir; FFmpeg yakalar ve ekran kartında kodlar.
+Monitörü dosyalar/ek_ekran/'daki imzalı sürücü (Virtual Display Driver) gösterir; ekran_yayin.py (ayrı süreç) yakalar ve ekran kartında kodlar.
 Tasarım ve bağlantının biçimi: docs/superpowers/specs/2026-12-26-ek-ekran-design.md
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), ekran_kopya, fan (is_admin), fare (U), kayit, ses_eklenti (betik_calistir), uzak (_ozet)
+Bağlı olduğu modüller: ayarlar (APP_DIR), ekran_kopya, ekran_yayin (KOD), fan (is_admin), fare (U), kayit, ses_eklenti (betik_calistir)
 """
 
 import contextlib
@@ -13,41 +13,30 @@ import subprocess
 import sys
 import threading
 import time
-import urllib.request
-import zipfile
 
 from .ayarlar import APP_DIR
 from .ekran_kopya import EkranKopya
+from .ekran_yayin import KOD
 from .fan import is_admin
 from .fare import U
 from .kayit import write_log
 from .ses_eklenti import betik_calistir
-from .uzak import _ozet
 
 NO_WINDOW = 0x08000000
 KAYNAK = os.path.join(APP_DIR, "ek_ekran")
 KLASOR = os.path.join(os.environ.get("ProgramFiles", ""), "RGB Studio Ekran")      # ek_ekran.ps1 ile aynı; yalnızca yönetici yazar
 AYGIT = os.path.join(KLASOR, "aygit.txt")
 SURUCU_ADI = "Virtual Display Driver"
-# shortcut: sürüm elle yükseltilir; ZIP adresi, ZIP_OZET ve OZET (ffmpeg.exe) birlikte değişir
-INDIR = "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
-ZIP_OZET = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
-OZET = "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
-EXE = os.path.join(APP_DIR, "runtime", "ffmpeg.exe")
+ESKI = os.path.join(APP_DIR, "runtime", "ffmpeg.exe")            # eskiden görüntüyü bu kodluyordu
 KISA_KENAR = 720                 # telefonun küçük ekranında yazılar okunsun
 SINIR = 20                       # bu kadar kare onaysızsa (~1/3 sn) telefon yetişene kadar beklenir, yayın yeni anahtar kareyle sürer
-# anahtar kare ötekilerin ~10 katıdır, her gelişi Wi-Fi'de takılma demek: 10 sn'de bir. Küçültmek (dar -bufsize) yazıları bulandırıyor.
+# anahtar kare ötekilerin ~10 katıdır, her gelişi Wi-Fi'de takılma demek: 10 sn'de bir. Küçültmek yazıları bulandırıyor.
 # 600 kareden uzun aralığı AMD kodlayıcısı kabul etmeyebilir
 ANAHTAR_SN = 10
-_NV12 = ["-vf", "hwdownload,format=bgra,format=nv12", "-c:v", "h264_mf"]
-# sırayla denenir: NVIDIA, AMD, Windows'un bulduğu donanım (Intel), yazılım. delay / async_depth: kodlayıcı kare biriktirmesin (gecikme)
-KODLAR = (["-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ull", "-zerolatency", "1", "-delay", "0"],
-          ["-c:v", "h264_amf", "-usage", "ultralowlatency", "-async_depth", "1"],
-          [*_NV12, "-hw_encoding", "1"], _NV12)
 
 
 def kurulu():
-    return os.path.isfile(AYGIT) and os.path.isfile(EXE)
+    return os.path.isfile(AYGIT)
 
 
 def engel():
@@ -57,46 +46,9 @@ def engel():
     return ""
 
 
-def hazirla():
-    """FFmpeg'i yoksa indirir; özeti tutmayan dosya hiç çalıştırılmaz."""
-    if os.path.isfile(EXE) and _ozet(EXE) == OZET:
-        return
-    os.makedirs(os.path.dirname(EXE), exist_ok=True)
-    zipli, parca = EXE + ".zip", EXE + ".parca"
-    try:
-        with urllib.request.urlopen(INDIR, timeout=30) as y, open(zipli, "wb") as f:
-            while blok := y.read(1 << 20):
-                f.write(blok)
-        if _ozet(zipli) != ZIP_OZET:
-            raise ValueError("indirilen FFmpeg doğrulanamadı")
-        with zipfile.ZipFile(zipli) as z, open(parca, "wb") as f:
-            with z.open(next(n for n in z.namelist() if n.endswith("/bin/ffmpeg.exe"))) as k:
-                while blok := k.read(1 << 20):
-                    f.write(blok)
-        if _ozet(parca) != OZET:
-            raise ValueError("indirilen FFmpeg doğrulanamadı")
-        os.replace(parca, EXE)
-    finally:
-        for yol in (zipli, parca):
-            if os.path.exists(yol):
-                os.remove(yol)
-
-
 def calistir(adim):
     """"kur" / "kaldir". Dönüş: hata metni ya da ""."""
-    if adim == "kur":
-        try:
-            hazirla()
-        except (OSError, ValueError, StopIteration, zipfile.BadZipFile) as e:
-            write_log(f"FFmpeg: {e!r}", "ek ekran")
-            return f"Görüntü programı (FFmpeg) indirilemedi: {e}"
-    hata = betik_calistir(os.path.join(KAYNAK, "ek_ekran.ps1"), adim)
-    if adim == "kaldir" and not hata and os.path.isfile(EXE):
-        try:
-            os.remove(EXE)
-        except OSError as e:                           # sürücü kalktı; dosya programla birlikte silinir
-            write_log(f"FFmpeg silinemedi: {e!r}", "ek ekran")
-    return hata
+    return betik_calistir(os.path.join(KAYNAK, "ek_ekran.ps1"), adim)
 
 
 def boyut(en, boy):
@@ -198,42 +150,19 @@ def ekrani_kapat():
         write_log(f"Ek ekran kapatılamadı: {e!r}", "ek ekran")
 
 
-def flv_kareler(oku):
-    """FFmpeg'in FLV çıktısından (oku(n) -> n bayt) sırayla (Annex B kare, anahtar kare mi). FLV: her karenin boyu baştan yazar,
-    ham H.264'te karenin bittiği ancak sonraki gelince anlaşılır (bir kare gecikme)."""
-    BAS = b"\0\0\0\1"
-    bas = b""                                          # SPS + PPS: her anahtar karenin önüne konur
-    if len(oku(13)) < 13:
-        return
-    while len(et := oku(11)) == 11:
-        n = int.from_bytes(et[1:4], "big")
-        veri = oku(n + 4)
-        if len(veri) < n + 4:
+def kareleri_oku(oku):
+    """ekran_yayin'in çıktısından (oku(n) -> n bayt) sırayla (Annex B kare, anahtar kare mi); yarım kare verilmez."""
+    while len(bas := oku(5)) == 5:
+        n = int.from_bytes(bas[:4], "big")
+        veri = oku(n)
+        if len(veri) < n:
             return
-        if et[0] != 9 or n < 5 or veri[0] & 15 != 7:
-            continue
-        ana, tur, g = veri[0] >> 4 == 1, veri[1], veri[5:n]
-        if tur == 0:                                   # avcC: 5 bayt, SPS sayısı, (boy, SPS)..., PPS sayısı, (boy, PPS)...
-            bas, i = b"", 5
-            for maske in (31, 255):
-                adet, i = g[i] & maske, i + 1
-                for _ in range(adet):
-                    b = int.from_bytes(g[i:i + 2], "big")
-                    bas, i = bas + BAS + g[i + 2:i + 2 + b], i + 2 + b
-        elif tur == 1:
-            parca, i = [bas] if ana else [], 0
-            while i + 4 <= len(g):
-                b = int.from_bytes(g[i:i + 4], "big")
-                parca += [BAS, g[i + 4:i + 4 + b]]
-                i += 4 + b
-            yield b"".join(parca), ana
+        yield veri, bool(bas[4])
 
 
-def _komut(kod, kart, cikis, uzak=False):
-    hz, hiz = (30, "4M") if uzak else (60, "12M")     # ev dışında evin yükleme hızı dar
-    return [EXE, "-hide_banner", "-loglevel", "error", "-nostdin", "-init_hw_device", f"d3d11va=e:{kart}", "-filter_hw_device", "e",
-            "-filter_complex", f"ddagrab=output_idx={cikis}:framerate={hz}" + ("," + kod[1] if kod[0] == "-vf" else ""),
-            *(kod[2:] if kod[0] == "-vf" else kod), "-b:v", hiz, "-bf", "0", "-g", str(hz * ANAHTAR_SN), "-flush_packets", "1", "-f", "flv", "pipe:1"]
+def _komut(kart, cikis, uzak=False):
+    hz, bit = (30, 4_000_000) if uzak else (60, 12_000_000)      # ev dışında evin yükleme hızı dar
+    return [sys.executable, "-B", "-c", KOD, APP_DIR, *map(str, (kart, cikis, hz, bit, hz * ANAHTAR_SN))]
 
 
 class EkEkran:
@@ -242,10 +171,12 @@ class EkEkran:
     def __init__(self):
         self._kilit = threading.Lock()
         self.yayin, self._kesen, self._surec = "", None, None
-        self._bekleyen, self._kod, self._uzak = 0, 0, False
+        self._bekleyen, self._uzak = 0, False
 
     def baslat(self):
-        """Program yayın sırasında çöktüyse açık kalan ekranı kapatır."""
+        """Program yayın sırasında çöktüyse açık kalan ekranı kapatır; artık kullanılmayan FFmpeg'i (110 MB) siler."""
+        with contextlib.suppress(OSError):
+            os.remove(ESKI)
         if kurulu() and is_admin() and not self.yayin and yer():
             threading.Thread(target=ekrani_kapat, daemon=True).start()
 
@@ -299,10 +230,9 @@ class EkEkran:
         """Yayın sürdükçe (surer()) kareler. Yakalama düşerse (izin ekranı, çözünürlük değişimi) ya da telefon geride kalırsa yeniden başlar."""
         kisa = 0
         while surer():
-            basla, sayi, geride = time.monotonic(), 0, False
+            basla, geride = time.monotonic(), False
             with contextlib.closing(self._yakala()) as yakalanan:
                 for kare, _ana in yakalanan:
-                    sayi += 1
                     if not surer():
                         return
                     if geride := self._bekleyen > SINIR:
@@ -316,13 +246,9 @@ class EkEkran:
             if not surer():
                 return
             kisa = kisa + 1 if time.monotonic() - basla < 3 else 0
-            if not sayi and self._kod + 1 < len(KODLAR):      # bu ekran kartında olmayan kodlayıcı
-                self._kod += 1
-                kisa = 0
-            elif kisa > 20:
+            if kisa > 20:
                 raise OSError("Görüntü alınamıyor")
-            else:
-                time.sleep(.5)
+            time.sleep(.5)
 
     def _yakala(self):
         kutu = yer()
@@ -335,17 +261,17 @@ class EkEkran:
             return
         finally:
             bul.kapat()
-        s = self._surec = subprocess.Popen(_komut(KODLAR[self._kod], *bul.no, self._uzak), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        s = self._surec = subprocess.Popen(_komut(*bul.no, self._uzak), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                            stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         son = []
         hatalar = threading.Thread(target=lambda: son.extend(s.stderr.read().decode("utf-8", "replace").splitlines()[-4:]), daemon=True)
         hatalar.start()
         try:
-            yield from flv_kareler(s.stdout.read)
+            yield from kareleri_oku(s.stdout.read)
         finally:
             s.kill()
             s.wait()
             hatalar.join(2)
             s.stdout.close()
             if son:
-                write_log(f"FFmpeg ({KODLAR[self._kod]}): " + " / ".join(son), "ek ekran")
+                write_log("Ek ekran görüntüsü: " + " / ".join(son), "ek ekran")
