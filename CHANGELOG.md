@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.84
+- Ek ekran: görüntüyü artık programın kendi kodu yakalıyor ve ekran kartında kodluyor; kurarken 120 MB FFmpeg inmiyor, eskiden inen dosya kendiliğinden siliniyor.
+
 ## 14.83
 - Açık programları izleme ve kapatma artık programın kendi koduyla yapılıyor; `psutil` paketi kalktı (dışarıdan gelen 4 paket kaldı).
 - Sıfırdan kurulumda "RGB Studio.exe" yerine düz Python ile açılma hatası düzeltildi (14.77'den beri vardı; kurulu programları etkilemiyordu).
