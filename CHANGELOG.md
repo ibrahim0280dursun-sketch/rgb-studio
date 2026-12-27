@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.88
+- Telefon tuş ızgarası: ekran kararınca görünen saat özelleştirilebiliyor (Ayarlar > "Kararınca saat görünsün" açıkken): boyu, ışığı, yeri ve hareketi seçiliyor
+- Kararınca görünen saat artık rastgele yer değiştirmiyor: sabit durur ya da bir kenardan ötekine yavaşça gidip gelir (sağa sola veya yukarı aşağı)
+
 ## 14.87
 - Telefon uygulaması: ekran kapanıp açılınca alt menünün boyu değişip öyle kalabiliyordu; artık sabit.
 - Telefon tuş ızgarası: iki yeni widget. **Saat** saati ve tarihi, **Sistem yükü** işlemci ve ekran kartı kullanımını gösterir (Fan kontrolü açık olmalı)

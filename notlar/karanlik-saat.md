@@ -1,2 +1,0 @@
-- Telefon tuş ızgarası: ekran kararınca görünen saat özelleştirilebiliyor (Ayarlar > "Kararınca saat görünsün" açıkken): boyu, ışığı, yeri ve hareketi seçiliyor
-- Kararınca görünen saat artık rastgele yer değiştirmiyor: sabit durur ya da bir kenardan ötekine yavaşça gidip gelir (sağa sola veya yukarı aşağı)
