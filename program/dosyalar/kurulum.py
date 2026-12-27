@@ -37,12 +37,12 @@ def _read_version():
 
 APP_VERSION = _read_version()
 PACKAGES = [  # (pip paketi, ne işe yarar)
-    ("psutil", "OpenRGB'yi ve diğer programları izleme"),
     ("numpy", "şarkı modları ve katmanlı efektler"),
     ("HardwareMonitor", "fan hızı ve sıcaklıklar"),
     ("pillow", "resimler: renk uyumu, duvar kağıdı, uygulama simgeleri"),
     ("pywebview", "yeni arayüz penceresi"),
 ]
+EXE_DENEMESI = "import tkinter\ntkinter.Tcl().eval('info patchlevel')\nimport numpy, webview"      # RGB Studio.exe açılıyor ve paketleri görüyor mu
 BASE = sys.base_prefix
 RECORD = os.path.join(APP_DIR, "kurulum_kaydi.json")   # kaldirma.py neyi kurduğumuzu buradan bilir
 
@@ -393,8 +393,7 @@ def build_runtime():
         f.write(BASE)
 
     # 1) değiştirilmemiş haliyle çalışıyor mu?
-    test = "import tkinter\ntkinter.Tcl().eval('info patchlevel')\nimport psutil, openrgb"
-    res = _check(exe, test)
+    res = _check(exe, EXE_DENEMESI)
     if res != "OK":
         line(f"  Çalıştırıcı denemesi başarısız ({res}); normal Python ile açılacak.")
         shutil.rmtree(RUNTIME, ignore_errors=True)

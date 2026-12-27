@@ -1,7 +1,7 @@
 """Programın başlatılması: main (yönetici yetkisi, tek kopya, sonra _run: App + pencere), eski kopyaları kapatma.
 Program penceresi HTML'dir; tkinter burada yalnızca pencere açılamadan önceki soru / hata kutuları için.
 
-Bağlı olduğu modüller: fan, ikon, kayit, pencere, sistem, uygulama
+Bağlı olduğu modüller: fan, ikon, kayit, pencere, sistem, surec, uygulama
 """
 
 import os
@@ -14,7 +14,7 @@ try:
 except ImportError:  # sadece efekt testleri için
     tk = None
 
-from . import guncelleme
+from . import guncelleme, surec
 from .fan import is_admin
 from .kayit import APP_HOLDER, enable_crash_diagnostics, gunluk, write_log
 from .sistem import claim_single_instance, INSTANCE_PORT, missing_packages, pip_install, relaunch, restart_as_admin
@@ -68,25 +68,8 @@ def _run(holder):
 def kill_other_instances():
     """Açık olan öteki RGB Studio kopyasını kapatır."""
     try:
-        import psutil
-        me = os.getpid()
-        procs = []
-        for c in psutil.net_connections("tcp"):          # tek kopya kapısını tutan süreç: adı "RGB Studio.exe" ya da python olabilir
-            if c.status != psutil.CONN_LISTEN or c.laddr.port != INSTANCE_PORT or c.pid in (None, 0, me):
-                continue
-            try:
-                pr = psutil.Process(c.pid)
-                if pr.name().lower().startswith(("py", "rgb studio")):
-                    pr.terminate()
-                    procs.append(pr)
-            except psutil.Error:
-                pass
-        gone, alive = psutil.wait_procs(procs, timeout=5)
-        for pr in alive:
-            try:
-                pr.kill()
-            except Exception:
-                pass
+        surec.kapat([p for p in surec.dinleyen(INSTANCE_PORT)       # tek kopya kapısını tutan süreç: adı "RGB Studio.exe" ya da python olabilir
+                     if p != os.getpid() and surec.exe_adi(p).startswith(("py", "rgb studio"))])
         return True
     except Exception:
         return False

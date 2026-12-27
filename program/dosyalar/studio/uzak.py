@@ -5,7 +5,7 @@
 telefon onu ntfy.sh'ta, adı gizli bir konuya bırakılan imzalı nottan öğrenir ("adres|zaman|HMAC"; içinde eşleşme anahtarı
 yoktur). Telefon notu doğrulamadan anahtarını göndermez (android/…/MainActivity.java `uzakSor`).
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log)
+Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log), surec
 """
 
 import hashlib
@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.request
 
+from . import surec
 from .ayarlar import APP_DIR
 from .kayit import write_log
 
@@ -69,14 +70,7 @@ def hazirla():
 
 def artik_kapat():
     """Programın aniden kapanmasından kalan cloudflared (yalnızca bizimki)."""
-    import psutil
-    for p in psutil.process_iter(["name"]):
-        try:
-            if p.info["name"] == "cloudflared.exe" and os.path.normcase(p.exe()) == os.path.normcase(EXE):
-                p.kill()
-                p.wait(3)
-        except psutil.Error:
-            pass
+    surec.kapat([p.pid for p in surec.surecler("cloudflared.exe") if os.path.normcase(surec.yol(p.pid)) == os.path.normcase(EXE)], 3)
 
 
 class Tunel:

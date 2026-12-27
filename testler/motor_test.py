@@ -272,12 +272,10 @@ I.down.clear(); app._remove_hotkey(0); app._remove_hotkey(0); assert not app.hot
 ok.append("kısayollar, renk değiştir kapsamı")
 
 # --- çakışan programlar ve öncelik
-class P:
-    def __init__(s,pid,name): s.pid=pid; s.info={"name":name}
-gercek=sys.modules.get("psutil"); sys.modules["psutil"]=NS(process_iter=lambda a=None: [P(11,"SteelSeriesGG.exe"),P(12,"SteelSeriesEngine.exe"),P(13,"RGBFusion.exe"),P(14,"explorer.exe"),P(15,"OpenRGB.exe")])
+from studio import surec
+gercek=surec.surecler; surec.surecler=lambda ad=None: [surec.Surec(i,ad) for i,ad in enumerate(("SteelSeriesGG.exe","SteelSeriesEngine.exe","RGBFusion.exe","explorer.exe","OpenRGB.exe"),11)]
 assert [x["app"] for x in r.find_conflicts()]==["Gigabyte RGB Fusion","SteelSeries GG"]
-if gercek: sys.modules["psutil"]=gercek
-else: del sys.modules["psutil"]
+surec.surecler=gercek
 r.find_conflicts=lambda: app.conflicts; palet((9,9,9))      # izleyici bu bilgisayarda gerçekten açık olan programı görmesin
 time.sleep(0.4)
 def yazim(sn):

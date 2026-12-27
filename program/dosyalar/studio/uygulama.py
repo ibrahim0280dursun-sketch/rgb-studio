@@ -29,9 +29,9 @@ from .fan import FAN
 from .kayit import gunluk, write_log
 from .ekolayzir import eq_temizle
 from .ses_cikis import OUTPUTS
-from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti
+from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti, surec
 from .duvar_studio import kutuphane
-from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
+from .sistem import (find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
 from .ikon import create_shortcut
 from .tepsi import Tepsi
@@ -415,7 +415,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 if self.s.get("priority_mode", True):
                     raise_priority([p.pid for p in openrgb_processes()])
                 if conf and self.s.get("auto_close_conflicts"):
-                    n = close_processes([pid for c in conf for pid, _ in c["procs"]])
+                    n = surec.kapat([pid for c in conf for pid, _ in c["procs"]])
                     if n:
                         self.uiq.put(("status", (f"Çakışan ışık programı kapatıldı: "
                                                  f"{', '.join(c['app'] for c in conf)}", "ok")))
@@ -439,12 +439,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
         def work():
             procs = openrgb_processes()
-            exe = None
-            for pr in procs:
-                try:
-                    exe = exe or pr.exe()
-                except Exception:
-                    pass
+            exe = next(filter(None, (surec.yol(p.pid) for p in procs)), None)
             exe = exe or (self.s.get("openrgb_path") if os.path.isfile(self.s.get("openrgb_path") or "") else None) \
                 or find_openrgb(self.s.get("openrgb_path", ""))
             stop_openrgb()

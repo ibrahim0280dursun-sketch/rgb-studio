@@ -5,7 +5,7 @@ Açılacak şey ("ac"): "https://…", "steam://rungameid/…", Epic'in "com.epi
 ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
 olarak çalışır, açtığı uygulamaya bu hak geçmemeli.
 
-Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), duvar (steam_kutuphaneleri), fare (ekranlar, pencereler), kayit (write_log), tuslar (send_key)
+Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), duvar (steam_kutuphaneleri), fare (ekranlar, pencereler), kayit (write_log), surec, tuslar (send_key)
 """
 import base64
 import ctypes
@@ -27,6 +27,7 @@ from . import fare
 from .ayarlar import APP_DIR, tr_key
 from .duvar import steam_kutuphaneleri
 from .kayit import write_log
+from .surec import exe_adi
 from .tuslar import send_key
 
 ADRES = re.compile(r"https?://[^\s\"'<>`]{3,900}")      # kısayolun seçenek alanı ~1000 karakter
@@ -358,11 +359,7 @@ def _surec(h):
 
 
 def _exe(h):
-    import psutil
-    try:
-        return psutil.Process(_surec(h)).name().lower()
-    except psutil.Error:
-        return ""
+    return exe_adi(_surec(h))
 
 
 def _asil_pencere(h):

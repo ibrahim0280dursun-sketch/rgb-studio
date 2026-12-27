@@ -102,6 +102,10 @@ for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True,
 with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
      mock.patch.object(k, "ses_eklentisini_kaldir") as g, mock.patch.object(k, "kamerayi_kaldir") as g2, mock.patch.object(k, "ek_ekrani_kaldir") as g3:
     k.close_app(); assert g.called and g2.called and g3.called
+# --- RGB Studio.exe denemesi yalnızca kurduğumuz paketleri ister (14.77'de kalkan paket kalmıştı: temiz kurulum exe'yi siliyordu)
+import kurulum as ku
+assert set(ku.EXE_DENEMESI.rpartition("import ")[2].split(", ")) <= {"numpy", "webview"} and {"numpy", "pywebview"} <= {p for p, _ in ku.PACKAGES}
+assert ku._check(sys.executable, ku.EXE_DENEMESI) == "OK"
 # --- RGB Studio.exe program klasörünün izinlerini alır (12.18: geçici klasörden taşınan exe yalnızca yöneticiye açıktı)
 import rgb_studio as r
 if sys.platform == "win32" and r._csc():

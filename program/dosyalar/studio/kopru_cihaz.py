@@ -1,17 +1,17 @@
 """Kopru'nun Sunucu, Fan ve Cihazlar sayfaları.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, fan, ozellikler, pawnio, sistem, yerlesim
+Bağlı olduğu modüller: ayarlar, fan, ozellikler, pawnio, sistem, surec, yerlesim
 """
 
 import json
 import os
 import threading
 
-from . import pawnio
+from . import pawnio, surec
 from .ayarlar import AUTO_FAN_LEDS, ORDERS, TEST_LEDS, tr_key
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
-from .sistem import close_processes, find_conflicts, find_openrgb, openrgb_processes, ORGB_MODES, restart_as_admin, server_up
+from .sistem import find_conflicts, find_openrgb, openrgb_processes, ORGB_MODES, restart_as_admin, server_up
 from .yerlesim import FAN_RINGS
 from .ozellikler import KAPALI
 
@@ -95,7 +95,7 @@ class KopruCihaz:
         names = ", ".join(c["app"] for c in targets)
 
         def work():
-            close_processes(pids)
+            surec.kapat(pids)
             a.conflicts = find_conflicts()
             a.uiq.put(("status", (f"Kapatıldı: {names}", "ok")))
         if pids:

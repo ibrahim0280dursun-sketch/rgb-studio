@@ -4,7 +4,7 @@ RGB Studio - ARGB fanlar için kendi efekt motorumuz
 Donanımla konuşmayı OpenRGB yapar (SDK sunucusu), efektleri bu program üretir.
 
 Gerekenler:
-    pip install psutil numpy   (numpy: şarkı modları için)
+    pip install numpy   (numpy: şarkı modları için)
     OpenRGB açık olmalı ve SDK Server başlatılmış olmalı (varsayılan port 6742)
     Gigabyte Control Center / RGB Fusion ve SteelSeries GG KAPALI olmalı (çakışır)
 

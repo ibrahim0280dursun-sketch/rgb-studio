@@ -88,8 +88,7 @@ def gez():
         GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
         bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")
         assert js(GOR%".not")==0
-        js("document.querySelector('#ss-govde .soru').dispatchEvent(new PointerEvent('pointerenter'))")
-        bekle("document.getElementById('soru-kutu').matches(':popover-open')&&document.getElementById('soru-kutu').textContent.length>20", "soru işareti açılmadı")
+        bekle("(document.getElementById('soru-kutu').matches(':popover-open')||!document.querySelector('#ss-govde .soru').dispatchEvent(new PointerEvent('pointerenter')))&&document.getElementById('soru-kutu').textContent.length>20", "soru işareti açılmadı")
         assert js("(()=>{const k=document.getElementById('soru-kutu').getBoundingClientRect();return k.left>=0&&k.top>=0&&k.right<=innerWidth&&k.bottom<=innerHeight})()"), "açıklama pencereden taşıyor"
         js("document.querySelector('#ss-govde .soru').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))")
         bekle("!document.getElementById('soru-kutu').matches(':popover-open')", "Esc kapatmadı")
