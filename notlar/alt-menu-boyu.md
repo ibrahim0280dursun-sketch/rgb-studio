@@ -1,1 +1,0 @@
-- Telefon uygulaması: ekran kapanıp açılınca alt menünün boyu değişip öyle kalabiliyordu; artık sabit.

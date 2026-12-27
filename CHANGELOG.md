@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.87
+- Telefon uygulaması: ekran kapanıp açılınca alt menünün boyu değişip öyle kalabiliyordu; artık sabit.
+- Telefon tuş ızgarası: iki yeni widget. **Saat** saati ve tarihi, **Sistem yükü** işlemci ve ekran kartı kullanımını gösterir (Fan kontrolü açık olmalı)
+- Telefon tuş ızgarası: ekran kararınca istersen loş bir saat görünür (Ayarlar > "Kararınca saat görünsün"); ekranda iz bırakmaması için her dakika yer değiştirir
+- Müzik widget'ında duraklat simgesi öteki düğmelerle aynı görünümde
+
 ## 14.86
 - Telefon tuş ızgarası: bir sayfa programlara bağlanabiliyor (o sayfadayken Ayarlar > "Öndeyken bu sayfayı açan programlar"). Program bilgisayarda öne gelince ızgara o sayfaya geçer, arkaya geçince ya da kapanınca önceki sayfaya döner; sayfayı bu arada elle değiştirdiysen dokunmaz
 

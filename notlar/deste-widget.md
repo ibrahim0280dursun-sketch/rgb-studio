@@ -1,3 +1,0 @@
-- Telefon tuş ızgarası: iki yeni widget. **Saat** saati ve tarihi, **Sistem yükü** işlemci ve ekran kartı kullanımını gösterir (Fan kontrolü açık olmalı)
-- Telefon tuş ızgarası: ekran kararınca istersen loş bir saat görünür (Ayarlar > "Kararınca saat görünsün"); ekranda iz bırakmaması için her dakika yer değiştirir
-- Müzik widget'ında duraklat simgesi öteki düğmelerle aynı görünümde
