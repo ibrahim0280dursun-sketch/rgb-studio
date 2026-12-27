@@ -5,7 +5,7 @@ bir nesneye iletir. Telefon, 6 haneli kodla bir kez eşleşir; ayarlarda yalnız
 Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 
 Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. Evde yapılan her şey
-orada da yapılır; yalnızca eşleşme yoktur ve bilgisayarın adı da anahtar ister.
+orada da yapılır; bilgisayarın adı da anahtar ister, eşleşme 6 haneli kodla değil yalnızca QR'daki uzun kodla olur (`kod_uret(uzak=True)`).
 
 Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), uzak (Tunel), yazitipi (eklenenler)
 """
@@ -44,6 +44,7 @@ DEGISTIREN = {"guc", "mod_uygula", "palet", "kaydirici", "renk_gecis", "sema_yuk
               "zamanla", "tel_kip_ac", "tel_kip_kaydet", "kip_sil"}      # sonrasında PC sayfası yenilenir
 KOD_SURE = 120
 KOD_DENEME = 5
+UZAK_KOD_SURE = 600            # ev dışı: telefon önce uygulamayı indirebilir; kod uzun olduğu için tahmin edilemez
 GOVDE_SINIR = 65536
 KARE_SINIR = 2 << 20            # kameradan gelen tek JPEG kare
 SAYFA_DIR = os.path.join(APP_DIR, "arayuz", "telefon")
@@ -94,28 +95,28 @@ def adresler():
 
 
 def qr(metin):
-    """Metnin QR kodu: 29 satır, her biri 29 karakterlik "0" / "1" (1 = koyu).
-    shortcut: sabit sürüm 3-L ve maske 0, en çok 53 bayt (adres + kod ~40); daha uzun metin gerekirse kitaplık."""
+    """Metnin QR kodu: 29 (53 bayta kadar) ya da 37 satır, her biri o kadar karakterlik "0" / "1" (1 = koyu).
+    shortcut: yalnızca sürüm 3-L ve 5-L (tünel adresi), maske 0, en çok 106 bayt; daha uzun metin gerekirse kitaplık."""
     veri = metin.encode()
-    if len(veri) > 53:
+    N, boy, hata = (29, 55, 15) if len(veri) <= 53 else (37, 108, 26)      # kenar, veri ve hata düzeltme baytları
+    if len(veri) > boy - 2:
         raise ValueError("QR için metin çok uzun")
     bit = "0100" + f"{len(veri):08b}" + "".join(f"{b:08b}" for b in veri) + "0000"
     kod = [int(bit[i:i + 8].ljust(8, "0"), 2) for i in range(0, len(bit), 8)]
-    kod += [(0xEC, 0x11)[i % 2] for i in range(55 - len(kod))]
+    kod += [(0xEC, 0x11)[i % 2] for i in range(boy - len(kod))]
     us, log = [1] * 255, [0] * 256                     # GF(256), x^8 + x^4 + x^3 + x^2 + 1
     for i in range(1, 255):
         us[i] = us[i - 1] * 2 ^ (0x11D if us[i - 1] & 0x80 else 0)
         log[us[i]] = i
     carp = lambda a, b: us[(log[a] + log[b]) % 255] if a and b else 0
-    uretec = [1]                                       # (x - a^0)...(x - a^14): 15 hata düzeltme baytı
-    for i in range(15):
+    uretec = [1]                                       # (x - a^0)(x - a^1)...
+    for i in range(hata):
         uretec = [a ^ b for a, b in zip(uretec + [0], [0] + [carp(u, us[i]) for u in uretec])]
-    kalan = [0] * 15
+    kalan = [0] * hata
     for b in kod:
         carpan = b ^ kalan[0]
         kalan = [k ^ carp(u, carpan) for k, u in zip(kalan[1:] + [0], uretec[1:])]
     bitler = "".join(f"{b:08b}" for b in kod + kalan)
-    N = 29
     m = [[None] * N for _ in range(N)]                 # None: veri modülü (henüz boş)
     def kare(y0, x0, n, desen):
         for y in range(n):
@@ -124,7 +125,7 @@ def qr(metin):
                     m[y0 + y][x0 + x] = desen(y, x)
     for y0, x0 in ((-1, -1), (-1, N - 8), (N - 8, -1)):      # bulucu + beyaz ayırıcı
         kare(y0, x0, 9, lambda y, x: int(max(abs(y - 4), abs(x - 4)) in (0, 1, 3)))
-    kare(20, 20, 5, lambda y, x: int(max(abs(y - 2), abs(x - 2)) != 1))      # hizalama
+    kare(N - 9, N - 9, 5, lambda y, x: int(max(abs(y - 2), abs(x - 2)) != 1))      # hizalama
     for i in range(8, N - 8):                          # zamanlama
         m[6][i] = m[i][6] = int(i % 2 == 0)
     bicim = 0b111011111000100                          # L düzeyi + maske 0 (BCH'li, hazır değer)
@@ -479,8 +480,6 @@ class _Istek(DosyaIstegi):
             self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
         except ValueError:
             return self._yanit(400, {"hata": "Gövde okunamadı"})
-        if yol == "/esles" and self.server.uzak:
-            return self._yanit(403, {"hata": "Eşleşme yalnızca ev ağında yapılır"})
         if yol == "/esles":
             return tel._esles(self)
         if not yol.startswith("/api/"):
@@ -527,7 +526,7 @@ class Telefon:
         self.acik = False
         self._sunucu = None
         self._kilit = threading.Lock()
-        self._kod, self._kod_bitis, self._kod_deneme = None, 0, 0
+        self._kod, self._kod_bitis, self._kod_deneme, self._kod_uzak = None, 0, 0, False
         self._udp = None
         self._uzak = self.tunel = None
 
@@ -597,10 +596,11 @@ class Telefon:
             sunucu.shutdown()
             sunucu.server_close()
 
-    def kod_uret(self):
+    def kod_uret(self, uzak=False):
+        """Tek kullanımlık eşleşme kodu. uzak: yalnızca ev dışı kapısında geçer; internete açık olduğu için elle yazılan 6 hane değil, QR'daki 96 bit."""
         with self._kilit:
-            self._kod = f"{secrets.randbelow(10**6):06d}"
-            self._kod_bitis, self._kod_deneme = time.time() + KOD_SURE, 0
+            self._kod = secrets.token_urlsafe(12) if uzak else f"{secrets.randbelow(10**6):06d}"
+            self._kod_bitis, self._kod_deneme, self._kod_uzak = time.time() + (UZAK_KOD_SURE if uzak else KOD_SURE), 0, uzak
             return self._kod
 
     def telefonlar(self):
@@ -638,11 +638,11 @@ class Telefon:
         except (ValueError, RecursionError, AttributeError):
             return istek._yanit(400, {"hata": "Gövde JSON olmalı"})
         with self._kilit:
-            gecerli = self._kod is not None and time.time() < self._kod_bitis
+            gecerli = self._kod is not None and time.time() < self._kod_bitis and self._kod_uzak == istek.server.uzak      # her kapının kodu ayrı
             if gecerli and hmac.compare_digest(kod.encode(), self._kod.encode()):
                 self._kod = None                       # tek kullanımlık
             else:
-                if gecerli:
+                if gecerli and not self._kod_uzak:     # uzun kodda sayılmaz: internetteki biri yanlış deneyip iptal ettiremesin
                     self._kod_deneme += 1
                     if self._kod_deneme >= KOD_DENEME:
                         self._kod = None
@@ -657,4 +657,5 @@ class Telefon:
                 yeni = f"{ad} {n}"
             self.s["phone_tokens"] = [*self.s.get("phone_tokens", []), {"ad": yeni, "ozet": _ozet(anahtar)}]   # DEFAULTS listesi değişmesin
             self.kaydet()
-        istek._yanit(200, {"anahtar": anahtar})
+        # ev dışında uygulama bilgisayarı ağda bulmadı: adını buradan öğrenir
+        istek._yanit(200, {"anahtar": anahtar, **({"ad": socket.gethostname(), "mac": mac_adresi()} if istek.server.uzak else {})})

@@ -40,6 +40,8 @@ body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yo
 #haneler.yanlis span { border-color: var(--tehlike); }
 @keyframes kod-salla { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
 @media (prefers-reduced-motion: reduce) { #haneler.yanlis { animation: none; } }
+#davet { display: grid; gap: 8px; }
+#davet[hidden] { display: none; }
 #kod-tuslar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #kod-tuslar .tus { height: 52px; font-size: 20px; touch-action: manipulation; }
 #kod-tuslar .yazi { font-size: 1em; }

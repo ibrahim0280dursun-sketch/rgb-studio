@@ -19,7 +19,7 @@ p { margin: 8px 0 20px; opacity: .8; }
 ul { list-style: none; margin: 16px 0 20px; padding: 0; }
 li { padding: 11px 0; border-top: 1px solid var(--cizgi); }
 li:last-child { border-bottom: 1px solid var(--cizgi); }
-#secim, #form { display: grid; gap: 8px; }
+#secim, #form, #davet { display: grid; gap: 8px; }
 #liste:empty { display: none; }
 @media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) { body { flex-direction: row; align-items: center; gap: 16px; padding: 16px; } #yer { align-self: stretch; } #alt { flex: 1; } }
 #liste { display: grid; gap: 8px; }
@@ -36,13 +36,14 @@ small { display: block; opacity: .7; }
 <div id="yer"></div>
 <div id="alt">
   <div role="status"><h1 id="baslik">RGB Studio</h1><p id="yazi"></p></div>
-  <ul id="kontrol" hidden><li>İlk kez bağlanıyorsan evdeki ağda mısın?</li><li>Bilgisayar ve RGB Studio açık mı?</li><li>Telefon sayfasında “Telefondan kontrol” açık mı?</li></ul>
+  <ul id="kontrol" hidden><li>Evdeyken bilgisayarla aynı Wi-Fi'da mısın?</li><li>Dışarıdaysan bilgisayardaki QR kodu telefonun kamerasıyla okut.</li><li>Bilgisayar ve RGB Studio açık mı?</li><li>Telefon sayfasında “Telefondan kontrol” açık mı?</li></ul>
   <div id="secim">
     <div id="liste"></div>
     <button id="ac" class="ana" hidden>Bilgisayarı aç</button>
     <button id="ara">Yeniden ara</button>
     <button id="elle">IP adresini elle yaz</button>
   </div>
+  <div id="davet" hidden><button id="davet-evet" class="ana">Bilgisayarı ekle</button><button id="davet-hayir">Vazgeç</button></div>
   <form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button class="ana">Bağlan</button><button type="button" id="vazgec">Vazgeç</button></form>
 </div>
 <script src="halka.js"></script>
@@ -53,27 +54,29 @@ const $ = id => document.getElementById(id);
 const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
 for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
 const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
-const pcler = json("pcler", {});     // eşleşilmiş öteki bilgisayarlar: ad -> KAYIT alanları
+const PCLER = "pcler" + location.hash;      // yalnızca bu ekran okuyabilir (MainActivity basEk)
+const pcler = json(PCLER, {});     // eşleşilmiş öteki bilgisayarlar: ad -> KAYIT alanları
 const KAYIT = ["pc", "anahtar", "uzak", "son_kip"];      // bilgisayara ait kayıtlar; doğrudan bu adlarda duran, son bağlanılanınki (Karo.java, uzakSor onu okur)
 const halka = halkaKur(document.body, $("yer"));
 const sec = Kabuk.oku("sec") === "1";      // "Bilgisayar değiştir"den gelindi: kendiliğinden bağlanma, listeyi göster
 Kabuk.yaz("sec", "");
 const son = json("kapanis", null);     // {is, an}: bilgisayar az önce buradan kapatıldı / uyutuldu (telefon.js basaDon)
 Kabuk.yaz("kapanis", "");
-let bitis = 0, elleIp = "", araniyor = false, aranan = "", sira = 0, tut = 0, basladi = 0, dugmeSaat = 0, formda = false;      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
+let bitis = 0, elleIp = "", araniyor = false, aranan = "", sira = 0, tut = 0, basladi = 0, dugmeSaat = 0, formda = false, davetli = !!Kabuk.davet();      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
 
 // Son bağlanılan bilgisayarın kaydını saklar, ad'ınkini yerine koyar (yeni bilgisayarsa boş: kod ister)
 function gecis(ad) {
   if (pc && Kabuk.oku("anahtar")) pcler[pc.ad] = Object.fromEntries(KAYIT.map(k => [k, Kabuk.oku(k)]));
   const yeni = pcler[ad] || {};
   delete pcler[ad];
-  Kabuk.yaz("pcler", JSON.stringify(pcler));
+  Kabuk.yaz(PCLER, JSON.stringify(pcler));
   for (const k of KAYIT) Kabuk.yaz(k, yeni[k] || "");
 }
 function git(b) {                    // uzaktan bağlanınca evdeki IP saklı kalır
   if (pc && pc.ad !== b.ad && !(b.mac && pc.mac === b.mac)) gecis(b.ad);      // MAC aynıysa bilgisayarın adı değişmiştir: eşleşme sürer
   const eski = json("pc", {});
   Kabuk.yaz("pc", JSON.stringify({ ad: b.ad, mac: b.mac || eski.mac || "", ip: b.uzak ? eski.ip || "" : b.ip }));
+  if (b.anahtar) Kabuk.yaz("anahtar", b.anahtar);      // davetle yeni eşleşildi
   goster("bulundu", b.ad, "Bağlanıyor");
   $("secim").hidden = true;
   Kabuk.git(b.ip);
@@ -88,7 +91,7 @@ function goster(durum, baslik, yazi, kontrol = false) {      // durum: halka.js
 }
 function ara() {                     // sessiz: ekran durumu göstermeyi sürdürür
   clearTimeout(sira);
-  if (araniyor) return;
+  if (araniyor || davetli) return;
   araniyor = true;
   aranan = elleIp;
   Kabuk.bul(elleIp || (pc ? pc.ip : ""), elleIp || !pc ? "" : sec ? "?" : pc.ad);      // "?" hiçbir ada uymaz: son bilgisayar yanıt verse de ağın tamamı aranır
@@ -104,6 +107,7 @@ function yeniAra(baslik = pc && !sec && !elleIp ? `${pc.ad} aranıyor` : "Bilgis
 // Bulunamayınca arama kendiliğinden sürer: bilgisayar açılınca dokunmadan bağlanır
 function bulundu(liste) {            // Kabuk.bul'un yanıtı
   araniyor = false;
+  if (davetli) return;               // soru ekrandayken önceki aramanın yanıtı geldi
   if (elleIp !== aranan) return ara();      // adres, önceki arama sürerken yazıldı: bu yanıt onun değil
   const b = liste.find(x => elleIp ? x.ip === elleIp : !sec && pc && x.ad === pc.ad);
   if (b) return git(b);
@@ -163,7 +167,22 @@ $("form").onsubmit = e => {
   formAc(false);
   yeniAra();
 };
-if (pc && son && son.is === "yeniden") { bitis = Date.now() + 180000; yeniAra(`${pc.ad} yeniden başlıyor`); }
+// Ev dışında okutulan QR: bağlantıyı herkes yollayabileceği için önce sorulur
+function davetBitti(evet) { $("davet").hidden = true; Kabuk.davetYanit(evet); }
+$("davet-evet").onclick = () => { davetBitti(true); goster("ara", "Bilgisayara bağlanılıyor", ""); };
+$("davet-hayir").onclick = () => { davetBitti(false); davetli = false; yeniAra(); };
+function eslesti(y) {                // Kabuk.davetYanit'ın sonucu
+  if (!y.hata) return git(y);
+  davetli = false;
+  goster("yok", "Bilgisayar eklenemedi", `${y.hata}. Bilgisayarda yeni bir QR kod açıp okut.`);
+  $("secim").hidden = false;
+}
+if (davetli) {
+  $("secim").hidden = true;
+  $("davet").hidden = false;
+  goster("bulundu", "Bu bilgisayar eklensin mi?", "Yalnızca kendi bilgisayarındaki QR kodu okuttuysan ekle.");
+}
+else if (pc && son && son.is === "yeniden") { bitis = Date.now() + 180000; yeniAra(`${pc.ad} yeniden başlıyor`); }
 else if (pc && son && !sec) { $("ac").hidden = !pc.mac; goster("yok", `${pc.ad} ${kapandi()}`, "Açılınca kendiliğinden bağlanır."); ara(); }
 else yeniAra();
 </script>
