@@ -1,5 +1,5 @@
-// Telefon sayfası: telefondan kontrol (eşleşme, izinler), telefon kamerası, ek ekran. Özellik kapalıysa menüde görünmez.
-// Python: kopru_telefon.py (telefon*, kamera*, ek_ekran*).
+// Telefon sayfası: telefondan kontrol (eşleşme, izinler), telefondan açılacak programlar, telefon kamerası, ek ekran. Özellik kapalıysa menüde görünmez.
+// Python: kopru_telefon.py (telefon*, program_*, kamera*, ek_ekran*).
 "use strict";
 
 sayfalar.telefon = (() => {
@@ -109,6 +109,20 @@ sayfalar.telefon = (() => {
     return k;
   }
 
+  // ---- Telefondan açılacak programlar (Python: program_listesi, program_ekle, program_sil) ----
+  function programKarti() {
+    const k = kart("Telefondan açılacak programlar", ipucu("Telefonda tuşa ya da kısayola uygulama seçerken Başlat menüsündekiler, masaüstündekiler, kurulu programlar ve Steam, Epic oyunları kendiliğinden listelenir. Listede çıkmayanı (kurulmadan çalışan .exe gibi) buradan ekle."));
+    const govde = el("div");
+    k.append(govde);
+    const ciz = l => govde.replaceChildren(...(l.length ? l.map(p => {
+      const satir = el("div", "satir");
+      satir.append(el("span", "ad", p.ad), dugme("Kaldır", "", async () => ciz(await py("program_sil", p.ac))));
+      return satir;
+    }) : [aciklama("Elle eklenmiş program yok.")]), sira(dugme("＋  Program ekle", "ana", async () => ciz(await py("program_ekle")))));
+    py("program_listesi").then(ciz);
+    return k;
+  }
+
   // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes); yayını telefon başlatır, burada izlenir ----
   function kameraKarti() {
     const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. RGB Studio açıkken çalışır; ses gelmez, görüntü kaydedilmez."));
@@ -175,5 +189,5 @@ sayfalar.telefon = (() => {
     return k;
   }
 
-  return { ac() { document.getElementById("tl-govde").replaceChildren(telefonKarti(), kameraKarti(), ekEkranKarti()); } };
+  return { ac() { document.getElementById("tl-govde").replaceChildren(telefonKarti(), programKarti(), kameraKarti(), ekEkranKarti()); } };
 })();

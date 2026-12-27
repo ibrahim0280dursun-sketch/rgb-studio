@@ -1,20 +1,21 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
+import os
 import subprocess
 import threading
 import time
 
-from . import deste as deste_mod, duvar, ozellikler
+from . import anahtarlar, deste as deste_mod, duvar, ozellikler
 from .ayarlar import tr_key
 from .ekolayzir import HAZIR
 from . import ek_ekran as ek_mod, ekranda
 from .fare import ekranlar
 from . import izin_ekrani, kamera as kam_mod
-from .kayit import gunluk
+from .kayit import gunluk, write_log
 from . import ses_eklenti
 from .sistem import bilgisayari_uyut
 from . import telefon as tel_mod, uzak
@@ -191,9 +192,29 @@ class KopruTelefon:
         return {"ekranlar": self.ekranlar(), "kisayollar": self._app.s["screen_items"]}
 
     def uygulamalar(self):
-        """Başlat menüsündeki uygulamalar ve Steam oyunları (telefonda kısayol eklerken)."""
+        """Kurulu uygulamalar ve oyunlar (telefonda kısayol eklerken)."""
         self._fare_izni()
         return ekranda.uygulamalar(yenile=True)
+
+    # elle eklenen programlar: yalnızca bilgisayardaki sayfadan (telefon.IZINLI'de yok), yoksa telefon istediği dosyayı açtırabilirdi
+    def program_listesi(self):
+        return self._app.s["phone_programs"]
+
+    def program_ekle(self):
+        """Dosya penceresinden seçilen programı telefonda seçilebilenlere ekler."""
+        yol = self.program_sec()
+        return self._program_yaz(ekranda.DOSYA + yol, os.path.splitext(os.path.basename(yol))[0]) if yol else self.program_listesi()
+
+    def program_sil(self, ac):
+        return self._program_yaz(ac)
+
+    def _program_yaz(self, ac, ad=""):
+        kalan = [p for p in self._app.s["phone_programs"] if p["ac"] != ac]
+        yeni = sorted([*kalan, *([{"ad": ad, "ac": ac}] if ad else [])], key=lambda p: tr_key(p["ad"]))
+        self._app.s["phone_programs"] = ekranda.EKLENEN = yeni
+        ekranda._liste = None                # sıradaki soruda yeniden okunur
+        self._kaydet()
+        return yeni
 
     def uygulama_simge(self, ac):
         """Uygulamanın ya da sitenin simgesi (veri adresi) ya da ""."""
@@ -295,6 +316,27 @@ class KopruTelefon:
         if not self._acik("tuslar"):
             raise PermissionError(KAPALI)
         return KEYS.play(ad)
+
+    def tel_anahtarlar(self):
+        self._fare_izni()
+        return anahtarlar.durum()
+
+    def tel_anahtar(self, ad, acik):
+        """Bluetooth, rahatsız etme, uçak modu ya da Wi-Fi'ı açar / kapatır; yeni durumu döndürür."""
+        self._fare_izni()
+        if ad not in anahtarlar.ADLAR:
+            raise ValueError("Geçersiz anahtar")
+        if (ad, bool(acik)) not in (("wifi", False), ("ucak", True)):
+            anahtarlar.ayarla(ad, acik)
+            return anahtarlar.durum()
+
+        def kes():
+            try:
+                anahtarlar.ayarla(ad, acik)
+            except OSError as e:
+                write_log(f"Anahtar ({ad}): {e!r}")
+        threading.Timer(1, kes).start()      # bilgisayar Wi-Fi'daysa bağlantı kopar: önce telefona yanıt gitsin
+        return {**anahtarlar.durum(), ad: bool(acik)}
 
     # ---- Modlar sayfası (kipler.py; "mod_*" yöntemleri ışık efektleridir) ----
     def kipler(self):

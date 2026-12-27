@@ -30,12 +30,12 @@ def _out(p, index):
     return r
 
 
-def _result(op, box):
-    """WinRT eşzamansız işlemini bekler (en çok 1 sn), sonucu box'a yazar. Bitmediyse / hata verdiyse False."""
+def _result(op, box, sn=1):
+    """WinRT eşzamansız işlemini bekler (en çok sn saniye), sonucu box'a yazar. Bitmediyse / hata verdiyse False."""
     info, st = ctypes.c_void_p(), ctypes.c_int()
     _com_call(op, 0, ctypes.pointer(_guid("{00000036-0000-0000-C000-000000000046}")), ctypes.pointer(info))     # IAsyncInfo
     try:
-        for _ in range(100):
+        for _ in range(sn * 100):
             _com_call(info, 7, ctypes.pointer(st))
             if st.value:
                 break
@@ -47,19 +47,26 @@ def _result(op, box):
         _com_call(info, 2)
 
 
+def fabrika(ad, iid):
+    """WinRT sınıfının statik arayüzü (işi bitince _com_call(p, 2) ile bırakılır)."""
+    base, hs, fac = ctypes.OleDLL("combase"), ctypes.c_void_p(), ctypes.c_void_p()
+    base.WindowsCreateString(ctypes.c_wchar_p(ad), len(ad), ctypes.byref(hs))
+    try:
+        base.RoGetActivationFactory(hs, _guid(iid), ctypes.byref(fac))
+        return fac
+    finally:
+        base.WindowsDeleteString(hs)
+
+
 def session():
     """Windows'un o anki medya oturumu (işi bitince _com_call(s, 2) ile bırakılır); oturum yoksa None."""
     com_init()
-    base = ctypes.OleDLL("combase")
-    name = "Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager"
-    hs, fac, op, man = ctypes.c_void_p(), ctypes.c_void_p(), None, ctypes.c_void_p()
-    base.WindowsCreateString(ctypes.c_wchar_p(name), len(name), ctypes.byref(hs))
+    fac = fabrika("Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager", "{2050c4ee-11a0-57de-aed7-c97c70338245}")
+    op, man = None, ctypes.c_void_p()
     try:
-        base.RoGetActivationFactory(hs, _guid("{2050c4ee-11a0-57de-aed7-c97c70338245}"), ctypes.byref(fac))
         op = _out(fac, 6)                    # RequestAsync
         return (_result(op, man) and man and _out(man, 6)) or None      # GetCurrentSession
     finally:
-        base.WindowsDeleteString(hs)
         for p in (man, op, fac):
             if p:
                 _com_call(p, 2)

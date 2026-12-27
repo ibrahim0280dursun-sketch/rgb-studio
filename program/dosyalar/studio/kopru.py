@@ -75,6 +75,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._fare = Fare()
         self._izin_ekrani = izin_ekrani.IzinEkrani()
         self._ekranda = ekranda.Ekranda()
+        ekranda.EKLENEN = app.s["phone_programs"]
         self._kipler = Kipler(app, self._ekranda, self._kip_eq)
         duvar.OZEL = app.s.get("we_path") or ""
         self.duvar = Duvar(self)      # Duvar Kağıdı sayfası: pywebview.api.duvar.<yöntem>

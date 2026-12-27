@@ -9,21 +9,22 @@ müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görün
 
 Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
 
-Bağlı olduğu modüller: ekranda (ADRES), tuslar (combo_codes)
+Bağlı olduğu modüller: anahtarlar (ADLAR), ekranda (ADRES), tuslar (combo_codes)
 """
 import re
 
+from .anahtarlar import ADLAR
 from .ekranda import ADRES
 from .tuslar import combo_codes
 
-ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "kaydirici", "widget")
+ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "anahtar", "kaydirici", "widget")
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 EN_COK = 120                       # 6x4'te 5 sayfa
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
 WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2}      # widget -> en az kaç sütun
-_SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat")}
+_SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "kapat"), "anahtar": ADLAR}
 
 
 def _sayi(x, en_cok):

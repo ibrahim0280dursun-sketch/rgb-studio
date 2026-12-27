@@ -5,7 +5,7 @@ let desteDuzen = false;                   // düzenleniyor: dokununca form açı
 const DESTE_EN_COK = 120;                 // deste.py EN_COK
 const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekranı açık tutabiliyor mu (2.6)
 const IZIN_YOK = "Bilgisayarda izin ver: Telefon > Telefondan kontrol";
-const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕"];
+const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕🔵📶✈🔕"];
 
 // bilgisayardaki tuşlar ve makrolar: {tuslar: [[kod, ad]] (ilk dördü Ctrl, Shift, Alt, Windows), makrolar: [ad] | null (özellik kapalı), calisan: [ad]}
 let klavye = null;
@@ -14,8 +14,24 @@ async function klavyeOku() {
   try { klavye = await py("tel_tuslar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
 }
 const kisayolAd = (d) => d && klavye ? d.split("+").map((k) => klavye.tuslar.find((t) => t[0] === k)?.[1] || k).join(" + ") : "";
-const KLAVYELI = ["ac", "tus", "makro"];      // bilgisayarda fare ve klavye izni isteyenler
+const KLAVYELI = ["ac", "tus", "makro", "anahtar"];      // bilgisayarda fare ve klavye izni isteyenler
 const MAKRO_KAPALI = "Tuş atamaları bilgisayarda kapatılmış: Sistem > Özellikler";
+
+// Windows'un anahtarları (studio/anahtarlar.py): {ad: açık mı | null (bu bilgisayarda yok)}
+let anahtarlar = null;
+const ANAHTARLAR = { bluetooth: ["Bluetooth", "🔵"], rahatsiz: ["Rahatsız etme", "🔕"], ucak: ["Uçak modu", "✈"], wifi: ["Wi-Fi", "📶"] };
+async function anahtarOku() {
+  if (!fareAcik) return;
+  try { anahtarlar = await py("tel_anahtarlar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
+}
+async function anahtarBas(d) {
+  const acik = !anahtarlar?.[d];
+  if (d === "wifi" && !acik || d === "ucak" && acik) {
+    const is = acik ? "uçak modu açılsın" : "Wi-Fi kapatılsın";
+    if (!await pencere(`Bilgisayarda ${is} mı? Bilgisayar internete Wi-Fi ile bağlıysa telefonla bağlantısı kesilir; geri almak için bilgisayarın başına geçmen gerekir.`, acik ? "Aç" : "Kapat")) return;
+  }
+  anahtarlar = await eylem("tel_anahtar", d, acik) || anahtarlar;
+}
 
 // uygulamanın / sitenin kendi simgesi: tuşta simge "ikon" yazar, resim bilgisayardan bir kez gelir
 const IKON = "ikon", siteMi = (ac) => /^https?:/.test(ac), ikonlar = new Map();      // ikonlar: ac -> veri adresi ("": yok)
@@ -169,7 +185,7 @@ const WIDGETLAR = {
   } },
   fanlar: { ad: "Fanlar", en: 1, ilk: [2, 1], kur: (t) => {
     const [liste, yaz] = wListe();
-    return { ic: [el("span", { className: "w-baslik", textContent: t.ad + " (RPM)" }), liste], yenile: () => yaz((fan?.fanlar || []).map((f) => [f.baslik, f.rpm.split(" ")[0]]), fanBos("Fan bulunamadı.")) };
+    return { ic: [el("span", { className: "w-baslik", textContent: t.ad + " (RPM)" }), liste], yenile: () => yaz((fan?.fanlar || []).filter((f) => parseInt(f.rpm) > 0).map((f) => [f.baslik, f.rpm.split(" ")[0]]), fanBos("Dönen fan yok.")) };      // boş fan girişleri 0 yazar
   } },
   ses: { ad: "Ses", en: 2, ilk: [2, 1], ses: true, kur: (t) => {
     const duzey = el("b"), cikis = el("span", { className: "w-alt" }), cubuk = el("i", { className: "w-cubuk" }), ana = () => sesDurum?.ana;
@@ -214,6 +230,7 @@ const ISLER = {
   makro: { ad: "Makro", simge: "🔁", hedefler: () => klavye?.makrolar?.map((d) => ({ d, ad: d })), acikMi: (d) => !!klavye?.calisan.includes(d),
     yap: async (t) => { await eylem("tel_makro", t.d); await klavyeOku(); } },
   bilgisayar: { ad: "Bilgisayar", simge: "💤", hedefler: () => [{ d: "uyut", ad: "Uyut" }, { d: "kapat", ad: "Kapat" }], yap: (t) => bilgisayar(t.d, t.d === "kapat" || UZAK) },
+  anahtar: { ad: "Wi-Fi, Bluetooth…", simge: "📶", hedefler: () => Object.entries(ANAHTARLAR).map(([d, [ad]]) => ({ d, ad })), acikMi: (d) => !!anahtarlar?.[d], yap: (t) => anahtarBas(t.d) },
   kaydirici: { ad: "Kaydırıcı", simge: "🎚", hedefler: () => ["parlaklik", "hiz", ...(sesDurum && !$("medya").hidden ? [...(sesDurum.ana ? ["ses:ana"] : []), ...sesDurum.uygulamalar.map((u) => "ses:" + u.k)] : []),
     ...(fanGorunur ? ["fan"] : [])].map((d) => ({ d, ad: kayan(d).ad })) },
   widget: { ad: "Widget", simge: "📊", hedefler: () => Object.entries(WIDGETLAR).map(([d, w]) => ({ d, ad: w.ad })) },
@@ -231,6 +248,7 @@ function desteEngel(t) {
     return kayan(t.d).oku() || (sesliKay(t) ? !sesDurum : !fan) ? "" : kayan(t.d).yok;      // henüz okunmadıysa soluk değil
   }
   if (t.is === "kip" && !kipler) return "Modlar bilgisayarda kapatılmış: Sistem > Özellikler";
+  if (t.is === "anahtar" && anahtarlar && anahtarlar[t.d] === null) return "Bu bilgisayarda yok";
   if (t.is === "makro" && klavye && !klavye.makrolar) return MAKRO_KAPALI;
   return hedefler && !hedefler.some((h) => h.d === t.d) ? "Artık yok" : "";
 }
@@ -586,7 +604,7 @@ function tusFormu(i, yan = false) {
 
   let adElle = false;                     // hedef değişince eski ad kalmasın; bu formda elle yazılan kalır
   ad.oninput = () => { adElle = true; };
-  const hazirSimge = () => kayMi(t) && t.d ? kayan(t.d).simge : ISLER[t.is].simge;
+  const hazirSimge = () => kayMi(t) && t.d ? kayan(t.d).simge : t.is === "anahtar" && t.d ? ANAHTARLAR[t.d][1] : ISLER[t.is].simge;
   const sec = (d) => {
     const hazir = t.simge === hazirSimge();
     if (d !== t.d && !adElle) ad.value = "";
@@ -596,7 +614,7 @@ function tusFormu(i, yan = false) {
       t.en = Math.max(w.en, Math.min(s, t.en || w.ilk[0])); t.boy = Math.min(r, t.boy || w.ilk[1]);
       boyutCiz();
     }
-    if (kayMi(t) && hazir) { t.simge = hazirSimge(); simgeCiz(); }      // simge elle seçilmediyse ayarladığı değerinki
+    if ((kayMi(t) || t.is === "anahtar") && hazir) { t.simge = hazirSimge(); simgeCiz(); }      // simge elle seçilmediyse ayarladığı değerinki
     hedefCiz();
   };
   const boyutCiz = () => {
@@ -836,6 +854,7 @@ function desteYokla() {
   if (!deste) return desteOku();
   desteCiz();
   if (desteAcik && deste.tuslar.some((t) => t?.is === "makro")) klavyeOku().then(desteCiz);
+  if (desteAcik && deste.tuslar.some((t) => t?.is === "anahtar")) anahtarOku().then(desteCiz);
   if (desteGorunen("muzik")) calanOku().then(desteCiz);
 }
 // şu an ekrandaki sayfada bu widget var mı: verisi yalnızca o zaman sık okunur

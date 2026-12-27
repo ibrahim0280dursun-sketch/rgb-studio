@@ -53,6 +53,7 @@ DEFAULTS = {
         {"is": "sessiz", "d": "", "ad": "Sessiz", "simge": "🔇", "renk": ""},
         {"is": "bilgisayar", "d": "uyut", "ad": "Uyut", "simge": "💤", "renk": ""}]},
     "kip_onceki": None,      # şemalı mod açıkken önceki ışıklar (kipler.py)
+    "phone_programs": [],    # telefondan açılabilsin diye bilgisayarda elle eklenen programlar: [{"ad", "ac"}] (ekranda.py)
     "phone_tunnel": False,   # ev dışından erişim (uzak.py)
     "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)
     "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
