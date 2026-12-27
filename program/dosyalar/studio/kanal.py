@@ -47,7 +47,8 @@ def _sor(sock, dev, soru, data=b""):
 
 
 CIHAZ_TURLERI = ("MOTHERBOARD", "DRAM", "GPU", "COOLER", "LEDSTRIP", "KEYBOARD", "MOUSE", "MOUSEMAT", "HEADSET", "HEADSET_STAND", "GAMEPAD",
-                 "LIGHT", "SPEAKER", "VIRTUAL", "STORAGE", "CASE", "MICROPHONE", "ACCESSORY", "KEYPAD")
+                 "LIGHT", "SPEAKER", "VIRTUAL", "STORAGE", "CASE", "MICROPHONE", "ACCESSORY", "KEYPAD",
+                 "KEYBOARD")          # 19: OpenRGB'nin LAPTOP türü; dizüstünün klavye ışığı
 BOLGE_TURLERI = ("SINGLE", "LINEAR", "MATRIX", "LINEAR_LOOP", "MATRIX_LOOP_X", "MATRIX_LOOP_Y", "SEGMENTED")
 
 
