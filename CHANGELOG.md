@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.91
+- Telefon kamerası: dosyası kullanımdayken de kaldırılır ve yeniden kurulur. Yarım kalan kaldırmadan sonra kart "Sistem belirtilen yolu bulamıyor" yerine "Kamerayı kur" düğmesini gösterir.
+
 ## 14.90
 - Telefondaki tuş ızgarasında büyük bir widget daha küçük bir sayfaya (ör. 3 × 3) taşınınca "sığmıyor" denmiyor; sayfaya göre küçülüyor.
 - Sonsuz geçişte son sayfadan ilk sayfaya (ya da tersine) kaydırınca önceki sayfanın bir kısmı ekranda kalmıyor.
