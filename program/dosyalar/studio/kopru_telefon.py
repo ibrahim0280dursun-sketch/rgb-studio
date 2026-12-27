@@ -230,6 +230,14 @@ class KopruTelefon:
         self._fare.oyunu_hatirla()
         return geri and self._ekranda.kucult(ac) or self._ekranda.ac(ac, int(ekran))
 
+    def ekranda_kapat(self, ac):
+        """Telefondan açılan pencereyi kapatır; False: hâlâ açık (kaydetmeyi soruyor olabilir)."""
+        self._fare_izni()
+        y = self._ekranda.kapat(str(ac))
+        if y is None:
+            raise ValueError("Açık değil ya da telefondan açılmadı")
+        return y
+
     def ekran_ekle(self, ad, ac):
         self._fare_izni()
         s, ad = self._app.s, str(ad).strip()[:40]

@@ -87,7 +87,7 @@ def sahte_telefon(kopru):
     """Telefondan gelen işler bilgisayarda hiçbir şey yapmaz; ızgarada her tuş boyundan bir sayfa durur."""
     s, bos = kopru._app.s, [None]
     s["phone_mouse"] = s["phone_power"] = True
-    for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ses_ayar", "oyuna_don"):
+    for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ekranda_kapat", "ses_ayar", "oyuna_don"):
         setattr(kopru, ad, lambda *a: time.sleep(.6) or True)      # gecikme: bekleyen tuş görünsün
     anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
     kopru.tel_anahtarlar, kopru.tel_anahtar = lambda: anahtar, lambda ad, acik: anahtar.update({ad: acik}) or anahtar

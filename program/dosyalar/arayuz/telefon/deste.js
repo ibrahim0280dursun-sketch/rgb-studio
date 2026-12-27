@@ -271,7 +271,7 @@ const kayMi = (t) => t?.is === "kaydirici", sesliKay = (t) => kayMi(t) && t.d ==
 const yeniKay = (d) => { const hedef = d === "ses" ? ["ana"] : [], { ad, simge } = kayan(d, hedef); return { is: "kaydirici", d, ad, simge, renk: "", hedef }; };
 
 // iş -> {ad, simge, hedefler() -> [{d, ad}] (bilinmiyorsa null), acikMi(d, tuş): tuş yansın mı, yap(tuş),
-// simdi(): şu anki seçim (yanan tuşa yeniden basınca öncekine dönülür), tekrar(d): basılı tutunca yinelensin mi}
+// simdi(): şu anki seçim (yanan tuşa yeniden basınca öncekine dönülür), tekrar(d): basılı tutunca yinelensin mi, tut(tuş): basılı tutunca bir kez yapılan}
 const ISLER = {
   guc: { ad: "Işıkları aç / kapat", simge: "💡", acikMi: () => gucAcik, yap: () => $("guc-dugme").onclick() },
   efekt: { ad: "Işık efekti", simge: "🌈", hedefler: () => isik.bolumler?.flatMap((b) => b.modlar.map((m) => ({ d: m.k, ad: m.ad }))),
@@ -291,6 +291,8 @@ const ISLER = {
     acikMi: (d) => !!sesDurum?.girisler?.find((c) => c.id === d)?.secili, simdi: () => sesDurum?.girisler?.find((c) => c.secili)?.id, yap: async (t) => sesCiz(await eylem("ses_giris", t.d)) },
   ac: { ad: "Uygulama ya da site", simge: "🌐", yap: async (t) => {
     if (await eylem("ekranda_ac", t.d, t.ekran < ekranlar.length ? t.ekran : 0, true) === false) uyar(new Error(`${t.ad} hâlâ açılıyor; penceresi gelince ekranına geçer.`));
+  }, tut: async (t) => {
+    if (await pencere(`${t.ad} kapatılsın mı?`, "Kapat") && await eylem("ekranda_kapat", t.d) === false) uyar(new Error(`${t.ad} hâlâ açık; bilgisayarda bir şey soruyor olabilir.`));
   } },
   tus: { ad: "Klavye kısayolu", simge: "⌨", yap: (t) => eylem("tel_kisayol", t.d),
     tekrar: (d) => !d.includes("+") && !["sc:1D", "sc:2A", "sc:38", "sc:E05B"].includes(d) },      // Alt + F4 gibi birleşimler ve tek başına Ctrl, Shift, Alt, Windows yinelenmez
@@ -586,6 +588,11 @@ function desteTusu(i) {
   if (t.renk) { b.classList.add("renkli"); b.style.setProperty("--renk", t.renk); }
   b.onclick = () => { if (!surukleBitti() && !tutuldu()) (desteDuzen ? tusFormu : desteBas)(i); };
   if (!desteDuzen && ISLER[t.is].tekrar?.(t.d)) tekrarla(b, () => desteBas(i));
+  if (!desteDuzen && ISLER[t.is].tut) tekrarla(b, () => {
+    const engel = desteEngel(t);
+    if (engel) uyar(new Error(engel)); else { if (deste.titre) navigator.vibrate?.(15); ISLER[t.is].tut(t); }
+    return false;                         // yinelenmez
+  });
   b.onpointerdown = (o) => { if (desteDuzen) surukleBasla(o, b, i); };
   return b;
 }
