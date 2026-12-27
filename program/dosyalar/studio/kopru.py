@@ -47,7 +47,7 @@ CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
-SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap",
+SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap", "audio_mic",
                    "phone_power", "phone_mouse", "phone_uac")
 
 
@@ -507,10 +507,13 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not self._guncelleme:
             return
         ver, url = self._guncelleme
-        a._set_status(f"{ver} indiriliyor…", "ok")
+        a._bildir(f"{ver} indiriliyor…", sn=0)
         threading.Thread(target=guncelleme.install_async,
                          args=(ver, url, lambda v: a.uiq.put(("updated", v)),
                                lambda e: a.uiq.put(("update_failed", e))), daemon=True).start()
+
+    def surum_notlari(self):
+        return guncelleme.tum_notlar()
 
     def kisayol_olustur(self):
         ok, msg = create_shortcut()

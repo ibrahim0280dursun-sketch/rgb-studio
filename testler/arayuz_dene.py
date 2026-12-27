@@ -62,13 +62,16 @@ class Istek(SimpleHTTPRequestHandler):
 
 
 def sahte_ses(r, app):
-    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, varsayılan çıkış ve eklenti sahte."""
+    """Gerçek ses cihazlarına dokunulmaz: çıkışlar, girişler, varsayılanlar ve eklenti sahte."""
     import studio.kopru_ses as km, studio.ses_cikis as sc
     from studio import ses_eklenti as se
-    varsayilan, hal = ["b"], {"v": "yok"}
+    varsayilan, mikrofon, hal = ["b"], ["m2"], {"v": "yok"}
     for m in (km, sc):
         m.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklık", "c": "Monitör"}
         m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], lambda dev: varsayilan.__setitem__(0, dev)
+        m.list_mics = lambda: {"m1": "Mikrofon (Kulaklık)", "m2": "Mikrofon (Webcam)"}
+        m.default_mic_id, m.set_default_mic = lambda: mikrofon[0], lambda dev: mikrofon.__setitem__(0, dev)
+    sc.mic_of = lambda cikis, mics: "m1" if cikis == "b" else None
     def calistir(adim, cikislar=()):
         time.sleep(2); hal["v"] = {"kur": "bekliyor", "onar": "yok"}[adim]; return ""
     se.calistir, se.kurulu, se.durum = calistir, lambda: hal["v"] != "yok", lambda dev: hal["v"]
@@ -91,7 +94,8 @@ def sahte_telefon(kopru):
     kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
     onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
     kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
-    kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None, "ana": {"duzey": 42, "sessiz": False},
+    kopru.ses_durum = lambda: {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}], "eq": None,
+                               "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
                                "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
     kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]

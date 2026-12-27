@@ -1,0 +1,3 @@
+- Ses: otomatik geçiş açıkken kulaklığı açınca ses çıkışıyla birlikte ses girişi de kulaklığın mikrofonuna geçer, kapatınca önceki mikrofona döner. Mikrofonu arada elle değiştirdiysen dokunmaz; Ses sayfasından kapatılabilir
+- Sol alttaki yazı "şeması yüklendi" gibi iletilerde takılı kalmıyor, birkaç saniye sonra kaç cihazın bağlı olduğuna dönüyor
+- Yeni sayfa: Sürüm notları. Sistem > Başlangıç'taki "Sürüm notları" düğmesiyle açılır; bütün sürümlerin notları ve arama vardır, internet gerekmez

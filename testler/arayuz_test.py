@@ -613,6 +613,21 @@ assert r.olay_js("audio", None) == 'olay("ses", null)'
 assert r.olay_js("bilinmeyen", 1) is None
 js = r.olay_js("status", ('a"b</script>', "ok"))
 assert js.startswith('olay("durum", ') and json.loads(js[len('olay("durum", '):-1]) == {"metin": 'a"b</script>', "durum": "ok"}
+# geçici ileti asıl durumun yerine yazılmaz: sayfa süre dolunca ona döner (şema yüklendi yazısı takılı kalıyordu)
+app._status_now = ("Bağlı  ·  5 cihaz", "ok"); app.uiq.queue.clear(); app._store_preset("Gece"); app._load_preset("Gece")
+_b = [x for x in app.uiq.queue if x[0] in ("status", "bildiri")]; assert _b == [("bildiri", ("'Gece' şeması yüklendi", "ok", 6))] and k.durum()["durum"][0] == "Bağlı  ·  5 cihaz"
+assert json.loads(r.olay_js(*_b[0])[len('olay("bildiri", '):-1]) == {"metin": "'Gece' şeması yüklendi", "durum": "ok", "sn": 6} and '"sn": 15' in r.olay_js("update_failed", "ağ yok")
+app.layout_presets.pop()
+if shutil.which("node"):
+    _js = open(_os.path.join(r.UI_DIR, "kopru.js"), encoding="utf-8").read()
+    _js = "let yazan, kur = null; const setTimeout = (f) => (kur = f, 1), clearTimeout = () => { kur = null; };\n" + _js[_js.index("let asilDurum"):_js.index("function durumCiz")] + """
+const durumCiz = (m) => { yazan = m; }, esit = (a) => { if (yazan !== a) throw new Error(yazan + " != " + a); };
+bildir("şema", "ok", 6); durumYaz("Bağlı 5", "ok"); esit("Bağlı 5");
+bildir("şema", "ok", 6); esit("şema"); kur(); esit("Bağlı 5");
+bildir("şema", "ok", 6); durumYaz("koptu", "bad"); esit("koptu"); if (kur) throw new Error("zamanlayıcı kaldı");      // arada gelen kalıcı durum örtülmez
+bildir("iniyor", "ok", 0); if (kur) throw new Error("süren iş kendiliğinden silinmez"); bildir("yapılamadı", "warn", 15); kur(); esit("koptu");
+"""
+    _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run() içinde işlenir (sürüm notu penceresi)
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
 

@@ -17,7 +17,7 @@ r.list_speakers = lambda: dict(act)
 r.default_speaker_id = lambda: state["cur"]
 r.set_default_speaker = lambda i: (calls.append(i), state.update(cur=i))
 r.HEADSET_SPEAKER = "Kulaklık"
-s = {"audio_auto": True, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": []}
+s = {"audio_auto": True, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": [], "audio_mic": False}
 o = r.OutputSwitch()
 o.get_s, o.on_change = (lambda: s), (lambda: changes.append(1))
 r.AUDIO.rebind = False
@@ -36,6 +36,33 @@ assert calls == ["kulak", "hop", "mon"] and s["audio_auto"]
 s["kapali"] = []
 s["audio_auto"] = False; o.head_on = True; o.step()
 assert calls == ["kulak", "hop", "mon"] and len(changes) >= 4
+
+# --- ses girişi: otomatik geçişte aynı aygıtın mikrofonu da girişe geçer, ses o aygıttan ayrılınca önceki döner
+mics, giris, kayitlar = {"mk": "Mikrofon (Kulaklık)", "web": "Mikrofon (Webcam)", "hat": "Hat girişi"}, ["web"], []
+r.list_mics, r.default_mic_id = lambda: dict(mics), lambda: giris[0]
+r.set_default_mic = lambda i: giris.__setitem__(0, i)
+r.mic_of = lambda cikis, m: {"kulak": "mk", "mon": "mm"}.get(cikis) if {"kulak": "mk", "mon": "mm"}.get(cikis) in m else None
+s = {"audio_auto": True, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": []}
+def yeni_o():
+    o = r.OutputSwitch(); o.get_s, o.on_change, o.kaydet = (lambda: s), (lambda: None), (lambda: kayitlar.append(s["audio_mic_once"])); return o
+def kulaklik(acik): o.head_on = acik; o.step()
+state["cur"] = "hop"; o = yeni_o(); kulaklik(False); assert giris == ["web"] and not kayitlar
+kulaklik(True); assert giris == ["mk"] and s["audio_mic_once"] == {"mic": "mk", "once": "web"} == kayitlar[-1]
+kulaklik(False); assert giris == ["web"] and s["audio_mic_once"] is None and state["cur"] == "hop"
+kulaklik(True); giris[0] = "hat"; o.step(); kulaklik(False); assert giris == ["hat"]      # giriş arada elle değişti: dokunulmaz
+giris[0] = "web"; kulaklik(True); o = yeni_o(); kulaklik(None); assert giris == ["mk"]     # program kulaklık açıkken yeniden başladı
+kulaklik(False); assert giris == ["web"]
+kulaklik(True); state["cur"] = "hop"; o.step(); assert giris == ["mk"]                     # çıkış elle seçildi: giriş kalır
+kulaklik(False); assert giris == ["web"]
+state["cur"] = "kulak"; o.step(); assert giris == ["web"]                                  # kulaklık elle seçildi: giriş değişmez
+state["cur"] = "hop"; o.step(); kulaklik(True); del act["kulak"], mics["mk"]; giris[0] = "hat"; o.step()
+assert giris == ["web"] and state["cur"] == "hop"                                          # çıkarıldı: Windows'un seçtiği yerine önceki
+act["kulak"], mics["mk"] = "Kulaklık", "Mikrofon (Kulaklık)"; o.step(); assert giris == ["mk"]
+mics["mm"] = "Mikrofon (Monitör)"; s["audio_hidden"] = ["hop"]; kulaklik(False); assert giris == ["mm"] and s["audio_mic_once"] == {"mic": "mm", "once": "web"}
+s["audio_hidden"] = []; del mics["web"]; o.step(forced=True); assert giris == ["mm"] and s["audio_mic_once"] is None      # önceki giriş artık yok: olduğu gibi kalır
+mics["web"], giris[0] = "Mikrofon (Webcam)", "web"; kulaklik(True); assert giris == ["mk"]
+s["audio_mic"] = False; o.step(); assert s["audio_mic_once"] is None; kulaklik(False); assert giris == ["mk"]              # ayar kapalı: dokunulmaz
+giris[0] = "web"; kulaklik(True); assert giris == ["web"] and state["cur"] == "kulak"
 
 # --- arayüz satırları (Tk'siz; eski ve yeni arayüz aynı işlevleri kullanır)
 r.OUTPUTS.refresh = lambda: calls.append("refresh")
@@ -78,4 +105,4 @@ sd._nesneler, sd._ana, sd._oku = contextlib.nullcontext, lambda al: None, lambda
 sd._oturumlar = lambda al: [("spotify.exe", True, 0), ("discord.exe", True, 0)]
 assert [x["k"] for x in sd.durum()["uygulamalar"]] == ["discord.exe"]
 sd._nesneler, sd._ana, sd._oturumlar, sd._oku = _sd
-print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama)")
+print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama, ses girişi)")

@@ -92,8 +92,8 @@ sayfalar.sistem = (() => {
   function ciz(v) {
     const kok = document.getElementById("ss-govde");
     if (!kok) return;
-    guncelYazi = el("span", "aciklama", guncelMetin || `Şu anki sürüm: ${v.surum}`);
-    guncelYazi.style.margin = "0";
+    guncelYazi = el("p", "aciklama", guncelMetin || `Şu anki sürüm: ${v.surum}`);
+    guncelYazi.style.margin = "8px 0 0";
     const oto = onayKutusu("Windows açılınca otomatik başlat (Görev Yöneticisi > Başlangıç uygulamaları listesinde 'RGB Studio' olarak görünür)", v.otomatik, async a => {
       const r = await py("otomatik_baslat", a);
       hataVarsa(r);
@@ -102,7 +102,8 @@ sayfalar.sistem = (() => {
     const baslangic = kart("Başlangıç", oto,
       onayKutusu("Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın", v.tepside, a => py("ayar", "keep_in_tray", a)),
       onayKutusu(`Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm ${v.surum})`, v.guncelle, a => py("ayar", "auto_update", a)),
-      sira(dugme("⟳  Güncellemeleri şimdi denetle", "", () => { guncelYazi.textContent = "Denetleniyor…"; py("guncelleme_denetle"); }), guncelYazi));
+      Object.assign(esit(dugme("⟳  Güncellemeleri şimdi denetle", "", () => { guncelYazi.textContent = "Denetleniyor…"; py("guncelleme_denetle"); }),
+        dugme("Sürüm notları", "", () => sayfaAc("notlar"))), { className: "dizi esit ust-bosluk" }), guncelYazi);
     if (!v.tepsi_var) baslangic.append(el("p", "kotu", "Tepsi simgesi açılamadı; nedeni loglar/calisma.log dosyasında."));
     for (const o of baslangic.querySelectorAll(".onay")) o.style.marginBottom = "6px";
 

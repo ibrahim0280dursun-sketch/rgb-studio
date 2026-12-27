@@ -38,10 +38,12 @@ def olay_js(kind, data):
         return _js("ses")
     if kind == "status":
         return _js("durum", {"metin": str(data[0]), "durum": data[1]})
+    if kind == "bildiri":
+        return _js("bildiri", {"metin": str(data[0]), "durum": data[1], "sn": data[2]})
     if kind == "error":
         return _js("hata", str(data))
     if kind == "update_failed":
-        return _js("durum", {"metin": "Güncelleme yapılamadı: " + str(data), "durum": "warn"})
+        return _js("bildiri", {"metin": "Güncelleme yapılamadı: " + str(data), "durum": "warn", "sn": 15})
     if kind == "colors":
         return _js("yenile")
     if kind == "deps_done":
