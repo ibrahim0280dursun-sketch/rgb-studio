@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.100
+- Hex kodu görünürlüğü de içeriyor: `#0e101480` gibi 8 haneli kod görünürlük kaydırıcısını da ayarlar
+- Telefondaki renk seçiciye "Hex kodu" alanı eklendi
+- Telefonda renk seçerken üstteki yazının seçilmesi düzeltildi
+
 ## 14.99
 - Renk seçiciye "Hex kodu" alanı eklendi: kodu yaz ya da yapıştır (#0e1014, 0e1014 veya f80), seçili rengin kodunu oradan kopyala
 
