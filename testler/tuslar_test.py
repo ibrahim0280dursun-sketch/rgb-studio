@@ -1,7 +1,6 @@
 """13.5 tuş atamaları ve makrolar: kimlikler, doğrulama, atama / tekrar / bırakma, makro modları, kayıt, profiller, köprü."""
 import json, os, sys, tempfile, time, types
 _KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.modules['openrgb'] = None
 sys.path.insert(0, os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
 

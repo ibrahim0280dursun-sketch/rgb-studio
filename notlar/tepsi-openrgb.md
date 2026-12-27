@@ -1,0 +1,2 @@
+- OpenRGB bağlantısı ve saatin yanındaki simge artık programın kendi koduyla çalışıyor; `openrgb-python` ve `pystray` paketleri kalktı, kurulum iki paket daha az indiriyor
+- Tepsi menüsü her sağ tıkta güncel ayarla açılıyor

@@ -72,7 +72,7 @@ Işıklara OpenRGB üzerinden ulaşır.
         py --version
 
     Paketleri kur (hepsi tek satır):
-        py -m pip install openrgb-python psutil numpy HardwareMonitor pynput pystray pillow pywebview
+        py -m pip install psutil numpy HardwareMonitor pynput pillow pywebview
 
     Programın klasörüne geç (kendi yolunu yaz):
         cd /d "%USERPROFILE%\Desktop\RGB Studio\dosyalar"
@@ -84,12 +84,11 @@ Işıklara OpenRGB üzerinden ulaşır.
         python -m pip install ...      python rgb_studio.py
 
   Paketler ne işe yarıyor (biri kurulamazsa sadece o özellik çalışmaz):
-    openrgb-python   OpenRGB ile konuşma (ZORUNLU)
     psutil           OpenRGB'yi ve ışıkla çakışan programları izleme
     numpy            şarkı modları ve katmanlı efektler
     HardwareMonitor  fan hızları ve sıcaklıklar
     pynput           klavye / fare tepkileri
-    pystray, pillow  saatin yanındaki tepsi simgesi
+    pillow           resimler (renk uyumu, duvar kağıdı, uygulama simgeleri)
     pywebview        yeni arayüz penceresi (deneme; yoksa program eski arayüzle açılır)
 
 

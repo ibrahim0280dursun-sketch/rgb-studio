@@ -1,4 +1,4 @@
-"""Motor testlerinin ortak sahte ortamı: openrgb paketi ve cihazlar, pynput, ağdaki OpenRGB sunucusu (fake_server).
+"""Motor testlerinin ortak sahte ortamı: OpenRGB istemcisi ve cihazlar, pynput, ağdaki OpenRGB sunucusu (fake_server).
 kur(ad) programı temiz ayar dosyasıyla yükler, App'i kurar, motoru başlatır ve cihazların taranmasını bekler."""
 import enum, os, sys, tempfile, threading, time, traceback, types
 _TEST=os.path.dirname(os.path.abspath(__file__))
@@ -6,8 +6,6 @@ sys.path.insert(0, _TEST)
 from fake_server import FakeOpenRGB
 class ZoneType(enum.IntEnum): SINGLE=0; LINEAR=1; MATRIX=2
 class DeviceType(enum.IntEnum): MOTHERBOARD=0; DRAM=1; GPU=2; KEYBOARD=5; MOUSE=6
-class RGBColor:
-    def __init__(s,r,g,b): s.red,s.green,s.blue=r,g,b
 class LED:
     def __init__(s,name): s.name=name
 class Mode:
@@ -22,7 +20,7 @@ class Dev:
     @property
     def leds(s): return [l for z in s.zones for l in z.leds]
     @property
-    def colors(s): return [RGBColor(1,2,3) for _ in s.leds]
+    def colors(s): return [(1,2,3) for _ in s.leds]
     def set_custom_mode(s): pass
 keys=["Key: Escape","Key: 1","Key: 2","Key: Q","Key: W","Key: A","Key: S","Key: Caps Lock","Key: Space","Key: Enter"]
 mm=[[0,1,2,None],[3,4,None,9],[5,6,None,None],[7,8,None,None]]
@@ -38,9 +36,6 @@ class Client:
     def __init__(s,*a): s.devices=DEVS
     def update(s): pass
     def disconnect(s): pass
-u=types.ModuleType('openrgb.utils'); u.RGBColor=RGBColor; u.ZoneType=ZoneType
-m=types.ModuleType('openrgb'); m.OpenRGBClient=Client; m.utils=u
-sys.modules['openrgb']=m; sys.modules['openrgb.utils']=u
 listeners={}
 class L:
     def __init__(s, **kw): s.kw=kw; listeners[len(listeners)]=s
@@ -66,6 +61,7 @@ def kur(ad, delays=None):
     r.SETTINGS_FILE=os.path.join(tempfile.mkdtemp(prefix="rgb_test_"), ad+".json")
     srv=FakeOpenRGB(delays=delays) if delays else FakeOpenRGB()
     r.DEFAULTS["port"]=srv.port
+    r.Istemci=Client
     r.App._launcher=lambda self: None
     r.App._startup_setup=lambda self: None       # gerçek Başlangıç kaydına / göreve / exe'ye dokunulmasın
     r.App._start_tray=lambda self: None          # gerçek tepsi simgesi çıkmasın

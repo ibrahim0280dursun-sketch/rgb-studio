@@ -7,15 +7,10 @@ Bağlı olduğu modüller: ayarlar, kanal, ozellikler, temel
 import queue
 import time
 
-try:
-    from openrgb import OpenRGBClient
-except ImportError:
-    OpenRGBClient = None
-
 from . import ozellikler
 from .temel import BLACK
 from .ayarlar import AUTO_FAN_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
-from .kanal import Lane, rgb_of
+from .kanal import Istemci, Lane
 
 
 class Baglanti:
@@ -26,8 +21,6 @@ class Baglanti:
         self.next_try = self.next_scan = self.next_reassert = 0.0
         self.moded, self.auto_sized = set(), set()
         self.lanes, self.bufs, self.pushed, self.push_time = {}, {}, {}, {}
-        if OpenRGBClient is None:
-            self.say("openrgb-python yüklü değil: Sistem > Eksik paketleri kur", "bad")
 
     def say(self, text, state):
         self.app.uiq.put(("status", (text, state)))
@@ -82,9 +75,9 @@ class Baglanti:
     def step(self, now):
         """Her karede: gerekiyorsa bağlanır, bekleyen komutları yürütür, aralıklı tarar, kopan kanalı fark eder."""
         app = self.app
-        if self.client is None and OpenRGBClient is not None and now >= self.next_try:
+        if self.client is None and now >= self.next_try:
             try:
-                self.client = OpenRGBClient(self.host, self.port, "RGB Studio")
+                self.client = Istemci(self.host, self.port, "RGB Studio")
                 app.connected, app.connected_at = True, time.perf_counter()
                 self.rescan(force=True)
                 self.next_scan = now + RESCAN_EVERY
@@ -120,7 +113,7 @@ class Baglanti:
         """Hedefin renklerini cihazının arabelleğine yazar (kanal sırası ve gerçek LED sayısıyla)."""
         di, start, n = tg["dev_index"], tg["z_start"], tg["n_phys"]
         if di not in self.bufs:
-            self.bufs[di] = [rgb_of(c) for c in (getattr(tg["dev"], "colors", None) or [])] or \
+            self.bufs[di] = list(getattr(tg["dev"], "colors", None) or []) or \
                 [BLACK] * len(getattr(tg["dev"], "leds", []) or [0] * (start + tg["n"]))
         buf = self.bufs[di]
         if len(buf) < start + n:
@@ -135,11 +128,8 @@ class Baglanti:
             if tg["dev"] is not None and tg["dev_index"] not in self.moded:
                 try:
                     tg["dev"].set_custom_mode()
-                except Exception:
-                    try:
-                        tg["dev"].set_mode("direct")
-                    except Exception:
-                        pass
+                except Exception:                      # bağlantı koptuysa sıradaki tarama fark eder
+                    pass
                 self.moded.add(tg["dev_index"])
         if fight and now >= self.next_reassert:
             self.next_reassert = now + 3.0

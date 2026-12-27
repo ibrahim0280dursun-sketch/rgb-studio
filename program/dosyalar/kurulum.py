@@ -37,13 +37,11 @@ def _read_version():
 
 APP_VERSION = _read_version()
 PACKAGES = [  # (pip paketi, ne işe yarar)
-    ("openrgb-python", "OpenRGB ile konuşma (zorunlu)"),
     ("psutil", "OpenRGB'yi ve diğer programları izleme"),
     ("numpy", "şarkı modları ve katmanlı efektler"),
     ("HardwareMonitor", "fan hızı ve sıcaklıklar"),
     ("pynput", "klavye / fare tepkileri"),
-    ("pystray", "saatin yanındaki tepsi simgesi"),
-    ("pillow", "tepsi simgesi ve ikonlar"),
+    ("pillow", "resimler: renk uyumu, duvar kağıdı, uygulama simgeleri"),
     ("pywebview", "yeni arayüz penceresi"),
 ]
 BASE = sys.base_prefix
@@ -513,9 +511,6 @@ def main():
         line("\n  RGB Studio açık ve kapanmadı. Saatin yanındaki simgesine sağ tıkla > Çıkış, sonra Kurulum.bat'ı tekrar çalıştır.")
         return 1
     failed = install_packages()
-    if "openrgb-python" in failed:
-        line("\n  openrgb-python kurulamadı; internet bağlantısını kontrol edip Kurulum.bat'ı tekrar çalıştır.")
-        return 1
     missing = install_openrgb()
     exe = build_runtime()
     target = shortcuts(exe)

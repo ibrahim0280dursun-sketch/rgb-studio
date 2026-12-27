@@ -3,7 +3,6 @@ _TEST = _os.path.dirname(_os.path.abspath(__file__))
 _PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
 _TMP = _tf.gettempdir()
 import importlib.machinery, sys, types, time, multiprocessing as mp
-sys.modules['openrgb']=None
 LOGFILE=_os.path.join(_TMP, "fan_ctrl_log.txt"); open(LOGFILE,"w").close()
 class Ctrl:
     def __init__(s,name): s.name=name

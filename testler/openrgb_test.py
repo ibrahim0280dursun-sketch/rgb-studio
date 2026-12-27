@@ -1,8 +1,41 @@
-"""OpenRGB: programı bulma, bekçi (kapanınca açar, cevap vermeyince / cihaz yokken yeniden başlatır, kullanıcı durdurduysa karışmaz)."""
+"""OpenRGB: cihazları okuyan istemci, programı bulma, bekçi (kapanınca açar, cevap vermeyince / cihaz yokken yeniden başlatır, kullanıcı durdurduysa karışmaz)."""
 import os, sys, tempfile, threading, time, types
-sys.modules['openrgb']=None
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
+
+# --- istemci: cihaz paketini çözme, araya giren bildirim, moda alma, boyutlandırma; 4. sürüm ve sürüm sorusunu bilmeyen eski OpenRGB
+import socket, struct
+from studio.kanal import _recv_exact, Istemci
+yz=lambda s: struct.pack("<H", len(s.encode())+1)+s.encode()+b"\0"
+def paket(v, etkin):
+    mod=lambda ad, i: yz(ad)+struct.pack("<12I" if v>=3 else "<9I", *range(i, i+(12 if v>=3 else 9)))+struct.pack("<H4B", 1, 9, 8, 7, 0)
+    bol=lambda ad, tur, n, mat=b"\0\0": yz(ad)+struct.pack("<iIII", tur, 0, 200, n)+mat+(struct.pack("<H", 1)+yz("bölüm")+struct.pack("<iII", 1, 0, n) if v>=4 else b"")
+    g=struct.pack("<i", 5)+yz("Klavye")+b"".join(yz(x) for x in ["Üretici"]*(v>=1)+["açıklama", "1.0", "", "HID: ı"])+struct.pack("<Hi", 2, etkin)+mod("Static", 1)+mod("Direct", 50)
+    g+=struct.pack("<H", 2)+bol("Tuşlar", 2, 3, struct.pack("<HII4I", 4, 2, 2, 0, 1, 0xFFFFFFFF, 2))+bol("Şerit", 1, 1)
+    g+=struct.pack("<H", 4)+b"".join(yz(f"Key: {k}")+struct.pack("<I", 0) for k in "ABCD")+struct.pack("<H", 4)+bytes(range(16))
+    return struct.pack("<I", len(g)+4)+g, mod("Direct", 50)
+for v in (4, 0):
+    gelen=[]; srv=socket.create_server(("127.0.0.1", 0))
+    def sun():
+        c,_=srv.accept(); etkin=0
+        yaz=lambda t, d: c.sendall(b"ORGB"+struct.pack("<III", 0, t, len(d))+d)
+        try:
+            while True:
+                _,dev,t,n=struct.unpack("<4sIII", _recv_exact(c, 16)); d=_recv_exact(c, n); gelen.append((dev, t, d))
+                if t==40 and v: yaz(40, struct.pack("<I", 5))
+                if t==0: yaz(100, b""); yaz(0, struct.pack("<I", 1))
+                if t==1100: etkin=1
+                if t==1: yaz(1, paket(v, etkin)[0])
+        except ConnectionError: pass
+    threading.Thread(target=sun, daemon=True).start()
+    i=Istemci("127.0.0.1", srv.getsockname()[1], "deneme"); c,=i.devices
+    assert (i.surum, c.type, c.name, c.metadata.location)==(v, "KEYBOARD", "Klavye", "HID: ı") and [m.name for m in c.modes]==["Static", "Direct"]
+    assert [(z.name, z.type, [l.name for l in z.leds], z.matrix_map) for z in c.zones]==[("Tuşlar", "MATRIX", ["Key: A", "Key: B", "Key: C"], [[0, 1], [None, 2]]), ("Şerit", "LINEAR", ["Key: D"], None)]
+    assert c.colors==[(0, 1, 2), (4, 5, 6), (8, 9, 10), (12, 13, 14)]
+    c.set_custom_mode(); c.zones[1].resize(7); i.update(); i.disconnect()
+    ham=paket(v, 1)[1]; kom={t: (dev, d) for dev, t, d in gelen}
+    assert kom[1101]==(0, struct.pack("<Ii", 8+len(ham), 1)+ham) and kom[1000]==(0, struct.pack("<ii", 1, 7)) and kom[50]==(0, b"deneme\0")
+print("istemci OK")
 
 # --- OpenRGB.exe bulma (Downloads altında 3 seviye derin)
 home=tempfile.mkdtemp(prefix="rgb_ev_"); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
