@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.78
+- Tuş ızgarasındaki **Kamera** düğmesi yayın sürerken **Kamera ✕** olur: aynı düğmeye yeniden dokununca yayın kapanır.
+- Ek ekranda ⌨ düğmesinin üstünde **✕** düğmesi var: ek ekranı kapatır. İkisi de sürüklenip kenara çekilebilir.
+- Telefon uygulaması 2.16 (Android): ek ekrandaki ✕ düğmesi için gerekir. Uygulama yeni sürümü kendisi sorar.
+
 ## 14.77
 - OpenRGB bağlantısı ve saatin yanındaki simge artık programın kendi koduyla çalışıyor; `openrgb-python` ve `pystray` paketleri kalktı, kurulum iki paket daha az indiriyor
 - Tepsi menüsü her sağ tıkta güncel ayarla açılıyor

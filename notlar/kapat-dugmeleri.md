@@ -1,3 +1,0 @@
-- Tuş ızgarasındaki **Kamera** düğmesi yayın sürerken **Kamera ✕** olur: aynı düğmeye yeniden dokununca yayın kapanır.
-- Ek ekranda ⌨ düğmesinin üstünde **✕** düğmesi var: ek ekranı kapatır. İkisi de sürüklenip kenara çekilebilir.
-- Telefon uygulaması 2.16 (Android): ek ekrandaki ✕ düğmesi için gerekir. Uygulama yeni sürümü kendisi sorar.
