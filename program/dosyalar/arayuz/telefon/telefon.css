@@ -27,7 +27,7 @@ input:not([type=range]):not([type=color]) {
 /* stil.css'in kartı: yan yana dizilen bölümler (boşluğu main verir) */
 .kart { margin-bottom: 0; padding: 12px; }
 /* bağlanma: uygulamanın açılış ekranıyla (android/assets/index.html) aynı düzen; halka (halka.js) kod-yer'in ortasında */
-#kod-ekran { position: relative; min-height: 100vh; min-height: 100svh; padding-bottom: calc(20px + env(safe-area-inset-bottom)); gap: 0; }
+#kod-ekran { position: relative; min-height: 100vh; min-height: 100svh; padding-bottom: calc(20px + var(--alt-pay)); gap: 0; }
 body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yokken yeri de yok */
 #kod-yer { flex: 1; min-height: 130px; }
 #kod-alt h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; }
@@ -82,11 +82,13 @@ details[open] > summary::after { content: "▾"; }
 #serit { position: sticky; top: 0; z-index: 9; margin: 0 calc(var(--bosluk) * -1); padding: 10px; text-align: center; background: var(--tehlike); color: #fff; }
 #serit .tus { display: flex; width: 100%; height: 48px; margin-top: 8px; }
 /* ---- alt menü ve sayfalar ---- */
-body { --menu-boy: 60px; padding-bottom: calc(var(--menu-boy) + 24px + env(safe-area-inset-bottom)); }
+:root { --alt-pay: env(safe-area-inset-bottom); }
+:root.uygulama { --alt-pay: 0px; }      /* Android uygulaması dikeyde zaten gezinme çubuğunun üstünde durur; WebView tam ekrandan ya da kilitten dönünce eski payı bırakabiliyor */
+body { --menu-boy: 60px; padding-bottom: calc(var(--menu-boy) + 24px + var(--alt-pay)); }
 .sayfa { display: flex; flex-direction: column; gap: var(--bosluk); }
 #alt-menu {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  padding-bottom: env(safe-area-inset-bottom); background: var(--kart-dolu); border-top: 1px solid var(--cizgi);
+  padding-bottom: var(--alt-pay); background: var(--kart-dolu); border-top: 1px solid var(--cizgi);
 }
 #alt-menu button { height: var(--menu-boy); padding: 0; font: inherit; color: var(--yazi); background: none; border: 0; border-top: 3px solid transparent; opacity: .7; cursor: pointer; }
 #alt-menu button[aria-current] { opacity: 1; font-weight: 700; border-top-color: var(--vurgu); }
@@ -98,10 +100,10 @@ body.sabit #ana { max-width: none; }      /* tablette dokunmatik yüzey ekranı 
 body:has(#yeni-surum:not([hidden])) { --ust: calc(60px + var(--bosluk)); }      /* üstteki güncelleme düğmesi */
 #fare-kutu {
   display: flex; flex-direction: column; gap: 8px;      /* sığmazsa uzar, sayfa kayar: menünün altında kalmasın */
-  min-height: calc(100vh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
-  min-height: calc(100dvh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - env(safe-area-inset-bottom));
+  min-height: calc(100vh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - var(--alt-pay));
+  min-height: calc(100dvh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - var(--alt-pay));
 }
-body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + env(safe-area-inset-bottom)); }
+body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + var(--alt-pay)); }
 #yuzey {
   flex: 1; min-height: 120px; display: grid; place-items: center; text-align: center; touch-action: none;
   background: var(--yuzey); border: 1px solid var(--cizgi); border-radius: var(--kose);
