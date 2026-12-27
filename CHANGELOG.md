@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.77
+- OpenRGB bağlantısı ve saatin yanındaki simge artık programın kendi koduyla çalışıyor; `openrgb-python` ve `pystray` paketleri kalktı, kurulum iki paket daha az indiriyor
+- Tepsi menüsü her sağ tıkta güncel ayarla açılıyor
+- Telefon ev dışından da ilk kez bağlanabilir: bilgisayarda Telefon sayfasındaki **Ev dışından telefon ekle** bir QR kod gösterir; telefonun kamerasıyla okutup "Uygulamada aç"a basmak yeter. Kod 10 dakika geçerlidir ve tek telefon içindir. "Telefon başka ağdayken de bağlanabilsin" açık olmalı.
+- Telefon uygulaması 2.15: ev dışından eklemek için gerekir. Yeni bilgisayarı eklemeden önce sorar.
+
 ## 14.76
 - Işıklar: cihazın sahnedeki kutusu kare, dikdörtgen, yatay ya da dikey şerit yapılır; eni ve boyu ayrıca ayarlanır. LED'ler kutunun uzun kenarı boyunca dizilir. Ayar cihazın ⚙ düğmesinde ve Yerleşim > Şekil'de (eski adı "LED şekli")
 
