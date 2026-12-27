@@ -1,2 +1,0 @@
-- Telefonda tuş ızgarasının Ayarlar'ı artık tam ekran ve sekmeli (Bu sayfa, Kullanım, Ekran, Saat): küçük telefonda da uzun uzun kaydırman gerekmez, Vazgeç ve Kaydet hep üstte durur. Saat sekmesi "Kararınca saat görünsün" açıkken çıkar.
-- Tuşlar yeni düzene sığmazsa ayarlar kapanmaz: uyarı üstte yazar, seçimlerin kaybolmaz.

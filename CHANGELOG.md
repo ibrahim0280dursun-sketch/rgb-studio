@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.97
+- Telefonda tuş ızgarasının Ayarlar'ı artık tam ekran ve sekmeli (Bu sayfa, Kullanım, Ekran, Saat): küçük telefonda da uzun uzun kaydırman gerekmez, Vazgeç ve Kaydet hep üstte durur. Saat sekmesi "Kararınca saat görünsün" açıkken çıkar.
+- Tuşlar yeni düzene sığmazsa ayarlar kapanmaz: uyarı üstte yazar, seçimlerin kaybolmaz.
+
 ## 14.96
 - Telefondaki müzik widget'ı: şarkı değişirken başlık artık yerinden kaymaz, sözler ortalı durur, söylenen satır büyür.
 - Müzik widget'ına dört yeni seçenek geldi (widget'ı eklerken ya da düzenlerken seçilir, kapalı gelir): Uygulama teması (Spotify / YouTube Music / YouTube görünümü), Şarkı rengi (zemin şarkının kapağının rengini alır; temayla üst üste biner), Video kapağı (YouTube videosunun kapağı bütün widget'ı kaplar) ve Son kapak kalsın (şarkı ya da video kapanınca, yenisi çalana dek son görünüm durur).
