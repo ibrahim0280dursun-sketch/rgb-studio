@@ -106,6 +106,34 @@ def restore_buttons(keys):
                 pass                    # fare takılı değil
 
 
+class Hid:
+    """HID aygıtına çıkış raporu yazar; rapor boyunu aygıtın kendisi söyler. `kanal.RivalLane` de kullanır. Hata: OSError."""
+
+    def __init__(self, path, ad):
+        self.ad, self.k32 = ad, ctypes.WinDLL("kernel32", use_last_error=True)
+        self.k32.CreateFileW.restype = ctypes.c_void_p
+        self.k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
+                                         ctypes.c_uint, ctypes.c_void_p]
+        self.k32.WriteFile.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+        self.k32.CloseHandle.argtypes = [ctypes.c_void_p]
+        self.h = self.k32.CreateFileW(path, 0xC0000000, 3, None, 3, 0, None)
+        if self.h in (None, ctypes.c_void_p(-1).value):
+            raise OSError(f"{ad} açılamadı (başka bir program kullanıyor olabilir).")
+        hid, bilgi, caps = ctypes.WinDLL("hid"), ctypes.c_void_p(), (ctypes.c_ushort * 32)()
+        if hid.HidD_GetPreparsedData(ctypes.c_void_p(self.h), ctypes.byref(bilgi)):
+            hid.HidP_GetCaps(bilgi, caps)
+            hid.HidD_FreePreparsedData(bilgi)
+        self.boy = caps[3]             # OutputReportByteLength
+
+    def yaz(self, data):
+        data, got = data.ljust(self.boy, b"\0"), ctypes.c_uint()
+        if not self.k32.WriteFile(self.h, data, len(data), ctypes.byref(got), None):
+            raise OSError(f"{self.ad} yazılamadı (hata {ctypes.get_last_error()}).")
+
+    def kapat(self):
+        self.k32.CloseHandle(self.h)
+
+
 def _send(dev, packets, save):
     m = MICE[dev]
     if not sys.platform.startswith("win"):
@@ -113,23 +141,13 @@ def _send(dev, packets, save):
     path = hid_path(m["yol"])
     if not path:
         raise OSError(f"{m['ad']} takılı değil.")
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    k32.CreateFileW.restype = ctypes.c_void_p
-    k32.CreateFileW.argtypes = [ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint,
-                                ctypes.c_uint, ctypes.c_void_p]
-    k32.WriteFile.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
-    k32.CloseHandle.argtypes = [ctypes.c_void_p]
-    h = k32.CreateFileW(path, 0xC0000000, 3, None, 3, 0, None)
-    if h in (None, ctypes.c_void_p(-1).value):
-        raise OSError(f"{m['ad']} açılamadı (başka bir program kullanıyor olabilir).")
+    hid = Hid(path, m["ad"])
     try:
-        got = ctypes.c_uint()
         for data in packets + ([bytes((0,) + m["kaydet"]).ljust(m["rapor"], b"\0")] if save else []):
-            if not k32.WriteFile(h, data, len(data), ctypes.byref(got), None):
-                raise OSError(f"{m['ad']} yazılamadı (hata {ctypes.get_last_error()}).")
+            hid.yaz(data)
             time.sleep(0.05)           # fare komutlar arasında 50 ms ister
     finally:
-        k32.CloseHandle(h)
+        hid.kapat()
 
 
 def next_level(s, send=None):

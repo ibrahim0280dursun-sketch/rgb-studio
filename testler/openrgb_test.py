@@ -37,6 +37,48 @@ for v in (4, 0):
     assert kom[1101]==(0, struct.pack("<Ii", 8+len(ham), 1)+ham) and kom[1000]==(0, struct.pack("<ii", 1, 7)) and kom[50]==(0, b"deneme\0")
 print("istemci OK")
 
+# --- Rival 3: OpenRGB'ye uğramadan, paketler arasında bekleyerek yazılır; fare çıkıp takılınca sürer
+from studio import baglanti, kanal
+P=[]; TAKILI=[True]; KAPALI=[]
+class SahteHid:
+    def __init__(s, path, ad):
+        if not TAKILI[0]: raise OSError("yok")
+        s.path=path
+    def yaz(s, d):
+        if not TAKILI[0]: raise OSError("çıktı")
+        P.append((time.perf_counter(), s.path, tuple(d)))
+    def kapat(s): KAPALI.append(1)
+kanal.Hid, kanal.write_log=SahteHid, lambda *a: None
+YOL=r"\\?\HID#VID_1038&PID_184C&MI_03#8&3b82797d&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"
+def fare(yer): return types.SimpleNamespace(metadata=types.SimpleNamespace(location=yer), colors=[(0,0,0)]*4, leds=[types.SimpleNamespace(deger=z) for z in (1,2,3,4)], set_custom_mode=lambda: OPENRGB.append(1))
+OPENRGB=[]
+assert kanal.rival3_yolu(fare("HID: "+YOL))==YOL and not kanal.rival3_yolu(fare("HID: "+YOL.replace("184C","183C"))) and not kanal.rival3_yolu(fare(""))
+def renkler():      # yazılan son renkler, bölge bölge
+    d={}
+    for _,_,p in list(P):
+        if p[1]==5: d.update(dict.fromkeys((1,2,3,4) if p[3]==0 else (p[3],), p[4:7]))
+    return [d.get(z) for z in (1,2,3,4)]
+def bekle(kosul, sn=5):
+    son=time.time()+sn
+    while not kosul() and time.time()<son: time.sleep(0.01)
+    assert kosul(), P[-6:]
+b=baglanti.Baglanti(types.SimpleNamespace(s={"host":"127.0.0.1","port":1}))
+tg={"dev":fare("HID: "+YOL),"dev_index":0,"slow":False}; K=(255,0,0); A=[(1,2,3),(4,5,6),(7,8,9),(10,11,12)]
+b.bufs[0]=[K]*4; b.send(10.0,[tg],True)
+bekle(lambda: renkler()==[K]*4)
+assert [p for _,_,p in P]==[(0,6,0,4),(0,5,0,0,255,0,0,100)] and P[0][1]==YOL and not OPENRGB      # tek renk tek paket
+b.bufs[0]=list(A); b.send(10.01,[tg],False); bekle(lambda: renkler()==A)
+n=len(P); b.send(13.0,[tg],False); bekle(lambda: len(P)>=n+4); assert renkler()==A                 # değişmeyen kare yeniden yazılır
+for i in range(40):      # hızlı animasyon: bütün bölgeler sırayla, son kare kaybolmaz
+    b.bufs[0]=[(i,z,0) for z in range(4)]; b.send(14+i/100,[tg],False); time.sleep(0.01)
+bekle(lambda: renkler()==[(39,z,0) for z in range(4)])
+assert min(y[0]-x[0] for x,y in zip(P,P[1:]))>=0.045, "paketler arasında beklenmedi"
+TAKILI[0]=False; b.bufs[0]=[K]*4; b.send(20.0,[tg],False); bekle(lambda: KAPALI); n=len(P); TAKILI[0]=True
+bekle(lambda: renkler()==[K]*4); assert P[n][2]==(0,6,0,4) and not b.lanes[0].error                # yeniden takıldı: önce mod
+b.host="192.168.1.5"; b.stop_lanes(); b.bufs[0]=[K]*4; b.send(30.0,[tg],False)
+assert type(b.lanes[0]) is kanal.Lane and OPENRGB; b.stop_lanes()                                  # başka bilgisayarın OpenRGB'si: eski yol
+print("Rival 3 OK")
+
 # --- OpenRGB.exe bulma (Downloads altında 3 seviye derin)
 home=tempfile.mkdtemp(prefix="rgb_ev_"); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
 p=os.path.join(home,"Downloads","OpenRGB_1.0rc2_Windows_64","OpenRGB Windows 64-bit"); os.makedirs(p)

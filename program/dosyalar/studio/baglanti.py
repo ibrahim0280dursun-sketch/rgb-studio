@@ -10,7 +10,7 @@ import time
 from . import ozellikler
 from .temel import BLACK
 from .ayarlar import AUTO_FAN_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
-from .kanal import Istemci, Lane
+from .kanal import Istemci, Lane, rival3_yolu, RivalLane
 
 
 class Baglanti:
@@ -124,8 +124,11 @@ class Baglanti:
     def send(self, now, targets, fight):
         """Her cihaza kendi kanalından en son kareyi yollar. fight: çakışan program açık; cihazlar sık sık yeniden bizim
         moda alınır ve değişmeyen kare de 10 kez/sn tekrar yazılır -> diğer programın yazdığı renk hemen ezilir."""
+        rival = {}                                     # Rival 3: OpenRGB'ye hiç yazdırılmaz (kanal.RivalLane)
         for tg in targets:
-            if tg["dev"] is not None and tg["dev_index"] not in self.moded:
+            if tg["dev"] is not None and self.host in ("127.0.0.1", "localhost") and (yol := rival3_yolu(tg["dev"])):
+                rival[tg["dev_index"]] = yol, [l.deger for l in tg["dev"].leds]
+            elif tg["dev"] is not None and tg["dev_index"] not in self.moded:
                 try:
                     tg["dev"].set_custom_mode()
                 except Exception:                      # bağlantı koptuysa sıradaki tarama fark eder
@@ -140,7 +143,7 @@ class Baglanti:
             if frame == self.pushed.get(di) and now - self.push_time.get(di, 0.0) < (0.1 if fight else 2.0):
                 continue
             if di not in self.lanes:
-                self.lanes[di] = Lane(self.host, self.port, di, 0.05 if di in slow else 0.0)
+                self.lanes[di] = RivalLane(*rival[di]) if di in rival else Lane(self.host, self.port, di, 0.05 if di in slow else 0.0)
                 self.lanes[di].start()
             self.lanes[di].push(list(buf))
             self.pushed[di], self.push_time[di] = frame, now

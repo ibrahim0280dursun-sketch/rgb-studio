@@ -1,14 +1,18 @@
 """OpenRGB SDK ile ham konuşma: cihazları okuyan istemci (Istemci) ve her cihaza kare yollayan ayrı bağlantı (Lane): en yeni
-kare kazanır, ping ile teyit.
+kare kazanır, ping ile teyit. Rival 3 OpenRGB'ye uğramadan sürülür (RivalLane).
 
-Bağlı olduğu modüller: yok
+Bağlı olduğu modüller: dpi, kayit (ikisi de yalnızca RivalLane için)
 """
 
+import re
 import socket
 import struct
 import threading
 import time
 from types import SimpleNamespace
+
+from .dpi import Hid
+from .kayit import write_log
 
 
 # ----------------------------------------------------------------------------
@@ -207,3 +211,64 @@ class Lane(threading.Thread):
                     sock.close()
                 except Exception:
                     pass
+
+
+def rival3_yolu(dev):
+    """Cihaz SteelSeries Rival 3 (kablolu) ise ışık arayüzünün HID yolu, değilse None. OpenRGB yolu "HID: ..." diye verir."""
+    yer = str(getattr(getattr(dev, "metadata", None), "location", "") or "")
+    return yer[5:] if re.match(r"HID: .*vid_1038&pid_(184c|1824)&mi_03", yer, re.I) else None
+
+
+class RivalLane(Lane):
+    """Rival 3'ün ışıklarını doğrudan USB'den yazar. OpenRGB her karede 5 paketi beklemeden yollar, farenin yazılımı
+    kilitlenip son renkte kalır (OpenRGB #6103); burada paketler arasında ARA kadar beklenir. Bölgeler sırayla, hep en yeni
+    kareden yazılır; hepsi aynı renkse tek paket yeter. Kalıcı belleğe kaydetmez."""
+    ARA = 0.05                          # denenmiş aralık; daha kısası denenmedi
+    MOD_ARALIK = 3.0                    # "sabit renk" modu ara ara yeniden yazılır: başka program değiştirmiş olabilir
+
+    def __init__(self, path, bolgeler):
+        super().__init__("", 0, path)
+        self.bolgeler = bolgeler        # LED sırasıyla farenin bölge numaraları (1–4)
+
+    def run(self):
+        hid, son, yazili, sira, mod, bildirildi = None, None, {}, 0, 0.0, False
+        while self.alive:
+            kare = self.slot
+            if kare is not son:
+                if kare == son:         # aynı kare yeniden istendi: hepsi baştan yazılır
+                    yazili.clear()
+                son = kare
+            fark = [z for z, c in zip(self.bolgeler, kare or ()) if yazili.get(z) != c]
+            if not fark:
+                self.ev.wait(1.0)
+                self.ev.clear()
+                continue
+            try:
+                if hid is None:
+                    hid, mod = Hid(self.dev, "SteelSeries Rival 3"), 0.0
+                if not mod or time.perf_counter() - mod > self.MOD_ARALIK:
+                    hid.yaz(bytes((0, 6, 0, 4)))
+                    mod = time.perf_counter()
+                else:
+                    if len(fark) > 1 and len(set(kare)) == 1:
+                        sira, yeni = 0, self.bolgeler          # 0: bütün bölgeler
+                    else:
+                        sira = min(fark, key=lambda z: (z - sira - 1) % 4)
+                        yeni = (sira,)
+                    renk = kare[self.bolgeler.index(yeni[0])]
+                    hid.yaz(bytes((0, 5, 0, sira, *renk, 100)))
+                    yazili.update(dict.fromkeys(yeni, renk))
+                    self.sent += 1
+                bildirildi = False
+                time.sleep(self.ARA)
+            except OSError as e:        # fare çıkarıldı: takılınca aynı yoldan sürer, öteki cihazların bağlantısı kopmaz
+                if not bildirildi:
+                    bildirildi = True
+                    write_log(str(e), "Rival 3")
+                if hid is not None:
+                    hid.kapat()
+                hid = None
+                yazili.clear()
+                time.sleep(1.0)
+        if hid is not None:
+            hid.kapat()
