@@ -1,0 +1,2 @@
+- Tuş ızgarası: boş bir sayfanın tuş boyu değişince çıkan "Bütün tuşlar bu düzene sığmıyor" uyarısı düzeltildi; ızgara artık her boyda 15 sayfa.
+- Telefon ve tablet: bilgisayardaki RGB Studio güncellenince açık kalan sayfa kendini yeniler, eski sürümle çalışmayı sürdürmez.

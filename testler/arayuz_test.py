@@ -443,7 +443,7 @@ assert k.deste_kaydet({"gecis_dikey": True})["gecis_dikey"] is True and k.deste_
 k.deste_kaydet(v)
 assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
 assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
-assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 120
+assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 300})["tuslar"]) == 225      # 15 sayfa x 5x3
 # sayfayı açan programlar: bir program tek sayfada; öndeki program yalnızca bağlı sayfa varken telefona gider
 import studio.kopru_telefon as _kt
 _fe, _kt.foreground_exe = _kt.foreground_exe, lambda: "FC27.exe"
@@ -477,8 +477,8 @@ assert [(i, t["d"], t.get("en"), t.get("boy")) for i, t in enumerate(v["tuslar"]
 # her sayfanın boyu ayrı: ikinci sayfa 6x4, ötekiler 5x3; bozuk boy `boy`a döner, sayfa sınırını aşan atılır; müzikte resim / söz seçimi
 v = k.deste_kaydet({"boylar": ["9x9", "6x4"], "tuslar": [None] * 14 + [_w("isi")] + [_w("isi", 6, 4)] + [None] * 23 + [_w("muzik", 5, 9)]})
 assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enumerate(v["tuslar"]) if t] == [(15, 6, 4)], v
-# 120 sınırı sayfanın ortasına gelince son sayfa yarım kalmaz: 105. yerde başlayan 6x4 sayfa 128'de biter
-v = k.deste_kaydet({"boylar": ["6x4"] * 4 + ["3x3", "6x4"], "tuslar": [None] * 128 + [{"is": "guc"}] * 2}); assert len(v["tuslar"]) == 129, len(v["tuslar"])
+# sınır yer değil sayfa sayısıdır: boylar ne olursa olsun 15 sayfa vardır, sonuncusu da tamdır
+v = k.deste_kaydet({"boylar": ["6x4"] * 4 + ["3x3", "6x4"], "tuslar": [None] * 263 + [{"is": "guc"}] * 2}); assert len(v["tuslar"]) == 264, len(v["tuslar"])
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
 assert [t and (t["en"], t["boy"]) for t in k.deste_kaydet({"karanlik_saat": True, "tuslar": [_w("saat", 0, 0), _w("yuk", 2, 1)]})["tuslar"]] == [(1, 1), (2, 1)] and app.s["deste"]["karanlik_saat"]
@@ -500,10 +500,10 @@ assert [(x["ad"], x["tum"]) for x in k.deste_sema_sil("İş", False)] == [("Çay
 import shutil, subprocess
 if shutil.which("node"):
     _js = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    _js = "const DESTE_EN_COK = 120;\n" + _js[_js.index("function wYay"):_js.index("// satırlar: [[ad")] + _js[_js.index("function sayfalar"):_js.index("const desteSayfa =")] + """
+    _js = "const DESTE_SAYFA = 15;\n" + _js[_js.index("function wYay"):_js.index("// satırlar: [[ad")] + _js[_js.index("function sayfalar"):_js.index("const desteSayfa =")] + """
 const K = (n) => ({ is: "kaydirici", n }), T = (n) => ({ is: "guc", n }), W = (n, en, boy) => ({ is: "widget", n, en, boy }), sira = (l) => l.filter(Boolean).map((t) => t.n).sort().join();
 // hiçbir kare sayfadan taşmaz, ikisi aynı yere gelmez
-const saglam = (l, b) => { const d = new Set(); return l.length <= 120 && l.every((t, i) => !t || yerler(i, olcu(t), b)?.every((k) => !d.has(k) && d.add(k))); };
+const saglam = (l, b) => { const d = new Set(); return l.every((t, i) => !t || yerler(i, olcu(t), b)?.every((k) => !d.has(k) && d.add(k))); };
 const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); }, B = { boy: "5x3" };
 const ilk = [K(1), T(2), K(3), T(4), null, null, T(5), null, T(6), T(7), T(8), T(9), null, T(10)], genis = [W(1, 2, 2), null, T(2), W(3, 2, 1), null, null, null, K(4), T(5), T(6), T(7), T(8), null, W(9, 2, 1)];
 for (const l of [ilk, genis]) {
@@ -529,11 +529,16 @@ esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 2); esit(wYay(3, 600, 
 const D3 = { ...B, tuslar: [T(1), ...Array(14).fill(null), T(2), W(3, 2, 2), ...Array(13).fill(null), T(4)] }, bos1 = desteSayfaKoy(D3, 1, { boy: "5x3", tuslar: [] }), kucuk1 = desteSayfaKoy(D3, 1, { boy: "3x3", tuslar: [T(9)] });
 esit(bos1.tuslar[0].n + "" + bos1.tuslar[30].n + bos1.tuslar.filter(Boolean).length, "142"); esit(desteSayfaKoy(D3, 2, { boy: "5x3", tuslar: [] }).tuslar.length, 17);
 esit([kucuk1.tuslar[0].n, kucuk1.tuslar[15].n, kucuk1.tuslar[24].n, kucuk1.boylar.join()].join(" "), "1 9 4 5x3,3x3"); esit(saglam(kucuk1.tuslar, kucuk1), true);
-const DOLU = { boy: "5x3", boylar: ["3x3"] };              // 9 + 8 x 15 = 129 yer; ilk sayfa da 5x3 olunca 120
-esit(desteSayfaKoy({ ...DOLU, tuslar: Array(129).fill(T(1)) }, 0, { boy: "5x3", tuslar: [] }), null);
-const Y = { boy: "6x4", boylar: ["6x4", "6x4", "6x4", "6x4", "3x3"] };      // son sayfa (105-128) yarım kalmaz
-esit(sayfalar(Y).length, 6); esit(yerler(128, [1, 1], Y)?.[0], 128); esit(yerler(129, [1, 1], Y), null); esit(desteKoy(Array(128).fill(T(1)), T(2), Y)?.length, 129); esit(desteKoy(Array(129).fill(T(1)), T(2), Y), null);
-esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(129).fill(T(1)), DOLU, B, 0), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0).filter(Boolean).length, 120);
+// boş sayfanın boyu değişince uzaktaki tuşlar sınırın dışına düşmez: her boyda, her sayfada
+const BOYLAR = ["3x3", "4x2", "5x3", "6x3", "6x4"];
+for (const g of BOYLAR) for (let sp = 0; sp < 15; sp++) for (let no = 0; no < 15; no++) for (const b of BOYLAR) if (no !== sp) {
+  const d = { boy: g }, e = { boy: g, boylar: Array.from({ length: no + 1 }, (_, j) => j === no ? b : g) }, l = [...Array(sayfalar(d)[sp].bas).fill(null), T(7)];
+  esit(sayfalar(e).length, 15); esit(desteDiz(l, d, e, no)?.length, sayfalar(e)[sp].bas + 1);
+  esit(desteSayfaKoy({ ...d, tuslar: l }, no, { boy: b, tuslar: [] })?.tuslar.length, sayfalar(e)[sp].bas + 1);
+}
+const DOLU = { boy: "5x3" };                               // 15 x 15 = 225 yer
+esit(yerler(224, [1, 1], DOLU)?.[0], 224); esit(yerler(225, [1, 1], DOLU), null); esit(desteKoy(Array(224).fill(T(1)), T(2), DOLU)?.length, 225);
+esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(225).fill(T(1)), K(2), B), null); esit(desteDiz(Array(225).fill(T(1)), DOLU, { boy: "5x3", boylar: ["3x3"] }, 0), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0).filter(Boolean).length, 120);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # sonsuz geçiş: kaydırma kopyada ya da iki sayfa arasında bitince asıl sayfaya oturur, yerindeyse dokunmaz
@@ -557,7 +562,7 @@ esit(desteGecisi(null, 2, 2), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # yalnızca görünen sayfanın (ve sağdaki sabit şeridin) verisi okunur; form açıkken ve ekran kararınca hiçbiri
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    _d = "const DESTE_EN_COK = 120;\n" + _d[_d.index("function sayfalar"):_d.index("// ---- düzen: kaydırıcı")] + _d[_d.index("function desteKaranlik"):_d.index("function desteFanli")] + """
+    _d = "const DESTE_SAYFA = 15;\n" + _d[_d.index("function sayfalar"):_d.index("// ---- düzen: kaydırıcı")] + _d[_d.index("function desteKaranlik"):_d.index("function desteFanli")] + """
 const gizli = { "deste-form": true, "deste-karanlik": true }, $ = (id) => ({ hidden: gizli[id] }), makro = (t) => t.is === "makro";
 let desteAcik = true, sayfa = 0; const desteSayfa = () => sayfa;
 const deste = { boy: "3x3", tuslar: [{ is: "guc" }, ...Array(8).fill(null), { is: "makro" }, { is: "widget", d: "ses" }], yan: null };

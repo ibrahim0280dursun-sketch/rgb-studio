@@ -891,6 +891,13 @@ function kipFormu(eski) {
 
 // ---- yoklama ----
 let yoklaniyor = false;
+// bilgisayar güncellendi: hep açık duran tablet eski kodla kalmasın. Yarım iş (açık pencere, tuş formu, düzenleme, yazı) ve yayın (kamera, ek ekran) bitince
+let sayfaSurum = null;
+function sayfaTazele(surum) {
+  sayfaSurum = sayfaSurum || surum;
+  if (surum === sayfaSurum || ekEkranAcik || document.querySelector("dialog[open], #deste-form:not([hidden]), #deste.duzen, #deste-kamera.secili, input:focus, textarea:focus")) return;
+  location.reload();
+}
 async function yokla() {
   if (!anahtar || document.hidden || surukleme || bekleyen || yoklaniyor || parmak.size) return;      // parmak yüzeydeyken çizim imleci takmasın
   const basla = performance.now();
@@ -900,6 +907,7 @@ async function yokla() {
     if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
     kopuk = 0; geldi = false;
     if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
+    sayfaTazele(d.surum);
     if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
     degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
       gorunumYaz(d);

@@ -27,7 +27,7 @@ ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis",
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y": (50, 0, 100), "saat_boy": (22, 14, 36), "saat_isik": (54, 30, 85)}      # ilki varsayılan (deste.js `SAAT` ile aynı); boy ve ışık: %
-EN_COK = 120                       # 6x4'te 5 sayfa; bu yerden sonra yeni sayfa başlamaz, başlamış olan tamamlanır (deste.js sayfalar)
+EN_COK_SAYFA = 15                  # deste.js DESTE_SAYFA ile aynı
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
 WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
@@ -84,7 +84,7 @@ def _tus(t, uygulama_mi):
 
 def _programlar(ham):
     gorulen, l = set(), []
-    for sayfa in (ham if isinstance(ham, list) else [])[:EN_COK // 8]:
+    for sayfa in (ham if isinstance(ham, list) else [])[:EN_COK_SAYFA]:
         adlar = {os.path.basename(x).strip().lower()[:100] for x in (sayfa if isinstance(sayfa, list) else [])[:20] if isinstance(x, str)}
         l.append(sorted(x for x in adlar - gorulen if x.endswith(".exe")))
         gorulen |= adlar
@@ -112,10 +112,9 @@ def temizle(d, uygulama_mi):
     d = d if isinstance(d, dict) else {}
     boy, yan = d.get("boy") if d.get("boy") in BOYLAR else "5x3", d.get("yan")
     ham_boylar = d.get("boylar")
-    boylar = [b if b in BOYLAR else boy for b in (ham_boylar if isinstance(ham_boylar, list) else [])[:EN_COK // 8]]
+    boylar = [b if b in BOYLAR else boy for b in (ham_boylar if isinstance(ham_boylar, list) else [])[:EN_COK_SAYFA]]
     sayfa = []                         # yer -> (sayfanın ilk yeri, sütun, satır)
-    while len(sayfa) < EN_COK:
-        no = len(set(sayfa))
+    for no in range(EN_COK_SAYFA):
         s, r = map(int, (boylar[no] if no < len(boylar) else boy).split("x"))
         sayfa += [(len(sayfa), s, r)] * (s * r)
     ham = d.get("tuslar")

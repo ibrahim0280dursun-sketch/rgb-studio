@@ -2,7 +2,7 @@
 "use strict";
 let deste = null, desteAcik = false;      // deste: {yatay, gecis_dikey, boy, boylar, yan, acik, karart, titre, tuslar}; desteAcik: ızgara ekranda
 let desteDuzen = false;                   // düzenleniyor: dokununca form açılır, sürükleyince yer değişir
-const DESTE_EN_COK = 120;                 // deste.py EN_COK: bu yerden sonra yeni sayfa başlamaz, başlamış olan tamamlanır
+const DESTE_SAYFA = 15;                   // deste.py EN_COK_SAYFA: yer değil sayfa sayılır, yoksa bir sayfa büyüyünce sondaki düşer
 const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekranı açık tutabiliyor mu (2.6)
 const IZIN_YOK = "Bilgisayarda izin ver: Telefon > Telefondan kontrol";
 const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕🔵📶✈🔕"];
@@ -362,7 +362,7 @@ async function desteBas(i) {
 // her sayfanın tuş boyu ayrı (d.boylar; orada yoksa d.boy) -> [{no, bas: sayfanın ilk yeri, s: sütun, r: satır, n: yer sayısı}]
 function sayfalar(d) {
   const y = [];
-  for (let no = 0, bas = 0; bas < DESTE_EN_COK; no++) {
+  for (let no = 0, bas = 0; no < DESTE_SAYFA; no++) {
     const [s, r] = (d.boylar?.[no] || d.boy).split("x").map(Number);
     y.push({ no, bas, s, r, n: s * r });
     bas += s * r;
