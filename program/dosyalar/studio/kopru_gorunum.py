@@ -15,7 +15,7 @@ from .ayarlar import tr_key
 from .duvar_studio import kutuphane
 from .duvar_studio.proje import we_ayari
 from .kayit import gunluk
-from .tema import BUILTIN_THEMES, theme_from_text, theme_full, THEME_KEYS, theme_to_code
+from .tema import BUILTIN_THEMES, dugme_temizle, theme_from_text, theme_full, THEME_KEYS, theme_to_code
 from .ozellikler import KAPALI
 
 
@@ -183,7 +183,37 @@ class KopruGorunum:
         return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS if k[0] != "heading"],
                 "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
                            [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
-                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler()}
+                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler(), "dugmeler": self._dugmeler()}
+
+    def _dugmeler(self):
+        kayitli = self._app.s.get("kendi_dugmeler")
+        return [d for d in map(dugme_temizle, kayitli if isinstance(kayitli, list) else []) if d]
+
+    def _dugme_yaz(self, eski, yeni):
+        """Listedeki tasarımı değiştirir (eski None: ekler, yeni None: siler); onu kullanan temalar da değişir."""
+        a = self._app
+        liste = [d for d in self._dugmeler() if d["ad"] != eski] + ([yeni] if yeni else [])
+        a.s["kendi_dugmeler"] = sorted(liste, key=lambda d: tr_key(d["ad"]))
+        for t in a.user_themes if eski else ():
+            if ((t["colors"].get("kendi") or {}).get("ad")) == eski:
+                t["colors"] = {**t["colors"], "kendi": yeni}
+        self._kaydet()
+
+    def dugme_kaydet(self, eski, ad, html, css):
+        """Tema sayfası > Kendi düğmelerim: {"dugme"} ya da {"hata"}."""
+        d = dugme_temizle({"ad": str(ad or "").strip(), "html": html, "css": css})
+        if not d:
+            return {"hata": "Ad, HTML ve CSS alanlarını doldur (ad en çok 40, HTML 4.000, CSS 20.000 karakter)."}
+        oteki = [x["ad"] for x in self._dugmeler() if x["ad"] != eski]
+        if d["ad"] in oteki:
+            return {"hata": "Bu adla bir düğmen zaten var, başka bir ad seç."}
+        if len(oteki) >= 50:
+            return {"hata": "En çok 50 düğme eklenebilir."}
+        self._dugme_yaz(eski, d)
+        return {"dugme": d}
+
+    def dugme_sil(self, ad):
+        self._dugme_yaz(ad, None)
 
     def tema_uygula(self, ad):
         self._app._apply_theme_name(ad)
@@ -235,6 +265,13 @@ class KopruGorunum:
         base, k = name, 2
         while name in used:
             name, k = f"{base} {k}", k + 1
+        d = cols["kendi"]
+        if d and d not in self._dugmeler():      # temanın düğmesi listeye de girer; aynı adla başkası varsa numara alır
+            adlar, temel, k = {x["ad"] for x in self._dugmeler()}, d["ad"], 2
+            while d["ad"] in adlar:
+                d, k = {**d, "ad": f"{temel[:36]} {k}"}, k + 1
+            cols["kendi"] = d
+            self._dugme_yaz(None, d)
         a.user_themes.append({"name": name, "colors": dict(cols)})
         self._kaydet()
         return {"ad": name}

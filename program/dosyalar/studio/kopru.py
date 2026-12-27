@@ -12,6 +12,7 @@ import os
 import threading
 import time
 import webbrowser
+import zlib
 
 from . import ayarlar, deste, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
 from .ayarlar import APP_DIR, APP_VERSION, tr_key
@@ -250,7 +251,9 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not taslak and self._renk_kaynagi() == "duvar":
             t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
-             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"])}
+             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), "kendi": t["kendi"]}
+        if t["kendi"]:                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
+            d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([t["kendi"], t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))
         if t["arkaplan"] == "we":
             we = (duvar.son() if taslak or telefondan else duvar.liste()).get(t["duvar"])
             if we:

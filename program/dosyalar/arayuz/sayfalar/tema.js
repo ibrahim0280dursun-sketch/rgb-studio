@@ -5,12 +5,13 @@
 "use strict";
 
 sayfalar.tema = (() => {
-  const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", yok: "Yok" };
-  const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", yok: "Yok" };
+  const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", altcizgi: "Alt çizgi", golge: "Sert gölge", ucboyut: "Üç boyut", zipla: "Zıpla", gokkusagi: "Gökkuşağı", yok: "Yok" };
+  const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", gom: "Göm", don: "Dön", sek: "Sek", negatif: "Negatif", tara: "Tara", yok: "Yok" };
   const arka = () => ({ duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", ...(durumu.we_tema ? { we: "Wallpaper Engine…" } : {}) });
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
-  const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili" };
+  const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili", noktali: "Noktalı", basamak: "Basamak", kabartma: "Kabartma", halka: "Halka", elmas: "Elmas", isi: "Isı" };
+  const KIMDEN = { tasarim: "Tasarımınki", tema: "Temanınki" };        // kendi düğmesinin rengi, köşesi, hareketi
   let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
   function renkKare(renk) {
@@ -82,7 +83,7 @@ sayfalar.tema = (() => {
   function secim(secenek, k, tikla) {
     const anahtarlar = Object.keys(secenek);
     const d = secenekler(anahtarlar.map(x => ({ k: x, ad: secenek[x] })), t[k], x => tikla(x));
-    if (anahtarlar.length > 6) d.style.setProperty("--n", 5);
+    if (anahtarlar.length > 6) d.style.setProperty("--n", anahtarlar.length % 6 ? 5 : 6);
     d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === t[k]));
     return d;
   }
@@ -211,6 +212,76 @@ sayfalar.tema = (() => {
     }));
     return d;
   }
+  // ---- kendi düğmelerim (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur) ----
+  // Bölüm ve penceresi .kendisiz: yapıştırılan tasarım ne olursa olsun buradaki düğmeler hep programınki
+  function kendiBolum() {
+    const kutu = el("div", "kendisiz");
+    const sec = d => { degis("kendi", d); bolumCiz(); };
+    function bolumCiz() {
+      const liste = [...v.dugmeler, ...(t.kendi && !v.dugmeler.some(d => d.ad === t.kendi.ad) ? [t.kendi] : [])];
+      const satir = (yazi, d, ...ek) => {
+        const s = el("div", "satir"), secili = (t.kendi?.ad || null) === (d?.ad || null);
+        s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => sec(d)));
+        return s;
+      };
+      kutu.replaceChildren(
+        ipucu("Bir siteden (örneğin uiverse.io) kopyaladığın düğmenin HTML ve CSS'ini yapıştır; bütün düğmeler o görünümü alır. Boyları ve yazı boyunu program verir, tasarımın yalnızca görünüşü kullanılır. Tasarım temayla birlikte saklanır ve paylaşılır."),
+        satir("Programın düğmesi", null),
+        ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => dugmeDuzenle(d, bolumCiz)), dugme("Sil", "kucuk tehlike", async () => {
+          if (!(await onayla(`'${d.ad}' düğmesi silinsin mi? Onu kullanan temalar programın düğmesine döner.`, "Sil", true))) return;
+          await py("dugme_sil", d.ad);
+          v = await py("temalar");
+          if (t.kendi?.ad === d.ad) { t.kendi = null; onizle(); }
+          bolumCiz();
+        }))),
+        esit(dugme("＋  Düğme ekle…", "", () => dugmeDuzenle(null, bolumCiz))));
+      if (t.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
+        const s = secim(KIMDEN, k, x => { degis(k, x); s.goster(); });
+        kutu.append(aciklama(yazi, "etiket"), s);
+      }
+    }
+    bolumCiz();
+    return kutu;
+  }
+  async function dugmeDuzenle(d, bitince) {
+    const p = pencereAc(d ? "Düğmeyi düzenle" : "Düğme ekle", true), hata = el("p", "uyari"), bos = () => {};
+    p.d.classList.add("kendisiz");
+    const alan = (etiketi, tur, deger, ornek) => {
+      const g = el(tur), l = el("label", "kendi-alan");
+      g.value = deger || ""; g.placeholder = ornek; g.spellcheck = false;
+      g.addEventListener("input", () => { clearTimeout(sayac); sayac = setTimeout(goster, 250); });
+      l.append(el("span", null, etiketi), g);
+      p.govde.append(l);
+      return g;
+    };
+    let sayac = 0;
+    const isim = alan("Ad", "input", d?.ad, "Neon düğme"), html = alan("HTML", "textarea", d?.html, '<button class="btn"><span>Düğme</span></button>'), css = alan("CSS", "textarea", d?.css, ".btn { background: linear-gradient(45deg, #f06, #60f); }");
+    isim.maxLength = 40; html.maxLength = 4000; css.maxLength = 20000;
+    const ornek = esit(dugme("Düğme", "", bos), dugme("Ana düğme", "ana", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
+    ornek.classList.add("kendi-ornek");
+    p.govde.append(el("div", "baslik-alt", "Önizleme"), ornek, hata);
+    const tasarim = () => ({ ad: isim.value.trim(), html: html.value, css: css.value });
+    function goster() {
+      const dolu_ = html.value.trim() && css.value.trim(), stil = document.documentElement.style;
+      const oldu = kendiYaz(ornek, "kendi-dene", dolu_ ? tasarim() : null, { ...t, tema: Object.fromEntries(["--vurgu", "--onay", "--tehlike"].map(k => [k, stil.getPropertyValue(k)])) });
+      hata.textContent = dolu_ && !oldu ? "Bu HTML'de düğme bulunamadı." : "";
+      return oldu;
+    }
+    p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", async () => {
+      if (html.value.trim() && css.value.trim() && !goster()) return;
+      const r = await py("dugme_kaydet", d?.ad ?? null, isim.value, html.value, css.value);
+      if (r.hata) hata.textContent = r.hata; else p.kapat(r.dugme);
+    }));
+    goster();
+    const yeni = await p.bitti;
+    clearTimeout(sayac);
+    kendiYaz(ornek, "kendi-dene", null);
+    if (!yeni) return;
+    v = await py("temalar");
+    if (!d) degis("kendi", yeni);
+    else if (t.kendi?.ad === d.ad) { t.kendi = yeni; onizle(); }
+    bitince();
+  }
   function arkaPlan() {
     const d = el("div"), s = secim(arka(), "arkaplan", k => { if (k === "we") return duvarSec(goster); degis("arkaplan", k); goster(); });
     const gorunurluk = ayar("Duvar kağıdı görünürlüğü", "gorunurluk", 10, 100, x => "%" + x);
@@ -273,6 +344,7 @@ sayfalar.tema = (() => {
       aciklama("Üzerine gelince", "etiket"), ustune, ayar("Parlama", "hover", 0, 100, yuzde),
       aciklama("Tıklayınca", "etiket"), basinca, ayar("Koyulaşma", "press", 0, 100, yuzde),
       ayar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
+      el("div", "baslik-alt", "Kendi düğmelerim"), kendiBolum(),
       el("div", "baslik-alt", "Kaydırıcılar"),
       aciklama("Dikey: sayfaların kaydırma çubuğu", "etiket"), cubuk,
       aciklama("Yatay: yüzde kaydırıcıları", "etiket"), surgu,

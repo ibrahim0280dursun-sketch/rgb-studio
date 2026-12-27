@@ -57,6 +57,7 @@ const ARAMA = [
   ["tema", "Yazı tipi", "font"],
   ["tema", "Köşeler", "yuvarlak çerçeve"],
   ["tema", "Düğme animasyonları", "hareket parlama"],
+  ["tema", "Kendi düğmelerim", "html css buton tasarım ekle uiverse"],
   ["tema", "Kaydırıcılar", "çubuk"],
   ["tema", "Arka plan", "aurora spektrum wallpaper engine"],
   ["telefon", "", "mobil android kumanda"],
