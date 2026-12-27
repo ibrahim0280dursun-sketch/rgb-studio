@@ -75,9 +75,11 @@ def izgaralar(adres, klasor, sonuc, geldi):
     assert sonuc, "ızgara ölçümü gelmedi"
     sorun = sonuc["sorun"]                # görüntü alınırken açılan sayfalar da ölçüm yollar, üstüne yazmasın
     os.makedirs(klasor, exist_ok=True)
-    for boy in EKRANLAR:
+    def cek(boy):
         en, yuk = map(int, boy.split("x"))
         edge(f"--window-size={en},{6 * (yuk + 8) + 100}", "--virtual-time-budget=9000", f"--screenshot={os.path.join(os.path.abspath(klasor), f'izgara_{boy}.png')}", f"{adres}?en={boy}")
+    with ThreadPoolExecutor(len(EKRANLAR)) as havuz:
+        list(havuz.map(cek, EKRANLAR))
     print(*sorun or ["ızgara: taşan ya da eşit olmayan tuş yok"], sep="\n")
     return 1 if sorun else 0
 

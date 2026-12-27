@@ -244,7 +244,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .w-saat { container-type: size; align-items: center; justify-content: center; gap: 0; }
 .w-saat b { font-size: min(52cqh, 32cqw); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .w-saat span { max-width: 100%; font-size: clamp(11px, min(15cqh, 10cqw), 20px); line-height: 1.25; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-liste p { text-align: center; }
+.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-liste p { text-align: center; }
 /* yer varken: eşit kareler alanı doldurur, değer büyük ve ortada, ikişerli iner, tek kalan ortada durur (sütun ve yazı boyu deste.js wYay'dan) */
 .w-liste.yay { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-content: stretch; overflow: hidden; }
 .w-liste.yay div { flex: 0 0 calc((100% - (var(--c) - 1) * 6px) / var(--c) - 1px); max-width: 100%; box-sizing: border-box; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yazi) 6%, transparent); }

@@ -40,3 +40,8 @@ Kollar yan yana yürür, `claude/izgara-ve-tasarimlar` dalında birleşir.
 - [ ] 24. Düğmede üzerine gelince 5, tıklayınca 5 yeni tasarım
 - [ ] 25. Kaydırıcı için 6 yeni tasarım
 - [ ] 26. Kullanıcı HTML / CSS ile kendi düğmesini eklesin, seçsin, ayarlardan özelleştirsin
+
+## Durum (kaldığı yer)
+- Kol 1: telefon sayfası, sunucu tarafı ve Android değişikliği (2.18, versionCode 21) yazıldı; bu dalda. Kol 2 ve Kol 3 bu dala birleştirildi.
+- Kalan, Kol 1: zamanlayıcı kurulunca tuşun yanması ve "Ses girişi" tuşu tarayıcıda yeniden denenecek (deneme sunucusunun ses_giris'i sahte, seçimi değiştirmiyor); widget ölçümü (`arayuz_olc.py telefon`) son CSS'ten sonra yeniden; kenar sürükleme gözle; `isik_tusu` / hedef / `_parlaklik_ver` için kalıcı test; imzalı APK (kumanda.yml).
+- Kalan, hepsi: `claude/duvar-modeller` ve `claude/tema-tasarimlar` birleştirme, bütün testler, CLAUDE.md + `notlar/izgara-ve-tasarimlar.md`, ortak.css / ortak.js Finans Studio'ya, PR, yayın, klasör temizliği.
