@@ -484,7 +484,7 @@ esit(desteDiz([W(1, 6, 3)], { boy: "6x3" }, { boy: "4x2" }, 0)[0].boy, 2);
 // ilk sayfa büyüyünce sonraki sayfanın tuşları kendi sayfasında ve yerinde kalır; tuş da satırını, sütununu korur
 const K1 = { boy: "5x3", boylar: ["6x4"] }, buyuk = desteDiz([T(1), null, null, null, null, T(2), ...Array(11).fill(null), T(3)], B, K1, 0);
 esit(buyuk.findIndex((t) => t?.n === 2), 6); esit(buyuk.findIndex((t) => t?.n === 3), 24 + 2);
-esit(sayfasi(23, K1).no + "" + sayfasi(24, K1).no, "01"); esit(desteTasi([W(1, 6, 4)], 0, 24, K1), null);      // 6x4 widget 5x3 sayfaya sığmaz
+esit(sayfasi(23, K1).no + "" + sayfasi(24, K1).no, "01"); const dar = desteTasi([W(1, 6, 4)], 0, 24 + 7, K1); esit([dar[24].en, dar[24].boy, dar.length].join(), "5,3,25");      // 6x4 widget boş 5x3 sayfaya küçülerek geçer
 // sıcaklık / fan kareleri: 4 değer 2x2 dizilir, yazı kareden taşmaz; yer yoksa 16 pikselin altına iner (sıkışık liste)
 esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 2); esit(wYay(3, 600, 60)[0], 3); esit(wYay(8, 100, 40)[1] < 16, true); esit(wYay(0, 100, 100)[1], 0);
 // sayfa temizleme ve şema yükleme: öteki sayfalar yerinde kalır, sona sığmayan geri çevrilir
@@ -495,6 +495,16 @@ esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tus
 esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # sonsuz geçiş: kaydırma kopyada ya da iki sayfa arasında bitince asıl sayfaya oturur, yerindeyse dokunmaz
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = _d[_d.index("const desteDikey"):_d.index("function desteCiz")] + """
+const kap = { clientWidth: 100, classList: { contains: () => false } }, $ = () => kap; let git = null, sonSayfa = 0;
+function desteSayfaya(j) { git = j; }
+const bak = (yer) => { kap.scrollLeft = yer; git = null; desteSar(); return git; }, esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
+sayfaSayisi = 3; ekSayfa = 1; esit(bak(400), 0); esit(bak(0), 2); esit(bak(396), 0); esit(bak(100), null); esit(bak(300), null); esit(bak(204), 1);
+ekSayfa = 0; esit(bak(0), null); esit(bak(200), null);
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # programa göre sayfa: arkaya geçince önceki sayfaya döner, arada elle değiştirildiyse dokunmaz
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _d = _d[_d.index("function desteGecisi"):_d.index("let ondeki")] + """

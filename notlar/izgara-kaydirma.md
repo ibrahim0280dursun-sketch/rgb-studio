@@ -1,0 +1,2 @@
+- Telefondaki tuş ızgarasında büyük bir widget daha küçük bir sayfaya (ör. 3 × 3) taşınınca "sığmıyor" denmiyor; sayfaya göre küçülüyor.
+- Sonsuz geçişte son sayfadan ilk sayfaya (ya da tersine) kaydırınca önceki sayfanın bir kısmı ekranda kalmıyor.
