@@ -71,7 +71,7 @@ assert [(p["id"], p["ad"]) for p in d["sayfalar"]] == [("modlar", "Modlar"), ("i
 _kapali = app.s.get("kapali"); app.s["kapali"] = ["modlar"]; assert k.durum()["sayfa"] == "isiklar"; app.s["kapali"] = _kapali
 assert all(p["hazir"] for p in d["sayfalar"]) and d["sayfa"] == "isiklar"
 r.OUTPUTS.view = None; assert k.ses() is None                 # cihazlar henüz okunmadı: sayfa "okunuyor" der
-r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "head": None, "head_on": True}
+r.OUTPUTS.view = {"active": {"a": "Hoparlör", "b": "Ku<lak>&\"lık"}, "cur": "a", "off": set()}
 v = k.ses(); json.dumps(v)
 assert [x["id"] for x in v["shown"]] == ["a", "b"] and v["shown"][1]["name"] == "Ku<lak>&\"lık" and v["otomatik"] is False
 assert [x["id"] for x in k.ses_tasi("b", -1)["shown"]] == ["b", "a"]

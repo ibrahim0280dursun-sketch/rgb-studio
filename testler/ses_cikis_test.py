@@ -4,11 +4,11 @@ import rgb_studio as r
 
 p = r.pick_speaker
 act = {"kulak": "Kulaklık", "hop": "Hoparlör", "mon": "Monitör"}
-assert p(["kulak", "hop", "mon"], [], act, "kulak", True) == "kulak"          # kulaklık açık: en üstteki
-assert p(["kulak", "hop", "mon"], [], act, "kulak", False) == "hop"           # kapalı: sıradaki
-assert p(["kulak", "hop", "mon"], ["hop"], act, "kulak", False) == "mon"      # gizlenen atlanır
+assert p(["kulak", "hop", "mon"], [], act) == "kulak"          # kulaklık açık: en üstteki
+assert p(["kulak", "hop", "mon"], [], act, {"kulak"}) == "hop"           # kapalı: sıradaki
+assert p(["kulak", "hop", "mon"], ["hop"], act, {"kulak"}) == "mon"      # gizlenen atlanır
 assert p(["usb", "hop"], [], act) == "hop"                                    # takılı olmayan atlanır
-assert p(["kulak"], [], act, "kulak", False) is None                          # geçilecek cihaz yok
+assert p(["kulak"], [], act, {"kulak"}) is None                          # geçilecek cihaz yok
 
 # adım: kullanılabilir cihazlar değişince geçer, kullanıcının elle seçtiğine dokunmaz
 calls, changes = [], []
@@ -16,25 +16,25 @@ state = {"cur": "hop"}
 r.list_speakers = lambda: dict(act)
 r.default_speaker_id = lambda: state["cur"]
 r.set_default_speaker = lambda i: (calls.append(i), state.update(cur=i))
-r.HEADSET_SPEAKER = "Kulaklık"
+r.HEADSETS = {"Kulaklık": ("", False), "Nova 3P": ("", True)}
 s = {"audio_auto": True, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": [], "audio_mic": False}
 o = r.OutputSwitch()
 o.get_s, o.on_change = (lambda: s), (lambda: changes.append(1))
 r.AUDIO.rebind = False
 o.step()
-assert calls == [] and o.view["head_on"] is False      # kulaklığın durumu bilinmiyor, ses onda değil: kapalı say
-o.head_on = True; o.step()
+assert calls == [] and o.view["off"] == {"kulak"}      # kulaklığın durumu bilinmiyor, ses onda değil: kapalı say
+o.heads = {"Kulaklık": True}; o.step()
 assert calls == ["kulak"] and r.AUDIO.rebind and o.view["cur"] == "kulak"
 state["cur"] = "mon"; o.step()                          # elle monitöre geçildi, cihazlar aynı
 assert calls == ["kulak"] and o.view["cur"] == "mon"
-o.head_on = False; o.step()
+o.heads = {"Kulaklık": False}; o.step()
 assert calls == ["kulak", "hop"]
 s["audio_hidden"] = ["hop"]; o.step(forced=True)        # arayüzden gizlendi
 assert calls == ["kulak", "hop", "mon"]
 s["audio_hidden"] = []; s["kapali"] = ["ses"]; o.step(forced=True)      # özellik kapalı: ayar açık olsa da geçmez
 assert calls == ["kulak", "hop", "mon"] and s["audio_auto"]
 s["kapali"] = []
-s["audio_auto"] = False; o.head_on = True; o.step()
+s["audio_auto"] = False; o.heads = {"Kulaklık": True}; o.step()
 assert calls == ["kulak", "hop", "mon"] and len(changes) >= 4
 
 # --- ses girişi: otomatik geçişte aynı aygıtın mikrofonu da girişe geçer, ses o aygıttan ayrılınca önceki döner
@@ -45,7 +45,7 @@ r.mic_of = lambda cikis, m: {"kulak": "mk", "mon": "mm"}.get(cikis) if {"kulak":
 s = {"audio_auto": True, "audio_order": ["kulak", "hop", "mon"], "audio_hidden": []}
 def yeni_o():
     o = r.OutputSwitch(); o.get_s, o.on_change, o.kaydet = (lambda: s), (lambda: None), (lambda: kayitlar.append(s["audio_mic_once"])); return o
-def kulaklik(acik): o.head_on = acik; o.step()
+def kulaklik(acik): o.heads = {} if acik is None else {"Kulaklık": acik}; o.step()
 state["cur"] = "hop"; o = yeni_o(); kulaklik(False); assert giris == ["web"] and not kayitlar
 kulaklik(True); assert giris == ["mk"] and s["audio_mic_once"] == {"mic": "mk", "once": "web"} == kayitlar[-1]
 kulaklik(False); assert giris == ["web"] and s["audio_mic_once"] is None and state["cur"] == "hop"
@@ -61,26 +61,35 @@ act["kulak"], mics["mk"] = "Kulaklık", "Mikrofon (Kulaklık)"; o.step(); assert
 mics["mm"] = "Mikrofon (Monitör)"; s["audio_hidden"] = ["hop"]; kulaklik(False); assert giris == ["mm"] and s["audio_mic_once"] == {"mic": "mm", "once": "web"}
 s["audio_hidden"] = []; del mics["web"]; o.step(forced=True); assert giris == ["mm"] and s["audio_mic_once"] is None      # önceki giriş artık yok: olduğu gibi kalır
 mics["web"], giris[0] = "Mikrofon (Webcam)", "web"; kulaklik(True); assert giris == ["mk"]
-s["audio_mic"] = False; o.step(); assert s["audio_mic_once"] is None; kulaklik(False); assert giris == ["mk"]              # ayar kapalı: dokunulmaz
+s["audio_mic"] = False; o.step(); assert giris == ["web"] and s["audio_mic_once"] is None                                  # mikrofon takılı değil: ayar kapatılınca önceki giriş döner
+s["audio_mic"] = True; o.step(); assert giris == ["mk"] and s["audio_mic_once"] == {"mic": "mk", "once": "web"}             # açılınca kulaklığı kapatıp açmadan geçer
+s["audio_mic"] = False; o.step(); kulaklik(False); assert giris == ["web"]
 giris[0] = "web"; kulaklik(True); assert giris == ["web"] and state["cur"] == "kulak"
+# ikinci kulaklık (Nova 3P): ilk görüldüğünde sıranın başına; iki alıcı da takılıyken durumları ayrı izlenir
+act["3p"] = "Kulaklıklar (Nova 3P)"; r.HEADSETS = {"Kulaklık (": ("", False), "Nova 3P": ("", True)}; act["kulak"] = "Kulaklık (4)"
+o.heads = {"Kulaklık (": True, "Nova 3P": False}; o.step(); assert state["cur"] == "kulak" and o.view["off"] == {"3p"}
+o._durum("Nova 3P", True); assert o.kick.is_set(); o.step(); assert state["cur"] == "3p"
+o._durum("Nova 3P", False); o.step(); assert state["cur"] == "kulak"
+sira = {"audio_order": ["kulak", "hop"]}; r.audio_rows(sira, o.view); assert sira["audio_order"] == ["3p", "kulak", "hop", "mon"]
+del act["3p"]; act["kulak"] = "Kulaklık"; r.HEADSETS = {"Kulaklık": ("", False)}
 
 # --- arayüz satırları (Tk'siz; eski ve yeni arayüz aynı işlevleri kullanır)
 r.OUTPUTS.refresh = lambda: calls.append("refresh")
 s2 = {"audio_order": ["kulak", "hop", "eski"], "audio_hidden": ["mon"], "audio_names": {"eski": "Eski <b>&\"kart"}}
-v = {"active": dict(act), "cur": "hop", "head": "kulak", "head_on": False}
+v = {"active": dict(act), "cur": "hop", "off": {"kulak"}}
 assert r.audio_rows(s2, None) is None
 rows = r.audio_rows(s2, v)
 assert [(x["id"], x["state"], x["active"]) for x in rows["shown"]] == [("kulak", "off", True), ("hop", "current", True), ("eski", "missing", False)]
 assert rows["shown"][2]["name"] == "Eski <b>&\"kart" and rows["hidden"] == [{"id": "mon", "name": "Monitör"}]
 assert s2["audio_order"] == ["kulak", "hop", "eski", "mon"] and s2["audio_names"]["hop"] == "Hoparlör"   # yeni cihaz sona
-v["head_on"] = True; assert r.audio_rows(s2, v)["shown"][0]["state"] == "ready"
+v["off"] = set(); assert r.audio_rows(s2, v)["shown"][0]["state"] == "ready"
 assert r.audio_move(s2, "kulak", -1) is False and s2["audio_order"][0] == "kulak"       # en üstteki yukarı çıkmaz
 assert r.audio_move(s2, "kulak", 1) is True and s2["audio_order"][:2] == ["hop", "kulak"] and calls[-1] == "refresh"
 r.audio_hide(s2, "hop", True); assert s2["audio_hidden"] == ["mon", "hop"]
 r.audio_hide(s2, "mon", False); assert s2["audio_hidden"] == ["hop"]
 # aynı ada yeni kimlik: bağlı olmayan eski kayıt sırası ve gizliliğiyle yenisine geçer; bağlı iki aynı adlı cihaz kalır (13.20)
 s3 = {"audio_order": ["eski", "hop", "yeni"], "audio_hidden": [], "audio_names": {"eski": "Kulaklık", "yeni": "Kulaklık", "hop": "Hoparlör"}}
-v3 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "head": None, "head_on": True}
+v3 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "off": set()}
 assert [x["id"] for x in r.audio_rows(s3, v3)["shown"]] == ["hop", "yeni"] and "eski" not in s3["audio_names"]
 s3 = {"audio_order": ["eski", "hop"], "audio_hidden": ["eski"], "audio_names": {"eski": "Kulaklık"}}
 w3 = r.audio_rows(s3, v3); assert s3["audio_order"] == ["yeni", "hop"] and w3["hidden"] == [{"id": "yeni", "name": "Kulaklık"}]
@@ -88,13 +97,13 @@ v3["active"]["iki"] = "Kulaklık"; assert len(r.audio_rows({}, v3)["shown"]) == 
 # Yenile: artık bilgisayarda olmayan çıkışlar görünen ve gizlenen listeden silinir; ekolayzır ayarı kalır, cihaz listesi boşsa dokunulmaz
 s4 = {"audio_order": ["hop", "eski", "sonar", "yeni"], "audio_hidden": ["sonar", "yeni"], "eq": {"cihaz": {"eski": [1]}},
       "audio_names": {"hop": "Hoparlör", "yeni": "Kulaklık", "eski": "Eski kart", "sonar": "Sonar"}}
-v4 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "head": None, "head_on": True}
+v4 = {"active": {"yeni": "Kulaklık", "hop": "Hoparlör"}, "cur": "hop", "off": set()}
 r.audio_forget(s4, {}); assert len(s4["audio_order"]) == 4
 r.audio_forget(s4, v4["active"]); w4 = r.audio_rows(s4, v4)
 assert [x["id"] for x in w4["shown"]] == ["hop"] and [x["id"] for x in w4["hidden"]] == ["yeni"]
 assert s4["audio_order"] == ["hop", "yeni"] and s4["eq"]["cihaz"] == {"eski": [1]} and "sonar" not in s4["audio_names"]
 # --- aynı anda birden fazla çıkış: ekle, çıkar, varsayılan çıkarılınca sıradakine geç
-v5 = {"active": dict(act), "cur": "hop", "head": None, "head_on": True}
+v5 = {"active": dict(act), "cur": "hop", "off": set()}
 s5 = {"audio_order": ["hop", "kulak", "mon"], "audio_hidden": [], "audio_names": {}}
 r.sanal = lambda d: d == "mon"
 assert r.audio_birlikte(s5, "kulak", True, v5) is None and s5["audio_ek"] == ["kulak"] == r.ek_cikislar(s5, v5)
