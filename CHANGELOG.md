@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.86
+- Telefon tuş ızgarası: bir sayfa programlara bağlanabiliyor (o sayfadayken Ayarlar > "Öndeyken bu sayfayı açan programlar"). Program bilgisayarda öne gelince ızgara o sayfaya geçer, arkaya geçince ya da kapanınca önceki sayfaya döner; sayfayı bu arada elle değiştirdiysen dokunmaz
+
 ## 14.85
 - Telefon tuş ızgarası: ekran kararınca telefon bilgisayara saniyede bir yerine 10 saniyede bir soruyor, dokununca hemen tazeleniyor; masada açık duran telefonun daha az pil harcaması için
 - Telefon tuş ızgarası: ses, makro ve Wi-Fi / Bluetooth tuşlarının durumu yalnızca o tuşların olduğu sayfa açıkken soruluyor
