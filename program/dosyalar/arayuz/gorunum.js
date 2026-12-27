@@ -476,3 +476,9 @@ function kipOzeti(k, ekranlar, acikOto) {
   if (oto.length) s.push("Otomatik: " + oto.join(", "));
   return s.join("  ·  ") || "Henüz bir şey seçilmedi";
 }
+
+// elle yazılan hex kodu → "#rrggbb" ya da görünürlüğüyle "#rrggbbaa": "#" olmasa da olur, "f80" = "#ff8800"; eksik ya da yanlışsa null
+function hexOku(yazi) {
+  const m = /^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(yazi.trim());
+  return m && "#" + (m[1].length < 6 ? m[1].replace(/./g, "$&$&") : m[1]).toLowerCase();
+}

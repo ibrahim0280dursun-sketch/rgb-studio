@@ -639,11 +639,11 @@ dugmeler = []; esit(bas("input"), "");
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # renk seçiciye yazılan hex kodu: "#" isteğe bağlı, üç haneli olur; yarım kod renk sayılmaz
-    _js = open(_os.path.join(r.APP_DIR, "arayuz", "kopru.js"), encoding="utf-8").read()
-    _js = _js[_js.index("const hexRgb"):_js.index("const rgbHex")] + """
+    _js = open(_os.path.join(r.APP_DIR, "arayuz", "gorunum.js"), encoding="utf-8").read()
+    _js = _js[_js.index("function hexOku"):] + """
 const esit = (a, b) => { if (String(a) !== String(b)) throw new Error(a + " != " + b); };
-esit(hexOku("#0e1014"), [14, 16, 20]); esit(hexOku(" 0E1014 "), [14, 16, 20]); esit(hexOku("f80"), [255, 136, 0]);
-for (const y of ["", "#", "#0e10", "#0e10141", "zzzzzz"]) esit(hexOku(y), null);
+esit(hexOku("#0e1014"), "#0e1014"); esit(hexOku(" 0E1014 "), "#0e1014"); esit(hexOku("f80"), "#ff8800"); esit(hexOku("#0e101480"), "#0e101480"); esit(hexOku("f808"), "#ff880088");
+for (const y of ["", "#", "#0e", "#0e101", "#0e10141", "zzzzzz"]) esit(hexOku(y), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # Windows anahtarları: bağlantıyı koparabilen (Wi-Fi kapat, uçak modu aç) yanıttan sonra yapılır; fare izni ister
