@@ -587,6 +587,6 @@ window.sayfaGorunur = acik => {
   if (!acik) sahne.kaynak?.pause?.(); else if (!cevirme || $("cevirme").hidden) sahne.kaynak?.play?.();
   sahne.hava.dur(gizli); goster();
 };
-window.temaAl = g => { temaYaz(g.tema); if (g.font_dosya) fontYukle(g.font, "../" + g.font_dosya); };
+window.temaAl = g => { temaYaz(g.tema); surguYaz("dikey", g.kendi_dikey); if (g.font_dosya) fontYukle(g.font, "../" + g.font_dosya); };
 
 window.kaydedilmemis = () => kirli;

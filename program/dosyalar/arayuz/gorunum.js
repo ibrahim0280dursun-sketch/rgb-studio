@@ -8,7 +8,7 @@ function gorunumYaz(g) {
   const kendi = kendiYaz(document.body, "kendi", g.kendi, g) && g.kendi_hareket === "tasarim";
   for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = kendi && k.endsWith("a") ? "yok" : g[k];      // görünümleri ortak.css sonunda: body[data-ustune=...] ...
   surguYaz("yatay", g.kendi_yatay);
-  document.body.classList.toggle("kendi-dikey", surguYaz("dikey", g.kendi_dikey));
+  if (document.body.classList.toggle("kendi-dikey", surguYaz("dikey", g.kendi_dikey))) document.body.dataset.cubuk = "yok";
   if (g.font_dosya) fontYukle(g.font, g.font_dosya);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
@@ -409,6 +409,25 @@ function surguKur(tasarim, K, dikey) {
   kurallar.push(`${K}:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 3px }`, `${K}:disabled { filter: grayscale(1) }`);
   return kurallar;
 }
+// Dikey tasarımın listelerin ve sayfaların kaydırma çubuğundaki hâli; surguKur'un ayıkladığı kurallardan çıkar. Çubuk yer kaplar: en çok 14px.
+// Dolu kısım yoktur (--dolu: 0%), tutamağın boyunu tarayıcı verir; yüzdeli köşe uzun tutamağı elipse çevirirdi, hap olur.
+function kaydirmaCubugu(kurallar, K) {
+  const l = [], degisken = ["--dolu: 0%", "--oran: 0"], CUBUK = "::-webkit-scrollbar";
+  for (const r of kurallar) {
+    const [, secici, govde] = r.replace(/^@media [^{]*\{ (.*) \}$/s, "$1").match(/^(.*?) \{ (.*) \}$/s), ek = secici.slice(K.length);
+    const tutamak = ek.includes("-thumb"), durum = ek.match(/:(hover|active)/g) || [];
+    if (/:(focus|disabled)/.test(ek) || !tutamak && durum.length) continue;
+    const b = [];
+    for (const x of kdBol(govde, ";").map(x => x.trim())) {
+      const ad = x.slice(0, x.indexOf(":")), v = x.slice(ad.length + 1).trim();
+      if (ad.startsWith("--")) { if (!tutamak) degisken.push(x); else b.push(x); }
+      else if (ad === "width" && !tutamak) l.push([CUBUK, `width: clamp(4px, ${v}, 14px); height: clamp(4px, ${v}, 14px)`]);
+      else if (/^(background|border)/.test(ad) || ad === "box-shadow" && v.includes("inset")) b.push(/radius/.test(ad) ? `${ad}: ${v.replace(/[\d.]+%/g, "99px")}` : x);
+    }
+    if (b.length) l.push([CUBUK + (tutamak ? "-thumb" + durum.join("") : "-track"), b.join("; ")]);
+  }
+  return l.map(([s, b]) => `${s} { ${degisken.join("; ")}; ${b} }`);
+}
 // yer: önizlemede başka seçici. Dönüş: giyildi mi
 const surguler = {};          // seçici -> {anahtar, sayfa}
 function surguYaz(yon, tasarim, yer = SURGU_YER[yon]) {
@@ -421,6 +440,7 @@ function surguYaz(yon, tasarim, yer = SURGU_YER[yon]) {
   try {
     const kurallar = surguKur(tasarim, yer, yon === "dikey");
     if (!kurallar) return false;
+    if (yer === SURGU_YER.dikey) kurallar.push(...kaydirmaCubugu(kurallar, yer));
     const sayfa = new CSSStyleSheet();
     for (const k of kurallar) try { sayfa.insertRule(k, sayfa.cssRules.length); } catch (e) { /* bozuk kural: atlanır */ }
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sayfa];

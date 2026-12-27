@@ -237,7 +237,12 @@ window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</
   const [b1, b2] = ["#e1", "#e2"].map(x => q(x).getBoundingClientRect()), sutun = q(".ses-eq-bant").offsetWidth;
   olmali(cs(q("#e1")).backgroundColor === "rgb(4, 5, 6)" && b1.width < sutun * .7 && b2.width < sutun * .7 && Math.abs(b1.height - 190) < 1 && Math.abs(b2.height - 190) < 1, `ekolayzır bandı ${b1.width} ${b2.width} ${b1.height} ${b2.height} ${sutun}`);
   sg("dikey", ".s{width:10px}"); olmali(q("#e1").getBoundingClientRect().width === 10 && Math.round(q("#e2").getBoundingClientRect().width) === 7, "ara bant küçülmedi");
-  document.body.classList.remove("kendi-dikey"); stil.remove();
+  // listelerin kaydırma çubuğu da aynı tasarımı alır: kalınlığı sınırlı, tutamağın yüzdeli köşesi hap olur
+  const kutu = document.body.appendChild(document.createElement("div")); kutu.style.cssText = "width:100px;height:50px;overflow-y:scroll"; const en1 = () => kutu.offsetWidth - kutu.clientWidth;
+  olmali(en1() === 10, "kaydırma çubuğu " + en1()); sg("dikey", ".s{width:40px} .s:hover::-webkit-slider-thumb{background:rgb(7,8,9);border-radius:50%} .s:disabled::-webkit-slider-thumb{background:rgb(3,3,3)}");
+  const cub = [...document.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).filter(x => x.startsWith("::-webkit-scrollbar")).join("\n");
+  olmali(en1() === 14 && /-thumb:hover \{[^}]*rgb\(7, 8, 9\)[^}]*99px/.test(cub) && !/%;? \}|rgb\(3, 3, 3\)/.test(cub), "kaydırma çubuğu " + en1() + cub);
+  kutu.remove(); document.body.classList.remove("kendi-dikey"); stil.remove();
   for (const yon of ["yatay", "dikey"]) sg(yon, "body,p,*,.w,#p,.dugme{color:rgb(9,9,9);display:none!important} @import url(//kotu.test/s1); .s{position:fixed;inset:0;height:9999px;width:9999px;background:url(//kotu.test/s2);box-shadow:0 0 0 9999px red;--a:url(//kotu.test/s3);transform:scale(9);opacity:0;pointer-events:none} .s, p{outline:9999px solid red} .s::-webkit-slider-thumb{width:9999px;box-shadow:0 0 0 9999px red;transform:scale(50);content:url(//kotu.test/s4)} .s::before{content:'x'}");
   olmali(!/kotu|9999px|fixed|scale\((9|50)|before|display/.test(sgk()) && JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])) === p1 && yy.offsetHeight <= 40 && dd.offsetWidth <= 40, "kaydırıcı taştı: " + sgk());
   sg("yatay", ".s{overflow:hidden} .s::-webkit-slider-thumb{box-shadow:-407px 0 0 400px red}"); olmali(cs(yy).overflow === "hidden" && sgk().includes("400px"), "gölgeyle dolan çubuk");
