@@ -1,1 +1,0 @@
-- Renk seçiciye "Hex kodu" alanı eklendi: kodu yaz ya da yapıştır (#0e1014, 0e1014 veya f80), seçili rengin kodunu oradan kopyala

@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.99
+- Renk seçiciye "Hex kodu" alanı eklendi: kodu yaz ya da yapıştır (#0e1014, 0e1014 veya f80), seçili rengin kodunu oradan kopyala
+
 ## 14.98
 - Tema sayfasında yazı tipi, köşeler, düğme animasyonları, kendi düğmelerin ve kaydırıcıların yanında "PC + mobil" kutucuğu var: açıkken ayar bilgisayarda ve telefonda aynıdır, kapatınca altında telefonun kendi ayarı açılır.
 
