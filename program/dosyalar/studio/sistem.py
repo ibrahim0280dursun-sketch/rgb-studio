@@ -27,7 +27,7 @@ NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0                  # CREA
 DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETACHED_PROCESS | NEW_PROCESS_GROUP
 PACKAGES = {   # import adı -> pip paketi
     "psutil": "psutil", "numpy": "numpy",
-    "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
+    "HardwareMonitor": "HardwareMonitor",
     "PIL": "pillow", "webview": "pywebview",
 }
 

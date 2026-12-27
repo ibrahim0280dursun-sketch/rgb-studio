@@ -165,12 +165,12 @@ ok.append("kaydırıcılar, yoğunluk")
 # --- klavye / fare tepkileri
 app._set_reaction("kb", r.KB_KEY); app._set_reaction("ms", r.MS_ALL)
 assert bekle(lambda: len(listeners)>=2)          # kanca ilk tepki açılınca kurulur
-kl=next(l for l in listeners.values() if "on_press" in l.kw); ml=next(l for l in listeners.values() if "on_click" in l.kw)
+kl, ml = r.INPUT, listeners[1]
 q=NS(name=None, vk=0x51, char="q"); qi, esc, capsi=(keys.index("Key: "+k) for k in ("Q","Escape","Caps Lock"))
-def bas(k=q): kl.kw["on_release"](k); kl.kw["on_press"](k)
+def bas(k=q): kl.on_release(k); kl.on_press(k)
 palet((0,0,0)); app.react_colors=[(0,255,0)]; time.sleep(0.3)
 bas(); assert bekle(lambda: renk(kb,qi)[1]>150, 0.5) and renk(kb,esc)==(0,0,0)
-ml.kw["on_click"](0,0,NS(name="left"),True); assert bekle(lambda: renk(fare)[1]>150, 0.5)
+ml.olay(0x201,0); assert bekle(lambda: renk(fare)[1]>150, 0.5)
 app._set_reaction("kb", r.KB_HEX); time.sleep(0.7); bas(); assert bekle(lambda: renk(kb,qi)[1]>150 and renk(kb,keys.index("Key: W"))[1]>150, 0.5) and renk(kb,keys.index("Key: Space"))==(0,0,0)
 satirlar=["`1234567890-=","T.QWERTYUIOP[]","C.ASDFGHJKL;'","L<ZXCVBNM,./","....._"]; ad=[a for s in satirlar for a in s if a!="."]       # altıgen: Apex 5'in harita düzeni
 yer=[(c,y+1) for y,s in enumerate(satirlar) for c,a in enumerate(s) if a!="."]; alti=lambda a: "".join(sorted(ad[i] for i in r.hex_neighbors((22,6,[c for c,_ in yer],[y for _,y in yer]),ad.index(a)) if ad[i]!=a))
@@ -179,7 +179,7 @@ for md in (r.KB_ROW, r.KB_WAVE):
     app._set_reaction("kb", md); time.sleep(0.3)
     assert bekle(lambda: all(renk(z,i)==(0,0,0) for z in (kb,fan1) for i in range(10)), 3); t0=time.perf_counter(); bas(); assert bekle(lambda: any(renk(kb,i)[1]>60 for i in range(10)), 0.6), md
 assert bekle(lambda: max(renk(fan1,i)[1] for i in range(60))>60, 1.3) and time.perf_counter()-t0>0.05, "dalga kasaya ulaşmadı"
-r.INPUT.drain(); kl.kw["on_press"](q); kl.kw["on_press"](q); assert r.INPUT.drain()==[]      # otomatik tekrar yeni tepki değil
+r.INPUT.drain(); kl.on_press(q); kl.on_press(q); assert r.INPUT.drain()==[]      # otomatik tekrar yeni tepki değil
 app._set_reaction("kb", r.KB_KEY); app.react_light={"kb":(0,0,255),"ms":None}; time.sleep(0.5)
 bas(); assert bekle(lambda: renk(kb,qi)[2]>150 and renk(kb,qi)[1]<60, 0.5); app.react_light={"kb":None,"ms":None}
 pos=[(x*10.0,y*10.0) for y in range(3) for x in range(10)]; sat=r.row_overlay([(0,0,0)]*30,pos,(0,0,90,20),[(0.0,(40.0,10.0))],0.02,(0,255,0))
@@ -220,7 +220,7 @@ while time.time()-t0<1.3: assert renk(kb,capsi)!=(1,250,3); time.sleep(0.05)
 assert bekle(lambda: renk(kb,capsi)==(1,250,3)); I.lock_key_press(caps); I.lock_key_release(caps); time.sleep(0.45); assert 20<renk(kb,capsi)[0]<230      # kapanınca yavaşça söner
 assert bekle(lambda: renk(kb,capsi)[0]<5, 1.5)
 app._set_reaction("kb", r.KB_KEY); app.react_light={"kb":(0,0,255),"ms":None}; kilit(True, True); I.lock_track["caps"]=(True,0.0); time.sleep(0.3)
-t0=time.time(); kl.kw["on_press"](caps); kl.kw["on_release"](caps); mavi=[]
+t0=time.time(); kl.on_press(caps); kl.on_release(caps); mavi=[]
 while time.time()-t0<1.6: mavi.append(renk(kb,capsi)[2]); time.sleep(0.02)
 assert max(mavi[5:])<40, "kapanış ışığı bitince tuş tepkisi yeniden parladı"
 # art arda basış: ışık o anki parlaklığından sürer, sıfırdan başlayıp titremez

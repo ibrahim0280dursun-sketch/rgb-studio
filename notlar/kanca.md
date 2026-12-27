@@ -1,0 +1,2 @@
+- Tuş tepkileri, kısayollar ve tuş atamaları artık Windows'u programın kendi koduyla dinliyor; `pynput` ve `six` paketleri kalktı
+- Fare hareketi artık programın süzgecinden geçmeden iletiliyor

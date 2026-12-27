@@ -72,7 +72,7 @@ Işıklara OpenRGB üzerinden ulaşır.
         py --version
 
     Paketleri kur (hepsi tek satır):
-        py -m pip install psutil numpy HardwareMonitor pynput pillow pywebview
+        py -m pip install psutil numpy HardwareMonitor pillow pywebview
 
     Programın klasörüne geç (kendi yolunu yaz):
         cd /d "%USERPROFILE%\Desktop\RGB Studio\dosyalar"
@@ -87,7 +87,6 @@ Işıklara OpenRGB üzerinden ulaşır.
     psutil           OpenRGB'yi ve ışıkla çakışan programları izleme
     numpy            şarkı modları ve katmanlı efektler
     HardwareMonitor  fan hızları ve sıcaklıklar
-    pynput           klavye / fare tepkileri
     pillow           resimler (renk uyumu, duvar kağıdı, uygulama simgeleri)
     pywebview        yeni arayüz penceresi (deneme; yoksa program eski arayüzle açılır)
 

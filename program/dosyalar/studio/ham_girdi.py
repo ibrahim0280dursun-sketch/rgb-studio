@@ -1,6 +1,6 @@
 """Windows Raw Input ile fare düğmeleri ve HID raporları (12.11).
 
-Neden: bazı farelerde (ör. SteelSeries) yan / ek düğmeler pynput kancasına gelmiyor. Raw Input fare sürücüsünden
+Neden: bazı farelerde (ör. SteelSeries) yan / ek düğmeler Windows'un fare kancasına gelmiyor. Raw Input fare sürücüsünden
 gelen düğmeleri (sağ, orta, yan 4 / 5) kancadan bağımsız okur; üreticiye özel HID koleksiyonlarının raporları da
 okunur (DPI gibi tuşlar Windows'a yalnızca böyle, ham rapor olarak gelebilir).
 
@@ -8,7 +8,7 @@ Ayrı bir iş parçacığında görünmez bir ileti penceresi (HWND_MESSAGE) aç
 de dinler. Olaylar `on_down(ad)` / `on_up(ad)` ve tanı için `on_diag(kaynak, metin)` ile bildirilir.
 Klavye / fare olayının hangi cihazdan geldiği `on_dev(cihaz, kimlik, basıldı)` ile bildirilir (13.6: cihaza özel tuş
 atamaları, tuş tanılama); `input_devices()` takılı klavyeleri / fareleri ürün adıyla verir.
-Adlar pynput ile aynıdır ("mouse:right", "mouse:middle", "mouse:x1", "mouse:x2"); HID raporu "hid:VVVV:PPPP:<rapor>".
+Adlar kancadakiyle aynıdır ("mouse:right", "mouse:middle", "mouse:x1", "mouse:x2"); HID raporu "hid:VVVV:PPPP:<rapor>".
 Windows dışında ya da hata olursa sessizce çalışmaz (`error` alanına yazar).
 Bağımlılık: yalnızca ctypes (studio modülü içe aktarmaz).
 """

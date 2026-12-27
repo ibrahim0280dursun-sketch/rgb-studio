@@ -1,7 +1,7 @@
-"""Klavye / fare tepkileri (pynput): tuş adlarını OpenRGB LED adlarına çevirme, InputHooks (tekil: INPUT),
+"""Klavye / fare tepkileri: tuş adlarını OpenRGB LED adlarına çevirme, InputHooks (tekil: INPUT),
 kilit tuşları ve tuş dalgası (ripple_overlay).
 
-Bağlı olduğu modüller: ham_girdi, temel, tuslar
+Bağlı olduğu modüller: ham_girdi, kanca, temel, tuslar
 """
 
 from collections import deque
@@ -12,11 +12,12 @@ import threading
 
 from .temel import mix
 from .ham_girdi import RAW, hid_label, set_indicators
+from .kanca import FARE, FARE_ILETI, Kanca, KLAVYE, tus
 from .tuslar import canon_key, key_labels, KEYS, layout_iso
 
 
 # ----------------------------------------------------------------------------
-# Klavye / fare tepkileri (pip install pynput)
+# Klavye / fare tepkileri
 # Basılan tuş sadece o anki ışık efekti için kullanılır, hiçbir yere kaydedilmez.
 # ----------------------------------------------------------------------------
 
@@ -28,7 +29,7 @@ KB_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", KB_KEY, KB_HEX, 
 MOUSE_REACTIONS = ("Kapalı", "Mod değiştir", "Renk değiştir", MS_KEY, KB_HEX, MS_COL, MS_ALL)
 OLD_REACTIONS = {"Tuş ışığı": KB_WAVE, "Flaş": MS_ALL, "Tuş ışığı (yatay dalga)": KB_ROW}
 SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süresi (sn)
-MOUSE_BUTTON_LEDS = {     # pynput düğmesi -> OpenRGB LED adında aranacak sözcükler
+MOUSE_BUTTON_LEDS = {     # fare düğmesi -> OpenRGB LED adında aranacak sözcükler
     "left": ("left button", "left", "button 1"),
     "right": ("right button", "right", "button 2"),
     "middle": ("scroll wheel", "wheel", "scroll", "middle", "button 3"),
@@ -87,7 +88,7 @@ def led_label(name):
 
 
 def key_candidates(key, scan=0):
-    """pynput tuşunu OpenRGB LED adlarına çevirir. scan: tuşun tarama kodu (E0 önekliler 0xE0xx); varsa fiziksel yere göre
+    """Tuşu (kanca.tus) OpenRGB LED adlarına çevirir. scan: tuşun tarama kodu (E0 önekliler 0xE0xx); varsa fiziksel yere göre
     bulunur, yoksa (programların gönderdiği tuşlar) sanal koda göre."""
     if scan == 0x2B and not layout_iso():       # ANSI: Enter'ın üstündeki tuş (bazı cihazlar iki adı da listeler)
         return SCAN_LEDS[scan][1:]
@@ -95,8 +96,6 @@ def key_candidates(key, scan=0):
         return SCAN_LEDS[scan]
     name = getattr(key, "name", None)
     vk = getattr(key, "vk", None)
-    if vk is None:
-        vk = getattr(getattr(key, "value", None), "vk", None)
     if name:
         if name in SPECIAL_KEYS:
             return SPECIAL_KEYS[name]
@@ -124,13 +123,11 @@ LOCK_VKS = {0x14: "caps", 0x90: "num", 0x91: "scroll"}
 
 
 def lock_name_of(key):
-    """pynput tuşu bir kilit tuşuysa 'caps' / 'num' / 'scroll'."""
+    """Tuş bir kilit tuşuysa 'caps' / 'num' / 'scroll'."""
     name = getattr(key, "name", None)
     if name in LOCK_KEY_NAMES:
         return LOCK_KEY_NAMES[name]
     vk = getattr(key, "vk", None)
-    if vk is None:
-        vk = getattr(getattr(key, "value", None), "vk", None)
     return LOCK_VKS.get(vk)
 
 
@@ -149,11 +146,9 @@ _HK_ORDER = {"ctrl": 0, "shift": 1, "alt": 2, "win": 3}
 
 
 def hotkey_name(key):
-    """pynput tuşunu kısayol adına çevirir: 'ctrl', 'f5', 'a', '7', 'num 3'... (Ctrl basılıyken harfler kontrol
+    """Tuşu kısayol adına çevirir: 'ctrl', 'f5', 'a', '7', 'num 3'... (Ctrl basılıyken harfler kontrol
     karakteri olduğu için harf / rakam sanal tuş kodundan okunur)."""
     vk = getattr(key, "vk", None)
-    if vk is None:
-        vk = getattr(getattr(key, "value", None), "vk", None)
     name = getattr(key, "name", None)
     if name:
         return _HK_ALIAS.get(name, name)
@@ -317,12 +312,11 @@ class InputHooks:
         (kancanın yuttuğu, yani başka işe atanmış tuş da tepki vermez)."""
         fn = getattr(self, "on_press" if down else "on_release", None)
         if fn and time.monotonic() - self.hook_seen > 0.3:
-            from pynput.keyboard import KeyCode
             self.vk_scan[vk] = scan
-            fn(self.vk_keys.get(vk) or KeyCode.from_vk(vk))
+            fn(tus(vk))
 
     def _watch(self):
-        """Geri çağrıdaki hata pynput dinleyicisini durdurur: tepkiler ve tuş atamaları çalışmaz olur. Dinleyici
+        """Geri çağrıdaki hata kancanın iş parçacığını durdurur: tepkiler ve tuş atamaları çalışmaz olur. Dinleyici
         durduysa kanca yeniden kurulur (13.8)."""
         kl, ml = getattr(self, "kl", None), getattr(self, "ml", None)
         if not self.started or kl is None or ml is None:
@@ -349,12 +343,6 @@ class InputHooks:
             return
         self.started = True
         try:
-            from pynput import keyboard, mouse
-        except Exception:
-            self.error = "Klavye/fare tepkisi için pynput gerekli. Sistem > Eksik paketleri kur."
-            self.started = False
-            return
-        try:
             def on_press(k):
                 self.lock_key_press(k)
                 nm = hotkey_name(k)
@@ -364,8 +352,7 @@ class InputHooks:
                 now, last = time.monotonic(), self.react_held.get(nm)
                 self.react_held[nm] = now
                 if last is None or now - last > REPEAT_GAP:
-                    vk = getattr(k, "vk", None) or getattr(getattr(k, "value", None), "vk", None)
-                    self._olay("key", key_candidates(k, self.vk_scan.get(vk, 0)))
+                    self._olay("key", key_candidates(k, self.vk_scan.get(k.vk, 0)))
 
             def on_release(k):
                 self.react_held.pop(hotkey_name(k), None)
@@ -376,35 +363,34 @@ class InputHooks:
             def key_filter(msg, data):
                 self.hook_seen = time.monotonic()
                 self.vk_scan[data.vkCode] = data.scanCode | (0xE000 if data.flags & 1 else 0)
-                if KEYS.keyboard(msg, data):
-                    self.kl.suppress_event()
+                return KEYS.keyboard(msg, data)
 
-            def mouse_filter(msg, data):
-                if KEYS.mouse(msg, data):
-                    self.ml.suppress_event()
+            def on_key(msg, kod):
+                (on_press if msg in (0x100, 0x104) else on_release)(tus(kod))
 
-            self.on_press, self.on_release = on_press, on_release
-            self.vk_keys = {k.value.vk: k for k in getattr(keyboard, "Key", ())}      # pynput'un kendi çevirisiyle aynı
-            self.kl = keyboard.Listener(on_press=on_press, on_release=on_release, win32_event_filter=key_filter)
-
-            def on_click(x, y, button, pressed):     # None döndürmeli: False dönerse pynput dinlemeyi bırakır
-                name = "mouse:" + str(getattr(button, "name", ""))
+            def on_mouse(msg, no):
+                button, pressed = FARE_ILETI.get(msg) or (f"x{no}" if msg in (0x20B, 0x20C) else None, msg == 0x20B)
+                if button is None:                    # tekerlek
+                    return
+                name = "mouse:" + button
                 if pressed and name != "mouse:left":
                     self.note("kanca", f"fare {name}")
                 if pressed:
                     self.key_down(name)
-                    self._olay("click", getattr(button, "name", None))
+                    self._olay("click", button)
                 else:
                     self.key_up(name)
 
-            self.ml = mouse.Listener(on_click=on_click, win32_event_filter=mouse_filter)
-            self.kl.daemon = self.ml.daemon = True
-            self.kl.start()
-            self.ml.start()
+            self.on_press, self.on_release = on_press, on_release
+            kl, ml = Kanca(KLAVYE, key_filter, on_key), Kanca(FARE, KEYS.mouse, on_mouse)
+            try:
+                kl.start()
+                ml.start()
+            finally:
+                self.kl, self.ml = kl, ml             # biri açılamadıysa _watch ikisini 5 sn arayla yeniden dener
             self.error = None
         except Exception as e:
             self.error = f"Klavye/fare dinlenemedi: {e}"
-            self.started = False
 
     def drain(self):
         self._watch()

@@ -1,7 +1,7 @@
 """Tuş atamaları ve makrolar (13.5): klavye tuşu / fare düğmesi başka tuşa, medya tuşuna, makroya ya da programa
 atanır ya da kapatılır; öndeki uygulamaya göre profil seçilir.
 
-Kanca tepkiler.InputHooks'taki pynput dinleyicileridir (win32_event_filter): `KEYS.keyboard` / `KEYS.mouse` True
+Kanca tepkiler.InputHooks'taki kanca.Kanca'dır (süzgeci): `KEYS.keyboard` / `KEYS.mouse` True
 dönerse basış Windows'a iletilmez. Kanca içinde yalnızca karar verilir; tuş gönderme, program açma ve makro ayrı iş
 parçacığındadır (kanca yavaşlarsa Windows onu düşürür). Gönderilen tuşlar "enjekte" işaretli gelir ve yok sayılır.
 
