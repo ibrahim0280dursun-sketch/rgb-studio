@@ -15,7 +15,7 @@ from .ayarlar import tr_key
 from .duvar_studio import ekran, kutuphane, proje
 from .duvar_studio.proje import we_ayari
 from .kayit import gunluk
-from .tema import BUILTIN_THEMES, dugme_temizle, theme_from_text, theme_full, THEME_KEYS, theme_to_code
+from .tema import BUILTIN_THEMES, dugme_temizle, TASARIMLAR, theme_from_text, theme_full, THEME_KEYS, theme_to_code
 from .ozellikler import KAPALI
 
 
@@ -214,37 +214,38 @@ class KopruGorunum:
         return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS if k[0] != "heading"],
                 "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
                            [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
-                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler(), "dugmeler": self._dugmeler()}
+                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler(), "tasarimlar": {tur: self._dugmeler(tur) for tur in TASARIMLAR}}
 
-    def _dugmeler(self):
-        kayitli = self._app.s.get("kendi_dugmeler")
+    def _dugmeler(self, tur="kendi"):
+        """Kullanıcının eklediği tasarımlar; tur: tema.TASARIMLAR (düğme, yatay ya da dikey kaydırıcı)."""
+        kayitli = self._app.s.get(TASARIMLAR[tur])
         return [d for d in map(dugme_temizle, kayitli if isinstance(kayitli, list) else []) if d]
 
-    def _dugme_yaz(self, eski, yeni):
+    def _dugme_yaz(self, eski, yeni, tur="kendi"):
         """Listedeki tasarımı değiştirir (eski None: ekler, yeni None: siler); onu kullanan temalar da değişir."""
         a = self._app
-        liste = [d for d in self._dugmeler() if d["ad"] != eski] + ([yeni] if yeni else [])
-        a.s["kendi_dugmeler"] = sorted(liste, key=lambda d: tr_key(d["ad"]))
+        liste = [d for d in self._dugmeler(tur) if d["ad"] != eski] + ([yeni] if yeni else [])
+        a.s[TASARIMLAR[tur]] = sorted(liste, key=lambda d: tr_key(d["ad"]))
         for t in a.user_themes if eski else ():
-            if ((t["colors"].get("kendi") or {}).get("ad")) == eski:
-                t["colors"] = {**t["colors"], "kendi": yeni}
+            if ((t["colors"].get(tur) or {}).get("ad")) == eski:
+                t["colors"] = {**t["colors"], tur: yeni}
         self._kaydet()
 
-    def dugme_kaydet(self, eski, ad, html, css):
-        """Tema sayfası > Kendi düğmelerim: {"dugme"} ya da {"hata"}."""
+    def dugme_kaydet(self, eski, ad, html, css, tur="kendi"):
+        """Tema sayfası > Kendi düğmelerim / kaydırıcılarım: {"dugme"} ya da {"hata"}."""
         d = dugme_temizle({"ad": str(ad or "").strip(), "html": html, "css": css})
         if not d:
             return {"hata": "Ad, HTML ve CSS alanlarını doldur (ad en çok 40, HTML 4.000, CSS 20.000 karakter)."}
-        oteki = [x["ad"] for x in self._dugmeler() if x["ad"] != eski]
+        oteki = [x["ad"] for x in self._dugmeler(tur) if x["ad"] != eski]
         if d["ad"] in oteki:
-            return {"hata": "Bu adla bir düğmen zaten var, başka bir ad seç."}
+            return {"hata": "Bu adla bir tasarımın zaten var, başka bir ad seç."}
         if len(oteki) >= 50:
-            return {"hata": "En çok 50 düğme eklenebilir."}
-        self._dugme_yaz(eski, d)
+            return {"hata": "En çok 50 tasarım eklenebilir."}
+        self._dugme_yaz(eski, d, tur)
         return {"dugme": d}
 
-    def dugme_sil(self, ad):
-        self._dugme_yaz(ad, None)
+    def dugme_sil(self, ad, tur="kendi"):
+        self._dugme_yaz(ad, None, tur)
 
     def tema_uygula(self, ad):
         self._app._apply_theme_name(ad)
@@ -296,13 +297,14 @@ class KopruGorunum:
         base, k = name, 2
         while name in used:
             name, k = f"{base} {k}", k + 1
-        d = cols["kendi"]
-        if d and d not in self._dugmeler():      # temanın düğmesi listeye de girer; aynı adla başkası varsa numara alır
-            adlar, temel, k = {x["ad"] for x in self._dugmeler()}, d["ad"], 2
-            while d["ad"] in adlar:
-                d, k = {**d, "ad": f"{temel[:36]} {k}"}, k + 1
-            cols["kendi"] = d
-            self._dugme_yaz(None, d)
+        for tur in TASARIMLAR:
+            d, liste = cols[tur], self._dugmeler(tur)
+            if d and d not in liste:             # temanın tasarımı listeye de girer; aynı adla başkası varsa numara alır
+                adlar, temel, k = {x["ad"] for x in liste}, d["ad"], 2
+                while d["ad"] in adlar:
+                    d, k = {**d, "ad": f"{temel[:36]} {k}"}, k + 1
+                cols[tur] = d
+                self._dugme_yaz(None, d, tur)
         a.user_themes.append({"name": name, "colors": dict(cols)})
         self._kaydet()
         return {"ad": name}

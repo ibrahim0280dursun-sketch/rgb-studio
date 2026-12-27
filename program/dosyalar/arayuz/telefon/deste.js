@@ -505,7 +505,7 @@ function desteKay(t, duzenle) {
   const h = kayan(t.d, t.hedef), ad = t.ad || h.ad, g = el("input", { type: "range", min: t.d === "hiz" ? 1 : 0, max: 100, ariaLabel: ad }), yazi = el("b");
   const simge = el(h.bas ? "button" : "span", { className: "kay-simge" }, el("span", { className: "simge", textContent: t.simge, ariaHidden: "true" }));
   const b = el("div", { className: "dugme tus deste-kay" }, el("i", { className: "dolgu" }), g, yazi, simge, el("span", { className: "ad", textContent: ad }));
-  const goster = (metin) => { b.style.setProperty("--d", g.value + "%"); yazi.textContent = metin || "%" + g.value; };
+  const goster = (metin) => { b.style.setProperty("--d", g.value + "%"); dolu(g); yazi.textContent = metin || "%" + g.value; };
   if (t.renk) b.style.setProperty("--renk", t.renk);
   g.disabled = desteDuzen;
   if (desteDuzen) { b.tabIndex = 0; b.role = "button"; b.ariaLabel = ad; b.onkeydown = (o) => { if (o.key === "Enter" || o.key === " ") { o.preventDefault(); duzenle(); } }; }

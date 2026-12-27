@@ -4,7 +4,7 @@ import os, re
 _KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _UI = os.path.join(_KOK, "program", "dosyalar", "arayuz")
 # iki dosyada da bulunabilen seçiciler: stil.css yalnızca farklı satırları yazar
-ISTISNA = {":root", ".kart", ".durum", ".aciklama", "dialog.pencere", ".tema-sayfa > .kart:first-child"}
+ISTISNA = {":root", ".dugme", ".dugme.secili", ".kart", ".durum", ".aciklama", "dialog.pencere", ".tema-sayfa > .kart:first-child"}
 
 
 def oku(ad):

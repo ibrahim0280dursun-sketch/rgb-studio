@@ -1,5 +1,5 @@
-"""Temalar: 10 temel renk ("#rrggbb" ya da şeffaflıkla "#rrggbbaa") ve görünüm ayarları; Kopru._css stil.css değişkenlerine çevirir.
-Tema arayüzün bütün görünümünü taşır: köşeler, animasyonlar, yazı tipi, arka plan (UI_NUMS, UI_CHOICES), kullanıcının düğme tasarımı (kendi).
+"""Temalar: 12 temel renk ("#rrggbb" ya da şeffaflıkla "#rrggbbaa") ve görünüm ayarları; Kopru._css stil.css değişkenlerine çevirir.
+Tema arayüzün bütün görünümünü taşır: köşeler, animasyonlar, yazı tipi, arka plan (UI_NUMS, UI_CHOICES), kullanıcının düğme ve kaydırıcı tasarımları (TASARIMLAR).
 
 Bağlı olduğu modüller: yok
 """
@@ -12,6 +12,7 @@ import re
 # ----------------------------------------------------------------------------
 # "heading" artık çizilmez ve düzenleyicide görünmez; eski sürümler onsuz temayı 13.19 öncesi sayıp bozduğu için kodda kalır
 THEME_KEYS = (("bg", "Arka plan"), ("card", "Kart"), ("surface", "Yüzey"), ("line", "Çizgi"),
+              ("button", "Düğme"), ("button_hover", "Üzerine gelince"),
               ("accent", "Vurgu"), ("accent2", "İkinci vurgu"), ("heading", "Başlık zemini"), ("text", "Yazı"),
               ("danger", "Sil / vazgeç"), ("success", "Kaydet / onay"))
 BUILTIN_THEMES = {   # alfabetik
@@ -37,6 +38,8 @@ UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve",
               ("surgu", CUBUKLAR),       # yatay: yüzde kaydırıcıları
               # kullanıcının kendi düğmesi ("kendi") seçiliyken bu özellikler ondan mı gelir, temadan mı
               ("kendi_renk", ("tasarim", "tema")), ("kendi_kose", ("tasarim", "tema")), ("kendi_hareket", ("tasarim", "tema")))
+# kullanıcının HTML ve CSS ile eklediği tasarımlar: temadaki anahtar -> eklenenlerin listesinin ayarı
+TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
@@ -44,12 +47,16 @@ FONT_RE = re.compile(r"[\w .,+&()-]{1,60}")          # CSS'e tırnak içinde yaz
 
 
 def dugme_temizle(d):
-    """Kullanıcının düğme tasarımı {"ad", "html", "css"}: tür ve boy denetimi; geçersizse None.
-    İçerik burada güvenli sayılmaz: sayfa her kullanımda ayıklar (gorunum.js: kendiKur)."""
+    """Kullanıcının düğme ya da kaydırıcı tasarımı {"ad", "html", "css"}: tür ve boy denetimi; geçersizse None.
+    İçerik burada güvenli sayılmaz: sayfa her kullanımda ayıklar (gorunum.js: kendiKur, surguKur)."""
     if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and len(d[k]) <= n and "\0" not in d[k] for k, n in DUGME_SINIR.items()):
         return None
     out = {k: d[k].strip() for k in DUGME_SINIR}
     return out if all(out.values()) else None
+
+
+def _karistir(renk, oteki, oran):
+    return "#" + "".join(f"{round(a + (b - a) * oran):02x}" for a, b in zip(hex_to_rgb(renk[:7]), hex_to_rgb(oteki[:7])))
 
 
 def theme_full(colors):
@@ -68,7 +75,10 @@ def theme_full(colors):
     ok = lambda k: COLOR_RE.fullmatch(str(c.get(k) or ""))
     if not ok("heading") and ok("accent"):
         c["heading"] = c["accent"][:7] + "33"
-    out = {k: c[k] if ok(k) else BUILTIN_THEMES["Mor"][k] for k, _ in THEME_KEYS}
+    out = {k: c[k] if ok(k) else BUILTIN_THEMES["Mor"].get(k) for k, _ in THEME_KEYS}
+    # düğme rengi olmayan tema (hazırlar ve eskiler): yüzeyden ayrışan, şeffaf olmayan bir ton
+    out["button"] = out["button"] or _karistir(out["surface"], out["text"], .10)
+    out["button_hover"] = out["button_hover"] or _karistir(out["button"], out["text"], .14)
     for k, lo, hi, d in [(k, lo, hi, d) for k, _, lo, hi, d in THEME_OPTS] + list(UI_NUMS):
         try:
             out[k] = int(max(lo, min(hi, float(c.get(k, d)))))
@@ -78,7 +88,7 @@ def theme_full(colors):
         out[k] = c[k] if c.get(k) in choices else choices[0]
     font, duvar = str(c.get("font") or ""), str(c.get("duvar") or "")
     out["font"] = font if FONT_RE.fullmatch(font) else DEFAULT_FONT
-    out["kendi"] = dugme_temizle(c.get("kendi"))
+    out.update({k: dugme_temizle(c.get(k)) for k in TASARIMLAR})
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
     return out
 

@@ -7,6 +7,8 @@ function gorunumYaz(g) {
   temaYaz(g.tema);
   const kendi = kendiYaz(document.body, "kendi", g.kendi, g) && g.kendi_hareket === "tasarim";
   for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = kendi && k.endsWith("a") ? "yok" : g[k];      // görünümleri ortak.css sonunda: body[data-ustune=...] ...
+  surguYaz("yatay", g.kendi_yatay);
+  document.body.classList.toggle("kendi-dikey", surguYaz("dikey", g.kendi_dikey));
   if (g.font_dosya) fontYukle(g.font, g.font_dosya);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
@@ -73,6 +75,8 @@ const KD_SUS = /^(content|display|position|inset(-.+)?|top|left|right|bottom|((m
 const KD_YAZI = /^(--.+|color|text-.+|-webkit-text-.+|font-.+|transition.*|animation.*|transform.*|z-index)$/;        // yazının kendisinde; ötekiler (zemin, çerçeve) yazının arkasındaki katmana
 const KD_ISLEV = new Set(["rgb", "rgba", "hsl", "hsla", "var", "color-mix", "drop-shadow", "blur", "brightness", "contrast", "saturate", "hue-rotate", "grayscale", "invert", "sepia", "opacity",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "cubic-bezier", "steps", "translate", "translatex", "translatey", "scale", "scalex", "scaley", "rotate", "skew", "skewx", "skewy"]);
+
+const KD_YASAK = /["'{}\\;<>@]|\/\*|url|src\(|image\(|image-set|cross-fade|element\(|paint\(|expression/i;
 
 // Metni ayraçtan böler; parantez ve tırnak içindekiler ayraç sayılmaz
 function kdBol(s, ayrac) {
@@ -159,7 +163,7 @@ function kendiKur(tasarim, sinif, g) {
       }
       const resimler = [];                        // adres yalnızca gömülü resim olabilir
       v = v.replace(/url\("(data:image\/(?:png|jpeg|gif|webp|svg\+xml)[;,][^"\\]*)"\)/gi, (_, r) => `var(--kdr${resimler.push(r) - 1})`);
-      if (/["'{}\\;<>@]|\/\*|url|src\(|image\(|image-set|cross-fade|element\(|paint\(|expression/i.test(v) || v.split("(").length !== v.split(")").length) continue;
+      if (KD_YASAK.test(v) || v.split("(").length !== v.split(")").length) continue;
       if (ad.startsWith("--")) { if (resimler.length || (v = kdKis(v, 60)) === null) continue; }
       else if (/^animation(-name)?$/.test(ad)) v = v.replace(/[\w-]+/g, x => kareler.has(x) ? kareAdi(x, tur, renk) : x);
       if (ad === "position" && (tur === "sahte" || !["absolute", "relative", "static"].includes(v))) continue;
@@ -359,6 +363,70 @@ function kendiYaz(kok, sinif, tasarim, g) {
     yeni.gozcu.observe(kok, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     return yeni.oldu = true;
   } catch (e) { console.error("Düğme tasarımı uygulanamadı:", e); return false; }
+}
+
+// ---- Kullanıcının kendi kaydırıcısı (Tema sayfası > Kendi kaydırıcılarım) ----
+// Düğme tasarımı gibi GÜVENİLMEZ. HTML'den yalnızca hangi kuralın <input type="range">'e uyduğu öğrenilir; kurallar bilinen özelliklerle
+// bizim seçicimize yeniden yazılır. Uzunluğu ve yönü program verir; --dolu (yüzde) ve --oran (0-1) çubuğun kendisinde hazırdır.
+// Ekolayzır bantları dışarıdadır: ortası sıfırdır, dolu kısmı yoktur. :not(#_) temanın hazır kaydırıcılarını ezmek içindir.
+const SURGU_YER = { yatay: "input[type=range]:not(.rs-ton, .ses-eq-bant *, .deste-kay *, .surgu-ornek *, #_)", dikey: ".deste-kay input[type=range]:not(#_)" };
+const SG_DURUM = /:(hover|active|focus-visible|focus-within|focus|disabled)(?![\w-])/g;
+function surguKur(tasarim, K, dikey) {
+  const giris = new DOMParser().parseFromString(String(tasarim.html).slice(0, 4000), "text/html").querySelector("input[type=range]");
+  if (!giris) return null;
+  const css = String(tasarim.css).slice(0, 20000), sayfa = new CSSStyleSheet(), kalinlik = dikey ? "width" : "height", TUTAMAK = "::-webkit-slider-thumb";
+  sayfa.replaceSync(css);
+  const kirpik = /overflow(-[xy])?:\s*(hidden|clip)/.test(css);      // dolu kısmı tutamağın dev gölgesiyle çizen tasarım: gölge çubuğun dışına çıkamaz
+  const kurallar = [`${K} { -webkit-appearance: none; appearance: none; ${kalinlik}: 16px; border: 0; border-radius: 0; outline: none; box-shadow: none; background: none${dikey ? "; writing-mode: vertical-lr; direction: rtl; min-width: 0" : ""}${kirpik ? "; overflow: hidden" : ""} }`,
+    `${K}${TUTAMAK} { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border: 0; border-radius: 0; box-shadow: none; background: var(--vurgu) }`];
+  function bildirim(style, tam, sozde) {
+    const l = [];
+    for (const d of kdBol(style.cssText, ";")) {
+      const i = d.indexOf(":"), ad = d.slice(0, i).trim();
+      let v = d.slice(i + 1).replace(/\s*!important\s*$/i, "").trim();
+      const olcu = sozde === TUTAMAK ? /^(width|height|margin(-.+)?|opacity)$/.test(ad) : ad === kalinlik && !v.includes("%") || sozde && /^margin(-.+)?$/.test(ad);
+      if (KD_YASAK.test(v) || v.split("(").length !== v.split(")").length) continue;
+      if (!ad.startsWith("--") && (!tam || !olcu && !KD_ORTAK.test(ad) || /^(animation|overflow|clip-path)/.test(ad))) continue;
+      if (/^transform/.test(ad) && !(sozde === TUTAMAK && ad === "transform" && kdDonusum(v))) continue;
+      if (!/^background|color$/.test(ad) && (v = kdKis(v, kirpik && (ad === "box-shadow" || ad.startsWith("--")) ? 2000 : 40)) === null) continue;
+      l.push(`${ad}: ${v}`);
+    }
+    return l.join("; ");
+  }
+  for (const r of sayfa.cssRules) {
+    if (!(r instanceof CSSStyleRule)) continue;
+    for (const s of kdBol(r.selectorText, ",")) {
+      const [, once, sozde = "", sonra = ""] = s.match(/^(.*?)(?:(::-webkit-slider-(?:thumb|runnable-track))((?::(?:hover|active))*))?$/);
+      let durum = "", uyan, tam;
+      const sabit = once.replace(SG_DURUM, d => { durum += d; return ""; }).trim() || "*";
+      try { tam = giris.matches(sabit); uyan = tam || !sozde && giris.closest(sabit); } catch (e) { continue; }
+      const govde = uyan && bildirim(r.style, tam, sozde);      // çubuğu saran öğeden (:root da) yalnızca değişkenler alınır
+      if (!govde) continue;
+      const k = `${K}${durum}${sozde}${sonra} { ${govde} }`;
+      kurallar.push(/:hover/.test(durum + sonra) ? `@media (hover: hover) and (pointer: fine) { ${k} }` : k);
+    }
+  }
+  kurallar.push(`${K}:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 3px }`, `${K}:disabled { filter: grayscale(1) }`);
+  return kurallar;
+}
+// yer: önizlemede başka seçici. Dönüş: giyildi mi
+const surguler = {};          // seçici -> {anahtar, sayfa}
+function surguYaz(yon, tasarim, yer = SURGU_YER[yon]) {
+  const anahtar = tasarim ? JSON.stringify([yon, tasarim]) : "", eski = surguler[yer];
+  if ((eski?.anahtar || "") === anahtar) return !!eski?.sayfa;
+  if (eski?.sayfa) document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== eski.sayfa);
+  delete surguler[yer];
+  if (!tasarim) return false;
+  const yeni = surguler[yer] = { anahtar, sayfa: null };
+  try {
+    const kurallar = surguKur(tasarim, yer, yon === "dikey");
+    if (!kurallar) return false;
+    const sayfa = new CSSStyleSheet();
+    for (const k of kurallar) try { sayfa.insertRule(k, sayfa.cssRules.length); } catch (e) { /* bozuk kural: atlanır */ }
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sayfa];
+    yeni.sayfa = sayfa;
+    return true;
+  } catch (e) { console.error("Kaydırıcı tasarımı uygulanamadı:", e); return false; }
 }
 
 // ---- Modlar sayfası (bilgisayar ve telefon; Python: kipler.py) ----

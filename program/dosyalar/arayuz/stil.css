@@ -31,6 +31,9 @@ body:has(> #duvar-cerceve.acik) > #sayfa { visibility: hidden; }
 #ozellikler .ozellik-izgara .dugme { margin-bottom: 8px; }
 
 /* ---- Düğmeler ---- */
+/* zemini temanın Düğme rengi: kartın ve arka planın renginden ayrı, şeffaf değil (ortak.css'te cam) */
+.dugme { background: var(--dugme); }
+.dugme.secili { background: color-mix(in srgb, var(--vurgu) 55%, var(--dugme)); }
 .dugme.ana.kapali { color: var(--yazi); background: var(--cam); border-color: var(--cam-cizgi); box-shadow: none; opacity: .8; }
 
 /* ---- Onay kutusu ---- */
@@ -245,9 +248,10 @@ body[data-cubuk=klasik] .panel-govde::-webkit-scrollbar-thumb, body[data-cubuk=k
   all: unset; box-sizing: border-box; flex: none; width: calc(var(--u) * var(--w, 1) + 4px * (var(--w, 1) - 1)); height: var(--u);
   display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer;
   font-size: calc(var(--u) * .3); font-weight: 600; border-radius: var(--kose-kucuk);
-  background: color-mix(in srgb, var(--yuzey) 75%, transparent); border: 1px solid var(--cam-cizgi);
+  background: var(--dugme); border: 1px solid var(--cam-cizgi);
   transition: transform var(--gecis), border-color var(--gecis), background-color var(--gecis), box-shadow var(--gecis);
 }
+@media (hover: hover) and (pointer: fine) { :where(.dugme, .tus):hover { background: var(--dugme-ustune); } }      /* dokunmatikte takılı kalır; :where: ana, seçili, kaydet kendi renginde kalsın */
 .tus.bos { visibility: hidden; }
 /* ISO Enter: iki satırlık tek tuş gibi görünür */
 .tus.enter-ust { border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -256,8 +260,8 @@ body[data-cubuk=klasik] .panel-govde::-webkit-scrollbar-thumb, body[data-cubuk=k
 .tus:hover { transform: translateY(-1px); border-color: var(--vurgu); box-shadow: 0 4px 12px color-mix(in srgb, var(--vurgu) 30%, transparent); }
 .tus:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 1px; }
 .tus small { font-size: .72em; font-weight: 400; max-width: 100%; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .85; }
-.tus.atanmis { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 38%, transparent); }
-.tus.kapali { border-color: var(--tehlike); background: color-mix(in srgb, var(--tehlike) 22%, transparent); opacity: .6; }
+.tus.atanmis { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 38%, var(--dugme)); }
+.tus.kapali { border-color: var(--tehlike); background: color-mix(in srgb, var(--tehlike) 22%, var(--dugme)); opacity: .6; }
 .tus.secili { background: var(--vurgu); border-color: var(--yazi); }
 dialog.pencere.klavyeli { width: min(1040px, 94vw); max-width: none; }
 /* atama penceresi: hangi tür seçilirse seçilsin aynı boyda; türün içeriği gövdeyi doldurur */
@@ -309,7 +313,14 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .tema-dugmeler.tek { grid-template-columns: 1fr; }      /* Wallpaper Engine klasörü: alt alta */
 .kendi-alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }      /* Kendi düğmelerim: düğme ekleme penceresi */
 .kendi-alan textarea { font-family: Consolas, monospace; font-size: .9em; }
+.kendi-alan:first-of-type { margin-top: 10px; }
+.tema-oge .ornekler .damali { flex: 0 1 18px; min-width: 0; height: auto; aspect-ratio: 1; align-self: center; }      /* 11 renk dar sütuna sığsın, kare kalsın */
 .kendi-ornek { padding: 12px; margin-bottom: 8px; }
+.kendi-rehber { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 12px; user-select: text; }
+.kendi-rehber dt { font-family: Consolas, monospace; font-size: .9em; color: var(--vurgu); }
+.kendi-rehber dd { margin: 0; }
+.surgu-ornek.dikey { display: grid; place-items: center; height: 200px; }
+.surgu-ornek.dikey input { writing-mode: vertical-lr; direction: rtl; min-width: 0; width: 16px; height: 176px; }
 
 /* ================= 13.20: düğmeler aynı boyda ================= */
 /* Işıklar paneli: bütün düğmeler (uzun yazı iki satıra iner), renk kareleri ve renk listesi aynı yükseklikte */
