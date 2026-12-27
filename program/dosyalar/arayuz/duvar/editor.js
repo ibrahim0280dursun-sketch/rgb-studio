@@ -141,6 +141,13 @@ function yaziGir(ad, nesne, alanAdi, cok) {
   return ayar(ad, g)[0];
 }
 const baslik = ad => yeniEl("h3", "", ad);
+const acikGrup = new Set();                                  // panel yeniden kurulunca açık bölüm açık kalsın
+function grup(ad, ...icerik) {
+  const g = yeniEl("details", "grup"); g.open = acikGrup.has(ad);
+  g.ontoggle = () => acikGrup[g.open ? "add" : "delete"](ad);
+  g.append(yeniEl("summary", "", ad), ...icerik);
+  return g;
+}
 function dugme(ad, sinif, is) { const d = yeniEl("button", "dugme " + sinif, ad); d.onclick = is; return d; }
 
 function panel() {
@@ -165,6 +172,7 @@ function modelSec(o) {
       o.model = ad; kirlet(); sahne.kur(); panel(); goster();
     };
     k.append(b);
+    if (ad === o.model) requestAnimationFrame(() => { k.scrollTop = b.offsetTop - k.offsetTop - (k.clientHeight - b.offsetHeight) / 2; });
     requestAnimationFrame(() => {                            // ölçü ve renk ancak sayfaya konunca bilinir
       if (o.tur === "cubuk") for (let i = 0; i < 12; i++) sesCiz(el, ornek, ornekSes(700));
       const r = Math.min(1.6, 96 / el.offsetWidth, 42 / el.offsetHeight); el.style.transform += ` scale(${r})`;
@@ -174,36 +182,65 @@ function modelSec(o) {
 }
 
 function ogeAyar(o) {
-  const m = modeli(o), ef = EFEKT[o.efekt] || EFEKT.yok, yaz2 = () => { yenile(); panel(); }, ses = o.tur === "cubuk", resim = o.tur === "resim", oto = o.otoRenk !== "yok", kartIki = m.kart && m.iki, ciftRenk = m.yazi && !m.kart && o.tur !== "muzik" || ses;
+  const m = modeli(o), ef = EFEKT[o.efekt] || EFEKT.yok, yaz2 = () => { yenile(); panel(); }, ses = o.tur === "cubuk", resim = o.tur === "resim", oto = o.otoRenk !== "yok", kartIki = m.kart && m.iki, ciftRenk = m.yazi && !m.kart && !m.gecissiz && o.tur !== "muzik" || ses;
   return [
     ...(resim ? [] : [baslik("Model"), modelSec(o)]),
     ...(o.tur === "metin" ? [baslik("İçerik"), ...(o.model === "selam" ? [yaziGir("İsim", o, "isim"), yeniEl("p", "soluk", "Saate göre değişir: Günaydın, İyi günler, İyi akşamlar, İyi geceler.")]
-      : [yaziGir("Yazı", o, "metin", true), secim("Satırları hizala", o, "hiza", [["left", "Sola"], ["center", "Ortaya"], ["right", "Sağa"]])])] : []),
-    ...(resim ? [baslik("Resim"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")] : []),
-    ...(o.tur === "saat" ? [...(["yaziyla", "halka", "yorunge"].includes(o.model) ? [] : [kutucuk("Saniyeyi göster", o, "saniye")]), ...(o.model === "analog" ? [] : [kutucuk("12 saatlik", o, "saat12")]),
-      ...(["duz", "kontur", "led", "matris", "nixie"].includes(o.model) ? [kutucuk("Ayraç yanıp sönsün", o, "yanson")] : [])] : []),
+      : [yaziGir("Yazı", o, "metin", true), secim("Satırları hizala", o, "hiza", [["left", "Sola"], ["center", "Ortaya"], ["right", "Sağa"]]),
+        yeniEl("p", "soluk", "Canlı bilgi: {saat} {tarih} {gün} {ay} {yıl} {hafta} {selam} {şarkı} {sanatçı}\nGeri sayım (gün): {kalan:2027-06-01}")])] : []),
+    ...(resim ? resimAyar(o, yaz2) : []),
+    ...(o.tur === "saat" ? [...(m.snsiz ? [] : [kutucuk("Saniyeyi göster", o, "saniye")]), ...(m.on2siz ? [] : [kutucuk("12 saatlik", o, "saat12")]),
+      ...(m.yanar ? [kutucuk("Ayraç yanıp sönsün", o, "yanson")] : [])] : []),
     ...(o.tur === "tarih" && o.model === "duz" ? [secim("Biçim", o, "bicim", Object.entries(TARIH_BICIM).map(([k, v]) => [k, v[0]])), kutucuk("Büyük harf", o, "buyuk")] : []),
-    ...(ses ? [kaydirici("Çubuk sayısı", o, "sayi", 8, 96, 2, ""), kaydirici("Duyarlılık", o, "duyar", 20, 300, 5, "%"), kaydirici("Yumuşaklık", o, "yumusak", 0, 95, 5, "%"),
-      ...(["dalga", "ikiz", "daire"].includes(o.model) ? [] : [kaydirici("Aralık", o, "bosluk", 0, 85, 5, "%"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 100, 5, "%")]), kutucuk("Bas ortada, iki yana açılsın", o, "simetri")] : []),
-    ...(o.tur === "muzik" ? [...(["yazi", "baslik", "plak", "mini"].includes(o.model) && !o.zemin ? [] : [kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")]), ...(m.kart ? [] : [kutucuk("Kart zemini", o, "zemin", yaz2)])] : []),
+    ...(ses ? [...(m.sayisiz ? [] : [kaydirici("Çubuk sayısı", o, "sayi", 8, 96, 2, "")]), kaydirici("Duyarlılık", o, "duyar", 20, 300, 5, "%"), kaydirici("Yumuşaklık", o, "yumusak", 0, 95, 5, "%"),
+      ...(m.cizgi ? [] : [kaydirici("Aralık", o, "bosluk", 0, 85, 5, "%"), kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 100, 5, "%")]), kutucuk("Bas ortada, iki yana açılsın", o, "simetri")] : []),
+    ...(o.tur === "muzik" ? [...(m.kosesiz && !o.zemin ? [] : [kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")]), ...(m.kart ? [] : [kutucuk("Kart zemini", o, "zemin", yaz2)])] : []),
     baslik(resim ? "Görünüm" : "Renk"),
     ...(resim ? [] : [secim("Rengi nereden alsın", o, "otoRenk", [["yok", "Ben seçerim"], ...(t.arkaRenk ? [["arka", "Duvar kağıdından"]] : []), ["sarki", "Çalan şarkının kapağından"]], yaz2)]),
     ...(!resim && (!oto || kartIki) ? [renkSec("Renk", o, "renk")] : []),
     ...(ciftRenk ? [kutucuk("İki renk geçişli", o, "ikirenk", yaz2)] : []),
-    ...(oto ? [] : ciftRenk && o.ikirenk || m.iki && !ses ? [renkSec("İkinci renk", o, "renk2")] : []),
+    ...(oto ? [] : ciftRenk && (o.ikirenk || o.canli === "akis") || m.iki && !ses ? [renkSec("İkinci renk", o, "renk2")] : []),
     ...(m.kart || o.zemin ? [renkSec("Kart rengi", o, "kart")] : []),
     kaydirici("Görünürlük", o, "gorunurluk", 5, 100, 1, "%"),
-    ...(m.yazi ? [baslik("Yazı"), secim("Yazı tipi", o, "font", FONT.map(f => [f, f])), kaydirici("Harf aralığı", o, "aralik", -10, 60, 1, ""), kutucuk("Kalın", o, "kalin")] : []),
-    baslik("Efekt"), secim("Efekt", o, "efekt", Object.entries(EFEKT).filter(([k]) => !resim || k !== "gokkusagi").map(([k, v]) => [k, v.ad]), yaz2),
+    ...(m.yazi ? [baslik("Yazı"), secim("Yazı tipi", o, "font", FONT.map(f => [f, f])), kaydirici("Harf aralığı", o, "aralik", -10, 60, 1, ""), ...(o.tur === "metin" ? yaziAyar(o) : [kutucuk("Kalın", o, "kalin")])] : []),
+    ...(o.tur === "metin" ? yaziGruplari(o, yaz2) : []),
+    baslik("Efekt"), secim("Efekt", o, "efekt", Object.entries(EFEKT).filter(([k, v]) => resim ? k !== "gokkusagi" : !v.resim).map(([k, v]) => [k, v.ad]), yaz2),
     ...(ef.renk && !oto ? [renkSec("Efekt rengi", o, "efektRenk")] : []),
     ...(ef.guc ? [kaydirici("Efekt gücü", o, "guc", 10, 100, 5, "%")] : []), ...(ef.sure ? [kaydirici("Efekt hızı", o, "efektHiz", 5, 200, 5, "%")] : []),
-    kutucuk("Gölge", o, "golge"),
+    kutucuk("Gölge", o, "golge", yaz2), ...(o.golgeRenk && o.golge ? [grup("Gölge ayarları", renkSec("Gölge rengi", o, "golgeRenk"), kaydirici("Sağa kayma", o, "golgeX", -60, 60, 1, ""), kaydirici("Aşağı kayma", o, "golgeY", -60, 60, 1, ""), kaydirici("Yumuşaklık", o, "golgeB", 0, 80, 1, ""))] : []),
+    ...(o.karisim ? [grup("Karışım ve eğim", secim("Arka planla karışım", o, "karisim", Object.entries(KARISIM)), kaydirici("Yana eğ (3B)", o, "egimY", -70, 70, 1, "°"), kaydirici("Öne / arkaya eğ (3B)", o, "egimX", -70, 70, 1, "°"))] : []),
     baslik("Boyut ve yer"), kaydirici("Boyut", o, "boyut", .5, 60, .1, ""), kaydirici("Döndürme", o, "aci", -180, 180, 1, "°"),
     ...(t.on ? [kutucuk("Öndeki katmanın arkasında kalsın", o, "arkada")] : []),
     dugme("Yatay ortala", "", () => { o.x = .5; kirlet(); yenile(); }), dugme("Dikey ortala", "", () => { o.y = .5; kirlet(); yenile(); }),
     dugme("Öne al", "", () => siraDegis(1)), dugme("Arkaya al", "", () => siraDegis(-1)),
     dugme("Uzatma ve dönmeyi sıfırla", "", () => { o.gx = o.gy = 1; o.aci = 0; kirlet(); yaz2(); }), dugme("Çoğalt", "", cogalt), dugme("Sil", "tehlike", sil),
   ];
+}
+
+const ORAN = [["", "Özgün"], ["1 / 1", "Kare 1:1"], ["16 / 9", "Geniş 16:9"], ["21 / 9", "Çok geniş 21:9"], ["4 / 3", "4:3"], ["3 / 4", "Dikey 3:4"], ["9 / 16", "Dikey 9:16"]];
+function resimAyar(o, yaz2) {
+  const maske = () => { if (o.maske !== "yok" && !o.oran && !["oval", "egik", "kemer", "balon"].includes(o.maske)) o.oran = "1 / 1"; yaz2(); };       // daire, yıldız… kare resimde düzgün durur
+  return [baslik("Resim"), secim("Şekil", o, "maske", Object.entries(MASKE).map(([k, v]) => [k, v[0]]), maske), ...(o.maske === "yok" ? [kaydirici("Köşe yuvarlaklığı", o, "kose", 0, 50, 1, "%")] : []),
+    secim("En boy oranı", o, "oran", ORAN, yaz2),
+    ...(o.oran ? [secim("Sığdırma", o, "sigdir", [["cover", "Kırparak doldur"], ["contain", "Tamamını göster"], ["fill", "Esnet"]], yaz2), ...(o.sigdir === "cover" ? [kaydirici("Kırpma: yatay", o, "kx", 0, 100, 1, "%"), kaydirici("Kırpma: dikey", o, "ky", 0, 100, 1, "%")] : [])] : []),
+    kutucuk("Sağdan sola çevir", o, "ayna"), kutucuk("Baş aşağı çevir", o, "takla"),
+    grup("Çerçeve ve kenar", kaydirici("Çerçeve kalınlığı", o, "cer", 0, 40, 1, "", yenile), renkSec("Çerçeve rengi", o, "cerRenk"), kaydirici("Kenarları erit", o, "erime", 0, 100, 5, "%"), kaydirici("Yansıma", o, "yansima", 0, 100, 5, "%")),
+    grup("Renk ayarları", ...[["Parlaklık", "parlaklik", 0, 200, "%"], ["Kontrast", "kontrast", 0, 200, "%"], ["Renk canlılığı", "doygunluk", 0, 300, "%"], ["Renk tonu", "ton", -180, 180, "°"], ["Bulanıklık", "bulanik", 0, 40, ""], ["Eskitme (sepya)", "sepya", 0, 100, "%"]]
+      .map(([ad, k, a, b, birim]) => kaydirici(ad, o, k, a, b, 1, birim)), kutucuk("Renkleri tersine çevir", o, "ters"),
+      dugme("Renkleri sıfırla", "", () => { for (const k of ["parlaklik", "kontrast", "doygunluk", "ton", "bulanik", "sepya", "ters"]) o[k] = OGE_ILK.resim[k]; kirlet(); yaz2(); }))];
+}
+function yaziAyar(o) {
+  const agirlik = { v: o.agirlik || (o.kalin ? 700 : 400) };
+  return [kaydirici("Satır aralığı", o, "satir", 70, 250, 5, "%"), secim("Kalınlık", agirlik, "v", [[200, "Çok ince"], [300, "İnce"], [400, "Normal"], [600, "Yarı kalın"], [700, "Kalın"], [900, "Çok kalın"]], () => { o.agirlik = agirlik.v; yenile(); }),
+    secim("Harfler", o, "harf", [["yok", "Yazıldığı gibi"], ["buyuk", "BÜYÜK HARF"], ["kucuk", "küçük harf"], ["bas", "Baş Harfler Büyük"]]),
+    secim("Çizgi", o, "cizgi", [["none", "Yok"], ["underline", "Altı çizili"], ["line-through", "Üstü çizili"], ["overline", "Üstünde çizgi"]]), kutucuk("Eğik (italik)", o, "italik")];
+}
+function yaziGruplari(o, yaz2) {
+  return [...(o.ikirenk && o.canli !== "akis" ? [kaydirici("Renk geçişinin yönü", o, "gecisAci", 0, 360, 5, "°")] : []),
+    grup("Canlandırma ve kavis", secim("Canlandırma", o, "canli", Object.entries(CANLI).map(([k, v]) => [k, v.ad]), yaz2), ...(o.canli === "yok" ? [] : [kaydirici("Canlandırma hızı", o, "canliHiz", 5, 200, 5, "%")]), kaydirici("Kavis", o, "egri", -100, 100, 1, "")),
+    grup("Kenar çizgisi", kaydirici("Kalınlık", o, "kontur", 0, 20, 1, ""), renkSec("Çizgi rengi", o, "konturRenk"), kutucuk("İçi boş olsun", o, "bos")),
+    grup("Arkasındaki kutu", kutucuk("Kutu göster", o, "kutu", yaz2), ...(o.kutu ? [renkSec("Kutu rengi", o, "kart"), kaydirici("Kutu görünürlüğü", o, "kutuGuc", 0, 100, 5, "%"), kaydirici("İç boşluk", o, "kutuPay", 0, 200, 5, "%"), kaydirici("Köşe yuvarlaklığı", o, "kutuKose", 0, 150, 5, ""),
+      kaydirici("Çerçeve kalınlığı", o, "kutuCizgi", 0, 20, 1, ""), renkSec("Çerçeve rengi", o, "kutuCizgiRenk")] : []))];
 }
 
 const webEtiket = (ad, d) => ad === "schemecolor" ? "Ana renk" : new DOMParser().parseFromString(String(d.text || ad), "text/html").body.textContent.trim() || ad;
@@ -536,7 +573,7 @@ $("kaydet").onclick = () => kaydet(false);
 $("uygula").onclick = () => kaydet(true);
 
 // önizlemede örnek şarkı ve ses
-sahne.sarkiYaz({ ad: "Şarkı adı", sanatci: "Sanatçı", kapak: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 10 10"><path fill="#8b5cf6" d="M0 0h10v10H0z"/><circle cx="5" cy="5" r="2.4" fill="#fff"/></svg>') });
+sahne.sarkiYaz({ ad: "Şarkı adı", sanatci: "Sanatçı", konum: 74, sure: 215, sureAn: performance.now(), kapak: "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 10 10"><path fill="#8b5cf6" d="M0 0h10v10H0z"/><circle cx="5" cy="5" r="2.4" fill="#fff"/></svg>') });
 setInterval(() => t.arka && !gizli && sahne.olay("Audio", ornekSes(performance.now())), 60);
 
 panel();

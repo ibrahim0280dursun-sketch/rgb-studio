@@ -263,7 +263,7 @@ class Sahne {
 
   _yaz(hangi) { const n = new Date(); this.t.ogeler.forEach((o, i) => { if (hangi(o)) ogeYaz(this.ogeler[i], o, n, this.sarki); }); }
   _saat() {
-    this._yaz(o => o.tur !== "muzik" && o.tur !== "cubuk");
+    this._yaz(o => o.tur !== "cubuk" && (o.tur !== "muzik" || modeli(o).sure));
     clearTimeout(this._zaman);
     this._zaman = setTimeout(() => this._saat(), 1005 - new Date().getMilliseconds());
   }
@@ -291,6 +291,12 @@ class Sahne {
     else { veri = { ...veri }; this.sonOlay[ad] = veri; }
     if (ad === "MediaProperties") this.sarkiYaz({ ad: veri.title, sanatci: veri.artist });
     if (ad === "MediaThumbnail") this.sarkiYaz({ kapak: veri.thumbnail });
+    if (ad === "MediaTimeline") this.sarkiYaz({ konum: veri.position, sure: veri.duration, sureAn: performance.now() });
+    if (ad === "MediaPlayback") {                            // duraklayınca süre olduğu yerde kalsın
+      const s = this.sarki, simdi = performance.now(), caliyor = veri.state === 1;
+      if (s.sure && s.caliyor !== false) s.konum += (simdi - s.sureAn) / 1000;
+      Object.assign(s, { caliyor, sureAn: simdi });
+    }
     if (ad === "MediaPlayback") this.kok.classList.toggle("ds-durdu", veri.state !== 1);      // 1: çalıyor
     this._ilet({ olay: ad, veri });
   }
