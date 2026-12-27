@@ -61,7 +61,7 @@ sayfalar.tuslar = (() => {
   function cihazlar(tur) {
     const l = [...v.cihazlar[tur]];
     for (const [id, m] of Object.entries(v.profiller[pi].dev || {}))
-      if (!l.some(c => c.k === id) && Object.keys(m).some(k => turu(k, tur) === tur)) l.push({ k: id, ad: id + " (takılı değil)" });
+      if (!l.some(c => c.k === id) && Object.keys(m).some(k => turu(k, tur, id) === tur)) l.push({ k: id, ad: id + " (takılı değil)" });
     return l;
   }
   const cihazAdi = id => ([...v.cihazlar.klavye, ...v.cihazlar.fare].find(c => c.k === id) || {}).ad || "";
@@ -72,9 +72,12 @@ sayfalar.tuslar = (() => {
     p.dev = p.dev || {};
     return p.dev[c] || (p.dev[c] = {});
   }
-  const ek = k => v.ekler.find(x => x.k === k);
+  // Aynı kodu iki cihaz gönderebilir (ikisi de F13): önce o cihazın kaydı, sonra cihazı bilinmeyen eski kayıt.
+  // Cihaz verilmezse sekmede seçili olanınki, yoksa ilk bulunan.
+  const ekOf = (k, c) => v.ekler.find(x => x.k === k && x.dev === c) || v.ekler.find(x => x.k === k && !x.dev);
+  const ek = (k, c) => c ? ekOf(k, c) : ekOf(k, cihaz[sekme]) || v.ekler.find(x => x.k === k);
   // farenin gönderdiği klavye tuşu (ör. ek düğmelere yazılan F13) eklenirken "fare" diye kaydedilir: türü oradan
-  const turu = (k, yoksa) => /^(mouse|wheel)/.test(k) ? "fare" : (ek(k) || {}).kind || (k.startsWith("hid:") ? yoksa : "klavye");
+  const turu = (k, yoksa, c) => /^(mouse|wheel)/.test(k) ? "fare" : (ek(k, c) || {}).kind || (k.startsWith("hid:") ? yoksa : "klavye");
   // Sekmede görünen eklenmiş tuşlar: cihaz seçiliyse yalnızca onunkiler (cihazı bilinmeyen eski kayıtlar hepsinde).
   const ekleri = tur => v.ekler.filter(x => x.kind === tur && (!cihaz[tur] || !x.dev || x.dev === cihaz[tur]));
   // Türünde tek cihaz kalmışsa (ör. tek fare) ona özel atamalar genel atamalara katılır: cihaz menüsü yokken de görünsünler.
@@ -108,15 +111,15 @@ sayfalar.tuslar = (() => {
       kap.append(b);
     });
   }
-  const biliniyor = k => !!(TUS[k] || FARE.some(f => f[0] === k) || ek(k));
+  const biliniyor = (k, c) => !!(TUS[k] || FARE.some(f => f[0] === k) || ek(k, c));
 
   function duzenYazi(k) {                      // klavye düzenindeki yazı (ğ -> Ğ, i -> İ; ß tek harf kalır)
     const y = v.etiketler[k] || "", b = y.toLocaleUpperCase("tr");
     return b.length === 1 ? b : y;
   }
-  function tusAdi(k) {
+  function tusAdi(k, c) {
     if (OZEL[k]) return OZEL[k];
-    if (ek(k)) return ek(k).name;
+    if (ek(k, c)) return ek(k, c).name;
     const m = v.medya.find(x => x.k === k);
     if (m) return m.ad;
     const t = TUS[k];
@@ -240,7 +243,8 @@ sayfalar.tuslar = (() => {
     const ekTuslar = ekleri(sekme), ekler = ekTuslar.map(x => satir(x.k, x.name, async () => {
       if (!await onayla(`"${x.name}" listeden çıkarılsın mı? Ataması da silinir.`, "Çıkar", true)) return;
       v.ekler = v.ekler.filter(y => y !== x);
-      for (const pr of v.profiller) for (const h of [pr.map, ...Object.values(pr.dev || {})]) delete h[x.k];
+      const baska = v.ekler.some(y => y.k === x.k);        // aynı kodu gönderen öteki cihazın tuşu atamasını korur
+      for (const pr of v.profiller) for (const h of baska ? [(pr.dev || {})[x.dev] || {}] : [pr.map, ...Object.values(pr.dev || {})]) delete h[x.k];
       kaydet();
     }));
     const tani = () => {
@@ -367,8 +371,8 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
       const r = await py("tus_tani_durum");
       if (!r.k || (s && s.k === r.k && s.cihaz === r.cihaz)) return;
       s = r;
-      const ad = cihazAdi(r.cihaz), t = !biliniyor(r.k) && v.cihazlar.fare.some(c => c.k === r.cihaz) ? "fare" : turu(r.k, tur), hid = r.k.startsWith("hid:");
-      kutu.textContent = (biliniyor(r.k) ? tusAdi(r.k) : `Çizimde olmayan tuş  (${hid ? r.k.split(":").pop() : r.k})`) + (ad ? "   ·   " + ad : "");
+      const ad = cihazAdi(r.cihaz), bilinen = biliniyor(r.k, r.cihaz), t = !bilinen && v.cihazlar.fare.some(c => c.k === r.cihaz) ? "fare" : turu(r.k, tur, r.cihaz), hid = r.k.startsWith("hid:");
+      kutu.textContent = (bilinen ? tusAdi(r.k, r.cihaz) : `Çizimde olmayan tuş  (${hid ? r.k.split(":").pop() : r.k})`) + (ad ? "   ·   " + ad : "");
       not.textContent = hid ? "Bu düğme cihazın kendi sinyalinden yakalandı: atadığın iş, düğmenin kendi işine ek olarak çalışır." : "";
       buCihaz.hidden = hid || cihazlar(t).length < 2 || !cihazlar(t).some(c => c.k === r.cihaz);
       buCihaz.textContent = `Yalnızca "${ad}" için ata`;
@@ -378,15 +382,17 @@ Farenin düğme ayarı kendi belleğine baştan yazılır: SteelSeries GG'de ek 
     clearInterval(zaman);
     await py("tus_tani", false);
     if (!sonuc || !s) return;
-    const yeni = !biliniyor(s.k);
-    const t = yeni && v.cihazlar.fare.some(c => c.k === s.cihaz) ? "fare" : turu(s.k, tur);
+    const yeni = !biliniyor(s.k, s.cihaz);
+    const t = yeni && v.cihazlar.fare.some(c => c.k === s.cihaz) ? "fare" : turu(s.k, tur, s.cihaz);
     if (yeni) {
       const ad = await sor("Bu tuşa bir ad ver (ör. DPI düğmesi)");
       if (!ad) return;
       v.ekler.push({ k: s.k, name: ad, kind: t, dev: s.cihaz });
     }
     sekme = t;
-    cihaz[t] = sonuc === "cihaz" ? s.cihaz : "";
+    // Cihazın kendi tuşu (yeni eklenen ya da cihaz düğmesi) o cihazda açılır; ataması "Bütün ..."de duruyorsa orada.
+    const ozel = sonuc === "cihaz" || yeni || (s.k.startsWith("hid:") && !v.profiller[pi].map[s.k]);
+    cihaz[t] = ozel && cihazlar(t).length > 1 && cihazlar(t).some(c => c.k === s.cihaz) ? s.cihaz : "";
     await kaydet();
     if (!yeni) ataPenceresi(s.k);          // yeni tuş işlevsiz eklenir; "Değiştir" ile sonra atanır
   }

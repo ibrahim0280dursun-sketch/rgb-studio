@@ -307,37 +307,44 @@ class RawInput:
         k32.GetModuleHandleW.argtypes = [W.LPCWSTR]
         k32.GetModuleHandleW.restype = W.HMODULE
 
+        WM_INPUT_DEVICE_CHANGE = 0x00FE
         WM_INPUT, RID_INPUT, RIDI_DEVICEINFO = 0x00FF, 0x10000003, 0x2000000B
-        RIDEV_INPUTSINK, HWND_MESSAGE = 0x00000100, W.HWND(-3)
+        RIDEV_INPUTSINK, RIDEV_DEVNOTIFY, HWND_MESSAGE = 0x00000100, 0x00002000, W.HWND(-3)
         hdr_size = ctypes.sizeof(RAWINPUTHEADER)
 
         # cihazlar: HID koleksiyonlarının üretici / ürün kimliği ve kullanım sayfası
-        info_of = {}
-        n = W.UINT(0)
-        u32.GetRawInputDeviceList(None, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
-        lst = (RAWINPUTDEVICELIST * max(1, n.value))()
-        cnt = u32.GetRawInputDeviceList(lst, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
-        pages = set()
-        for i in range(0 if cnt == 0xFFFFFFFF else cnt):
-            d = lst[i]
-            inf = RID_DEVICE_INFO()
-            inf.cbSize = ctypes.sizeof(RID_DEVICE_INFO)
-            sz = W.UINT(ctypes.sizeof(RID_DEVICE_INFO))
-            if u32.GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICEINFO, ctypes.byref(inf), ctypes.byref(sz)) in (0, 0xFFFFFFFF):
-                continue
-            if inf.dwType == 2:
-                h = inf.u.hid
-                info_of[d.hDevice] = (h.dwVendorId, h.dwProductId, h.usUsagePage)
-                self.devices.append(("hid", h.dwVendorId, h.dwProductId, h.usUsagePage, h.usUsage))
-                # genel masaüstü (fare / klavye / oyun kolu) ve sayısallaştırıcı dışındaki koleksiyonlar
-                if h.usUsagePage not in (0x01, 0x0D) and h.usUsage:
-                    pages.add((h.usUsagePage, h.usUsage))
-            else:
-                self.devices.append(("mouse" if inf.dwType == 0 else "keyboard", 0, 0, 0, 0))
+        info_of, dev_ids, pages = {}, {}, {}          # pages: (sayfa, kullanım) -> dinleniyor mu
 
-        dev_ids = {}
+        def scan():
+            """Takılı cihazları okur, yeni HID koleksiyonlarını dinlemeye alır. Cihaz takılıp çıkınca yeniden çağrılır:
+            yoksa sonradan takılanın düğmesi "0000:0000" cihazından gelmiş görünür."""
+            n = W.UINT(0)
+            u32.GetRawInputDeviceList(None, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
+            lst = (RAWINPUTDEVICELIST * max(1, n.value))()
+            cnt = u32.GetRawInputDeviceList(lst, ctypes.byref(n), ctypes.sizeof(RAWINPUTDEVICELIST))
+            if cnt == 0xFFFFFFFF:
+                return
+            info_of.clear()
+            dev_ids.clear()                           # Windows çıkarılan cihazın numarasını başkasına verebilir
+            devices = []
+            for d in lst[:cnt]:
+                inf = RID_DEVICE_INFO()
+                inf.cbSize = ctypes.sizeof(RID_DEVICE_INFO)
+                sz = W.UINT(ctypes.sizeof(RID_DEVICE_INFO))
+                if u32.GetRawInputDeviceInfoW(d.hDevice, RIDI_DEVICEINFO, ctypes.byref(inf), ctypes.byref(sz)) in (0, 0xFFFFFFFF):
+                    continue
+                if inf.dwType == 2:
+                    h = inf.u.hid
+                    info_of[d.hDevice] = (h.dwVendorId, h.dwProductId, h.usUsagePage)
+                    devices.append(("hid", h.dwVendorId, h.dwProductId, h.usUsagePage, h.usUsage))
+                    # genel masaüstü (fare / klavye / oyun kolu) ve sayısallaştırıcı dışındaki koleksiyonlar
+                    if h.usUsagePage not in (0x01, 0x0D) and h.usUsage and (h.usUsagePage, h.usUsage) not in pages:
+                        pages[h.usUsagePage, h.usUsage] = register(h.usUsagePage, h.usUsage)     # her biri ayrı: biri reddedilirse ötekiler çalışır
+                else:
+                    devices.append(("mouse" if inf.dwType == 0 else "keyboard", 0, 0, 0, 0))
+            self.devices = devices
 
-        def dev_of(handle):                           # sonradan takılan cihaz da ilk olayında öğrenilir
+        def dev_of(handle):
             if handle not in dev_ids:
                 dev_ids[handle] = path_id(_device_path(u32, handle))
             return dev_ids[handle]
@@ -348,6 +355,8 @@ class RawInput:
                     handle(lp)
                 except Exception as e:
                     self._diag("raw", f"okuma hatası: {e}")
+            elif msg == WM_INPUT_DEVICE_CHANGE:
+                scan()
             return u32.DefWindowProcW(hwnd, msg, wp, lp)
 
         def handle(lp):
@@ -412,14 +421,14 @@ class RawInput:
         if not hwnd:
             raise OSError(f"pencere açılamadı ({ctypes.get_last_error()})")
         def register(pg, us):
-            one = (RAWINPUTDEVICE * 1)(RAWINPUTDEVICE(pg, us, RIDEV_INPUTSINK, hwnd))
+            one = (RAWINPUTDEVICE * 1)(RAWINPUTDEVICE(pg, us, RIDEV_INPUTSINK | RIDEV_DEVNOTIFY, hwnd))
             return bool(u32.RegisterRawInputDevices(one, 1, ctypes.sizeof(RAWINPUTDEVICE)))
 
         if not register(0x01, 0x02):
             raise OSError(f"fare kaydı reddedildi ({ctypes.get_last_error()})")
         register(0x01, 0x06)                          # klavye: tuşun hangi klavyeden geldiği (tuş atamaları)
-        ok = sum(register(pg, us) for pg, us in sorted(pages))   # her koleksiyon ayrı: biri reddedilirse ötekiler çalışır
-        self._diag("raw", f"fare ve {ok}/{len(pages)} HID koleksiyonu dinleniyor")
+        scan()
+        self._diag("raw", f"fare ve {sum(pages.values())}/{len(pages)} HID koleksiyonu dinleniyor")
         msg = W.MSG()
         while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
             u32.TranslateMessage(ctypes.byref(msg))
