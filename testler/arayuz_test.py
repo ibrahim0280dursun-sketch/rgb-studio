@@ -493,6 +493,7 @@ assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enu
 v = k.deste_kaydet({"boylar": ["6x4"] * 4 + ["3x3", "6x4"], "tuslar": [None] * 263 + [{"is": "guc"}] * 2}); assert len(v["tuslar"]) == 264, len(v["tuslar"])
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
+assert _hd({**_w("muzik"), "tema": True, "sarki_renk": 1, "video": True, "son_kapak": True}).items() >= {"tema": True, "video": True, "son_kapak": True}.items() and not {"tema", "sarki_renk", "video", "son_kapak"} & set(_hd({**_w("muzik"), "sarki_renk": 1}))      # yeni görünümler seçilmedikçe kapalı
 assert [t and (t["en"], t["boy"]) for t in k.deste_kaydet({"karanlik_saat": True, "tuslar": [_w("saat", 0, 0), _w("yuk", 2, 1)]})["tuslar"]] == [(1, 1), (2, 1)] and app.s["deste"]["karanlik_saat"]
 v = k.deste_kaydet({"saat_kay": "dikey", "saat_x": 100, "saat_y": 7, "saat_boy": [], "saat_isik": 85})      # kararınca saat: seçenek dışı değer varsayılana döner
 assert [v[x] for x in ("saat_kay", "saat_x", "saat_y", "saat_boy", "saat_isik")] == ["dikey", 100, 50, 22, 85], v
@@ -561,6 +562,19 @@ function desteSayfaya(j) { git = j; }
 const bak = (yer) => { kap.scrollLeft = yer; git = null; desteSar(); return git; }, esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
 sayfaSayisi = 3; ekSayfa = 1; esit(bak(400), 0); esit(bak(0), 2); esit(bak(396), 0); esit(bak(100), null); esit(bak(300), null); esit(bak(204), 1);
 ekSayfa = 0; esit(bak(0), null); esit(bak(200), null);
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # müzik widget'ının görünümü: seçilmeyen hiç uygulanmaz; şarkı rengi yalnızca müzikte, video kapağı yalnızca YouTube videosunda
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = _d[_d.index("const calanYer"):_d.index("let sonCalan")] + _d[_d.index("const muzikHali"):_d.index("// söylenen satır ortada")] + """
+const hepsi = { tema: true, sarki_renk: true, video: true }, bak = (t, kaynak) => Object.values(muzikHali(t, kaynak === null ? null : { kaynak, renk: "#123456", kapak: "x" })).join();
+const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
+esit(bak(hepsi, "spotify"), "spotify,#123456,false"); esit(bak(hepsi, "ytmusic"), "ytmusic,#123456,false"); esit(bak(hepsi, "youtube"), "youtube,,true");
+esit(bak(hepsi, ""), ",,false"); esit(bak(hepsi, null), ",,false"); for (const k of ["spotify", "ytmusic", "youtube"]) esit(bak({}, k), ",,false");
+// son parça: kapanınca durmuş hâliyle kalır; başka uygulamanın duraklatılmış parçası onu silmez, çalan parça ve aynı uygulamadaki yenisi siler
+const P = (ad, kaynak, caliyor) => ({ ad, sanatci: "S", kaynak, caliyor, konum: 10, an: performance.now() - 5000 }), v = P("V", "youtube", true), kalan = sonParca(v, null);
+esit([kalan.ad, kalan.caliyor, Math.round(kalan.konum)].join(), "V,false,15"); esit(sonParca(kalan, null), kalan); esit(sonParca(kalan, P("A", "spotify", false)), kalan);
+esit(sonParca(kalan, P("A", "spotify", true)).ad, "A"); esit(sonParca(kalan, P("V2", "youtube", false)).ad, "V2"); esit(sonParca(null, P("A", "spotify", false)).ad, "A"); esit(sonParca(null, null), null);
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # programa göre sayfa: arkaya geçince önceki sayfaya döner, arada elle değiştirildiyse dokunmaz
