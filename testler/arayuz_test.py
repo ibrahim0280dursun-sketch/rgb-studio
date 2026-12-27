@@ -279,9 +279,35 @@ _sd = _os.path.join(tempfile.mkdtemp(), "steamapps"); _os.makedirs(_sd)
 for _i, _ad, _b in ((730, "Counter-Strike 2", 4), (10, "Duran", 516), (20, "İnmemiş", 1026), (228980, "Steamworks Common Redistributables", 4)):
     with open(_os.path.join(_sd, f"appmanifest_{_i}.acf"), "w", encoding="utf-8") as f: f.write(f'"AppState"\n{{\n\t"appid"\t\t"{_i}"\n\t"name"\t\t"{_ad}"\n\t"StateFlags"\t\t"{_b}"\n}}')
 open(_os.path.join(_sd, "appmanifest_5.acf"), "w").close()
+_ep, _kp, _ek._epic, _ek._kurulu_programlar = _ek._epic, _ek._kurulu_programlar, lambda: [], lambda: []
 _sk2, _ps, _ls = _ek.steam_kutuphaneleri, _ek._powershell, _ek._liste
 _ek.steam_kutuphaneleri, _ek._powershell = lambda: [_os.path.dirname(_sd)], lambda *a: '[{"Name": "CS2", "AppID": "steam://rungameid/730"}, {"Name": "Hesap", "AppID": "calc"}]'
 assert [(u["ad"], u["ac"]) for u in _ek.uygulamalar(yenile=True)] == [("Counter-Strike 2", "steam://rungameid/730"), ("Duran", "steam://rungameid/10"), ("Hesap", "calc")]
+# öteki mağazaların oyunları, masaüstündekiler ve kurulu programlar: Başlat menüsünde / Steam'de adı olan bir kez, kaldırıcı hiç
+_ek._powershell = lambda *a: '[{"Name": "Hesap", "AppID": "calc"}, {"Name": "FC 27", "AppID": "dosya:C:\\\\m\\\\FC 27.lnk"}, {"Name": "OCCT", "AppID": "dosya:C:\\\\m\\\\OCCT.exe"}, {"Name": "Setup", "AppID": "dosya:C:\\\\m\\\\Setup.exe"}]'
+_ek._kurulu_programlar = lambda: [("FC 27™", "C:\\o\\fc.exe"), ("GTA V", "C:\\o\\gta.exe"), ("Hesap 2.1.0", "C:\\o\\h.exe"), ("Counter-Strike 2", "C:\\o\\cs.exe")]
+_pd, _os.environ["PROGRAMDATA"], _ek._epic = _os.environ.get("PROGRAMDATA", ""), tempfile.mkdtemp(), _ep
+_md = _os.path.join(_os.environ["PROGRAMDATA"], "Epic", "EpicGamesLauncher", "Data", "Manifests"); _os.makedirs(_md)
+_oyun = {"DisplayName": "Fortnite", "LaunchExecutable": "f.exe", "InstallLocation": "C:\\e", "CatalogNamespace": "n", "CatalogItemId": "i", "AppName": "F", "MainGameAppName": "F"}
+for _i, _d in enumerate((_oyun, {**_oyun, "DisplayName": "Eklenti", "AppName": "D"}, {**_oyun, "DisplayName": "Yarım", "bIsIncompleteInstall": True}, {}, [])):
+    with open(_os.path.join(_md, f"{_i}.item"), "w", encoding="utf-8") as f: json.dump(_d, f)
+_u = {u["ad"]: u["ac"] for u in _ek.uygulamalar(yenile=True)}
+assert _u == {"Counter-Strike 2": "steam://rungameid/730", "Duran": "steam://rungameid/10", "FC 27": "dosya:C:\\m\\FC 27.lnk", "Fortnite": "com.epicgames.launcher://apps/n%3Ai%3AF?action=launch&silent=true",
+              "GTA V": "dosya:C:\\o\\gta.exe", "Hesap": "calc", "OCCT": "dosya:C:\\m\\OCCT.exe"}, _u
+# kurulu programın exe'si: simgesindeki; o kaldırıcıysa ya da yoksa klasördeki en büyük
+_pk = tempfile.mkdtemp()
+for _ad, _n in (("oyun.exe", 50), ("yan.exe", 5), ("unins000.exe", 99), ("CrashReporter.exe", 99)):
+    with open(_os.path.join(_pk, _ad), "wb") as f: f.write(b"x" * _n)
+_yb = lambda ad: _os.path.join(_pk, ad)
+assert _ek._asil_exe(f'"{_yb("yan.exe")}",0', _pk) == _yb("yan.exe") and _ek._asil_exe(_yb("unins000.exe"), f'"{_pk}"') == _yb("oyun.exe") == _ek._asil_exe("", _pk)
+assert _ek._asil_exe("", "") == _ek._asil_exe(_yb("yok.exe"), "") == ""
+# elle eklenen program (yalnızca bilgisayardan): telefon seçebilir; kaldırılınca listeden düşer
+_se, k.program_sec = k.program_sec, lambda: "C:\\t\\Araç.exe"
+assert k.program_ekle() == [{"ad": "Araç", "ac": "dosya:C:\\t\\Araç.exe"}] == k.program_ekle() and k._listede("dosya:C:\\t\\Araç.exe")
+k.program_sec = lambda: ""; assert len(k.program_ekle()) == 1 and k.program_sil("dosya:C:\\t\\Araç.exe") == [] and not k._listede("dosya:C:\\t\\Araç.exe")
+from studio import telefon as _tl
+assert not {"program_ekle", "program_sil", "program_sec", "program_listesi"} & _tl.IZINLI and {"tel_anahtarlar", "tel_anahtar"} <= _tl.IZINLI
+k.program_sec, _os.environ["PROGRAMDATA"], _ek._kurulu_programlar = _se, _pd, _kp
 _ek.steam_kutuphaneleri, _ek._powershell, _ek._liste = _sk2, _ps, _ls
 # uygulamanın simgesi yalnızca listedekiler için; öndeki pencere yalnızca tuş ızgarasından küçülür
 _sm, _ek.simge = _ek.simge, lambda ac: "resim:" + ac
@@ -400,6 +426,23 @@ esit(bas("textarea") + bas("button") + bas("input", { key: "a" }) + bas("input",
 dugmeler = []; esit(bas("input"), "");
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+# Windows anahtarları: bağlantıyı koparabilen (Wi-Fi kapat, uçak modu aç) yanıttan sonra yapılır; fare izni ister
+from studio import anahtarlar as _an
+_ay, _du, _yapilan = _an.ayarla, _an.durum, []
+_an.ayarla, _an.durum = lambda ad, acik: _yapilan.append((ad, acik)), lambda: {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
+assert k.tel_anahtar("rahatsiz", True) and k.tel_anahtar("wifi", True) and _yapilan == [("rahatsiz", True), ("wifi", True)]
+assert k.tel_anahtar("wifi", False)["wifi"] is False and k.tel_anahtar("ucak", True)["ucak"] is True and len(_yapilan) == 2
+_son = _t.time() + 5
+while len(_yapilan) < 4 and _t.time() < _son: _t.sleep(.05)
+assert sorted(_yapilan[2:]) == [("ucak", True), ("wifi", False)]
+try: k.tel_anahtar("yok", True); assert False
+except ValueError: pass
+k.ayar("phone_mouse", False)
+for _f in (k.tel_anahtarlar, lambda: k.tel_anahtar("wifi", True)):
+    try: _f(); assert False
+    except PermissionError: assert len(_yapilan) == 4
+k.ayar("phone_mouse", True); _an.ayarla, _an.durum = _ay, _du
+assert [t and t["d"] for t in k.deste_kaydet({"tuslar": [{"is": "anahtar", "d": d} for d in (*_an.ADLAR, "yok")]})["tuslar"]] == [*_an.ADLAR]
 # klavye kısayolu ve makro: bozuk kısayol düzene girmez; ikisi de fare iznini ister
 v = k.deste_kaydet({"tuslar": [{"is": "tus", "d": d} for d in ("sc:1D+sc:32", "mouse:left", "sc:1D+çöp", "+".join(["sc:1E"] * 6), "")] + [{"is": "makro", "d": "m"}]})
 assert [t and t["d"] for t in v["tuslar"]] == ["sc:1D+sc:32", None, None, None, None, "m"], v

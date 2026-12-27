@@ -1,7 +1,8 @@
-"""Uygulamayı ya da siteyi seçilen ekranda açar (14.4): Başlat menüsündeki uygulamalar ve Steam oyunları listelenir, açılan pencere bulunur,
+"""Uygulamayı ya da siteyi seçilen ekranda açar (14.4): kurulu uygulamalar ve oyunlar listelenir (`uygulamalar`), açılan pencere bulunur,
 o ekrana taşınır ve büyütülür (site: ayrı tarayıcı penceresi, F11 ile tam ekran). İzin denetimi köprüdedir (`phone_mouse`).
 
-Açılacak şey ("ac"): "https://…", "steam://rungameid/…" ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
+Açılacak şey ("ac"): "https://…", "steam://rungameid/…", Epic'in "com.epicgames.launcher://apps/…" adresi, "dosya:C:\\…" (exe ya da kısayol)
+ya da Başlat menüsü kimliği (AppID). Her şey explorer.exe üzerinden açılır: RGB Studio yönetici
 olarak çalışır, açtığı uygulamaya bu hak geçmemeli.
 
 Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), duvar (steam_kutuphaneleri), fare (ekranlar, pencereler), kayit (write_log), tuslar (send_key)
@@ -20,7 +21,7 @@ import threading
 import time
 import urllib.request
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 from . import fare
 from .ayarlar import APP_DIR, tr_key
@@ -31,12 +32,20 @@ from .tuslar import send_key
 ADRES = re.compile(r"https?://[^\s\"'<>`]{3,900}")      # kısayolun seçenek alanı ~1000 karakter
 YOUTUBE = re.compile(r"https://(www\.)?youtube\.com/")
 STEAM = "steam://rungameid/"           # Başlat menüsündeki Steam oyunlarının kimliği de böyledir
-SITE_SN, UYGULAMA_SN, STEAM_SN = 20, 60, 180      # pencere bu kadar beklenir (Steam önce kendisi açılır, oyunu eşitler)
+EPIC = "com.epicgames.launcher://apps/"
+DOSYA = "dosya:"                       # exe'nin ya da kısayolun yolu; Başlat menüsü kimliği de yol olabildiği için ayrı yazılır
+SITE_SN, UYGULAMA_SN, OYUN_SN = 20, 60, 180      # pencere bu kadar beklenir (mağaza önce kendisi açılır, oyunu eşitler)
 SIMGE_SN = 6                           # site ikonu aranırken toplam süre: telefon 8 sn sonra bağlantı koptu sanır
 YERLESME_SN = 10                       # açılış resmi (splash) kapanıp asıl pencere gelebilir: bu kadar izlenir
 _KABUK = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow", "XamlExplorerHostIslandWindow"}
 _ELE = re.compile(r"\.(chm|html?|txt|url|pdf)$|^https?:|uninstall|unins\d+|kaldır", re.I)        # yardım dosyası, bağlantı, kaldırıcı
+# oyundan önce pencere açan mağazalar: oyun beklenirken onların penceresi sayılmaz
+_MAGAZA = ("steam.exe", "steamwebhelper.exe", "epicgameslauncher.exe", "epicwebhelper.exe", "eadesktop.exe", "ealauncher.exe", "upc.exe",
+           "ubisoftconnect.exe", "launcher.exe", "launcherpatcher.exe", "socialclubhelper.exe", "rockstarservice.exe")
+_YAN_EXE = re.compile(r"unins|setup|install|redist|crash|report|updat|helper|anti-?cheat|service|clicktorun", re.I)      # programın kendisi olmayan exe'ler
+_GEREC = re.compile(r"redistributable|runtime|çalışma zamanı|webview|drivers\b|sürücü|chipset|\bsdk\b|\.net\b", re.I)      # açılacak penceresi olmayan kurulumlar
 _NO_WINDOW = 0x08000000
+EKLENEN = []                           # bilgisayarda elle eklenen programlar [{"ad", "ac"}] (ayar `phone_programs`; Kopru yazar)
 _liste = None
 
 
@@ -61,14 +70,86 @@ def steam_oyunlari():
     return cikti
 
 
+def _epic():
+    """Kurulu Epic Games oyunları: (ad, ac, exe)."""
+    for yol in glob.glob(os.path.join(glob.escape(os.environ.get("PROGRAMDATA", "")), "Epic", "EpicGamesLauncher", "Data", "Manifests", "*.item")):
+        try:
+            with open(yol, encoding="utf-8-sig") as f:
+                d = json.load(f)
+            uygulama = d["AppName"]
+            if d["LaunchExecutable"] and not d.get("bIsIncompleteInstall") and d.get("MainGameAppName") in (None, "", uygulama):      # ötekiler eklenti (DLC)
+                kimlik = quote(f"{d['CatalogNamespace']}:{d['CatalogItemId']}:{uygulama}", safe="")
+                yield d["DisplayName"].strip(), f"{EPIC}{kimlik}?action=launch&silent=true", os.path.join(d["InstallLocation"], d["LaunchExecutable"])
+        except (OSError, KeyError, ValueError, TypeError, AttributeError):      # yarım yazılmış dosya
+            pass
+
+
+def _asil_exe(simge, klasor):
+    """Kurulu programın exe'si: simgesinin alındığı exe, yoksa klasöründeki en büyük exe; bulunamazsa ""."""
+    exe = os.path.expandvars(re.sub(r",\s*-?\d+$", "", simge.strip()).strip('" '))
+    if exe.lower().endswith(".exe") and not _YAN_EXE.search(os.path.basename(exe)) and "\\windows\\installer\\" not in exe.lower() and os.path.isfile(exe):
+        return exe
+    klasor = klasor.strip('" ')
+    if not klasor:
+        return ""
+    try:
+        with os.scandir(klasor) as l:
+            return max(((d.stat().st_size, d.path) for d in l if d.name.lower().endswith(".exe") and not _YAN_EXE.search(d.name)), default=(0, ""))[1]
+    except OSError:
+        return ""
+
+
+def _kurulu_programlar():
+    """Windows'un Uygulamalar listesindeki programlar (EA, Rockstar, Ubisoft, GOG oyunları da burada): (ad, exe)."""
+    import winreg as w
+    yol = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    for kok, gorunum in ((w.HKEY_LOCAL_MACHINE, w.KEY_WOW64_64KEY), (w.HKEY_LOCAL_MACHINE, w.KEY_WOW64_32KEY), (w.HKEY_CURRENT_USER, 0)):
+        try:
+            liste = w.OpenKey(kok, yol, 0, w.KEY_READ | gorunum)
+        except OSError:
+            continue
+        with liste:
+            for i in range(w.QueryInfoKey(liste)[0]):
+                try:
+                    with w.OpenKey(liste, w.EnumKey(liste, i)) as k:
+                        d = {ad: deger for ad, deger, _ in (w.EnumValue(k, j) for j in range(w.QueryInfoKey(k)[1]))}
+                except OSError:                  # o sırada kaldırılıyor
+                    continue
+                ad = str(d.get("DisplayName") or "").strip()
+                if ad and not d.get("SystemComponent") and not d.get("ParentKeyName") and not _GEREC.search(ad):
+                    exe = _asil_exe(str(d.get("DisplayIcon") or ""), str(d.get("InstallLocation") or ""))
+                    if exe:
+                        yield ad, exe
+
+
+# Başlat menüsü + masaüstündeki programlar ve oyun kısayolları (belge, klasör ve site kısayolları değil)
+_LISTELE = """$w=New-Object -ComObject WScript.Shell
+$m=foreach($k in 'Desktop','CommonDesktopDirectory'){Get-ChildItem -LiteralPath ([Environment]::GetFolderPath($k)) -File -ErrorAction SilentlyContinue|Where-Object{
+ $_.Extension -eq '.exe' -or ($_.Extension -in '.lnk','.url' -and ($h=$w.CreateShortcut($_.FullName).TargetPath) -and ($h -like '*.exe' -or ($_.Extension -eq '.url' -and $h -notmatch '^(https?|file):')))
+}|ForEach-Object{[pscustomobject]@{Name=$_.BaseName;AppID='dosya:'+$_.FullName}}}
+ConvertTo-Json @(@(Get-StartApps|Select-Object Name,AppID)+@($m)|Where-Object{$_})"""
+
+
+def _sade(ad):
+    """Aynı programın iki yerdeki adı eşleşsin: sürüm numarası, parantez, ™ ve büyük / küçük harf farkı atılır."""
+    return re.sub(r"\(.*|\W|(?<=\s)v?\d+(\.\d+)+.*|[™®©]", "", ad).casefold()
+
+
 def uygulamalar(yenile=False):
-    """Başlat menüsündeki uygulamalar ve Steam oyunları [{"ad", "ac"}], Türkçe sıralı."""
+    """Açılabilen uygulamalar ve oyunlar [{"ad", "ac"}], Türkçe sıralı: Başlat menüsü, Steam, elle eklenenler; sonra adı bunlarda olmayan
+    Epic oyunları, masaüstündekiler ve Windows'un Uygulamalar listesindekiler."""
     global _liste
     if _liste is None or yenile:
-        ham = json.loads(_powershell("ConvertTo-Json @(Get-StartApps | Select-Object Name,AppID)") or "[]")
-        liste = [{"ad": u["Name"], "ac": u["AppID"]} for u in ham
-                 if u["Name"] and '"' not in u["AppID"] and not _ELE.search(u["AppID"]) and not _ELE.search(u["Name"])]
-        _liste = sorted({u["ac"]: u for u in [*liste, *steam_oyunlari()]}.values(), key=lambda u: tr_key(u["ad"]))      # Başlat menüsünde de olan oyun bir kez
+        ham = [{"ad": u["Name"], "ac": u["AppID"]} for u in json.loads(_powershell(_LISTELE) or "[]") if u["Name"] and '"' not in u["AppID"]]
+        baslat_m = [u for u in ham if not u["ac"].startswith(DOSYA) and not _ELE.search(u["ac"]) and not _ELE.search(u["ad"])]
+        liste = {u["ac"]: u for u in [*baslat_m, *steam_oyunlari(), *EKLENEN]}      # Başlat menüsünde de olan oyun bir kez
+        adlar = {_sade(u["ad"]) for u in liste.values()}
+        for u in [*({"ad": ad, "ac": ac} for ad, ac, _ in _epic()), *(u for u in ham if u["ac"].startswith(DOSYA) and not _YAN_EXE.search(u["ad"])),
+                  *({"ad": ad, "ac": DOSYA + exe} for ad, exe in _kurulu_programlar())]:
+            if _sade(u["ad"]) not in adlar:
+                adlar.add(_sade(u["ad"]))
+                liste[u["ac"]] = u
+        _liste = sorted(liste.values(), key=lambda u: tr_key(u["ad"]))
     return _liste
 
 
@@ -89,8 +170,8 @@ def _steam_simgesi(no):
     return next((y for y in glob.glob(os.path.join(glob.escape(klasor), "*.jpg")) if re.fullmatch(r"[0-9a-f]{40}\.jpg", os.path.basename(y))), "")
 
 
-def _kabuk_resmi(ac, boy):
-    """Başlat menüsündeki uygulamanın simgesi (PIL); Windows'un Başlat'ta gösterdiği resim."""
+def _kabuk_resmi(yer, boy):
+    """Kabuktaki öğenin (dosya yolu ya da "shell:AppsFolder\\kimlik") simgesi (PIL); Windows'un gösterdiği resim."""
     from ctypes import wintypes as W
     from PIL import Image
     ole, shell, gdi = ctypes.OleDLL("ole32"), ctypes.OleDLL("shell32"), ctypes.WinDLL("gdi32")
@@ -102,7 +183,7 @@ def _kabuk_resmi(ac, boy):
     acildi = ole.CoInitializeEx(None, 0) >= 0
     try:
         ole.IIDFromString("{bcc18b79-ba16-442f-80c4-8a59c30c463b}", iid)      # IShellItemImageFactory
-        shell.SHCreateItemFromParsingName(ctypes.c_wchar_p("shell:AppsFolder\\" + ac), None, iid, ctypes.byref(nesne))
+        shell.SHCreateItemFromParsingName(ctypes.c_wchar_p(yer), None, iid, ctypes.byref(nesne))
         com(nesne, 3, W.SIZE(boy, boy), ctypes.c_int(4), ctypes.pointer(resim))      # GetImage, SIIGBF_ICONONLY
         gdi.GetDIBits.argtypes = [W.HDC, W.HANDLE, W.UINT, W.UINT, ctypes.c_void_p, ctypes.c_void_p, W.UINT]
         gdi.CreateCompatibleDC.restype, gdi.DeleteDC.argtypes = W.HDC, [W.HDC]
@@ -175,8 +256,10 @@ def _simge(ac, boy):
     elif ac.startswith(STEAM):
         with Image.open(_steam_simgesi(ac[len(STEAM):])) as r:
             r = r.convert("RGBA")
+    elif ac.startswith(EPIC):
+        r = _kabuk_resmi(next(exe for _, a, exe in _epic() if a == ac), boy)
     else:
-        r = _kabuk_resmi(ac, boy)
+        r = _kabuk_resmi(ac[len(DOSYA):] if ac.startswith(DOSYA) else "shell:AppsFolder\\" + ac, boy)
     r.thumbnail((boy, boy))
     b = io.BytesIO()
     r.save(b, "PNG")
@@ -200,23 +283,39 @@ def tarayici():
     return yol.value if not hata and os.path.isfile(yol.value) else ""
 
 
+def _kisayolla(hedef, secenek="", klasor=""):
+    """explorer.exe programa seçenek ya da çalışma klasörü geçiremez: bunlar bir kısayolun içine yazılır, explorer onu açar."""
+    lnk = os.path.join(APP_DIR, "runtime", "ekranda.lnk")
+    os.makedirs(os.path.dirname(lnk), exist_ok=True)
+    q = lambda s: s.replace("'", "''")
+    _powershell(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(lnk)}');$s.TargetPath='{q(hedef)}';"
+                f"$s.Arguments='{q(secenek)}';$s.WorkingDirectory='{q(klasor)}';$s.Save()")
+    return subprocess.Popen(["explorer.exe", lnk])
+
+
 def baslat(ac):
     """Uygulamayı ya da siteyi (ayrı pencerede) açar; taşımaz."""
     if ac.startswith(STEAM):
         return subprocess.Popen(["explorer.exe", ac])
+    if ac.startswith(EPIC):                # Epic'in masaüstüne koyduğu kısayolun aynısı
+        url = os.path.join(APP_DIR, "runtime", "ekranda.url")
+        os.makedirs(os.path.dirname(url), exist_ok=True)
+        with open(url, "w", encoding="ascii") as f:
+            f.write(f"[InternetShortcut]\nURL={ac}\n")
+        return subprocess.Popen(["explorer.exe", url])
+    if ac.startswith(DOSYA):
+        yol = ac[len(DOSYA):]
+        if not os.path.isfile(yol):
+            raise FileNotFoundError(yol)
+        if yol.lower().endswith((".lnk", ".url")):
+            return subprocess.Popen(["explorer.exe", yol])
+        return _kisayolla(yol, klasor=os.path.dirname(yol))
     if not ADRES.fullmatch(ac):
         return subprocess.Popen(["explorer.exe", "shell:AppsFolder\\" + ac])
     exe = tarayici()
     if not exe:
         return subprocess.Popen(["explorer.exe", ac])
-    # explorer.exe programa seçenek geçiremez: seçenekler bir kısayolun içine yazılır, explorer onu açar
-    lnk = os.path.join(APP_DIR, "runtime", "ekranda.lnk")
-    os.makedirs(os.path.dirname(lnk), exist_ok=True)
-    q = lambda s: s.replace("'", "''")
-    secenek = "-new-window" if os.path.basename(exe).lower() == "firefox.exe" else "--new-window"
-    _powershell(f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{q(lnk)}');$s.TargetPath='{q(exe)}';"
-                f"$s.Arguments='{secenek} \"{ac}\"';$s.Save()")
-    return subprocess.Popen(["explorer.exe", lnk])
+    return _kisayolla(exe, ("-new-window" if os.path.basename(exe).lower() == "firefox.exe" else "--new-window") + f' "{ac}"')
 
 
 # ---- pencereler ----
@@ -351,11 +450,11 @@ class Ekranda:
             exe = os.path.basename(tarayici()).lower() if site else ""
             once, on = set(fare._pencereler()), U.GetForegroundWindow()
             baslat(ac)
-            steam = ac.startswith(STEAM)
-            son = time.time() + (SITE_SN if site else STEAM_SN if steam else UYGULAMA_SN)
+            oyun = ac.startswith((STEAM, EPIC, DOSYA)) and os.path.basename(ac).lower() not in _MAGAZA
+            son = time.time() + (SITE_SN if site else OYUN_SN if oyun else UYGULAMA_SN)
             while time.time() < son and sira == self._sira:
                 time.sleep(.2)
-                h = self._bul(once, on, exe, ("steam.exe", "steamwebhelper.exe") if steam else ())      # oyun beklenir, Steam'in "Başlatılıyor" penceresi değil
+                h = self._bul(once, on, exe, _MAGAZA if oyun else ())      # oyun beklenir, mağazanın "Başlatılıyor" penceresi değil
                 if not h:
                     continue
                 time.sleep(.5)             # pencere kendi yerini ayarlasın, sonra taşınsın

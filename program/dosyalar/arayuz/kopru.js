@@ -61,6 +61,7 @@ const ARAMA = [
   ["tema", "Arka plan", "aurora spektrum wallpaper engine"],
   ["telefon", "", "mobil android kumanda"],
   ["telefon", "Telefondan kontrol", "mobil qr android kumanda uzaktan ev dışı fare klavye uyut"],
+  ["telefon", "Telefondan açılacak programlar", "exe oyun uygulama ekle taşınabilir occt"],
   ["telefon", "Telefon kamerası", "webcam discord görüntü yayın"],
   ["telefon", "Ek ekran", "ikinci monitör telefon tablet sanal"],
   ["sistem", "", "ayarlar"],
