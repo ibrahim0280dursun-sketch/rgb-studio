@@ -45,13 +45,13 @@ class Motor:
             groups = {g["id"]: dict(g) for g in self.layout_groups}
         groups_of = {m: g["id"] for g in groups.values() for m in g["members"]}
         if client is not None:
-            new = default_layout(info, layout, fans)
-            if new:
+            missing = [z for z in info if z["zid"] not in layout]
+            if missing:
+                new = default_layout(info, layout, fans)
+                layout.update(new)
                 with self.lock:
                     for k, v in new.items():
-                        if self.layout.get(k) == layout.get(k):      # bu arada elle taşınana dokunma
-                            self.layout[k] = dict(v)
-                layout.update(new)
+                        self.layout.setdefault(k, dict(v))
             for inf in info:
                 zid = inf["zid"]
                 testing = test is not None and test["zid"] == zid
