@@ -31,6 +31,12 @@ def _tablo():
 
 
 def kurulu():
+    """Dosya da Windows kaydı da yerinde mi: yarım kalan kurulum kurulu sayılmaz, kart yeniden kurdurur."""
+    import winreg
+    try:
+        winreg.CloseKey(winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Classes\CLSID\{CLSID}\InprocServer32"))
+    except OSError:
+        return False
     return os.path.isfile(DLL)
 
 

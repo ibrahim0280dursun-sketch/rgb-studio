@@ -1,0 +1,1 @@
+- Telefon kamerası: dosyası kullanımdayken de kaldırılır ve yeniden kurulur. Yarım kalan kaldırmadan sonra kart "Sistem belirtilen yolu bulamıyor" yerine "Kamerayı kur" düğmesini gösterir.
