@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.98
+- Tema sayfasında yazı tipi, köşeler, düğme animasyonları, kendi düğmelerin ve kaydırıcıların yanında "PC + mobil" kutucuğu var: açıkken ayar bilgisayarda ve telefonda aynıdır, kapatınca altında telefonun kendi ayarı açılır.
+
 ## 14.97
 - Telefonda tuş ızgarasının Ayarlar'ı artık tam ekran ve sekmeli (Bu sayfa, Kullanım, Ekran, Saat): küçük telefonda da uzun uzun kaydırman gerekmez, Vazgeç ve Kaydet hep üstte durur. Saat sekmesi "Kararınca saat görünsün" açıkken çıkar.
 - Tuşlar yeni düzene sığmazsa ayarlar kapanmaz: uyarı üstte yazar, seçimlerin kaybolmaz.

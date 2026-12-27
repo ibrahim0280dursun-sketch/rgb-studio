@@ -1,1 +1,0 @@
-- Tema sayfasında yazı tipi, köşeler, düğme animasyonları, kendi düğmelerin ve kaydırıcıların yanında "PC + mobil" kutucuğu var: açıkken ayar bilgisayarda ve telefonda aynıdır, kapatınca altında telefonun kendi ayarı açılır.
