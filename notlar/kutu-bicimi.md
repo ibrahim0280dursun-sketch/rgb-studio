@@ -1,1 +1,0 @@
-- Işıklar: cihazın sahnedeki kutusu kare, dikdörtgen, yatay ya da dikey şerit yapılır; eni ve boyu ayrıca ayarlanır. LED'ler kutunun uzun kenarı boyunca dizilir. Ayar cihazın ⚙ düğmesinde ve Yerleşim > Şekil'de (eski adı "LED şekli")

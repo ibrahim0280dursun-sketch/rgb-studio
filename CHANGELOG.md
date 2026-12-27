@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.76
+- Işıklar: cihazın sahnedeki kutusu kare, dikdörtgen, yatay ya da dikey şerit yapılır; eni ve boyu ayrıca ayarlanır. LED'ler kutunun uzun kenarı boyunca dizilir. Ayar cihazın ⚙ düğmesinde ve Yerleşim > Şekil'de (eski adı "LED şekli")
+
 ## 14.75
 - Ev dışından internetle bağlanan telefon artık aynı Wi-Fi'daki her şeyi yapar: fare ve klavye, ekranda uygulama / site açma, Modlar, ses ve medya, tuş ızgarası, kamera, ek ekran ve bildirim paneli düğmeleri. Fare / klavye, uygulama açma ve kapatma yine bilgisayardaki izinlere bağlıdır; eşleşme evde yapılır.
 - Bilgisayarda Telefon sayfası, ev dışındaki telefonda PC sayfası aynı Wi-Fi'da performansın daha iyi olduğunu söyler.
