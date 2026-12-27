@@ -246,7 +246,8 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 #deste-noktalar button { width: 32px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
 #deste-noktalar button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yazi); opacity: .35; }
 #deste-noktalar button[aria-current]::before { opacity: 1; background: var(--vurgu); }
-#deste-form { flex: 1; min-height: 0; overflow-y: auto; margin: 0 6px; display: flex; flex-direction: column; gap: 8px; }
+#deste:has(> #deste-form:not([hidden])) { padding: 0; }      /* üst çubuğun zemini kenardan kenara */
+#deste-form { flex: 1; min-height: 0; overflow-y: auto; --sol: max(8px, env(safe-area-inset-left)); --sag: max(8px, env(safe-area-inset-right)); padding: 0 var(--sag) max(4px, env(safe-area-inset-bottom)) var(--sol); display: flex; flex-direction: column; gap: 8px; }
 #deste-form > * { flex: none; }
 #deste-form input { width: 100%; text-align: left; }
 .deste-secim { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
@@ -257,7 +258,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-secim .kip-renk { margin-right: 6px; }
 .deste-ayarlar { display: flex; flex-direction: column; gap: 8px; }
 /* tuş formu: tek satırda işler ve sekmeler, altında yalnızca seçili sekme */
-.deste-bas { position: sticky; top: 0; z-index: 1; padding: 6px 0; background: var(--kart-dolu); border-bottom: 1px solid var(--cizgi); }
+.deste-bas { position: sticky; top: 0; z-index: 1; margin: 0 calc(var(--sag) * -1) 0 calc(var(--sol) * -1); padding: 6px var(--sag) 6px var(--sol); background: var(--kart-dolu); border-bottom: 1px solid var(--cizgi); }
 .deste-bas .hata:empty { display: none; }
 .deste-bas > div { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 .deste-bas .dugme { height: 44px; min-width: 0; padding: 0 4px; }
