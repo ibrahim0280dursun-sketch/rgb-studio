@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.104
+- Dizüstü bilgisayarın klavyesi (ASUS TUF gibi) artık Kasa içi altında "Cihaz" değil, Çevre birimleri altında "Klavye"; klavyeye verilen efekt ve tepkiler onu da kapsar
+
 ## 14.103
 - Işıklarını ayrı ayrı bildiren fareler (SteelSeries Rival 3 gibi) artık Cihazlar ve Işıklar sayfasında dört ayrı kutu değil, LED'leri içinde tek fare. LED'lerin yerini kutunun dişlisinden değiştirebilirsin; bu farelerin eski kutularına verdiğin yer ve renk ayarları yeniden yapılır
 
