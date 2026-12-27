@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.82
+- Telefon: uygulama seçerken Epic Games, EA, Rockstar, Ubisoft, GOG gibi öteki mağazaların oyunları, masaüstündeki kısayollar ve kurulu programlar da listelenir
+- Telefon sayfası (bilgisayarda): listede çıkmayan .exe'yi "Telefondan açılacak programlar" kartından ekleyebilirsin
+- Telefon tuş ızgarası: Bluetooth, rahatsız etme, uçak modu ve Wi-Fi tuşları (yeni iş: "Wi-Fi, Bluetooth…"); bilgisayardakini açıp kapatır, açıkken yanar
+- Telefon tuş ızgarası: Fanlar widget'ında dönmeyen (0 RPM) fanlar artık görünmez
+
 ## 14.81
 - Ek ekranda sürüklenen **✕** ve **⌨** düğmeleri artık kaybolmaz.
 - Telefon uygulaması 2.17 (Android): bu düzeltme için gerekir. Uygulama yeni sürümü kendisi sorar.
