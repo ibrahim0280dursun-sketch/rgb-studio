@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.85
+- Telefon tuş ızgarası: ekran kararınca telefon bilgisayara saniyede bir yerine 10 saniyede bir soruyor, dokununca hemen tazeleniyor; masada açık duran telefonun daha az pil harcaması için
+- Telefon tuş ızgarası: ses, makro ve Wi-Fi / Bluetooth tuşlarının durumu yalnızca o tuşların olduğu sayfa açıkken soruluyor
+- Telefon tuş ızgarası: yanıtı geciken tuş, iş bitene kadar soluk görünür
+- Telefon tuş ızgarası: 6 × 4 düzende uzun tuş adları küçük ekranda yarım satırda kesilmiyor
+
 ## 14.84
 - Ek ekran: görüntüyü artık programın kendi kodu yakalıyor ve ekran kartında kodluyor; kurarken 120 MB FFmpeg inmiyor, eskiden inen dosya kendiliğinden siliniyor.
 

@@ -1,4 +1,0 @@
-- Telefon tuş ızgarası: ekran kararınca telefon bilgisayara saniyede bir yerine 10 saniyede bir soruyor, dokununca hemen tazeleniyor; masada açık duran telefonun daha az pil harcaması için
-- Telefon tuş ızgarası: ses, makro ve Wi-Fi / Bluetooth tuşlarının durumu yalnızca o tuşların olduğu sayfa açıkken soruluyor
-- Telefon tuş ızgarası: yanıtı geciken tuş, iş bitene kadar soluk görünür
-- Telefon tuş ızgarası: 6 × 4 düzende uzun tuş adları küçük ekranda yarım satırda kesilmiyor
