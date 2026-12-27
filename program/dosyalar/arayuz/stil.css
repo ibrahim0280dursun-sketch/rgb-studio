@@ -314,7 +314,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .kendi-alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }      /* Kendi düğmelerim: düğme ekleme penceresi */
 .kendi-alan textarea { font-family: Consolas, monospace; font-size: .9em; }
 .kendi-alan:first-of-type { margin-top: 10px; }
-.tema-oge .ornekler .damali { flex: 0 1 18px; min-width: 0; }      /* 11 renk dar sütuna sığsın */
+.tema-oge .ornekler .damali { flex: 0 1 18px; min-width: 0; height: auto; aspect-ratio: 1; align-self: center; }      /* 11 renk dar sütuna sığsın, kare kalsın */
 .kendi-ornek { padding: 12px; margin-bottom: 8px; }
 .kendi-rehber { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0 0 12px; user-select: text; }
 .kendi-rehber dt { font-family: Consolas, monospace; font-size: .9em; color: var(--vurgu); }
