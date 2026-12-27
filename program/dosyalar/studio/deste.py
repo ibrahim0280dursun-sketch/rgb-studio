@@ -7,7 +7,7 @@ Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
 müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü.
 
-`karanlik_saat`: ekran kararınca loş saat görünsün.
+`karanlik_saat`: ekran kararınca loş saat görünsün. Görünüşü `SAAT`: `saat_kay` (kendiliğinden kayma: yatay bir kenardan ötekine, dikey, sabit), `saat_x` / `saat_y` (yeri, %; kaydığı yönde kullanılmaz), `saat_boy`, `saat_isik`.
 `programlar`: sayfa sırasıyla program adları ([["fc27.exe"], [], ...]); o program öne gelince ızgara o sayfaya geçer. Bir program tek sayfadadır.
 
 Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
@@ -24,6 +24,7 @@ from .tuslar import combo_codes
 ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis", "ac", "tus", "makro", "bilgisayar", "anahtar", "kaydirici", "widget")
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
+SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y": (50, 0, 100), "saat_boy": (22, 14, 36), "saat_isik": (54, 30, 85)}      # ilki varsayılan (deste.js `SAAT` ile aynı); boy ve ışık: %
 EN_COK = 120                       # 6x4'te 5 sayfa
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan")   # bir de "ses:" + ses_duzey anahtarı ("ses:ana", "ses:spotify.exe")
@@ -105,4 +106,5 @@ def temizle(d, uygulama_mi):
         yan = None
     return {"yatay": bool(d.get("yatay", True)), "gecis_dikey": d.get("gecis_dikey") is True,
             "boy": boy, "boylar": boylar, "programlar": _programlar(d.get("programlar")), "yan": yan, "acik": bool(d.get("acik", True)),
+            **{k: d.get(k) if d.get(k) in l else l[0] for k, l in SAAT.items()},
             "karanlik_saat": d.get("karanlik_saat") is True, "karart": d.get("karart") if d.get("karart") in KARART else 5, "titre": bool(d.get("titre", True)), "tuslar": tuslar}

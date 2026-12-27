@@ -278,7 +278,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-satir { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; }
 body.deste-acik #pencere { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 16px); overflow-y: auto; }
 #deste-karanlik { position: fixed; inset: 0; z-index: 99; background: #000; touch-action: none; }
-#deste-karanlik time { position: absolute; color: #8a8a8a; font-size: 22vh; font-variant-numeric: tabular-nums; line-height: 1; }
+#deste-karanlik time { position: absolute; padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }      /* yeri, boyu, ışığı: karanlikSaat */
 #deste-yatay { width: 100%; }
 body.deste-acik #pencere .tus { height: 48px; }
 body.deste-acik #pencere { padding: 12px 18px; }

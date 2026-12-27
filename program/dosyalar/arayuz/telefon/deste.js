@@ -759,7 +759,7 @@ function tusFormu(i, yan = false) {
 // ---- ayarlar ----
 const desteAnahtar = (ad, acik, tikla) => { const b = tus(ad, acik, tikla, acik ? "Açık" : "Kapalı"); b.setAttribute("aria-pressed", acik); return b; };
 $("deste-ayar").onclick = async () => {
-  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan, programlar: [...(deste.programlar || [])] }, govde = el("div", { className: "deste-ayarlar" }), baslik = (ad) => el("b", { textContent: ad });
+  const no = desteSayfa(), eskiBoy = sayfalar(deste)[no], y = { ...SAAT, ...deste, boy: `${eskiBoy.s}x${eskiBoy.r}`, yan: !!deste.yan, programlar: [...(deste.programlar || [])] }, govde = el("div", { className: "deste-ayarlar" }), baslik = (ad) => el("b", { textContent: ad });
   const yaz = (k, d) => { y[k] = d; cizAyar(); };
   let acikOlan = null;                    // bilgisayarda açık programlar; null: henüz okunmadı
   const programlar = () => {
@@ -773,6 +773,16 @@ $("deste-ayar").onclick = async () => {
       }));
     })));
   };
+  const saatAyar = () => {
+    const satir = (ad, k, l) => [baslik(ad), desteSira(l, y[k], (d) => yaz(k, d))];
+    return [
+      ...satir("Saatin hareketi", "saat_kay", [["sabit", "Sabit"], ["yatay", "Sağa sola"], ["dikey", "Yukarı aşağı"]]),
+      el("p", { className: "ipucu", textContent: y.saat_kay === "sabit" ? "AMOLED ekranda saatlerce aynı yerde duran saat iz bırakabilir; sönük ışık bunu azaltır." : "Saat bir kenardan öteki kenara yavaşça gider, sonra döner." }),
+      ...(y.saat_kay === "yatay" ? [] : satir("Saatin yatay yeri", "saat_x", [[0, "Sol"], [50, "Orta"], [100, "Sağ"]])),
+      ...(y.saat_kay === "dikey" ? [] : satir("Saatin dikey yeri", "saat_y", [[0, "Üst"], [50, "Orta"], [100, "Alt"]])),
+      ...satir("Saatin boyu", "saat_boy", [[14, "Küçük"], [22, "Orta"], [36, "Büyük"]]),
+      ...satir("Saatin ışığı", "saat_isik", [[30, "Sönük"], [54, "Orta"], [85, "Parlak"]])];
+  };
   const cizAyar = () => govde.replaceChildren(
     baslik(`Bu sayfanın tuş boyu (${no + 1}. sayfa)`), desteSira(["3x3", "4x2", "5x3", "6x3", "6x4"].map((b) => [b, b.replace("x", " × ")]), y.boy, (b) => yaz("boy", b)),
     el("p", { className: "ipucu", textContent: "Her sayfanın boyu ayrıdır: başka sayfanınkini değiştirmek için önce o sayfaya geç." }),
@@ -781,7 +791,7 @@ $("deste-ayar").onclick = async () => {
     baslik("Kaydırıcılar"), desteSira([[false, "Izgarada"], [true, "Sağda sabit"]], y.yan, (d) => yaz("yan", d)),
     ...(y.yan ? [] : [el("p", { className: "ipucu", textContent: "Eklemek için boş bir yere dokun, Kaydırıcı'yı seç." })]),
     ...(EKRANLI ? [baslik("Dokunulmayınca ekran kararsın"), desteSira([[0, "Hiç"], [1, "1 dk"], [5, "5 dk"], [15, "15 dk"]], y.karart, (d) => yaz("karart", d)),
-      ...(y.karart ? [desteIzgara(desteAnahtar("Kararınca saat görünsün", !!y.karanlik_saat, () => yaz("karanlik_saat", !y.karanlik_saat)))] : [])] : []),
+      ...(y.karart ? [desteIzgara(desteAnahtar("Kararınca saat görünsün", !!y.karanlik_saat, () => yaz("karanlik_saat", !y.karanlik_saat))), ...(y.karanlik_saat ? saatAyar() : [])] : [])] : []),
     desteIzgara(...(EKRANLI ? [desteAnahtar("Ekran açık kalsın", y.acik, () => yaz("acik", !y.acik))] : []),
       desteAnahtar("Titreşim", y.titre, () => yaz("titre", !y.titre)), desteAnahtar("Yatayda tuşlar açılsın", y.yatay, () => yaz("yatay", !y.yatay))),
     ...(EKRANLI ? [] : [el("p", { className: "ipucu", textContent: KABUK && !KABUK.ios ? "Ekranın açık kalması için telefon uygulamasını güncelle." : "Ekranın açık kalması yalnızca Android uygulamasında çalışır." })]));
@@ -926,15 +936,21 @@ function uyandir() {
   if (!desteAcik) $("deste-karanlik").hidden = true;
   if (desteAcik && EKRANLI && deste.acik && deste.karart) karartSayac = setTimeout(karart, deste.karart * 60000);
 }
-// kararan ekranda loş saat: her dakika yer değiştirir, AMOLED ekranda iz bırakmasın
+// kararan ekranda loş saat; kayarsa AMOLED ekranda iz bırakmaz
+const SAAT = { saat_kay: "yatay", saat_x: 50, saat_y: 50, saat_boy: 22, saat_isik: 54 };      // eski kayıtta olmayan ayarlar (deste.py `SAAT`)
+const SAAT_TUR = 180000;                  // bir kenardan ötekine (ms)
+// saatin yeri, % [x, y]: 0 bir kenara, 100 öteki kenara dayalı
+function saatYeri(d, an) {
+  const g = an / SAAT_TUR % 2, yol = 100 * (g > 1 ? 2 - g : g);
+  return [d.saat_kay === "yatay" ? yol : d.saat_x, d.saat_kay === "dikey" ? yol : d.saat_y];
+}
 function karanlikSaat() {
   if (!desteKaranlik()) return;
-  const t = $("deste-karanlik").firstChild, yazi = deste?.karanlik_saat ? saatYazi() : "";
-  if (t.textContent === yazi) return;
-  t.textContent = yazi;
-  t.style.left = 5 + Math.random() * 45 + "%"; t.style.top = 8 + Math.random() * 60 + "%";
+  const t = $("deste-karanlik").firstChild, d = { ...SAAT, ...deste }, [x, y] = saatYeri(d, Date.now());
+  t.textContent = d.karanlik_saat ? saatYazi() : "";
+  Object.assign(t.style, { left: x + "%", top: y + "%", transform: `translate(${-x}%, ${-y}%)`, fontSize: d.saat_boy + "vh", color: `hsl(0 0% ${d.saat_isik}%)` });
 }
-setInterval(karanlikSaat, 5000);
+setInterval(karanlikSaat, 1000);
 function karart() {
   if ($("pencere").open || desteDuzen || !$("deste-form").hidden) return uyandir();
   $("deste-karanlik").hidden = false;
