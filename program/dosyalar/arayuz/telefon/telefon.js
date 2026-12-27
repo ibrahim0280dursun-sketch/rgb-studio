@@ -515,6 +515,8 @@ function sesSatiri(k) {
   kaydirici(g, (deger) => eylem("ses_ayar", k, deger, false));      // kısık uygulamanın sesi ayarlanınca açılır
   return s;
 }
+// aynı anda çalabilen çıkışlar: yananların hepsinden ses gelir (studio/coklu_cikis.py)
+const birlikteListe = () => (sesDurum?.cihazlar || []).filter((c) => c.eklenir || c.birlikte).map((c) => ({ d: c.id, ad: c.ad, secili: c.birlikte }));
 let sesDurum = null;                 // son okunan: tuş ızgarası da kullanır (deste.js)
 function sesCiz(d) {
   if (!d) return;
@@ -528,6 +530,13 @@ function sesCiz(d) {
     })));
     $(bolum + "-bolum").hidden = !liste.length;
   }
+  const birlikte = birlikteListe();
+  degistiyse("birlikte", birlikte, () => $("birlikteler").replaceChildren(...birlikte.map((c) => {
+    const b = tus(c.ad, c.secili, async () => sesCiz(await eylem("tel_birlikte", c.d, !c.secili)));
+    b.setAttribute("aria-pressed", c.secili);
+    return b;
+  })));
+  $("birlikte-bolum").hidden = birlikte.length < 2;
   $("tel-eq").hidden = !d.eq;
   if (d.eq) degistiyse("eq", d.eq, () => {
     const { acik, secili, ayarlar, yazi } = d.eq;

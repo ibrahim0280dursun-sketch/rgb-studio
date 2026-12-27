@@ -30,10 +30,10 @@ SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y
 EN_COK = 120                       # 6x4'te 5 sayfa; bu yerden sonra yeni sayfa başlamaz, başlamış olan tamamlanır (deste.js sayfalar)
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1}      # widget -> en az kaç sütun
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
 _ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
-_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler")
+_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler", "birlikte")
 
 
 def _sayi(x, en_cok):

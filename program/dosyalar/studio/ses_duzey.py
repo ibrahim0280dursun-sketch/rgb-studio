@@ -14,6 +14,7 @@ from .surec import exe_adi
 
 ANA = "ana"                 # ana sesin anahtarı; uygulamalarınki exe adı ("spotify.exe"), sistem sesleri ""
 TUTMAYAN = ("spotify.exe",)      # karıştırıcıdaki düzeyi duyulan sesi değiştirmeyenler: listede çıkmaz
+BIZ = "rgb studio.exe"      # tek sesimiz öteki çıkışlara yazdığımızdır (coklu_cikis.py)
 _ETKIN, _BITMIS = 1, 2      # AudioSessionState
 
 
@@ -95,7 +96,7 @@ def grupla(oturumlar):
     satirlar = []
     for exe, l in prog.items():
         _, duzey, sessiz = min(l, key=lambda x: x[0])
-        ad = exe.removesuffix(".exe")
+        ad = "Birlikte çalan çıkışlar" if exe == BIZ else exe.removesuffix(".exe")
         satirlar.append({"k": exe, "ad": ad[:1].upper() + ad[1:] if exe else "Sistem sesleri", "duzey": round(duzey * 100), "sessiz": sessiz})
     return sorted(satirlar, key=lambda x: (not x["k"], tr_key(x["ad"])))
 

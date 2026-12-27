@@ -93,6 +93,29 @@ r.audio_forget(s4, {}); assert len(s4["audio_order"]) == 4
 r.audio_forget(s4, v4["active"]); w4 = r.audio_rows(s4, v4)
 assert [x["id"] for x in w4["shown"]] == ["hop"] and [x["id"] for x in w4["hidden"]] == ["yeni"]
 assert s4["audio_order"] == ["hop", "yeni"] and s4["eq"]["cihaz"] == {"eski": [1]} and "sonar" not in s4["audio_names"]
+# --- aynı anda birden fazla çıkış: ekle, çıkar, varsayılan çıkarılınca sıradakine geç
+v5 = {"active": dict(act), "cur": "hop", "head": None, "head_on": True}
+s5 = {"audio_order": ["hop", "kulak", "mon"], "audio_hidden": [], "audio_names": {}}
+r.sanal = lambda d: d == "mon"
+assert r.audio_birlikte(s5, "kulak", True, v5) is None and s5["audio_ek"] == ["kulak"] == r.ek_cikislar(s5, v5)
+w5 = r.audio_rows(s5, v5)["shown"]
+assert [(x["state"], x["birlikte"], x["eklenir"]) for x in w5] == [("current", True, True), ("together", True, True), ("ready", False, False)]
+def olmaz(*a):
+    try:
+        r.audio_birlikte(*a)
+    except ValueError:
+        return True
+assert olmaz(s5, "mon", True, v5) and olmaz(s5, "yok", True, v5) and s5["audio_ek"] == ["kulak"]      # sanal çıkış döngü yapar
+assert r.ek_cikislar({**s5, "kapali": ["ses"]}, v5) == [] == r.ek_cikislar({**s5, "audio_hidden": ["kulak"]}, v5) == r.ek_cikislar(s5, {**v5, "cur": "kulak"})
+assert r.audio_birlikte(s5, "hop", False, v5) == "kulak" and s5["audio_ek"] == []                    # varsayılan çıkarıldı: öteki varsayılan olur
+assert olmaz(s5, "hop", False, v5)                                                                    # son çıkış kapanmaz
+s5 = {"audio_order": ["eski", "hop"], "audio_ek": ["eski"], "audio_names": {"eski": "Kulaklık"}}
+r.audio_rows(s5, v5); assert s5["audio_ek"] == ["kulak"]                                              # yeni kimlik alan cihaz seçili kalır
+s5["audio_ek"].append("giden"); r.audio_forget(s5, v5["active"]); assert s5["audio_ek"] == ["kulak"]
+import numpy as np
+from studio.coklu_cikis import dengele
+_p = np.ones((480, 2), np.float32); _d = lambda dolu: dengele(_p, dolu, 48000)
+assert [len(_d(x)) for x in (0, 500, 1920, 3000)] == [480 + 1920, 481, 480, 479] and _d(6000) is None and not _d(0)[:1920].any()
 # --- ses düzeyleri (telefon): bir programın bütün oturumları tek satır, çalanınki gösterilir, sistem sesleri en sonda
 from studio import ses_duzey as sd
 g = sd.grupla([("", False, 1.0, False), ("spotify.exe", False, 0.2, True), ("çizim.exe", False, 0.333, False), ("discord.exe", True, 1.0, False),

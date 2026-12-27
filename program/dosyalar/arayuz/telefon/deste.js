@@ -202,16 +202,16 @@ const isiListe = () => { const yer = (k) => ISI_SIRA.indexOf(k.d) + 1 || 9;
 const fanListe = () => (fan?.fanlar || []).map((f) => ({ d: f.ad, ad: f.baslik, rpm: parseInt(f.rpm) || 0 }));
 const yukListe = () => Object.entries(fan?.yuk || {}).sort().map(([k, v]) => ({ d: k, ad: k === "CPU" ? "İşlemci" : k, v }));
 const sesListe = (k) => (sesDurum?.[k] || []).map((c) => ({ d: c.id, ad: c.ad, secili: c.secili }));
-// ses çıkışı / girişi: cihazlar düğme olarak durur, dokununca ona geçilir
-const cihazWidget = (ad, k, komut) => ({ ad, en: 1, ilk: [2, 2], ses: true, degerler: () => sesListe(k), kur: (t) => {
+// ses çıkışı / girişi: cihazlar düğme olarak durur, dokununca ona geçilir; birlikte: dokunulan çıkış çalanlara eklenir ya da çıkar
+const cihazWidget = (ad, liste, yap) => ({ ad, en: 1, ilk: [2, 2], ses: true, degerler: liste, kur: (t) => {
   const kap = el("div", { className: "w-cihazlar" });
   let son = "";
   return { ic: [el("span", { className: "w-baslik", textContent: t.ad }), kap], yenile: () => {
-    const l = gosterilen(t, sesListe(k)), j = JSON.stringify(l);
+    const l = gosterilen(t, liste()), j = JSON.stringify(l);
     if (j === son) return;
     son = j;
     kap.replaceChildren(...(l.length ? l.map((c) => {
-      const b = wDugme(t, c.ad, c.ad, async () => { const y = await eylem(komut, c.d); sesCiz(y); return y; });
+      const b = wDugme(t, c.ad, c.ad, async () => { const y = await yap(c); sesCiz(y); return y; });
       b.classList.toggle("secili", c.secili); b.setAttribute("aria-pressed", c.secili);
       return b;
     }) : [el("p", { className: "w-alt", textContent: sesDurum ? "Cihaz bulunamadı." : "Okunuyor…" })]));
@@ -246,8 +246,9 @@ const WIDGETLAR = {
     const [liste, yaz] = wListe();
     return { ic: [el("span", { className: "w-baslik", textContent: t.ad }), liste], yenile: () => yaz(gosterilen(t, yukListe()).map((k) => [k.ad, "%" + k.v]), fanBos("Yük okunamadı.")) };
   } },
-  cikislar: cihazWidget("Ses çıkışı", "cihazlar", "ses_cihaz"),
-  girisler: cihazWidget("Ses girişi", "girisler", "ses_giris"),
+  cikislar: cihazWidget("Ses çıkışı", () => sesListe("cihazlar"), (c) => eylem("ses_cihaz", c.d)),
+  girisler: cihazWidget("Ses girişi", () => sesListe("girisler"), (c) => eylem("ses_giris", c.d)),
+  birlikte: cihazWidget("Aynı anda çalanlar", birlikteListe, (c) => eylem("tel_birlikte", c.d, !c.secili)),
   saat: { ad: "Saat", en: 1, ilk: [2, 1], kur: () => {
     const saat = el("b"), tarih = el("span");
     return { ic: [saat, tarih], yenile: () => { saat.textContent = saatYazi(); tarih.textContent = new Date().toLocaleDateString("tr", { day: "numeric", month: "long", weekday: "long" }); } };
@@ -1066,7 +1067,7 @@ const desteGorunur = (f) => desteAcik && $("deste-form").hidden && !desteKaranli
   && (deste.tuslar.some((t, i) => t && f(t) && sayfasi(i, deste).no === desteSayfa()) || !!deste.yan?.some((t) => t && f(t)));
 const desteGorunen = (...d) => desteGorunur((t) => t.is === "widget" && d.includes(t.d));
 function desteFanli() { return desteGorunen("isi", "fanlar", "yuk"); }
-function desteSesli() { return desteGorunen("ses", "cikislar", "girisler") || desteGorunur((t) => ["sessiz", "cikis", "giris"].includes(t.is) || sesliKay(t)); }
+function desteSesli() { return desteGorunen("ses", "cikislar", "girisler", "birlikte") || desteGorunur((t) => ["sessiz", "cikis", "giris"].includes(t.is) || sesliKay(t)); }
 
 // ---- kararma: ekran açık kalırken bir süre dokunulmazsa ----
 let karartSayac = 0, kabukHali = "";
