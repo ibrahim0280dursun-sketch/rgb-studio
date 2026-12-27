@@ -12,7 +12,7 @@ import webbrowser
 
 from . import ayarlar, gorev_cubugu, renk_uyumu, yazitipi
 from .ayarlar import tr_key
-from .duvar_studio import kutuphane
+from .duvar_studio import ekran, kutuphane, proje
 from .duvar_studio.proje import we_ayari
 from .kayit import gunluk
 from .tema import BUILTIN_THEMES, theme_from_text, theme_full, THEME_KEYS, theme_to_code
@@ -165,15 +165,46 @@ class KopruGorunum:
         if self._renk_iz and (yeni := self._renk_izi())[:2] == iz[:2]:       # duvar kağıdı değiştiyse artık onun dosyaları izlenir
             self._renk_iz = yeni
 
+    def _duzen_bak(self):
+        """Ekran takılıp çıkarılınca (yalnızca sayı değişince: oyunun çözünürlüğü sayılmaz) masaüstündeki bizimse yeni düzene uyanına geçer.
+        Uyan yoksa duvar kağıdı kalır: cizim.js onu yeni masaüstünü örtecek kadar büyütür. Değişmedikçe hangisinin açık olduğunu dizilişiyle hatırlar."""
+        s, iz, onceki = self._app.s, ekran.iz(), self._duzen_iz
+        self._duzen_iz = iz
+        if iz != onceki or not iz[0] or not s["duvar_oto"] or not self._acik("duvar"):       # değişiklikler peş peşe gelir: bir tur aynı kalsın
+            return
+        we, sayi, d = kutuphane.we_klasoru(), iz[0], s["duvar_duzen"]
+        if not we:
+            return
+        simdi, degisti = (iz, os.path.getmtime(os.path.join(we, "config.json"))), d.get("son", sayi) != sayi
+        if not degisti and simdi == self._duzen_son or degisti and not proje.acik_mi():      # Wallpaper Engine açılınca bakılır
+            return
+        ayar, ekranlar = we_ayari(we), ekran.ekranlar()
+        if ayar is None or len(ekranlar) != sayi:
+            return                               # tam o anda yazılıyor ya da değişiyor: yeniden denenir
+        self._duzen_son = simdi
+        acik, dizilis = renk_uyumu.acik_duvar(ayar, ekran.ana_sira()), ekran.anahtar(ekranlar)
+        acik_sayi, yeni = proje.ozet(acik)[0], {**d, "son": sayi}
+        if acik_sayi == sayi:
+            yeni[dizilis] = os.path.basename(acik)
+        elif degisti and acik_sayi and (sayi == 1 or ayar.get("layout") == 1) and (hedef := proje.uygun(ekranlar, acik, d.get(dizilis))):
+            proje.uygula(hedef)
+            yeni[dizilis] = os.path.basename(hedef)
+            gunluk(f"Duvar kağıdı: {sayi} ekranlı düzene geçildi ({yeni[dizilis]})")
+        if yeni != d:
+            s["duvar_duzen"] = yeni
+            self._kaydet()
+
     def _renk_izle(self):
-        son = ""
+        """3 sn'de bir masaüstündeki duvar kağıdına bakar: renk uyumu ve ekran sayısına uyan düzen (pencere.run başlatır)."""
+        son = {}
         while self._app.running:
-            try:
-                self._renk_bak()
-            except Exception as e:
-                if str(e) != son:                # aynı hata üç saniyede bir yazılmasın
-                    son = str(e)
-                    gunluk(f"Renk uyumu: {e}")
+            for ad, bak in (("Renk uyumu", self._renk_bak), ("Duvar kağıdı düzeni", self._duzen_bak)):
+                try:
+                    bak()
+                except Exception as e:
+                    if str(e) != son.get(ad):    # aynı hata üç saniyede bir yazılmasın
+                        son[ad] = str(e)
+                        gunluk(f"{ad}: {e}")
             time.sleep(3)
 
     # ================= Tema sayfası =================

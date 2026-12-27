@@ -1,6 +1,7 @@
 """Bağlı ekranlar: gerçek piksel boyutu, Windows'taki konumu ve piksel yoğunluğu. Hiçbir ölçü sabit değildir."""
 
 import ctypes
+import itertools
 import math
 from ctypes import wintypes
 
@@ -61,3 +62,25 @@ def ekranlar():
 def ana_sira():
     """Ana ekranın Windows sırası (Wallpaper Engine'in "MonitorN"i)."""
     return next((i for i, e in enumerate(_hepsi()) if e["birincil"]), 0)
+
+
+def iz():
+    """(ekran sayısı, masaüstünün x, y, w, h'si): ekran listesini çıkarmadan, değişti mi diye bakmak için."""
+    return tuple(ctypes.WinDLL("user32").GetSystemMetrics(i) for i in (80, 76, 77, 78, 79))
+
+
+def anahtar(liste):
+    """Dizilişin adı, ör. "3:alt,üst": ekran sayısı ve ötekilerin ana ekrana göre yanı. Çözünürlük değişince değişmez."""
+    ana = liste[0]
+    yan = ("sol" if e["x"] + e["w"] <= ana["x"] else "sağ" if e["x"] >= ana["x"] + ana["w"] else "üst" if e["y"] < ana["y"] else "alt" for e in liste[1:])
+    return f"{len(liste)}:{','.join(sorted(yan))}"
+
+
+def uzaklik(a, b):
+    """Aynı sayıda ekranı olan iki diziliş ne kadar farklı (0: aynı): ana ekranın yüksekliği cinsinden yer ve boy farkı."""
+    def oranli(liste):
+        ana = liste[0]
+        return [((e["x"] - ana["x"] + e["w"] / 2) / ana["h"], (e["y"] - ana["y"] + e["h"] / 2) / ana["h"], e["w"] / ana["h"], e["h"] / ana["h"]) for e in liste]
+    (ana, *a), (ana2, *b) = oranli(a), oranli(b)
+    fark = lambda p, q: sum(abs(x - y) for x, y in zip(p, q))
+    return round(fark(ana, ana2) + min(sum(map(fark, a, s)) for s in itertools.permutations(b)), 2)
