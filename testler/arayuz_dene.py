@@ -98,14 +98,15 @@ def sahte_telefon(kopru):
 
     def tus(is_, d="", ad="", simge="", **ek):
         return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
-    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses"}[d], en=en, boy=boy, **ek)
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat"}[d], en=en, boy=boy, **ek)
     kay, guc, uzun = tus("kaydirici", "ses:ana", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
-    s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4"], "tuslar":
+    s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4", "6x4"], "tuslar":
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
         + [w("isi", 1, 1), w("fanlar", 1, 1), w("ses", 2, 1), None, guc, uzun, kay | {"d": "parlaklik"}, guc]
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
         + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
-        + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6})
+        + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
+        + [w("saat", 2, 2), None, w("yuk", 2, 2), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("saat", 2, 1), None, w("yuk", 2, 1), None, w("yuk", 1, 2), w("saat", 1, 2)]})
 
 
 if __name__ == "__main__":
@@ -113,6 +114,7 @@ if __name__ == "__main__":
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
     sahte_ses(r, app)
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
+    r.FAN.loads = {"CPU": 37.2, "Ekran kartı": 100.0}
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
     Istek.kopru = r.Kopru(app)
     sahte_telefon(Istek.kopru)

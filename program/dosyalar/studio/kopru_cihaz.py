@@ -140,7 +140,7 @@ class KopruCihaz:
         return {"hata": err, "pawnio": pawnio.kurulu(), "fanlar": shown, "gizli": hid, "bos": not fans,
                 "sicaklik": [f"{temp_icon(k)}  {k}   {v:.0f}°C".strip() for k, v in main + disks],
                 "sicak": any(v >= PANIC_TEMP for _, v in main), "modlar": list(FAN_MODES),
-                "hazirlar": sorted(FAN_PRESETS, key=tr_key), "panik": int(PANIC_TEMP),
+                "hazirlar": sorted(FAN_PRESETS, key=tr_key), "panik": int(PANIC_TEMP), "yuk": {k: round(v) for k, v in FAN.loads.items()},
                 "kaynaklar": [{"ad": s, "yazi": (temp_icon(s) + "  " if temp_icon(s) else "") + s +
                                (f"  {temps[s]:.0f}°C" if s in temps else ""), "derece": temps.get(s)} for s in srcs]}
 

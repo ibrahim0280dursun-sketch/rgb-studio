@@ -111,8 +111,9 @@ def _hw_walk(hw):
 
 
 def read_hardware(computer):
-    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları."""
+    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları, işlemci ve ekran kartı yükü (%)."""
     fans, controls, cpu_t, gpu_t, board_t = {}, {}, [], [], []
+    loads = {}
     disks = {}                                   # disk adı -> sıcaklıklar
     htypes = {}
     for top in computer.Hardware:
@@ -129,6 +130,9 @@ def read_hardware(computer):
                     fans[key] = (sn.Name, val)
                 elif stype == "CONTROL":
                     controls[key] = (sn.Name, val, sn.Control)
+                elif stype == "LOAD" and val is not None and sn.Name in ("CPU Total", "GPU Core"):
+                    k = "CPU" if sn.Name == "CPU Total" else "Ekran kartı"
+                    loads[k] = max(val, loads.get(k, 0))      # iki ekran kartı varsa çalışanı
                 elif stype == "TEMPERATURE" and val is not None and 0 < val < 125:
                     n = sn.Name.upper()
                     if "STORAGE" in htype or "HDD" in htype or "SSD" in htype:
@@ -168,7 +172,7 @@ def read_hardware(computer):
         rows.append({"name": name, "rpm": rpm, "pct": pct, "ctrl": ctrl, "can_control": ctrl is not None,
                      "kind": fan_kind(name, htypes.get(key[0], ""))})
     rows.sort(key=lambda r: tr_key(r["name"]))
-    return rows, temps
+    return rows, temps, loads
 
 
 def fan_worker(conn):
@@ -201,7 +205,7 @@ def fan_worker(conn):
                     return
                 if isinstance(msg, dict):
                     cfg = msg
-            rows, temps = read_hardware(computer)
+            rows, temps, loads = read_hardware(computer)
             out = []
             for r in rows:
                 ctrl = r.pop("ctrl")
@@ -233,7 +237,7 @@ def fan_worker(conn):
             err = None
             if not any(r["rpm"] or r["can_control"] for r in out):
                 err = "Anakartın fan çipi okunamadı. PawnIO kurulu mu, Gigabyte Control Center kapalı mı?"
-            send({"fans": out, "temps": temps, "error": err})
+            send({"fans": out, "temps": temps, "loads": loads, "error": err})
             for _ in range(10):
                 if conn.poll():
                     break
@@ -267,6 +271,7 @@ class FanManager:
         self.cfg = {}
         self.fans = []
         self.temps = {}
+        self.loads = {}
         self.error = None
         self.proc = None
         self.conn = None
@@ -315,7 +320,7 @@ class FanManager:
                 break
             with self.lock:
                 if "fans" in msg:
-                    self.fans, self.temps = msg["fans"], msg["temps"]
+                    self.fans, self.temps, self.loads = msg["fans"], msg["temps"], msg["loads"]
                 self.error = msg.get("error")
 
     def _push(self):
