@@ -1,0 +1,2 @@
+- Ek ekranda sürüklenen **✕** ve **⌨** düğmeleri artık kaybolmaz.
+- Telefon uygulaması 2.17 (Android): bu düzeltme için gerekir. Uygulama yeni sürümü kendisi sorar.
