@@ -4,7 +4,7 @@ sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gid
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
 Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
-sarki_modlari, ses, ses_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
+sarki_modlari, ses, ses_cikis, coklu_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
 """
 
 from types import SimpleNamespace
@@ -28,6 +28,7 @@ from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
 from .fan import FAN
 from .kayit import gunluk, write_log
 from .ekolayzir import eq_temizle
+from .coklu_cikis import COKLU
 from .ses_cikis import OUTPUTS
 from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti, surec
 from .duvar_studio import kutuphane
@@ -171,6 +172,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
         OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
+        COKLU.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
         ses_eklenti.yaz(self.s)
         threading.Thread(target=ses_eklenti.izle, args=(lambda: self.running, lambda: self.uiq.put(("audio", None))), daemon=True, name="ses eklentisi").start()
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar

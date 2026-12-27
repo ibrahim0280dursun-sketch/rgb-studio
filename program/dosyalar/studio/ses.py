@@ -73,6 +73,7 @@ class Yakala:
             _com_call(self._ses, 8, ctypes.pointer(bicim))                                                   # GetMixFormat
             try:
                 self.rate, self.kanal = bicim[0].hiz, bicim[0].kanal
+                self.bicim = ctypes.string_at(bicim, 18 + bicim[0].ek)      # coklu_cikis.py aynı biçimde yazar
                 if bicim[0].bit != 32:
                     raise RuntimeError(f"beklenmeyen ses biçimi: {bicim[0].bit} bit")
                 _com_call(self._ses, 3, ctypes.c_int(0), ctypes.c_uint(0x20000 | 0x40000), ctypes.c_longlong(self.TAMPON),
@@ -130,6 +131,12 @@ class Yakala:
         hepsi = self.np.concatenate(parca)
         self._kalan = hepsi[n:]
         return hepsi[:n]
+
+    def bosalt(self):
+        """Birikmiş sesi atar: okuma şu andan sürer."""
+        while self._paket() is not None:
+            pass
+        self._kalan = self._kalan[:0]
 
     def close(self):
         try:

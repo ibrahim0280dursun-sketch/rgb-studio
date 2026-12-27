@@ -71,6 +71,7 @@ def sahte_ses(r, app):
         m.default_speaker_id, m.set_default_speaker = lambda: varsayilan[0], lambda dev: varsayilan.__setitem__(0, dev)
         m.list_mics = lambda: {"m1": "Mikrofon (Kulaklık)", "m2": "Mikrofon (Webcam)"}
         m.default_mic_id, m.set_default_mic = lambda: mikrofon[0], lambda dev: mikrofon.__setitem__(0, dev)
+    sc.sanal = km.sanal = lambda dev: dev == "c"
     sc.mic_of = lambda cikis, mics: "m1" if cikis == "b" else None
     def calistir(adim, cikislar=()):
         time.sleep(2); hal["v"] = {"kur": "bekliyor", "onar": "yok"}[adim]; return ""
@@ -94,17 +95,18 @@ def sahte_telefon(kopru):
     kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
     onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
     kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
-    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False}], "eq": None,
+    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True, "birlikte": True, "eklenir": True}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False, "birlikte": False, "eklenir": True}, {"id": "v", "ad": "Voicemeeter (sanal)", "secili": False, "birlikte": False, "eklenir": False}], "eq": None,
               "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
               "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
     sec = lambda liste: lambda dev: [c.update(secili=c["id"] == dev) for c in sesler[liste]] and sesler
     kopru.ses_durum, kopru.ses_cihaz, kopru.ses_giris = lambda: sesler, sec("cihazlar"), sec("girisler")
+    kopru.tel_birlikte = lambda dev, ac: [c.update(birlikte=ac) for c in sesler["cihazlar"] if c["id"] == dev] and sesler
     kopru.calan = lambda elde="": {"ad": "Uzun adlı bir şarkı (Canlı Kayıt)", "sanatci": "Bir Sanatçı ve Arkadaşları", "caliyor": True, "kapak": "", "kapak_no": "", "sure": 200, "konum": 62}
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
 
     def tus(is_, d="", ad="", simge="", **ek):
         return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
-    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "cikislar": "Ses çıkışı", "girisler": "Ses girişi"}[d], en=en, boy=boy, **ek)
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "cikislar": "Ses çıkışı", "girisler": "Ses girişi", "birlikte": "Aynı anda çalanlar"}[d], en=en, boy=boy, **ek)
     kay, guc, uzun = tus("kaydirici", "ses", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
     s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4", "6x4"], "tuslar":
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
@@ -112,7 +114,7 @@ def sahte_telefon(kopru):
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
         + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
         + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
-        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("girisler", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("saat", 1, 2)]})
+        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("saat", 1, 2)]})
 
 
 if __name__ == "__main__":
