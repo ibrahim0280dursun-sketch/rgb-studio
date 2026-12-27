@@ -1,0 +1,1 @@
+- SteelSeries Rival 3 bazı bilgisayarlarda ilk renklerden sonra donup kalıyordu. Işıkları artık OpenRGB üzerinden değil, doğrudan ve farenin kaldırdığı hızda yazılıyor.
