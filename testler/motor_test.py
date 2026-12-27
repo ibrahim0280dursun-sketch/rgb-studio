@@ -186,17 +186,15 @@ pos=[(x*10.0,y*10.0) for y in range(3) for x in range(10)]; sat=r.row_overlay([(
 assert sat[14][1]>100 and all(sat[i]==(0,0,0) for i in list(range(10))+list(range(20,30)))        # yalnızca basılan satır
 assert r.mouse_led_for({"left button":0,"right button":1,"scroll wheel":2},"middle")==2 and r.mouse_led_for({"logo":0},"left") is None
 assert r.mouse_led_for({"middle":0},"middle") is None and r.mouse_led_for({"middle mouse button":3},"middle")==3      # Rival 3'ün "Middle"ı gövde ışığı, tekerlek değil
-# bölgeleri ayrı gelen fare (Rival 3: 4 tek LED): kutular alt alta; eskiden üst üste kaydedilmişler ayrılır, elle taşınana dokunulmaz
-R3=[dict(zid=z,dtype="MOUSE",dev_index=7,mat=None,fan_ok=False,fan_hint=False,n=1,group="Çevre birimleri") for z in ("Front","Middle","Rear","Logo")]
-yeni=r.default_layout(R3,{},set()); kut=[yeni[z["zid"]] for z in R3]; assert all(a["y"]+a["h"]<=b["y"] for a,b in zip(kut,kut[1:])) and kut[-1]["y"]+kut[-1]["h"]<=r.SCENE_H, kut
-ust=dict(x=740.0,y=450.0,w=80.0,h=110.0,vertical=True,rev=False); eski={z["zid"]:dict(ust) for z in R3}; eski["Rear"]["dir"]="Soldan sağa"
-assert r.default_layout(R3,eski,set())=={**yeni,"Rear":{**yeni["Rear"],"dir":"Soldan sağa"}} and r.default_layout(R3,yeni,set())=={}
-assert r.default_layout(R3,{**yeni,"Logo":dict(ust)},set())=={} and set(r.default_layout(R3,{**eski,"Logo":dict(ust,x=10.0)},set()))=={"Front","Middle","Rear"}
-assert r.default_layout(R3[:1],{},set())=={"Front":ust}      # tek bölgeli fare (Rival 5) yerinde kalır
-fz={z["zid"]:(NS(),NS(leds=[0])) for z in R3}; fi=[dict(z,hi=1,lo=1,title="Fare",zone=z["zid"],z_start=i,slow=False,keys={},lock_leds={}) for i,z in enumerate(R3)]      # motor düzeltilmiş yeri App'e de yazar
-with app.lock: app.layout.update({k:dict(v) for k,v in eski.items()})
-app._build_targets(NS(),fz,fi,set(fz),set(),{},None,app.flow,app.direction,{k:dict(v) for k,v in eski.items()},{}); assert app.layout["Logo"]==yeni["Logo"], app.layout["Logo"]
-with app.lock: [app.layout.pop(k) for k in fz]
+# bölgeleri ayrı gelen fare (Rival 3: 4 tek LED) tek cihaz olur: ışıklar farenin önünden arkasına, renkler doğru LED'e; klavye ve anakart bölgeleri ayrı kalır
+from sahte import Dev, DEVS, DeviceType, Zone, ZoneType
+R3=Dev(0,"SteelSeries Rival 3",DeviceType.MOUSE,[Zone(x,1,ZoneType.SINGLE,None,[x]) for x in ("Front","Middle","Rear","Logo")],"HID9"); C3=NS(devices=[R3])
+z3,i3=r.scan_devices(C3); f3="SteelSeries Rival 3 @HID9|Whole Mouse"; assert [(z["zid"],z["n"],z["lo"],z["hi"],z["z_start"]) for z in i3]==[(f3,4,4,4,0)], i3
+y3=r.default_layout(i3,{},set()); t3,=app._build_targets(C3,z3,i3,{f3},set(),{},None,app.flow,"Yukarıdan aşağı",dict(y3),{})
+with app.lock: app.layout.pop(f3,None)
+assert t3["n_phys"]==4 and sorted(range(4),key=lambda i: t3["pos"][i][1])==[0,1,3,2] and len({round(p[1]) for p in t3["pos"]})==4, t3["pos"]      # ön, orta, logo, arka
+assert r.default_layout([z for z in info if z["zid"]==fare],{},set())=={fare:dict(x=740.0,y=450.0,w=80.0,h=110.0,vertical=True,rev=False)}
+assert len(r.scan_devices(NS(devices=DEVS[:1]))[1])==3
 fp=[(20+x*80,30+y*110) for x,y in ((.5,.05),(.25,.1875),(.75,.1875),(.25,.375),(.75,.375),(.25,.625),(.75,.625),(.75,.8125),(.25,.8125),(.5,.95))]; fk=(20,30,80,110)      # Rival 5'in ışıkları
 assert [r.mouse_hex(fp,fk,i) for i in (0,1,2)]==[{0,1,2,3,4},{0,1,2,3,4,5},{0,1,2,3,4,6}] and r.mouse_hex([(5,5)],fk,0)=={0}      # tekerlek, sol, sağ
 def sutun(i): return {j for a in range(1,13) for j,x in enumerate(r.column_overlay([(0,0,0)]*10,fp,fk,[(0.0,fp[i])],a/10,(0,255,0))) if x[1]>40}

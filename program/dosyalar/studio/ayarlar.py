@@ -7,6 +7,7 @@ Bağlı olduğu modüller: efektler, temel, tepkiler
 import json
 import os
 import shutil
+from types import SimpleNamespace
 
 from .temel import clamp
 from .efektler import RainbowWave
@@ -269,6 +270,13 @@ def matrix_columns(zone):
     return (w, h, col, row) if seen else None
 
 
+def _bolgeler(d, dtype):
+    """Cihazın bölgeleri. Her ışığını ayrı bölge veren fare (Rival 3: 4 tek LED) tek bölge olur: sahnede tek fare, LED'leri içinde."""
+    if dtype != "MOUSE" or len(d.zones) < 2 or any(type_name(z) == "MATRIX" for z in d.zones):
+        return d.zones
+    return [SimpleNamespace(name="Whole Mouse", type="LINEAR", matrix_map=None, leds=[l for z in d.zones for l in z.leds])]
+
+
 def scan_devices(client):
     """OpenRGB cihazlarını tarar. Dönüş: (id -> (cihaz, bölge), arayüz bilgi listesi).
     Aynı isimli cihazlar (ör. 2 RAM) konumlarından ayırt edilir, biri diğerini ezmez."""
@@ -286,7 +294,7 @@ def scan_devices(client):
         dev_key = base if used[base] == 1 else f"{base} #{used[base]}"
         kind_tr = DEVICE_TR.get(dtype, "Cihaz")
         kind_count[kind_tr] = kind_count.get(kind_tr, 0) + 1
-        for z in d.zones:
+        for z in _bolgeler(d, dtype):
             n = len(z.leds)
             z_start, offset = offset, offset + n
             ztype = type_name(z)

@@ -32,29 +32,13 @@ def set_scene_size(w, h):
 VIRTUAL = 120               # birleşik akışta tüm cihazlar bu uzunlukta tek bir şerit gibi hesaplanır
 
 
-FARE_YERI = {"x": 740.0, "y": 450.0, "w": 80.0, "h": 110.0, "vertical": True, "rev": False}
-
-
-def _fare_bolgeleri(info, existing):
-    """Bölgeleri ayrı gelen farede (Rival 3: 4 tek LED) yeri olmayan ya da üst üste duran bölgeleri alt alta dizer."""
-    out, fareler = {}, {}
-    for z in info:
-        if z["dtype"] == "MOUSE" and not z["mat"]:
-            fareler.setdefault(z["dev_index"], []).append(z["zid"])
-    for zidler in fareler.values():
-        dizilecek = [z for z in zidler if z not in existing or box4(existing[z]) == box4(FARE_YERI)]
-        if len(zidler) < 2 or (len(dizilecek) == 1 and dizilecek[0] in existing):      # tek başına orada duran elle konmuştur
-            continue
-        adim = 160.0 / len(zidler)
-        for z in dizilecek:
-            out[z] = {**FARE_YERI, **existing.get(z, {}), "y": 420.0 + zidler.index(z) * adim, "h": adim - 4, "vertical": False}
-    return out
+# ışık adları bu olan farenin (SteelSeries Rival 3) LED yerleri, kutuya göre: önden arkaya, logo sırtta
+FARE_LEDLERI = {"front": [0.5, 0.1], "middle": [0.5, 0.38], "logo": [0.5, 0.65], "rear": [0.5, 0.92]}
 
 
 def default_layout(info, existing, fans):
-    """Yerleşimi olmayan bölgeler için başlangıç yeri: kasa içi üstte, klavye altta, fare sağında.
-    Eski sürümün üst üste kaydettiği fare bölgeleri de yeni yerleriyle döner."""
-    out = _fare_bolgeleri(info, existing)
+    """Yerleşimi olmayan bölgeler için başlangıç yeri: kasa içi üstte, klavye altta, fare sağında."""
+    out = {}
     fan_x, case_i, per_x = 40.0, 0, 860.0
     def is_fan(z):   # motor ilk taradığında fan işaretleri henüz gelmemiş olabilir: girişin adına da bak
         return z["zid"] in fans or (z["fan_ok"] and z["fan_hint"] and z["n"] > 1)
@@ -63,7 +47,7 @@ def default_layout(info, existing, fans):
     fan_x += taken_fan * 90
     for z in info:
         zid = z["zid"]
-        if zid in existing or zid in out:
+        if zid in existing:
             continue
         if is_fan(z):
             out[zid] = {"x": fan_x, "y": 40.0, "w": 60.0, "h": 300.0, "vertical": True, "rev": False}
@@ -76,7 +60,10 @@ def default_layout(info, existing, fans):
         elif z["mat"]:
             out[zid] = {"x": 250.0, "y": 420.0, "w": 460.0, "h": 150.0, "vertical": False, "rev": False}
         elif z["dtype"] == "MOUSE":
-            out[zid] = dict(FARE_YERI)
+            out[zid] = {"x": 740.0, "y": 450.0, "w": 80.0, "h": 110.0, "vertical": True, "rev": False}
+            adlar = z.get("keys") or {}
+            if adlar.keys() == FARE_LEDLERI.keys():
+                out[zid]["custom_pos"] = [list(FARE_LEDLERI[ad]) for ad in sorted(adlar, key=adlar.get)]
         else:
             out[zid] = {"x": per_x, "y": 420.0, "w": 110.0, "h": 60.0, "vertical": False, "rev": False}
             per_x = min(SCENE_W - 120, per_x + 20)
