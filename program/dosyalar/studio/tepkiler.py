@@ -32,7 +32,7 @@ SPOT_TIME = 0.6           # sadece tuş / tüm fare ışığının sönme süres
 MOUSE_BUTTON_LEDS = {     # fare düğmesi -> OpenRGB LED adında aranacak sözcükler
     "left": ("left button", "left", "button 1"),
     "right": ("right button", "right", "button 2"),
-    "middle": ("scroll wheel", "wheel", "scroll", "middle", "button 3"),
+    "middle": ("scroll wheel", "wheel", "scroll", "middle button", "middle mouse", "button 3"),
     "x1": ("button 4", "side", "back"), "x2": ("button 5", "side", "forward"),
 }
 
