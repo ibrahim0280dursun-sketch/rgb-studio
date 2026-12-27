@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.83
+- Açık programları izleme ve kapatma artık programın kendi koduyla yapılıyor; `psutil` paketi kalktı (dışarıdan gelen 4 paket kaldı).
+- Sıfırdan kurulumda "RGB Studio.exe" yerine düz Python ile açılma hatası düzeltildi (14.77'den beri vardı; kurulu programları etkilemiyordu).
+
 ## 14.82
 - Telefon: uygulama seçerken Epic Games, EA, Rockstar, Ubisoft, GOG gibi öteki mağazaların oyunları, masaüstündeki kısayollar ve kurulu programlar da listelenir
 - Telefon sayfası (bilgisayarda): listede çıkmayan .exe'yi "Telefondan açılacak programlar" kartından ekleyebilirsin
