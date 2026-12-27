@@ -529,6 +529,21 @@ vm.runInContext(kod, c);
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr
 
+    # bilgisayar güncellenince açık kalan sayfa kendini bir kez yeniler; yarım iş ya da ek ekran varken bekler
+    _DENE = r"""
+const vm = require("vm"), esit = require("assert").deepStrictEqual;
+const kod = require("fs").readFileSync(process.argv[1], "utf8").match(/let sayfaSurum[\s\S]*?\n}\r?\n/)[0];
+let mesgul = null, yeni = 0;
+const c = vm.createContext({ ekEkranAcik: false, document: { querySelector: () => mesgul }, location: { reload() { yeni++; } } });
+vm.runInContext(kod, c);
+const dene = (s) => { c.sayfaTazele(s); return yeni; };
+esit([dene("14.90"), dene("14.90")], [0, 0]);
+mesgul = {}; esit(dene("14.95"), 0); mesgul = null; c.ekEkranAcik = true; esit(dene("14.95"), 0);
+c.ekEkranAcik = false; esit(dene("14.95"), 1);
+"""
+    _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
+    assert _s.returncode == 0, _s.stderr
+
     # ek ekran telefonu yan çevirir: altında tuş ızgarası açılmaz (ekranı karartırdı); bitince açılır, kapanma nedeni şeritte okunur
     _DENE = r"""
 const vm = require("vm"), oku = require("fs").readFileSync, esit = require("assert").deepStrictEqual;
