@@ -7,6 +7,7 @@ import base64
 import ctypes
 import functools
 import io
+import re
 import time
 
 from .ses import com_init
@@ -16,6 +17,10 @@ PLAY = "vk:B3"
 _TRY = {"vk:B0": 16, "vk:B1": 17, "vk:B2": 12, PLAY: 20}      # IGlobalSystemMediaTransportControlsSession'daki sıra
 PLAYING = 4
 KAPAK_SINIR = 8 << 20                  # bayt; daha büyük şarkı resmi okunmaz
+_TARAYICI = re.compile(r"chrome|edge|firefox|opera|brave|vivaldi|yandex|^[0-9A-F]{16}$", re.I)      # medya oturumunun uygulama kimliği; Firefox'unki 16 haneli özettir
+_YT_MUZIK = re.compile(r"(?:^|[-|] )youtube music\b", re.I)
+_YT_VIDEO = re.compile(r" - youtube(?! music)\b", re.I)
+_son_kaynak = {}                       # tarayıcı -> (parça, albümü var mı, kaynak)
 
 
 def _guid(text):
@@ -134,6 +139,62 @@ def kapak_adresi(ham, boy=320):
         return ""
 
 
+@functools.lru_cache(4)
+def kapak_rengi(ham):
+    """Şarkı resminin belirgin rengi "#rrggbb", üstünde beyaz yazı okunacak kadar koyu (karşıtlık en az 4.5); resim değilse ""."""
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(ham)) as r:
+            r = r.convert("RGB").resize((48, 48)).quantize(8)
+        palet = r.getpalette()
+        # canlı ve çok yer kaplayan kazanır: doygunluk x parlaklık = (en büyük - en küçük) kanal; renksiz resimde en çok olan
+        _, _, renk = max((n * (max(c) - min(c)), n, c) for n, c in ((n, palet[i * 3:i * 3 + 3]) for n, i in r.getcolors()))
+    except Exception:                        # bozuk / tanınmayan resim: PIL her tür hata verebilir
+        return ""
+    isik = lambda c: sum(k * ((x / 255 + .055) / 1.055) ** 2.4 for k, x in zip((.2126, .7152, .0722), c))
+    while isik(renk) > .18:
+        renk = [x * .95 for x in renk]
+    return "#%02x%02x%02x" % tuple(int(x) for x in renk)
+
+
+def _basliklar():
+    """Görünen pencerelerin başlıkları."""
+    from ctypes import wintypes as W
+    u, l, yazi = ctypes.WinDLL("user32"), [], ctypes.create_unicode_buffer(400)      # kendi kopyamız: imzalar başka modülünkilerle karışmaz
+    tur = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+    u.EnumWindows.argtypes, u.IsWindowVisible.argtypes, u.InternalGetWindowText.argtypes = [tur, W.LPARAM], [W.HWND], [W.HWND, W.LPWSTR, ctypes.c_int]
+
+    def bak(h, _p):
+        if u.IsWindowVisible(h) and u.InternalGetWindowText(h, yazi, 400):      # pencereye ileti yollamaz: donmuş program bekletmez
+            l.append(yazi.value)
+        return True
+
+    u.EnumWindows(tur(bak), 0)
+    return l
+
+
+def kaynak_bul(uygulama, parca, album, basliklar):
+    """Parçanın çaldığı yer: "spotify" | "ytmusic" | "youtube" | "" (başka). parca: (ad, sanatçı); basliklar(): pencere başlıkları.
+    Windows tarayıcıda siteyi bildirmez. YouTube başlığa videonun adını yazar, albüm bildirmez; YouTube Music'in başlığı hep "YouTube Music"tir.
+    shortcut: sekme arkadayken başlık görünmez, o tarayıcının son bilinen kaynağı sürer; aynı tarayıcıda başka siteye geçilince yanılabilir."""
+    if "spotify" in uygulama.lower():
+        return "spotify"
+    if not _TARAYICI.search(uygulama):
+        return ""
+    b, ad = basliklar(), parca[0].lower()
+    eski, eski_album, son = _son_kaynak.get(uygulama, (None, None, ""))
+    if ad and not album and any(ad in x.lower() and _YT_VIDEO.search(x) for x in b):
+        k = "youtube"
+    elif eski == parca and son:
+        k = son
+    elif any(_YT_MUZIK.search(x) for x in b):
+        k = "ytmusic"
+    else:
+        k = son if eski_album == album else ""
+    _son_kaynak[uygulama] = parca, album, k
+    return k
+
+
 def _zaman(s, caliyor):
     """Parçanın süresi ve şu anki yeri (sn); uygulama bildirmiyorsa ikisi de 0."""
     z = None
@@ -162,7 +223,7 @@ def zaman_hesapla(bas, son, konum, an, caliyor, simdi):
 
 
 def calan():
-    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor", "kapak", "sure", "konum"}; medya oturumu yoksa None."""
+    """O an çalan (ya da duraklatılmış) parça: {"ad", "sanatci", "caliyor", "kaynak", "kapak", "renk", "sure", "konum"}; medya oturumu yoksa None."""
     s = op = None
     bilgi = ctypes.c_void_p()
     try:
@@ -173,8 +234,9 @@ def calan():
         if not _result(op, bilgi) or not bilgi:
             return None
         caliyor = status(s) == PLAYING
-        return {"ad": _yazi(bilgi, 6), "sanatci": _yazi(bilgi, 9), "caliyor": caliyor, **_zaman(s, caliyor),
-                "kapak": kapak_adresi(_kapak_oku(bilgi))}      # her yoklamada okunur: uygulama resmi addan sonra değiştirir
+        ad, sanatci, ham = _yazi(bilgi, 6), _yazi(bilgi, 9), _kapak_oku(bilgi)      # resim her yoklamada okunur: uygulama onu addan sonra değiştirir
+        return {"ad": ad, "sanatci": sanatci, "caliyor": caliyor, **_zaman(s, caliyor), "kapak": kapak_adresi(ham), "renk": kapak_rengi(ham),
+                "kaynak": kaynak_bul(_yazi(s, 6), (ad, sanatci), bool(_yazi(bilgi, 10)), _basliklar)}
     except OSError:
         return None                          # uygulama bu arada kapandı
     finally:

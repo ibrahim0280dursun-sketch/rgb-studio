@@ -97,7 +97,7 @@ const KAYANLAR = {
 const kayan = (d, hedef = []) => KAYANLAR[d].kur(hedef);
 const sesAd = (k) => k === "ana" ? "Bilgisayar sesi" : sesDurum?.uygulamalar.find((u) => u.k === k)?.ad || k.replace(/\.exe$/, "") || "Sistem sesleri";
 // widget: {ad, en: en az kaç sütun, ilk: ilk boyutu, ses: ses izni ister ve ev dışında çalışmaz, kur(t) -> {ic: [düğüm], yenile()}}
-let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da "", kapak_no, sure, konum: sn, an: konumun okunduğu an}; null: yok, undefined: henüz okunmadı
+let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da "", kapak_no, kaynak: "spotify" | "ytmusic" | "youtube" | "", renk: resmin rengi ya da "", sure, konum: sn, an: konumun okunduğu an}; null: yok, undefined: henüz okunmadı
 async function calanOku() {
   if ($("medya").hidden) return;
   const eski = calan;
@@ -112,12 +112,14 @@ const calanYer = () => calan.konum + (calan.caliyor ? (performance.now() - calan
 // çalan parçanın sözleri {k: parça, satirlar: [[sn | null, yazı]] | null, hata, tekrar: yeniden deneme anı}; yalnızca sözlü widget varken okunur
 let soz = null;
 async function sozOku() {
-  if (!calan?.ad || !deste.tuslar.some((t) => t?.is === "widget" && t.soz)) return;
+  if (!calan?.ad || !deste.tuslar.some((t) => t?.is === "widget" && t.soz && !muzikHali(t, calan).video)) return;
   const k = JSON.stringify([calan.ad, calan.sanatci, calan.sure]);
   if (soz?.k === k && performance.now() < soz.tekrar) return;
   const s = soz = { k, satirlar: null, hata: false, tekrar: Infinity };
   try { s.satirlar = await py("sozler", calan.ad, calan.sanatci, calan.sure); } catch (e) { s.hata = true; s.tekrar = performance.now() + 30000; }
 }
+// müzik widget'ının seçilen görünümü, çalan parçaya göre {tema: kaynak | "", renk | "", video: kapak bütün widget'ı kaplasın mı}
+const muzikHali = (t, c) => ({ tema: t.tema && c?.kaynak || "", renk: t.sarki_renk && ["spotify", "ytmusic"].includes(c?.kaynak) && c.renk || "", video: !!(t.video && c?.kaynak === "youtube" && c.kapak) });
 // söylenen satır ortada durur; zamanı bilinmeyen sözler şarkının süresine yayılıp akar. Parmakla kaydırınca bir süre kendi kaymaz
 function wSozler() {
   const d = el("div", { className: "w-soz" });
@@ -220,13 +222,30 @@ const cihazWidget = (ad, liste, yap) => ({ ad, en: 1, ilk: [2, 2], ses: true, de
 const WIDGETLAR = {
   muzik: { ad: "Müzik", en: 2, ilk: [2, 2], ses: true, kur: (t) => {
     const ad = el("b", { className: "w-ad" }), kim = el("span", { className: "w-alt" }), kapak = el("img", { alt: "", hidden: true }), sozler = t.soz ? wSozler() : null;
+    const yer = el("div", { className: "w-kapak", hidden: t.kapak === false }, kapak);      // resmin yeri hep ayrılır: şarkı değişirken yazı kaymaz
     const komut = (d) => async () => { const y = await eylem("medya", d); if (y !== null) setTimeout(() => calanOku().then(desteCiz), 400); return y; };      // uygulama parçayı biraz geç bildirir
     const oynat = wDugme(t, "⏯", "Oynat", async () => { const y = await komut("oynat")(); if (y !== null && calan) calan = { ...calan, konum: calanYer(), an: performance.now(), caliyor: !calan.caliyor }; return y; });
-    return { ic: [el("div", { className: "w-parca" }, kapak, el("div", { className: "w-yazi" }, ad, kim, ...(sozler ? [sozler] : []))), el("div", { className: "w-dugmeler" }, wDugme(t, "⏮", "Önceki", komut("onceki")), oynat, wDugme(t, "⏭", "Sonraki", komut("sonraki")))],
+    oynat.classList.add("w-oynat");
+    const geri = wDugme(t, "⏮", "Önceki", komut("onceki")), ileri = wDugme(t, "⏭", "Sonraki", komut("sonraki")), parca = el("div", { className: "w-parca" }, yer, el("div", { className: "w-yazi" }, ad, kim, ...(sozler ? [sozler] : [])));
+    let son = "||false";
+    const gorunum = () => {
+      const h = muzikHali(t, calan), k = [h.tema, h.renk, h.video].join("|"), w = parca.closest(".deste-widget");
+      if (h.video && w.dataset.kapak !== calan.kapak_no) { w.dataset.kapak = calan.kapak_no; w.style.setProperty("--video", `url("${calan.kapak}")`); }
+      if (h.tema === "youtube") w.style.setProperty("--yer", (calan.sure ? Math.min(100, calanYer() / calan.sure * 100) : 0) + "%");
+      if (k === son) return;
+      son = k;
+      if (h.tema) w.dataset.tema = h.tema; else delete w.dataset.tema;
+      w.style.setProperty("--sarki", h.renk || "transparent");
+      w.classList.toggle("sarki-renk", !!h.renk); w.classList.toggle("video-kapak", h.video);
+      w.classList.toggle("boyali", k !== "||false"); w.lastChild.classList.toggle("kendisiz", k !== "||false");      // kullanıcının düğme tasarımı temanın rengini örtmesin
+      geri.textContent = "⏮"; ileri.textContent = "⏭";      // tasarımın süsleri de gitsin / gelsin (gorunum.js gözcüsü)
+    };
+    return { ic: [parca, el("div", { className: "w-dugmeler" }, geri, oynat, ileri)],
       yenile: () => {
+        gorunum();
         ad.textContent = calan ? calan.ad || "Adsız parça" : calan === null ? "Çalan bir şey yok" : t.ad;
         kim.textContent = calan?.sanatci || "";
-        kapak.hidden = t.kapak === false || !calan?.kapak;
+        kapak.hidden = !calan?.kapak;
         sozler?.yenile();
         if (!kapak.hidden && kapak.src !== calan.kapak) kapak.src = calan.kapak;
         oynat.textContent = calan?.caliyor ? "⏸\uFE0E" : "▶"; oynat.ariaLabel = calan?.caliyor ? "Duraklat" : "Oynat";
@@ -779,7 +798,8 @@ function tusFormu(i, yan = false) {
       gorunen.replaceChildren(el("b", { textContent: "Gösterilecekler" }), desteSira([["", "Hepsi"]], g.length ? null : "", () => { t.goster = []; boyutCiz(); }),
         desteCoklu(l.map((x) => [x.d, x.ad, g.includes(x.d) ? `${g.indexOf(x.d) + 1}. sırada` : "–"]), g, (d) => { t.goster = cevrik(g, d); boyutCiz(); }),
         el("p", { className: "ipucu", textContent: "Dokunduğun sırayla dizilir. Sırayı değiştirmek için çıkarıp yeniden dokun." }));
-    } else if (t.d === "muzik") gorunen.replaceChildren(desteIzgara(desteAnahtar("Şarkının resmi", t.kapak !== false, () => { t.kapak = t.kapak === false; boyutCiz(); }), desteAnahtar("Şarkı sözleri", !!t.soz, () => { t.soz = !t.soz; boyutCiz(); })),
+    } else if (t.d === "muzik") gorunen.replaceChildren(desteIzgara(desteAnahtar("Şarkının resmi", t.kapak !== false, () => { t.kapak = t.kapak === false; boyutCiz(); }), ...[["Şarkı sözleri", "soz"], ["Uygulama teması", "tema"], ["Şarkı rengi", "sarki_renk"], ["Video kapağı", "video"]].map(([yazi, k]) => desteAnahtar(yazi, !!t[k], () => { t[k] = !t[k]; boyutCiz(); }))),
+      el("p", { className: "ipucu", textContent: "Uygulama teması Spotify, YouTube Music ve YouTube'da, şarkı rengi ilk ikisinde görünür; ikisi açıksa üst üste biner. Video kapağı, YouTube videosunda bütün widget'ı kaplar." }),
       el("p", { className: "ipucu", textContent: "Sözler lrclib.net sitesinden gelir: şarkının adı, sanatçısı oraya gönderilir. Her şarkının sözü bulunmaz." }));
     boyutKart.hidden = t.is !== "widget" || !t.d;
     if (boyutKart.hidden) return;

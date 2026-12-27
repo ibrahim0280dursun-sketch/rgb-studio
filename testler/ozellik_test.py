@@ -140,6 +140,16 @@ _b = io.BytesIO(); Image.new("RGBA", (1280, 720), "red").save(_b, "PNG"); _kp = 
 assert Image.open(io.BytesIO(base64.b64decode(_kp.split(",")[1]))).size == (320, 180) and ks.medya.kapak_adresi(b"") == ks.medya.kapak_adresi(b"<html>") == ""
 ks.medya.calan = lambda: {"ad": "Şarkı"}; assert k.calan() == {"ad": "Şarkı"}
 ks.medya.calan = lambda: {"ad": "Şarkı", "kapak": "data:x"}; _no = k.calan()["kapak_no"]; assert k.calan("eski")["kapak"] == "data:x" and k.calan(_no)["kapak"] is None      # aynı resim yeniden gitmez
+# resmin rengi: beyaz zemin değil canlı renk seçilir ve beyaz yazı okunacak kadar koyulur; renksiz resimde gri, resim değilse boş
+def _rk(zemin, serit):
+    b = io.BytesIO(); i = Image.new("RGB", (90, 90), zemin); i.paste(serit, (0, 0, 90, 30)); i.save(b, "PNG"); return ks.medya.kapak_rengi(b.getvalue())
+_kr = [int(_rk("white", "#57b0c4")[i:i + 2], 16) for i in (1, 3, 5)]; assert _kr[0] < _kr[1] < _kr[2] < 0xc4, _kr
+_kr = _rk("white", "#eeeeee"); assert _kr[1:3] == _kr[3:5] == _kr[5:7] and int(_kr[1:3], 16) < 0x80 and _rk("black", "black") == "#000000" and ks.medya.kapak_rengi(b"<html>") == "", _kr
+# çalan yer (başlıklar ve albüm bilgisi gerçek tarayıcıdan, 2026-12-27): sekme arkaya geçince son bilinen sürer, müzik çalar tarayıcı sanılmaz
+_kn = lambda uyg, ad, album, *b: ks.medya.kaynak_bul(uyg, (ad, "S"), album, lambda: b); _ff, _v, _m = "308046B0AF4A39CB", "(5) Bir Video - YouTube — Mozilla Firefox", "YouTube Music — Mozilla Firefox"
+assert _kn("SpotifyAB.SpotifyMusic_x!Spotify", "A", True, _m) == "spotify" and _kn("vlc.exe", "A", False, _m) == "" == _kn("Chrome", "A", True, "Haberler - Google Chrome")
+assert _kn(_ff, "Bir Video", False, _m, _v) == "youtube" and _kn(_ff, "Sonraki Video", False, "Haberler") == "youtube" and _kn(_ff, "Şarkı", True, "Haberler") == ""
+assert _kn(_ff, "Şarkı", True, _m) == "ytmusic" and _kn(_ff, "Şarkı", True, "Haberler") == "ytmusic" == _kn(_ff, "Klip", False, _m) and _kn(_ff, "Bir Video", False, _v) == "youtube"
 # parçanın yeri: çalarken bildirildiği andan beri geçen süre eklenir, süreyi aşmaz; süre bilinmiyorsa 0
 _z = lambda *a: tuple(ks.medya.zaman_hesapla(*a).values()); _an = int((1000 + 11644473600) * 1e7)
 assert _z(0, 200 * 10**7, 50 * 10**7, _an, True, 1010) == (200, 60) and _z(0, 200 * 10**7, 50 * 10**7, _an, False, 1010) == (200, 50)
