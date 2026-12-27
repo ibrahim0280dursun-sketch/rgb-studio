@@ -369,8 +369,14 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 #ses-eq .ses-eq-bant input[type=range] { writing-mode: vertical-lr; direction: rtl; flex: none; width: 100%; min-width: 0; height: 190px; margin: 0; border: 0; border-radius: 0; outline: none; box-shadow: none;
   background: linear-gradient(var(--vurgu), var(--vurgu)) center / 2px 100% no-repeat; }
 #ses-eq .ses-eq-bant input[type=range]::-webkit-slider-thumb { width: 24px; height: 8px; border: 0; border-radius: 99px; background: var(--vurgu); box-shadow: none; }
-#ses-eq .ses-eq-bant.ara input[type=range] { background-size: 1px 100%; }
-#ses-eq .ses-eq-bant.ara input[type=range]::-webkit-slider-thumb { width: 14px; }
+body:not(.kendi-dikey) #ses-eq .ses-eq-bant.ara input[type=range] { background-size: 1px 100%; }
+body:not(.kendi-dikey) #ses-eq .ses-eq-bant.ara input[type=range]::-webkit-slider-thumb { width: 14px; }
+@property --eq-sutun { syntax: "<length>"; inherits: true; initial-value: 24px; }      /* cqi tutamağın içinde kartı değil pencereyi ölçer: burada hesaplanıp iner */
+.ses-eq-bantlar { --eq-sutun: 4.4cqi; }
+/* kullanıcının dikey tasarımı: sütuna sığar (4.4cqi: 19 sütundan biri), yanlarda canlı çubuklar görünür; ara bant aynı tasarımın küçüğü */
+body.kendi-dikey #ses-eq .ses-eq-bant input[type=range] { max-width: 60%; }
+body.kendi-dikey #ses-eq .ses-eq-bant input[type=range]::-webkit-slider-thumb { max-width: var(--eq-sutun); max-height: var(--eq-sutun); }
+body.kendi-dikey #ses-eq .ses-eq-bant.ara input[type=range] { zoom: .7; height: calc(190px / .7); }
 .ses-eq-bant.ara:not(:hover, :active, :focus-within) { opacity: .55; }
 #ses-eq .ses-eq-bant input[type=range]:focus-visible { outline: 2px solid var(--vurgu); outline-offset: 2px; }
 .ses-eq-ad { display: grid; justify-items: center; margin-top: 6px; font-size: .75em; white-space: nowrap; }

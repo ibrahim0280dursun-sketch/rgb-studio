@@ -179,7 +179,7 @@ for x in ("Düğmeli", _ad): k.tema_sil(x)
 import shutil, subprocess
 _edge = next((p for p in (_os.path.join(_os.environ.get(x, ""), r"Microsoft\Edge\Application\msedge.exe") for x in ("ProgramFiles(x86)", "ProgramFiles")) if _os.path.exists(p)), None)
 if _edge:
-    _kl = tempfile.mkdtemp(prefix="rgb_dugme_"); shutil.copy(_os.path.join(_ui, "gorunum.js"), _kl); shutil.copy(_os.path.join(_ui, "ortak.css"), _kl)
+    _kl = tempfile.mkdtemp(prefix="rgb_dugme_"); shutil.copy(_os.path.join(_ui, "gorunum.js"), _kl); shutil.copy(_os.path.join(_ui, "ortak.css"), _kl); shutil.copy(_os.path.join(_ui, "stil.css"), _kl)
     open(_os.path.join(_kl, "d.html"), "w", encoding="utf-8").write(r"""<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ortak.css"><body style="--gecis:0ms;display:block"><div id="a"><button class="dugme">Bir</button><button class="dugme tehlike"><i>✕</i> Sil</button></div>
 <div class="kendisiz"><button class="dugme">Panel</button></div><p id="p">yazı</p><pre id="sonuc">bitmedi</pre><script>
 window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</script><script src="gorunum.js"></script><script>
@@ -224,13 +224,20 @@ window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</
   olmali(kdDonusum("translateY(-6px)") && !kdDonusum("scale(0)") && !kdDonusum("translateX(900px)") && !kdDonusum("rotateY(90deg)") && !kdDonusum("translate(100vw)"), "kdDonusum"); olmali(kdBoya("1px solid #808080", "#ff0000") === "1px solid #808080" && kdBoya("0 0 #00f", "#ff0000").includes("oklch("), "kdBoya");
   // kaydırıcı tasarımı (surguKur): görünüş uygulanır, sayfa ve uzunluk değişmez
   kendiYaz(document.body, "kendi", null);
-  const kay = document.createElement("div"); kay.innerHTML = '<div style="display:flex;width:300px"><input type="range" id="yy"></div><div class="deste-kay" style="height:200px;display:flex;flex-direction:column"><input type="range" id="dd"></div>'; document.body.append(kay);
+  const kay = document.createElement("div"); kay.innerHTML = '<div style="display:flex;width:300px"><input type="range" id="yy"></div><div class="deste-kay" style="height:200px;display:flex;flex-direction:column"><input type="range" id="dd"></div><div id="ses-eq" style="width:500px"><div class="ses-eq-alan"><div class="ses-eq-bant"><input type="range" id="e1"></div><div class="ses-eq-bant ara"><input type="range" id="e2"></div></div></div>'; document.body.append(kay);
   const yy = q("#yy"), dd = q("#dd"), sg = (yon, css, html = '<div class="w"><input type="range" class="s"></div>') => surguYaz(yon, { ad: "x", html, css }), sgk = () => [...document.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join("\n");
   document.body.dataset.surgu = "neon"; const p1 = JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])), en = yy.offsetWidth, ddOnce = cs(dd).backgroundColor;
   olmali(sg("yatay", ":root{--r:rgb(1,2,3)} .w{--k:9px;display:none} .s{height:var(--k);width:900px;background:var(--r);position:fixed} .s::-webkit-slider-thumb{width:20px;background:lime} .s:hover::-webkit-slider-thumb{width:24px}"), "kaydırıcı giyilmedi");
   olmali(yy.offsetHeight === 9 && yy.offsetWidth === en && cs(yy).backgroundColor === "rgb(1, 2, 3)" && cs(yy).position === "static" && cs(dd).backgroundColor === ddOnce, "yatay görünüm " + yy.offsetHeight + " " + yy.offsetWidth);
   olmali(/hover: hover[^]*:hover::-webkit-slider-thumb/.test(sgk()) && sgk().includes("width: 24px"), "tutamak kuralı");
   olmali(sg("dikey", ".s{width:14px;height:5px;background:rgb(4,5,6)}") && dd.offsetWidth === 14 && dd.offsetHeight > 100 && cs(dd).writingMode === "vertical-lr" && cs(yy).backgroundColor === "rgb(1, 2, 3)", "dikey görünüm " + dd.offsetWidth + " " + dd.offsetHeight);
+  // ekolayzır bantları: aynı tasarım, sütuna sığar; ara bant küçük ama aynı uzunlukta
+  const stil = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "stil.css" }); await new Promise(r => { stil.onload = r; document.head.append(stil); });
+  document.body.classList.add("kendi-dikey"); sg("dikey", ".s{width:40px;background:rgb(4,5,6)}");
+  const [b1, b2] = ["#e1", "#e2"].map(x => q(x).getBoundingClientRect()), sutun = q(".ses-eq-bant").offsetWidth;
+  olmali(cs(q("#e1")).backgroundColor === "rgb(4, 5, 6)" && b1.width < sutun * .7 && b2.width < sutun * .7 && Math.abs(b1.height - 190) < 1 && Math.abs(b2.height - 190) < 1, `ekolayzır bandı ${b1.width} ${b2.width} ${b1.height} ${b2.height} ${sutun}`);
+  sg("dikey", ".s{width:10px}"); olmali(q("#e1").getBoundingClientRect().width === 10 && Math.round(q("#e2").getBoundingClientRect().width) === 7, "ara bant küçülmedi");
+  document.body.classList.remove("kendi-dikey"); stil.remove();
   for (const yon of ["yatay", "dikey"]) sg(yon, "body,p,*,.w,#p,.dugme{color:rgb(9,9,9);display:none!important} @import url(//kotu.test/s1); .s{position:fixed;inset:0;height:9999px;width:9999px;background:url(//kotu.test/s2);box-shadow:0 0 0 9999px red;--a:url(//kotu.test/s3);transform:scale(9);opacity:0;pointer-events:none} .s, p{outline:9999px solid red} .s::-webkit-slider-thumb{width:9999px;box-shadow:0 0 0 9999px red;transform:scale(50);content:url(//kotu.test/s4)} .s::before{content:'x'}");
   olmali(!/kotu|9999px|fixed|scale\((9|50)|before|display/.test(sgk()) && JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])) === p1 && yy.offsetHeight <= 40 && dd.offsetWidth <= 40, "kaydırıcı taştı: " + sgk());
   sg("yatay", ".s{overflow:hidden} .s::-webkit-slider-thumb{box-shadow:-407px 0 0 400px red}"); olmali(cs(yy).overflow === "hidden" && sgk().includes("400px"), "gölgeyle dolan çubuk");

@@ -368,8 +368,8 @@ function kendiYaz(kok, sinif, tasarim, g) {
 // ---- Kullanıcının kendi kaydırıcısı (Tema sayfası > Kendi kaydırıcılarım) ----
 // Düğme tasarımı gibi GÜVENİLMEZ. HTML'den yalnızca hangi kuralın <input type="range">'e uyduğu öğrenilir; kurallar bilinen özelliklerle
 // bizim seçicimize yeniden yazılır. Uzunluğu ve yönü program verir; --dolu (yüzde) ve --oran (0-1) çubuğun kendisinde hazırdır.
-// Ekolayzır bantları dışarıdadır: ortası sıfırdır, dolu kısmı yoktur. :not(#_) temanın hazır kaydırıcılarını ezmek içindir.
-const SURGU_YER = { yatay: "input[type=range]:not(.rs-ton, .ses-eq-bant *, .deste-kay *, .surgu-ornek *, #_)", dikey: ".deste-kay input[type=range]:not(#_)" };
+// Dikey tasarım ekolayzır bantlarında sütuna sığdırılır (stil.css: body.kendi-dikey). :not(#_) temanın hazır kaydırıcılarını ezmek içindir.
+const SURGU_YER = { yatay: "input[type=range]:not(.rs-ton, .ses-eq-bant *, .deste-kay *, .surgu-ornek *, #_)", dikey: ":is(.deste-kay, .ses-eq-bant) input[type=range]:not(#_)" };
 const SG_DURUM = /:(hover|active|focus-visible|focus-within|focus|disabled)(?![\w-])/g;
 function surguKur(tasarim, K, dikey) {
   const giris = new DOMParser().parseFromString(String(tasarim.html).slice(0, 4000), "text/html").querySelector("input[type=range]");
