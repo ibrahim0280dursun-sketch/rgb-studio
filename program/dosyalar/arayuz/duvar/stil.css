@@ -76,7 +76,10 @@ progress { width: 100%; height: 10px; margin-top: 6px; accent-color: var(--vurgu
 #cevirme { font-size: 13px; }
 h3 { font-size: 12px; font-weight: 600; margin: 8px 0 0; padding-top: 12px; border-top: 1px solid var(--cizgi); opacity: .8; }
 #ayarlar > h3:first-child { margin: 0; padding: 0; border: 0; }
-.modeller { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grup { border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); padding: 0 10px; }
+.grup summary { cursor: pointer; padding: 8px 0; font-weight: 600; font-size: 13px; }
+.grup > :not(summary) { margin-bottom: 12px; }
+.modeller { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-height: 360px; overflow-y: auto; }          /* 4 satır görünür, gerisi içinde kayar */
 .model { height: 82px; padding: 0; font: inherit; font-size: 12px; color: inherit; background: #0d0817; border: 1px solid var(--cizgi); border-radius: var(--kose-kucuk); cursor: pointer; display: flex; flex-direction: column; overflow: hidden; }
 .model:hover { border-color: var(--vurgu); }
 .model[aria-pressed=true] { border-color: var(--vurgu); box-shadow: inset 0 0 0 1px var(--vurgu); }

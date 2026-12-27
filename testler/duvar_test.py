@@ -66,6 +66,47 @@ document.body.innerHTML = "<pre>" + c + "</pre>";
 """
 
 
+# Bütün modeller ve hava efektleri gerçek tarayıcıda, duvar kağıdındaki gibi kurulur; eski tasarımın öğeleri yeni ayarlardan etkilenmez.
+MODEL_DENE = r"""
+const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEventListener("unhandledrejection", e => sorun.push(String(e.reason)));
+(async () => { try {
+  const R = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><path fill="#38bdf8" d="M0 0h64v36H0z"/></svg>');
+  const kok = document.body.appendChild(document.createElement("div")), s = new Sahne(kok, false), ses = Array.from({ length: 128 }, (_, i) => i % 7 / 7);
+  const ogeler = Object.entries(MODEL).flatMap(([tur, m]) => Object.keys(m).map(model => ({ tur, model, ekran: 0, ...(tur === "resim" ? { dosya: R } : {}) })));
+  ogeler.push({ tur: "metin", metin: "a b\nc", ekran: 0, egri: 40, canli: "dalga", ikirenk: true }, { tur: "resim", dosya: R, ekran: 0, maske: "kalp", cer: 5, erime: 20, sepya: 40 });
+  await s.yukle({ ekranlar: [{ x: 0, y: 0, w: 1280, h: 720, yogunluk: 4 }], arka: { tur: "resim" }, parallax: 0, net: false, ogeler }, R);
+  s.olay("MediaProperties", { title: "Şarkı", artist: "Kişi" }); s.olay("MediaThumbnail", { thumbnail: R }); s.olay("MediaPlayback", { state: 1 }); s.olay("MediaTimeline", { position: 30, duration: 120 }); s.olay("Audio", ses);
+  s.olay("MediaPlayback", { state: 2 });
+  await Promise.all([...kok.querySelectorAll("img")].map(i => i.decode().catch(() => 0)));
+  s.t.ogeler.forEach((o, i) => { const e = s.ogeler[i]; if (e.offsetWidth < 8 || e.offsetHeight < 8) sorun.push(`${o.tur} ${o.model}: boş`); });
+  const bul = (t, m) => s.ogeler[s.t.ogeler.findIndex(o => o.tur === t && o.model === m)], y = bul("metin", "duz"), r = bul("resim", "duz").querySelector("img");
+  if (bul("muzik", "sure").querySelector(".sureler s").textContent !== "0:30") sorun.push("süre");
+  if (y.firstChild.childElementCount || y.firstChild.className !== "ds-ic ds-metin ds-suz") sorun.push("düz yazı bölündü");
+  if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
+  if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
+  for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
+    const c = s.hava.tuval[0]; if (!c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(v => v)) sorun.push("hava boş: " + tur); }
+} catch (e) { sorun.push(e.stack); }
+document.body.innerHTML = "<pre>" + JSON.stringify(sorun).replace(/</g, "&lt;") + "</pre>"; })();
+"""
+
+
+def edge_calistir(dosyalar, betik, *secenek):
+    """Editörün js dosyalarını ve betiği Edge'de çalıştırır; betiğin <pre> içine yazdığını verir."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as k:
+        kod = ""
+        for js in dosyalar:
+            with open(os.path.join(TEST, "..", "program", "dosyalar", "arayuz", "duvar", js), encoding="utf-8") as f:
+                kod += f"<script>{f.read()}</script>"
+        with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
+            f.write(f"<!doctype html><meta charset=utf-8><body>{kod}<script>{betik}</script>")
+        r = subprocess.run([EDGE, "--headless=new", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"), *secenek,
+                            "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
+    m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"), re.S)
+    assert m, r.stderr[-500:]
+    return m[1]
+
+
 class Testler(unittest.TestCase):
     def setUp(self):
         self._t = tempfile.TemporaryDirectory()
@@ -241,23 +282,19 @@ class Testler(unittest.TestCase):
     @unittest.skipUnless(EDGE, "Edge yok")
     def test_netlestirme_gercek(self):
         """Gerçek WebGL: dağ kenarı keskinleşir; yıldız silinmez, kenarda hale ve kara nokta olmaz, renk basamağı yayılır."""
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as k:
-            with open(os.path.join(TEST, "..", "program", "dosyalar", "arayuz", "duvar", "net.js"), encoding="utf-8") as f:
-                kod = f.read()
-            with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
-                f.write(f"<!doctype html><meta charset=utf-8><body><script>{kod}</script><script>{NET_DENE}</script>")
-            r = subprocess.run([EDGE, "--headless=new", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"),
-                                "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
-        m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"))
-        self.assertTrue(m, r.stderr[-500:])
-        if m[1] == "WebGL2 yok":
-            self.skipTest(m[1])
-        s = json.loads(m[1])
+        m = edge_calistir(["net.js"], NET_DENE)
+        if m == "WebGL2 yok":
+            self.skipTest(m)
+        s = json.loads(m)
         self.assertGreater(s["kenar"][1], s["kenar"][0] * 1.15, s)
         self.assertGreaterEqual(s["yildiz"][1], s["yildiz"][0] - 3, s)
         self.assertLessEqual(s["hale"], 3, s)
         self.assertGreaterEqual(s["enKoyu"], 17, s)
         self.assertLess(s["basamak"][1], s["basamak"][0] * .6, s)
+
+    @unittest.skipUnless(EDGE, "Edge yok")
+    def test_modeller_gercek(self):
+        self.assertEqual(edge_calistir(["ogeler.js", "hava.js", "net.js", "cizim.js"], MODEL_DENE, "--virtual-time-budget=8000"), "[]")
 
     @unittest.skipUnless(shutil.which("node"), "Node yok")
     def test_js(self):
