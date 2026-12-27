@@ -112,6 +112,8 @@ class SahteDuzey:
 secili = ["hop"]
 ks.ses_duzey, ks.list_speakers = SahteDuzey, lambda: {"hop": "Hoparlör", "kulak": "Kulaklık", "mon": "Monitör"}
 ks.default_speaker_id, ks.set_default_speaker = lambda: secili[0], lambda i: secili.__setitem__(0, i)
+giris = ["m2"]; ks.list_mics = lambda: {"m1": "Mikrofon (Kulaklık)", "m2": "Mikrofon (Webcam)"}
+ks.default_mic_id, ks.set_default_mic = lambda: giris[0], lambda i: giris.__setitem__(0, i)
 app.s["audio_hidden"] = ["mon"]
 ids = lambda d: [(c["id"], c["secili"]) for c in d["cihazlar"]]
 assert k.durum(True)["ses"] and "ses" not in k.durum() and ids(k.ses_durum()) == [("hop", True), ("kulak", False)] and k.ses_durum()["ana"]["duzey"] == 40
@@ -121,6 +123,11 @@ try:
     k.ses_cihaz("yok"); assert False
 except ValueError:
     assert secili == ["mon"]
+assert [g["secili"] for g in k.ses_durum()["girisler"]] == [False, True] and k.ses_giris("m1")["girisler"][0] == {"id": "m1", "ad": "Mikrofon (Kulaklık)", "secili": True}
+try:
+    k.ses_giris("yok"); assert False
+except ValueError:
+    assert giris == ["m1"]
 assert k.ses_ayar("spotify.exe", 30, False) and SahteDuzey.yazilan == [("spotify.exe", 30, False)]
 import base64, io; from PIL import Image
 _b = io.BytesIO(); Image.new("RGBA", (1280, 720), "red").save(_b, "PNG"); _kp = ks.medya.kapak_adresi(_b.getvalue())      # şarkının resmi küçülür, oranı kalır; resim değilse boş
@@ -140,12 +147,12 @@ _sz._ara = lambda **s: _istek.append(s) or ([] if "track_name" in s and " - " in
 assert k.sozler("Parça", "Grup", 100)[0] == [1.0, "bir"] and k.sozler("Grup - Parça", "Kanal", 100)[0] == [1.0, "bir"] and "q" in _istek[-1]
 assert k.sozler("Parça", "", 200) == [] and k.sozler("", "", 0) == []; _sz._ara = _ara
 k.ozellik("ses", False); assert not k.durum(True)["ses"]
-for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop")):
+for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop"), lambda: k.ses_giris("m2")):
     try:
         is_(); assert False
     except PermissionError:
         pass
-assert secili == ["mon"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); app.s["audio_hidden"] = []
+assert secili == ["mon"] and giris == ["m1"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); app.s["audio_hidden"] = []
 
 # Fan: süreç durur; cevap vermediyse uyarılır; kapalıyken telefon da yeniden açamaz
 basla = []; r.FAN.start = lambda: basla.append(1); r.FAN.stop = lambda wait=3.0: False

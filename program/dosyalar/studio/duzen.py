@@ -198,7 +198,7 @@ class Duzen:
         if not p:
             return
         self._apply_preset(p)
-        self._set_status(f"'{name}' şeması yüklendi", "ok")
+        self._bildir(f"'{name}' şeması yüklendi")
 
     def _apply_preset(self, p):
         with self.lock:

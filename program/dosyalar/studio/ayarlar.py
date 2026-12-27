@@ -104,6 +104,8 @@ DEFAULTS = {
     "priority_mode": True,         # ışıkta öncelik bizde: çakışan program varken renkleri sürekli yeniden yaz
     "auto_close_conflicts": False, # çakışan ışık programlarını otomatik kapat
     "audio_auto": False,           # ses çıkışını öncelik sırasına göre otomatik seç (ses_cikis.py)
+    "audio_mic": True,             # otomatik geçişte aynı aygıtın mikrofonu da ses girişi olsun
+    "audio_mic_once": None,        # {"mic": geçilen mikrofon, "once": ondan önceki giriş}; ses o aygıttan ayrılınca geri alınır
     "audio_order": [],             # ses çıkışı kimlikleri, öncelik sırasıyla
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)

@@ -168,7 +168,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
-        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
+        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
         ses_eklenti.yaz(self.s)
         threading.Thread(target=ses_eklenti.izle, args=(lambda: self.running, lambda: self.uiq.put(("audio", None))), daemon=True, name="ses eklentisi").start()
         if self.s.get("auto_update", True):       # yeni sürüm varsa notlarını gösterip onaylanınca kurar
@@ -204,6 +204,10 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
     def _set_status(self, text, state):
         self._status_now = (text, state)
         self.uiq.put(("status", (text, state)))
+
+    def _bildir(self, text, state="ok", sn=6):
+        """Geçici ileti: sn saniye sonra (0: sıradaki iletiye kadar) sayfa asıl duruma, kaç cihaz bağlı olduğuna döner (kopru.js: durumYaz)."""
+        self.uiq.put(("bildiri", (text, state, sn)))
 
     # ================= Cihazlar =================
     def _hide_zone(self, zid, hide):
@@ -417,8 +421,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 if conf and self.s.get("auto_close_conflicts"):
                     n = surec.kapat([pid for c in conf for pid, _ in c["procs"]])
                     if n:
-                        self.uiq.put(("status", (f"Çakışan ışık programı kapatıldı: "
-                                                 f"{', '.join(c['app'] for c in conf)}", "ok")))
+                        self._bildir(f"Çakışan ışık programı kapatıldı: {', '.join(c['app'] for c in conf)}")
                         self.conflicts = find_conflicts()
             except Exception:
                 pass
@@ -459,7 +462,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._set_status("OpenRGB durduruldu", "wait")
 
     def _install_deps(self, pkgs):
-        self._set_status("Paketler kuruluyor…", "wait")
+        self._bildir("Paketler kuruluyor…", "wait", sn=0)
         threading.Thread(target=lambda: self.uiq.put(("deps_done", pip_install(pkgs))), daemon=True).start()
 
     def _quit(self):

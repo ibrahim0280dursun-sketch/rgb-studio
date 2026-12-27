@@ -21,7 +21,7 @@ TESTS = [
     ("ortak_test", "arayüz dosyalarının denetimi: ortak.css ile stil.css çakışmaz, Finans Studio ile aynı; aramadaki paneller sayfalarda var", ""),
     ("surec_test", "tek kopya, takılı ve eski kopya, çökme / donma kaydı, temiz kapanış; süreç işleri (ad, yol, kapatma)", "sistem baslat kayit surec"),
     ("ses_dinleme_test", "şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, sessizlik, kopunca yeniden açma", "ses"),
-    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı; telefondaki ses satırları", "ses_cikis ses_duzey"),
+    ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı, onunla değişen ses girişi; telefondaki ses satırları", "ses_cikis ses_duzey"),
     ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü", "ekolayzir kopru_ses"),
     ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
     ("openrgb_test", "OpenRGB: cihazları okuyan istemci, programı bulma ve bekçisi", "baglanti kanal"),

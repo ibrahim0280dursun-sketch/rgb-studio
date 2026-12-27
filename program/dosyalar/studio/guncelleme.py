@@ -13,6 +13,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import tempfile
 import urllib.request
@@ -169,6 +170,20 @@ def whats_new(on_notes):
             on_notes(APP_VERSION, notes)
     except Exception as e:
         _log(f"sürüm notları okunamadı: {e}")
+
+
+def tum_notlar():
+    """Sürüm notları sayfası: [{"surum", "notlar": [satır]}], en yeni üstte. CHANGELOG.md yayın zip'inde dosyalar/ içindedir (surum.yml),
+    depoda kökte; ikisi de varsa (kendini güncelleyen proje klasörü) yenisi okunur."""
+    yollar = [os.path.join(APP_DIR, "CHANGELOG.md")]
+    if os.path.basename(ROOT_DIR) == "program":                # kurulu programın üst klasörü bizim değildir
+        yollar.append(os.path.join(os.path.dirname(ROOT_DIR), "CHANGELOG.md"))
+    yollar = [y for y in yollar if os.path.isfile(y)]
+    if not yollar:
+        return []
+    with open(max(yollar, key=os.path.getmtime), encoding="utf-8") as f:
+        bolumler = [b.partition("\n") for b in re.split(r"(?m)^## ", f.read())[1:]]
+    return [{"surum": ad.strip(), "notlar": [" ".join(re.sub(r"\*\*|`", "", n).split()) for n in re.split(r"(?m)^- ", g)[1:]]} for ad, _, g in bolumler]
 
 
 def drop_backup():

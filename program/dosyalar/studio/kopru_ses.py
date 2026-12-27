@@ -10,7 +10,8 @@ from .ayarlar import tr_key
 from .ekolayzir import bant_temizle, BANTLAR, bul, DUZ, guc_temizle, HAZIR
 from .ses import AUDIO, com_init
 from . import medya, ses_duzey, ses_eklenti, sozler
-from .ses_cikis import audio_forget, audio_hide, audio_move, audio_rows, default_speaker_id, list_speakers, OUTPUTS, set_default_speaker
+from .ses_cikis import (audio_forget, audio_hide, audio_move, audio_rows, default_mic_id, default_speaker_id, list_mics, list_speakers, OUTPUTS,
+                        set_default_mic, set_default_speaker)
 from .tuslar import send_key
 from .ozellikler import KAPALI
 
@@ -32,7 +33,7 @@ class KopruSes:
         if a.s["eq"]["cihaz"] is not eq:
             ses_eklenti.yaz(a.s)
         if rows is not None:
-            rows["otomatik"] = bool(a.s.get("audio_auto"))
+            rows["otomatik"], rows["mikrofon"] = bool(a.s.get("audio_auto")), bool(a.s.get("audio_mic", True))
         return rows
 
     def ses_tara(self):
@@ -230,11 +231,11 @@ class KopruSes:
         com_init()
 
     def ses_durum(self):
-        """Ses çıkışları (Ses sayfasında gizlenenler hariç), ana ses ve uygulamaların sesi."""
+        """Ses çıkışları (Ses sayfasında gizlenenler hariç), ses girişleri, ana ses ve uygulamaların sesi."""
         self._ses_izni()
-        gizli, simdiki = self._app.s.get("audio_hidden") or [], default_speaker_id()
+        gizli, simdiki, giris = self._app.s.get("audio_hidden") or [], default_speaker_id(), default_mic_id()
         return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki} for i, ad in list_speakers().items() if i not in gizli or i == simdiki], "eq": self._tel_eq(),
-                **ses_duzey.durum()}
+                "girisler": [{"id": i, "ad": ad, "secili": i == giris} for i, ad in list_mics().items()], **ses_duzey.durum()}
 
     def ses_ayar(self, k, duzey=None, sessiz=None):
         self._ses_izni()
@@ -247,6 +248,14 @@ class KopruSes:
             raise ValueError("Bu ses çıkışı artık bağlı değil")
         set_default_speaker(dev)
         AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
+        return self.ses_durum()
+
+    def ses_giris(self, dev):
+        """Ses girişini (mikrofon) elle seçer."""
+        self._ses_izni()
+        if dev not in list_mics():
+            raise ValueError("Bu ses girişi artık bağlı değil")
+        set_default_mic(dev)
         return self.ses_durum()
 
     def calan(self, elde=""):
