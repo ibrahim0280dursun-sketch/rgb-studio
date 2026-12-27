@@ -40,7 +40,6 @@ PACKAGES = [  # (pip paketi, ne işe yarar)
     ("psutil", "OpenRGB'yi ve diğer programları izleme"),
     ("numpy", "şarkı modları ve katmanlı efektler"),
     ("HardwareMonitor", "fan hızı ve sıcaklıklar"),
-    ("pynput", "klavye / fare tepkileri"),
     ("pillow", "resimler: renk uyumu, duvar kağıdı, uygulama simgeleri"),
     ("pywebview", "yeni arayüz penceresi"),
 ]

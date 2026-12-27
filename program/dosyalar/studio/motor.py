@@ -333,7 +333,7 @@ class Motor:
         def key_led(tg, names):
             return next((tg["keys"][k] for k in names if k in tg["keys"]), None)
 
-        for kind, data in INPUT.drain():    # Raw Input pynput olmadan da olay yazar (12.11)
+        for kind, data in INPUT.drain():    # Raw Input kanca olmadan da olay yazar (12.11)
             if kind == "hotkey":           # kısayol tuşu: mod ya da renk değiştir (12.9)
                 mode = "Mod değiştir" if data == "mode" else "Renk değiştir"   # renkler: tepki renkleri
             else:

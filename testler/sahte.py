@@ -1,4 +1,4 @@
-"""Motor testlerinin ortak sahte ortamı: OpenRGB istemcisi ve cihazlar, pynput, ağdaki OpenRGB sunucusu (fake_server).
+"""Motor testlerinin ortak sahte ortamı: OpenRGB istemcisi ve cihazlar, klavye / fare kancası, ağdaki OpenRGB sunucusu (fake_server).
 kur(ad) programı temiz ayar dosyasıyla yükler, App'i kurar, motoru başlatır ve cihazların taranmasını bekler."""
 import enum, os, sys, tempfile, threading, time, traceback, types
 _TEST=os.path.dirname(os.path.abspath(__file__))
@@ -38,12 +38,8 @@ class Client:
     def disconnect(s): pass
 listeners={}
 class L:
-    def __init__(s, **kw): s.kw=kw; listeners[len(listeners)]=s
+    def __init__(s, tur, suzgec, olay): s.olay=olay; listeners[len(listeners)]=s
     def start(s): pass
-kbm=types.ModuleType('pynput.keyboard'); kbm.Listener=L
-msm=types.ModuleType('pynput.mouse'); msm.Listener=L
-pn=types.ModuleType('pynput'); pn.keyboard=kbm; pn.mouse=msm
-sys.modules.update({'pynput':pn,'pynput.keyboard':kbm,'pynput.mouse':msm})
 def _hatada_cik(*a):     # arka plan iş parçacıkları süreci açık tutmasın
     traceback.print_exception(*a); sys.stderr.flush(); os._exit(1)
 sys.excepthook=_hatada_cik
@@ -61,7 +57,7 @@ def kur(ad, delays=None):
     r.SETTINGS_FILE=os.path.join(tempfile.mkdtemp(prefix="rgb_test_"), ad+".json")
     srv=FakeOpenRGB(delays=delays) if delays else FakeOpenRGB()
     r.DEFAULTS["port"]=srv.port
-    r.Istemci=Client
+    r.Istemci=Client; r.Kanca=L
     r.App._launcher=lambda self: None
     r.App._startup_setup=lambda self: None       # gerçek Başlangıç kaydına / göreve / exe'ye dokunulmasın
     r.App._start_tray=lambda self: None          # gerçek tepsi simgesi çıkmasın

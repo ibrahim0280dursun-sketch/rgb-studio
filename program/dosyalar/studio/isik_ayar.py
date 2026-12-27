@@ -157,7 +157,7 @@ class IsikAyarlari:
         """Kısayol penceresinde görülen olayları ve giriş cihazlarını loglar/tus_tani_*.txt'ye yazar (12.11)."""
         os.makedirs(LOG_DIR, exist_ok=True)
         path = os.path.join(LOG_DIR, time.strftime("tus_tani_%Y-%m-%d_%H-%M-%S.txt"))
-        lines = [f"pynput: {'açık' if INPUT.started else 'kapalı'} {INPUT.error or ''}",
+        lines = [f"kanca: {'açık' if INPUT.started else 'kapalı'} {INPUT.error or ''}",
                  f"Raw Input: {'açık' if RAW.started else 'kapalı'} {RAW.error or ''}", "Cihazlar:"]
         lines += [f"  {t} {v:04X}:{p:04X} sayfa {pg:04X} kullanım {us:04X}" for t, v, p, pg, us in RAW.devices]
         lines += ["Olaylar:"] + [f"  {time.strftime('%H:%M:%S', time.localtime(ts))} {src} {text}"

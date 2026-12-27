@@ -165,6 +165,36 @@ K.event("sc:22", False); K.detect_stop(); giden.clear(); bekle(); assert K.rec i
 assert r.path_id(r"\?\HID#VID_1038&PID_183C&MI_00#8&1") == "1038:183C" and r.path_id("HID#{1124}_VID&0002046d_PID&b342") == "046D:B342" and r.path_id("ACPI#PNP0303") == "0000:0000"
 K.configure({"on": True, "profiles": [{"map": {A: {"t": "key", "k": B}}}]}); assert not K.need_raw()
 
+# --- kanca: gerçek iş parçacığı ve ileti döngüsü; Windows'un çağrısı elle yapılır, tuş basılmaz
+import ctypes, threading
+from studio import kanca as Kn
+_olay, _bit = [], threading.Event()
+def _vk(v, sc=0, fl=0): return Kn._Tus(v, sc, fl, 0, 77)
+def _al(*o):
+    if o[1] in (0x87, 0x86, 0x1015F, 2): _olay.append(o)
+    if o[1] == 0x86: _bit.set()
+kl = Kn.Kanca(Kn.KLAVYE, lambda m, d: d.ek == 77 and d.vkCode == 0x85, _al); ms_ = Kn.Kanca(Kn.FARE, lambda m, d: 1 / 0 if m == 0x200 else False, _al)
+kl.start(); ms_.start()
+_ver = lambda k, m, d: k._cagri(0, m, ctypes.addressof(d))
+assert _ver(kl, 0x100, _vk(0x85)) == 1                                           # yutulan: Windows'a da olaya da gitmez
+assert _ver(ms_, 0x200, Kn._Fare(mouseData=0)) != 1                              # hareket süzgece hiç uğramaz
+_ver(ms_, 0x20B, Kn._Fare(mouseData=2 << 16)); ms_.stop(); ms_.join(3)
+for v in (_vk(0x87), _vk(0xE7, 0x15F), _vk(0x86)): assert _ver(kl, 0x100, v) != 1
+assert _bit.wait(3) and not ms_.is_alive() and sorted(_olay) == sorted([(0x20B, 2), (0x100, 0x87), (0x100, 0x1015F), (0x100, 0x86)]), _olay
+kl.stop(); kl.join(3); assert not kl.is_alive()
+assert (Kn.tus(0x1015F).char, Kn.tus(0x7C).name, Kn.tus(0x41).name, Kn.tus(0x41).vk) == ("ş", "f13", None, 0x41)
+class _Bozuk:                                  # kanca kurulamazsa hata yazılır ve her karede değil 5 sn'de bir denenir
+    say = 0
+    def __init__(s, *a): _Bozuk.say += 1
+    def start(s): raise OSError("yok")
+    def stop(s): pass
+    def is_alive(s): return False
+from studio import tepkiler as Tp
+Tp.Kanca, _I = _Bozuk, r.InputHooks(); _I.start()
+for _ in range(20): _I.start(); _I.drain()
+assert "dinlenemedi" in _I.error and _Bozuk.say == 4, (_I.error, _Bozuk.say)      # ilk kurulum + bir yeniden deneme, ikişer kanca
+Tp.Kanca = Kn.Kanca
+
 # --- 9) köprü: sayfa bütün yapıyı yollar, ayara yazılır, yeniden açılınca geri gelir
 r.SETTINGS_FILE = os.path.join(tempfile.gettempdir(), "rgb_tuslar_test.json")
 for f in (r.SETTINGS_FILE, r.SETTINGS_FILE + ".yedek"):
@@ -219,9 +249,9 @@ assert bp[2 + 0x28] == 0x30 and bp[2 + 0x2D] == 0x31 and bp[2 + 0x32] == 0x32 an
 sent = []; D._send = lambda *a: sent.append(a)
 assert k.fare_dugme_ac("1038:183C") == {} and sent == [("1038:183C", [bp], True)] and "hata" in k.fare_dugme_ac("0000:0000")
 got = []                                  # 13.12: kancanın görmediği basış Raw Input'tan aynı yola girer; gördüğü girmez
-I = r.INPUT; I.on_press, I.on_release, I.vk_keys = (lambda k: got.append(("b", k))), (lambda k: got.append(("k", k))), {0xA0: "shift"}
+I = r.INPUT; I.on_press, I.on_release = (lambda k: got.append(("b", k))), (lambda k: got.append(("k", k)))
 I.hook_seen = 0.0; I._raw_key(0xA0, True); I._raw_key(0x41, False)
-assert got[0] == ("b", "shift") and got[1][0] == "k" and got[1][1].vk == 0x41, got
+assert got[0][0] == "b" and got[0][1].name == "shift" and got[1][0] == "k" and got[1][1].vk == 0x41, got
 I.hook_seen = time.monotonic(); I._raw_key(0xA0, True); assert len(got) == 2
 # --- klavye düzeni (13.21): yazılar, ISO / ANSI, tepkinin ve ışıkların yeri
 from studio import tuslar as T

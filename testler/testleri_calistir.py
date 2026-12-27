@@ -31,7 +31,7 @@ TESTS = [
     ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir; telefondaki müzik widget'ı (parçanın yeri, sözler)", "ozellikler sozler medya"),
     ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar", "pawnio"),
     ("renk_test", "Renk uyumu: duvar kağıdından okunur renk, görev çubuğunu boyama ve geri alma, kaynak seçimi", "renk_uyumu gorev_cubugu"),
-    ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı", "tuslar dpi ham_girdi tepkiler"),
+    ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı, klavye / fare kancası", "tuslar dpi ham_girdi kanca tepkiler"),
     ("klasor_duzeni_test", "klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş, sürüm zip'i", "guncelleme eski_duzen rgb_studio"),
     ("kurulum_test", "kurulum / kaldırma: silinecek klasör, sorular, açık programı kapatma, Uygulamalar kaydı, kısayol, exe'nin izinleri, tek dosyalık kurucu", "kurulum kaldirma ikon"),
     ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
