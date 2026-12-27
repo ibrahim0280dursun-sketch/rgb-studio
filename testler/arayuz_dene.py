@@ -1,7 +1,7 @@
 """Arayüzü pencere açmadan, sahte cihazlarla tarayıcıda dener (geliştirme aracı; test takımında değildir).
 
     python testler/arayuz_dene.py [port]   ->  http://127.0.0.1:8766/index.html
-                                               http://127.0.0.1:8766/telefon   (telefon sayfası; ?sayfa=2: yatay ızgaranın o sayfası)
+                                               http://127.0.0.1:8766/telefon   (telefon sayfası; ?sayfa=2: yatay ızgaranın o sayfası; ?kabuk: Android uygulamasındaymış gibi)
 
 Ayarlar geçici klasördedir. Kopru gerçektir: sayfaya bakmak içindir, dosya seçen ve bilgisayarı değiştiren düğmelere basma."""
 import json, os, sys, threading, time
@@ -17,7 +17,8 @@ addEventListener("load", () => dispatchEvent(new Event("pywebviewready")));</scr
 
 # telefon sayfası: eşleşmiş sayılır, bilgisayarda da dokunmatik görünür
 TELEFON = b"""<script>localStorage.setItem("anahtar", "dene");
-{ const eski = matchMedia.bind(window); window.matchMedia = (s) => s === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : eski(s); }</script>
+{ const eski = matchMedia.bind(window); window.matchMedia = (s) => s === "(pointer: coarse)" ? { matches: true, addEventListener() {} } : eski(s); }
+if (location.search.includes("kabuk")) window.Kabuk = new Proxy({}, { get: (_, k) => k === "ios" ? undefined : k === "surum" ? () => 99 : (a) => k === "oku" && a === "anahtar" ? "dene" : "" });</script>
 <script src="/gorunum.js">"""
 
 
