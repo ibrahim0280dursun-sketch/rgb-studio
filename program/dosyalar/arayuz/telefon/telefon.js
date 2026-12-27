@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 18;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 19;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -443,7 +443,8 @@ window.kameraDurum = (yon, yazi) => {      // uygulamadan: yayındaki kamera (""
     const secili = !!yon && b.dataset.kamera === yon;
     if (b.dataset.kamera) { b.classList.toggle("secili", secili); b.setAttribute("aria-pressed", secili); } else b.hidden = !yon;
   }
-  $("deste-kamera").classList.toggle("secili", !!yon); $("deste-kamera").setAttribute("aria-pressed", !!yon);
+  $("deste-kamera").classList.toggle("secili", !!yon);      // yanarken aynı düğme yayını kapatır (deste.js)
+  $("deste-kamera").textContent = yon ? "Kamera ✕" : "Kamera"; $("deste-kamera").setAttribute("aria-label", yon ? "Kamera yayınını kapat" : "Kamera");
   $("kamera-adi").textContent = yon ? "Yayında" : "";
   $("kamera-yazi").textContent = yazi || (yon ? "Uygulama açık kalsın: başka uygulamaya geçince ya da ekran kapanınca yayın durur." : "");
   $("kamera-yazi").hidden = !$("kamera-yazi").textContent;

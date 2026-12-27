@@ -543,6 +543,16 @@ esit(cevir("landscape"), false); esit(og.deste.hidden, true);
 c.ekEkranBitti("koptu"); esit([c.desteAcik, og["ek-ekran-yazi"].textContent, serit], [true, "koptu", ["koptu"]]);
 cevir("portrait"); og["ek-ekran-ac"].onclick(); c.ekEkranBitti(""); esit([c.desteAcik, serit.length], [false, 1]);      // geri tuşuyla kapandı
 cevir("landscape"); og["ek-ekran-ac"].onclick(); esit(c.desteAcik, false); c.ekEkranBitti(""); esit(c.desteAcik, true);      // ızgaradaki düğmeyle açıldı: ızgara hemen çekilir, bitince döner
+// kamera: yayın sürerken ızgaradaki aynı düğme sormadan kapatır
+const giden = [], sinif = new Set(), kd = og["deste-kamera"] = { setAttribute() {}, classList: { toggle: (s, v) => v ? sinif.add(s) : sinif.delete(s), contains: (s) => sinif.has(s) } };
+c.KABUK.kamera = (y) => { giden.push(y); c.kameraDurum(y, ""); }; c.document.querySelectorAll = () => []; c.localStorage = { getItem: () => null, setItem() {} };
+c.el = () => ({ replaceChildren() {} }); c.desteSira = () => {}; let sorulan = 0; c.pencere = async () => { sorulan++; return true; };
+vm.runInContext(bolum("telefon.js", "// ---- telefonu bilgisayarın kamerası yap", "// ---- telefonu bilgisayarın ek ekranı yap"), c);
+vm.runInContext(bolum("deste.js", "// ---- alt satırdaki geçişler", "// ---- sayfalar: temizleme"), c);
+(async () => {
+  await kd.onclick(); esit([giden, kd.textContent, sorulan], [["on"], "Kamera ✕", 1]);
+  await kd.onclick(); esit([giden, kd.textContent, sorulan], [["on", ""], "Kamera", 1]);
+})().catch(e => { console.error(e); process.exit(1); });
 """
     _s = subprocess.run(["node", "-e", _DENE, _sd], capture_output=True, text=True, encoding="utf-8")
     assert _s.returncode == 0, _s.stderr

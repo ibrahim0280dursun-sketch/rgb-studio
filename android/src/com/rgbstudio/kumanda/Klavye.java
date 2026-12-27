@@ -64,9 +64,9 @@ class Klavye extends LinearLayout {
         this.kapandi = kapandi;
         kayit = a.getSharedPreferences("kumanda", Activity.MODE_PRIVATE);
         yogunluk = getResources().getDisplayMetrics().density;
-        zemin = renk("--zemin", 0xFF0D0817);
-        yazi = renk("--yazi", Color.WHITE);
-        vurgu = renk("--vurgu", 0xFFA855F7);
+        zemin = renk(kayit, "--zemin", 0xFF0D0817);
+        yazi = renk(kayit, "--yazi", Color.WHITE);
+        vurgu = renk(kayit, "--vurgu", 0xFFA855F7);
         for (String k : new String[]{"sc:1D", SHIFT, "sc:38", ALTGR, FN}) ekler.put(k, 0);
         setOrientation(VERTICAL);
         setVisibility(GONE);
@@ -93,7 +93,7 @@ class Klavye extends LinearLayout {
     }
 
     /** Bilgisayardaki temanın rengi (MainActivity.renkle ile aynı kayıt). */
-    private int renk(String ad, int yoksa) {
+    private static int renk(SharedPreferences kayit, String ad, int yoksa) {
         try {
             return Color.parseColor(new JSONObject(kayit.getString("tema", "")).getString(ad).substring(0, 7));
         } catch (Exception e) {
@@ -108,10 +108,14 @@ class Klavye extends LinearLayout {
         return d;
     }
 
-    /** Klavyenin renkleri; ek ekrandaki ⌨ düğmesi de bununla boyanır. */
-    void boya(TextView t) {
-        t.setTextColor(yazi);
-        t.setBackground(zeminCiz(zemin));
+    /** Klavyenin renkleri: ek ekrandaki ⌨ ve ✕ düğmeleri (klavye kurulmadan da boyanır). */
+    static void boya(TextView t) {
+        SharedPreferences kayit = t.getContext().getSharedPreferences("kumanda", Activity.MODE_PRIVATE);
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(renk(kayit, "--zemin", 0xFF0D0817));
+        d.setCornerRadius(6 * t.getResources().getDisplayMetrics().density);
+        t.setTextColor(renk(kayit, "--yazi", Color.WHITE));
+        t.setBackground(d);
     }
 
     private void yaz() {
