@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.94
+- Düğmeler artık arka plana karışmaz: Tema > Renkler'e "Düğme" ve "Üzerine gelince" renkleri eklendi. Eski temalarda ikisi de temanın yüzey renginden kendiliğinden bulunur.
+- Tema sayfasında HTML ve CSS ile kendi kaydırıcını da ekleyebilirsin: yatay (yüzde kaydırıcıları) ve dikey (telefondaki yatay ızgara).
+- Düğme ve kaydırıcı ekleme pencerelerinde hazır bir örnek ("Örneği yükle") ve neyi nasıl değiştireceğini anlatan bir liste var.
+- Telefon uygulaması: "Güncellemeyi denetle" düğmesinde yüklü sürüm, yenisi varsa onun numarası da yazar.
+
 ## 14.93
 - Ses: Arctis Nova 3P Wireless da tanınıyor. Kulaklığı açınca ses çıkışı ve mikrofonu varsayılan olur, kapatınca önceki cihazlara döner; SteelSeries GG'nin açık olması gerekmez. İlk takıldığında öncelik sırasının en üstüne kendiliğinden konur, Arctis Nova 4 ile birlikte kullanılabilir
 - Ses: "Ses girişi de değişsin" kulaklık açıkken de hemen işler: kapatınca giriş önceki mikrofona döner, açınca kulaklığın mikrofonuna geçer. Mikrofonu takmadığın zaman kapatman yeter

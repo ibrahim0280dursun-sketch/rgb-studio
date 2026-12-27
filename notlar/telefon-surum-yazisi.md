@@ -1,1 +1,0 @@
-- Telefon uygulaması: "Güncellemeyi denetle" düğmesinde yüklü sürüm, yenisi varsa onun numarası da yazar.
