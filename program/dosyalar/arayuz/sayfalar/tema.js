@@ -212,30 +212,77 @@ sayfalar.tema = (() => {
     }));
     return d;
   }
-  // ---- kendi düğmelerim (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur) ----
+  // ---- kendi düğmelerim ve kaydırıcılarım (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur, surguKur) ----
+  // ornek: kullanıcının üstünde oynayacağı çalışan tasarım; rehber: pencerede hep görünen "ne neyi değiştirir" listesi
+  const surguOrnek = (yon, kalin, uzun, gecis) => `.ornek {
+  ${kalin}: 12px;            /* çubuğun kalınlığı (en çok 40px) */
+  border-radius: 6px;     /* çubuğun köşesi */
+  /* dolu kısım, sonra boş kısım */
+  background: linear-gradient(${gecis}, ${yon === "dikey" ? "var(--renk, var(--vurgu))" : "var(--vurgu)"} var(--dolu), #00000066 var(--dolu));
+}
+.ornek::-webkit-slider-thumb {
+  ${kalin}: 22px;            /* tutamağın çubuğa göre eni */
+  ${uzun}: 22px;             /* tutamağın çubuk boyunca uzunluğu */
+  border-radius: 50%;     /* %50 = yuvarlak, 0 = köşeli */
+  background: #ffffff;    /* tutamağın rengi */
+  border: 3px solid var(--vurgu);
+}
+.ornek:hover::-webkit-slider-thumb {
+  box-shadow: 0 0 10px var(--vurgu);   /* üzerine gelince parıltı */
+}`;
+  const TEMA_RENK = ["var(--vurgu)", "Sabit renk yerine temanın rengi; tema değişince o da değişir. Ötekiler: --vurgu2, --dugme, --dugme-ustune, --yazi, --onay, --tehlike"];
+  const surguRehber = (yon, kalin) => [
+    [`${kalin}`, "Çubuğun kalınlığı, en çok 40px"], ["background", "Çubuğun rengi; dolu ve boş kısmı burada ayrılır"],
+    ["var(--dolu)", "Kaydırıcının yüzdesi: dolu kısım burada biter"], ["border-radius", "Köşelerin yuvarlaklığı"],
+    ["::-webkit-slider-thumb", "Tutamak: eni, boyu, rengi, çerçevesi, gölgesi"], [":hover  :active", "Üzerine gelince ve tutunca"], TEMA_RENK,
+    ...(yon === "dikey" ? [["var(--renk)", "Izgarada o tuşa seçtiğin renk"]] : []),
+    ["Değişmeyenler", "Uzunluğu, yeri ve yönü program verir; animasyon (@keyframes) ve internetten resim kullanılmaz"]];
+  const surgu = (yon, kalin, uzun, gecis) => ({ bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
+    html: '<input type="range" class="ornek">', css: surguOrnek(yon, kalin, uzun, gecis), rehber: surguRehber(yon, kalin) });
+  const TASARIM = {
+    kendi: { bos: "Programın düğmesi", yeni: "Düğme ekle", duzenle: "Düğmeyi düzenle", ad: "Benim düğmem", bulunamadi: "Bu HTML'de düğme bulunamadı.",
+      html: '<button class="ornek">Düğme</button>', css: `.ornek {
+  background: linear-gradient(135deg, #7c3aed, #2563eb);   /* zemin: tek renk de olur */
+  color: #ffffff;                      /* yazının rengi */
+  border: 1px solid #a78bfa;           /* çerçeve: kalınlık, biçim, renk */
+  border-radius: 10px;                 /* köşe */
+  box-shadow: 0 4px 12px #7c3aed66;    /* gölge */
+  transition: .2s;                     /* geçişin süresi */
+}
+.ornek:hover {                         /* üzerine gelince */
+  background: linear-gradient(135deg, #9333ea, #3b82f6);
+  box-shadow: 0 6px 18px #7c3aedaa;
+}
+.ornek:active {                        /* tıklayınca */
+  transform: scale(.96);
+}`, rehber: [["background", "Düğmenin zemini"], ["color", "Yazının rengi"], ["border", "Çerçevesi"], ["border-radius", "Köşelerin yuvarlaklığı"], ["box-shadow", "Gölge ya da parıltı"],
+        [":hover  :active", "Üzerine gelince ve tıklayınca"], ["@keyframes", "Sürekli oynayan animasyon"], TEMA_RENK,
+        ["Değişmeyenler", "Yazısını, boyunu, yerini ve yazı boyutunu program verir; internetten resim kullanılmaz"]] },
+    kendi_yatay: surgu("yatay", "height", "width", "to right"),
+    kendi_dikey: surgu("dikey", "width", "height", "to top"),
+  };
   // Bölüm ve penceresi .kendisiz: yapıştırılan tasarım ne olursa olsun buradaki düğmeler hep programınki
-  function kendiBolum() {
-    const kutu = el("div", "kendisiz");
-    const sec = d => { degis("kendi", d); bolumCiz(); };
+  function kendiBolum(tur, ...ust) {
+    const kutu = el("div", "kendisiz"), T = TASARIM[tur];
+    const sec = d => { degis(tur, d); bolumCiz(); };
     function bolumCiz() {
-      const liste = [...v.dugmeler, ...(t.kendi && !v.dugmeler.some(d => d.ad === t.kendi.ad) ? [t.kendi] : [])];
+      const eklenen = v.tasarimlar[tur], liste = [...eklenen, ...(t[tur] && !eklenen.some(d => d.ad === t[tur].ad) ? [t[tur]] : [])];
       const satir = (yazi, d, ...ek) => {
-        const s = el("div", "satir"), secili = (t.kendi?.ad || null) === (d?.ad || null);
+        const s = el("div", "satir"), secili = (t[tur]?.ad || null) === (d?.ad || null);
         s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => sec(d)));
         return s;
       };
-      kutu.replaceChildren(
-        ipucu("Bir siteden (örneğin uiverse.io) kopyaladığın düğmenin HTML ve CSS'ini yapıştır; bütün düğmeler o görünümü alır. Boyları ve yazı boyunu program verir, tasarımın yalnızca görünüşü kullanılır. Tasarım temayla birlikte saklanır ve paylaşılır."),
-        satir("Programın düğmesi", null),
-        ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => dugmeDuzenle(d, bolumCiz)), dugme("Sil", "kucuk tehlike", async () => {
-          if (!(await onayla(`'${d.ad}' düğmesi silinsin mi? Onu kullanan temalar programın düğmesine döner.`, "Sil", true))) return;
-          await py("dugme_sil", d.ad);
+      kutu.replaceChildren(...ust,
+        satir(T.bos, null),
+        ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, bolumCiz)), dugme("Sil", "kucuk tehlike", async () => {
+          if (!(await onayla(`'${d.ad}' tasarımı silinsin mi? Onu kullanan temalar programınkine döner.`, "Sil", true))) return;
+          await py("dugme_sil", d.ad, tur);
           v = await py("temalar");
-          if (t.kendi?.ad === d.ad) { t.kendi = null; onizle(); }
+          if (t[tur]?.ad === d.ad) { t[tur] = null; onizle(); }
           bolumCiz();
         }))),
-        esit(dugme("＋  Düğme ekle…", "", () => dugmeDuzenle(null, bolumCiz))));
-      if (t.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
+        esit(dugme(`＋  ${T.yeni}…`, "", () => tasarimDuzenle(tur, null, bolumCiz))));
+      if (tur === "kendi" && t.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
         const s = secim(KIMDEN, k, x => { degis(k, x); s.goster(); });
         kutu.append(aciklama(yazi, "etiket"), s);
       }
@@ -243,43 +290,57 @@ sayfalar.tema = (() => {
     bolumCiz();
     return kutu;
   }
-  async function dugmeDuzenle(d, bitince) {
-    const p = pencereAc(d ? "Düğmeyi düzenle" : "Düğme ekle", true), hata = el("p", "uyari"), bos = () => {};
+  async function tasarimDuzenle(tur, d, bitince) {
+    const T = TASARIM[tur], p = pencereAc(d ? T.duzenle : T.yeni, true), hata = el("p", "uyari"), bos = () => {};
     p.d.classList.add("kendisiz");
-    const alan = (etiketi, tur, deger, ornek) => {
-      const g = el(tur), l = el("label", "kendi-alan");
+    const rehber = el("dl", "kendi-rehber");
+    for (const [kod, anlam] of T.rehber) rehber.append(el("dt", null, kod), el("dd", null, anlam));
+    const ornekle = dugme("Örneği yükle", "", () => { isim.value ||= T.ad; html.value = T.html; css.value = T.css; goster(); });
+    p.govde.append(aciklama("Örneği yükle, renkleri ve sayıları değiştir; sonucu önizlemede hemen görürsün. Bir siteden (örneğin uiverse.io) kopyaladığın HTML ve CSS'i de yapıştırabilirsin."), esit(ornekle));
+    let sayac = 0;
+    const alan = (etiketi, tag, deger, ornek) => {
+      const g = el(tag), l = el("label", "kendi-alan");
       g.value = deger || ""; g.placeholder = ornek; g.spellcheck = false;
       g.addEventListener("input", () => { clearTimeout(sayac); sayac = setTimeout(goster, 250); });
       l.append(el("span", null, etiketi), g);
       p.govde.append(l);
       return g;
     };
-    let sayac = 0;
-    const isim = alan("Ad", "input", d?.ad, "Neon düğme"), html = alan("HTML", "textarea", d?.html, '<button class="btn"><span>Düğme</span></button>'), css = alan("CSS", "textarea", d?.css, ".btn { background: linear-gradient(45deg, #f06, #60f); }");
-    isim.maxLength = 40; html.maxLength = 4000; css.maxLength = 20000;
-    const ornek = esit(dugme("Düğme", "", bos), dugme("Ana düğme", "ana", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
+    const isim = alan("Ad", "input", d?.ad, T.ad), html = alan("HTML", "textarea", d?.html, T.html), css = alan("CSS", "textarea", d?.css, ".ornek { … }");
+    isim.maxLength = 40; html.maxLength = 4000; css.maxLength = 20000; css.rows = 9;
+    let ornek;
+    if (!T.yon) ornek = esit(dugme("Düğme", "", bos), dugme("Ana düğme", "ana", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
+    else {
+      const k = kaydirici("Örnek", 0, 100, 60, x => "%" + x);
+      ornek = el("div", "surgu-ornek " + T.yon);
+      ornek.append(T.yon === "dikey" ? k.giris : k);
+    }
     ornek.classList.add("kendi-ornek");
-    p.govde.append(el("div", "baslik-alt", "Önizleme"), ornek, hata);
-    const tasarim = () => ({ ad: isim.value.trim(), html: html.value, css: css.value });
+    p.govde.append(el("div", "baslik-alt", "Önizleme"), ornek, hata, el("div", "baslik-alt", "Neyi nasıl değiştirirsin"), rehber);
+    const giydir = x => {
+      if (T.yon) return surguYaz(T.yon, x, `.surgu-ornek.${T.yon} input[type=range]:not(#_)`);
+      const stil = document.documentElement.style;
+      return kendiYaz(ornek, "kendi-dene", x, { ...t, tema: Object.fromEntries(["--vurgu", "--onay", "--tehlike"].map(k => [k, stil.getPropertyValue(k)])) });
+    };
     function goster() {
-      const dolu_ = html.value.trim() && css.value.trim(), stil = document.documentElement.style;
-      const oldu = kendiYaz(ornek, "kendi-dene", dolu_ ? tasarim() : null, { ...t, tema: Object.fromEntries(["--vurgu", "--onay", "--tehlike"].map(k => [k, stil.getPropertyValue(k)])) });
-      hata.textContent = dolu_ && !oldu ? "Bu HTML'de düğme bulunamadı." : "";
+      const dolu_ = html.value.trim() && css.value.trim(), oldu = giydir(dolu_ ? { ad: isim.value.trim(), html: html.value, css: css.value } : null);
+      ornekle.disabled = !!(html.value.trim() || css.value.trim());      // yazılanın üstüne yazmasın
+      hata.textContent = dolu_ && !oldu ? T.bulunamadi : "";
       return oldu;
     }
     p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme("Kaydet", "onay", async () => {
       if (html.value.trim() && css.value.trim() && !goster()) return;
-      const r = await py("dugme_kaydet", d?.ad ?? null, isim.value, html.value, css.value);
+      const r = await py("dugme_kaydet", d?.ad ?? null, isim.value, html.value, css.value, tur);
       if (r.hata) hata.textContent = r.hata; else p.kapat(r.dugme);
     }));
     goster();
     const yeni = await p.bitti;
     clearTimeout(sayac);
-    kendiYaz(ornek, "kendi-dene", null);
+    giydir(null);
     if (!yeni) return;
     v = await py("temalar");
-    if (!d) degis("kendi", yeni);
-    else if (t.kendi?.ad === d.ad) { t.kendi = yeni; onizle(); }
+    if (!d) degis(tur, yeni);
+    else if (t[tur]?.ad === d.ad) { t[tur] = yeni; onizle(); }
     bitince();
   }
   function arkaPlan() {
@@ -344,10 +405,14 @@ sayfalar.tema = (() => {
       aciklama("Üzerine gelince", "etiket"), ustune, ayar("Parlama", "hover", 0, 100, yuzde),
       aciklama("Tıklayınca", "etiket"), basinca, ayar("Koyulaşma", "press", 0, 100, yuzde),
       ayar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
-      el("div", "baslik-alt", "Kendi düğmelerim"), kendiBolum(),
+      el("div", "baslik-alt", "Kendi düğmelerim"),
+      ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."), kendiBolum("kendi"),
       el("div", "baslik-alt", "Kaydırıcılar"),
       aciklama("Dikey: sayfaların kaydırma çubuğu", "etiket"), cubuk,
       aciklama("Yatay: yüzde kaydırıcıları", "etiket"), surgu,
+      el("div", "baslik-alt", "Kendi kaydırıcılarım"),
+      ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: telefondaki yatay ızgaranın kaydırıcıları. Ekolayzır bantları değişmez. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
+      kendiBolum("kendi_yatay", aciklama("Yatay: yüzde kaydırıcıları", "etiket")), kendiBolum("kendi_dikey", aciklama("Dikey: telefondaki yatay ızgara", "etiket")),
       el("div", "baslik-alt", "Arka plan"), arkaPlan(),
       el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
     kok.replaceChildren(duzen);

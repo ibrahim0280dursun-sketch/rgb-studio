@@ -1,0 +1,3 @@
+- Düğmeler artık arka plana karışmaz: Tema > Renkler'e "Düğme" ve "Üzerine gelince" renkleri eklendi. Eski temalarda ikisi de temanın yüzey renginden kendiliğinden bulunur.
+- Tema sayfasında HTML ve CSS ile kendi kaydırıcını da ekleyebilirsin: yatay (yüzde kaydırıcıları) ve dikey (telefondaki yatay ızgara).
+- Düğme ve kaydırıcı ekleme pencerelerinde hazır bir örnek ("Örneği yükle") ve neyi nasıl değiştireceğini anlatan bir liste var.

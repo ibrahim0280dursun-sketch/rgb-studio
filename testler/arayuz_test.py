@@ -125,7 +125,7 @@ k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
 
 # --- 4a2) Tema sayfası: kaydetme, doğrulama, eski ayarlardan geçiş, yazı tipi dosyası
 v = k.temalar(); json.dumps(v)
-assert len(v["anahtarlar"]) == 9 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
+assert len(v["anahtarlar"]) == 11 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
 assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(None, " ", _mor)
 g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
@@ -160,9 +160,20 @@ g = k.tema_kaydet(None, "Düğmeli", {**_mor, "kendi": _dg(), "kendi_renk": "tem
 _kod = k.tema_kod("Düğmeli"); assert r.theme_from_text(_kod)[1]["kendi"] == _dg()
 k.dugme_kaydet("Neon", "Neon 9", _dg()["html"], "i{}"); assert k._gorunum()["kendi"] == _dg("Neon 9", "i{}") and k._gorunum()["tema"]["--kendi"] != g["tema"]["--kendi"]
 k.dugme_kaydet(None, "Neon", "<b>x</b>", "b{}"); _ad = k.tema_ice(_kod)["ad"]      # paylaşılan temanın düğmesi: aynı adla başkası var
-assert [x["ad"] for x in k.temalar()["dugmeler"]] == ["Neon", "Neon 2", "Neon 9"] and app.user_themes[-1]["colors"]["kendi"] == _dg("Neon 2")
+assert [x["ad"] for x in k.temalar()["tasarimlar"]["kendi"]] == ["Neon", "Neon 2", "Neon 9"] and app.user_themes[-1]["colors"]["kendi"] == _dg("Neon 2")
 k.dugme_sil("Neon 9"); assert k._gorunum()["kendi"] is None and [x["ad"] for x in json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["kendi_dugmeler"]] == ["Neon", "Neon 2"]
-app.s["kendi_dugmeler"] = "bozuk"; assert k.temalar()["dugmeler"] == []; app.s["kendi_dugmeler"] = []
+app.s["kendi_dugmeler"] = "bozuk"; assert k.temalar()["tasarimlar"]["kendi"] == []; app.s["kendi_dugmeler"] = []
+# kaydırıcı tasarımları aynı yoldan: listeleri ayrıdır, kodla taşınır, silinince tema da değişir
+_sg = _dg("Çubuk", ".b { height: 9px }", "<input type=range class=b>")
+assert k.dugme_kaydet(None, "Çubuk", _sg["html"], _sg["css"], "kendi_dikey") == {"dugme": _sg} and k.temalar()["tasarimlar"] == {"kendi": [], "kendi_yatay": [], "kendi_dikey": [_sg]}
+g = k.tema_kaydet(None, "Çubuklu", {**_mor, "kendi_dikey": _sg}); assert g["kendi_dikey"] == _sg and g["kendi_yatay"] is None and g["tema"]["--kendi"]
+_kod2 = k.tema_kod("Çubuklu"); k.dugme_sil("Çubuk", "kendi_dikey"); assert k._gorunum()["kendi_dikey"] is None and "--kendi" not in k._gorunum()["tema"]
+_ad2 = k.tema_ice(_kod2)["ad"]; assert k.temalar()["tasarimlar"]["kendi_dikey"] == [_sg]; k.dugme_sil("Çubuk", "kendi_dikey")
+for x in ("Çubuklu", _ad2): k.tema_sil(x)
+# düğme rengi: eski temada yüzeyden ayrışan, şeffaf olmayan bir ton; seçilen renk aynen kalır
+for x in (*r.BUILTIN_THEMES.values(), {"surface": "#10203040", "button": "bozuk"}):
+    x = r.theme_full(x); assert len(x["button"]) == len(x["button_hover"]) == 7 and len({x["surface"][:7], x["button"], x["button_hover"]}) == 3, x
+assert k.tema_onizle({**_mor, "button": "#010203", "button_hover": "#04050680"})["tema"]["--dugme"] == "#010203" and k.tema_onizle({**_mor, "button_hover": "#04050680"})["tema"]["--dugme-ustune"] == "#04050680"
 for x in ("Düğmeli", _ad): k.tema_sil(x)
 # ayıklama (gorunum.js: kendiKur) gerçek tarayıcı motorunda, penceresiz: yapıştırılan HTML çalışmaz, CSS düğmenin dışına çıkamaz
 import shutil, subprocess
@@ -211,6 +222,19 @@ window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</
   // uzunluk sınırı ve renk
   olmali(kdKis("0 0 9999px #1e90ff", 40) === "0 0 40px #1e90ff" && kdKis("0 0 1e9px red", 40) === "0 0 40px red" && kdKis("-99em 2px", 40) === "-2.5em 2px" && kdKis("5vw", 40) === null && kdKis("calc(9px*9)", 40) === null && kdKis("0-9999px", 40) === null, "kdKis");
   olmali(kdDonusum("translateY(-6px)") && !kdDonusum("scale(0)") && !kdDonusum("translateX(900px)") && !kdDonusum("rotateY(90deg)") && !kdDonusum("translate(100vw)"), "kdDonusum"); olmali(kdBoya("1px solid #808080", "#ff0000") === "1px solid #808080" && kdBoya("0 0 #00f", "#ff0000").includes("oklch("), "kdBoya");
+  // kaydırıcı tasarımı (surguKur): görünüş uygulanır, sayfa ve uzunluk değişmez
+  kendiYaz(document.body, "kendi", null);
+  const kay = document.createElement("div"); kay.innerHTML = '<div style="display:flex;width:300px"><input type="range" id="yy"></div><div class="deste-kay" style="height:200px;display:flex;flex-direction:column"><input type="range" id="dd"></div>'; document.body.append(kay);
+  const yy = q("#yy"), dd = q("#dd"), sg = (yon, css, html = '<div class="w"><input type="range" class="s"></div>') => surguYaz(yon, { ad: "x", html, css }), sgk = () => [...document.adoptedStyleSheets].flatMap(s => [...s.cssRules]).map(r => r.cssText).join("\n");
+  document.body.dataset.surgu = "neon"; const p1 = JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])), en = yy.offsetWidth, ddOnce = cs(dd).backgroundColor;
+  olmali(sg("yatay", ":root{--r:rgb(1,2,3)} .w{--k:9px;display:none} .s{height:var(--k);width:900px;background:var(--r);position:fixed} .s::-webkit-slider-thumb{width:20px;background:lime} .s:hover::-webkit-slider-thumb{width:24px}"), "kaydırıcı giyilmedi");
+  olmali(yy.offsetHeight === 9 && yy.offsetWidth === en && cs(yy).backgroundColor === "rgb(1, 2, 3)" && cs(yy).position === "static" && cs(dd).backgroundColor === ddOnce, "yatay görünüm " + yy.offsetHeight + " " + yy.offsetWidth);
+  olmali(/hover: hover[^]*:hover::-webkit-slider-thumb/.test(sgk()) && sgk().includes("width: 24px"), "tutamak kuralı");
+  olmali(sg("dikey", ".s{width:14px;height:5px;background:rgb(4,5,6)}") && dd.offsetWidth === 14 && dd.offsetHeight > 100 && cs(dd).writingMode === "vertical-lr" && cs(yy).backgroundColor === "rgb(1, 2, 3)", "dikey görünüm " + dd.offsetWidth + " " + dd.offsetHeight);
+  for (const yon of ["yatay", "dikey"]) sg(yon, "body,p,*,.w,#p,.dugme{color:rgb(9,9,9);display:none!important} @import url(//kotu.test/s1); .s{position:fixed;inset:0;height:9999px;width:9999px;background:url(//kotu.test/s2);box-shadow:0 0 0 9999px red;--a:url(//kotu.test/s3);transform:scale(9);opacity:0;pointer-events:none} .s, p{outline:9999px solid red} .s::-webkit-slider-thumb{width:9999px;box-shadow:0 0 0 9999px red;transform:scale(50);content:url(//kotu.test/s4)} .s::before{content:'x'}");
+  olmali(!/kotu|9999px|fixed|scale\((9|50)|before|display/.test(sgk()) && JSON.stringify([...cs(q("#p"))].map(x => cs(q("#p"))[x])) === p1 && yy.offsetHeight <= 40 && dd.offsetWidth <= 40, "kaydırıcı taştı: " + sgk());
+  sg("yatay", ".s{overflow:hidden} .s::-webkit-slider-thumb{box-shadow:-407px 0 0 400px red}"); olmali(cs(yy).overflow === "hidden" && sgk().includes("400px"), "gölgeyle dolan çubuk");
+  olmali(!sg("yatay", "a{}", "<button>x</button>") && !performance.getEntriesByType("resource").some(r => /kotu/.test(r.name)), "kaydırıcısız HTML"); surguYaz("yatay", null); surguYaz("dikey", null); olmali(!document.adoptedStyleSheets.length, "kaydırıcı geri alınmadı");
   q("#sonuc").textContent = "tamam";
 } catch (h) { document.getElementById("sonuc").textContent = "HATA " + h.stack; } })();
 </script>""")

@@ -172,8 +172,8 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-tus .ad, .deste-kay .ad { max-width: 100%; font-size: .9em; line-height: 1.15; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .deste-tus .ad, .deste-kay .ad { flex: none; }      /* sıkışınca yarım satır kalmasın */
 @media (max-height: 480px) { .sik .ad { -webkit-line-clamp: 1; } }
-.deste-tus.renkli { background: color-mix(in srgb, var(--renk) 30%, transparent); border-color: color-mix(in srgb, var(--renk) 70%, transparent); }
-.deste-tus.renkli.secili { background: color-mix(in srgb, var(--renk) 65%, transparent); border-color: var(--renk); }
+.deste-tus.renkli { background: color-mix(in srgb, var(--renk) 30%, var(--dugme)); border-color: color-mix(in srgb, var(--renk) 70%, transparent); }
+.deste-tus.renkli.secili { background: color-mix(in srgb, var(--renk) 65%, var(--dugme)); border-color: var(--renk); }
 .deste-tus.secili { box-shadow: 0 0 14px color-mix(in srgb, var(--renk, var(--vurgu)) calc(var(--parilti) * 100%), transparent); }
 #deste .deste-tus.bekliyor { opacity: .5; transition: opacity .1s .15s; }      /* yanıt hemen gelirse hiç solmaz */
 .deste-tus.bos-yer { opacity: .3; border-style: dashed; background: none; font-size: 1.4em; }
@@ -192,8 +192,13 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-kay.kisik .dolgu { opacity: .3; }
 .deste-kay:has(input:focus-visible) { outline: 2px solid var(--yazi); outline-offset: 1px; }
 #deste.duzen .deste-kay { border-style: dashed; }
-/* widget: birden çok yer kaplar (yeri deste.js'te); içindeki düğmeler eşit boydadır */
-.deste-widget { box-sizing: border-box; padding: 8px 10px; gap: 6px; align-items: stretch; justify-content: space-between; text-align: left; cursor: default; overflow: hidden; }
+/* kullanıcının dikey kaydırıcısı (gorunum.js: surguYaz): kareyi dolduran renk yerine çubuğun kendisi görünür; parmağı yine kare izler */
+body.kendi-dikey .deste-kay .dolgu { display: none; }
+body.kendi-dikey .deste-kay b { order: -2; }
+body.kendi-dikey .deste-kay input { order: -1; position: relative; inset: auto; flex: 1 1 0; min-height: 0; margin: 0; opacity: 1; }
+body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
+/* widget: birden çok yer kaplar (yeri deste.js'te); içindeki düğmeler eşit boydadır. Zemini düğme değil yüzey rengidir: düğmeleri ondan ayrışsın */
+.deste-widget { background: color-mix(in srgb, var(--yuzey) 75%, transparent); box-sizing: border-box; padding: 8px 10px; gap: 6px; align-items: stretch; justify-content: space-between; text-align: left; cursor: default; overflow: hidden; }
 .deste-widget:not(.uzun) { padding: 5px 10px; }
 .deste-widget .w-baslik, .deste-widget .w-alt { font-size: .85em; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deste-widget .w-alt:empty, .deste-widget:not(.uzun) > .w-alt { display: none; }

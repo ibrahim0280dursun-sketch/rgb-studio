@@ -116,6 +116,8 @@ DEFAULTS = {
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "kendi_dugmeler": [],      # Tema > Kendi düğmelerim: [{"ad", "html", "css"}] (tema.dugme_temizle)
+    "kendi_yataylar": [],      # Tema > Kendi kaydırıcılarım: aynı biçimde
+    "kendi_dikeyler": [],
     "user_themes": [],         # [{"name", "colors": tema.theme_full biçimi: renkler + bütün görünüm ayarları}]
     "dev_ads": False,          # Geliştirici: reklam alanlarını test için göster (Project Ads hazırlığı)
     "license_key": "",         # Project Ads: destekçi anahtarı (varsa reklam yok)

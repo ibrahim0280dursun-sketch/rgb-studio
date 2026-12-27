@@ -27,7 +27,7 @@ from .reklam import ads_enabled, TEST_ADS
 from . import ses_eklenti
 from .ses_cikis import OUTPUTS
 from .sistem import autostart_enabled, ekrandan_renk, missing_packages, relaunch, set_autostart
-from .tema import theme_full, UI_CHOICES
+from .tema import TASARIMLAR, theme_full, UI_CHOICES
 from .tepkiler import INPUT
 from .ham_girdi import input_devices
 from . import dpi as _dpi
@@ -44,7 +44,7 @@ from .kopru_telefon import KopruTelefon, KURAL_YOK
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
-            "accent2": "--vurgu2", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
+            "accent2": "--vurgu2", "button": "--dugme", "button_hover": "--dugme-ustune", "text": "--yazi", "danger": "--tehlike", "success": "--onay"}
 SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi destek sayfası açılınca değişecek
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
@@ -253,9 +253,9 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         if not taslak and self._renk_kaynagi() == "duvar":
             t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
-             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), "kendi": t["kendi"]}
-        if t["kendi"]:                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
-            d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([t["kendi"], t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))
+             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), **{k: t[k] for k in TASARIMLAR}}
+        if any(t[k] for k in TASARIMLAR):                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
+            d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([*(t[k] for k in TASARIMLAR), t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))
         if t["arkaplan"] == "we":
             we = (duvar.son() if taslak or telefondan else duvar.liste()).get(t["duvar"])
             if we:
