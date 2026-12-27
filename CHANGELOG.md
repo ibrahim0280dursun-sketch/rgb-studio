@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.79
+- Tuş tepkileri, kısayollar ve tuş atamaları artık Windows'u programın kendi koduyla dinliyor; `pynput` ve `six` paketleri kalktı
+- Fare hareketi artık programın süzgecinden geçmeden iletiliyor
+
 ## 14.78
 - Tuş ızgarasındaki **Kamera** düğmesi yayın sürerken **Kamera ✕** olur: aynı düğmeye yeniden dokununca yayın kapanır.
 - Ek ekranda ⌨ düğmesinin üstünde **✕** düğmesi var: ek ekranı kapatır. İkisi de sürüklenip kenara çekilebilir.
