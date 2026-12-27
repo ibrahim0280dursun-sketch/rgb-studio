@@ -85,6 +85,8 @@ DEFAULTS = {
     "renk_kaynak": "",       # renk uyumu: "" kapalı | "duvar" | "tema" (Kopru._renk_uygula)
     "renk_son": None,        # duvar kağıdında bulunan son [birinci, ikinci] renk; açılışta tema hemen o renkte gelsin
     "renk_gorev": None,      # görev çubuğunun boyanmadan önceki renkleri; None = boyalı değil
+    "duvar_oto": True,       # ekran takılıp çıkarılınca o ekran sayısına uyan duvar kağıdına geçilir (Kopru._duzen_bak)
+    "duvar_duzen": {},       # {"son": ekran sayısı, ekran.anahtar: o dizilişte son kullanılan duvar-studio-* klasörü}
     "we_path": "",           # Wallpaper Engine klasörü (Tema sayfası); boş = Steam'den bulunur
     "dpi": {},               # fare DPI kademeleri (dpi.py)
     "keys": {"on": False, "profiles": [], "macros": []},     # tuş atamaları ve makrolar (tuslar.py)

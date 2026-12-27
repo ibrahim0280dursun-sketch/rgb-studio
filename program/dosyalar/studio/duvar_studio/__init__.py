@@ -2,9 +2,11 @@
 Kopru.duvar olarak sayfaya açılır: editor.js py("kaydet", ...) -> pywebview.api.duvar.kaydet(...).
 
 Dosyalar: ekran.py (bağlı ekranlar), kutuphane.py (WE kütüphanesi, scene.pkg görseli), proje.py (kaydet / aç / uygula).
-Bağlı olduğu modüller: duvar (Steam klasörleri), ayarlar (APP_DIR)
+Bağlı olduğu modüller: duvar (Steam klasörleri), ayarlar (APP_DIR), surec (Wallpaper Engine açık mı)
 """
 
+import base64
+import io
 import mimetypes
 import os
 import re
@@ -101,7 +103,8 @@ class Duvar:
     Beklenen hatalar {"hata": metin} olarak döner."""
 
     def __init__(self, kopru):
-        self._kopru, self._klasor, self._kirli = kopru, None, False
+        self._kopru, self._kirli = kopru, False
+        self._klasorler = {}                # açık tasarımın {ekran sayısı: klasör}ü: ekran takılınca kaydedilen, ötekinin üstüne yazmaz
         self._dosyalar, self._yazilacak, self._liste = {}, {}, {}
 
     @cached_property                        # sayfa hiç açılmazsa ne klasör ne sunucu kurulur
@@ -158,7 +161,15 @@ class Duvar:
         self._kirli = bool(kirli)
 
     def yeni(self):
-        self._klasor = None
+        self._klasorler = {}
+
+    def oto_duzen(self, acik=None):
+        """Ekran takılıp çıkarılınca uygun tasarıma geçilsin mi (Kopru._duzen_bak); acik verilirse ayarlanır."""
+        s = self._kopru._app.s
+        if acik is not None:
+            s["duvar_oto"] = bool(acik)
+            self._kopru._kaydet()
+        return bool(s["duvar_oto"])
 
     def _sec(self, ad, uzantilar):
         return self._kopru._dosya(turler=(f"{ad} ({';'.join('*' + u for u in uzantilar)})",))
@@ -179,8 +190,30 @@ class Duvar:
 
     def kutuphane(self):
         self._liste = {uuid.uuid4().hex: d for d in kutuphane.liste()}
-        return [{"kimlik": k, "ad": d["ad"], "tur": d["tur"],
-                 "onizleme": self._adres + self._ver(d["onizleme"]) if d["onizleme"] else ""} for k, d in self._liste.items()]
+        cikti = []
+        for k, d in self._liste.items():
+            sayi, arka = proje.ozet(d["klasor"]) if d["tur"] == "bizim" else (0, "")
+            cikti.append({"kimlik": k, "ad": d["ad"], "tur": d["tur"], "ekran": sayi,
+                          "onizleme": self._adres + self._ver(d["onizleme"]) if d["onizleme"] else "",
+                          "kare": {"adres": self._adres + self._ver(arka), "video": arka.lower().endswith(proje.VIDEO)} if arka and not d["onizleme"] else None})
+        return cikti
+
+    @staticmethod
+    def _resim(kare):
+        """Sayfanın veri adresi (data:image/jpeg;base64,…) -> açık dosya; boşsa ya da bozuksa None."""
+        try:
+            return io.BytesIO(base64.b64decode(kare.partition(",")[2])) if kare else None
+        except ValueError:
+            return None
+
+    def onizleme(self, kimlik, kare):
+        """Listede önizlemesi çıkmayan (eskiden kaydedilmiş, videolu) tasarımın önizlemesi; sayfa çeker."""
+        d, resim = self._liste[kimlik], self._resim(kare)
+        try:
+            if d["tur"] == "bizim" and resim:
+                proje.onizleme_ekle(d["klasor"], resim)
+        except OSError:
+            pass                            # klasöre yazılamıyor: sonraki açılışta yeniden denenir
 
     def ac(self, kimlik):
         """Bizimki: tasarımıyla açılır ve üstüne kaydedilir. İndirilen: arka planı alınır (web ise kendisi çalışır), yeni proje olur."""
@@ -214,25 +247,27 @@ class Duvar:
                 raise ValueError("Bu duvar kağıdının dosyası bulunamadı.")
         except (ValueError, OSError) as e:
             return {"hata": str(e)}
-        self._klasor = klasor
+        self._klasorler = {len(t["ekranlar"]): klasor} if klasor else {}
         return {"arka": arka, "tasarim": t, "eksik": eksik}
 
-    def kaydet(self, tasarim, kimlik, uygula):
+    def kaydet(self, tasarim, kimlik, uygula, kare=""):
         if not kutuphane.we_klasoru():
             return {"hata": "Wallpaper Engine bulunamadı. Steam'de kurulu olmalı."}
+        sayi = len(tasarim["ekranlar"])
+        ayri = bool(self._klasorler) and sayi not in self._klasorler
         try:
-            self._klasor = proje.kaydet(tasarim, self._dosyalar[kimlik], self._klasor, ekler=self._dosyalar)
-            self._dosyalar[kimlik] = proje.oku(self._klasor)[1]         # sonraki kayıtta büyük video yeniden kopyalanmasın
+            klasor = self._klasorler[sayi] = proje.kaydet(tasarim, self._dosyalar[kimlik], self._klasorler.get(sayi), ekler=self._dosyalar, kare=self._resim(kare))
+            self._dosyalar[kimlik] = proje.oku(klasor)[1]               # sonraki kayıtta büyük video yeniden kopyalanmasın
         except (ValueError, OSError) as e:
             return {"hata": f"Kaydedilemedi: {e}"}
         self.degisti(False)
         if not uygula:
-            return {"mesaj": "Kaydedildi. Wallpaper Engine kütüphanende görünür."}
+            return {"mesaj": f"{sayi} ekranlı düzen ayrıca kaydedildi, önceki de duruyor." if ayri else "Kaydedildi. Wallpaper Engine kütüphanende görünür."}
         if not proje.acik_mi():
             return {"uyari": "Kaydedildi, ama Wallpaper Engine açık değil. Onu açıp yeniden dene."}
         if len(self.ekranlar()) > 1 and proje.duzen() != 1:
             return {"uyari": "Kaydedildi. Bütün ekranlara yayılması için bir kerelik ayar gerekiyor:\n\n"
                              "1. Wallpaper Engine'i aç.\n2. Ekran seçme bölümünde \"Tek duvar kağıdını uzat\"ı seç.\n"
                              "3. Tamam'a bas, sonra burada yeniden \"Masaüstüne uygula\"ya tıkla."}
-        proje.uygula(self._klasor)
+        proje.uygula(klasor)
         return {"mesaj": "Masaüstüne uygulandı."}

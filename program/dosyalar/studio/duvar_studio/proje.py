@@ -11,7 +11,9 @@ import uuid
 from PIL import Image
 
 from ..ayarlar import APP_DIR
-from .kutuphane import _icindeki, _proje, we_klasoru
+from ..surec import surecler
+from .ekran import uzaklik
+from .kutuphane import _icindeki, _proje, liste, we_klasoru
 
 ARAYUZ = os.path.join(APP_DIR, "arayuz", "duvar")
 RESIM = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif")
@@ -63,9 +65,28 @@ def resimler(t):
     return [o for o in t["ogeler"] if o.get("tur") == "resim"] + ([t["on"]] if t.get("on") else [])
 
 
-def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None):
+def onizleme_yaz(klasor, kaynak):
+    """kaynak (dosya yolu ya da açık dosya) -> preview.jpg; açılamıyorsa False: önizleme olmadan da çalışır."""
+    try:
+        with Image.open(kaynak) as im:
+            im = im.convert("RGB")
+            im.thumbnail((512, 512))
+            im.save(os.path.join(klasor, "preview.jpg"), quality=88)
+        return True
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
+
+
+def onizleme_ekle(klasor, kaynak):
+    """Önizlemesiz kaydedilmiş duvar kağıdına sonradan önizleme koyar; tasarımına dokunmaz."""
+    p = _proje(klasor)
+    if p and onizleme_yaz(klasor, kaynak):
+        _yaz(os.path.join(klasor, "project.json"), json.dumps({**p, "preview": "preview.jpg"}, ensure_ascii=False, indent=1))
+
+
+def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None):
     """tasarim + arka plan (dosya; web ise web_hazirla'nın klasörü) -> proje klasörü. klasor verilmezse yeni klasör açılır; verilirse yalnızca bizimkinin üstüne yazar.
-    ekler: {kimlik: dosya}, resim öğelerinin ve öndeki katmanın dosyaları."""
+    ekler: {kimlik: dosya}, resim öğelerinin ve öndeki katmanın dosyaları. kare: sayfanın çektiği önizleme (açık dosya); Python video karesi okuyamaz."""
     if klasor is None or not os.path.isdir(klasor):         # açıkken Wallpaper Engine'den silinmiş olabilir
         kok = kok or os.path.join(we_klasoru(), "projects", "myprojects")
         klasor = os.path.join(kok, "duvar-studio-" + uuid.uuid4().hex[:8])
@@ -96,15 +117,8 @@ def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None):
     if web:
         shutil.copyfile(os.path.join(ARAYUZ, "kopru.js"), os.path.join(klasor, ad, "ds-kopru.js"))
         gorsel = _icindeki(os.path.join(klasor, ad), _proje(os.path.join(klasor, ad)).get("preview"))
-    if gorsel:
-        try:
-            with Image.open(gorsel) as im:
-                im = im.convert("RGB")
-                im.thumbnail((512, 512))
-                im.save(os.path.join(klasor, "preview.jpg"), quality=88)
-            p["preview"] = "preview.jpg"
-        except (OSError, ValueError):
-            pass                                            # önizleme olmadan da çalışır
+    if any(k and onizleme_yaz(klasor, k) for k in (kare, gorsel)):
+        p["preview"] = "preview.jpg"
     for js in ("cizim.js", "hava.js", "net.js", "ogeler.js"):
         shutil.copyfile(os.path.join(ARAYUZ, js), os.path.join(klasor, js))
     if web:                                                 # Wallpaper Engine çerçevede yerel sayfa açtırmaz: metni cizim.js yazar
@@ -138,6 +152,32 @@ def oku(klasor):
     return t, arka
 
 
+def ozet(klasor):
+    """(ekran sayısı, arka plan dosyası; web ise ""); bizim değilse ya da bozuksa (0, "")."""
+    try:
+        t, arka = oku(klasor)
+        return len(t["ekranlar"]), "" if t["arka"]["tur"] == "web" else arka
+    except (ValueError, TypeError, KeyError):
+        return 0, ""
+
+
+def uygun(ekranlar, acik, son):
+    """Bağlı ekranlara en uygun kayıtlı tasarımın klasörü; bu sayıda ekranı olan yoksa "". son: bu dizilişte en son kullanılanın adı, duruyorsa odur.
+    Değilse ekranların yeri ve boyu en yakın olan; eşitse açık olanla aynı adı taşıyan, sonra en yeni kaydedilen."""
+    ad, adaylar = _proje(acik).get("title"), []
+    for d in liste():
+        if d["tur"] != "bizim" or ozet(d["klasor"])[0] != len(ekranlar):
+            continue
+        if os.path.basename(d["klasor"]) == son:
+            return d["klasor"]
+        try:
+            fark = uzaklik(ekranlar, oku(d["klasor"])[0]["ekranlar"])
+        except (KeyError, TypeError, ZeroDivisionError):
+            continue
+        adaylar.append((fark, d["ad"] != ad, -os.path.getmtime(os.path.join(d["klasor"], "tasarim.js")), d["klasor"]))
+    return min(adaylar)[3] if adaylar else ""
+
+
 def we_ayari(we=None):
     """Wallpaper Engine'in masaüstü ayarı (layout, selectedwallpapers); okunamazsa None."""
     try:
@@ -157,9 +197,7 @@ def duzen(we=None):
 
 
 def acik_mi():
-    c = subprocess.run(["tasklist", "/FI", "IMAGENAME eq wallpaper64.exe", "/NH"], capture_output=True,
-                       creationflags=subprocess.CREATE_NO_WINDOW)
-    return b"wallpaper64.exe" in c.stdout.lower()
+    return bool(surecler("wallpaper64.exe"))
 
 
 def uygula(klasor):

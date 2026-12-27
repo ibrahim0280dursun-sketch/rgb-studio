@@ -6,7 +6,7 @@ const OGE = { saat: "Saat", tarih: "Tarih", muzik: "Müzik kartı", cubuk: "Ses 
 const FONT = ["Segoe UI", "Segoe UI Light", "Segoe UI Black", "Bahnschrift", "Bahnschrift Condensed", "Arial", "Arial Black", "Calibri", "Cambria", "Candara", "Comic Sans MS",
   "Consolas", "Constantia", "Courier New", "Franklin Gothic Medium", "Gabriola", "Georgia", "Impact", "Ink Free", "Lucida Console", "Palatino Linotype", "Segoe Print",
   "Segoe Script", "Sylfaen", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"];
-const TUR = { bizim: "Senin yaptığın", scene: "İndirilen: ana görseli açılır", video: "İndirilen: video", web: "İndirilen: web" };
+const TUR = { scene: "İndirilen: ana görseli açılır", video: "İndirilen: video", web: "İndirilen: web" };
 const VARSAYILAN_AD = "Duvar kağıdım";
 
 const alan = $("alan"), sahne = new Sahne($("sahne"), true);
@@ -446,13 +446,40 @@ $("dosya").onclick = () => dene(async () => {
   if (a) { await arkaKoy(a, { ...t, arka: bosArka(a.tur), on: null }); kirlet(); }      // eklenmiş saat vb. yerinde kalır
 });
 
+// Önizleme: Python videodan kare okuyamaz, kareyi sayfa çeker.
+function kareAl(k) {
+  const en = k.videoWidth || k.naturalWidth, boy = k.videoHeight || k.naturalHeight, o = Math.min(1, 512 / Math.max(en, boy)), c = yeniEl("canvas");
+  c.width = Math.round(en * o); c.height = Math.round(boy * o); c.getContext("2d").drawImage(k, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", .88);
+}
+async function dosyadanKare({ adres, video }) {
+  const k = yeniEl(video ? "video" : "img"), bekle = olay => new Promise((tamam, olmadi) => { k.addEventListener(olay, tamam, { once: true }); k.onerror = olmadi; setTimeout(olmadi, 8000); });
+  k.crossOrigin = "anonymous"; k.muted = true;
+  try {
+    let hazir = bekle(video ? "loadeddata" : "load"); k.src = adres; await hazir;
+    if (video) { hazir = bekle("seeked"); k.currentTime = Math.min(1, k.duration / 2 || 0); await hazir; }       // ilk kare çoğu videoda siyahtır
+    return kareAl(k);
+  } finally { k.removeAttribute("src"); k.load?.(); }
+}
+// Önizlemesiz kaydedilmiş olanlar: pencere açıkken sırayla çekilir ve projeye yazılır (bir kez olur).
+async function eksikOnizleme(liste) {
+  for (const [d, yer] of liste) {
+    if (!$("pencere").open) return;
+    try {
+      const img = yeniEl("img", "resim"); img.alt = ""; img.src = await dosyadanKare(d.kare);
+      yer.replaceWith(img); await py("onizleme", d.kimlik, img.src);
+    } catch { /* dosya açılamıyor: kutu resimsiz kalır */ }
+  }
+}
+
 $("kutuphane").onclick = () => dene(async () => {
-  const liste = await py("kutuphane"), k = yeniEl("div", "kutular");
+  const liste = await py("kutuphane"), bizim = yeniEl("div", "kutular"), inen = yeniEl("div", "kutular"), eksik = [];
   for (const d of liste) {
     const b = yeniEl("button", "kutu"), img = yeniEl(d.onizleme ? "img" : "div", "resim");
     b.title = d.ad;
     if (d.onizleme) { img.loading = "lazy"; img.alt = ""; img.src = d.onizleme; }
-    b.append(img, yeniEl("b", "", d.ad), yeniEl("span", "", TUR[d.tur]));
+    b.append(img, yeniEl("b", "", d.ad), yeniEl("span", "", TUR[d.tur] || (d.ekran ? d.ekran + " ekranlı" : "Tasarım dosyası bozuk")));
+    if (d.kare) eksik.push([d, img]);
     b.onclick = () => {
       if (vazgecildi()) return;
       $("pencere").close();
@@ -463,9 +490,14 @@ $("kutuphane").onclick = () => dene(async () => {
         $("ad").value = r.tasarim?.ad || d.ad; kirlet(!r.tasarim || r.eksik); mesaj(r.eksik ? "Bir resim dosyası bulunamadı, tasarımdan çıkarıldı." : "", r.eksik);
       });
     };
-    k.append(b);
+    (d.tur === "bizim" ? bizim : inen).append(b);
   }
-  pencereAc("Kütüphaneden aç", liste.length ? k : yeniEl("p", "", "Wallpaper Engine kütüphanende duvar kağıdı bulunamadı."));
+  const govde = yeniEl("div"), sekmeler = yeniEl("div", "dugmeler sekmeler");
+  const goster = k => { [...sekmeler.children].forEach((s, i) => s.setAttribute("aria-pressed", k === [bizim, inen][i]));
+    govde.replaceChildren(sekmeler, k.children.length ? k : yeniEl("p", "soluk", k === bizim ? "Burada kaydettiğin duvar kağıtları bu sekmede durur." : "Wallpaper Engine'de indirilmiş duvar kağıdı bulunamadı.")); };
+  sekmeler.append(dugme("RGB Studio ile yaptıklarım", "", () => goster(bizim)), dugme("İndirdiklerim", "", () => goster(inen)));
+  goster(bizim.children.length ? bizim : inen);
+  pencereAc("Kütüphaneden aç", govde); eksikOnizleme(eksik);
 });
 
 $("hizala").onchange = () => { t.hizala = $("hizala").checked; if (t.arka) { kirlet(); yenile(); } };
@@ -494,7 +526,8 @@ const kaydet = uygula => dene(async () => {
       arkaKimlik = kimlik;
     }
     mesaj("Kaydediliyor…");
-    const r = sonuc(await py("kaydet", { ...t, ad: $("ad").value.trim() || VARSAYILAN_AD }, arkaKimlik, uygula));
+    let kare = ""; try { if (!sahne.web) kare = kareAl(sahne.kaynak); } catch { /* önizleme olmadan da kaydedilir */ }
+    const r = sonuc(await py("kaydet", { ...t, ad: $("ad").value.trim() || VARSAYILAN_AD }, arkaKimlik, uygula, kare));
     kirli = false; mesaj(r.mesaj || "Kaydedildi.");
     if (r.uyari) pencereAc("Son bir adım", yeniEl("p", "", r.uyari), true);
   } finally { kaydediyor = false; panel(); }
@@ -507,7 +540,8 @@ sahne.sarkiYaz({ ad: "Şarkı adı", sanatci: "Sanatçı", kapak: "data:image/sv
 setInterval(() => t.arka && !gizli && sahne.olay("Audio", ornekSes(performance.now())), 60);
 
 panel();
-dene(async () => { t = bosTasarim(await py("ekranlar")); ekranBilgi(); });
+dene(async () => { t = bosTasarim(await py("ekranlar")); ekranBilgi(); $("oto-duzen").checked = await py("oto_duzen"); });
+$("oto-duzen").onchange = () => dene(async () => { await py("oto_duzen", $("oto-duzen").checked); });
 
 // ---- kabuğun çağırdıkları (sayfalar/duvar.js) ----
 // Başka sayfaya geçince tasarım açık kalır, önizleme durur; video çevirme arkada sürer.

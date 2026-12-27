@@ -34,7 +34,7 @@ TESTS = [
     ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı, klavye / fare kancası", "tuslar dpi ham_girdi kanca tepkiler"),
     ("klasor_duzeni_test", "klasör düzeni: eski düzenden taşıma, temizlik, güncelleme yedeği ve geri dönüş, sürüm zip'i", "guncelleme eski_duzen rgb_studio"),
     ("kurulum_test", "kurulum / kaldırma: silinecek klasör, sorular, açık programı kapatma, Uygulamalar kaydı, kısayol, exe'nin izinleri, tek dosyalık kurucu", "kurulum kaldirma ikon"),
-    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
+    ("duvar_test", "Duvar kağıdı sayfası: kütüphane, scene.pkg, kaydet / aç, önizleme, ekran takılınca düzen değişmesi, dosya sunucusu, çizim ve video (Node ile)", "duvar_studio ekran kutuphane proje"),
     ("gercek_pencere", "GERÇEK pencere: bütün sayfalar açılır, JavaScript hatası yok, tepsiden sayfa açma ve çıkış", "pencere"),
 ]
 TESTSIZ = "damlalik reklam zemin temel"      # ekran / Windows ister ya da örnek veridir, testlerde sahtesi kullanılır; temel her testte dolaylı çalışır

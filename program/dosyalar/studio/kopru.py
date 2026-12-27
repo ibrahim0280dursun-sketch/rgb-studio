@@ -72,6 +72,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._renk_bozuk = False
         self._renk_iz = self._renk_klasor = None  # _renk_bak: son bakılan dosya tarihleri, açık duvar kağıdının klasörü
         self._renk_hata = ""
+        self._duzen_iz = self._duzen_son = None   # _duzen_bak: son görülen ekranlar; son işlenen (ekranlar, WE ayarının tarihi)
         self._fare = Fare()
         self._izin_ekrani = izin_ekrani.IzinEkrani()
         self._ekranda = ekranda.Ekranda()

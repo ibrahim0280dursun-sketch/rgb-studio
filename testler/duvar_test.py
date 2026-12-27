@@ -1,5 +1,6 @@
 """Duvar Kağıdı sayfası: ekranlar, kütüphane, scene.pkg, kaydet / aç, dosya sunucusu; Node varsa çizim ve video testleri de çalışır."""
 
+import base64
 import json
 import os
 import re
@@ -8,7 +9,9 @@ import struct
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 
@@ -17,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(TEST), "program", "dosyalar"))
 from PIL import Image
 from studio import duvar, duvar_studio
 from studio.duvar_studio import ekran, kutuphane, proje
+from studio.kopru_gorunum import KopruGorunum
 
 
 def _s(b):
@@ -223,6 +227,130 @@ class Testler(unittest.TestCase):
                 json.dump({"file": kotu}, f)
             with self.assertRaises(ValueError):
                 kutuphane.web_sayfasi(w)
+
+    def _we(self):
+        """Sahte Wallpaper Engine klasörü; içindeki projeler kutuphane.liste'den çıkar."""
+        we = os.path.join(self.k, "steamapps", "common", "wallpaper_engine")
+        os.makedirs(os.path.join(we, "projects", "myprojects"))
+        open(os.path.join(we, "wallpaper64.exe"), "w").close()
+        for ad, deger in (("steam_kutuphaneleri", lambda: [self.k]), ("OZEL", "")):
+            y = mock.patch.object(duvar, ad, deger)
+            y.start()
+            self.addCleanup(y.stop)
+        return we
+
+    def test_onizleme(self):
+        """Videolu tasarımın önizlemesini sayfa çeker; önizlemesiz kaydedilmiş olana listelenince sonradan konur."""
+        self._we()
+        a, v = os.path.join(self.k, "a.png"), os.path.join(self.k, "v.webm")
+        Image.new("RGB", (640, 360), "red").save(a)
+        with open(v, "wb") as f:
+            f.write(b"video")
+        with open(a, "rb") as f:
+            kare = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        k = duvar_studio.Duvar(None)
+        self.addCleanup(k._kapat)
+        t = {"ad": "V", "ekranlar": [{}, {}], "ogeler": [], "arka": {}}
+        p = proje.kaydet(t, v)
+        tasarim = proje.oku(p)[0]
+        d, = k.kutuphane()
+        self.assertEqual((d["onizleme"], d["ekran"], d["kare"]["video"]), ("", 2, True))
+        k.onizleme(d["kimlik"], "data:,bozuk")
+        k.onizleme(d["kimlik"], "")
+        d, = k.kutuphane()
+        self.assertEqual(d["onizleme"], "")
+        k.onizleme(d["kimlik"], kare)
+        d, = k.kutuphane()
+        with urllib.request.urlopen(d["onizleme"]) as c, Image.open(c) as im:
+            self.assertEqual(im.size, (512, 288))
+        self.assertEqual((d["kare"], proje.oku(p)[0]), (None, tasarim))
+        os.remove(os.path.join(p, "preview.jpg"))
+        proje.kaydet(t, v, p, kare=k._resim(kare))                    # yeni kayıtta hemen
+        self.assertTrue(k.kutuphane()[0]["onizleme"])
+        # ekran sayısı değişince kaydedilen, ötekinin üstüne yazmaz; geri dönünce yine kendi klasörüne yazılır
+        r = k.ac(k.kutuphane()[0]["kimlik"])
+        kaydet = lambda n: k.kaydet({**r["tasarim"], "ekranlar": [{}] * n}, r["arka"]["kimlik"], False)["mesaj"]
+        self.assertIn("3 ekranlı düzen ayrıca", kaydet(3))
+        self.assertNotIn("ayrıca", kaydet(2) + kaydet(3))
+        self.assertEqual(sorted(d["ekran"] for d in k.kutuphane()), [2, 3])
+        self.assertEqual(len(proje.oku(p)[0]["ekranlar"]), 2)
+
+    def test_ekran_takilinca(self):
+        """Ekran sayısı değişince o düzene uyan tasarım açılır, geri dönünce önceki; başkasının duvar kağıdına dokunulmaz."""
+        we = self._we()
+        e = lambda x, y, w, h: {"x": x, "y": y, "w": w, "h": h, "birincil": not (x or y)}
+        ana, ust, alt, sag = e(0, 0, 2560, 1440), e(344, -1080, 1920, 1080), e(495, 1440, 1560, 720), e(2560, 0, 1920, 1080)
+        self.assertEqual(ekran.anahtar([ana, ust, alt]), "3:alt,üst")
+        self.assertEqual(ekran.anahtar([e(0, 0, 1280, 720), ust]), ekran.anahtar([ana, ust]))
+        self.assertEqual(ekran.uzaklik([ana, ust, alt], [ana, alt, ust]), 0)
+        a = os.path.join(self.k, "a.png")
+        Image.new("RGB", (8, 8)).save(a)
+
+        def yap(ad, zaman, *ekranlar):
+            p = proje.kaydet({"ad": ad, "ekranlar": ekranlar, "ogeler": [], "arka": {}}, a)
+            os.utime(os.path.join(p, "tasarim.js"), (zaman, zaman))
+            return p
+        iki, eski, yeni, yanda, uc = yap("A", 1, ana, ust), yap("B", 2, ana, ust), yap("C", 3, ana, ust), yap("A", 9, ana, sag), yap("A", 4, ana, ust, alt)
+        yan3 = yap("A", 9, ana, ust, sag)
+        self.assertEqual([proje.uygun(x, acik, "") for x, acik in (([ana, ust], uc), ([ana, ust], ""), ([ana, sag], uc), ([ana], uc))], [iki, yeni, yanda, ""])
+        self.assertEqual([proje.uygun([ana, ust], uc, os.path.basename(p)) for p in (eski, uc)], [eski, iki])      # son kullanılan; ekran sayısı tutmuyorsa sayılmaz
+
+        simdi, acilan, acik, saat = [[ana, ust]], [], [True], [0]
+
+        def sec(klasor, duzen=1):
+            saat[0] += 1
+            yol = os.path.join(we, "config.json")
+            with open(yol, "w") as f:
+                json.dump({"u": {"general": {"wallpaperconfig": {"layout": duzen, "selectedwallpapers": {"Monitor0": {"file": klasor + "/index.html"}}}}}}, f)
+            os.utime(yol, (saat[0], saat[0]))
+
+        def uygula(klasor):
+            acilan.append(klasor)
+            sec(klasor)
+        s = {"duvar_oto": True, "duvar_duzen": {}}
+        k = KopruGorunum()
+        k._app, k._acik, k._kaydet, k._duzen_iz, k._duzen_son = types.SimpleNamespace(s=s), lambda ad: "duvar" not in s.get("kapali", ()), lambda: None, None, None
+
+        def tak(*ekranlar):
+            """Ekranlar değişti: bir tur beklenir, sonra ne açıldığı döner."""
+            simdi[0] = list(ekranlar)
+            acilan.clear()
+            k._duzen_bak()
+            self.assertEqual(acilan, [])
+            for _ in range(3):
+                k._duzen_bak()
+            return acilan[:]
+        for yer, ad, deger in ((ekran, "ekranlar", lambda: simdi[0]), (ekran, "iz", lambda: (len(simdi[0]), simdi[0][0]["w"])), (ekran, "ana_sira", lambda: 0),
+                               (proje, "uygula", uygula), (proje, "acik_mi", lambda: acik[0]), (sys.modules["studio.kopru_gorunum"], "gunluk", lambda m: None)):
+            y = mock.patch.object(yer, ad, deger)
+            y.start()
+            self.addCleanup(y.stop)
+        sec(eski)
+        self.assertEqual(tak(ana, ust), [])
+        self.assertEqual(tak(e(0, 0, 1280, 720), ust), [])            # oyun çözünürlüğü değiştirdi
+        self.assertEqual(tak(ana, ust, alt), [uc])
+        self.assertEqual(tak(ana, ust), [eski])                       # en yakını değil, önceki
+        sec(yan3)                                                     # iki ekranda üç ekranlıyı elle açtı: ekran sayısı değişmedikçe kalır
+        self.assertEqual(tak(ana, ust), [])
+        self.assertEqual(tak(ana, ust, alt), [])
+        self.assertEqual(tak(ana, ust), [eski])
+        self.assertEqual(tak(ana), [])                                # tek ekranlı tasarım yok
+        self.assertEqual(tak(ana, ust), [])
+        acik[0] = False
+        self.assertEqual(tak(ana, ust, alt), [])
+        acik[0] = True
+        k._duzen_bak()                                                # Wallpaper Engine sonradan açıldı
+        self.assertEqual(acilan, [yan3])
+        for kapa in ({"duvar_oto": False}, {"kapali": ["duvar"]}):
+            onceki = dict(s)
+            s.update(kapa)
+            self.assertEqual(tak(ana, ust), [])
+            s.clear()
+            s.update(onceki)
+        sec(self.k + "/baskasi")
+        self.assertEqual(tak(ana, ust), [])
+        sec(eski, 0)                                                  # her ekranda ayrı duvar kağıdı
+        self.assertEqual(tak(ana, ust, alt), [])
 
     def test_baskasinin_klasorune_yazmaz(self):
         a = os.path.join(self.k, "a.png")
