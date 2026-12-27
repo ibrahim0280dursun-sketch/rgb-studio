@@ -1,2 +1,0 @@
-- Ses: Arctis Nova 3P Wireless da tanınıyor. Kulaklığı açınca ses çıkışı ve mikrofonu varsayılan olur, kapatınca önceki cihazlara döner; SteelSeries GG'nin açık olması gerekmez. İlk takıldığında öncelik sırasının en üstüne kendiliğinden konur, Arctis Nova 4 ile birlikte kullanılabilir
-- Ses: "Ses girişi de değişsin" kulaklık açıkken de hemen işler: kapatınca giriş önceki mikrofona döner, açınca kulaklığın mikrofonuna geçer. Mikrofonu takmadığın zaman kapatman yeter

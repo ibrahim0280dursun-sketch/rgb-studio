@@ -1,1 +1,0 @@
-- Tuş ızgarası: uygulama ya da site tuşuna basılı tutunca telefondan açılan pencere, arkada olsa da, sorularak kapatılır.
