@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.103
+- Işıklarını ayrı ayrı bildiren fareler (SteelSeries Rival 3 gibi) artık Cihazlar ve Işıklar sayfasında dört ayrı kutu değil, LED'leri içinde tek fare. LED'lerin yerini kutunun dişlisinden değiştirebilirsin; bu farelerin eski kutularına verdiğin yer ve renk ayarları yeniden yapılır
+
 ## 14.102
 - Düzeltme: ışık bölgeleri ayrı ayrı gelen farelerin (SteelSeries Rival 3 gibi) kutuları Işıklar sayfasında üst üste binmiyor, alt alta diziliyor. Üst üste kaydedilmiş yerleşim kendiliğinden düzelir, elle taşıdığın kutular yerinde kalır
 - Düzeltme: Rival 3'te tekerleğe basınca gövdenin ortasındaki ışık yanmıyor

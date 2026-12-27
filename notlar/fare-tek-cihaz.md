@@ -1,1 +1,0 @@
-- Işıklarını ayrı ayrı bildiren fareler (SteelSeries Rival 3 gibi) artık Cihazlar ve Işıklar sayfasında dört ayrı kutu değil, LED'leri içinde tek fare. LED'lerin yerini kutunun dişlisinden değiştirebilirsin; bu farelerin eski kutularına verdiğin yer ve renk ayarları yeniden yapılır
