@@ -967,8 +967,9 @@ window.guncelleHata = (yazi) => { hataBitis = Date.now() + 6000; serit(yazi, fal
 // uygulamanın yeni sürümü var mı? Kendiliğinden her sürümü bir kez sorar, düğmeyle (elle) her seferinde
 async function surumDenetle(elle) {
   if (!KABUK || KABUK.ios) return;
-  const yazi = $("surum-yazi");
-  if (elle) yazi.textContent = "Denetleniyor…";
+  // shortcut: ad numaradan türetilir (21 → 2.18), 3.0'a geçince değişir (telefon_test düşer)
+  const yazi = $("surum-yazi"), ad = (no) => `2.${no - 3}`, yuklu = `Sürüm ${ad(KABUK.surum())}`;
+  if (elle) yazi.textContent = "Denetleniyor…"; else yazi.textContent ||= yuklu;
   let son;
   try {                              // sayfa açıkken bilgisayar güncellenmiş olabilir: numara dosyadan taze okunur
     son = +(await (await fetch("/telefon.js", { cache: "no-cache", signal: AbortSignal.timeout?.(8000) })).text()).match(/KABUK_SURUM = (\d+)/)[1];
@@ -978,7 +979,7 @@ async function surumDenetle(elle) {
   }
   const yeni = KABUK.surum() < son;
   $("yeni-surum").hidden = !yeni;
-  yazi.textContent = yeni ? "Yeni sürüm var" : "Uygulama güncel";
+  yazi.textContent = `${yuklu} · ${yeni ? `yeni sürüm: ${ad(son)}` : "güncel"}`;
   if (!yeni || (!elle && KABUK.oku("guncelle_sor") === String(son)) || $("pencere").open) return;
   KABUK.yaz("guncelle_sor", String(son));
   if (await pencere("Telefon uygulamasının yeni sürümü var. Şimdi yüklensin mi?", "Yükle")) $("yeni-surum").click();

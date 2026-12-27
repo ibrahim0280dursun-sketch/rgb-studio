@@ -428,6 +428,7 @@ _tm.subprocess.run = _run
 # sunulan uygulamanın sürümü: sayfa ile APK aynı numarayı taşır
 _man = open(_os.path.join(_KOK, "android", "AndroidManifest.xml"), encoding="utf-8").read()
 assert re.search(r'versionCode="(\d+)"', _man)[1] == re.search(r"KABUK_SURUM = (\d+)", _oku("telefon.js"))[1]
+assert re.search(r'versionName="([\d.]+)"', _man)[1] == f"2.{int(re.search(r'versionCode="(\d+)"', _man)[1]) - 3}"   # telefon.js surumDenetle adı böyle türetir
 # birden fazla bilgisayar (2.5): açılış ekranının kendi kodu, sahte Kabuk ve iki bilgisayarla (Node ile)
 _DENE = r"""
 const fs = require("fs"), vm = require("vm"), esit = require("assert").deepStrictEqual;
@@ -517,11 +518,12 @@ const c = vm.createContext({ AbortSignal, ULASILMIYOR: "yok", $: k => og[k] ??= 
 vm.runInContext(kod, c);
 (async () => {
   const dene = async (elle) => { await c.surumDenetle(elle); return [og["surum-yazi"].textContent, og["yeni-surum"].hidden, soru, yukle]; };
-  esit(await dene(true), ["Uygulama güncel", true, 0, 0]);
-  sunulan = 11; esit(await dene(), ["Yeni sürüm var", false, 1, 0]); esit((await dene())[2], 1);
+  esit(await dene(true), ["Sürüm 2.7 · güncel", true, 0, 0]);
+  sunulan = 11; esit(await dene(), ["Sürüm 2.7 · yeni sürüm: 2.8", false, 1, 0]); esit((await dene())[2], 1);
   evet = true; esit((await dene(true)).slice(2), [2, 1]);
   sunulan = 12; esit((await dene()).slice(2), [3, 2]);
   sunulan = 0; esit((await dene(true))[0], "yok");
+  og["surum-yazi"].textContent = ""; esit((await dene())[0], "Sürüm 2.7");       // açılışta ulaşılamadı: yüklü sürüm yine yazar
 })().catch(e => { console.error(e); process.exit(1); });
 """
     _s = subprocess.run(["node", "-e", _DENE, _os.path.join(_sd, "telefon.js")], capture_output=True, text=True, encoding="utf-8")
