@@ -369,6 +369,7 @@ function sayfalar(d) {
 const sayfasi = (i, d) => sayfalar(d).find((p) => i < p.bas + p.n);
 // ---- düzen: kaydırıcı ve widget birden çok yer kaplar; listede sol üstteki yerdedir, kapladığı öteki yerler null ----
 const olcu = (t) => t?.is === "kaydirici" ? [1, 2] : t?.is === "widget" ? [t.en, t.boy] : [1, 1];
+const sigdir = (t, s, r) => t.is === "widget" ? { ...t, en: Math.min(t.en, s), boy: Math.min(t.boy, r) } : t;
 const alan = (t) => { const [en, boy] = olcu(t); return en * boy; };
 const doldur = (l) => Array.from(l, (t) => t ?? null);
 const sayfaYerleri = ({ bas, n }) => Array.from({ length: n }, (_, k) => bas + k);
@@ -412,7 +413,7 @@ function desteDiz(l, b0, b, no) {
   let y = Array.from({ length: p0.bas }, (_, i) => l[i]).concat(Array(p.n).fill(null), l.slice(p0.bas + p0.n));
   l.slice(p0.bas, p0.bas + p0.n).forEach((t, k) => {
     if (!t) return;
-    if (t.is === "widget") t = { ...t, en: Math.min(t.en, p.s), boy: Math.min(t.boy, p.r) };
+    t = sigdir(t, p.s, p.r);
     const x = k % p0.s, yer = x < p.s ? [p.bas + Math.floor(k / p0.s) * p.s + x].filter((i) => i < p.bas + p.n) : [];
     const z = desteKoy(y, t, b, yer);
     if (z) y = z; else kalan.push(t);
@@ -431,23 +432,24 @@ function desteSayfaKoy(d, no, { boy, tuslar }) {
   while (l.length && !l.at(-1)) l.pop();
   return { ...yeni, tuslar: doldur(l) };
 }
-// i'deki tuşu j'ye taşır, yerler takas edilir; küçük tuş büyüğün üstüne bırakılınca büyük olan onun yerine geçer
+// i'deki tuşu j'ye taşır, yerler takas edilir; küçük tuş büyüğün üstüne bırakılınca büyük olan onun yerine geçer. Sayfadan büyük widget küçülür
 function desteTasi(l, i, j, b) {
   const hedef = sahipler(l, b)[j];
   if (alan(l[hedef]) > alan(l[i])) [i, j] = [hedef, i];
-  const y = [...l];
+  const y = [...l], { s, r } = sayfasi(j, b);
   y[i] = null;
-  return desteYerlestir(y, j, l[i], b, yerler(i, olcu(l[i]), b) || []);
+  return desteYerlestir(y, j, sigdir(l[i], s, r), b, yerler(i, olcu(l[i]), b) || []);
 }
 // sayfalar yan yana ya da (ayar gecis_dikey) alt alta; yön kabın sınıfından okunur
 const desteDikey = () => $("deste-sayfalar").classList.contains("dikey");
-// sonsuz geçişte (ayar dongu) baştan önce son sayfanın, sondan sonra ilk sayfanın kopyası durur; kopyaya gelince asıl sayfaya atlanır (desteSar)
+// sonsuz geçişte (ayar dongu) baştan önce son sayfanın, sondan sonra ilk sayfanın kopyası durur; kaydırma kopyada bitince asıl sayfaya atlanır (desteSar)
 let ekSayfa = 0, sayfaSayisi = 1;         // ekSayfa: baştaki kopya sayısı (0 / 1)
 const desteKonum = () => { const k = $("deste-sayfalar"); return desteDikey() ? k.scrollTop / k.clientHeight : k.scrollLeft / k.clientWidth; };
 const desteSayfa = () => $("deste-sayfalar").clientWidth ? (Math.round(desteKonum()) - ekSayfa + sayfaSayisi) % sayfaSayisi : Math.max(0, sonSayfa);      // gizliyken son görülen
+// yalnızca kaydırma bitince çağrılır: sürerken atlanırsa tarayıcının animasyonu eski yere geri çeker, iki sayfa birbirine karışır
 function desteSar() {
-  const yer = desteKonum();
-  if (ekSayfa && (yer < .01 || yer > sayfaSayisi + .99)) desteSayfaya(yer < 1 ? sayfaSayisi - 1 : 0, "instant");
+  const j = desteSayfa();
+  if (Math.abs(desteKonum() - ekSayfa - j) > .01) desteSayfaya(j, "instant");
 }
 function desteCiz() {
   if (!desteAcik || surukle) return;
@@ -608,7 +610,12 @@ function desteNokta() {
   if (j !== sonSayfa) { sonSayfa = j; if (deste) desteTazele(); }      // gelinen sayfanın verisi beklemeden okunur
   [...$("deste-noktalar").children].forEach((b, k) => b.toggleAttribute("aria-current", j === k));
 }
-$("deste-sayfalar").addEventListener("scroll", () => { desteSar(); desteNokta(); }, { passive: true });
+let sarBekle = 0;
+$("deste-sayfalar").addEventListener("scroll", () => {
+  desteNokta();
+  if (!("onscrollend" in window)) { clearTimeout(sarBekle); sarBekle = setTimeout(desteSar, 150); }      // eski iPhone
+}, { passive: true });
+$("deste-sayfalar").addEventListener("scrollend", (o) => { if (o.target === o.currentTarget) desteSar(); });      // sayfadaki listelerinki değil
 new ResizeObserver(() => { if ($("deste-sayfalar").clientWidth) desteSayfaya(Math.max(0, sonSayfa), "instant"); }).observe($("deste-sayfalar"));      // form kapanınca, telefon dönünce aynı sayfa
 $("deste-duzenle").onclick = () => { desteDuzen = !desteDuzen; desteCiz(); };
 
