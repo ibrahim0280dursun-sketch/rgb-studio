@@ -54,7 +54,8 @@ sayfalar.tema = (() => {
     not.textContent = k ? "Kaydedilmemiş değişiklik var: solda Kaydet ya da Vazgeç."
       : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Bu hazır bir tema. Değiştirip kaydedersen kendi kopyan oluşur.";
   }
-  const degis = (k, deger) => { t[k] = deger; kirlet(); return onizle(); };
+  // h: yazılacağı yer; t bilgisayarın (ve ayrılmadıysa telefonun), t.mobil yalnızca telefonun ayarları
+  const degis = (k, deger, h = t) => { h[k] = deger; kirlet(); return onizle(); };
 
   // Taslak varken başka temaya / sayfaya geçiliyor: kaydet, at ya da kal. Dönüş: devam edilsin mi.
   async function ayril() {
@@ -76,15 +77,43 @@ sayfalar.tema = (() => {
     do { bekleyen = false; gorunumYaz(await py("tema_onizle", t)); } while (bekleyen);
     soruluyor = false;
   }
-  const ayar = (etiket, k, enAz, enCok, goster) =>
-    kaydirici(etiket, enAz, enCok, t[k], goster, x => degis(k, x));
+  const ayar = (etiket, k, enAz, enCok, goster, h = t) =>
+    kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
+
+  // "PC + mobil" kutucuğu: açıkken ayar ikisine de uygulanır, kapanınca altında telefonun kendi ayarı açılır.
+  // kur(h, ciz): h'nin denetimi; bas verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
+  function ikili(isim, anahtarlar, kur, bas) {
+    const kutu = el("div", "ikili"), ayri = () => anahtarlar[0] in t.mobil;
+    const kutucuk = onayKutusu("PC + mobil", !ayri(), ortak => {
+      for (const k of anahtarlar) if (ortak) delete t.mobil[k]; else t.mobil[k] = t[k];
+      kirlet();
+      ciz();
+    });
+    kutucuk.querySelector("input").setAttribute("aria-label", isim + ": PC + mobil");
+    kutu.append(bas || kur(t), kutucuk);
+    function ciz() {
+      while (kutucuk.nextSibling) kutucuk.nextSibling.remove();
+      if (bas) kutu.append(kur(t, ciz));
+      if (!ayri()) return;
+      if (bas) kutu.append(aciklama("↳ Mobil", "etiket"));
+      kutu.append(kur(t.mobil, ciz));
+    }
+    if (bas) kutu.classList.add("genis");
+    ciz();
+    return kutu;
+  }
+  const ikiliAyar = (etiket, k, ...ek) => ikili(etiket, [k], h => ayar(h === t ? etiket : "↳ Mobil", k, ...ek, h));
+  const ikiliSecim = (etiket, secenek, k) => ikili(etiket, [k], h => {
+    const s = secim(secenek, k, x => { degis(k, x, h); s.goster(); }, h);
+    return s;
+  }, aciklama(etiket, "etiket"));
 
   // seçenek düğmeleri yeniden çizilmez (tıklama animasyonu yarıda kesilmesin), yalnızca seçili olan değişir
-  function secim(secenek, k, tikla) {
+  function secim(secenek, k, tikla, h = t) {
     const anahtarlar = Object.keys(secenek);
-    const d = secenekler(anahtarlar.map(x => ({ k: x, ad: secenek[x] })), t[k], x => tikla(x));
+    const d = secenekler(anahtarlar.map(x => ({ k: x, ad: secenek[x] })), h[k], x => tikla(x));
     if (anahtarlar.length > 6) d.style.setProperty("--n", anahtarlar.length % 6 ? 5 : 6);
-    d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === t[k]));
+    d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === h[k]));
     return d;
   }
 
@@ -189,27 +218,28 @@ sayfalar.tema = (() => {
     }
     return d;
   }
-  function yaziTipi() {
+  function yaziTipi(h) {
     const d = el("div", "dizi tema-font"), s = el("select");
-    s.setAttribute("aria-label", "Yazı tipi");
+    s.setAttribute("aria-label", h === t ? "Yazı tipi" : "Mobil yazı tipi");
     const doldur = () => {
-      const adlar = v.fontlar.includes(t.font) ? v.fontlar : [t.font, ...v.fontlar];
+      const adlar = v.fontlar.includes(h.font) ? v.fontlar : [h.font, ...v.fontlar];
       s.replaceChildren(...adlar.map(f => {
         const o = el("option", null, v.fontlar.includes(f) ? f : f + " (bu bilgisayarda yok)");
         o.value = f; o.style.fontFamily = `"${f}"`;
         return o;
       }));
-      s.value = t.font;
+      s.value = h.font;
     };
     doldur();
-    s.addEventListener("change", () => degis("font", s.value));
+    s.addEventListener("change", () => degis("font", s.value, h));
     d.append(s, dugme("＋  Font ekle…", "", async () => {
       const r = await py("font_ekle");
       if (!r || hataVarsa(r)) return;
       yukluFontlar.delete(r.ad);                // aynı adla yeni dosya eklendiyse yeniden yüklensin
-      await degis("font", r.ad);
+      await degis("font", r.ad, h);
       doldur();
     }));
+    if (h !== t) d.prepend(aciklama("↳ Mobil: telefon, Font ekle ile eklediklerini ve kendisinde kurulu olanları gösterebilir."));
     return d;
   }
   // ---- kendi düğmelerim ve kaydırıcılarım (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur, surguKur) ----
@@ -262,35 +292,35 @@ sayfalar.tema = (() => {
     kendi_dikey: surgu("dikey", "width", "height", "to top"),
   };
   // Bölüm ve penceresi .kendisiz: yapıştırılan tasarım ne olursa olsun buradaki düğmeler hep programınki
-  function kendiBolum(tur, ...ust) {
+  function kendiBolum(tur, h, ciz) {
     const kutu = el("div", "kendisiz"), T = TASARIM[tur];
-    const sec = d => { degis(tur, d); bolumCiz(); };
-    function bolumCiz() {
-      const eklenen = v.tasarimlar[tur], liste = [...eklenen, ...(t[tur] && !eklenen.some(d => d.ad === t[tur].ad) ? [t[tur]] : [])];
-      const satir = (yazi, d, ...ek) => {
-        const s = el("div", "satir"), secili = (t[tur]?.ad || null) === (d?.ad || null);
-        s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => sec(d)));
-        return s;
-      };
-      kutu.replaceChildren(...ust,
-        satir(T.bos, null),
-        ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, bolumCiz)), dugme("Sil", "kucuk tehlike", async () => {
-          if (!(await onayla(`'${d.ad}' tasarımı silinsin mi? Onu kullanan temalar programınkine döner.`, "Sil", true))) return;
-          await py("dugme_sil", d.ad, tur);
-          v = await py("temalar");
-          if (t[tur]?.ad === d.ad) { t[tur] = null; onizle(); }
-          bolumCiz();
-        }))),
-        esit(dugme(`＋  ${T.yeni}…`, "", () => tasarimDuzenle(tur, null, bolumCiz))));
-      if (tur === "kendi" && t.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
-        const s = secim(KIMDEN, k, x => { degis(k, x); s.goster(); });
-        kutu.append(aciklama(yazi, "etiket"), s);
-      }
+    const eklenen = v.tasarimlar[tur], liste = [...eklenen, ...(h[tur] && !eklenen.some(d => d.ad === h[tur].ad) ? [h[tur]] : [])];
+    const satir = (yazi, d, ...ek) => {
+      const s = el("div", "satir"), secili = (h[tur]?.ad || null) === (d?.ad || null);
+      s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => { degis(tur, d, h); ciz(); }));
+      return s;
+    };
+    kutu.append(satir(T.bos, null),
+      ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, ciz, h)), dugme("Sil", "kucuk tehlike", async () => {
+        if (!(await onayla(`'${d.ad}' tasarımı silinsin mi? Onu kullanan temalar programınkine döner.`, "Sil", true))) return;
+        await py("dugme_sil", d.ad, tur);
+        v = await py("temalar");
+        tasarimDegis(tur, d.ad, null);
+        ciz();
+      }))),
+      esit(dugme(`＋  ${T.yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, h))));
+    if (tur === "kendi" && h.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
+      const s = secim(KIMDEN, k, x => { degis(k, x, h); s.goster(); }, h);
+      kutu.append(aciklama(yazi, "etiket"), s);
     }
-    bolumCiz();
     return kutu;
   }
-  async function tasarimDuzenle(tur, d, bitince) {
+  // listede değişen / silinen (yeni: null) tasarım taslakta da değişir
+  function tasarimDegis(tur, eski, yeni) {
+    for (const h of [t, t.mobil]) if (h[tur]?.ad === eski) h[tur] = yeni;
+    onizle();
+  }
+  async function tasarimDuzenle(tur, d, bitince, h) {
     const T = TASARIM[tur], p = pencereAc(d ? T.duzenle : T.yeni, true), hata = el("p", "uyari"), bos = () => {};
     p.d.classList.add("kendisiz");
     const rehber = el("dl", "kendi-rehber");
@@ -320,7 +350,7 @@ sayfalar.tema = (() => {
     const giydir = x => {
       if (T.yon) return surguYaz(T.yon, x, `.surgu-ornek.${T.yon} input[type=range]:not(#_)`);
       const stil = document.documentElement.style;
-      return kendiYaz(ornek, "kendi-dene", x, { ...t, tema: Object.fromEntries(["--vurgu", "--onay", "--tehlike"].map(k => [k, stil.getPropertyValue(k)])) });
+      return kendiYaz(ornek, "kendi-dene", x, { ...t, ...h, tema: Object.fromEntries(["--vurgu", "--onay", "--tehlike"].map(k => [k, stil.getPropertyValue(k)])) });
     };
     function goster() {
       const dolu_ = html.value.trim() && css.value.trim(), oldu = giydir(dolu_ ? { ad: isim.value.trim(), html: html.value, css: css.value } : null);
@@ -339,8 +369,8 @@ sayfalar.tema = (() => {
     giydir(null);
     if (!yeni) return;
     v = await py("temalar");
-    if (!d) degis(tur, yeni);
-    else if (t[tur]?.ad === d.ad) { t[tur] = yeni; onizle(); }
+    if (d) tasarimDegis(tur, d.ad, yeni);
+    else degis(tur, yeni, h);
     bitince();
   }
   function arkaPlan() {
@@ -354,7 +384,7 @@ sayfalar.tema = (() => {
 
   function ciz() {
     const secili = v.temalar.find(x => x.ad === v.secili) || v.temalar.find(x => x.ad === "Mor");
-    ad = secili.ad; benim = secili.benim; t = { ...secili.t }; kirli = false;
+    ad = secili.ad; benim = secili.benim; t = { ...secili.t, mobil: { ...secili.t.mobil } }; kirli = false;
     for (const [f, adres] of Object.entries(v.font_dosyalari)) fontYukle(f, adres);
 
     liste = el("div", "tema-liste");
@@ -386,33 +416,33 @@ sayfalar.tema = (() => {
     kirlet(false);
 
     const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x;
-    const ustune = secim(USTUNE, "ustune", k => { degis("ustune", k); ustune.goster(); });
-    const basinca = secim(BASINCA, "basinca", k => { degis("basinca", k); basinca.goster(); });
-    const cubuk = secim(SURGU, "cubuk", k => { degis("cubuk", k); cubuk.goster(); });
-    const surgu = secim(SURGU, "surgu", k => { degis("surgu", k); surgu.goster(); });
+    const kendiBas = el("div");
+    kendiBas.append(el("div", "baslik-alt", "Kendi düğmelerim"),
+      ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."));
     const dene = el("div", "dizi esit"), satir = el("div", "satir"), bos = () => {};
     dene.style.setProperty("--n", 5);
     dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
     const duzen = el("div", "tema-sayfa");
     duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), kart("Seçili tema", adSatiri, not,
+      ipucu("PC + mobil kutucuğu açıkken ayar hem bilgisayarda hem telefonda geçerlidir. Kapatınca altında telefonun kendi ayarı açılır; o ayar burada önizlenmez, Kaydet'e basınca telefonda görünür."),
       el("div", "baslik-alt", "Renkler"), uyumNot, renkler(),
-      el("div", "baslik-alt", "Yazı tipi"), yaziTipi(),
+      el("div", "baslik-alt", "Yazı tipi"), ikili("Yazı tipi", ["font"], yaziTipi),
       el("div", "baslik-alt", "Köşeler"),
-      ayar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ayar("Kartlar", "kart_kose", 0, 100, kose),
-      ayar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
+      ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose),
+      ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
       el("div", "baslik-alt", "Düğme animasyonları"),
-      aciklama("Üzerine gelince", "etiket"), ustune, ayar("Parlama", "hover", 0, 100, yuzde),
-      aciklama("Tıklayınca", "etiket"), basinca, ayar("Koyulaşma", "press", 0, 100, yuzde),
-      ayar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
-      el("div", "baslik-alt", "Kendi düğmelerim"),
-      ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."), kendiBolum("kendi"),
+      ikiliSecim("Üzerine gelince", USTUNE, "ustune"), ikiliAyar("Parlama", "hover", 0, 100, yuzde),
+      ikiliSecim("Tıklayınca", BASINCA, "basinca"), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde),
+      ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
+      ikili("Kendi düğmelerim", ["kendi", "kendi_renk", "kendi_kose", "kendi_hareket"], (h, ciz) => kendiBolum("kendi", h, ciz), kendiBas),
       el("div", "baslik-alt", "Kaydırıcılar"),
-      aciklama("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), "etiket"), cubuk,
-      aciklama("Yatay: yüzde kaydırıcıları", "etiket"), surgu,
+      ikiliSecim("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"),
+      ikiliSecim("Yatay: yüzde kaydırıcıları", SURGU, "surgu"),
       el("div", "baslik-alt", "Kendi kaydırıcılarım"),
       ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: ekolayzırın bantları, listelerin ve sayfaların kaydırma çubukları, telefondaki yatay ızgaranın kaydırıcıları. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
-      kendiBolum("kendi_yatay", aciklama("Yatay: yüzde kaydırıcıları", "etiket")), kendiBolum("kendi_dikey", aciklama("Dikey: ekolayzır, kaydırma çubukları ve telefondaki yatay ızgara", "etiket")),
+      ...[["kendi_yatay", "Yatay: yüzde kaydırıcıları"], ["kendi_dikey", "Dikey: ekolayzır, kaydırma çubukları ve telefondaki yatay ızgara"]].map(([tur, yazi]) =>
+        ikili(yazi, [tur], (h, ciz) => kendiBolum(tur, h, ciz), aciklama(yazi, "etiket"))),
       el("div", "baslik-alt", "Arka plan"), arkaPlan(),
       el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
     kok.replaceChildren(duzen);

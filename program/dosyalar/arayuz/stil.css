@@ -310,6 +310,14 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 
 /* ================= 13.19: Tema sayfası ================= */
 .tema-sayfa > .kart:first-child { display: flex; flex-direction: column; }
+.ikili { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }      /* Tema: ayar ve "PC + mobil" kutucuğu (tema.js ikili) */
+.ikili > :nth-child(n+3) { grid-column: 1; }
+.ikili.genis > :nth-child(n+3) { grid-column: 1 / -1; }
+.ikili > .onay { white-space: nowrap; font-size: .9em; }
+.ikili .baslik-alt { margin: 14px 0; }      /* kutucukla aynı hizada */
+.ikili input[type=range] { min-width: 0; }
+@media (max-width: 1100px) { .tema-sayfa .ikili .kaydirici > label { width: 9.5em; } .ikili .kaydirici > .deger { width: 4em; } }
+.ikili .tema-font > .aciklama { flex: 1 0 100%; margin: 8px 0 0; }
 .tema-dugmeler.tek { grid-template-columns: 1fr; }      /* Wallpaper Engine klasörü: alt alta */
 .kendi-alan { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }      /* Kendi düğmelerim: düğme ekleme penceresi */
 .kendi-alan textarea { font-family: Consolas, monospace; font-size: .9em; }

@@ -252,6 +252,8 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         t = theme_full(taslak or a._theme_colors(a.s.get("theme", "Mor")))
         if not taslak and self._renk_kaynagi() == "duvar":
             t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
+        if telefondan:
+            t = {**t, **t["mobil"]}
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
              "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), **{k: t[k] for k in TASARIMLAR}}
         if any(t[k] for k in TASARIMLAR):                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
