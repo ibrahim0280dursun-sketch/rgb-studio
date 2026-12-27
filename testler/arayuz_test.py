@@ -170,6 +170,20 @@ g = k.tema_kaydet(None, "Çubuklu", {**_mor, "kendi_dikey": _sg}); assert g["ken
 _kod2 = k.tema_kod("Çubuklu"); k.dugme_sil("Çubuk", "kendi_dikey"); assert k._gorunum()["kendi_dikey"] is None and "--kendi" not in k._gorunum()["tema"]
 _ad2 = k.tema_ice(_kod2)["ad"]; assert k.temalar()["tasarimlar"]["kendi_dikey"] == [_sg]; k.dugme_sil("Çubuk", "kendi_dikey")
 for x in ("Çubuklu", _ad2): k.tema_sil(x)
+# "PC + mobil" kapalıyken ayar yalnızca telefonda değişir; bozuk ve ayrılamayan anahtarlar atılır, ortak olan PC'yi izler
+assert _mor["mobil"] == {} and r.theme_full({**_mor, "mobil": "x"})["mobil"] == {}
+k.dugme_kaydet(None, "Neon", _dg()["html"], _dg()["css"])
+k.tema_kaydet(None, "Ayrı", {**_mor, "dugme_kose": 100, "hover": 40, "mobil": {"dugme_kose": 0, "ustune": "salla", "press": 999, "outline": 3, "font": 'a";}', "kendi": _dg(), "accent": "#ffffff", "x": 1}})
+assert app.user_themes[-1]["colors"]["mobil"] == {"dugme_kose": 0, "ustune": "salla", "press": 100, "outline": 3, "font": "Segoe UI", "kendi": _dg()}
+p, m = k._gorunum(), k._gorunum(telefondan=True)
+assert (p["tema"]["--kose-kucuk"], p["ustune"], p["kendi"], "--kendi" in p["tema"]) == ("22px", "yuksel", None, False)
+assert (m["tema"]["--kose-kucuk"], m["ustune"], m["kendi"], m["tema"]["--dugme-cerceve"]) == ("0px", "salla", _dg(), "3px") and "--kendi" in m["tema"]
+assert m["tema"]["--ustune"] == p["tema"]["--ustune"] == "1.4" and m["tema"]["--vurgu"] == p["tema"]["--vurgu"]
+_kod3 = k.tema_kod("Ayrı"); assert r.theme_from_text(_kod3)[1] == r.theme_full(app.user_themes[-1]["colors"])
+k.dugme_kaydet("Neon", "Neon 9", "<b>y</b>", "i{}"); assert k._gorunum(telefondan=True)["kendi"]["ad"] == "Neon 9"      # listede değişen, telefonunkinde de değişir
+_ad3 = k.tema_ice(_kod3)["ad"]; assert app.user_themes[-1]["colors"]["mobil"]["kendi"] == _dg() and [x["ad"] for x in k.temalar()["tasarimlar"]["kendi"]] == ["Neon", "Neon 9"]
+k.dugme_sil("Neon 9"); assert k._gorunum(telefondan=True)["kendi"] is None; k.dugme_sil("Neon")
+for x in ("Ayrı", _ad3): k.tema_sil(x)
 # düğme rengi: eski temada yüzeyden ayrışan, şeffaf olmayan bir ton; seçilen renk aynen kalır
 for x in (*r.BUILTIN_THEMES.values(), {"surface": "#10203040", "button": "bozuk"}):
     x = r.theme_full(x); assert len(x["button"]) == len(x["button_hover"]) == 7 and len({x["surface"][:7], x["button"], x["button_hover"]}) == 3, x

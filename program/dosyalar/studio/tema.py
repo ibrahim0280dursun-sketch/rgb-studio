@@ -40,6 +40,9 @@ UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve",
               ("kendi_renk", ("tasarim", "tema")), ("kendi_kose", ("tasarim", "tema")), ("kendi_hareket", ("tasarim", "tema")))
 # kullanıcının HTML ve CSS ile eklediği tasarımlar: temadaki anahtar -> eklenenlerin listesinin ayarı
 TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
+# telefonda ayrı değer alabilen ayarlar (Tema sayfası > "PC + mobil"): temadaki "mobil" yalnızca ayrılanları tutar
+MOBIL = ("font", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "cubuk", "surgu",
+         *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
@@ -90,6 +93,10 @@ def theme_full(colors):
     out["font"] = font if FONT_RE.fullmatch(font) else DEFAULT_FONT
     out.update({k: dugme_temizle(c.get(k)) for k in TASARIMLAR})
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
+    mobil = c.get("mobil") if isinstance(c.get("mobil"), dict) else {}
+    ayri = {k: mobil[k] for k in MOBIL if k in mobil}
+    tam = theme_full({**ayri, "heading": out["heading"]}) if ayri else {}      # aynı doğrulama; heading: eski tema sayılmasın
+    out["mobil"] = {k: tam[k] for k in ayri}
     return out
 
 

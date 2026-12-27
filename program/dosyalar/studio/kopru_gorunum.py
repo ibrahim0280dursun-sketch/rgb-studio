@@ -227,8 +227,9 @@ class KopruGorunum:
         liste = [d for d in self._dugmeler(tur) if d["ad"] != eski] + ([yeni] if yeni else [])
         a.s[TASARIMLAR[tur]] = sorted(liste, key=lambda d: tr_key(d["ad"]))
         for t in a.user_themes if eski else ():
-            if ((t["colors"].get(tur) or {}).get("ad")) == eski:
-                t["colors"] = {**t["colors"], tur: yeni}
+            for o in (t["colors"], t["colors"].get("mobil") or {}):
+                if (o.get(tur) or {}).get("ad") == eski:
+                    o[tur] = yeni
         self._kaydet()
 
     def dugme_kaydet(self, eski, ad, html, css, tur="kendi"):
@@ -298,13 +299,17 @@ class KopruGorunum:
         while name in used:
             name, k = f"{base} {k}", k + 1
         for tur in TASARIMLAR:
-            d, liste = cols[tur], self._dugmeler(tur)
-            if d and d not in liste:             # temanın tasarımı listeye de girer; aynı adla başkası varsa numara alır
-                adlar, temel, k = {x["ad"] for x in liste}, d["ad"], 2
-                while d["ad"] in adlar:
-                    d, k = {**d, "ad": f"{temel[:36]} {k}"}, k + 1
-                cols[tur] = d
-                self._dugme_yaz(None, d, tur)
+            ilk = cols[tur]
+            for o in (cols, cols["mobil"]):
+                d, liste = o.get(tur), self._dugmeler(tur)
+                if d and d == ilk and o is not cols:
+                    o[tur] = cols[tur]           # telefonunki de aynı tasarım: ikinci kez eklenmez
+                elif d and d not in liste:       # temanın tasarımı listeye de girer; aynı adla başkası varsa numara alır
+                    adlar, temel, k = {x["ad"] for x in liste}, d["ad"], 2
+                    while d["ad"] in adlar:
+                        d, k = {**d, "ad": f"{temel[:36]} {k}"}, k + 1
+                    o[tur] = d
+                    self._dugme_yaz(None, d, tur)
         a.user_themes.append({"name": name, "colors": dict(cols)})
         self._kaydet()
         return {"ad": name}
