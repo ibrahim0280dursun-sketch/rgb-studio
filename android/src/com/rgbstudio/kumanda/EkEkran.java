@@ -3,6 +3,7 @@ package com.rgbstudio.kumanda;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Point;
+import android.graphics.Region;
 import android.graphics.SurfaceTexture;
 import android.media.MediaCodec;
 import android.media.MediaFormat;
@@ -89,6 +90,14 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         addView(d, new LayoutParams(boy, boy, Gravity.CENTER_VERTICAL | Gravity.RIGHT));
         d.setOnTouchListener(Klavye.gezdir(d, () -> { }, () -> { }));
         return d;
+    }
+
+    /** SurfaceView'ün yeri "saydam" sayılır ve oraya pencere çizilmez; bölge yalnızca yerleşimde yenilendiği için sürüklenen düğme kayboluyordu: saydam yer bildirilmez. */
+    @Override
+    public boolean gatherTransparentRegion(Region bolge) {
+        boolean dolu = super.gatherTransparentRegion(bolge);
+        if (bolge != null) bolge.setEmpty();
+        return dolu;
     }
 
     @Override
