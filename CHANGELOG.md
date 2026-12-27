@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.105
+- Tuşlar: program açıkken takılan farenin ya da klavyenin düğmesi artık doğru cihaza kaydedilir (önceden cihazı bilinmiyordu, ör. Rival 3'ün DPI düğmesi)
+- Tuşlar: tanılanan yeni tuş, basıldığı cihazın listesinde açılır; aynı kodu gönderen iki fare ya da klavyenin tuşları ayrı ayrı eklenir
+- Tuşlar: Rival 3'ün DPI düğmesine "DPI değiştir" atanınca Rival 5'in kademesi değişmez
+
 ## 14.104
 - Dizüstü bilgisayarın klavyesi (ASUS TUF gibi) artık Kasa içi altında "Cihaz" değil, Çevre birimleri altında "Klavye"; klavyeye verilen efekt ve tepkiler onu da kapsar
 
