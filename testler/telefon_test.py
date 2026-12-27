@@ -315,6 +315,27 @@ except ConnectionError: pass                           # sunucu ilk kareyi bekle
 _bekle(lambda: not _kam.yayin)
 for _x in (_k1, _k2, _k3, _k4, _k5): _x.close()
 
+# Windows'taki kamera: açılamazsa yeniden denenir, durunca listede kalır ama son kare "Kamera kapalı" olur; yalnızca kaldırınca silinir
+import contextlib
+from unittest import mock
+_cagri, _bozuk = [], [1]
+@contextlib.contextmanager
+def _sahte_sanal(): yield "cam"
+def _sahte_com(cam, no, *a):
+    _cagri.append(no)
+    if no == 36 and _bozuk: _bozuk.pop(); raise OSError("geçici")
+_b2, _log = _SahteBellek(), []
+with mock.patch.multiple(km, _sanal=_sahte_sanal, _com_call=_sahte_com, kurulu=lambda: True, YENIDEN=.05, write_log=lambda *a: _log.append(a)):
+    _k6 = km.Kamera(lambda: _b2); _k6.baslat(); _bekle(lambda: _k6.acik and _b2.kareler)
+    assert _cagri == [36, 36] and not _k6.hata and len(_log) == 1, (_cagri, _k6.hata, _log)
+    _kes = lambda: None
+    assert _k6.al("Telefon", _kes) == ""; _k6.kare(_kes, b"yuz", 0); assert _b2.kareler[-1] == (b"yuz", 0)
+    _k6.durdur(); assert not _k6.acik and _b2.kareler[-1][0] == km.kapali_resmi() and 38 not in _cagri
+    _k6.kare(_kes, b"gec", 0); assert _b2.kareler[-1][0] != b"gec"
+    with mock.patch.object(km, "betik_calistir", lambda b, adim: _cagri.append(adim) or ""):
+        km.calistir("kur"); km.calistir("kaldir")
+    assert _cagri[2:] == ["kur", 38, "kaldir"], _cagri
+
 # --- ek ekran: yayın sürecinin kareleri, tek telefon, geride kalınca atlama, dokunma, kopunca ekran kapanır
 from studio import ek_ekran as ek, kopru_telefon as kt
 from studio import ekran_yayin as ey, fare as fare_mod

@@ -123,9 +123,9 @@ sayfalar.telefon = (() => {
     return k;
   }
 
-  // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes); yayını telefon başlatır, burada izlenir ----
+  // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes, kamera_ayar); yayını telefon başlatır, burada izlenir ----
   function kameraKarti() {
-    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. RGB Studio açıkken çalışır; ses gelmez, görüntü kaydedilmez."));
+    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. Kamera listede hep durur, görüntü RGB Studio açıkken gelir; ses gelmez, görüntü kaydedilmez."));
     const govde = el("div");
     k.append(govde);
     let cizili = "", mesgul = false;
@@ -143,12 +143,13 @@ sayfalar.telefon = (() => {
       cizili = imza;
       if (v.engel) return govde.replaceChildren(aciklama(v.engel));
       if (!v.kurulu) return govde.replaceChildren(aciklama("Kurarken Windows bir kez yönetici izni sorar."), sira(kur("Kamerayı kur", "ana", true)));
-      const dugmeler = (v.yayin || v.eski ? esit : sira)(...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
+      const dugmeler = esit(dugme("Windows kamera ayarları", "", () => py("kamera_ayar")), ...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
         ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false));
       dugmeler.classList.add("ust-bosluk");
       govde.replaceChildren(
         el("p", "metin", v.hata || (!v.acik ? "Kamera kapalı. Yukarıdan \"Telefondan kontrole izin ver\"i aç."
           : v.yayin ? `"${v.yayin}" şu an kamera.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Telefon > Kamera'yı aç.")),
+        aciklama("Discord ve WhatsApp gibi uygulamalarda aynı anda kullanmak için bir kez: Windows kamera ayarları > RGB Studio Kamera > Düzenle > \"Çok uygulamalı kamera\"yı aç, Uygula'ya bas (Windows 11 24H2 ister). Kamerayı kaldırırsan ayar da silinir."),
         dugmeler);
     }
     const bak = async () => { if (!mesgul) { const v = await py("kamera"); if (!mesgul) ciz(v); } };
