@@ -370,7 +370,15 @@ class KopruIsik:
         idler = list(idler)
         if s["tur"] == "ampul":
             idler = [z for z in idler if len((self._hedef(z) or {"pos": ()})["pos"]) == 1]
-        self._app._set_shape(idler, s["tur"], s["en"], s["boy"], s["yon"])
+        a = self._app
+        a._set_shape(idler, s["tur"], s["en"], s["boy"], s["yon"])
+        self._kaydet()
+        return {z: box4(a.layout[z]) for z in idler if z in a.layout}        # ampul kutuyu da değiştirir
+
+    def kutu_boyu(self, boylar):
+        """Cihaz kutularının eni ve boyu: {bölge: [en, boy]}. Fan kutusu halkaları sarar, biçimi değişmez."""
+        boylar = {z: b for z, b in boylar.items() if (h := self._hedef(z)) and not h["circles"]}
+        self._app._resize_boxes(boylar, {z["zid"] for z in self._app.zone_info if not z["mat"]})
         self._kaydet()
 
     def alan(self, en, boy):

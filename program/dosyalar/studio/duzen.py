@@ -1,5 +1,5 @@
 """App'in sahne işlemleri: akış ve yön, gruplar, şemalar, cihazları taşıma / döndürme / büyütme, elle LED konumu, merkez,
-LED'in çizim şekli (kutuda `sekil`) ve ışıksız eşyalar (ekran, kasa; ayar `sahne_esya`).
+kutunun biçimi, LED'in çizim şekli (kutuda `sekil`) ve ışıksız eşyalar (ekran, kasa; ayar `sahne_esya`).
 
 Bağlı olduğu modüller: yerlesim
 """
@@ -10,6 +10,7 @@ import time
 from .yerlesim import DIRECTIONS, FLOWS, SCENE, SCENE_LIMIT, set_scene_size
 
 SEKILLER = ("daire", "kare", "dikdortgen", "ampul")
+KUTU_EN_AZ = 20.0            # cihaz kutusunun en küçük kenarı
 AMPUL = (100.0, 135.0)       # ampul çiziminin kutusu (duy yukarıda ya da aşağıda; yan duruşta en ve boy yer değiştirir)
 
 
@@ -154,6 +155,22 @@ class Duzen:
             self.layout_ver += 1
         self.wake.set()
 
+    def _resize_boxes(self, boylar, duz):
+        """Kutuların eni ve boyu ({bölge: (en, boy)}), ortası yerinde kalarak. duz: LED'leri tek sıra olanlar (uzun kenar boyunca dizilir)."""
+        with self.lock:
+            for z, (w, h) in boylar.items():
+                b = self.layout.get(z)
+                if b is None:
+                    continue
+                w, h = (max(KUTU_EN_AZ, min(sinir, float(v))) for v, sinir in zip((w, h), SCENE))
+                if z in duz and w != h:
+                    b["vertical"] = h > w
+                b["x"] = max(0.0, min(SCENE[0] - w, b["x"] + (b["w"] - w) / 2))
+                b["y"] = max(0.0, min(SCENE[1] - h, b["y"] + (b["h"] - h) / 2))
+                b["w"], b["h"] = w, h
+            self.layout_ver += 1
+        self.wake.set()
+
     def _set_items(self, liste):
         """Işıksız eşyalar; sahne hepsini alacak kadar büyür."""
         self.s["sahne_esya"] = liste = esya_temizle(liste)
@@ -258,8 +275,8 @@ class Duzen:
                             b["sekil"] = {**sekil, "yon": (sekil["yon"] + 180) % 360}
                     elif action in ("grow", "shrink"):
                         k = 1.2 if action == "grow" else 1 / 1.2
-                        b["w"] = max(30.0, min(SCENE[0], b["w"] * k))
-                        b["h"] = max(30.0, min(SCENE[1], b["h"] * k))
+                        b["w"] = max(KUTU_EN_AZ, min(SCENE[0], b["w"] * k))
+                        b["h"] = max(KUTU_EN_AZ, min(SCENE[1], b["h"] * k))
                     b["x"] = max(0.0, min(SCENE[0] - b["w"], b["x"]))
                     b["y"] = max(0.0, min(SCENE[1] - b["h"], b["y"]))
             self.layout_ver += 1

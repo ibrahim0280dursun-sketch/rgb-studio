@@ -60,6 +60,11 @@ k.sekil([cok], S("dikdortgen", boy=9999)); k.sec([cok]); k.arac("rotate"); q=app
 k.arac("rotate"); k.sec([]); k.sekil([cok], S("daire")); json.dumps(k.sahne())
 kutu=app.layout[cok]; w0=(kutu["w"],kutu["h"]); app._set_shape([cok],"ampul"); assert (kutu["w"],kutu["h"])==(100,135)
 app._set_shape([cok],"ampul",yon=90); assert (kutu["w"],kutu["h"])==(135,100); app._set_shape([cok],"kare"); assert (kutu["w"],kutu["h"])==w0
+# kutunun biçimi: ortası yerinde kalır, tek sıra LED'ler uzun kenar boyunca dizilir, klavye dönmez; sınır dışı ölçü kırpılır
+mats=[z["zid"] for z in app.zone_info if z["mat"]]; duz=next(b["id"] for b in g["kutular"] if not b["daire"] and b["id"] not in mats); q=app.layout[duz]; q.update(x=400.0,y=300.0,w=100.0,h=60.0)
+k.kutu_boyu({duz: [30,240], "yok": [50,50]}); assert (q["x"],q["y"],q["w"],q["h"],q["vertical"])==(435,210,30,240,True), q
+k.kutu_boyu({duz: [80,80]}); assert q["vertical"]; k.kutu_boyu({duz: [200,1]}); assert (q["w"],q["h"],q["vertical"])==(200,20,False), q
+mt=mats[0]; d0=app.layout[mt].get("vertical"); k.kutu_boyu({mt: [90,300]}); assert app.layout[mt].get("vertical")==d0
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
 # efekt vitrini: her modun önizlemesi gelir ve hareketlidir; palet yansır; bilinmeyen anahtar atlanır; sesi dinlemeye başlamaz
 import base64
