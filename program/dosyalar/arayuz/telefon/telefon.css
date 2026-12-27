@@ -213,6 +213,8 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .w-dugmeler { flex: 0 1 40px; min-height: 26px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .w-dugmeler .dugme { width: 100%; height: 100%; min-width: 0; margin: 0; padding: 0; font-size: 1.15em; touch-action: var(--kaydir, pan-x); }
 .uzun .w-dugmeler { flex-basis: 52px; }
+.w-ikon { display: block; width: 1.3em; height: 1.3em; margin: auto; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.uzun .w-ikon { width: 1.7em; height: 1.7em; }
 /* 4 satırlı sayfada tek satırlık düğmeli widget çok basık kalır: yazı solda, düğmeler sağda */
 .deste-widget.basik { flex-direction: row; align-items: center; gap: 8px; }
 .basik .w-parca { align-self: stretch; }
