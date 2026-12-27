@@ -411,6 +411,18 @@ esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tus
 esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # yalnızca görünen sayfanın (ve sağdaki sabit şeridin) verisi okunur; form açıkken ve ekran kararınca hiçbiri
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = "const DESTE_EN_COK = 120;\n" + _d[_d.index("function sayfalar"):_d.index("// ---- düzen: kaydırıcı")] + _d[_d.index("function desteKaranlik"):_d.index("function desteFanli")] + """
+const gizli = { "deste-form": true, "deste-karanlik": true }, $ = (id) => ({ hidden: gizli[id] }), makro = (t) => t.is === "makro";
+let desteAcik = true, sayfa = 0; const desteSayfa = () => sayfa;
+const deste = { boy: "3x3", tuslar: [{ is: "guc" }, ...Array(8).fill(null), { is: "makro" }, { is: "widget", d: "ses" }], yan: null };
+const esit = (a, b) => { if (String(a) !== String(b)) throw new Error(a + " != " + b); }, bak = () => [desteGorunur(makro), desteGorunen("ses")];
+esit(bak(), "false,false"); sayfa = 1; esit(bak(), "true,true");
+gizli["deste-karanlik"] = false; esit(bak(), "false,false"); gizli["deste-karanlik"] = true; gizli["deste-form"] = false; esit(bak(), "false,false"); gizli["deste-form"] = true;
+sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); desteAcik = false; esit(bak(), "false,false");
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # değer girilen pencerede Enter ana düğmeye basar: önce alan yazılanı işler (change), Enter açılan uyarıya geçmez
     _js = open(_os.path.join(r.APP_DIR, "arayuz", "kopru.js"), encoding="utf-8").read()
     _js = _js[_js.index("function pencereAc"):_js.index("function bilgi")] + """
