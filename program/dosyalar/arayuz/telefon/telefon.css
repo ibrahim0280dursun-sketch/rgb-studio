@@ -98,10 +98,12 @@ body.sabit { overscroll-behavior: none; }
 body.sabit #ana { max-width: none; }      /* tablette dokunmatik yüzey ekranı enine de doldursun */
 #fare-izin { text-align: center; }
 body:has(#yeni-surum:not([hidden])) { --ust: calc(60px + var(--bosluk)); }      /* üstteki güncelleme düğmesi */
+/* dvh'yi bilmeyen eski tablette (WebView 108 öncesi) içinde var() olan satır yedeğine düşmez, tümden boşa çıkar: boy ayrı değişkende */
+:root { --tam-boy: 100vh; }
+@supports (height: 100dvh) { :root { --tam-boy: 100dvh; } }
 #fare-kutu {
   display: flex; flex-direction: column; gap: 8px;      /* sığmazsa uzar, sayfa kayar: menünün altında kalmasın */
-  min-height: calc(100vh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - var(--alt-pay));
-  min-height: calc(100dvh - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - var(--alt-pay));
+  min-height: calc(var(--tam-boy) - var(--ust, 0px) - var(--menu-boy) - var(--bosluk) - 12px - var(--alt-pay));
 }
 body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + var(--alt-pay)); }
 #yuzey {
@@ -210,7 +212,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .basik .w-dugmeler { flex: 0 0 50%; height: 100%; gap: 4px; }
 .basik .w-ust { flex: 1; min-width: 0; flex-direction: column; gap: 0; }
 .basik .w-cubuk { display: none; }
-.basik:is(.w-cikislar, .w-girisler) .w-baslik { display: none; }
+.basik:is(.w-cikislar, .w-girisler, .w-birlikte) .w-baslik { display: none; }
 .basik .w-cihazlar { min-width: 0; height: 100%; grid-auto-rows: 100%; }
 @container (max-height: 36px) { .w-parca .w-alt { display: none; } }
 @container (max-height: 75px) { .uzun .w-yazi:has(.w-soz) .w-alt { display: none; } }
@@ -246,7 +248,7 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .w-saat { container-type: size; align-items: center; justify-content: center; gap: 0; }
 .w-saat b { font-size: min(52cqh, 32cqw); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .w-saat span { max-width: 100%; font-size: clamp(11px, min(15cqh, 10cqw), 20px); line-height: 1.25; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-liste p { text-align: center; }
+.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-birlikte .w-baslik, .w-liste p { text-align: center; }
 /* yer varken: eşit kareler alanı doldurur, değer büyük ve ortada, ikişerli iner, tek kalan ortada durur (sütun ve yazı boyu deste.js wYay'dan) */
 .w-liste.yay { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-content: stretch; overflow: hidden; }
 .w-liste.yay div { flex: 0 0 calc((100% - (var(--c) - 1) * 6px) / var(--c) - 1px); max-width: 100%; box-sizing: border-box; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yazi) 6%, transparent); }
@@ -282,9 +284,17 @@ body.deste-acik #serit .tus { width: auto; height: 36px; margin: 0; }
 .deste-sekme { display: flex; flex-direction: column; gap: 8px; }
 .deste-ikili { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .deste-satir { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 8px; align-items: center; }
-body.deste-acik #pencere { width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 16px); overflow-y: auto; }
+body.deste-acik #pencere { width: min(620px, calc(100vw - 32px)); max-height: calc(var(--tam-boy) - 16px); overflow-y: auto; }
 #deste-karanlik { position: fixed; inset: 0; z-index: 99; background: #000; touch-action: none; }
 #deste-karanlik time { position: absolute; padding: 8px max(8px, env(safe-area-inset-right)) 8px max(8px, env(safe-area-inset-left)); white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1; }      /* yeri, boyu, ışığı: karanlikSaat */
 #deste-yatay { width: 100%; }
 body.deste-acik #pencere .tus { height: 48px; }
 body.deste-acik #pencere { padding: 12px 18px; }
+/* color-mix'i bilmeyen eski tablet (WebView 111 öncesi): onu kullanan zemin hiç çizilmez; çubuklar ve renkli tuşlar düz renkle görünür kalsın */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  input[type=range]:not(.rs-ton) { background: linear-gradient(to right, var(--vurgu) var(--dolu, 0%), rgba(128, 128, 128, .8) var(--dolu, 0%)) center / 100% 6px no-repeat !important; }
+  .deste-kay .dolgu { background: var(--renk, var(--vurgu)); opacity: .45; }
+  .w-cubuk { background: linear-gradient(to right, var(--renk, var(--vurgu)) var(--d, 0%), rgba(128, 128, 128, .5) 0); }
+  .deste-tus.renkli { border-color: var(--renk); }
+  .deste-tus.renkli.secili { background: var(--renk); }
+}

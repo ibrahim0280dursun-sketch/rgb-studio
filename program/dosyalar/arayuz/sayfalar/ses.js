@@ -2,7 +2,7 @@
 "use strict";
 
 sayfalar.ses = (() => {
-  const HAL = { current: "●  Şu an kullanılan", missing: "Bağlı değil", off: "Kapalı", ready: "Hazır" };
+  const HAL = { current: "●  Şu an kullanılan", together: "●  Birlikte çalıyor", failed: "Açılamadı, yeniden deneniyor", missing: "Bağlı değil", off: "Kapalı", ready: "Hazır" };
 
   function tekTek(gonder) {                               // sürüklerken aynı anda tek istek; son değer kaçmaz
     let bekleyen = null, suren = null;
@@ -28,10 +28,16 @@ sayfalar.ses = (() => {
     mik.checked = v.mikrofon; mik.disabled = !v.otomatik;      // yalnızca otomatik geçişle çalışır
     eqIs("eq");
     v.shown.forEach((d, i) => {
-      const s = el("div", "satir");
+      const s = el("div", "satir"), cal = dugme("Çal", "kucuk" + (d.birlikte ? " secili" : ""), async () => {
+        const y = await py("ses_birlikte", d.id, !d.birlikte);
+        if (!hataVarsa(y)) ciz(y);
+      });
+      cal.disabled = !d.eklenir;
+      cal.setAttribute("aria-pressed", d.birlikte); cal.setAttribute("aria-label", d.name + " çalsın");
       s.append(el("span", "sira", (i + 1) + "."),
                el("span", "ad" + (d.active ? "" : " soluk"), d.name),
-               el("span", "hal" + (d.state === "current" ? " kullanilan" : d.state === "ready" ? "" : " soluk"), HAL[d.state]),
+               el("span", "hal" + (["current", "together"].includes(d.state) ? " kullanilan" : d.state === "ready" ? "" : " soluk"), HAL[d.state]),
+               cal,
                dugme("▲", "kucuk", async () => ciz(await py("ses_tasi", d.id, -1))),
                dugme("▼", "kucuk", async () => ciz(await py("ses_tasi", d.id, 1))),
                dugme("Gizle", "kucuk", async () => ciz(await py("ses_gizle", d.id, true))));

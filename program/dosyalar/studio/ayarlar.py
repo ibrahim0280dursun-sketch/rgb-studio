@@ -112,6 +112,7 @@ DEFAULTS = {
     "audio_mic_once": None,        # {"mic": geçilen mikrofon, "once": ondan önceki giriş}; ses o aygıttan ayrılınca geri alınır
     "audio_order": [],             # ses çıkışı kimlikleri, öncelik sırasıyla
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
+    "audio_ek": [],                # varsayılan çıkışla aynı anda çalan öteki çıkışlar (coklu_cikis.py)
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "kendi_dugmeler": [],      # Tema > Kendi düğmelerim: [{"ad", "html", "css"}] (tema.dugme_temizle)
@@ -323,4 +324,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "14.91"
+APP_VERSION = "14.92"

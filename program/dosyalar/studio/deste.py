@@ -27,13 +27,13 @@ ISLER = ("guc", "efekt", "sema", "parlaklik", "kip", "medya", "sessiz", "cikis",
 BOYLAR = ("3x3", "4x2", "5x3", "6x3", "6x4")
 KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y": (50, 0, 100), "saat_boy": (22, 14, 36), "saat_isik": (54, 30, 85)}      # ilki varsayılan (deste.js `SAAT` ile aynı); boy ve ışık: %
-EN_COK = 120                       # 6x4'te 5 sayfa
+EN_COK = 120                       # 6x4'te 5 sayfa; bu yerden sonra yeni sayfa başlamaz, başlamış olan tamamlanır (deste.js sayfalar)
 SEMA_EN_COK = 50
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1}      # widget -> en az kaç sütun
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
 _ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
-_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler")
+_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler", "birlikte")
 
 
 def _sayi(x, en_cok):
@@ -110,8 +110,6 @@ def ad_degisti(s, is_, eski, yeni):
 def temizle(d, uygulama_mi):
     """uygulama_mi(ac): bu uygulama tuşa konabilir mi."""
     d = d if isinstance(d, dict) else {}
-    ham = d.get("tuslar")
-    tuslar = [_tus(t, uygulama_mi) for t in (ham if isinstance(ham, list) else [])[:EN_COK]]
     boy, yan = d.get("boy") if d.get("boy") in BOYLAR else "5x3", d.get("yan")
     ham_boylar = d.get("boylar")
     boylar = [b if b in BOYLAR else boy for b in (ham_boylar if isinstance(ham_boylar, list) else [])[:EN_COK // 8]]
@@ -120,12 +118,14 @@ def temizle(d, uygulama_mi):
         no = len(set(sayfa))
         s, r = map(int, (boylar[no] if no < len(boylar) else boy).split("x"))
         sayfa += [(len(sayfa), s, r)] * (s * r)
+    ham = d.get("tuslar")
+    tuslar = [_tus(t, uygulama_mi) for t in (ham if isinstance(ham, list) else [])[:len(sayfa)]]
     kapli = set()
     for i, t in enumerate(tuslar):     # kaplayacağı yer dolu ya da sayfanın dışında: kaydırıcı / widget sığmaz
         en, yuk = (1, 2) if t and t["is"] == "kaydirici" else (t["en"], t["boy"]) if t and t["is"] == "widget" else (1, 1)
         bas, s, r = sayfa[i]
         yer = {i + y * s + x for y in range(yuk) for x in range(en)}
-        if t and ((i - bas) % s + en > s or (i - bas) // s + yuk > r or max(yer) >= EN_COK or yer & kapli or any(tuslar[k] for k in yer - {i} if k < len(tuslar))):
+        if t and ((i - bas) % s + en > s or (i - bas) // s + yuk > r or yer & kapli or any(tuslar[k] for k in yer - {i} if k < len(tuslar))):
             tuslar[i] = None
         elif t:
             kapli |= yer

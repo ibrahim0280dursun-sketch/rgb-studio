@@ -164,6 +164,17 @@ def _aygit(akis, dev_id):
     return None if kimlik == bytes(8) + b"\xff" * 8 else kimlik
 
 
+def sanal(dev_id):
+    """Yazılımla kurulmuş ses çıkışı mı (Voicemeeter, SteelSeries Sonar). Sesini gerçek bir çıkışa verir: ona kopyalanan ses döngüye girer."""
+    import winreg
+    bas, klasor = AKIS[0]
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"{SES_KAYDI}\{klasor}\{dev_id[len(bas):]}\Properties") as k:
+            return winreg.QueryValueEx(k, "{a45c254e-df1c-4efd-8020-67d146a850e0},24")[0] == "ROOT"
+    except OSError:
+        return False
+
+
 def mic_of(speaker, mics):
     """Ses çıkışıyla aynı aygıttaki mikrofon; yoksa None."""
     aygit = _aygit(0, speaker)
@@ -335,17 +346,46 @@ class OutputSwitch:
 OUTPUTS = OutputSwitch()
 
 
+# ---- aynı anda birden fazla çıkış (coklu_cikis.py): varsayılan çıkış + ayar `audio_ek` ----
+def ek_cikislar(s, view):
+    """Varsayılan çıkışla birlikte şu an çalması gerekenler: bağlı, gizli değil. Ayardaki öteki kayıtlar cihaz dönünce sürer."""
+    if not ozellikler.acik(s, "ses"):
+        return []
+    gizli = s.get("audio_hidden") or []
+    return [d for d in s.get("audio_ek") or [] if d in view["active"] and d not in gizli and d != view["cur"]]
+
+
+def audio_birlikte(s, dev, ac, view):
+    """Çıkışı çalanlara ekler ya da çıkarır. Varsayılan çıkış çıkarılırsa yerine geçecek olan döner, yoksa None."""
+    ek = [d for d in s.get("audio_ek") or [] if d != dev]
+    if dev != view["cur"]:
+        if ac and dev not in view["active"]:
+            raise ValueError("Bu ses çıkışı artık bağlı değil")
+        if ac and sanal(dev):
+            raise ValueError("Sanal ses çıkışı ötekilerle birlikte çalamaz: ses döngüye girer")
+        s["audio_ek"] = ek + [dev] if ac else ek
+        return None
+    if ac:
+        return None
+    yeni = next(iter(ek_cikislar({**s, "audio_ek": ek}, view)), None)
+    if not yeni:
+        raise ValueError("En az bir ses çıkışı açık kalmalı")
+    s["audio_ek"] = [d for d in ek if d != yeni]
+    return yeni
+
+
 # ---- arayüz için (kopru) ----
 def audio_rows(s, view):
     """Ses sayfasının satırları. view = OUTPUTS.view (None: henüz okunmadı). Yeni görülen cihazları sıraya (`yeni_yer`),
     adlarını (cihaz çıkarılınca da gösterebilmek için) s'e yazar.
-    Dönüş: {"shown": [{"id", "name", "state", "active"}], "hidden": [{"id", "name"}]};
-    state: "current" (şu an kullanılan) / "missing" (bağlı değil) / "off" (kulaklık kapalı) / "ready"."""
+    Dönüş: {"shown": [{"id", "name", "state", "active", "birlikte", "eklenir"}], "hidden": [{"id", "name"}]};
+    birlikte: ses ondan çıkıyor; eklenir: çalanlara eklenebilir ya da çıkarılabilir;
+    state: "current" (şu an kullanılan) / "together" (onunla birlikte çalan) / "missing" (bağlı değil) / "off" (kulaklık kapalı) / "ready"."""
     if view is None:
         return None
     active = view["active"]
     names, order = {**(s.get("audio_names") or {}), **active}, list(s.get("audio_order") or [])
-    hidden = list(s.get("audio_hidden") or [])
+    hidden, ek = list(s.get("audio_hidden") or []), list(s.get("audio_ek") or [])
     # Windows aynı cihaza bazen yeni kimlik verir (başka USB girişi, sürücü güncellemesi): bağlı olmayan eski kayıt listede
     # ikinci kez görünmesin; sırası ve gizliliği yeni kimliğe geçer (13.20)
     for dev in [i for i in active if i not in order]:
@@ -354,7 +394,7 @@ def audio_rows(s, view):
             yeni_yer(order, dev, active[dev])
         else:
             order[order.index(old)] = dev
-            hidden = [dev if i == old else i for i in hidden]
+            hidden, ek = ([dev if i == old else i for i in l] for l in (hidden, ek))
     drop = {i for i in names if i not in active and names[i] in active.values()}
     eq = s.get("eq") or {}
     for k in ("guc", "cihaz"):                      # ekolayzır ayarı da
@@ -364,15 +404,19 @@ def audio_rows(s, view):
         eq[k] = {**{next(i for i in active if active[i] == names[old]): b for old, b in tasinan.items()}, **kalan}
     names = {i: n for i, n in names.items() if i not in drop}
     order, hidden = [i for i in order if i not in drop], [i for i in hidden if i not in drop]
-    s["audio_names"], s["audio_order"], s["audio_hidden"] = names, order, hidden
+    s["audio_names"], s["audio_order"], s["audio_hidden"], s["audio_ek"] = names, order, hidden, ek
+    calan = ek_cikislar(s, view)
 
     def state(dev):
         if dev == view["cur"]:
             return "current"
         if dev not in active:
             return "missing"
+        if dev in calan:
+            return "together"
         return "off" if dev in view["off"] else "ready"
-    return {"shown": [{"id": d, "name": names.get(d, d), "state": state(d), "active": d in active}
+    return {"shown": [{"id": d, "name": names.get(d, d), "state": state(d), "active": d in active,
+                       "birlikte": d == view["cur"] or d in calan, "eklenir": d in active and (d == view["cur"] or not sanal(d))}
                       for d in order if d not in hidden],
             "hidden": [{"id": d, "name": names[d]} for d in hidden if d in names]}
 
@@ -381,7 +425,7 @@ def audio_forget(s, active):
     """Yenile: Windows'un artık etkin görmediği çıkışları görünen ve gizlenen listeden siler. Cihaz yeniden takılırsa yeni gibi eklenir."""
     if not active:                    # ses hizmeti yeniden başlıyor olabilir: bütün sıra silinmesin
         return
-    for k in ("audio_order", "audio_hidden"):
+    for k in ("audio_order", "audio_hidden", "audio_ek"):
         s[k] = [i for i in s.get(k) or [] if i in active]
     eq = s.get("eq") or {}
     eq = {*eq.get("cihaz", {}), *eq.get("guc", {})}       # adı kalsın: aynı cihaz yeni kimlikle gelirse ekolayzır ayarı ona geçer

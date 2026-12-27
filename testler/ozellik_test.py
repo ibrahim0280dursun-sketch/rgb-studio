@@ -123,6 +123,12 @@ try:
     k.ses_cihaz("yok"); assert False
 except ValueError:
     assert secili == ["mon"]
+# aynı anda birden fazla çıkış: telefondan ve Ses sayfasından
+secili[0], ks.sanal = "hop", lambda i: False
+birlikte = lambda d: [c["id"] for c in d["cihazlar"] if c["birlikte"]]
+assert birlikte(k.tel_birlikte("kulak", True)) == ["hop", "kulak"] and app.s["audio_ek"] == ["kulak"]
+assert birlikte(k.tel_birlikte("hop", False)) == ["kulak"] == secili and "hata" in k.ses_birlikte("kulak", False)
+secili[0] = "mon"
 assert [g["secili"] for g in k.ses_durum()["girisler"]] == [False, True] and k.ses_giris("m1")["girisler"][0] == {"id": "m1", "ad": "Mikrofon (Kulaklık)", "secili": True}
 try:
     k.ses_giris("yok"); assert False
@@ -147,7 +153,7 @@ _sz._ara = lambda **s: _istek.append(s) or ([] if "track_name" in s and " - " in
 assert k.sozler("Parça", "Grup", 100)[0] == [1.0, "bir"] and k.sozler("Grup - Parça", "Kanal", 100)[0] == [1.0, "bir"] and "q" in _istek[-1]
 assert k.sozler("Parça", "", 200) == [] and k.sozler("", "", 0) == []; _sz._ara = _ara
 k.ozellik("ses", False); assert not k.durum(True)["ses"]
-for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop"), lambda: k.ses_giris("m2")):
+for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar("ana", 5), lambda: k.ses_cihaz("hop"), lambda: k.tel_birlikte("hop", True), lambda: k.ses_giris("m2")):
     try:
         is_(); assert False
     except PermissionError:
