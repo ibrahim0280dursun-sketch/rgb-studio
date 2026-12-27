@@ -98,6 +98,7 @@ sayfalar.ses = (() => {
     bantlar.forEach(({ giris, deger }, i) => {
       deger.textContent = isaretli(v[i]);
       giris.setAttribute("aria-valuetext", isaretli(v[i]) + " dB");
+      dolu(giris);                                       // yalnızca kullanıcının dikey tasarımı gösterir
     });
     for (let t = 0; t <= n - 1; t += .125) {              // ses tam kaydırıcılardan geçer (ekolayzir.filtre), arası yumuşak geçiş
       const i = Math.min(Math.floor(t), n - 2), k = (1 - Math.cos(Math.PI * (t - i))) / 2;

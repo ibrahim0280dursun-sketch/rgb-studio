@@ -1,0 +1,2 @@
+- Tema > Kendi kaydırıcılarım: dikey tasarımın artık programdaki ekolayzır bantlarında da görünür. Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük kalır, canlı ses çubukları görünmeye devam eder.
+- Aynı dikey tasarım listelerin ve sayfaların kaydırma çubuklarında da görünür.

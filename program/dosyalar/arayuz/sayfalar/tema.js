@@ -235,7 +235,7 @@ sayfalar.tema = (() => {
     [`${kalin}`, "Çubuğun kalınlığı, en çok 40px"], ["background", "Çubuğun rengi; dolu ve boş kısmı burada ayrılır"],
     ["var(--dolu)", "Kaydırıcının yüzdesi: dolu kısım burada biter"], ["border-radius", "Köşelerin yuvarlaklığı"],
     ["::-webkit-slider-thumb", "Tutamak: eni, boyu, rengi, çerçevesi, gölgesi"], [":hover  :active", "Üzerine gelince ve tutunca"], TEMA_RENK,
-    ...(yon === "dikey" ? [["var(--renk)", "Izgarada o tuşa seçtiğin renk"]] : []),
+    ...(yon === "dikey" ? [["var(--renk)", "Izgarada o tuşa seçtiğin renk"], ["Ekolayzırda", "Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük görünür"], ["Kaydırma çubuğunda", "Boş kısmın rengi ve tutamak görünür; kalınlık en çok 14px, tutamağın boyu listenin uzunluğuna göredir"]] : []),
     ["Değişmeyenler", "Uzunluğu, yeri ve yönü program verir; animasyon (@keyframes) ve internetten resim kullanılmaz"]];
   const surgu = (yon, kalin, uzun, gecis) => ({ bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
     html: '<input type="range" class="ornek">', css: surguOrnek(yon, kalin, uzun, gecis), rehber: surguRehber(yon, kalin) });
@@ -408,11 +408,11 @@ sayfalar.tema = (() => {
       el("div", "baslik-alt", "Kendi düğmelerim"),
       ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."), kendiBolum("kendi"),
       el("div", "baslik-alt", "Kaydırıcılar"),
-      aciklama("Dikey: sayfaların kaydırma çubuğu", "etiket"), cubuk,
+      aciklama("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), "etiket"), cubuk,
       aciklama("Yatay: yüzde kaydırıcıları", "etiket"), surgu,
       el("div", "baslik-alt", "Kendi kaydırıcılarım"),
-      ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: telefondaki yatay ızgaranın kaydırıcıları. Ekolayzır bantları değişmez. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
-      kendiBolum("kendi_yatay", aciklama("Yatay: yüzde kaydırıcıları", "etiket")), kendiBolum("kendi_dikey", aciklama("Dikey: telefondaki yatay ızgara", "etiket")),
+      ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: ekolayzırın bantları, listelerin ve sayfaların kaydırma çubukları, telefondaki yatay ızgaranın kaydırıcıları. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
+      kendiBolum("kendi_yatay", aciklama("Yatay: yüzde kaydırıcıları", "etiket")), kendiBolum("kendi_dikey", aciklama("Dikey: ekolayzır, kaydırma çubukları ve telefondaki yatay ızgara", "etiket")),
       el("div", "baslik-alt", "Arka plan"), arkaPlan(),
       el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
     kok.replaceChildren(duzen);
