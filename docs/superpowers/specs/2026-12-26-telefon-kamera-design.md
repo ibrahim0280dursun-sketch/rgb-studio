@@ -15,7 +15,7 @@ Tarih: 2026-12-26 · Durum: İbrahim onayladı ("Android, başla"); tek PR, tek 
 - Yalnızca eşleşmiş telefon ve ev ağı (tünelden çalışmaz). Yayını yalnızca telefon başlatır; bilgisayar ancak durdurur.
 - Kareler diske yazılmaz, yalnızca bellekten geçer.
 - Hedef 1280 × 720, 30 kare. Dik tutulan telefonda yanlar siyah kalır. Yavaş ağda kare atlanır, gecikme birikmez.
-- Kurulum bir kez yönetici izni ister. RGB Studio kapanınca kamera listeden çıkar.
+- Kurulum bir kez yönetici izni ister. RGB Studio kapanınca kamera listede kalır, görüntü gelmez (bkz. Ek).
 
 ## Yaklaşımlar
 | Yol | Sonuç |
@@ -35,3 +35,13 @@ Sıra: 1 ve 2'nin deneme görüntüsü Discord'da görülmeden 3–5'e geçilmez
 
 ## Kapsam dışı
 Telefonun mikrofonu, iPhone, zum ve efektler, ekran kapalıyken yayın.
+
+## Ek (2026-12-27): aynı anda birden fazla uygulama
+Windows kamerayı tek uygulamaya verir (ikincisi 0xC00D3704). İbrahim Windows'un "Çok uygulamalı kamera" ayarını denemeyi seçti: açıkken üç uygulama birden 25 kare/sn aldı.
+| Yol | Sonuç |
+|---|---|
+| **Windows ayarı + kalıcı kamera kaydı (seçilen)** | Tek kamera, sınırsız uygulama; ayarı kullanıcı bir kez açar, 24H2 ister, kamera RGB Studio kapalıyken de listede durur |
+| Ayarı programın yazması | Değer DPAPI ile mühürlü; taklit edilmez |
+| İkinci kamera | Uygulama sayısı kamera sayısıyla sınırlı; DLL değişir |
+
+Oturumluk kayıtta (eski hâl) ayar kamera her kapandığında siliniyordu.

@@ -65,6 +65,10 @@ class KopruTelefon:
                 self._kamera.baslat()
         return {**self.kamera(), "uyari": hata}
 
+    def kamera_ayar(self):
+        """Windows'un kamera ayarları: "Çok uygulamalı kamera"yı yalnızca kullanıcı açabilir (Windows değeri mühürler)."""
+        os.startfile("ms-settings:camera")
+
     def kamera_kes(self):
         self._kamera.kes()
         return self.kamera()

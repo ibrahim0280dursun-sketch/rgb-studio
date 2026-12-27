@@ -5,6 +5,7 @@ Kareler yalnızca paylaşılan bellekten geçer, diske yazılmaz.
 Bağlı olduğu modüller: kayit, ses_cikis (_com_call), ses_eklenti (betik_calistir, engel)
 """
 
+import contextlib
 import ctypes
 import filecmp
 import functools
@@ -20,6 +21,7 @@ from .ses_eklenti import betik_calistir, engel as _engel
 CLSID = "{5E0B7C4E-93B1-4B0E-8C1D-6F6A2D7E4A11}"      # kamera-eklentisi/kamera.h ile aynı: CLSID, ADI, EN, BOY ve bellek düzeni
 ADI = "Global\\RGBStudioKamera"
 EN, BOY, BAS, KARE = 1280, 720, 64, 1280 * 720 * 3 // 2
+YENIDEN = 5                                            # kamera açılamazsa bu kadar saniye sonra yeniden denenir
 KAYNAK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kamera_eklentisi")
 DLL = os.path.join(os.environ.get("ProgramFiles", ""), "RGB Studio Kamera", "kamera.dll")
 
@@ -55,8 +57,44 @@ def engel():
     return "Windows'ta Akıllı Uygulama Denetimi açık: imzasız kamera eklentisini yüklemez." if _engel() else ""
 
 
+@contextlib.contextmanager
+def _sanal():
+    """Windows'taki kamera kaydı (IMFVirtualCamera). Kalıcıdır, _sil'e kadar listede durur: "Çok uygulamalı kamera" ayarını
+    Windows kaydın üstünde tutar, kayıt silinince ayar da gider."""
+    ole, mf, cam = ctypes.windll.ole32, ctypes.OleDLL("mfplat"), ctypes.c_void_p()
+    com = ole.CoInitializeEx(None, 0)                  # < 0: iş parçacığında COM başka kipte zaten açık, öyle kullanılır
+    try:
+        mf.MFStartup(0x20070, 0)
+        try:
+            ctypes.OleDLL("mfsensorgroup").MFCreateVirtualCamera(      # yazılım kamerası, kalıcı, yalnızca bu kullanıcı
+                0, 1, 0, ctypes.c_wchar_p("RGB Studio Kamera"), ctypes.c_wchar_p(CLSID), None, 0, ctypes.byref(cam))
+            yield cam
+        finally:
+            if cam:
+                for no in (43, 2):                     # Shutdown, Release
+                    try:
+                        _com_call(cam, no)
+                    except OSError:
+                        pass
+            mf.MFShutdown()
+    finally:
+        if com >= 0:
+            ole.CoUninitialize()
+
+
+def _sil():
+    """Kamerayı Windows'un listesinden siler."""
+    try:
+        with _sanal() as cam:
+            _com_call(cam, 38)                         # IMFVirtualCamera.Remove
+    except OSError as e:
+        write_log(f"Kamera listeden silinemedi: {e}", "kamera")
+
+
 def calistir(adim):
     """"kur" / "kaldir". Dönüş: hata metni ya da ""."""
+    if adim == "kaldir":
+        _sil()                                         # DLL gitmeden önce: Windows kamerayı onunla tanır
     return betik_calistir(os.path.join(KAYNAK, "kamera_eklentisi.ps1"), adim)
 
 
@@ -138,6 +176,7 @@ class _Bellek:
 
 class Kamera:
     """Windows'taki kamerayı açık tutar. Yayın: tek telefon (`yayin` = adı); kesen(): o telefonun bağlantısını kapatır."""
+    acik = False
 
     def __init__(self, bellek=_Bellek):
         self._bellek_ac, self._bellek = bellek, None
@@ -147,12 +186,8 @@ class Kamera:
         self._kapali = None                            # "Kamera kapalı" resmi; yazıldıysa _kapandi
         self._kapandi = False
 
-    @property
-    def acik(self):
-        return bool(self._is and self._is.is_alive())
-
     def baslat(self):
-        if self.acik or not kurulu():
+        if self._is and self._is.is_alive() or not kurulu():
             return
         self._dur.clear()
         self.hata = ""
@@ -166,33 +201,29 @@ class Kamera:
             self._is.join(10)
 
     def _calis(self):
-        ole, cam, mf = ctypes.OleDLL("ole32"), ctypes.c_void_p(), None
-        try:
-            ole.CoInitializeEx(None, 0)
-            mf = ctypes.OleDLL("mfplat")
-            mf.MFStartup(0x20070, 0)
-            ctypes.OleDLL("mfsensorgroup").MFCreateVirtualCamera(      # yazılım kamerası, oturumluk, yalnızca bu kullanıcı
-                0, 0, 0, ctypes.c_wchar_p("RGB Studio Kamera"), ctypes.c_wchar_p(CLSID), None, 0, ctypes.byref(cam))
-            _com_call(cam, 36, ctypes.c_void_p())      # IMFVirtualCamera.Start
-            while not self._dur.wait(0.3):
-                self._bak()
-        except Exception as e:
-            self.hata = f"Kamera açılamadı: {e}"
-            write_log(self.hata, "kamera")
-        finally:
-            if cam:
-                for no in (38, 43, 2):                 # Remove, Shutdown, Release
-                    try:
-                        _com_call(cam, no)
-                    except OSError:
-                        pass
-            with self._kilit:
-                if self._bellek:
+        while not self._dur.is_set():
+            try:
+                with _sanal() as cam:
+                    _com_call(cam, 36, ctypes.c_void_p())      # IMFVirtualCamera.Start
+                    self.hata, self.acik = "", True
+                    while not self._dur.wait(0.3):
+                        self._bak()
+            except Exception as e:                     # güncellemeden hemen sonra Windows geçici olarak açmayabilir: yeniden denenir
+                hata = f"Kamera açılamadı: {e}"
+                if hata != self.hata:
+                    write_log(hata, "kamera")
+                self.hata = hata
+                self._dur.wait(YENIDEN)
+            finally:
+                self.acik = False
+        with self._kilit:
+            if self._bellek:
+                try:
+                    if self.yayin or not self._kapandi:        # kamera listede kalır: telefonun son karesi donup kalmasın
+                        self._bellek.yaz(self._kapali or kapali_resmi())
+                finally:
                     self._bellek.kapat()
                     self._bellek = None
-            if mf:
-                mf.MFShutdown()
-            ctypes.windll.ole32.CoUninitialize()
 
     def _bak(self):
         """Belleği bulur; yayın yokken "Kamera kapalı" resmini yazar."""
