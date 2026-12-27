@@ -1,5 +1,38 @@
 # Sürüm geçmişi
 
+## 14.89
+- Duvar kağıdı: ekran takılınca (telefonu ek ekran yapmak da sayılır) masaüstünde o sayıda ekran için kaydettiğin en yakın duvar kağıdı kendiliğinden açılır, ekran çıkınca önceki düzenin geri gelir. Yalnızca masaüstünde RGB Studio ile yaptığın bir duvar kağıdı varken çalışır; Duvar kağıdı sayfasındaki "Ekran sayısına göre değiştir" ile kapatılır
+- Duvar kağıdı: bir tasarımı farklı sayıda ekranla açıp kaydedince eskisinin üstüne yazılmaz, yeni düzen ayrıca kaydedilir
+- Duvar kağıdı: "Kütüphaneden aç" penceresinde RGB Studio ile yaptıkların ve indirdiklerin ayrı sekmelerde; seninkilerin altında kaç ekranlı olduğu yazar
+- Duvar kağıdı: videolu tasarımların önizlemesi çıkmıyordu, düzeldi; eskiden kaydettiklerinin önizlemesi pencere ilk açıldığında oluşur
+- Duvar kağıdı: sekiz yeni saat modeli: Kelime ızgarası, Güneş yolu, Dönen makara, Roma rakamlı, Dergi kapağı, Dolan rakamlar, 3B kabartma, Kayan cetvel.
+- Duvar kağıdı: yedi yeni tarih modeli: Gün başlığı, Dikey şerit, Cümle, Ay halkası, Yıl haritası, Ayın evresi, Posta damgası.
+- Duvar kağıdı: sekiz yeni müzik kartı: Süre çubuğu, Kılıfından çıkan plak, Kaset, Şipşak fotoğraf, Konser bileti, Bulanık kapak, Oynayan çubuklar, Kayan yazı.
+- Duvar kağıdı: sekiz yeni ses çubuğu modeli: Düşen tepeler, Yarım halka, Titreşim, Katmanlı dalga, Sivri dağlar, Nokta ızgarası, Nabız halkaları, Sarmal.
+- Duvar kağıdında yazı: altı kalınlık, italik, altı / üstü çizili, büyük / küçük harf, satır aralığı, kenar çizgisi, içi boş harf, arkasına kutu, renk geçişinin yönü, kavis ve altı canlandırma (daktilo, dalgalanma, renk akışı…).
+- Duvar kağıdında yazının içine canlı bilgi konabiliyor: {saat}, {gün}, {tarih}, {şarkı}, {sanatçı}; {kalan:2027-06-01} o güne kaç gün kaldığını yazar.
+- Duvar kağıdında resim: 12 şekil (daire, altıgen, yıldız, kalp…), en boy oranı ve kırpma, çerçeve, eriyen kenar, yansıma, çevirme, renk ayarları, bulanıklık ve sepya.
+- Duvar kağıdında yazı ve resim: gölgenin rengi ve yeri, arka planla karışım, 3B eğim. Yeni efektler: zıplama, kendi çevresinde dönme, 3B dönme; resimde yavaşça yakınlaşma.
+- Duvar kağıdına on yeni hava efekti: Şimşekli fırtına, Camda yağmur damlaları, Dolu, Kar kristalleri, Kum fırtınası, Sonbahar yaprakları, Karahindiba tohumları, Kutup ışığı, Güneş huzmeleri, Konfeti.
+- Telefon ızgarası: "Işık efekti" ve "Parlaklık" tuşları ile parlaklık kaydırıcısı artık kendi modu olan cihazlara da işliyor (önce hiçbir şey değişmiyordu). İkinci basış önceki hâline döndürür.
+- Işık tuşu ve parlaklık kaydırıcısında neyin değişeceğini seçebilirsin: bütün cihazlar, seçili cihazlar, bir grup, tek tek cihazlar ya da bir şema.
+- Uyut, yeniden başlat ve kapat tuşları önce sorar (Ayarlar'dan kapatılabilir), kaç dakika sonra olacağını seçtirir. Zamanlayıcı kuruluyken tuşta kalan süre yazar, yeniden basınca iptal olur. PC sayfasındaki Güç bölümü sadeleşti.
+- Izgarada sonsuz geçiş: son sayfadan sonra ilk sayfa gelir (Ayarlar'dan kapatılabilir). Sonda her zaman boş bir sayfa durur.
+- Tuş eklerken önce Butonlar, Kaydırıcılar ya da Widgetlar seçilir.
+- Tek bir "Ses" kaydırıcısı var: hangi uygulamaları ayarlayacağını içinden seçersin. Eski uygulama kaydırıcıların kendiliğinden dönüşür.
+- Fan kaydırıcısı bir, birkaç ya da bütün fanları ayarlar; simgesine dokununca sıfırlar, yeniden dokununca eski ayarına döner.
+- Sıcaklık, Fanlar ve Sistem yükü widget'larında hangi değerlerin hangi sırayla görüneceğini seçebilirsin. Değerler ikişerli iner, tek kalan ortada durur.
+- Ses girişi telefondan da değişir (PC > Ses, ızgarada "Ses girişi" tuşu). Yeni "Ses çıkışı" ve "Ses girişi" widget'larında cihaza dokunman yeter.
+- Tuşu komşu sayfaya sürüklerken kullanılan kenar genişledi ve parlıyor.
+- Android uygulaması 2.18: tuş eklerken geri ve ana ekran çubukları çıkmaz, sayfa kaymaz.
+- Ses: otomatik geçiş açıkken kulaklığı açınca ses çıkışıyla birlikte ses girişi de kulaklığın mikrofonuna geçer, kapatınca önceki mikrofona döner. Mikrofonu arada elle değiştirdiysen dokunmaz; Ses sayfasından kapatılabilir
+- Sol alttaki yazı "şeması yüklendi" gibi iletilerde takılı kalmıyor, birkaç saniye sonra kaç cihazın bağlı olduğuna dönüyor
+- Yeni sayfa: Sürüm notları. Sistem > Başlangıç'taki "Sürüm notları" düğmesiyle açılır; bütün sürümlerin notları ve arama vardır, internet gerekmez
+- Tema > Düğme animasyonları: üzerine gelince için beş yeni tasarım (Alt çizgi, Sert gölge, Üç boyut, Zıpla, Gökkuşağı), tıklayınca için beş yeni tasarım (Göm, Dön, Sek, Negatif, Tara).
+- Tema > Kaydırıcılar: hem sayfaların kaydırma çubuğuna hem yüzde kaydırıcılarına altışar yeni tasarım (Noktalı, Basamak, Kabartma, Halka, Elmas, Isı).
+- Tema > Kendi düğmelerim: bir siteden kopyaladığın düğmenin HTML ve CSS'ini yapıştır, önizle, kaydet; seçince bilgisayardaki ve telefondaki düğmeler o görünümü alır. Renkleri, köşesi ve hareketi istersen tasarımdan, istersen temadan gelir.
+- Kendi düğmen temayla birlikte saklanır ve paylaşım koduyla arkadaşına gider. Yapıştırılan kod çalıştırılmaz, yalnızca görünüşü alınır; Kendi düğmelerim bölümü hep programın düğmeleriyle çizilir, beğenmezsen "Programın düğmesi"ni seçip geri dönersin.
+
 ## 14.88
 - Telefon tuş ızgarası: ekran kararınca görünen saat özelleştirilebiliyor (Ayarlar > "Kararınca saat görünsün" açıkken): boyu, ışığı, yeri ve hareketi seçiliyor
 - Kararınca görünen saat artık rastgele yer değiştirmiyor: sabit durur ya da bir kenardan ötekine yavaşça gidip gelir (sağa sola veya yukarı aşağı)

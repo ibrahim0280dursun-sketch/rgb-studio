@@ -323,4 +323,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "14.88"
+APP_VERSION = "14.89"
