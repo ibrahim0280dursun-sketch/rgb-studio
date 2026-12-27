@@ -1,7 +1,6 @@
 """Süreç: tek kopya (eski sürüm, takılı kopya, ikinci açılış), çökme / donma kaydı, temiz kapanış.
 46770 test portunu kullanır (açık duran gerçek RGB Studio ile çakışmasın / ona komut gitmesin); psutil kurulu olmalı."""
 import os, shutil, socket, subprocess, sys, tempfile, textwrap, threading, time
-sys.modules['openrgb'] = None
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
 r.INSTANCE_PORT = 46770

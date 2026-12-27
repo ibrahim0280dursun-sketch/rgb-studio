@@ -1,7 +1,6 @@
 """Kurulum ve kaldırma: yalnızca bize ait klasör silinir, açık program düzgünce kapatılır, sorular başta, Uygulamalar kaydı."""
 import os, shutil, socket, subprocess, sys, tempfile, threading, time
 _PROG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar")
-sys.modules['openrgb'] = None
 sys.path.insert(0, _PROG)
 import kaldirma as k, kurulum
 k.line = k.head = lambda *a: None

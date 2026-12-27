@@ -98,7 +98,6 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
                 uyari = f"Ayar kaydedildi ama işlem tamamlanamadı: {e}"
             a.wake.set()
             self._kaydet()
-            a._refresh_tray()
         return {"uyari": uyari}
 
     def _ozellik_ram(self, acik):

@@ -1,6 +1,5 @@
 """Şarkı modlarının sesi dinlemesi: vuruş gecikmesi, yanlış vuruş, sessizlik, kopunca yeniden açma."""
 import os, sys, threading, time, numpy as np
-sys.modules['openrgb']=None
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar"))
 import rgb_studio as r
 from studio.ses import Yakala as Gercek

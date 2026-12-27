@@ -165,7 +165,6 @@ class Modlar:
             self.favorites.remove(key)
         else:
             self.favorites.append(key)
-        self._refresh_tray()                     # tepsi menüsündeki favori modlar
 
     def _current_settings(self):
         return {"palette": [{"rgb": list(p["rgb"]), "on": p["on"]} for p in self.palette],

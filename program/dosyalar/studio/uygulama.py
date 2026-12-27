@@ -4,7 +4,7 @@ sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gid
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
 Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
-sarki_modlari, ses, ses_cikis, ses_eklenti, sistem, tema, tepkiler, tuslar, yerlesim
+sarki_modlari, ses, ses_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
 """
 
 from types import SimpleNamespace
@@ -26,14 +26,15 @@ from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, pct_from_speed, set_slider_max, SLIDER_MAX
 from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
 from .fan import FAN
-from .kayit import write_log
+from .kayit import gunluk, write_log
 from .ekolayzir import eq_temizle
 from .ses_cikis import OUTPUTS
 from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti
 from .duvar_studio import kutuphane
 from .sistem import (close_processes, find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
-from .ikon import create_shortcut, load_icon_image, tepsiyi_goster
+from .ikon import create_shortcut
+from .tepsi import Tepsi
 from .yerlesim import DIRECTIONS, FLOWS, FPS, FPS_CHOICES, SCENE_H, SCENE_W, set_scene_size
 from .modlar import Modlar
 from .isik_ayar import IsikAyarlari
@@ -272,56 +273,30 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
     def _start_tray(self):
         try:
-            import pystray
-            from PIL import Image, ImageDraw  # noqa: F401  (yalnızca kurulu mu diye bakılıyor)
-        except Exception:
-            return
-        try:
-            img = load_icon_image()
-
-            self.tray = pystray.Icon("RGB Studio", img, "RGB Studio", self._tray_menu())
-            self.tray.run_detached(lambda icon: tepsiyi_goster(icon, lambda: self.running))
-        except Exception:
-            self.tray = None
+            self.tray = Tepsi("RGB Studio", self._tray_menu, lambda eylem: self.uiq.put(("tray", eylem)))
+        except Exception as e:
+            gunluk(f"tepsi simgesi açılamadı: {e!r}")
 
     def _tray_menu(self):
-        import pystray
-
-        def post(action):
-            return lambda icon, item: self.uiq.put(("tray", action))
-
+        """Tepsi menüsünün öğeleri (tepsi.Tepsi); her sağ tıkta yeniden okunur."""
         on = set(self.s.get("tray_items", self.TRAY_DEFAULT))
-        items = [pystray.MenuItem("RGB Studio'yu göster", post("show"), default=True)]
+        items = [("RGB Studio'yu göster", "show")]
         if "power" in on:
-            items.append(pystray.MenuItem("Işıkları aç / kapat", post("power")))
+            items.append(("Işıkları aç / kapat", "power"))
         if "next_mode" in on:
-            items.append(pystray.MenuItem("Sonraki mod", post("next")))
+            items.append(("Sonraki mod", "next"))
         favoriler = [k for k in self.favorites if self._mode_acik(k)]
         if "favorites" in on and favoriler:
-            items.append(pystray.MenuItem("Favori modlar", pystray.Menu(
-                *[pystray.MenuItem(self._mode_name(k), post("mode:" + k)) for k in favoriler])))
+            items.append(("Favori modlar", [(self._mode_name(k), "mode:" + k) for k in favoriler]))
         if "bright" in on:
-            items.append(pystray.MenuItem("Parlaklık", pystray.Menu(
-                *[pystray.MenuItem(f"%{v}", post(f"bright:{v}")) for v in (100, 75, 50, 25, 10)])))
+            items.append(("Parlaklık", [(f"%{v}", f"bright:{v}") for v in (100, 75, 50, 25, 10)]))
         if "page" in on:
-            items.append(pystray.MenuItem("Sayfa aç", pystray.Menu(
-                *[pystray.MenuItem(t, post("page:" + k)) for k, t in self.sayfalar()])))
+            items.append(("Sayfa aç", [(t, "page:" + k) for k, t in self.sayfalar()]))
         if "restart_orgb" in on:
-            items.append(pystray.MenuItem("OpenRGB'yi yeniden başlat", post("orgb")))
+            items.append(("OpenRGB'yi yeniden başlat", "orgb"))
         if "restart" in on:
-            items.append(pystray.MenuItem("RGB Studio'yu yeniden başlat", post("restart")))
-        items += [pystray.Menu.SEPARATOR, pystray.MenuItem("Çıkış", post("quit?"))]
-        return pystray.Menu(*items)
-
-    def _refresh_tray(self):
-        """Menü seçenekleri ya da favoriler değişince tepsi menüsünü yeniler."""
-        if self.tray is None:
-            return
-        try:
-            self.tray.menu = self._tray_menu()
-            self.tray.update_menu()
-        except Exception:
-            pass
+            items.append(("RGB Studio'yu yeniden başlat", "restart"))
+        return items + [None, ("Çıkış", "quit?")]
 
     def _tray_action(self, action):
         """Pencereyi ilgilendirmeyen tepsi eylemleri; göster / sayfa / yeniden başlat / çıkış pencere.py'de."""
@@ -346,7 +321,6 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         elif not on and key in items:
             items.remove(key)
         self.s["tray_items"] = [k for k, _ in self.TRAY_ITEMS if k in items]
-        self._refresh_tray()
 
     def _check_updates_now(self):
         """Sistem > 'Güncellemeleri şimdi denetle': GitHub'daki son sürüme bakar (arka planda).

@@ -1,7 +1,6 @@
 """Telefon kumandası sunucusu: ağ süzgeci, anahtar, beyaz liste, yol güvenliği, eşleşme kodu."""
 import hashlib, json, os as _os, re, socket, sys, urllib.error, urllib.request
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
 import tempfile

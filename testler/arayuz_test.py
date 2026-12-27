@@ -1,7 +1,6 @@
 """Arayüz: paket hazırlığı, App, Kopru, olay çevirisi, eksik paket ve açılamayan pencere."""
 import json, os as _os, sys, tempfile
 _KOK = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
-sys.modules['openrgb'] = None
 sys.path.insert(0, _os.path.join(_KOK, "program", "dosyalar"))
 import rgb_studio as r
 from studio.duvar_studio import kutuphane
@@ -36,16 +35,25 @@ _sah._quitting = True; assert _al["alive"]() is False
 r.APP_HOLDER.clear()
 # 14.0: tepsi simgesi eklenemezse (görev çubuğu meşgul) eklenene kadar denenir; Windows'un kapanması durdurulmaz
 if sys.platform == "win32":
-    from pystray._util import win32 as _w32
-    class _Simge:
-        _message_handlers, n, visible = {}, 0, False
-        def _show(self): self.n += 1; _w32.Shell_NotifyIcon.errcheck(self.n >= 3, None, ())
-        def _update_title(self): _w32.Shell_NotifyIcon.errcheck(False, None, ())
-        def __setattr__(self, ad, v):
-            object.__setattr__(self, ad, v)
-            if ad == "visible": self._show()
-    _si = _Simge(); r.tepsiyi_goster(_si, lambda: True, 0)
-    assert _si.n == 3 and _si._message_handlers[0x0011](0, 0) == 1
+    import ctypes as _ct
+    from studio.tepsi import Tepsi as _T
+    _bil, _secilen = [], []
+    class _Tepsi(_T):                       # gerçek pencere ve ileti döngüsü; yalnızca görev çubuğu sahte
+        def _bildir(self, is_, alanlar, **d): _bil.append((is_, d)); return is_ != 0 or sum(b[0] == 0 for b in _bil) >= 3
+    _te = _Tepsi("Deneme", lambda: [("Aç", "show"), ("A & B", [("%50", "bright:50"), ("%25", "bright:25")]), None, ("Çıkış", "quit?")], _secilen.append, .02)
+    _son = _t.time() + 5
+    while (_te.deneme or sum(b[0] == 0 for b in _bil) < 3) and _t.time() < _son: _t.sleep(.01)
+    assert [b[0] for b in _bil] == [2, 0] * 3 and all(b[1]["ikon"] for b in _bil if b[0] == 0), _bil
+    _u = _ct.WinDLL("user32"); _u.SendMessageW.argtypes = [_ct.c_void_p, _ct.c_uint, _ct.c_size_t, _ct.c_ssize_t]
+    assert _u.SendMessageW(_te.hwnd, 0x0011, 0, 0) == 1                             # WM_QUERYENDSESSION
+    _u.SendMessageW(_te.hwnd, 0x0010, 0, 0); assert _te._is.is_alive()             # WM_CLOSE simgeyi götürmez
+    _u.SendMessageW(_te.hwnd, 0x8001, 0, 0x0202); assert _secilen == ["show"]      # sol tık
+    _ey = []; _h = _te._menu_kur(_te.menu(), _ey); _u.GetMenuItemCount.argtypes = [_ct.c_void_p]
+    assert _ey == ["show", "bright:50", "bright:25", "quit?"] and _u.GetMenuItemCount(_h) == 4
+    _te._u.DestroyMenu(_h)
+    _u.SendMessageW(_te.hwnd, _te._cubuk, 0, 0); assert _bil[-1][0] == 0            # Gezgin yeniden başladı: yeniden eklenir
+    _te.stop(); assert _bil[-1][0] == 2 and not _te._is.is_alive()
+    assert [x if x is None else x[0] for x in app._tray_menu()][0::len(app._tray_menu()) - 1] == ["RGB Studio'yu göster", "Çıkış"]
     assert "2 denemeden sonra" in open(_os.path.join(r.LOG_DIR, "calisma.log"), encoding="utf-8").read()
 assert json.load(open(r.SETTINGS_FILE, encoding="utf-8"))["audio_auto"] is False
 

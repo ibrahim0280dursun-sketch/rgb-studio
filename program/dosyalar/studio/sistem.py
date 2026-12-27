@@ -26,9 +26,9 @@ INSTANCE_PORT = 46769
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0                  # CREATE_NO_WINDOW
 DETACHED = (0x00000008 | 0x00000200) if sys.platform == "win32" else 0    # DETACHED_PROCESS | NEW_PROCESS_GROUP
 PACKAGES = {   # import adı -> pip paketi
-    "openrgb": "openrgb-python", "psutil": "psutil", "numpy": "numpy",
+    "psutil": "psutil", "numpy": "numpy",
     "HardwareMonitor": "HardwareMonitor", "pynput": "pynput",
-    "pystray": "pystray", "PIL": "pillow", "webview": "pywebview",
+    "PIL": "pillow", "webview": "pywebview",
 }
 
 

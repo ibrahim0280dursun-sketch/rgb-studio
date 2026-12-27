@@ -103,7 +103,7 @@ sayfalar.sistem = (() => {
       onayKutusu("Pencereyi kapatınca arka planda (sistem tepsisinde) çalışsın", v.tepside, a => py("ayar", "keep_in_tray", a)),
       onayKutusu(`Açılışta yeni sürümü denetle, varsa kendiliğinden kur (şu anki sürüm ${v.surum})`, v.guncelle, a => py("ayar", "auto_update", a)),
       sira(dugme("⟳  Güncellemeleri şimdi denetle", "", () => { guncelYazi.textContent = "Denetleniyor…"; py("guncelleme_denetle"); }), guncelYazi));
-    if (!v.tepsi_var) baslangic.append(el("p", "kotu", "Sistem tepsisi için pystray ve pillow paketleri gerekli."));
+    if (!v.tepsi_var) baslangic.append(el("p", "kotu", "Tepsi simgesi açılamadı; nedeni loglar/calisma.log dosyasında."));
     for (const o of baslangic.querySelectorAll(".onay")) o.style.marginBottom = "6px";
 
     const paket = v.eksik.length
