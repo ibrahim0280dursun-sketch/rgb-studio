@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.102
+- Düzeltme: ışık bölgeleri ayrı ayrı gelen farelerin (SteelSeries Rival 3 gibi) kutuları Işıklar sayfasında üst üste binmiyor, alt alta diziliyor. Üst üste kaydedilmiş yerleşim kendiliğinden düzelir, elle taşıdığın kutular yerinde kalır
+- Düzeltme: Rival 3'te tekerleğe basınca gövdenin ortasındaki ışık yanmıyor
+
 ## 14.101
 - Telefon tuş ızgarasındaki müzik widget'ının önceki, oynat / duraklat ve sonraki ikonları yenilendi: üçü aynı çizim takımından, her telefonda aynı görünür
 
