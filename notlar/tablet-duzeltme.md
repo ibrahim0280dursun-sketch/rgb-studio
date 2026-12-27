@@ -1,3 +1,0 @@
-- Telefon uygulaması: tuş eklerken "Butonlar / Kaydırıcılar / Widgetlar" satırı altındaki seçeneklere yapışmıyor.
-- Telefon uygulaması: eski Android sürümlü tabletlerde dokunmatik yüzey artık boş kalan alanı dolduruyor; imleç hızı ve öteki çubuklar silik kalmıyor.
-- Tuş ızgarası: çok sayfalı düzende son sayfanın bir bölümünde "+" çıkmıyordu; artık sayfanın tamamı kullanılabiliyor.

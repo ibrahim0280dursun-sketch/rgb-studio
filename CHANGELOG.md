@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.92
+- Ses aynı anda birden fazla çıkıştan çalabilir: Ses sayfasında her çıkışın yanına "Çal" düğmesi geldi, yananların hepsinden ses gelir.
+- Telefonda PC > Ses > Ses çıkışı bölümüne "Aynı anda çalanlar" eklendi; yatay ızgaraya aynı adla yeni bir widget konabilir.
+- Birlikte çalan çıkışların sesi, "Birlikte çalan çıkışlar" kaydırıcısından ayrıca ayarlanır.
+- Telefon uygulaması: tuş eklerken "Butonlar / Kaydırıcılar / Widgetlar" satırı altındaki seçeneklere yapışmıyor.
+- Telefon uygulaması: eski Android sürümlü tabletlerde dokunmatik yüzey artık boş kalan alanı dolduruyor; imleç hızı ve öteki çubuklar silik kalmıyor.
+- Tuş ızgarası: çok sayfalı düzende son sayfanın bir bölümünde "+" çıkmıyordu; artık sayfanın tamamı kullanılabiliyor.
+
 ## 14.91
 - Telefon kamerası: dosyası kullanımdayken de kaldırılır ve yeniden kurulur. Yarım kalan kaldırmadan sonra kart "Sistem belirtilen yolu bulamıyor" yerine "Kamerayı kur" düğmesini gösterir.
 

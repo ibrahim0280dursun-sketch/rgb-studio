@@ -1,3 +1,0 @@
-- Ses aynı anda birden fazla çıkıştan çalabilir: Ses sayfasında her çıkışın yanına "Çal" düğmesi geldi, yananların hepsinden ses gelir.
-- Telefonda PC > Ses > Ses çıkışı bölümüne "Aynı anda çalanlar" eklendi; yatay ızgaraya aynı adla yeni bir widget konabilir.
-- Birlikte çalan çıkışların sesi, "Birlikte çalan çıkışlar" kaydırıcısından ayrıca ayarlanır.
