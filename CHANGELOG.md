@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.90
+- Telefondaki tuş ızgarasında büyük bir widget daha küçük bir sayfaya (ör. 3 × 3) taşınınca "sığmıyor" denmiyor; sayfaya göre küçülüyor.
+- Sonsuz geçişte son sayfadan ilk sayfaya (ya da tersine) kaydırınca önceki sayfanın bir kısmı ekranda kalmıyor.
+
 ## 14.89
 - Duvar kağıdı: ekran takılınca (telefonu ek ekran yapmak da sayılır) masaüstünde o sayıda ekran için kaydettiğin en yakın duvar kağıdı kendiliğinden açılır, ekran çıkınca önceki düzenin geri gelir. Yalnızca masaüstünde RGB Studio ile yaptığın bir duvar kağıdı varken çalışır; Duvar kağıdı sayfasındaki "Ekran sayısına göre değiştir" ile kapatılır
 - Duvar kağıdı: bir tasarımı farklı sayıda ekranla açıp kaydedince eskisinin üstüne yazılmaz, yeni düzen ayrıca kaydedilir
