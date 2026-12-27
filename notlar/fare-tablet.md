@@ -1,0 +1,1 @@
+- Telefon: Fare sayfası tablet gibi büyük ekranlarda ortada dar kalmıyor, dokunmatik yüzey ekranı enine de dolduruyor

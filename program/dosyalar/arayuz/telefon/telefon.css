@@ -93,6 +93,7 @@ body { --menu-boy: 60px; padding-bottom: calc(var(--menu-boy) + 24px + env(safe-
 #alt-menu button:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -4px; }
 /* ---- fare ---- */
 body.sabit { overscroll-behavior: none; }
+body.sabit #ana { max-width: none; }      /* tablette dokunmatik yüzey ekranı enine de doldursun */
 #fare-izin { text-align: center; }
 body:has(#yeni-surum:not([hidden])) { --ust: calc(60px + var(--bosluk)); }      /* üstteki güncelleme düğmesi */
 #fare-kutu {
