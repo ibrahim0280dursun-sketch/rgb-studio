@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 14.95
+- Tema > Kendi kaydırıcılarım: dikey tasarımın artık programdaki ekolayzır bantlarında da görünür. Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük kalır, canlı ses çubukları görünmeye devam eder.
+- Aynı dikey tasarım listelerin ve sayfaların kaydırma çubuklarında da görünür.
+- Telefon kamerası Discord ve WhatsApp gibi uygulamalarda aynı anda kullanılabilir. Bunun için Windows'ta bir kez "Çok uygulamalı kamera" ayarını açmak gerekir (Windows 11 24H2): Telefon > Telefon kamerası'ndaki yeni "Windows kamera ayarları" düğmesi sayfayı açar, tarifi kartta yazar.
+- Telefon kamerası RGB Studio kapalıyken de uygulamaların kamera listesinde durur (görüntü gelmez); açtığın Windows ayarı böylece silinmez. "Kamerayı kaldır" listeden de siler.
+- Telefon kamerası güncellemeden sonra bazen açılmıyordu; artık kendiliğinden yeniden deneniyor.
+- Tuş ızgarası: boş bir sayfanın tuş boyu değişince çıkan "Bütün tuşlar bu düzene sığmıyor" uyarısı düzeltildi; ızgara artık her boyda 15 sayfa.
+- Telefon ve tablet: bilgisayardaki RGB Studio güncellenince açık kalan sayfa kendini yeniler, eski sürümle çalışmayı sürdürmez.
+
 ## 14.94
 - Düğmeler artık arka plana karışmaz: Tema > Renkler'e "Düğme" ve "Üzerine gelince" renkleri eklendi. Eski temalarda ikisi de temanın yüzey renginden kendiliğinden bulunur.
 - Tema sayfasında HTML ve CSS ile kendi kaydırıcını da ekleyebilirsin: yatay (yüzde kaydırıcıları) ve dikey (telefondaki yatay ızgara).

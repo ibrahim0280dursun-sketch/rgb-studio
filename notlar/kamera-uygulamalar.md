@@ -1,3 +1,0 @@
-- Telefon kamerası Discord ve WhatsApp gibi uygulamalarda aynı anda kullanılabilir. Bunun için Windows'ta bir kez "Çok uygulamalı kamera" ayarını açmak gerekir (Windows 11 24H2): Telefon > Telefon kamerası'ndaki yeni "Windows kamera ayarları" düğmesi sayfayı açar, tarifi kartta yazar.
-- Telefon kamerası RGB Studio kapalıyken de uygulamaların kamera listesinde durur (görüntü gelmez); açtığın Windows ayarı böylece silinmez. "Kamerayı kaldır" listeden de siler.
-- Telefon kamerası güncellemeden sonra bazen açılmıyordu; artık kendiliğinden yeniden deneniyor.
