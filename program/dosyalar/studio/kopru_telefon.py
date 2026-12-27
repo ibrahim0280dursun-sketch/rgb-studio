@@ -21,7 +21,7 @@ from .sistem import bilgisayari_uyut
 from . import telefon as tel_mod, uzak
 from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .ozellikler import KAPALI
-from .tuslar import combo_codes, combo_keys, KEYS
+from .tuslar import combo_codes, combo_keys, foreground_exe, KEYS
 
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 
@@ -257,6 +257,15 @@ class KopruTelefon:
 
     def deste(self):
         return self._app.s["deste"]
+
+    def _ondeki(self):
+        """Öndeki programın adı; ızgarada hiçbir sayfa programa bağlı değilse None (telefona boşuna gitmesin)."""
+        return foreground_exe().lower() if self._app.s["deste"].get("programlar") else None
+
+    def tel_programlar(self):
+        """Izgara sayfasına bağlanabilecek, şu an açık programlar."""
+        self._fare_izni()
+        return ekranda.acik_programlar()
 
     def _deste_temiz(self, d):
         """Yeni uygulama yalnızca listeden (`ekranda.uygulamalar`) ve fare izniyle eklenir; eldekiler izin kapansa da kalır."""

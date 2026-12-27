@@ -341,6 +341,13 @@ k.deste_kaydet(v)
 assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
 assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
 assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 200})["tuslar"]) == 120
+# sayfayı açan programlar: bir program tek sayfada; öndeki program yalnızca bağlı sayfa varken telefona gider
+import studio.kopru_telefon as _kt
+_fe, _kt.foreground_exe = _kt.foreground_exe, lambda: "FC27.exe"
+assert k.deste_kaydet({"programlar": [["a.lnk", 5], ["C:\\Oyun\\FC27.exe", "b.exe"], "x", ["fc27.exe"], []]})["programlar"] == [[], ["b.exe", "fc27.exe"]]
+assert k.durum(True)["ondeki"] == "fc27.exe" and "ondeki" not in k.durum()
+assert k.deste_kaydet({"programlar": "x"})["programlar"] == [] and k.durum(True)["ondeki"] is None
+_kt.foreground_exe = _fe
 k.deste_kaydet({"tuslar": [_o]}); _ac.clear()
 assert k.ekranda_ac(_o["d"], 1) and _ac                       # kısayollarda olmasa da destede: açılır
 k.ayar("phone_mouse", False); assert k.deste_kaydet({"tuslar": [_o]})["tuslar"]      # izin kapalıyken eldeki kalır, yenisi eklenemez
@@ -411,6 +418,15 @@ esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tus
 esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # programa göre sayfa: arkaya geçince önceki sayfaya döner, arada elle değiştirildiyse dokunmaz
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = _d[_d.index("function desteGecisi"):_d.index("let ondeki")] + """
+const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
+esit(desteGecisi(null, 0, 2), [{ no: 2, geri: 0 }, 2]); esit(desteGecisi({ no: 2, geri: 0 }, 2, -1), [null, 0]);
+esit(desteGecisi({ no: 2, geri: 0 }, 1, -1), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }, 2, 1), [{ no: 1, geri: 0 }, 1]);
+esit(desteGecisi(null, 2, 2), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }, 1, 2), [{ no: 2, geri: 1 }, 2]); esit(desteGecisi(null, 1, -1), [null, null]);
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # yalnızca görünen sayfanın (ve sağdaki sabit şeridin) verisi okunur; form açıkken ve ekran kararınca hiçbiri
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _d = "const DESTE_EN_COK = 120;\n" + _d[_d.index("function sayfalar"):_d.index("// ---- düzen: kaydırıcı")] + _d[_d.index("function desteKaranlik"):_d.index("function desteFanli")] + """
