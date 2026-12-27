@@ -441,6 +441,8 @@ assert [(i, t["d"], t.get("en"), t.get("boy")) for i, t in enumerate(v["tuslar"]
 # her sayfanın boyu ayrı: ikinci sayfa 6x4, ötekiler 5x3; bozuk boy `boy`a döner, sayfa sınırını aşan atılır; müzikte resim / söz seçimi
 v = k.deste_kaydet({"boylar": ["9x9", "6x4"], "tuslar": [None] * 14 + [_w("isi")] + [_w("isi", 6, 4)] + [None] * 23 + [_w("muzik", 5, 9)]})
 assert v["boylar"] == ["5x3", "6x4"] and [(i, t["en"], t["boy"]) for i, t in enumerate(v["tuslar"]) if t] == [(15, 6, 4)], v
+# 120 sınırı sayfanın ortasına gelince son sayfa yarım kalmaz: 105. yerde başlayan 6x4 sayfa 128'de biter
+v = k.deste_kaydet({"boylar": ["6x4"] * 4 + ["3x3", "6x4"], "tuslar": [None] * 128 + [{"is": "guc"}] * 2}); assert len(v["tuslar"]) == 129, len(v["tuslar"])
 v = k.deste_kaydet({"boylar": ["3x3"], "tuslar": [{**_w("muzik"), "soz": True, "kapak": False}, None, _w("isi", 1), _w("muzik"), None, _w("fanlar", 1)] + [None] * 3 + [_w("isi", 5, 3)]})
 assert [(t["d"], t.get("kapak"), t.get("soz")) for t in v["tuslar"] if t] == [("muzik", False, True), ("isi", None, None), ("muzik", True, False), ("fanlar", None, None), ("isi", None, None)], v
 assert [t and (t["en"], t["boy"]) for t in k.deste_kaydet({"karanlik_saat": True, "tuslar": [_w("saat", 0, 0), _w("yuk", 2, 1)]})["tuslar"]] == [(1, 1), (2, 1)] and app.s["deste"]["karanlik_saat"]
@@ -491,8 +493,11 @@ esit(wYay(4, 300, 200)[0], 2); esit(wYay(3, 600, 100)[0], 2); esit(wYay(3, 600, 
 const D3 = { ...B, tuslar: [T(1), ...Array(14).fill(null), T(2), W(3, 2, 2), ...Array(13).fill(null), T(4)] }, bos1 = desteSayfaKoy(D3, 1, { boy: "5x3", tuslar: [] }), kucuk1 = desteSayfaKoy(D3, 1, { boy: "3x3", tuslar: [T(9)] });
 esit(bos1.tuslar[0].n + "" + bos1.tuslar[30].n + bos1.tuslar.filter(Boolean).length, "142"); esit(desteSayfaKoy(D3, 2, { boy: "5x3", tuslar: [] }).tuslar.length, 17);
 esit([kucuk1.tuslar[0].n, kucuk1.tuslar[15].n, kucuk1.tuslar[24].n, kucuk1.boylar.join()].join(" "), "1 9 4 5x3,3x3"); esit(saglam(kucuk1.tuslar, kucuk1), true);
-esit(desteSayfaKoy({ ...B, tuslar: Array(120).fill(T(1)) }, 0, { boy: "6x4", tuslar: [] }), null);
-esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0), null);
+const DOLU = { boy: "5x3", boylar: ["3x3"] };              // 9 + 8 x 15 = 129 yer; ilk sayfa da 5x3 olunca 120
+esit(desteSayfaKoy({ ...DOLU, tuslar: Array(129).fill(T(1)) }, 0, { boy: "5x3", tuslar: [] }), null);
+const Y = { boy: "6x4", boylar: ["6x4", "6x4", "6x4", "6x4", "3x3"] };      // son sayfa (105-128) yarım kalmaz
+esit(sayfalar(Y).length, 6); esit(yerler(128, [1, 1], Y)?.[0], 128); esit(yerler(129, [1, 1], Y), null); esit(desteKoy(Array(128).fill(T(1)), T(2), Y)?.length, 129); esit(desteKoy(Array(129).fill(T(1)), T(2), Y), null);
+esit(saglam(desteKoy(ilk, K(11), B), B), true); esit(desteKoy(Array(120).fill(T(1)), K(2), B), null); esit(desteDiz(Array(129).fill(T(1)), DOLU, B, 0), null); esit(desteDiz(Array(120).fill(T(1)), B, { boy: "5x3", boylar: ["6x4"] }, 0).filter(Boolean).length, 120);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # sonsuz geçiş: kaydırma kopyada ya da iki sayfa arasında bitince asıl sayfaya oturur, yerindeyse dokunmaz

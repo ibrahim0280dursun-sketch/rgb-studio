@@ -2,7 +2,7 @@
 "use strict";
 let deste = null, desteAcik = false;      // deste: {yatay, gecis_dikey, boy, boylar, yan, acik, karart, titre, tuslar}; desteAcik: ızgara ekranda
 let desteDuzen = false;                   // düzenleniyor: dokununca form açılır, sürükleyince yer değişir
-const DESTE_EN_COK = 120;                 // deste.py EN_COK
+const DESTE_EN_COK = 120;                 // deste.py EN_COK: bu yerden sonra yeni sayfa başlamaz, başlamış olan tamamlanır
 const EKRANLI = KABUK && !KABUK.ios && KABUK.surum() >= 9;      // uygulama ekranı açık tutabiliyor mu (2.6)
 const IZIN_YOK = "Bilgisayarda izin ver: Telefon > Telefondan kontrol";
 const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤🔊🔉🔇⏮⏯⏭⏹💻🖥⌨🖱🌐📁📷💬📞✉🔒💤⏻⚙⭐❤🏠☕🔵📶✈🔕"];
@@ -376,7 +376,7 @@ const sayfaYerleri = ({ bas, n }) => Array.from({ length: n }, (_, k) => bas + k
 // sol üstü i'de olan en x boy karenin kapladığı yerler; sayfadan taşarsa null
 function yerler(i, [en, boy], d) {
   const { bas, s, r } = sayfasi(i, d) || {};
-  if (!(i >= 0) || !s || (i - bas) % s + en > s || Math.floor((i - bas) / s) + boy > r || i + (boy - 1) * s + en > DESTE_EN_COK) return null;
+  if (!(i >= 0) || !s || (i - bas) % s + en > s || Math.floor((i - bas) / s) + boy > r) return null;
   return Array.from({ length: en * boy }, (_, k) => i + k % en + Math.floor(k / en) * s);
 }
 // yer -> orayı kaplayan tuşun sırası (boşsa undefined)
@@ -386,7 +386,7 @@ function sahipler(l, b) {
   return y;
 }
 // adaylardan ilk boş yere koyar; yer yoksa null
-function desteKoy(l, t, b, adaylar = Array.from({ length: DESTE_EN_COK }, (_, i) => i)) {
+function desteKoy(l, t, b, adaylar = sayfalar(b).flatMap(sayfaYerleri)) {
   const dolu = sahipler(l, b), i = adaylar.find((x) => yerler(x, olcu(t), b)?.every((k) => dolu[k] === undefined));
   if (i === undefined) return null;
   const y = [...l]; y[i] = t;
@@ -459,7 +459,7 @@ function desteCiz() {
     const dongu = deste.dongu !== false && !desteDuzen && sayfa > 1, cizilen = dongu ? [liste.at(-1), ...liste, liste[0]] : liste;
     ekSayfa = +dongu; sayfaSayisi = sayfa;
     kap.replaceChildren(...cizilen.map((p, no) => {
-      const kare = el("div", { className: "deste-sayfa" + (p.r > 3 ? " sik" : "") }, ...sayfaYerleri(p).filter((i) => i < DESTE_EN_COK && (dolu[i] ?? i) === i).map((i) => {
+      const kare = el("div", { className: "deste-sayfa" + (p.r > 3 ? " sik" : "") }, ...sayfaYerleri(p).filter((i) => (dolu[i] ?? i) === i).map((i) => {
         const b = desteTusu(i), [en, boy] = olcu(deste.tuslar[i]);
         b.style.gridArea = `${Math.floor((i - p.bas) / p.s) + 1} / ${(i - p.bas) % p.s + 1} / span ${boy} / span ${en}`;
         return b;
@@ -681,7 +681,7 @@ function surukleBasla(o, b, i) {
     s.hayalet.remove(); b.classList.remove("tasiniyor"); kenarIsik(0);
     surukle = null; surukleSon = performance.now();
     const yer = e.type === "pointerup" ? desteYeri(e.clientX, e.clientY) : -1;
-    if (yer < 0 || yer === tutulan || yer >= DESTE_EN_COK) return;
+    if (yer < 0 || yer === tutulan) return;
     // büyük kare neresinden tutulduysa oradan bırakılır: sol üst yeri bulunur, sayfanın soluna / üstüne taşmaz
     const kare = (k) => { const p = sayfasi(k, deste); return [(k - p.bas) % p.s, Math.floor((k - p.bas) / p.s), p]; };
     const [tx, ty] = kare(tutulan), [ix, iy] = kare(i), [hx, hy, p] = kare(yer);
@@ -737,7 +737,7 @@ function tusFormu(i, yan = false) {
   const hedefli = () => t.is === "efekt" || t.is === "parlaklik" || kayMi(t) && !!t.d && t.d !== "hiz";
   let uygulamaAd = "", liste = null, klavyeTaze = false;
   const ad = el("input", { type: "text", maxLength: 40, value: eski && eski.ad !== hedefAd() ? eski.ad : "", ariaLabel: "Tuşun adı", autocomplete: "off" });
-  const isler = el("div"), hedefKart = el("div", { className: "deste-sekme" }), simgeler = el("div"), boyutKart = el("div", { className: "deste-ikili" }), gorunen = el("div", { className: "deste-sekme" }), nerede = el("div", { className: "deste-sekme" }), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
+  const isler = el("div", { className: "deste-sekme" }), hedefKart = el("div", { className: "deste-sekme" }), simgeler = el("div"), boyutKart = el("div", { className: "deste-ikili" }), gorunen = el("div", { className: "deste-sekme" }), nerede = el("div", { className: "deste-sekme" }), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
   const ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
   const sonuc = el("div", { className: "deste-sekme" }), ipucu = el("p", { className: "ipucu" });
 
