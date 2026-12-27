@@ -1,1 +1,0 @@
-- Telefon: tuş düzenleme ekranında üst çubuğun koyu zemini artık Vazgeç'in kenarında kesilmiyor, ekranın bir kenarından ötekine uzanıyor

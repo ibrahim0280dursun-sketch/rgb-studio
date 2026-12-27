@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.80
+- Telefon: tuş düzenleme ekranında üst çubuğun koyu zemini artık Vazgeç'in kenarında kesilmiyor, ekranın bir kenarından ötekine uzanıyor
+
 ## 14.79
 - Tuş tepkileri, kısayollar ve tuş atamaları artık Windows'u programın kendi koduyla dinliyor; `pynput` ve `six` paketleri kalktı
 - Fare hareketi artık programın süzgecinden geçmeden iletiliyor
