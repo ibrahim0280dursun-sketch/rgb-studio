@@ -12,7 +12,7 @@ from .ses import AUDIO, com_init
 from . import medya, ses_duzey, ses_eklenti, sozler
 from .coklu_cikis import COKLU
 from .ses_cikis import (audio_birlikte, audio_forget, audio_hide, audio_move, audio_rows, default_mic_id, default_speaker_id, ek_cikislar, list_mics,
-                        list_speakers, OUTPUTS, sanal, set_default_mic, set_default_speaker)
+                        list_speakers, OUTPUTS, PIL_ESIK, sanal, set_default_mic, set_default_speaker)
 from .tuslar import send_key
 from .ozellikler import KAPALI
 
@@ -35,7 +35,9 @@ class KopruSes:
             ses_eklenti.yaz(a.s)
         if rows is not None:
             rows["otomatik"], rows["mikrofon"] = bool(a.s.get("audio_auto")), bool(a.s.get("audio_mic", True))
+            rows["pil_uyari"] = a.s.get("pil_uyari")
             for d in rows["shown"]:
+                d["pil"] = OUTPUTS.pil_yazi(d["name"]) if d["active"] else ""
                 if d["state"] == "together" and d["id"] in COKLU.acilmayan:
                     d["state"] = "failed"
         return rows
@@ -90,6 +92,13 @@ class KopruSes:
     def ses_otomatik(self, acik):
         self._app.s["audio_auto"] = bool(acik)
         OUTPUTS.refresh()
+        return self._kaydet_ses()
+
+    def pil_uyari(self, esik):
+        """Kulaklığın pili bu %'ye inince klavye ışığı uyarır; 0: kapalı."""
+        if esik in PIL_ESIK:
+            self._app.s["pil_uyari"] = esik
+            OUTPUTS.refresh()
         return self._kaydet_ses()
 
     def _kaydet_ses(self):
@@ -270,8 +279,9 @@ class KopruSes:
         if simdiki not in cikislar:                 # izleyici çalışmıyor ya da ses yeni takılan cihaza geçti
             cikislar = list_speakers()
         calan = [simdiki, *ek_cikislar(self._app.s, {"active": cikislar, "cur": simdiki})]
-        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki, "birlikte": i in calan, "eklenir": i == simdiki or not sanal(i)}
-                             for i, ad in cikislar.items() if i not in gizli or i == simdiki], "eq": self._tel_eq(),
+        return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki, "birlikte": i in calan, "eklenir": i == simdiki or not sanal(i),
+                              "pil": OUTPUTS.pil_yazi(ad)}
+                             for i, ad in cikislar.items() if i not in gizli or i == simdiki], "eq": self._tel_eq(), "piller": OUTPUTS.piller(),
                 "girisler": [{"id": i, "ad": ad, "secili": i == giris} for i, ad in list_mics().items()], **ses_duzey.durum()}
 
     def ses_ayar(self, k, duzey=None, sessiz=None):
