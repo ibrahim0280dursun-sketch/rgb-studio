@@ -58,6 +58,16 @@ ANIM = {"sayfa": (("kay", "terskay", "alttan", "ustten", "yakin", "uzak", "kup",
         "acilis": (_PERDE, _dortlu("isik", "yok", 1000, "ipeksi")), "kapanis": (_PERDE, _dortlu("tv", "yok", 450, "ipeksi")),
         "kart": (_GELIS, _dortlu("yuksel", "gel", 420, "inis")), "pencere": (_GELIS, _dortlu("buyu", "ikisi", 220, "inis")), "menu": (_GELIS, _dortlu("acil", "ikisi", 160, "inis")),
         "panel": (_GELIS, _dortlu("alcal", "gel", 260, "inis")), "bildirim": (_GELIS, _dortlu("yandan", "gel", 320, "inis"))}
+# hazır temaların kendi animasyonları; yazılmayan yer varsayılanda kalır
+for _ad, _anim in {
+    "Cam": {"sayfa": _dortlu("yakin", "bulanik", 420, "inis"), "acilis": _dortlu("netles", "yok", 900, "ipeksi"), "kapanis": _dortlu("netles", "yok", 420, "ipeksi"),
+            "kart": _dortlu("buyu", "bulanik", 460, "inis"), "pencere": _dortlu("buyu", "bulanik", 240, "inis")},
+    "Fütüristik": {"sayfa": _dortlu("jaluzi", "vurgu", 440, "ipeksi"), "acilis": _dortlu("tarama", "yok", 900, "ipeksi"), "kapanis": _dortlu("bozulma", "yok", 420, "ipeksi"),
+                   "kart": _dortlu("acil", "gel", 360, "ani"), "pencere": _dortlu("acil", "parla", 240, "ani"), "bildirim": _dortlu("yandan", "parla", 320, "ani")},
+    "Minimal": {"sayfa": _dortlu("yerinde", "ikisi", 240, "yumusak"), "acilis": _dortlu("buyu", "gel", 420, "inis"), "kapanis": _dortlu("buyu", "git", 260, "yumusak"),
+                "kart": _dortlu("yerinde", "gel", 260, "yumusak"), "pencere": _dortlu("yerinde", "ikisi", 160, "yumusak"), "panel": _dortlu("yerinde", "gel", 180, "yumusak"), "bildirim": _dortlu("yerinde", "gel", 200, "yumusak")},
+}.items():
+    BUILTIN_THEMES[_ad]["anim"] = {yer: _anim.get(yer, ilk) for yer, (_, ilk) in ANIM.items()}
 TURLER = ("yok", "gel", "git", "ikisi", "karar", "beyaz", "bulanik", "parla", "vurgu", "gri", "renk", "negatif", "film")
 ANIM_MS = (100, 1500)
 # geçişi ayrı seçilebilen sayfalar: PC'ninkiler (uygulama.PAGES), sonra telefonunkiler

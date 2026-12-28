@@ -43,7 +43,7 @@ jobs:
           if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then atla; fi
           V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
           if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
-            NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1).zfill(len(v[-1])); print('.'.join(v))")
+            NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
             sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
             V=$NEW
           fi
