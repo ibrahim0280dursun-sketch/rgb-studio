@@ -122,6 +122,41 @@ try:
     assert oku(dp, "CHANGELOG.md") == "# Sürüm geçmişi\n\n## 1.1\n- birinci\n- ikinci ş\n\n## 1.0\n- eski\n"
     yaz(dp, "notlar", "c.md", metin="- sonradan")                 # bölüm elle yazılmışsa ona eklenir
     assert topla("1.1") == "- sonradan\n- birinci\n- ikinci ş" and oku(dp, "CHANGELOG.md").count("## 1.1") == 1
+    # yayın yalnızca test edilen commit'i içerir: akıştaki betik yerel depoda, art arda birleştirmelerle çalışır
+    import textwrap
+    adim = textwrap.dedent(re.search(r"id: ver\n        run: \|\n(.*?)\n\n", yml, re.S)[1])
+    git_exe = shutil.which("git"); bash = os.path.join(os.path.dirname(os.path.dirname(git_exe)), "bin", "bash.exe")
+    if not os.path.exists(bash): bash = shutil.which("bash")
+    ana, kopya, ayar = os.path.join(td, "ana.git"), os.path.join(td, "kopya"), "program/dosyalar/studio/ayarlar.py"
+    cevre = {**os.environ, "GIT_CONFIG_GLOBAL": yaz(td, "gitconfig", metin="[user]\nname=ben\nemail=ben@ornek\n[core]\nautocrlf=false\n"),
+             "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C.UTF-8", "PYTHONUTF8": "1", "RUNNER_TEMP": td.replace("\\", "/"), "PY": sys.executable}
+    def git(*a, cwd=kopya): return subprocess.run([git_exe, *a], cwd=cwd, env=cevre, capture_output=True, encoding="utf-8", check=True).stdout.strip()
+    def birlestir(ad):
+        git("pull", "-q", "origin", "main"); yaz(kopya, "notlar", ad + ".md", metin=f"- {ad}\n")
+        git("add", "-A"); git("commit", "-qm", ad); git("push", "-q", "origin", "main"); return git("rev-parse", "HEAD")
+    def yayinla(sha, araya="", yayin=True):
+        """sha'yı test etmiş çalıştırma; araya: sürüm commit'inden hemen önce çalışan kabuk satırı. Çıkan sürüm ya da ""."""
+        yer = os.path.join(td, "kosu"); cikti = os.path.join(td, "cikti"); open(cikti, "w").close()
+        subprocess.run([bash, "-c", 'rm -rf "$0"', yer.replace("\\", "/")], check=True)
+        git("clone", "-q", ana, yer, cwd=td); git("checkout", "-qB", "main", sha, cwd=yer)
+        betik_ = yaz(td, "adim.sh", metin='python3() { "$PY" "$@"; }\n' + adim.replace('git commit -am', araya + '\ngit commit -am'))
+        s = subprocess.run([bash, "-e", betik_], cwd=yer, env={**cevre, "GITHUB_OUTPUT": cikti.replace("\\", "/")}, capture_output=True, encoding="utf-8")
+        assert s.returncode == 0, s.stdout + s.stderr
+        v = oku(cikti).strip().removeprefix("v=")
+        if v and yayin: git("tag", "v" + v, cwd=yer); git("push", "-q", "origin", "v" + v, cwd=yer)
+        return v
+    git("init", "-q", "--bare", "-b", "main", ana, cwd=td); git("clone", "-q", ana, kopya, cwd=td); git("checkout", "-qB", "main")
+    yaz(kopya, ayar, metin='APP_VERSION = "1.0"\n'); yaz(kopya, "CHANGELOG.md", metin="# Sürüm geçmişi\n\n## 1.0\n- eski\n")
+    yaz(kopya, ".github", "notlari_topla.py", metin=oku(betik)); git("add", "-A"); git("commit", "-qm", "ilk"); git("tag", "v1.0"); git("push", "-q", "origin", "main", "v1.0")
+    son = lambda dosya: git("--git-dir", ana, "show", "main:" + dosya)
+    a = birlestir("a"); b = birlestir("b"); c = birlestir("c")
+    assert yayinla(a) == "" and git("--git-dir", ana, "rev-parse", "main") == c      # main ilerledi: sürüm yok, main'e dokunulmaz (b'nin çalıştırmasını GitHub iptal eder)
+    assert yayinla(c) == "1.1" and "## 1.1\n- a\n- b\n- c\n" in son("CHANGELOG.md") and "1.1" in son(ayar)       # notların hepsi tek sürümde
+    d = birlestir("d"); assert yayinla(d) == "1.2"                                    # "Sürüm 1.1" commit'inin üstündeki birleştirme takılmaz
+    e = birlestir("e"); araya = f'git push -q origin "$(git commit-tree -p {e} -m f {e}^{{tree}}):refs/heads/main"'
+    assert yayinla(e, araya) == "" and "1.2" in son(ayar)                             # tam sürüm commit'i sırasında ilerledi: push reddedilir, sürüm yok
+    f = git("--git-dir", ana, "rev-parse", "main"); assert yayinla(f, yayin=False) == "1.3"        # yayın yarıda kaldı (etiket yok) ...
+    assert yayinla(f) == "1.3" and yayinla(f) == ""                                   # ... yeniden başlatılınca aynı sürüm çıkar, bir daha çıkmaz
     # Sürüm notları sayfası: zip'e giren dosya, depoda kökteki; ikisi de varsa yenisi. Kurulu programın üst klasöründeki başka dosya okunmaz
     assert re.search(r"cp .*CHANGELOG\.md.* \"\$D/dosyalar/\"", yml)
     _yer = r.APP_DIR, r.ROOT_DIR
