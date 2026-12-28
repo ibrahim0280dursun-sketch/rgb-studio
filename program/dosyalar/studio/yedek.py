@@ -144,7 +144,7 @@ acilacak = kayit({"ad": ad, "ac": yazi(1000)})
 saat = lambda v: v if v == "" or SAAT.fullmatch(yazi(5)(v)) else _bak(False)
 kip = kayit({"id": ad, "ad": ad, "isik": ad, "duvar": liste(bos(lambda v: v if re.fullmatch("#[0-9a-f]{6}", yazi(7)(v)) else _bak(False)), 8),
              "ac": liste(kayit({"ad": ad, "ac": yazi(1000), "ekran": sayi(0, 7, True)}), 8)},
-            {"eq": ad, "oto": kayit({"exe": adlar, "bas": saat, "bit": saat})})
+            {"eq": ad, "parlak": parlakliklar, "oto": kayit({"exe": adlar, "bas": saat, "bit": saat})})
 tasarimlar = liste(temizleyen(dict, dugme_temizle))
 
 
@@ -206,7 +206,7 @@ GIRMEZ = frozenset((
     "phone_tokens", "phone_note", "phone_host", "license_key",                              # gizli: telefon anahtarları, tünel / adres notu, destekçi anahtarı
     "oyun_isik",                                                                            # gizli anahtar ve oyunun klasörüne dosya koyma izni
     "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac", "phone_files",            # izin: dosya telefona kapı açamasın
-    "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev",      # bu bilgisayarın durumu
+    "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev", "kip_parlak",      # bu bilgisayarın durumu
     "audio_mic_once", "pil_uyarildi", "pawnio_ram", "karsilama", "dev_ads"))
 
 

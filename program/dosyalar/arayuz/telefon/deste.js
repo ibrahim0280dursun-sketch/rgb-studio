@@ -75,6 +75,12 @@ const KAYANLAR = {
       yolla: (v) => { for (const s of hepsi()) { s.duzey = v; s.sessiz = false; } return eylem("ses_ayar", hedef, v, false); },
       bas: async () => { const y = !sustu(); if (await eylem("ses_ayar", hedef, null, y) !== null) for (const s of hepsi()) s.sessiz = y; } };
   } },
+  ekran: { ad: "Ekran parlaklığı", kur: (hedef) => {
+    const secilen = () => (ekranIsik || []).filter((e) => e.v !== null && (!hedef.length || hedef.includes(e.k)));
+    return { ad: hedef.length === 1 && secilen()[0] ? "Parlaklık: " + secilen()[0].ad : "Ekran parlaklığı", simge: "🔆", yok: hedef.length ? "Seçilen ekran bağlı değil ya da parlaklığı ayarlanamıyor." : EKRAN_ISIK_YOK,
+      oku: () => { const l = secilen(); return l.length ? { v: Math.max(...l.map((e) => e.v)) } : null; },
+      yolla: (v) => { const l = secilen(); for (const e of l) e.v = v; return eylem("ekran_parlaklik_ayar", l.map((e) => e.k), v); } };
+  } },
   // sürerken değil bırakınca bir kez gider
   fan: { ad: "Fan hızı", kur: (hedef) => {
     const fanlar = () => fanKontrol().filter((f) => !hedef.length || hedef.includes(f.ad)), k = "fan" + hedef;
@@ -153,7 +159,7 @@ function desteEngel(t) {
   if (kayMi(t)) {
     if (sesliKay(t) ? $("medya").hidden : false) return SES_KAPALI;
     const k = kayan(t.d, t.hedef);
-    return k.oku() || (sesliKay(t) ? !sesDurum : t.d === "fan" && !fan) ? "" : k.yok;      // henüz okunmadıysa soluk değil
+    return k.oku() || (sesliKay(t) ? !sesDurum : t.d === "fan" && !fan || t.d === "ekran" && !ekranIsik) ? "" : k.yok;      // henüz okunmadıysa soluk değil
   }
   if ((t.is === "efekt" || t.is === "parlaklik") && !isikYerler(t.hedef)) return ISIK_YOK;
   if (t.is === "kip" && !kipler) return "Modlar bilgisayarda kapatılmış: Sistem > Özellikler";
@@ -605,7 +611,7 @@ Object.assign(PARCALAR, {
 });
 // beklemeden okur (açılışta, sayfa değişince)
 function desteVeri() {
-  for (const ad of ["calan", "tel_tuslar", "tel_anahtarlar"]) if (PARCALAR[ad].gerek()) PARCALAR[ad].iste().then(desteCiz);
+  for (const ad of ["calan", "tel_tuslar", "tel_anahtarlar", "ekran_parlaklik"]) if (PARCALAR[ad].gerek()) PARCALAR[ad].iste().then(desteCiz);
 }
 function desteTazele() {
   desteVeri(); sesYokla();
@@ -617,6 +623,7 @@ const desteGorunur = (f) => desteAcik && $("deste-form").hidden && !desteKaranli
   && (deste.tuslar.some((t, i) => t && f(t) && sayfasi(i, deste).no === desteSayfa()) || !!deste.yan?.some((t) => t && f(t)));
 const desteGorunen = (...d) => desteGorunur((t) => t.is === "widget" && d.includes(t.d));
 function desteFanli() { return desteGorunen("isi", "fanlar", "yuk"); }
+function desteEkranli() { return desteGorunur((t) => kayMi(t) && t.d === "ekran"); }
 function desteSesli() { return desteGorunen("ses", "cikislar", "girisler", "birlikte") || desteGorunur((t) => ["sessiz", "cikis", "giris"].includes(t.is) || sesliKay(t)); }
 setInterval(() => { if (!document.hidden && desteAcik && desteGorunen("muzik")) for (const d of $("deste-sayfalar").querySelectorAll(".w-soz")) d.yenile(); }, 400);
 

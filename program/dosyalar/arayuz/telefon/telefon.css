@@ -140,8 +140,9 @@ body.sabit { padding-bottom: calc(var(--menu-boy) + 12px + var(--alt-pay)); }
 .pc-grup h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .pc-grup h2 small { font-size: .8em; font-weight: 400; opacity: .7; }
 /* ---- ses ---- */
-#sesler { display: flex; flex-direction: column; gap: 12px; }
+#sesler, #ekran-isiklar { display: flex; flex-direction: column; gap: 12px; }
 .ses-satir { display: grid; grid-template-columns: minmax(0, 1fr) 88px; gap: 12px; align-items: center; }
+.ses-satir.tek { grid-template-columns: minmax(0, 1fr); }
 .ses-satir label { padding: 0; }
 .ses-satir label span { display: flex; justify-content: space-between; gap: 8px; }
 .ses-satir label span span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
