@@ -6,9 +6,6 @@ import android.os.Looper;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
 import android.widget.Toast;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -138,22 +135,10 @@ public abstract class Karo extends TileService {
     }
 
     String cagir(String pc, String ad, JSONArray args) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(pc + "/api/" + ad).openConnection();
         try {
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(8000);
-            c.setInstanceFollowRedirects(false);
-            c.setRequestProperty("X-Anahtar", kayit().getString("anahtar", ""));
-            c.setDoOutput(true);
-            try (OutputStream o = c.getOutputStream()) {
-                o.write(args.toString().getBytes("UTF-8"));
-            }
-            int kod = c.getResponseCode();
-            String yanit = Bul.metin(kod < 400 ? c.getInputStream() : c.getErrorStream(), 1 << 20);
-            if (kod >= 400) throw new Exception(new JSONObject(yanit).optString("hata", "İşlem başarısız"));
-            return yanit;
-        } finally {
-            c.disconnect();
+            return Istek.yolla(pc + "/api/" + ad, kayit().getString("anahtar", ""), args.toString(), 5000, 8000, 1 << 20);
+        } catch (Baglanti.Hata e) {
+            throw new Exception(new JSONObject(e.getMessage()).optString("hata", "İşlem başarısız"));
         }
     }
 }

@@ -11,7 +11,6 @@ import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
@@ -23,10 +22,7 @@ public class Guncelleme extends BroadcastReceiver {
     static void kur(MainActivity a, String adres) {
         File f = new File(a.getCacheDir(), "guncelleme.apk");
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(adres).openConnection();
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(15000);
-            c.setInstanceFollowRedirects(false);
+            HttpURLConnection c = Istek.ac(adres, 5000, 15000);
             try (InputStream i = c.getInputStream()) {
                 Files.copy(i, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
             } finally {

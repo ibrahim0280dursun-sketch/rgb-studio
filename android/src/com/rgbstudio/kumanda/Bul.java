@@ -1,16 +1,12 @@
 package com.rgbstudio.kumanda;
 
 import android.content.SharedPreferences;
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
-import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
-import java.net.URL;
 import java.security.MessageDigest;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -79,37 +75,16 @@ class Bul {
         }
     }
 
-    private static String oku(String adres, String anahtar, int baglanMs, int okuMs, int sinir) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(adres).openConnection();
-        c.setConnectTimeout(baglanMs);
-        c.setReadTimeout(okuMs);
-        c.setInstanceFollowRedirects(false);               // anahtar başka adrese taşınmasın
-        if (!anahtar.isEmpty()) c.setRequestProperty("X-Anahtar", anahtar);
-        try {
-            return metin(c.getInputStream(), sinir);
-        } finally {
-            c.disconnect();
-        }
-    }
-
     /** Davetteki tek kullanımlık kodla eşleşir: {"ip", "uzak", "ad", "mac", "anahtar"} ya da {"hata"}. */
     static JSONObject davetEsles(String adres, String kod) {
         String hata = "Bilgisayara ulaşılamadı";
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL(adres + "/esles").openConnection();
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(15000);
-            c.setInstanceFollowRedirects(false);
-            c.setDoOutput(true);
             try {
-                c.getOutputStream().write(new JSONObject().put("kod", kod).put("ad", "Telefon").toString().getBytes("UTF-8"));
-                boolean oldu = c.getResponseCode() == 200;
-                JSONObject y = new JSONObject(metin(oldu ? c.getInputStream() : c.getErrorStream(), 4096));
-                if (oldu) return new JSONObject().put("anahtar", y.getString("anahtar")).put("ad", y.getString("ad"))
+                JSONObject y = new JSONObject(Istek.yolla(adres + "/esles", "", new JSONObject().put("kod", kod).put("ad", "Telefon").toString(), 10000, 15000, 4096));
+                return new JSONObject().put("anahtar", y.getString("anahtar")).put("ad", y.getString("ad"))
                     .put("mac", y.optString("mac")).put("ip", adres).put("uzak", true);
-                hata = y.optString("hata", hata);
-            } finally {
-                c.disconnect();
+            } catch (Baglanti.Hata e) {
+                hata = new JSONObject(e.getMessage()).optString("hata", hata);
             }
         } catch (Exception e) {
             // ulaşılamadı ya da yanıt RGB Studio'nun değil
@@ -121,19 +96,10 @@ class Bul {
         }
     }
 
-    static String metin(InputStream giris, int sinir) throws Exception {
-        try (InputStream i = giris) {
-            ByteArrayOutputStream o = new ByteArrayOutputStream();
-            byte[] t = new byte[1024];
-            for (int n; (n = i.read(t)) > 0 && o.size() < sinir; ) o.write(t, 0, n);
-            return o.toString("UTF-8");
-        }
-    }
-
     /** RGB Studio'nun GET /adres yanıtı: {"ad", "mac", "ip"}; yanıt yoksa null. */
     static JSONObject sor(String ip) {
         try {
-            return new JSONObject(oku("http://" + ip + ":" + PORT + "/adres", "", 800, 2000, 4096)).put("ip", ip);
+            return new JSONObject(Istek.yolla("http://" + ip + ":" + PORT + "/adres", "", null, 800, 2000, 4096)).put("ip", ip);
         } catch (Exception e) {
             return null;
         }
@@ -160,7 +126,7 @@ class Bul {
             if (android.os.SystemClock.elapsedRealtime() - notAni > NOT_ARA) {
                 notAni = android.os.SystemClock.elapsedRealtime();
                 String son = "";
-                for (String satir : oku("https://ntfy.sh/" + u.getString("konu") + "/json?poll=1&since=12h", "", 5000, 5000, 65536).split("\n")) {
+                for (String satir : Istek.yolla("https://ntfy.sh/" + u.getString("konu") + "/json?poll=1&since=12h", "", null, 5000, 5000, 65536).split("\n")) {
                     if (satir.trim().isEmpty()) continue;
                     String a = notuCoz(new JSONObject(satir).optString("message"), u.getString("anahtar"));
                     if (a != null) son = a;
@@ -168,7 +134,7 @@ class Bul {
                 uzakAdres = son;
             }
             String a = uzakAdres;
-            return a.isEmpty() ? null : new JSONObject(oku(a + "/adres", anahtar, 5000, 8000, 4096)).put("ip", a).put("uzak", true);
+            return a.isEmpty() ? null : new JSONObject(Istek.yolla(a + "/adres", anahtar, null, 5000, 8000, 4096)).put("ip", a).put("uzak", true);
         } catch (Exception e) {
             return null;
         }
