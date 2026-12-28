@@ -288,6 +288,9 @@ def _y(jpeg, donus):
 assert [int(_y(_jpeg(_im), 0)[360, x]) for x in (5, 1270)] == [16, 235] and [int(_y(_jpeg(_im), 2)[360, x]) for x in (5, 1270)] == [235, 16]
 assert [int(_y(_jpeg(_im), 1)[y, 640]) for y in (5, 715)] == [16, 235] and [int(_y(_jpeg(_im), 3)[y, 640]) for y in (5, 715)] == [235, 16]
 assert _y(_jpeg(Image.new("RGB", (720, 1280), "white")), 0)[360, [5, 640, 1270]].tolist() == [16, 235, 16]      # dik kare: yanlar siyah
+_im = _im.resize((960, 540))                            # dik başlayan yayın (Kamera.java boyut): aynı yere, aynı büyüklükte oturur; sonradan yatırılırsa bütün kareyi doldurur
+assert [int(_y(_jpeg(_im), 1)[y, 640]) for y in (5, 715)] == [16, 235] and _y(_jpeg(_im), 1)[715, [430, 445, 835, 850]].tolist() == [16, 235, 235, 16]
+assert [int(_y(_jpeg(_im), 0)[y, x]) for y, x in ((5, 5), (715, 1270))] == [16, 235]
 km.nv12(_jpeg(Image.new("RGB", (640, 480), (255, 0, 0))), 0, _h)
 assert abs(int(_h[360 * 1280 + 640]) - 81) < 4 and np.abs(_h[1280 * 720:].reshape(360, 640, 2)[180, 320].astype(int) - (90, 240)).max() < 4
 for bozuk in (b"x", _jpeg(Image.new("RGB", (4000, 10)))):

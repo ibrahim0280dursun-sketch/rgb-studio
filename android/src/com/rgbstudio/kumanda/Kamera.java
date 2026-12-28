@@ -22,8 +22,11 @@ import android.view.OrientationEventListener;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Telefonun kamerasını bilgisayara yollar (2.8; studio/telefon.py _kamera_kanali). Kare: 4 bayt boy, 1 bayt dönüş, JPEG; bilgisayar her
@@ -55,6 +58,7 @@ class Kamera {
     private final Handler el;
     private final OrientationEventListener yon;
     private volatile int aci;                          // telefonun doğal duruşundan dönüşü: 0, 90, 180, 270
+    private final CountDownLatch yonBelli = new CountDownLatch(1);
     private volatile boolean kapandi;
     private final ArrayBlockingQueue<Paket> sirada = new ArrayBlockingQueue<>(1);      // yollanmayı bekleyen kare
     private final Paket[] paketler = {new Paket(), new Paket()};      // biri yoldayken öteki dolar: sıra ancak yoldaki bitince boşalır, ikisi çakışmaz
@@ -76,7 +80,9 @@ class Kamera {
         yon = new OrientationEventListener(c) {
             @Override
             public void onOrientationChanged(int d) {
-                if (d != ORIENTATION_UNKNOWN) aci = (d + 45) / 90 * 90 % 360;
+                if (d == ORIENTATION_UNKNOWN) return;      // masada yatıyor
+                aci = (d + 45) / 90 * 90 % 360;
+                yonBelli.countDown();
             }
         };
     }
@@ -117,6 +123,9 @@ class Kamera {
 
     @SuppressLint("MissingPermission")                 // izni MainActivity sorar
     private void ac() throws Exception {
+        // ilk yön bilgisi çoğunlukla 0,2 saniyede gelir; gelmezse yatay sayılır (görüntü bulanık kalmasın)
+        boolean yonVar = yon.canDetectOrientation() && yonBelli.await(500, TimeUnit.MILLISECONDS);
+        if (kapandi) return;                           // bu arada durduruldu: dur() kapatır
         CameraManager m = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
         String secilen = null;
         for (String id : m.getCameraIdList()) {
@@ -129,7 +138,7 @@ class Kamera {
         if (secilen == null) throw new Baglanti.Hata("Bu telefonda o kamera yok");
         CameraCharacteristics o = m.getCameraCharacteristics(secilen);
         sensor = o.get(CameraCharacteristics.SENSOR_ORIENTATION);
-        Size boy = boyut(o.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP));
+        Size boy = boyut(o.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP), yonVar && donus() % 2 == 1);
         okur = ImageReader.newInstance(boy.getWidth(), boy.getHeight(), ImageFormat.YUV_420_888, 2);
         okur.setOnImageAvailableListener(this::kare, el);
         m.openCamera(secilen, new CameraDevice.StateCallback() {
@@ -158,10 +167,18 @@ class Kamera {
         }, el);
     }
 
-    /** 1280 x 720; yoksa ona sığan en büyüğü. */
-    private static Size boyut(StreamConfigurationMap harita) throws Baglanti.Hata {
-        Size en = null;
-        for (Size s : harita.getOutputSizes(ImageFormat.YUV_420_888)) {
+    /** Karenin saat yönünde kaç çeyrek döndürüleceği; tekse telefon dik tutuluyor. */
+    private int donus() {
+        return (sensor + (on ? 360 - aci : aci)) % 360 / 90;
+    }
+
+    /** 1280 x 720; yoksa ona sığan en büyüğü. dik: varsa 960 x 540, bilgisayar dik görüntüyü zaten 405 x 720'ye indirir.
+     *  Yalnızca yayın başlarken seçilir: sonradan dönen telefonda kamera yeniden açılmaz. */
+    private static Size boyut(StreamConfigurationMap harita, boolean dik) throws Baglanti.Hata {
+        Size[] boylar = harita.getOutputSizes(ImageFormat.YUV_420_888);
+        Size en = null, kucuk = new Size(960, 540);
+        if (dik && Arrays.asList(boylar).contains(kucuk)) return kucuk;
+        for (Size s : boylar) {
             if (s.getWidth() == 1280 && s.getHeight() == 720) return s;
             if (s.getWidth() <= 1280 && s.getHeight() <= 960 && (en == null || s.getWidth() * s.getHeight() > en.getWidth() * en.getHeight())) en = s;
         }
@@ -208,7 +225,7 @@ class Kamera {
             Paket k = paketler[hangi];
             k.reset();
             new YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), ag.uzak ? 60 : 80, k);
-            k.baslik((sensor + (on ? 360 - aci : aci)) % 360 / 90);
+            k.baslik(donus());
             sirada.offer(k);
             hangi ^= 1;
         } catch (RuntimeException e) {

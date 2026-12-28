@@ -106,7 +106,7 @@
 - Bilgisayarda düzenin denetimi `deste.py`.
 
 ## Telefon kamerası (`Kabuk.kamera`)
-- `Kabuk.kamera("on" / "arka" / "")` (2.8, `Kamera.java`): telefonun kamerasını bilgisayara yollar, durum sayfadaki `kameraDurum(yon, yazi)`'ye gelir; uygulama arkaya geçince ya da sayfa yenilenince durur.
+- `Kabuk.kamera("on" / "arka" / "")` (2.8, `Kamera.java`): telefonun kamerasını bilgisayara yollar, durum sayfadaki `kameraDurum(yon, yazi)`'ye gelir; uygulama arkaya geçince ya da sayfa yenilenince durur. Yayın başlarken telefon dikse 960 x 540, değilse 1280 x 720; sonradan dönünce boy değişmez.
 - Yayınlar (kamera, ek ekran) sürerken `MainActivity.wifiTut` Wi-Fi güç tasarrufunu kapatır (2.13).
 
 ## Bildirim paneli düğmeleri ve ses tuşları (`Karo.java`)
