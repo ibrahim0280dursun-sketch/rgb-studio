@@ -1,1 +1,0 @@
-- Programda değişiklik yok: yalnızca geliştirme belgeleri düzenlendi.
