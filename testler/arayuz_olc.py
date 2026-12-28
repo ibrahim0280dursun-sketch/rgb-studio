@@ -74,8 +74,8 @@ CERCEVE = """<!doctype html><meta charset="utf-8"><body style="margin:0;backgrou
 
 def edge(*secenek, bekle=None):
     profil = tempfile.mkdtemp(prefix="olc_edge_")
-    p = subprocess.Popen([EDGE, "--headless=new", "--hide-scrollbars", "--no-first-run", f"--user-data-dir={profil}", *secenek],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen([EDGE, "--headless=new", "--disable-extensions", "--hide-scrollbars", "--no-first-run", f"--user-data-dir={profil}", *secenek],
+                         env={**os.environ, "TEMP": profil, "TMP": profil}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         if bekle:
             bekle.wait(40)
