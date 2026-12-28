@@ -92,9 +92,9 @@ Her yerin dört ayarı var: hareket, tür, süre (100-1500 ms), hız eğrisi. "O
 
 - **Tür (13):** Solma yok, Belirerek gel (fade in), Solarak git (fade out), Belir ve sol (fade in out), Karararak, Beyazlaşarak, Bulanıklaş, Parla, Vurgu renginden (temanın vurgu renginin içinden geçer),
   Siyah beyaz, Renk kayması, Negatif, Eski film. Hareketten bağımsızdır, her hareketle birleşir.
-- **Hız eğrisi (16):** `tema.EGRILER`'deki 10 eğriye 6 yenisi eklenir: Sekerek, Salınarak (`linear()`), Yumuşak iniş, Ani, Ağır kalkış, İpeksi. Tek liste: yenileri düğme animasyonlarında da çıkar.
-  Tarayıcının kendi adı olmayanlar: Sekerek `linear(0, .06, .25, .56, 1 36%, .81, .75, .81, 1 73%, .94, 1 91%, .98, 1)`, Salınarak `linear(0, .5 9%, 1.25 20%, 1.32 25%, .9 40%, .87 45%, 1.05 60%, 1.06 65%, .98 80%, 1)`,
-  Yumuşak iniş `cubic-bezier(.16, 1, .3, 1)`, Ani `cubic-bezier(.05, .95, .1, 1)`, Ağır kalkış `cubic-bezier(.75, 0, .9, .3)`, İpeksi `cubic-bezier(.65, 0, .35, 1)`.
+- **Hız eğrisi (16):** `tema.EGRILER`'deki 9 eğriye ("Kendi" yalnızca düğmeler içindir) 7 yenisi eklenir: Sekerek, Salınarak (`linear()`), Yumuşak iniş, Ani, Ağır kalkış, İpeksi, Çok adımlı. Tek liste: yenileri düğme animasyonlarında da çıkar.
+  Değerler: Sekerek `linear(0, .06, .25, .56, 1 36%, .81, .75, .81, 1 73%, .94, 1 91%, .98, 1)`, Salınarak `linear(0, .5 9%, 1.25 20%, 1.32 25%, .9 40%, .87 45%, 1.05 60%, 1.06 65%, .98 80%, 1)`,
+  Yumuşak iniş `cubic-bezier(.16, 1, .3, 1)`, Ani `cubic-bezier(.05, .95, .1, 1)`, Ağır kalkış `cubic-bezier(.75, 0, .9, .3)`, İpeksi `cubic-bezier(.65, 0, .35, 1)`, Çok adımlı `steps(10)`.
   Solma eğriden etkilenmez (`ease`): sekerek ve salınarak giden eğriler saydamlıkta yanıp sönme yapar.
 - **Sayfaya özel:** "Bütün sayfalar" ayarı geçerlidir; istenen sayfaya ayrısı verilir ve geri alınabilir. Gidilen sayfanın animasyonu oynar.
   PC'nin 12 sayfası ve telefonun 5 sayfası (Fare, Ekran, Modlar, Işıklar, PC) aynı listede, iki başlık altında. Telefondaki PC sekmeleri sayfa geçişinin genel ayarını kullanır.
