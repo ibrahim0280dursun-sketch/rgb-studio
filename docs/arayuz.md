@@ -7,7 +7,7 @@
 - `ortak.css` (Finans Studio ile birebir aynı ortak görünüm: renkler, düğmeler, girişler, kartlar; başında tasarım kuralları. Birinde değişince ötekine kopyala: `finans-studio/app/arayuz/`; `ortak_test` denetler),
 - `stil.css` (yalnızca RGB Studio'ya özgü kurallar),
 - `ortak.js` (yine Finans Studio ile birebir aynı: "?" açıklamaları `ipucu`, başlığından kapanan paneller `katBagla` (ayar `katli_paneller`, köprüde `katla`; kapanmasın istenen panel `hep-acik` sınıfı alır), arama `aramaKur` / `panelAc`),
-- `gorunum.js` (temayı sayfaya uygular: `gorunumYaz`; kullanıcının yapıştırdığı düğme tasarımını ayıklar ve giydirir: `kendiKur`, `kendiYaz`, `.kendisiz` içi hiç değişmez; telefon sayfası da kullanır),
+- `gorunum.js` (temayı sayfaya uygular: `gorunumYaz`; kullanıcının yapıştırdığı düğme tasarımını ayıklar ve giydirir: `dugmeAyikla` (CSS süzgeci), `kendiKur` (düğmeyi izinli öğelerle yeniden kurar), `kendiYaz`, `.kendisiz` içi hiç değişmez; telefon sayfası da kullanır),
 - `kopru.js` (kabuk, aramada çıkanların listesi `ARAMA` ve ortak parçalar:
   - `el`, `kart`, `aciklama` (hep görünür: hata, durum, alan etiketi), `ipucu` (özelliği anlatan yazı: ayar `ipucu`ya göre yazı / "?" / gizli; "?" en yakın başlığa kendiliğinden eklenir; HTML'de `class="aciklama not"`),
   - `dugme`, `secenekler` ve `esit` (eşit genişlikte), `pencereAc`, `kaydirici`, `renkListesi`, `renkGirisi` (renk karesi) / `renkSec` (onaylı renk seçici penceresi; başlık verilirse şeffaflık da),

@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
+vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.HAVA_ILK = HAVA_ILK; globalThis.Hava = Hava; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -83,6 +83,15 @@ test("hava: her tane alanın içinde kalır, geri sarılmaz", () => {
     assert.ok(p.x >= B.x - m && p.x <= B.x + B.w + m && p.y >= B.y - m && p.y <= B.y + B.h + m && p.r > 0 && p.a >= 0 && p.a <= 1, tur);
   }
   assert.equal(c.havaAdet({ tur: "yagmur", yogunluk: 200 }, { w: 1e5, h: 1e5 }, 1), 4000);
+});
+test("hava: kare hızı ayarı", () => {
+  c.requestAnimationFrame = () => 1;
+  const say = (ayar, hz) => {                                 // 1 sn'de çizilen kare
+    const h = new c.Hava(); let n = 0; h.ciz = () => n++; h.tuval = [{ isConnected: true }]; h.ayar = { ...c.HAVA_ILK, ...ayar }; h._son = 0;
+    for (let i = 1; i <= hz; i++) h._adim(i * 1000 / hz);
+    yakin(h.T, h._son / 1000); return n;                      // seyrek çizim akışı yavaşlatmaz
+  };
+  assert.deepEqual([say({}, 60), say({}, 144), say({ kare: 30 }, 60), say({ kare: 30 }, 144)], [60, 48, 30, 28]);
 });
 test("selamlama saate göre", () => assert.deepEqual([4, 5, 11, 17, 22].map(c.selam), ["İyi geceler", "Günaydın", "İyi günler", "İyi akşamlar", "İyi geceler"]));
 test("saat yazıyla", () => assert.deepEqual([0, 5, 10, 21, 45].map(c.yaziyla), ["sıfır", "beş", "on", "yirmi bir", "kırk beş"]));

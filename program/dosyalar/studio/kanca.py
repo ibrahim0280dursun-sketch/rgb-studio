@@ -7,6 +7,7 @@ Bağlı olduğu modüller: yok
 
 import ctypes
 import os
+import sys
 import threading
 from ctypes import wintypes as W
 from types import SimpleNamespace
@@ -54,6 +55,17 @@ def tus(kod):
     return SimpleNamespace(name=ad, vk=kod, char=chr(harf) if harf else None)
 
 
+_sira_kilit, _sira_ilk, _acik = threading.Lock(), sys.getswitchinterval(), 0
+
+
+def _sira(fark):
+    """Açık kanca varken Python sırayı 5 değil 1 ms'de bir devreder: uzun bir Python işi fareyi ve klavyeyi bekletmesin."""
+    global _acik
+    with _sira_kilit:
+        _acik += fark
+        sys.setswitchinterval(0.001 if _acik else _sira_ilk)
+
+
 class Kanca(threading.Thread):
     """tur: KLAVYE ya da FARE. suzgec(ileti, veri) kancanın içinde çağrılır, True: basış Windows'a iletilmez, olay da çağrılmaz.
     olay(ileti, kod) hemen ardından çağrılır; kod klavyede tuş (bkz. tus), farede yan düğmenin numarası. Fare hareketi verilmez."""
@@ -89,6 +101,8 @@ class Kanca(threading.Thread):
         kanca = _u.SetWindowsHookExW(self.tur, islev, None, 0)
         if not kanca:
             self._hata = ctypes.WinError(ctypes.get_last_error())
+        else:
+            _sira(1)
         self._hazir.set()
         if not kanca:
             return
@@ -99,3 +113,4 @@ class Kanca(threading.Thread):
                     self.olay(m.wParam, m.lParam)
         finally:
             _u.UnhookWindowsHookEx(kanca)
+            _sira(-1)

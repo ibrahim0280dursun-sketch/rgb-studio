@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.115
+- Işıklar sayfasının tepki, kısayol ve kilit tuşu kodu kendi dosyasına ayrıldı. Kullanımda değişen bir şey yok.
+- Duvar kağıdı: hava efektlerine "Kare hızı" ayarı geldi. 30 kare/sn seçilince kar, yağmur, kum gibi efektler bilgisayarı daha az yorar; kayıtlı tasarımlar 60 kare/sn ile aynen çalışır.
+- Tuş tepkileri: hızlı yazarken yayılan dalga ve satır ışığı işlemciyi daha az yorar, görünüşü aynıdır.
+- Tuş tepkileri ya da tuş atamaları açıkken arka planda yoğun iş olsa da fare ve klavye daha az bekler.
+
 ## 14.114
 - Telefon uygulaması 2.19: bilgisayar kapalıyken uygulama giderek seyrek arıyor ve ışıklı halka yavaşlıyor; masada açık duran tablet boşuna pil harcamıyor. Ekrana dokununca hemen yeniden arar
 - Telefon uygulaması, modem bilgisayara yeni adres verdiğinde birkaç saniye daha çabuk bağlanıyor

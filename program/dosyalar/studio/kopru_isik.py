@@ -1,4 +1,5 @@
-"""Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, tepkiler, kısayollar, LED yerleşimi.
+"""Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, şemalar, LED yerleşimi.
+Tepkiler, kısayollar ve kilit tuşları kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
 Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
@@ -17,8 +18,7 @@ from .oyunlar import OYUNLAR
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
 from .tema import hex_to_rgb
-from .tepkiler import (clean_react_time, HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_label, MOUSE_REACTIONS, react_life,
-                       REACT_MAX, REACT_MIN)
+from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_label, MOUSE_REACTIONS, react_life, REACT_MAX, REACT_MIN
 from .yerlesim import box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE, set_scene_size
 
 
@@ -562,98 +562,6 @@ class KopruIsik:
     def sema_fav(self, ad):
         self._app._fav_preset(ad)
         return self._isik()
-
-    # ---- tepkiler, kısayollar, kilit tuşları ----
-    def tepki(self, tur, secenek):
-        if secenek in (KB_REACTIONS if tur == "kb" else MOUSE_REACTIONS):
-            self._app._set_reaction("kb" if tur == "kb" else "ms", secenek)
-        return self._isik()
-
-    def tepki_isik(self, tur, renk):
-        """Tuş ışığı tepkisinin rengi ("kb" klavye, "ms" fare); renk boşsa program tepki renklerinden kendisi seçer."""
-        a, tur = self._app, "kb" if tur == "kb" else "ms"
-        c = next((tuple(x["rgb"]) for x in _renkler([{"rgb": renk, "on": True}])), None) if renk else None
-        with a.lock:
-            a.react_light = {**a.react_light, tur: c}
-        return self._isik()
-
-    def tepki_sure(self, tur, saniye):
-        """Tuş ışığının süresi ("kb" klavye, "ms" fare; sn); 0: türün kendi süresi."""
-        a, tur = self._app, "kb" if tur == "kb" else "ms"
-        with a.lock:
-            a.react_time = clean_react_time({**a.react_time, tur: saniye})
-        return self._isik()
-
-    def renk_gecis(self, k):
-        self._app._set_color_switch("random" if k == "random" else "list")
-        return self._isik()
-
-    def tepki_renkleri(self, liste):
-        a = self._app
-        cols = [c["rgb"] for c in _renkler(liste)] or [(255, 0, 0)]
-        with a.lock:
-            a.react_colors = cols
-        self._kaydet()
-        return [{"rgb": to_hex(c), "on": True} for c in cols]
-
-    def kisayol_basla(self):
-        """Kısayol penceresi açıldı: tuşlar dinlenmeye başlar (kisayol_durum ile okunur)."""
-        INPUT.start()
-        INPUT.diag.clear()
-        INPUT.diag_on = True
-        INPUT.start_capture()
-
-    def kisayol_durum(self):
-        cap = INPUT.capture
-        keys = sorted(cap) if cap else []
-        return {"tuslar": keys, "etiket": hotkey_label(keys) if keys else "", "bitti": bool(INPUT.capture_done),
-                "olaylar": [f"{src:5} {text}" for _, src, text in list(INPUT.diag)[-6:]], "hata": INPUT.error or ""}
-
-    def kisayol_bitir(self):
-        INPUT.stop_capture()
-        INPUT.diag_on = False
-
-    def kisayol_kaydet(self, tuslar, eylem, index=None):
-        a = self._app
-        if not tuslar and index is not None and 0 <= index < len(a.hotkeys):
-            tuslar = list(a.hotkeys[index]["keys"])           # yalnızca eylem değişti
-        if not tuslar or not a._add_hotkey(list(tuslar), eylem, index):
-            return {"hata": "Önce tuşlara bas."}
-        self.kisayol_bitir()
-        return self._isik()
-
-    def kisayol_sil(self, i):
-        self._app._remove_hotkey(int(i))
-        return self._isik()
-
-    def kisayol_tani(self):
-        return self._app._save_key_diag()
-
-    def kilit(self, anahtar, acik):
-        a = self._app
-        if anahtar in ("caps", "num", "scroll"):
-            with a.lock:
-                a.lock_keys[anahtar] = bool(acik)
-        elif anahtar == "yanip":
-            with a.lock:
-                a.lock_flash = bool(acik)
-        a._update_lock_info()
-        a.wake.set()
-        return self._isik()
-
-    def kilit_renk(self, renk, yanip=False):
-        a = self._app
-        rgb = _rgb(renk)
-        with a.lock:
-            if yanip:
-                a.lock_flash_color = rgb
-            else:
-                a.lock_color = rgb
-        a._update_lock_info()
-        return self._isik()
-
-    def kilit_goster(self):
-        return len(self._app._show_lock_leds())
 
     # ---- LED yerleşimi penceresi ----
     def _hedef(self, zid):

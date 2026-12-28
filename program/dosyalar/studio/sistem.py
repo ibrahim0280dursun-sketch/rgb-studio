@@ -190,11 +190,11 @@ CONFLICT_APPS = (
 )
 
 
-def find_conflicts():
-    """Açık olan çakışan ışık programları: [{"app", "procs": [(pid, ad)]}] (alfabetik)."""
+def find_conflicts(procs=None):
+    """Açık olan çakışan ışık programları: [{"app", "procs": [(pid, ad)]}] (alfabetik). procs: az önce okunan surec.surecler()."""
     found = {}
     lookup = {exe: app for app, exes in CONFLICT_APPS for exe in exes}
-    for p in surec.surecler():
+    for p in surec.surecler() if procs is None else procs:
         app = lookup.get(p.ad.lower())
         if app:
             found.setdefault(app, []).append((p.pid, p.ad))

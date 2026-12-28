@@ -430,10 +430,11 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         """Çakışan ışık programlarını izler; istenirse kapatır; önceliği yükseltir."""
         while self.running:
             try:
-                conf = find_conflicts()
+                procs = surec.surecler()
+                conf = find_conflicts(procs)
                 self.conflicts = conf
                 if self.s.get("priority_mode", True):
-                    raise_priority([p.pid for p in openrgb_processes()])
+                    raise_priority([p.pid for p in procs if p.ad.lower() == "openrgb.exe"])
                 if conf and self.s.get("auto_close_conflicts"):
                     n = surec.kapat([pid for c in conf for pid, _ in c["procs"]])
                     if n:

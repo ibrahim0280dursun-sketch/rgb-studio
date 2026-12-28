@@ -76,6 +76,7 @@ const KD_YAZI = /^(--.+|color|text-.+|-webkit-text-.+|font-.+|transition.*|anima
 const KD_ISLEV = new Set(["rgb", "rgba", "hsl", "hsla", "var", "color-mix", "drop-shadow", "blur", "brightness", "contrast", "saturate", "hue-rotate", "grayscale", "invert", "sepia", "opacity",
   "linear-gradient", "radial-gradient", "conic-gradient", "repeating-linear-gradient", "repeating-radial-gradient", "cubic-bezier", "steps", "translate", "translatex", "translatey", "scale", "scalex", "scaley", "rotate", "skew", "skewx", "skewy"]);
 
+const KD_HARFLI = /[\p{L}\p{N}]/u;
 const KD_YASAK = /["'{}\\;<>@]|\/\*|url|src\(|image\(|image-set|cross-fade|element\(|paint\(|expression/i;
 
 // Metni ayraçtan böler; parantez ve tırnak içindekiler ayraç sayılmaz
@@ -127,17 +128,18 @@ function kdBoya(v, hedef) {
   });
 }
 
-// Tasarımı okur. Dönüş: {kurallar: [CSS kuralı], kur(yazi): düğmenin yeni içeriği ya da null; yazı boşsa yalnızca süsler}; HTML'de düğme yoksa null.
-// g: kendi_renk / kendi_kose / kendi_hareket / ustune / basinca ve tema (gorunumYaz'a gelen)
-function kendiKur(tasarim, sinif, g) {
+// Güvenlik süzgeci: yapıştırılan yazıyı ayıklar, sayfaya dokunmaz. HTML'de düğme yoksa null; dönüş: {kurallar: [temiz CSS kuralı], ayrı belgede okunan ağaç:
+// kok (düğme), dugumler (içindekiler), ana (yazının metni), etiket (yazıyı saranlar), mutlak (mutlak yerleşenler)}. AĞAÇ TEMİZ DEĞİLDİR, sayfaya konmaz: kendiKur
+// izinli öğe ve özniteliklerle yeniden kurar. g: kendi_renk / kendi_kose / kendi_hareket / ustune / basinca ve tema (gorunumYaz'a gelen)
+function dugmeAyikla(tasarim, sinif, g) {
   const belge = new DOMParser().parseFromString(String(tasarim.html).slice(0, 4000), "text/html");
   for (const e of belge.querySelectorAll("script, style, template, noscript, iframe, object, embed, link, meta")) e.remove();
   const kok = belge.body.querySelector("button, a, [role=button]") || belge.body.firstElementChild;
   if (!kok) return null;
-  const dugumler = [...kok.querySelectorAll("*")].slice(0, 60), harfli = /[\p{L}\p{N}]/u;
+  const dugumler = [...kok.querySelectorAll("*")].slice(0, 60);
   // yazı: düğmenin kendi metni, yoksa ilk harfli metin; programın yazısı onun yerine geçer
   const metinler = [], gez = belge.createTreeWalker(kok, NodeFilter.SHOW_TEXT);
-  while (gez.nextNode()) if (harfli.test(gez.currentNode.data)) metinler.push(gez.currentNode);
+  while (gez.nextNode()) if (KD_HARFLI.test(gez.currentNode.data)) metinler.push(gez.currentNode);
   const ana = metinler.find(m => m.parentNode === kok) || metinler[0], etiket = new Set();
   for (let e = ana?.parentElement; e && e !== kok; e = e.parentElement) etiket.add(e);
   const K = `body .dugme.${sinif}`, no = n => ".kd" + dugumler.indexOf(n), mutlak = new Set(), kurallar = [];
@@ -158,7 +160,7 @@ function kendiKur(tasarim, sinif, g) {
       if (!KD_ORTAK.test(ad) && !(serbest && KD_SUS.test(ad)) && !(tur === "yazi" && ad === "z-index")) continue;
       if (ad === "content") {                     // yazı yazdıramaz: harf varsa düğmenin kendi yazısı
         const ic = v.match(/^"([^"\\]*)"$/)?.[1];
-        l.push("content: " + (["none", "normal"].includes(v) ? v : v.startsWith("attr(") || harfli.test(ic || "") ? "attr(data-yazi)" : ic && [...ic].length <= 3 && !/[<>{}]/.test(ic) ? `"${ic}"` : '""'));
+        l.push("content: " + (["none", "normal"].includes(v) ? v : v.startsWith("attr(") || KD_HARFLI.test(ic || "") ? "attr(data-yazi)" : ic && [...ic].length <= 3 && !/[<>{}]/.test(ic) ? `"${ic}"` : '""'));
         continue;
       }
       const resimler = [];                        // adres yalnızca gömülü resim olabilir
@@ -284,6 +286,14 @@ function kendiKur(tasarim, sinif, g) {
     `${K}:disabled { filter: grayscale(1) !important; animation: none !important }`,
     `@media (prefers-reduced-motion: reduce) { ${HER} { animation: none !important; transition: none !important } }`);
 
+  return { kurallar, kok, dugumler, ana, etiket, mutlak };
+}
+
+// Tasarımı okur. Dönüş: {kurallar: [CSS kuralı], kur(yazi): düğmenin yeni içeriği ya da null; yazı boşsa yalnızca süsler}; HTML'de düğme yoksa null.
+function kendiKur(tasarim, sinif, g) {
+  const temiz = dugmeAyikla(tasarim, sinif, g);
+  if (!temiz) return null;
+  const { kurallar, kok, dugumler, ana, etiket, mutlak } = temiz;
   // süs: kendisi ya da bir üstü mutlak yerleşmiş olmalı; akışta duran simge düğmenin boyunu bozardı, alınmaz
   const altta = n => { for (let e = n; e && e !== kok; e = e.parentElement) if (mutlak.has(e)) return true; return false; };
   const kalir = n => etiket.has(n) || altta(n) || [...mutlak].some(m => n.contains(m));
@@ -293,7 +303,7 @@ function kendiKur(tasarim, sinif, g) {
       if (n.nodeType === Node.TEXT_NODE) {
         const m = n.data.trim(), sus = kaynak !== kok && !etiket.has(kaynak);
         if (n === ana || sus && ana && m === ana.data.trim()) hedef.append(yazi);
-        else if (sus && m && !harfli.test(m) && [...m].length <= 3) hedef.append(m);
+        else if (sus && m && !KD_HARFLI.test(m) && [...m].length <= 3) hedef.append(m);
         continue;
       }
       if (!dugumler.includes(n) || !kalir(n)) continue;
