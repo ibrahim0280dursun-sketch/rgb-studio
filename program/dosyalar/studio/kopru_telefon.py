@@ -4,6 +4,7 @@ Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 Bağlı olduğu modüller: anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, qr, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
+import json
 import os
 import subprocess
 import threading
@@ -25,11 +26,16 @@ from .ozellikler import KAPALI
 from .tuslar import combo_codes, combo_keys, foreground_exe, KEYS
 
 DESTE_ESKI = "Izgara başka bir telefonda değişti. Yeni hâli yüklendi, değişikliğini yeniden yap."
+GEC_SN = .3                                  # yoklamada parça bu kadar beklenir (olağanı 1-15 ms)
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 
 
 class KopruTelefon:
     _deste_kilit = threading.Lock()          # okuyup karşılaştırıp yazma bölünmesin
+    # telefonun tek istekte okuyabildikleri: hepsi `telefon.IZINLI`de de vardır; sıra telefonda işlenme sırasıdır
+    _PARCALAR = {"durum": lambda k, elde: k.durum(True), "isiklar": lambda k, elde: k.isiklar(), "ses_durum": lambda k, elde: k.ses_durum(),
+                 "fan": lambda k, elde: k.fan(), "calan": lambda k, elde: k.calan(elde), "tel_tuslar": lambda k, elde: k.tel_tuslar(),
+                 "tel_anahtarlar": lambda k, elde: k.tel_anahtarlar()}
 
     # ================= Telefon kumandası =================
     def _telefon_kur(self):
@@ -129,6 +135,33 @@ class KopruTelefon:
                 "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")), "uac": bool(self._app.s.get("phone_uac")),
                 "uzak": bool(self._app.s.get("phone_tunnel")),
                 "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
+
+    def tel_yokla(self, imzalar, elde=""):
+        """Telefonun bir yoklama turu tek istekte. imzalar: {parça: telefondakinin imzası ya da ""}; elde: `calan`ınki.
+        Yanıtta parça: [imza, veri] | None (değişmedi) | {"hata"} | {"gec": True} (yetişmedi: telefon onu ayrı ister)."""
+        istenen = [ad for ad in self._PARCALAR if ad in imzalar] if isinstance(imzalar, dict) else []
+        yanit = dict.fromkeys(istenen, {"gec": True})
+
+        def oku(ad):
+            try:
+                veri = self._PARCALAR[ad](self, elde)
+                imza = tel_mod._imza(json.dumps(veri, ensure_ascii=False).encode())
+                yanit[ad] = None if imzalar[ad] == imza else [imza, veri]
+            except Exception as e:
+                if not isinstance(e, PermissionError) or e.errno:
+                    write_log(f"Telefon yoklama, {ad}: {e!r}")
+                yanit[ad] = {"hata": str(e)}
+        # donmuş müzik uygulaması ya da kapanan fan süreci saniyelerce bekletebilir: ötekiler onu beklemesin
+        yavas = [threading.Thread(target=oku, args=(ad,), daemon=True) for ad in istenen if ad not in ("durum", "isiklar")]
+        for t in yavas:
+            t.start()
+        for ad in ("durum", "isiklar"):          # burada: `durum` arayan telefonu iş parçacığından bilir (Telefon.arayan)
+            if ad in istenen:
+                oku(ad)
+        son = time.monotonic() + GEC_SN
+        for t in yavas:
+            t.join(max(0, son - time.monotonic()))
+        return dict(yanit)                       # kopya: geç kalan parça, yanıt yazılırken araya girmesin
 
     def bilgisayar(self, eylem):
         """Telefondan: uyut / kapat / yeniden (30 sn sonra) / iptal. Yalnızca Sistem kartında izin verildiyse."""
