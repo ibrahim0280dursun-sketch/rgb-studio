@@ -1,1 +1,0 @@
-- Başka bir ışık programı açıkken ışıkları bekleten cihaz günlüğe yazılıyor; takılma olursa nedeni oradan görülür.
