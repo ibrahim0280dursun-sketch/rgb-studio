@@ -14,7 +14,7 @@ ARAC=$(ls -d "$ANDROID_HOME"/build-tools/*/ | grep -v rc | sort -V | tail -1)
 JAR=$ANDROID_HOME/platforms/android-34/android.jar
 T=$(mktemp -d)
 # Android'e bağlı olmayan işlevler önce burada denenir: tutmazsa APK çıkmaz
-javac -encoding UTF-8 -d "$T/test" src/com/rgbstudio/kumanda/Denetim.java test/DenetimTest.java
+javac -encoding UTF-8 -d "$T/test" src/com/rgbstudio/kumanda/{Denetim,Nv21}.java test/DenetimTest.java
 java -ea -cp "$T/test" com.rgbstudio.kumanda.DenetimTest
 if [ -z "${KEYSTORE:-}" ]; then
   export KEYSTORE="$T/deneme.p12" KEYSTORE_PASS=deneme1

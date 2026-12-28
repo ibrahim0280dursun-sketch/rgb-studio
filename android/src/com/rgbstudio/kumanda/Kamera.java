@@ -33,6 +33,20 @@ import java.util.concurrent.ArrayBlockingQueue;
 class Kamera {
     interface Bitti { void bitti(String yazi); }      // yazi "": kullanıcı durdurdu
 
+    /** Yollanan bayt dizisini kopyalamadan kurar: 5 baytlık başlığın yeri, JPEG. */
+    private static class Paket extends ByteArrayOutputStream {
+        Paket() { super(1 << 18); }
+
+        @Override
+        public synchronized void reset() {
+            count = 5;
+        }
+
+        void baslik(int donus) {
+            ByteBuffer.wrap(buf).putInt(count - 5).put((byte) donus);
+        }
+    }
+
     private static final int YOLDA = 4;
     private final Context c;
     private final Baglanti ag;
@@ -40,17 +54,18 @@ class Kamera {
     private final HandlerThread is = new HandlerThread("kamera");
     private final Handler el;
     private final OrientationEventListener yon;
-    private final ByteArrayOutputStream jpeg = new ByteArrayOutputStream(1 << 18);
     private volatile int aci;                          // telefonun doğal duruşundan dönüşü: 0, 90, 180, 270
     private volatile boolean kapandi;
-    private final ArrayBlockingQueue<byte[]> sirada = new ArrayBlockingQueue<>(1);      // yollanmayı bekleyen en yeni kare
+    private final ArrayBlockingQueue<Paket> sirada = new ArrayBlockingQueue<>(1);      // yollanmayı bekleyen kare
+    private final Paket[] paketler = {new Paket(), new Paket()};      // biri yoldayken öteki dolar: sıra ancak yoldaki bitince boşalır, ikisi çakışmaz
+    private int hangi;
     private Thread yollayan;
     private WifiManager.WifiLock wifi;
     private CameraDevice kamera;
     private ImageReader okur;
     private int sensor;
     private boolean on;
-    private byte[] nv21, u, v;
+    private byte[] nv21;
 
     Kamera(Context c, String adres, String anahtar, Bitti bitti) {
         this.c = c;
@@ -185,15 +200,17 @@ class Kamera {
     private void kare(ImageReader r) {
         if (kapandi) return;
         try (Image g = r.acquireLatestImage()) {       // yollanırken biriken eski kareler atlanır
-            if (g == null) return;
+            if (g == null || !sirada.isEmpty()) return;      // önceki kare daha yola çıkmadı: bu boşuna sıkıştırılmasın
             int w = g.getWidth(), h = g.getHeight();
-            jpeg.reset();
-            jpeg.write(new byte[5], 0, 5);             // başlığın yeri
-            new YuvImage(cevir(g, w, h), ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), ag.uzak ? 60 : 80, jpeg);
-            byte[] paket = jpeg.toByteArray();
-            ByteBuffer.wrap(paket).putInt(paket.length - 5).put((byte) ((sensor + (on ? 360 - aci : aci)) % 360 / 90));
-            sirada.poll();                             // gidemeden eskiyen kare atılır
-            sirada.offer(paket);
+            if (nv21 == null) nv21 = new byte[w * h * 3 / 2];
+            Image.Plane[] p = g.getPlanes();
+            Nv21.cevir(p[0].getBuffer(), p[0].getRowStride(), p[1].getBuffer(), p[2].getBuffer(), p[1].getRowStride(), p[1].getPixelStride(), w, h, nv21);
+            Paket k = paketler[hangi];
+            k.reset();
+            new YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), ag.uzak ? 60 : 80, k);
+            k.baslik((sensor + (on ? 360 - aci : aci)) % 360 / 90);
+            sirada.offer(k);
+            hangi ^= 1;
         } catch (RuntimeException e) {
             kapat("Kamera durdu");
         }
@@ -204,7 +221,7 @@ class Kamera {
         try {
             int onaysiz = 0;
             do {
-                ag.cikis.write(sirada.take());
+                sirada.take().writeTo(ag.cikis);       // tek yazış
                 onaysiz++;
             } while (onaysiz < (ag.uzak ? YOLDA : 1) || onaysiz-- > 0 && ag.giris.read() >= 0);
         } catch (IOException e) {
@@ -214,31 +231,6 @@ class Kamera {
         }
         String s = son;
         el.post(() -> kapat(s));
-    }
-
-    /** YUV_420_888 -> NV21; satır ve örnek aralığı telefondan telefona değişir. */
-    private byte[] cevir(Image g, int w, int h) {
-        if (nv21 == null) nv21 = new byte[w * h * 3 / 2];
-        Image.Plane[] p = g.getPlanes();
-        ByteBuffer y = p[0].getBuffer();
-        for (int i = 0; i < h; i++) {
-            y.position(i * p[0].getRowStride());
-            y.get(nv21, i * w, w);
-        }
-        int adim = p[1].getPixelStride(), satir = p[1].getRowStride(), n = (w / 2 - 1) * adim + 1;
-        if (u == null) { u = new byte[n]; v = new byte[n]; }
-        ByteBuffer ub = p[1].getBuffer(), vb = p[2].getBuffer();
-        for (int i = 0, o = w * h; i < h / 2; i++) {
-            ub.position(i * satir);
-            ub.get(u, 0, n);
-            vb.position(i * satir);
-            vb.get(v, 0, n);
-            for (int x = 0; x < n; x += adim) {
-                nv21[o++] = v[x];
-                nv21[o++] = u[x];
-            }
-        }
-        return nv21;
     }
 
     /** Yalnızca el iş parçacığında; ikinci çağrı bir şey yapmaz. */
