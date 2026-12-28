@@ -186,7 +186,6 @@ sayfalar.cihazlar = (() => {
   async function wledIp() {
     const p = pencereAc("IP ile ekle"), ip = el("input");
     ip.type = "text"; ip.maxLength = 15; ip.placeholder = "ör. 192.168.1.50"; ip.style.width = "100%"; ip.setAttribute("aria-label", "WLED'in IP adresi");
-    ip.addEventListener("keydown", e => { if (e.key === "Enter" && ip.value.trim()) { e.preventDefault(); p.kapat(ip.value.trim()); } });
     p.govde.append(aciklama("IP adresi WLED uygulamasında ve modeminin cihaz listesinde yazar."), ip);
     p.alt.append(dugme("Vazgeç", "", () => p.kapat(null)), dugme("Devam", "onay", () => { if (ip.value.trim()) p.kapat(ip.value.trim()); }));
     ip.focus();

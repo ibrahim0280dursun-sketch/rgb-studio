@@ -53,6 +53,12 @@
 ## Fan davranışı
 - `fan.py` `fan_target` ve `fan_worker`; arayüzü `Kopru.fan*` ve `sayfalar/fan.js`.
 
+## WLED / ağdaki şerit
+- OpenRGB'nin E1.31'i kullanılır, DDP'si değil: DDP son rengi her saniye yineler ve bu kapatılamaz; RGB Studio kapanıp OpenRGB açık kalınca WLED kendi ayarına dönemezdi (OpenRGB 1.1 kaynağı).
+- WLED 2,5 sn veri almazsa kendi efektine döner: sabit kare 1 sn'de bir yinelenir (`baglanti.send`), hız en çok 40 kare/sn. Evren boyu 510 (170 LED), en çok 9 evren = 1530 LED.
+- OpenRGB ayarını yalnızca açılırken okur. IP değişirse cihaz yeniden eklenir (modemden sabit IP).
+- Deneme: `testler/sahte_wled.py` (`openrgb_test`; tek başına çalıştırılınca gerçek OpenRGB'ye karşı 5568'i dinler). Gerçek WLED ile henüz denenmedi (2026-12-28).
+
 ## Seçili cihaza özel mod
 - seçim `App.layout_multi` (`Kopru.sec`), `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır).
 
