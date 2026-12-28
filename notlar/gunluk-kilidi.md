@@ -1,0 +1,1 @@
+- Aynı anda çıkan iki hata artık günlükte birbirinin yerine yazılmaz.

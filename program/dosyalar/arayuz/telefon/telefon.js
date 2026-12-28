@@ -453,7 +453,6 @@ function zamanCiz(z) {
   zaman = z;
   $("zaman-iptal").hidden = !z;
   $("zaman-yazi").textContent = z ? `${z.dk} dk sonra ${PC[z.is][2]}` : "";
-  window.desteVeri?.();
 }
 async function zamanIptal() { await eylem("zamanla", ""); zamanCiz(null); yokla(); }
 $("zaman-iptal").onclick = zamanIptal;
@@ -923,7 +922,7 @@ async function yokla() {
       gorunumYaz(d);
       if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
     });
-    if (KABUK) KABUK.yaz("uzak", JSON.stringify(d.uzak || null));    // ev dışındayken bilgisayarın bulunacağı not
+    if (KABUK) degistiyse("uzak", d.uzak || null, () => KABUK.yaz("uzak", JSON.stringify(d.uzak || null)));    // ev dışındayken bilgisayarın bulunacağı not
     $("pc-bolum").hidden = !d.kapatma;
     $("pc-izin").hidden = !!d.kapatma;
     zamanCiz(d.zaman);

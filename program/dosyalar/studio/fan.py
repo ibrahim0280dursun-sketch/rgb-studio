@@ -26,6 +26,8 @@ FAN_PRESETS = {                                          # °C -> fan %
 }
 PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
 FAN_REWRITE = 10.0           # sn: hedef değişmese de yeniden yazılır (uyku / BIOS / başka program fanı geri almış olabilir)
+FAN_BOSTA = 60.0            # sn: bütün fanlar BIOS'tayken bu kadar süre kimse sormazsa süreç kapanır
+DISK_OKUMA = 30.0           # sn: disk sıcaklığı yavaş değişir, her turda sorulmaz
 FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
 
 
@@ -103,21 +105,25 @@ def fan_target(cfg, kind, temps, rpm=None, state=None):
     return max(float(FAN_MIN[kind]), min(100.0, pct))
 
 
-def _hw_walk(hw):
-    hw.Update()
+def _hw_walk(hw, yenile=True):
+    if yenile:
+        hw.Update()
     yield hw
     for sub in hw.SubHardware:
-        yield from _hw_walk(sub)
+        yield from _hw_walk(sub, yenile)
 
 
-def read_hardware(computer):
-    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları, işlemci ve ekran kartı yükü (%)."""
+def read_hardware(computer, diskler=True, kaynaklar=()):
+    """Fanlar (RPM + kontrol), CPU/ekran kartı/anakart sıcaklıkları, işlemci ve ekran kartı yükü (%).
+    diskler=False: diskler son değerinde kalır; bir fan eğrisinin kaynağı olan disk (kaynaklar) yine okunur."""
     fans, controls, cpu_t, gpu_t, board_t = {}, {}, [], [], []
     loads = {}
     disks = {}                                   # disk adı -> sıcaklıklar
     htypes = {}
     for top in computer.Hardware:
-        for hw in _hw_walk(top):
+        yenile = diskler or "STORAGE" not in str(getattr(top, "HardwareType", "")).upper() \
+            or "💾 " + str(getattr(top, "Name", "") or "Disk") in kaynaklar
+        for hw in _hw_walk(top, yenile):
             htype = str(getattr(hw, "HardwareType", "")).upper()
             hid = str(hw.Identifier)
             htypes[hid] = htype
@@ -175,6 +181,32 @@ def read_hardware(computer):
     return rows, temps, loads
 
 
+class _Yazici:
+    """Fana yazma kuralı: aynı değer yeniden yazılmaz, BIOS'a bir kez verilir."""
+
+    def __init__(self):
+        self.applied, self.written, self.touched = {}, {}, {}
+
+    def uygula(self, r, ctrl, target):
+        ad = r["name"]
+        try:
+            if target is None:
+                if self.applied.get(ad) is not None:
+                    ctrl.SetDefault()
+                    self.applied[ad] = None
+            elif self.applied.get(ad) is None or abs(self.applied[ad] - target) >= 1 \
+                    or time.time() - self.written[ad][1] >= FAN_REWRITE:
+                val = float(target)
+                if val == self.written.get(ad, (None,))[0]:
+                    val -= 0.5              # kütüphane aynı değeri çipe yeniden yazmaz
+                ctrl.SetSoftware(val)
+                self.written[ad] = (val, time.time())
+                self.applied[ad] = target
+                self.touched[ad] = ctrl
+        except Exception as e:
+            r["error"] = str(e)
+
+
 def fan_worker(conn):
     """AYRI SÜREÇTE çalışır: LibreHardwareMonitor ana programı (ve ışıkları) kilitlemesin.
     Kapanırken (ya da ana program beklenmedik şekilde kapanırsa) bütün fanları BIOS'a geri verir."""
@@ -189,7 +221,7 @@ def fan_worker(conn):
     except Exception:
         send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
         return
-    computer, touched, applied, written, cfg, states = None, {}, {}, {}, {}, {}
+    computer, yazici, cfg, states = None, _Yazici(), {}, {}
     try:
         computer = Computer()
         computer.IsMotherboardEnabled = True
@@ -198,6 +230,7 @@ def fan_worker(conn):
         computer.IsGpuEnabled = True
         computer.IsStorageEnabled = True
         computer.Open()
+        disk_an = None
         while True:
             while conn.poll():
                 msg = conn.recv()
@@ -205,7 +238,10 @@ def fan_worker(conn):
                     return
                 if isinstance(msg, dict):
                     cfg = msg
-            rows, temps, loads = read_hardware(computer)
+            diskler = disk_an is None or time.monotonic() - disk_an >= DISK_OKUMA
+            if diskler:
+                disk_an = time.monotonic()
+            rows, temps, loads = read_hardware(computer, diskler, {c.get("source") for c in cfg.values() if c.get("mode") == "Özel eğri"})
             out = []
             for r in rows:
                 ctrl = r.pop("ctrl")
@@ -217,22 +253,7 @@ def fan_worker(conn):
                 r["target"] = target
                 r["rpm_target"] = st.get("rpm_target")
                 if ctrl is not None:
-                    try:
-                        if target is None:
-                            if applied.get(r["name"]) is not None:
-                                ctrl.SetDefault()
-                                applied[r["name"]] = None
-                        elif applied.get(r["name"]) is None or abs(applied[r["name"]] - target) >= 1 \
-                                or time.time() - written[r["name"]][1] >= FAN_REWRITE:
-                            val = float(target)
-                            if val == written.get(r["name"], (None,))[0]:
-                                val -= 0.5              # kütüphane aynı değeri çipe yeniden yazmaz
-                            ctrl.SetSoftware(val)
-                            written[r["name"]] = (val, time.time())
-                            applied[r["name"]] = target
-                            touched[r["name"]] = ctrl
-                    except Exception as e:
-                        r["error"] = str(e)
+                    yazici.uygula(r, ctrl, target)
                 out.append(r)
             err = None
             if not any(r["rpm"] or r["can_control"] for r in out):
@@ -250,7 +271,7 @@ def fan_worker(conn):
         except Exception:
             pass
     finally:
-        for ctrl in touched.values():           # kontrolü BIOS'a geri ver
+        for ctrl in yazici.touched.values():    # kontrolü BIOS'a geri ver
             try:
                 ctrl.SetDefault()
             except Exception:
@@ -275,10 +296,12 @@ class FanManager:
         self.error = None
         self.proc = None
         self.conn = None
+        self.istendi = 0.0               # son start(): sayfa ve telefon fan bilgisini hep onunla ister
         self.izin = True                  # Fan kontrolü kapatıldıysa False (ozellikler.py): süreç açılmaz
 
     def start(self):
         with self.io:
+            self.istendi = time.monotonic()
             if not self.izin or (self.proc is not None and self.proc.is_alive()):
                 return
             import multiprocessing as mp
@@ -292,7 +315,8 @@ class FanManager:
             threading.Thread(target=self._reader, args=(parent,), daemon=True).start()
 
     def follow(self, saved, alive):
-        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar."""
+        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar,
+        yokken kimse sormuyorsa kapatır."""
         with self.lock:
             self.cfg = {k: dict(v) for k, v in saved.items()}
 
@@ -300,16 +324,24 @@ class FanManager:
             if not is_admin() or importlib.util.find_spec("HardwareMonitor") is None:
                 return                     # süreç zaten çalışamaz; nedenini Fan sayfası gösterir
             while alive():
-                with self.lock:
-                    need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
-                if need:
-                    self.start()
+                self._bekci_turu()
                 for _ in range(20):
                     if not alive():
                         return
                     time.sleep(0.5)
 
         threading.Thread(target=watch, daemon=True).start()
+
+    def _bekci_turu(self):
+        with self.io:                      # kapanırken gelen istek bekler, sonra start() yeniden açar
+            with self.lock:
+                need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
+            if need:
+                self.start()
+            elif self.proc is not None and self.proc.is_alive() and time.monotonic() - self.istendi >= FAN_BOSTA:
+                self.stop()
+                with self.lock:            # yeniden açılınca eski dereceler görünmesin
+                    self.fans, self.temps, self.loads = [], {}, {}
 
     def _reader(self, conn):
         while True:

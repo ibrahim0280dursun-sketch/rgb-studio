@@ -5,6 +5,7 @@ süreçleri ve ses çıkışları tek satırdır, ayar hepsine yazılır.
 Bağlı olduğu modüller: ayarlar, ses, ses_cikis, surec
 """
 import ctypes
+import time
 from contextlib import contextmanager
 
 from .ses import _guid, com_init
@@ -16,6 +17,11 @@ ANA = "ana"                 # ana sesin anahtarı; uygulamalarınki exe adı ("s
 TUTMAYAN = ("spotify.exe",)      # karıştırıcıdaki düzeyi duyulan sesi değiştirmeyenler: listede çıkmaz
 BIZ = "rgb studio.exe"      # tek sesimiz öteki çıkışlara yazdığımızdır (coklu_cikis.py)
 _ETKIN, _BITMIS = 1, 2      # AudioSessionState
+AD_SN = 30                  # Windows kapanan programın pid'ini başkasına verebilir: saklanan ad bundan uzun yaşamaz
+UYG_SN = 3                  # uygulama listesi bu kadar saklanır; ana ses her seferinde okunur
+_uyg = None                 # (okunduğu an, _yazma, satırlar)
+_yazma = 0                  # `ayarla` sayısı: artınca saklanan liste eskimiştir
+_adlar = {}                 # pid -> (exe adı, okunduğu an); yalnızca son okumada görülenler
 
 
 def _oku(p, sira, tur):
@@ -62,7 +68,7 @@ def caliyor():
         return _oku(al(cihaz, 3, _guid("{C02216F6-8C67-4B5B-9D00-D008E73E0064}"), ctypes.c_uint(23), ctypes.c_void_p()), 3, ctypes.c_float) > .001
 
 
-def _oturumlar(al):
+def _oturumlar(al, exe_adi=exe_adi):
     """Bütün etkin çıkışlardaki ses oturumları: (exe adı, ses çalıyor mu, ISimpleAudioVolume)."""
     cihazlar = al(al.kok, 3, ctypes.c_int(0), ctypes.c_int(1))               # EnumAudioEndpoints: çıkış, etkin
     for i in range(_oku(cihazlar, 3, ctypes.c_uint)):
@@ -106,21 +112,44 @@ def durum():
     with _nesneler() as al:
         ana = _ana(al)
         return {"ana": ana and {"duzey": round(_oku(ana, 9, ctypes.c_float) * 100), "sessiz": bool(_oku(ana, 15, ctypes.c_int))},
-                "uygulamalar": grupla([(exe, etkin, _oku(v, 4, ctypes.c_float), bool(_oku(v, 6, ctypes.c_int)))
-                                       for exe, etkin, v in _oturumlar(al) if exe not in TUTMAYAN])}
+                "uygulamalar": _uygulamalar(al)}
+
+
+def _uygulamalar(al):
+    """Uygulamaların satırları (`grupla`); en çok UYG_SN eski, `ayarla`dan sonra taze."""
+    global _uyg, _adlar
+    simdi, yazma, gorulen = time.monotonic(), _yazma, {}
+    eski = _uyg
+    if eski and eski[1] == yazma and simdi - eski[0] < UYG_SN:
+        return eski[2]
+
+    def ad(pid):
+        exe, an = _adlar.get(pid, ("", 0))
+        if not exe or simdi - an > AD_SN:
+            exe, an = exe_adi(pid), simdi
+        gorulen[pid] = exe, an
+        return exe
+    satirlar = grupla([(exe, etkin, _oku(v, 4, ctypes.c_float), bool(_oku(v, 6, ctypes.c_int)))
+                       for exe, etkin, v in _oturumlar(al, ad) if exe not in TUTMAYAN])
+    _adlar, _uyg = gorulen, (simdi, yazma, satirlar)      # yazma okumadan önce alındı: arada `ayarla` çalıştıysa bu liste kullanılmaz
+    return satirlar
 
 
 def ayarla(k, duzey=None, sessiz=None):
     """k: ANA ya da uygulamanın anahtarı. duzey: 0-100; None verilen değişmez. Değişen bir şey olduysa True."""
+    global _yazma
     duzey = None if duzey is None else max(0, min(100, int(duzey))) / 100
     with _nesneler() as al:
         if k == ANA:
             hedefler, d_sira, s_sira = [v for v in [_ana(al)] if v], 7, 14
         else:
             hedefler, d_sira, s_sira = [v for exe, _, v in _oturumlar(al) if exe == k], 3, 5
-        for v in hedefler:
-            if duzey is not None:
-                _com_call(v, d_sira, ctypes.c_float(duzey), ctypes.c_void_p())
-            if sessiz is not None:
-                _com_call(v, s_sira, ctypes.c_int(bool(sessiz)), ctypes.c_void_p())
+        try:
+            for v in hedefler:
+                if duzey is not None:
+                    _com_call(v, d_sira, ctypes.c_float(duzey), ctypes.c_void_p())
+                if sessiz is not None:
+                    _com_call(v, s_sira, ctypes.c_int(bool(sessiz)), ctypes.c_void_p())
+        finally:
+            _yazma += 1
         return bool(hedefler)
