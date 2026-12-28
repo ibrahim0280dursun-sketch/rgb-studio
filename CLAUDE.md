@@ -51,7 +51,7 @@
   `r.AD = değer` o adı kullanan bütün `studio` modüllerine yazılır (testler buna güvenir).
 - **Arayüz:** `program/dosyalar/arayuz/` (`sayfalar/<ad>.html` + `.js`), telefon sayfası `arayuz/telefon/`.
   Sayfa → `Kopru` (kopru.py) → `App` (uygulama.py; pencereyi bilmez) → motor. Olaylar `uiq` → `pencere.run` → sayfadaki `olay(ad, veri)`. Sol alttaki durum yazısı: kalıcı durum `App._set_status`, birkaç saniyelik ileti `App._bildir`.
-- İş parçacıkları: **ana (pencere)**, **olay döngüsü** (`pencere.run` içindeki `loop`), **motor** (`Motor._engine`, ayar `fps`: 30 / 60 / 144 / 165 / 244, varsayılan 144; `self.engine_fps` ve `self.dev_fps` gerçek hız), her cihaz için bir **`Lane`**,
+- İş parçacıkları: **ana (pencere)**, **olay döngüsü** (`Pencere.dongu`), **motor** (`Motor._engine`, ayar `fps`: 30 / 60 / 144 / 165 / 244, varsayılan 144; `self.engine_fps` ve `self.dev_fps` gerçek hız), her cihaz için bir **`Lane`**,
   **ses analizi** (`AudioAnalyzer._run`), **OpenRGB bekçisi** (`App._launcher`), **çakışma izleyici**
   (`App._conflict_watch`), **ses çıkışı + kulaklık dinleyici** (`OUTPUTS._watch` / `_listen`), **ses eklentisi bekçisi** (`ses_eklenti.izle`), **donma bekçisi** (`enable_crash_diagnostics`), tek kopya sunucusu.
 - İletişim: arayüz → motor `self.cmds` kuyruğu + ortak alanlar `self.lock` altında; motor → arayüz

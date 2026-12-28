@@ -847,6 +847,19 @@ bildir("iniyor", "ok", 0); if (kur) throw new Error("süren iş kendiliğinden s
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run() içinde işlenir (sürüm notu penceresi)
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
+# olay döngüsünün bir turu sahte pencereyle: gizliyken gelen olay birikir (türün sonuncusu), gösterilince sırayla gider; gizli sayfa bir kez uyutulur
+from studio import pencere as _p
+_js, _uyku = [], []
+_w = _ty.SimpleNamespace(evaluate_js=_js.append, show=lambda: None, restore=lambda: None, hide=lambda: None)
+_api = _ty.SimpleNamespace(_loaded=True, _sahne_acik=False, _telefon=None)
+app.uiq.queue.clear(); _pen = _p.Pencere(app, _api, _w); _pen._sayfa_gorunsun = lambda acik: None
+_pen.uyut = lambda: (_uyku.append(1), setattr(_pen, "gizlendi", None))
+def _tur(*olaylar):
+    for o in olaylar: app.uiq.put(o); _pen.adim()
+_tur(("status", ("görünürken", "ok"))); assert len(_js) == 1 and "görünürken" in _js[0]; _js.clear()
+_pen.gizle(); _tur(("status", ("bir", "ok")), ("error", "iki"), ("status", ("üç", "ok"))); assert not _js and not _uyku
+_pen.gizlendi -= _p.UYKU + 1; _tur(("colors", None), ("colors", None)); assert _uyku == [1] and not _js
+_tur(("tray", "page:ses")); assert _js[0].count("window.olay&&") == 3 and "bir" not in _js[0] and _js[0].index("iki") < _js[0].index("üç") < _js[0].index("yenile") and _js[1:] == ['sayfaAc("ses")'], _js
 
 # --- 6) açılış: pywebview eksikse (güncelleme zip'i paket kurmaz) sorup kurar, pencere açılamazsa nedenini gösterir
 acilan, sorulan, kurulan = [], [], []

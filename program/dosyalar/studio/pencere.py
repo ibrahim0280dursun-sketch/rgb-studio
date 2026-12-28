@@ -33,7 +33,7 @@ def _js(ad, veri=None):
 
 def olay_js(kind, data):
     """uiq olayını sayfadaki olay(ad, veri) çağrısına çevirir; sayfayı ilgilendirmeyen olay için None.
-    Uygulamada iş de gerektiren olaylar (cihazlar, güncelleme...) run() içindeki olay() ile işlenir."""
+    Uygulamada iş de gerektiren olaylar (cihazlar, güncelleme...) Pencere._olay ile işlenir."""
     if kind == "audio":
         return _js("ses")
     if kind == "status":
@@ -59,58 +59,61 @@ def olay_js(kind, data):
     return None
 
 
-def run(app):
-    """Pencereyi açar; kapanana kadar döner. Ana iş parçacığından çağrılır."""
-    import webview            # burada: paket yokken modül yine yüklenebilsin (baslat kurmayı önerir)
-    api = Kopru(app)
-    api._win = win = webview.create_window("RGB Studio", url=os.path.join(UI_DIR, "index.html"), js_api=api, width=1400,
-                                height=900, min_size=(980, 660), background_color="#0b0714",
-                                hidden="--tray" in sys.argv and app.tray is not None)
-    closing = []
-    windows_kapaniyor = []
-    gorunur = [not ("--tray" in sys.argv and app.tray is not None)]     # gizliyken sayfaya hiçbir şey gönderilmez
-    gizlendi = [time.monotonic()]         # None: sayfa uyutuldu
-    bekleyen = {}                         # gizliyken gelen olaylar: {tür: js}, her türün sonuncusu; pencere açılınca gönderilir
+class Pencere:
+    """Pencerenin durumu ve olay döngüsü. win, webview penceresidir; adim() testte sahte pencereyle çalışır."""
 
-    def yolla(kind, js):
-        if gorunur[0]:
-            win.evaluate_js("window.olay&&" + js)
+    def __init__(self, app, api, win, gorunur=True):
+        self.app, self.api, self.win = app, api, win
+        self.gorunur = gorunur                # gizliyken sayfaya hiçbir şey gönderilmez
+        self.gizlendi = time.monotonic()      # None: sayfa uyutuldu
+        self.bekleyen = {}                    # gizliyken gelen olaylar: {tür: js}, her türün sonuncusu; pencere açılınca gönderilir
+        self.son_kare = 0.0
+        self.kapaniyor = self.windows_kapaniyor = self.acilamadi = False
+        self.t0 = time.time()
+
+    def yolla(self, kind, js):
+        if self.gorunur:
+            self.win.evaluate_js("window.olay&&" + js)
         else:                             # uyuyan sayfada evaluate_js sayfa uyanana kadar döngüyü durdururdu
-            bekleyen.pop(kind, None)
-            bekleyen[kind] = js
+            self.bekleyen.pop(kind, None)
+            self.bekleyen[kind] = js
 
-    def sayfa_gorunsun(acik):
+    def _sayfa_gorunsun(self, acik):
         """Pencere gizlenince WebView2'nin haberi olmuyor, görünmeyen sayfayı çizmeyi sürdürüyordu: denetim de gizlenir."""
         from System import Action
-        win.native.Invoke(Action(lambda: setattr(win.native.browser.webview, "Visible", acik)))
+        self.win.native.Invoke(Action(lambda: setattr(self.win.native.browser.webview, "Visible", acik)))
 
-    def goster():
-        sayfa_gorunsun(True)
-        win.show()                        # görünen WebView2 kendiliğinden uyanır
-        win.restore()
-        gorunur[0] = True
-        if bekleyen:
-            js = ";".join("window.olay&&" + j for j in bekleyen.values())
-            bekleyen.clear()
-            win.evaluate_js(js)
+    def goster(self):
+        self._sayfa_gorunsun(True)
+        self.win.show()                   # görünen WebView2 kendiliğinden uyanır
+        self.win.restore()
+        self.gorunur = True
+        if self.bekleyen:
+            js = ";".join("window.olay&&" + j for j in self.bekleyen.values())
+            self.bekleyen.clear()
+            self.win.evaluate_js(js)
 
-    def uyut():
+    def gizle(self):
+        self.gorunur = False
+        self.gizlendi = time.monotonic()
+        self._sayfa_gorunsun(False)       # pencereden önce: gizli pencerenin denetimi değişikliği bildirmez
+        self.win.hide()
+
+    def uyut(self):
         """Gizli sayfanın zamanlayıcılarını ve çizimini durdurur, belleğini geri verir."""
         from System import Action
-        gizlendi[0] = None
+        self.gizlendi = None
         try:
-            win.native.Invoke(Action(lambda: win.native.browser.webview.CoreWebView2.TrySuspendAsync()))
+            self.win.native.Invoke(Action(lambda: self.win.native.browser.webview.CoreWebView2.TrySuspendAsync()))
         except Exception as e:            # eski WebView2: sayfa gizli ama uyanık kalır
             gunluk(f"sayfa uyutulamadı: {e}")
 
-    def on_closing():
-        if closing:
+    def on_closing(self):
+        app = self.app
+        if self.kapaniyor:
             return True
         if app.tray is not None and app.s.get("keep_in_tray", True):
-            gorunur[0] = False
-            gizlendi[0] = time.monotonic()
-            sayfa_gorunsun(False)         # pencereden önce: gizli pencerenin denetimi değişikliği bildirmez
-            win.hide()
+            self.gizle()
             if not app.s.get("tray_told"):
                 app.s["tray_told"] = True
                 try:
@@ -122,49 +125,47 @@ def run(app):
             app.uiq.put(("tray", "quit?"))
         return False
 
-    win.events.closing += on_closing
-
-    def form_kapaniyor(_form, e):         # pywebview'inkinden sonra çalışır: Windows kapanırken tepsiye gizlenip kapanmayı durdurma (14.0)
+    def _form_kapaniyor(self, _form, e):      # pywebview'inkinden sonra çalışır: Windows kapanırken tepsiye gizlenip kapanmayı durdurma (14.0)
         if str(e.CloseReason) == "WindowsShutDown":
-            windows_kapaniyor.append(1)
+            self.windows_kapaniyor = True
             e.Cancel = False
 
-    def kapanisi_izle():
-        win.native.FormClosing += form_kapaniyor
+    def kapanisi_izle(self):
+        self.win.native.FormClosing += self._form_kapaniyor
 
-    win.events.loaded += kapanisi_izle
-
-    def duvar_sor(action):                # ayrı iş parçacığında: kutu açıkken olay döngüsü durmasın. 0x40134: evet / hayır, soru, üstte
+    def _duvar_sor(self, action):         # ayrı iş parçacığında: kutu açıkken olay döngüsü durmasın. 0x40134: evet / hayır, soru, üstte
         if ctypes.windll.user32.MessageBoxW(None, "Duvar kağıdı sayfasında kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?",
                                             "RGB Studio", 0x40134) == 6:
-            api.duvar._kirli = False
-            app.uiq.put(("tray", action))
+            self.api.duvar._kirli = False
+            self.app.uiq.put(("tray", action))
 
-    def tray(action):
+    def _tepsi(self, action):
+        app, api = self.app, self.api
         if action in ("quit?", "restart") and api.duvar._kirli:       # "quit?": kullanıcı kapatıyor; "quit": program kendi kapanıyor, sorulmaz
-            threading.Thread(target=duvar_sor, args=(action,), daemon=True).start()
+            threading.Thread(target=self._duvar_sor, args=(action,), daemon=True).start()
             return
         if action in ("quit", "quit?", "restart"):
             gunluk("kapanıyor: " + ("yeniden başlatma" if action == "restart" else "çıkış istendi"))
             if action == "restart":
                 app._save_now()
                 relaunch(["--restarted"])
-            closing.append(1)
+            self.kapaniyor = True
             if api._telefon:
                 api._telefon_durdur()     # tünel süreci geride kalmasın
             app._quit()
-            win.destroy()
+            self.win.destroy()
             return
         if action == "show" or action.startswith("page:"):
-            goster()
+            self.goster()
             if action != "show":
-                win.evaluate_js("sayfaAc(%s)" % json.dumps(action[5:]))
+                self.win.evaluate_js("sayfaAc(%s)" % json.dumps(action[5:]))
             return
         app._tray_action(action)          # ışık, sonraki mod, favori mod, parlaklık, OpenRGB'yi yeniden başlat
-        yolla("telefon", olay_js("telefon", app.power))
+        self.yolla("telefon", olay_js("telefon", app.power))
 
-    def olay(kind, data):
+    def _olay(self, kind, data):
         """Uygulamada da iş gerektiren olaylar; sayfaya gidecek JS'i döndürür (yoksa None)."""
+        app = self.app
         if kind == "status":              # sayfa henüz yüklenmediyse olay kaybolur: açılınca durum() bunu okur
             app._status_now = data
         if kind == "devices":
@@ -180,7 +181,7 @@ def run(app):
             return None
         if kind == "update_found" or (kind == "update_check" and isinstance(data, tuple)):
             ver, url, notes = data
-            api._guncelleme = (ver, url)
+            self.api._guncelleme = (ver, url)
             return _js("surum_notu", {"surum": ver, "notlar": notes, "yeni": True})
         if kind == "update_check":
             from .ayarlar import APP_VERSION
@@ -188,57 +189,70 @@ def run(app):
                        else f"En güncel sürümü kullanıyorsun ({APP_VERSION}) ✓")
         return olay_js(kind, data)
 
-    threading.Thread(target=api._renk_izle, daemon=True).start()
-    threading.Thread(target=api._kip_izle, daemon=True).start()
-    failed = []
-    t0 = time.time()
-    son_kare = [0.0]
-
-    def loop():
-        hata = api._telefon_kur()             # sayfanın yüklenmesi beklenmez: telefon bilgisayarın açıldığını hemen görsün (13.23)
+    def dongu(self):
+        app = self.app
+        hata = self.api._telefon_kur()        # sayfanın yüklenmesi beklenmez: telefon bilgisayarın açıldığını hemen görsün (13.23)
         if app.s.get("phone_remote") and ozellikler.acik(app.s, "telefon"):         # kuralın içeriği sürümle değişebilir: her açılışta yenilenir
             threading.Thread(target=guvenlik_duvari, args=(True,), daemon=True).start()
         if hata:
             from .kayit import write_log
             write_log(hata, "telefon")
-        while app.running:
-            app.ui_beat = time.time()         # tek kopya kilidi arayüzün yaşadığını buradan anlar
-            if not api._loaded and time.time() - t0 > LOAD_TIMEOUT:      # sayfa hiç açılmadı (ör. WebView2 bozuk)
-                failed.append(1)
-                closing.append(1)
-                if api._telefon:
-                    api._telefon_durdur()
-                win.destroy()
-                return
-            if not gorunur[0] and api._loaded and gizlendi[0] is not None and time.monotonic() - gizlendi[0] > UYKU:
-                uyut()
-            if api._sahne_acik and gorunur[0]:               # Işıklar açık: canlı kare en çok saniyede 60 kez; ara kareleri sayfa üretir
-                now = time.perf_counter()
-                if now - son_kare[0] >= 1 / 60:
-                    son_kare[0] = now
-                    try:
-                        kare = api._kare()
-                        if kare:
-                            win.evaluate_js("window.kare&&kare(%s)" % json.dumps(kare))
-                    except Exception as e:
-                        if not closing:             # kapanan pencereye kare yollanamaz: arıza değil
-                            bir_kez(("kare", type(e).__name__), "canlı önizleme")
-            try:
-                kind, data = app.uiq.get(timeout=0.5 if not gorunur[0] else 0.004 if api._sahne_acik else 0.025)
-            except queue.Empty:
-                continue
-            try:
-                if kind == "tray":
-                    tray(data)
-                else:
-                    js = olay(kind, data)
-                    if js:
-                        yolla(kind, js)
-            except Exception:
-                if app.running:
-                    import traceback
-                    from .kayit import write_log
-                    write_log(traceback.format_exc(), "arayüz")
+        while app.running and not self.acilamadi:
+            self.adim()
+
+    def adim(self):
+        """Döngünün bir turu: gizli sayfayı uyutur, canlı kareyi yollar, en çok bir olay işler."""
+        app, api = self.app, self.api
+        app.ui_beat = time.time()             # tek kopya kilidi arayüzün yaşadığını buradan anlar
+        if not api._loaded and time.time() - self.t0 > LOAD_TIMEOUT:      # sayfa hiç açılmadı (ör. WebView2 bozuk)
+            self.acilamadi = self.kapaniyor = True
+            if api._telefon:
+                api._telefon_durdur()
+            self.win.destroy()
+            return
+        if not self.gorunur and api._loaded and self.gizlendi is not None and time.monotonic() - self.gizlendi > UYKU:
+            self.uyut()
+        if api._sahne_acik and self.gorunur:                 # Işıklar açık: canlı kare en çok saniyede 60 kez; ara kareleri sayfa üretir
+            now = time.perf_counter()
+            if now - self.son_kare >= 1 / 60:
+                self.son_kare = now
+                try:
+                    kare = api._kare()
+                    if kare:
+                        self.win.evaluate_js("window.kare&&kare(%s)" % json.dumps(kare))
+                except Exception as e:
+                    if not self.kapaniyor:      # kapanan pencereye kare yollanamaz: arıza değil
+                        bir_kez(("kare", type(e).__name__), "canlı önizleme")
+        try:
+            kind, data = app.uiq.get(timeout=0.5 if not self.gorunur else 0.004 if api._sahne_acik else 0.025)
+        except queue.Empty:
+            return
+        try:
+            if kind == "tray":
+                self._tepsi(data)
+            else:
+                js = self._olay(kind, data)
+                if js:
+                    self.yolla(kind, js)
+        except Exception:
+            if app.running:
+                import traceback
+                from .kayit import write_log
+                write_log(traceback.format_exc(), "arayüz")
+
+
+def run(app):
+    """Pencereyi açar; kapanana kadar döner. Ana iş parçacığından çağrılır."""
+    import webview            # burada: paket yokken modül yine yüklenebilsin (baslat kurmayı önerir)
+    gizli = "--tray" in sys.argv and app.tray is not None
+    api = Kopru(app)
+    api._win = win = webview.create_window("RGB Studio", url=os.path.join(UI_DIR, "index.html"), js_api=api, width=1400,
+                                height=900, min_size=(980, 660), background_color="#0b0714", hidden=gizli)
+    p = Pencere(app, api, win, not gizli)
+    win.events.closing += p.on_closing
+    win.events.loaded += p.kapanisi_izle
+    threading.Thread(target=api._renk_izle, daemon=True).start()
+    threading.Thread(target=api._kip_izle, daemon=True).start()
 
     # Sabit adreste (pywebview: 42001) WebView2 eski stil.css / kopru.js'i önbellekten açıyordu: her açılışta boş bir port
     with socket.socket() as s:
@@ -247,14 +261,14 @@ def run(app):
     # Adres her açılışta değiştiği için önceki önbellek bir daha kullanılamaz, yalnızca birikir (14.44: 257 MB olmuştu)
     for ad in ("Cache", "Code Cache"):
         shutil.rmtree(os.path.join(RUNTIME_DIR, "webview", "EBWebView", "Default", ad), ignore_errors=True)
-    webview.start(loop, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False,
+    webview.start(p.dongu, http_port=port, storage_path=os.path.join(RUNTIME_DIR, "webview"), private_mode=False,
                   icon=ICON_ICO)       # verilmezse simge kurulumda hazırlanan exe'den alınır; güncelleme o exe'yi yenilemez
     api.duvar._kapat()
-    if failed:                    # baslat._run hatayı gösterir
+    if p.acilamadi:                    # baslat._run hatayı gösterir
         raise RuntimeError(f"Arayüz {LOAD_TIMEOUT} sn içinde yüklenmedi")
-    if not closing:               # pencere başka yoldan kapandıysa da düzgün çık
-        gunluk("kapanıyor: " + ("Windows kapanıyor" if windows_kapaniyor else "pencere beklenmedik şekilde kapandı"))
-        if not windows_kapaniyor and time.time() - t0 > LOAD_TIMEOUT:      # hemen kapanan pencere sonsuz döngüye girmesin
+    if not p.kapaniyor:               # pencere başka yoldan kapandıysa da düzgün çık
+        gunluk("kapanıyor: " + ("Windows kapanıyor" if p.windows_kapaniyor else "pencere beklenmedik şekilde kapandı"))
+        if not p.windows_kapaniyor and time.time() - p.t0 > LOAD_TIMEOUT:      # hemen kapanan pencere sonsuz döngüye girmesin
             relaunch(["--restarted", "--tray"])
         if api._telefon:
             api._telefon_durdur()
