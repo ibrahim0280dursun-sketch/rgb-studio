@@ -73,6 +73,7 @@ const ARAMA = [
   ["sistem", "Kare hızı", "fps performans hız"],
   ["sistem", "Paketler", "python eksik kur"],
   ["sistem", "Sistem simgesi menüsü", "tepsi sağ tık"],
+  ["sistem", "Yedek", "yedekle geri yükle ayarları taşı dışa aktar içe aktar"],
   ["sistem", "Sıfırlama", "fabrika ayarları sil kaldır programı kaldır"],
   ["sistem", "Geliştirici", "reklam test"],
   ["sistem", "Hesap ve destek", "giriş bağış anahtar", "taslak"],
