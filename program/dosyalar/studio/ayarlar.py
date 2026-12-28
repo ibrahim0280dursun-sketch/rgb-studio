@@ -191,7 +191,7 @@ def save_settings(s):
     tmp = SETTINGS_FILE + ".tmp"
     try:
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(s, f, ensure_ascii=False, indent=2)
+            f.write(json.dumps(s, ensure_ascii=False, indent=2))      # json.dump parça parça yazdığı için üç kat yavaş
             f.flush()
             os.fsync(f.fileno())
         if os.path.exists(SETTINGS_FILE):

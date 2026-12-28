@@ -141,16 +141,16 @@ sayfalar.telefon = (() => {
     return k;
   }
 
-  // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes, kamera_ayar); yayını telefon başlatır, burada izlenir ----
-  function kameraKarti() {
-    const k = kart("Telefon kamerası", ipucu("Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. Kamera listede hep durur, görüntü RGB Studio açıkken gelir; ses gelmez, görüntü kaydedilmez."));
-    const govde = el("div");
+  // Kurulup kaldırılan eklentinin kartı (kamera, ek ekran): 2 saniyede bir sorulur, değişmediyse yeniden çizilmez.
+  // ad: Python'daki yöntem (<ad>, <ad>_kur). bekleme(kuruluyor): Windows sorarken görünen yazı. icerik(v, kur, ciz): kartın içindekiler.
+  function eklentiKarti(baslik, ipucuYazi, ad, bekleme, icerik) {
+    const k = kart(baslik, ipucu(ipucuYazi)), govde = el("div");
     k.append(govde);
     let cizili = "", mesgul = false;
     const kur = (yazi, sinif, a) => dugme(yazi, sinif, async () => {
       mesgul = true;
-      govde.replaceChildren(aciklama("Windows'un izin sorusunu yanıtla…"));
-      const r = await py("kamera_kur", a);
+      govde.replaceChildren(aciklama(bekleme(a)));
+      const r = await py(ad + "_kur", a);
       mesgul = false;
       if (r.uyari) bilgi(r.uyari);
       ciz(r, true);
@@ -159,54 +159,37 @@ sayfalar.telefon = (() => {
       const imza = JSON.stringify(v);
       if (!zorla && imza === cizili) return;
       cizili = imza;
-      if (v.engel) return govde.replaceChildren(aciklama(v.engel));
-      if (!v.kurulu) return govde.replaceChildren(aciklama("Kurarken Windows bir kez yönetici izni sorar."), sira(kur("Kamerayı kur", "ana", true)));
-      const dugmeler = esit(dugme("Windows kamera ayarları", "", () => py("kamera_ayar")), ...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
-        ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false));
-      dugmeler.classList.add("ust-bosluk");
-      govde.replaceChildren(
-        el("p", "metin", v.hata || (!v.acik ? "Kamera kapalı. Yukarıdan \"Telefondan kontrole izin ver\"i aç."
-          : v.yayin ? `"${v.yayin}" şu an kamera.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Telefon > Kamera'yı aç.")),
-        aciklama("Discord ve WhatsApp gibi uygulamalarda aynı anda kullanmak için bir kez: Windows kamera ayarları > RGB Studio Kamera > Düzenle > \"Çok uygulamalı kamera\"yı aç, Uygula'ya bas (Windows 11 24H2 ister). Kamerayı kaldırırsan ayar da silinir."),
-        dugmeler);
+      govde.replaceChildren(...(v.engel ? [aciklama(v.engel)] : icerik(v, kur, ciz)));
     }
-    const bak = async () => { if (!mesgul) { const v = await py("kamera"); if (!mesgul) ciz(v); } };
+    const bak = async () => { if (!mesgul) { const v = await py(ad); if (!mesgul) ciz(v); } };
     const yoklama = setInterval(() => { if (k.isConnected) bak(); else clearInterval(yoklama); }, 2000);
     bak();
     return k;
   }
 
-  // ---- Ek ekran (Python: ek_ekran, ek_ekran_kur, ek_ekran_kes); telefon açar, burada kurulur ve izlenir ----
-  function ekEkranKarti() {
-    const k = kart("Ek ekran", ipucu("Eşleşmiş Android telefon bilgisayarın yeni bir monitörü olur: pencereleri ona sürükle, dokunarak kullan (fare izni gerekir). Ses gitmez. Telefon çıkınca monitör kapanır, pencereler öteki ekranlara döner."));
-    const govde = el("div");
-    k.append(govde);
-    let cizili = "", mesgul = false;
-    const kur = (yazi, sinif, a) => dugme(yazi, sinif, async () => {
-      mesgul = true;
-      govde.replaceChildren(aciklama(a ? "Sürücü kuruluyor. Windows'un sorularını yanıtla; ekranlar bir an kararabilir…" : "Kaldırılıyor…"));
-      const r = await py("ek_ekran_kur", a);
-      mesgul = false;
-      if (r.uyari) bilgi(r.uyari);
-      ciz(r, true);
+  // ---- Telefon kamerası (Python: kamera, kamera_kur, kamera_kes, kamera_ayar); yayını telefon başlatır, burada izlenir ----
+  const kameraKarti = () => eklentiKarti("Telefon kamerası", "Eşleşmiş Android telefon bilgisayarın kamerası olur: Discord gibi uygulamalarda \"RGB Studio Kamera\"yı seç. Kamera listede hep durur, görüntü RGB Studio açıkken gelir; ses gelmez, görüntü kaydedilmez.",
+    "kamera", () => "Windows'un izin sorusunu yanıtla…", (v, kur, ciz) => {
+      if (!v.kurulu) return [aciklama("Kurarken Windows bir kez yönetici izni sorar."), sira(kur("Kamerayı kur", "ana", true))];
+      const dugmeler = esit(dugme("Windows kamera ayarları", "", () => py("kamera_ayar")), ...(v.yayin ? [dugme("Yayını durdur", "", async () => ciz(await py("kamera_kes")))] : []),
+        ...(v.eski ? [kur("Kamerayı yenile", "ana", true)] : []), kur("Kamerayı kaldır", "tehlike", false));
+      dugmeler.classList.add("ust-bosluk");
+      return [
+        el("p", "metin", v.hata || (!v.acik ? "Kamera kapalı. Yukarıdan \"Telefondan kontrole izin ver\"i aç."
+          : v.yayin ? `"${v.yayin}" şu an kamera.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Telefon > Kamera'yı aç.")),
+        aciklama("Discord ve WhatsApp gibi uygulamalarda aynı anda kullanmak için bir kez: Windows kamera ayarları > RGB Studio Kamera > Düzenle > \"Çok uygulamalı kamera\"yı aç, Uygula'ya bas (Windows 11 24H2 ister). Kamerayı kaldırırsan ayar da silinir."),
+        dugmeler];
     });
-    function ciz(v, zorla) {
-      const imza = JSON.stringify(v);
-      if (!zorla && imza === cizili) return;
-      cizili = imza;
-      if (v.engel) return govde.replaceChildren(aciklama(v.engel));
-      if (!v.kurulu) return govde.replaceChildren(aciklama("Sanal monitör sürücüsü (Virtual Display Driver) kurulur. Windows, sürücünün yayıncısını (SignPath Foundation) sorar."),
-        sira(kur("Ek ekranı kur", "ana", true)));
+
+  // ---- Ek ekran (Python: ek_ekran, ek_ekran_kur, ek_ekran_kes); telefon açar, burada kurulur ve izlenir ----
+  const ekEkranKarti = () => eklentiKarti("Ek ekran", "Eşleşmiş Android telefon bilgisayarın yeni bir monitörü olur: pencereleri ona sürükle, dokunarak kullan (fare izni gerekir). Ses gitmez. Telefon çıkınca monitör kapanır, pencereler öteki ekranlara döner.",
+    "ek_ekran", a => a ? "Sürücü kuruluyor. Windows'un sorularını yanıtla; ekranlar bir an kararabilir…" : "Kaldırılıyor…", (v, kur, ciz) => {
+      if (!v.kurulu) return [aciklama("Sanal monitör sürücüsü (Virtual Display Driver) kurulur. Windows, sürücünün yayıncısını (SignPath Foundation) sorar."), sira(kur("Ek ekranı kur", "ana", true))];
       const dugmeler = (v.yayin ? esit : sira)(...(v.yayin ? [dugme("Ekranı kapat", "", async () => ciz(await py("ek_ekran_kes")))] : []), kur("Ek ekranı kaldır", "tehlike", false));
       dugmeler.classList.add("ust-bosluk");
-      govde.replaceChildren(el("p", "metin", !v.acik ? "Yukarıdan \"Telefondan kontrole izin ver\"i aç."
-        : v.yayin ? `"${v.yayin}" şu an ek ekran.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Telefon > Ek ekran'ı aç."), dugmeler);
-    }
-    const bak = async () => { if (!mesgul) { const v = await py("ek_ekran"); if (!mesgul) ciz(v); } };
-    const yoklama = setInterval(() => { if (k.isConnected) bak(); else clearInterval(yoklama); }, 2000);
-    bak();
-    return k;
-  }
+      return [el("p", "metin", !v.acik ? "Yukarıdan \"Telefondan kontrole izin ver\"i aç."
+        : v.yayin ? `"${v.yayin}" şu an ek ekran.` : "Hazır. Telefondaki RGB Studio uygulamasında PC > Telefon > Ek ekran'ı aç."), dugmeler];
+    });
 
   return { ac() { document.getElementById("tl-govde").replaceChildren(telefonKarti(), programKarti(), kameraKarti(), ekEkranKarti()); } };
 })();

@@ -22,7 +22,7 @@ const EFEKT = {
   neonakis: { ad: "Renk değiştiren neon", guc: 1, isik: 1, sure: 10 }, titreme: { ad: "Bozuk neon titremesi", renk: 1, guc: 1, isik: 1, sure: 5 },
   alev: { ad: "Alev", renk: 1, guc: 1, isik: 1, sure: 1.4 }, isilti: { ad: "Işıltı geçişi", guc: 1, sure: 4 }, yildiz: { ad: "Yıldız ışıltısı", renk: 1, tane: 1, sure: 2.8 },
   bocek: { ad: "Uçuşan ışıklar", renk: 1, tane: 1, sure: 6 }, kivilcim: { ad: "Yükselen kıvılcımlar", renk: 1, tane: 1, sure: 3 },
-  gokkusagi: { ad: "Gökkuşağı", sure: 12 }, glitch: { ad: "Glitch", guc: 1, sure: 3.5 }, nefes: { ad: "Yavaşça sönüp yanma", guc: 1, sure: 5 },
+  gokkusagi: { ad: "Gökkuşağı", sure: 12, renkOynar: 1 }, glitch: { ad: "Glitch", guc: 1, sure: 3.5 }, nefes: { ad: "Yavaşça sönüp yanma", guc: 1, sure: 5 },
   suzul: { ad: "Havada süzülme", guc: 1, sure: 6 }, salin: { ad: "Sallanma", guc: 1, sure: 4 }, kalp: { ad: "Kalp atışı", guc: 1, sure: 1.5 },
   zipla: { ad: "Zıplama", guc: 1, sure: 1.8 }, donus: { ad: "Kendi çevresinde dönme", sure: 14 }, ucboyut: { ad: "3B sağa sola dönme", guc: 1, sure: 6 },
   yakinlas: { ad: "Yavaşça yakınlaşma", guc: 1, sure: 24, resim: 1 },
@@ -140,7 +140,8 @@ function nixie(e, parcalar) {
 
 const CENTIK = Array.from({ length: 60 }, (_, i) => `<path d="M100 8V${i % 5 ? 13 : 22}" stroke-width="${i % 5 ? 1.2 : 3.4}" transform="rotate(${i * 6} 100 100)"/>`).join("");
 const sirala = (e, ...siniflar) => e.append(...siniflar.map(s => yeniEl("div", s)));
-const yazSirayla = (e, ...metinler) => metinler.forEach((m, i) => { if (e.children[i].textContent !== m) e.children[i].textContent = m; });
+const yaziKoy = (e, m) => { if (e.textContent !== m) e.textContent = m; };            // aynı yazıyı yeniden koymak da yerleşimi baştan hesaplatır
+const yazSirayla = (e, ...metinler) => metinler.forEach((m, i) => yaziKoy(e.children[i], m));
 
 // Ay takvimi: pazartesiyle başlayan haftalar; ayın dışında kalan kutular boştur.
 function ayGunleri(n) {
@@ -192,7 +193,7 @@ function sureCubugu(e, s) {                                  // çalar süre ver
   e.classList.toggle("ds-suresiz", !var_);
   if (!var_) return;
   e.querySelector(".yol i").style.width = k / s.sure * 100 + "%";
-  const [a, b] = e.querySelectorAll(".sureler s"); a.textContent = sureYaz(k); b.textContent = sureYaz(s.sure);
+  yazSirayla(e.querySelector(".sureler"), sureYaz(k), sureYaz(s.sure));
 }
 const muzikYaz = {
   sure: (e, o, n, s) => sureCubugu(e, s),
@@ -235,14 +236,14 @@ const MODEL = {
     },
     halka: {
       ad: "Halka", iki: 1, yazi: 1, snsiz: 1, sinif: "ds-halka", kur: e => e.append(halkaSvg(46), yeniEl("div")),
-      yaz(e, o, n) { e.querySelector(".dolan").style.strokeDasharray = `${n.getSeconds() || .01} 60`; e.lastChild.textContent = saatParca({ ...o, saniye: false }, n).join(":"); },
+      yaz(e, o, n) { e.querySelector(".dolan").style.strokeDasharray = `${n.getSeconds() || .01} 60`; yaziKoy(e.lastChild, saatParca({ ...o, saniye: false }, n).join(":")); },
     },
     yorunge: {
       ad: "Yörünge", iki: 1, yazi: 1, snsiz: 1, sinif: "ds-halka ds-yorunge", kur: e => e.append(halkaSvg(46, 39, 32), yeniEl("div")),
       yaz(e, o, n) {
         const sn = n.getSeconds(), dk = n.getMinutes() + sn / 60;
         e.querySelectorAll(".dolan").forEach((c, i) => { c.style.strokeDasharray = `${[(n.getHours() % 12 + dk / 60) * 5, dk, sn][i] || .01} 60`; });
-        e.lastChild.textContent = saatParca({ ...o, saniye: false }, n).join(":");
+        yaziKoy(e.lastChild, saatParca({ ...o, saniye: false }, n).join(":"));
       },
     },
     gunyolu: { ad: "Gün çubuğu", iki: 1, yazi: 1, sinif: "ds-yol", kur: cubukKur, yaz: (e, o, n) => cubukYaz(e, saatParca(o, n).join(":"), (n.getHours() * 60 + n.getMinutes()) / 1440) },
@@ -673,7 +674,7 @@ function ogeYaz(e, o, an, sarki) {
   if (o.tur === "muzik") {
     const { ad, sanatci, kapak } = sarki, img = ic.querySelector("img");
     e.style.visibility = ad ? "" : "hidden";                 // çalan bir şey yoksa kart görünmez
-    ic.querySelector("b").textContent = ad || ""; ic.querySelector("div span").textContent = sanatci || "";
+    yaziKoy(ic.querySelector("b"), ad || ""); yaziKoy(ic.querySelector("div span"), sanatci || "");
     img.style.display = kapak ? "" : "none"; ic.classList.toggle("ds-kapaksiz", !kapak);
     if (kapak && img.src !== kapak) img.src = kapak;
     modeli(o).yaz?.(ic, o, an, sarki);
@@ -753,7 +754,8 @@ function sesCiz(e, o, ses) {
   if (o.model === "tepe") { c._tepe = v.map((d, i) => Math.max(d, (c._tepe?.[i] || 0) - .012)); enCok = Math.max(enCok, ...c._tepe); }
   if (enCok < .002 && c._bos) return;                        // sessizken yeniden çizmez
   c._bos = enCok < .002;
-  const renk = getComputedStyle(c).color, adim = W / n, gen = Math.max(1, adim * (1 - o.bosluk / 100)), kose = w => w / 2 * o.kose / 100, enAz = Math.max(2, H * .02);
+  // hesaplanmış rengi okumak bekleyen biçim işini hemen yaptırır: yalnızca renk kendi kendine değişiyorsa sorulur
+  const renk = o.otoRenk !== "yok" || EFEKT[o.efekt]?.renkOynar ? getComputedStyle(c).color : o.renk, adim = W / n, gen = Math.max(1, adim * (1 - o.bosluk / 100)), kose = w => w / 2 * o.kose / 100, enAz = Math.max(2, H * .02);
   x.clearRect(0, 0, W, H); x.fillStyle = x.strokeStyle = renk;
   if (o.ikirenk) { const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, renk); g.addColorStop(1, o.renk2); x.fillStyle = x.strokeStyle = g; }
   const kutu = (X, Y, w, h) => { x.beginPath(); x.roundRect(X, Y, w, h, Math.min(kose(w), h / 2)); x.fill(); };
