@@ -1,0 +1,1 @@
+- Yeni: Bildirim ışığı (Işıklar > Tepkiler). Discord, WhatsApp gibi seçtiğin uygulamadan bildirim gelince seçtiğin cihazlar üç saniye yanıp söner, sonra önceki görünüm sürer. Kapalı gelir; rahatsız etme açıkken yanmaz, bildirimin içeriği okunmaz.

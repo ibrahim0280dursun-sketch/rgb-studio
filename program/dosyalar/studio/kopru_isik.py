@@ -156,6 +156,7 @@ class KopruIsik:
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
                             "k": h.get("action")} for h in a.hotkeys],
             "eylemler": [list(x) for x in HOTKEY_ACTIONS],
+            "bildirim": self._bildirim(),
             "kilit": {"caps": bool(a.lock_keys.get("caps")), "num": bool(a.lock_keys.get("num")),
                       "scroll": bool(a.lock_keys.get("scroll")), "renk": to_hex(a.lock_color), "yanip": bool(a.lock_flash),
                       "yanip_renk": to_hex(a.lock_flash_color), "bilgi": a.lock_info},

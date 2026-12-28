@@ -6,7 +6,7 @@ bu bilgisayara özgü durum) hiç yazılmaz, dosyada varsa okunmaz. DEFAULTS'a e
 Dosya güvenilmez sayılır: oku() her şeyi bellekte doğrular ve hiçbir yere yazmaz; zip'teki ad yalnızca beklenen adlardan biriyse kabul edilir,
 zip hiç klasöre açılmaz. Tek bir ayar bile bozuksa dosyanın tamamı reddedilir.
 
-Bağlı olduğu modüller: ayarlar, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), isi, kayit, kipler (SAAT), tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: ayarlar, bildirim, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), isi, kayit, kipler (SAAT), tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -20,6 +20,7 @@ from types import SimpleNamespace
 
 from . import ayarlar, deste, yazitipi
 from .ayarlar import APP_VERSION, ORDERS
+from .bildirim import temizle as bildirim_temizle
 from .dpi import clean_dpi
 from .duzen import esya_temizle, SEKILLER
 from .ekolayzir import bant_temizle, eq_temizle
@@ -170,10 +171,11 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
     ("Işık şemaları", {"layout_presets": liste(kayit({"name": ad}, {"fav": acma, **SAHNE}))}),
     ("Kendi ışık modların", {"custom_modes": liste(kendi_mod)}),
     ("Modlar sayfası", {"kipler": liste(kip), "oto_program": acma, "oto_saat": acma}),
-    ("Tuş tepkileri ve kilit ışıkları", {
+    ("Tuş tepkileri, kilit ışıkları ve bildirim ışığı", {
         "react_kb": ad, "react_ms": ad, "react_colors": liste(renk), "react_light": kayit({}, {"kb": bos(renk), "ms": bos(renk)}),
         "react_time": temizleyen(dict, clean_react_time), "lock_keys": kayit({}, {"caps": acma, "num": acma, "scroll": acma}),
-        "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk}),
+        "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk,
+        "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle)}),
     ("Temalar ve görünüm", {
         "theme": ad, "user_themes": liste(kayit({"name": ad, "colors": temizleyen(dict, theme_full)})), "kendi_dugmeler": tasarimlar,
         "kendi_yataylar": tasarimlar, "kendi_dikeyler": tasarimlar, "renk_kaynak": yazi(10, ("", "duvar", "tema")), "ipucu": ad,
