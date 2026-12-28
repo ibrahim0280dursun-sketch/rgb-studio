@@ -7,9 +7,13 @@ import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -147,7 +151,10 @@ class Bul {
                         DatagramPacket p = new DatagramPacket(t, t.length);
                         s.receive(p);
                         String ip = p.getAddress().getHostAddress();
-                        if (new String(t, 0, p.getLength(), "UTF-8").startsWith("rgbstudio!") && Denetim.ozelIp(ip)) ipler.add(ip);
+                        if (new String(t, 0, p.getLength(), "UTF-8").startsWith("rgbstudio!") && Denetim.ozelIp(ip)) {
+                            ipler.add(ip);
+                            s.setSoTimeout(100);           // ev ağında yanıtlar birlikte gelir: ötekiler için bu kadar beklemek yeter
+                        }
                     }
                 } catch (SocketTimeoutException e) {
                     // bu turun yanıtları bitti
@@ -159,20 +166,41 @@ class Bul {
         return ipler;
     }
 
-    /** RGB Studio'ları arar: son adres (sonIp), ağ, ikisinde de yoksa tünel.
-     *  Son adresteki bilgisayar aranan (ad) ise gerisi beklenmez; ad "" ise sonIp'de ne varsa o. */
+    /** RGB Studio'ları arar: son adres (sonIp) ile ağ aynı anda, ikisinde de yoksa tünel.
+     *  Aranan (ad) hangi yoldan gelirse gerisi beklenmez; ad "" ise aranan, sonIp'de ne varsa odur. */
     void bul(String sonIp, String ad, Sonuc s) {
         new Thread(() -> {
-            JSONArray l = new JSONArray();
             Thread u = uzakBaslat();
-            JSONObject son = Denetim.ozelIp(sonIp) ? sor(sonIp) : null;
-            if (son != null) l.put(son);
-            if (son == null || !(ad.isEmpty() || ad.equals(son.optString("ad")))) {
+            BlockingQueue<JSONObject> gelen = new LinkedBlockingQueue<>();      // aranan bulununca geç gelenler burada kalır, kimse okumaz
+            JSONObject yolBitti = new JSONObject();
+            new Thread(() -> {
+                JSONObject son = Denetim.ozelIp(sonIp) ? sor(sonIp) : null;
+                if (son != null) gelen.add(son);
+                gelen.add(yolBitti);
+            }).start();
+            new Thread(() -> {
                 for (String ip : ara()) {
                     JSONObject o = ip.equals(sonIp) ? null : sor(ip);
-                    if (o != null) l.put(o);
+                    if (o != null) gelen.add(o);
                 }
+                gelen.add(yolBitti);
+            }).start();
+            List<JSONObject> bulunan = new ArrayList<>();
+            try {
+                for (int yol = 2; yol > 0; ) {
+                    JSONObject o = gelen.take();
+                    if (o == yolBitti) {
+                        yol--;
+                        continue;
+                    }
+                    boolean sondaki = o.optString("ip").equals(sonIp);
+                    bulunan.add(sondaki ? 0 : bulunan.size(), o);      // hangisi önce gelirse gelsin son adres başta: listenin düğmeleri yer değiştirmesin
+                    if (ad.isEmpty() ? sondaki : ad.equals(o.optString("ad"))) break;
+                }
+            } catch (InterruptedException e) {
+                // yanıt beklenmeden devam
             }
+            JSONArray l = new JSONArray(bulunan);
             if (l.length() == 0) {
                 try {
                     u.join(ayniAg(sonIp) ? 1500 : 20000);      // evdeyken kapalı bilgisayar hemen bildirilir; geç gelen uzak yanıt sonraki turda
