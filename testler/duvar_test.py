@@ -86,6 +86,12 @@ const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEven
   const bul = (t, m) => s.ogeler[s.t.ogeler.findIndex(o => o.tur === t && o.model === m)], y = bul("metin", "duz"), r = bul("resim", "duz").querySelector("img");
   if (bul("muzik", "sure").querySelector(".sureler s").textContent !== "0:30") sorun.push("süre");
   if (y.firstChild.childElementCount || y.firstChild.className !== "ds-ic ds-metin ds-suz") sorun.push("düz yazı bölündü");
+  const an = new Date(2026, 11, 28, 9, 5, 7), yazilar = i => ogeYaz(s.ogeler[i], s.t.ogeler[i], an, s.sarki), goz = new MutationObserver(() => 0);
+  s.t.ogeler.forEach((o, i) => {                           // aynı anda ikinci yazış hiçbir yazıyı yeniden koymaz
+    if (o.tur === "cubuk") return;
+    yazilar(i); goz.observe(s.ogeler[i], { childList: true, characterData: true, subtree: true }); yazilar(i);
+    if (goz.takeRecords().length) sorun.push(`${o.tur} ${o.model}: aynı yazı yeniden kondu`); goz.disconnect();
+  });
   if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
   if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
   for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
