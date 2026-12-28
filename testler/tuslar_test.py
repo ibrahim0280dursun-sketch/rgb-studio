@@ -68,6 +68,14 @@ assert K.event("sc:10", True) is False                              # bu profild
 K.pick_profile("baska.exe"); assert K.active_name == "V"
 K.event("sc:14", True); K.event("sc:14", True); K.event("sc:14", False); bekle(); assert acilan == ["C:\\x.exe"]
 
+# program açılamazsa kuyruk sürer, neden günlüğe bir kez yazılır
+r.LOG_DIR = tempfile.mkdtemp(prefix="rgb_tus_log_")
+def _acilmaz(yol): raise FileNotFoundError(yol)
+K.launch = _acilmaz
+for _ in range(3): K.q.put(({"t": "run", "p": "yok.exe"}, True, False))
+bekle(); K.launch = acilan.append
+_g = "".join(open(os.path.join(r.LOG_DIR, f), encoding="utf-8").read() for f in os.listdir(r.LOG_DIR))
+assert _g.count("(tuş ataması)") == 1 and "FileNotFoundError: yok.exe" in _g, _g
 # --- 6) makrolar: bir kez / basılıyken tekrarla (bırakınca basılı tuş kalmaz) / geçiş
 giden.clear(); K.event("sc:11", True); K.event("sc:11", True); K.event("sc:11", False); bekle()
 assert giden == [(B, True), (B, False)], giden

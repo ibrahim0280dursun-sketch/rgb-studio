@@ -14,7 +14,7 @@ import time
 
 from .ayarlar import APP_DIR, APP_VERSION, ROOT_DIR, tr_key
 from . import guncelleme, surec
-from .kayit import _force_exit_later
+from .kayit import _force_exit_later, bir_kez
 
 
 # ----------------------------------------------------------------------------
@@ -355,8 +355,8 @@ def migrate_autostart():
         if (not v and _old_autostart()) or (v and os.path.isfile(LAUNCHER_EXE) and LAUNCHER_EXE not in v) \
                 or (v and _task_moved()):
             set_autostart(True)
-    except Exception:
-        pass
+    except Exception as e:
+        bir_kez(("migrate_autostart", type(e).__name__), "otomatik başlatma")
 
 
 def _launcher_stamp():

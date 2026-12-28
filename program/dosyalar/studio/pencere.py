@@ -17,7 +17,7 @@ import time
 from . import ozellikler
 from .ayarlar import APP_DIR
 from .ikon import ICON_ICO
-from .kayit import gunluk
+from .kayit import bir_kez, gunluk
 from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
 from .telefon import guvenlik_duvari
@@ -220,8 +220,9 @@ def run(app):
                         kare = api._kare()
                         if kare:
                             win.evaluate_js("window.kare&&kare(%s)" % json.dumps(kare))
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        if not closing:             # kapanan pencereye kare yollanamaz: arıza değil
+                            bir_kez(("kare", type(e).__name__), "canlı önizleme")
             try:
                 kind, data = app.uiq.get(timeout=0.5 if not gorunur[0] else 0.004 if api._sahne_acik else 0.025)
             except queue.Empty:

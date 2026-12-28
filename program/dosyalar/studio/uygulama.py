@@ -26,7 +26,7 @@ from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, pct_from_speed, set_slider_max, SLIDER_MAX
 from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
 from .fan import FAN
-from .kayit import gunluk, write_log
+from .kayit import bir_kez, gunluk, write_log
 from .ekolayzir import eq_temizle
 from .coklu_cikis import COKLU
 from .ses_cikis import OUTPUTS
@@ -44,6 +44,22 @@ from .motor import Motor
 
 PAGES = (("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"),
          ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem"))      # telefondaki sırayla
+
+
+def bekci_karari(izle, up, procs, exe, cevapsiz, cihazsiz, baslatma, arama, soruldu):
+    """OpenRGB bekçisinin kararı (_launcher uygular). Süreler sn: cevapsiz / cihazsiz = ne zamandır öyle, baslatma / arama = son
+    başlatmadan / exe aramasından beri. "bekle" | "baslat" | "ara" (exe'yi) | "sor" (yerini) | yeniden başlat: "cevapsiz", "cihazsiz"."""
+    if not izle:
+        return "bekle"
+    if up:
+        return "cihazsiz" if cihazsiz > 40 and baslatma > 300 else "bekle"
+    if procs:
+        return "cevapsiz" if cevapsiz > 25 and baslatma > 120 else "bekle"
+    if exe:
+        return "baslat"
+    if arama > 60:
+        return "ara"
+    return "bekle" if soruldu else "sor"
 
 
 class App(Modlar, IsikAyarlari, Duzen, Motor):
@@ -370,45 +386,41 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 procs = openrgb_processes()
                 now = time.time()
                 self.orgb_state = {"up": up, "procs": len(procs), "pid": procs[0].pid if procs else None}
-                if self.s.get("orgb_watch", True) and not self.orgb_user_stopped:
-                    if not up:
-                        zero_since = None
-                        if not procs:
-                            exe = self.s.get("openrgb_path") if os.path.isfile(self.s.get("openrgb_path") or "") else None
-                            if not exe and now - last_search > 60:
-                                last_search = now
-                                exe = find_openrgb(self.s.get("openrgb_path", ""))
-                            if exe:
-                                self.s["openrgb_path"] = exe
-                                self._start_openrgb(exe)
-                                last_restart, down_since = now, now
-                                time.sleep(8)
-                                continue
-                            if not asked_locate:
-                                asked_locate = True
-                                self.uiq.put(("openrgb_locate?", None))
-                        else:
-                            down_since = down_since or now
-                            if now - down_since > 25 and now - last_restart > 120:
-                                last_restart, down_since = now, None
-                                self.uiq.put(("status", ("OpenRGB sunucusu cevap vermiyor, yeniden başlatılıyor…", "wait")))
-                                self._restart_openrgb(wait=True)
-                                time.sleep(8)
-                                continue
-                    else:
+                izle = self.s.get("orgb_watch", True) and not self.orgb_user_stopped
+                if izle:                     # izleme kapalıyken sayaçlar olduğu gibi kalır
+                    if up:
                         down_since = None
-                        if self.connected and self.dev_count == 0:
-                            zero_since = zero_since or now
-                            if now - zero_since > 40 and now - last_restart > 300:
-                                last_restart, zero_since = now, None
-                                self.uiq.put(("status", ("OpenRGB hiç cihaz bulamadı, yeniden başlatılıyor…", "wait")))
-                                self._restart_openrgb(wait=True)
-                                time.sleep(8)
-                                continue
-                        else:
-                            zero_since = None
-            except Exception:
-                pass
+                    elif procs:
+                        down_since = down_since or now
+                    zero_since = (zero_since or now) if up and self.connected and self.dev_count == 0 else None
+                exe = self.s.get("openrgb_path") if os.path.isfile(self.s.get("openrgb_path") or "") else None
+
+                def karar_ver():
+                    return bekci_karari(izle, up, procs, exe, now - (down_since or now), now - (zero_since or now),
+                                        now - last_restart, now - last_search, asked_locate)
+                karar = karar_ver()
+                if karar == "ara":
+                    last_search = now
+                    exe = find_openrgb(self.s.get("openrgb_path", ""))
+                    karar = karar_ver()
+                if karar == "baslat":
+                    self.s["openrgb_path"] = exe
+                    self._start_openrgb(exe)
+                    last_restart, down_since = now, now
+                    time.sleep(8)
+                    continue
+                if karar in ("cevapsiz", "cihazsiz"):
+                    last_restart, down_since, zero_since = now, None, None
+                    self.uiq.put(("status", ("OpenRGB sunucusu cevap vermiyor, yeniden başlatılıyor…" if karar == "cevapsiz" else
+                                             "OpenRGB hiç cihaz bulamadı, yeniden başlatılıyor…", "wait")))
+                    self._restart_openrgb(wait=True)
+                    time.sleep(8)
+                    continue
+                if karar == "sor":
+                    asked_locate = True
+                    self.uiq.put(("openrgb_locate?", None))
+            except Exception as e:
+                bir_kez(("_launcher", type(e).__name__), "OpenRGB bekçisi")
             for _ in range(6):
                 if not self.running:
                     return
@@ -427,8 +439,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                     if n:
                         self._bildir(f"Çakışan ışık programı kapatıldı: {', '.join(c['app'] for c in conf)}")
                         self.conflicts = find_conflicts()
-            except Exception:
-                pass
+            except Exception as e:
+                bir_kez(("_conflict_watch", type(e).__name__), "çakışma izleyici")
             for _ in range(8):
                 if not self.running:
                     return
