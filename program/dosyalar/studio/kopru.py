@@ -4,7 +4,7 @@ Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 Bu dosyada kabuk, özellikler, PawnIO, Tuşlar ve Sistem sayfası var; öteki sayfalar kopru_*.py mixin'lerindedir.
 
-Bağlı olduğu modüller: aktarim, ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yedek, yerlesim
+Bağlı olduğu modüller: aktarim, ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yedek, yerlesim, yokluk
 """
 
 import json
@@ -34,6 +34,7 @@ from . import dpi as _dpi
 from .telefon import guvenlik_duvari
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import FPS_CHOICES
+from .yokluk import SURELER
 from .aktarim import Aktarim
 from .ek_ekran import EkEkran
 from .kamera import Kamera
@@ -503,7 +504,15 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
                 "tepsi": [{"k": k, "ad": ad, "acik": k in on} for k, ad in a.TRAY_ITEMS],
                 "hesap": {"modlar": len(a.custom_modes), "temalar": len(a.user_themes),
                           "anahtar": a.s.get("license_key", "")},
+                "yokluk": {"dk": a.s["yokluk_dk"], "isik": a.s["yokluk_isik"], "dkler": SURELER} if self._acik("yokluk") else None,
                 "reklam_test": bool(a.s.get("dev_ads"))}
+
+    def yokluk_ayar(self, ad, deger):
+        """Bilgisayar başında yokken: "dk" (yokluk.SURELER) ya da "isik" ("kis" | "sondur")."""
+        if deger in {"dk": SURELER, "isik": ("kis", "sondur")}[ad]:
+            self._app.s["yokluk_" + ad] = deger
+            self._kaydet()
+        return self.sistem()
 
     def otomatik_baslat(self, acik):
         ok, msg = set_autostart(bool(acik))

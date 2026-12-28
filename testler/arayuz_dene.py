@@ -112,9 +112,11 @@ def sahte_telefon(kopru):
     kopru.dene_calan = parca.update        # denerken: POST /api/dene_calan [{"kaynak": "spotify", "renk": "#246f80"}]
     kopru.sozler = lambda *a: [[i * 4, f"Söylenen {i}. satır biraz uzunca"] for i in range(50)]
 
+    kopru.hava = lambda enlem, boylam: {"temperature_2m": -7.4, "weather_code": 51, "is_day": 1}
+
     def tus(is_, d="", ad="", simge="", **ek):
         return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
-    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "cikislar": "Ses çıkışı", "girisler": "Ses girişi", "birlikte": "Aynı anda çalanlar", "pil": "Kulaklık pili"}[d], en=en, boy=boy, **ek)
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "hava": "Hava durumu", "cikislar": "Ses çıkışı", "girisler": "Ses girişi", "birlikte": "Aynı anda çalanlar", "pil": "Kulaklık pili"}[d], en=en, boy=boy, **ek)
     kay, guc, uzun = tus("kaydirici", "ses", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
     s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4", "6x4"], "tuslar":
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
@@ -122,7 +124,7 @@ def sahte_telefon(kopru):
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
         + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
         + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
-        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 6 + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("saat", 1, 2), w("pil", 2, 1), None, w("pil", 1, 1)]})
+        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 4 + [w("hava", 1, 1, sehir="İstanbul"), None] + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("hava", 1, 2, sehir="Afyonkarahisar"), w("pil", 2, 1), None, w("pil", 1, 1)]})
 
 
 if __name__ == "__main__":
