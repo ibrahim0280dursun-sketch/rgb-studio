@@ -641,6 +641,33 @@ async function sesYokla(zorla = false) {
   } catch (e) { /* şeridi py / yokla gösterir */ } finally { sesOkunuyor = false; }
 }
 
+// ---- ekran parlaklığı (studio/monitor.py): Ekran sayfasındaki kart; ızgaradaki kaydırıcı da kullanır (deste.js) ----
+let ekranIsik = null, ekranIsikYaz = [];      // ekranIsik: son okunan [{k, ad, v: % | null (ayarlanamıyor)}]
+function ekranIsikSatiri(e) {
+  if (e.v === null) return el("div", {}, el("b", { textContent: e.ad }), el("p", { className: "ipucu", textContent: EKRAN_ISIK_YOK }));
+  const yuz = el("b"), g = el("input", { type: "range", min: 0, max: 100 });
+  g.addEventListener("input", () => { yuz.textContent = "%" + g.value; });
+  kaydirici(g, (v) => eylem("ekran_parlaklik_ayar", [e.k], v));
+  ekranIsikYaz.push((l) => { g.value = l.find((x) => x.k === e.k).v; yuz.textContent = "%" + g.value; dolu(g); });
+  return el("div", { className: "ses-satir tek" }, el("label", {}, el("span", {}, el("span", { textContent: e.ad }), yuz), g));
+}
+function ekranIsikCiz(l) {
+  if (!l) return;
+  ekranIsik = l;
+  degistiyse("ekran-isik", l.map((e) => [e.k, e.ad, e.v === null]), () => {
+    ekranIsikYaz = [];
+    $("ekran-isiklar").replaceChildren(...(l.length ? l.map(ekranIsikSatiri) : [el("p", { className: "ipucu", textContent: "Ekran bulunamadı." })]));
+  });
+  if (!surukleme) for (const yaz of ekranIsikYaz) yaz(l);
+}
+async function ekranIsikOku() {
+  const basla = performance.now();
+  try {
+    const l = await py("ekran_parlaklik");
+    if (!surukleme && !bekleyen && basla >= sonEylem) ekranIsikCiz(l);      // bu arada dokunulduysa eski veri
+  } catch (e) { /* şeridi py / yokla gösterir */ }
+}
+
 // ---- PC sayfasının sekmeleri: içinde görünür kart olmayan sekme gizlenir, seçilen sonra görünürse ona dönülür ----
 const ekranda = (id) => $(id).offsetParent !== null;
 function pcSekme(secilen) {
@@ -663,7 +690,7 @@ function sayfaAc(ad) {
   localStorage.setItem("sayfa", ad);
   scrollTo(0, 0);
 }
-for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => { sayfaAc(b.dataset.git); sesYokla(); };
+for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => { sayfaAc(b.dataset.git); sesYokla(); if (ekranda("ekran-isik")) ekranIsikOku(); };
 sayfaAc(["fare", "ekran", "kip", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
@@ -905,7 +932,7 @@ $("kip-yeni").onclick = () => { if (kipler) kipFormu(null); };
 function kipFormu(eski) {
   const k = eski ? structuredClone(eski) : { ad: "", isik: "ayni", duvar: [], ac: [] }, { ekranlar, semalar } = kipler;
   const kart = (ad, ...ic) => el("section", { className: "kart" }, el("h2", { textContent: ad }), ...ic);
-  const sira = (l, secili, sec) => el("div", { className: "satir uc" }, ...l.map(([d, ad]) => { const b = tus(ad, d === secili, () => sec(d)); b.setAttribute("aria-pressed", d === secili); return b; }));
+  const sira = (l, secili, sec) => el("div", { className: l.length > 2 ? "satir uc" : "satir" }, ...l.map(([d, ad]) => { const b = tus(ad, d === secili, () => sec(d)); b.setAttribute("aria-pressed", d === secili); return b; }));
   const kapat = () => { $("kip-form").hidden = true; $("kip-form").replaceChildren(); $("kip-liste").hidden = false; kipDuzen = false; kipCiz(); scrollTo(0, 0); };
   const ad = el("input", { type: "text", maxLength: 40, value: k.ad, placeholder: "Modun adı", ariaLabel: "Modun adı", autocomplete: "off" });
 
@@ -925,6 +952,20 @@ function kipFormu(eski) {
     return [el("b", { textContent: e }), d];
   }));
 
+  const parlak = k.parlak = k.parlak || {}, parlaklik = el("div", { className: "kip-bolum" });
+  let isikli = null;
+  const parlakCiz = () => parlaklik.replaceChildren(...(!isikli ? [el("p", { className: "ipucu", textContent: "Ekranlar okunuyor…" })] : kipIsikli(isikli, parlak).flatMap((e) => {
+    const baslik = el("b", { textContent: e.ad });
+    if (e.v === null) return [baslik, el("p", { className: "ipucu", textContent: EKRAN_ISIK_YOK })];
+    const acik = e.k in parlak, secim = sira([[false, "Olduğu gibi"], [true, "Ayarla"]], acik, (a) => { if (a) parlak[e.k] = e.v; else delete parlak[e.k]; parlakCiz(); });
+    if (!acik) return [baslik, secim];
+    const g = el("input", { type: "range", min: 0, max: 100, value: parlak[e.k], ariaLabel: e.ad + " parlaklığı" }), yuz = el("b", { textContent: "%" + parlak[e.k] });
+    g.oninput = () => { parlak[e.k] = +g.value; yuz.textContent = "%" + g.value; dolu(g); };
+    dolu(g);
+    return [baslik, secim, el("div", { className: "ses-satir tek" }, el("label", {}, el("span", {}, "Parlaklık ", yuz), g))];
+  })));
+  eylem("ekran_parlaklik").then((l) => { isikli = l || []; parlakCiz(); });
+
   const eqler = [...new Set([...kipler.eqler, ...(k.eq ? [k.eq] : [])])];
   const eq = el("div", { className: "kip-bolum" }), eqCiz = () => eq.replaceChildren(sira([["", "Olduğu gibi"], ...eqler.map((a) => [a, a])], k.eq || "", (a) => { k.eq = a; eqCiz(); }));
 
@@ -942,7 +983,7 @@ function kipFormu(eski) {
   ara.oninput = adayYaz;
   if (fareAcik) eylem("uygulamalar").then((l) => { liste = l || []; adayYaz(); });
 
-  isikCiz(); duvarCiz(); eqCiz(); acCiz();
+  isikCiz(); duvarCiz(); parlakCiz(); eqCiz(); acCiz();
   const kaydet = tus("Kaydet", true, async () => {
     k.ad = ad.value.trim();
     if (!k.ad) { scrollTo(0, 0); return ad.focus(); }
@@ -954,7 +995,7 @@ function kipFormu(eski) {
     const d = await eylem("kip_sil", eski.id);
     if (d) { kipYaz(d); kapat(); }
   });
-  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
+  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), kart("Ekran parlaklığı", parlaklik, el("p", { className: "ipucu", textContent: "Mod kapanınca ekran önceki parlaklığına döner." })), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
     kart("Açılacaklar", ...(fareAcik ? [el("p", { className: "ipucu", textContent: "Sırayla açılır, sonuncusu önde kalır." }), acilacak, ara, adaylar, ipucu]
       : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Telefon > Telefondan kontrol." }), acilacak])),
     el("div", { className: "satir" }, tus("Vazgeç", false, kapat), kaydet, ...(eski ? [sil] : [])));
@@ -1004,6 +1045,7 @@ const PARCALAR = {
   durum: { gerek: () => true, yaz: durumYaz },
   isiklar: { gerek: () => true, yaz: (i) => { isik = i; ciz(); } },
   ses_durum: { gerek: sesGerek, yaz: sesCiz, iste: sesYokla },
+  ekran_parlaklik: { gerek: () => desteEkranli() || ekranda("ekran-isik"), yaz: ekranIsikCiz, iste: ekranIsikOku },
   // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
   fan: { gerek: () => tur - fanTur >= (desteFanli() || ekranda("fan-bolum") ? 2 : 10), yaz: (f) => { fan = f; fanCiz(); }, iste: fanYokla },
 };

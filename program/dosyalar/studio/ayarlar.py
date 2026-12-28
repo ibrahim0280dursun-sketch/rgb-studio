@@ -144,6 +144,7 @@ DEFAULTS = {
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
+    "kip_parlak": None,        # mod açıkken ekranların önceki parlaklığı {monitörün anahtarı: %} (kipler.py)
     "kip_eq": None,            # mod açıkken önceki ekolayzır ayarı (Kopru._kip_eq)
     "eq": {},                  # ekolayzır (ekolayzir.eq_temizle)
     "karsilama": False,        # ilk açılış penceresi gösterilsin (karsilama.js); yalnızca hiç ayar dosyası yokken True olur (load_settings)

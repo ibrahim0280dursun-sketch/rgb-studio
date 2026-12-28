@@ -27,6 +27,12 @@ function hedefSecimi(t, yaz) {
     return [b("Hangi fanları ayarlasın?"), desteSira([["", "Bütün fanlar"]], h.length ? null : "", () => yaz([])), desteCoklu(fanKontrol().map((f) => [f.ad, f.baslik]), h, (k) => yaz(cevrik(h, k))),
       p("Birden çok seçebilirsin. Izgarada simgesine dokununca fan sıfıra iner, yeniden dokununca eski ayarına döner.")];
   }
+  if (t.d === "ekran" && kayMi(t)) {
+    const l = (ekranIsik || []).filter((e) => e.v !== null), yok = ekranIsik && ekranIsik.length > l.length;
+    return [b("Hangi ekranları ayarlasın?"), desteSira([["", "Bütün ekranlar"]], h.length ? null : "", () => yaz([])),
+      desteCoklu([...l.map((e) => [e.k, e.ad]), ...h.filter((k) => !l.some((e) => e.k === k)).map((k) => [k, "Bağlı olmayan ekran"])], h, (k) => yaz(cevrik(h, k))),
+      p("Birden çok seçebilirsin." + (yok ? " Parlaklığı buradan ayarlanamayan ekranlar listede yok." : ""))];
+  }
   const parca = h.filter((x) => /^[zg]:/.test(x)), bolum = (ad, l) => l?.length ? [b(ad), desteCoklu(l, h, (k) => yaz(cevrik(parca, k)))] : [];
   return [desteSira([["", "Bütün cihazlar"], ["sec", "Seçili cihazlar"]], !h.length ? "" : h[0], (d) => yaz(d ? [d] : [])),
     ...(h[0] === "sec" ? [p("Işıklar sayfasında o an seçili olan cihazlar; hiçbiri seçili değilse hepsi.")] : []),
@@ -77,6 +83,7 @@ function isSekmesi(f) {
       }));
     f.nereyeCiz(); f.secimCiz();
     if ((t.is === "cikis" || t.is === "giris" || tur !== "tus") && !sesDurum) sesYokla(true).then(() => { if (sesDurum) f.isCiz(); });
+    if (tur === "kaydirici" && !ekranIsik) ekranIsikOku().then(() => { if (ekranIsik) f.isCiz(); });
   };
   return el("div", { className: "deste-sekme" }, isler);
 }

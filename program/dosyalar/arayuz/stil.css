@@ -355,7 +355,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .gc-izgara > .kart { margin: 0; }
 .gc-durum > .bas { cursor: pointer; }
 /* ---- Ses sayfası: uygulama sesleri ---- */
-.ses-duzey > .kaydirici { flex: 2; margin: 0; }
+.ses-duzey > .kaydirici, .ekran-isik > .kaydirici, .ekran-isik > .aciklama { flex: 2; margin: 0; }
 .ses-duzey > .dugme { width: 90px; flex: none; }
 .ses-duzey.sessiz > .kaydirici { opacity: .45; }
 /* ---- Ses sayfası: ekolayzır. Hazır ayarlar ve alttaki işlemler aynı sütunlarda: bütün düğmeler aynı boyda ---- */

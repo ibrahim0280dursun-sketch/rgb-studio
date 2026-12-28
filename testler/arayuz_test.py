@@ -544,6 +544,7 @@ assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""
 _hd = lambda t: k.deste_kaydet({"tuslar": [{"ad": "A", **t}]})["tuslar"][0]
 assert _hd({"is": "efekt", "d": "b:X", "hedef": ["z:1", 5, "yok", "z:1", "g:2"]})["hedef"] == ["z:1", "g:2"] and "hedef" not in _hd({"is": "parlaklik", "d": 30, "hedef": []})
 assert _hd(_ky("ses"))["hedef"] == ["ana"] and _hd({**_ky("ses"), "hedef": ["a.exe", "", "b.exe"]})["hedef"] == ["a.exe", "", "b.exe"] and "hedef" not in _hd({**_ky(), "hedef": ["z:1"]})
+assert _hd({**_ky("ekran"), "hedef": ["SAM1#5", 3]})["hedef"] == ["SAM1#5"] and "hedef" not in _hd(_ky("ekran"))
 assert _hd({"is": "widget", "d": "hava", "sehir": "Ankara"})["sehir"] == "Ankara" and "sehir" not in _hd({"is": "widget", "d": "hava", "sehir": None}) and "sehir" not in _hd({"is": "widget", "d": "saat", "sehir": "Ankara"})
 # telefondaki hava: siteye yalnızca yuvarlanmış konum gider, bozuk konum hiç gitmez (ağa çıkılmaz)
 import io as _io, studio.kopru_telefon as _kt
@@ -713,7 +714,7 @@ const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, q
 const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), kanal = null, ekEkranAcik = false, ULASILMIYOR = "yok";
 let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0;
 const gorunumYaz = bos, fareIzni = bos, aktarimCiz = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
-const desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
+const ekranIsikCiz = bos, ekranIsikOku = bos, desteEkranli = () => false, desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
 let desteCiz = () => { cizim++; };
 const basaDon = () => { basaDonus++; }, sesGerek = () => true, sesCiz = (d) => { ses = d; }, sesYokla = async () => sesCiz(await py("ses_durum"));
 // bilgisayar (kopru_telefon.py tel_yokla): imza burada verinin kendisidir

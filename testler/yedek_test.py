@@ -46,7 +46,7 @@ s["phone_programs"] = [{"ad": "Oyun", "ac": r"dosya:C:\Oyun\oyun.exe"}]
 FONT = b"\x00\x01\x00\x00" + b"yazi tipi" * 50; KARELER = bytes(range(256)) * 81        # 81 * 256 = 32 kare
 koy(os.path.join(yazitipi.KLASOR, "Benim Yazı.ttf"), FONT); koy(animasyon_dosyasi(), KARELER)
 ozel = {z: dict(b) for z, b in app.layout.items()}
-k._kipler.kaydet({"ad": "Gece modu", "isik": "sema:Gece", "duvar": ["#000000", None], "ac": [{"ad": "Site", "ac": "https://ornek.com/", "ekran": 1}],
+k._kipler.kaydet({"ad": "Gece modu", "isik": "sema:Gece", "duvar": ["#000000", None], "ac": [{"ad": "Site", "ac": "https://ornek.com/", "ekran": 1}], "parlak": {"SAM1#a": 35},
                   "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}})
 s["deste_semalar"] = []; k._sema_yaz("Düzen", True, s["deste"])
 # programın kendi yazdığı kayıtların hiçbir alanı yedekte kaybolmaz: kayda yeni alan eklenince doğrulayıcısına da eklenmeli

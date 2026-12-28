@@ -89,7 +89,7 @@
 - Kararınca saat: `karanlikSaat` (yeri `saatYeri`), ayar `deste.karanlik_saat` ve `deste.py` `SAAT` (hareket, yer, boy, ışık).
 
 ## Hedefler (ışık, fan, ses tuşları)
-- Hedefler: ışık tuşu ve kaydırıcısı `hedef` listesi taşır (`[]` bütün cihazlar, `sec`, `z:` cihaz, `g:` grup, `s:` şema; bilgisayarda `Kopru._isik_hedef`, telefonda `telefon.js` `isikYerler` / `isikOyle`), fan kaydırıcısında fan adları, seste uygulama anahtarları.
+- Hedefler: ışık tuşu ve kaydırıcısı `hedef` listesi taşır (`[]` bütün cihazlar, `sec`, `z:` cihaz, `g:` grup, `s:` şema; bilgisayarda `Kopru._isik_hedef`, telefonda `telefon.js` `isikYerler` / `isikOyle`), fan kaydırıcısında fan adları, ekran parlaklığında monitör anahtarları (`monitor.py`), seste uygulama anahtarları.
 - Cihazların çoğu kendi modundadır: genel parlaklık / mod onları değiştirmez, telefon hep hedefli yolu kullanır (`isiklar()["hal"]`, `App.zone_bright`).
 - Widget'ta `goster`: seçilen değerler, sırasıyla.
 

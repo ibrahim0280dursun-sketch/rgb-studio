@@ -1,5 +1,5 @@
 // Modlar sayfası: her mod ışıkları, ekranların duvar kağıdını ve açılacakları birlikte ayarlar. Telefondaki Modlar sayfasıyla aynı liste.
-// Python: Kopru.kipler, kip_ac, kip_kaydet, kip_sil, kip_uygulamalar, kip_programlar (studio/kipler.py). Kodda "kip": "mod" ışık efektidir.
+// Python: Kopru.kipler, kip_ac, kip_kaydet, kip_sil, kip_uygulamalar, kip_programlar, ekran_parlaklik (studio/kipler.py). Kodda "kip": "mod" ışık efektidir.
 "use strict";
 
 sayfalar.modlar = (() => {
@@ -38,6 +38,21 @@ sayfalar.modlar = (() => {
       if (r && r !== "#000000") d.lastChild.prepend(Object.assign(el("i", "kip-renk"), { style: `background:${r}` }));
       return satir(e, d);
     }));
+
+    const parlak = k.parlak = k.parlak || {}, parlaklik = el("div", "kip-form");
+    let isikli = null;
+    const parlakCiz = () => parlaklik.replaceChildren(...(!isikli ? [el("p", "aciklama", "Ekranlar okunuyor…")] : kipIsikli(isikli, parlak).map(e => {
+      if (e.v === null) return satir(e.ad, el("p", "aciklama", EKRAN_ISIK_YOK));
+      const secim = el("div", "kip-form"), acik = e.k in parlak;
+      secim.append(secenekler([{ k: false, ad: "Olduğu gibi" }, { k: true, ad: "Ayarla" }], acik, a => { if (a) parlak[e.k] = e.v; else delete parlak[e.k]; parlakCiz(); }));
+      if (acik) {
+        const kay = kaydirici("", 0, 100, parlak[e.k], x => "%" + x, x => { parlak[e.k] = x; });
+        kay.giris.setAttribute("aria-label", e.ad + " parlaklığı");
+        secim.append(kay);
+      }
+      return satir(e.ad, secim);
+    })));
+    py("ekran_parlaklik").catch(() => []).then(l => { isikli = l || []; parlakCiz(); });
 
     const eq = el("div", "kip-form"), eqCiz = () => eq.replaceChildren(v.eqler.length
       ? secenekler([{ k: "", ad: "Olduğu gibi" }, ...[...new Set([...v.eqler, ...(k.eq ? [k.eq] : [])])].map(a => ({ k: a, ad: a }))], k.eq || "", a => { k.eq = a; eqCiz(); })
@@ -84,9 +99,10 @@ sayfalar.modlar = (() => {
           ...(saatli ? [satir("Başlangıç - bitiş", saatler)] : [])]));
     };
 
-    isikCiz(); duvarCiz(); eqCiz(); acCiz(); otoCiz();
+    isikCiz(); duvarCiz(); parlakCiz(); eqCiz(); acCiz(); otoCiz();
     govde.append(el("div", "baslik-alt", "Adı"), ad, el("div", "baslik-alt", "Işıklar"), isik,
       el("div", "baslik-alt", "Duvar kağıdı"), duvar,
+      el("div", "baslik-alt", "Ekran parlaklığı"), aciklama("Mod kapanınca ekran önceki parlaklığına döner.", "not"), parlaklik,
       el("div", "baslik-alt", "Ekolayzır"), aciklama("Mod açılınca o an kullanılan ses çıkışına uygulanır, kapanınca önceki ayarın döner. Mod açıkken bantları elle değiştirirsen senin ayarın kalır.", "not"), eq,
       el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu,
       el("div", "baslik-alt", "Otomatik"), aciklama("Mod kendiliğinden açılır, bitince kapanır. Program saatten önce gelir. Elle açtığın moda karışmaz. Açılacaklar listesi otomatikte açılmaz, oyunu bölmesin.", "not"),
