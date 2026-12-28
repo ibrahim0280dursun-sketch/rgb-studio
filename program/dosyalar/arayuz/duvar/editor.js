@@ -287,7 +287,7 @@ function havaAyar(yaz2) {
     if (h.renk === HAVA[h.tur].renk) h.renk = HAVA[tur.v].renk;           // renk elle seçilmediyse efekte yakışanı gelir
     h.tur = tur.v; kirlet(); yaz2();
   }), ...(h.tur === "yok" ? [] : [kaydirici("Yoğunluk", h, "yogunluk", 5, 200, 5, "%"), kaydirici("Hız", h, "hiz", 5, 200, 5, "%"), kaydirici("Büyüklük", h, "boyut", 10, 200, 5, "%"),
-    renkSec("Renk", h, "renk"), kutucuk("Saatin ve yazıların önünde olsun", h, "onde")])];
+    renkSec("Renk", h, "renk"), secim("Kare hızı", h, "kare", [[60, "60 kare/sn (daha akıcı)"], [30, "30 kare/sn (daha az yük)"]]), kutucuk("Saatin ve yazıların önünde olsun", h, "onde")])];
 }
 // Derinlik: arka plandan kesilmiş şeffaf resim, öğelerin önünde durur.
 function onAyar(yaz2) {

@@ -1,7 +1,7 @@
 // Hava efektleri: kar, yağmur, dolu, fırtına, yaprak, kum, kutup ışığı… (liste HAVA'da). Taneler şablon biriminde tek bir alandadır; her ekran kendi payını çizer,
 // böylece efekt ekranlar arasında bölünmez. Bir tanenin yeri yalnızca sırasına ve geçen süreye bağlıdır (saklanan durum yok).
 
-const HAVA_ILK = { tur: "yok", yogunluk: 50, hiz: 50, boyut: 50, renk: "#ffffff", onde: false };
+const HAVA_ILK = { tur: "yok", yogunluk: 50, hiz: 50, boyut: 50, renk: "#ffffff", onde: false, kare: 60 };
 const HAVA = {                                               // adet: 1920×1080'lik alanda, yoğunluk 50 iken
   yok: { ad: "Yok", renk: "#ffffff" },
   kar: { ad: "Kar", renk: "#ffffff", adet: 260 },
@@ -158,7 +158,7 @@ class Hava {
     if (this.durdu || !this.tuval[0]?.isConnected) return void (this._akis = 0);
     this._akis = requestAnimationFrame(a => this._adim(a));
     const gecen = an - this._son;
-    if (gecen < 14) return;                                  // 144 Hz ekranda da en çok 60 kare
+    if (gecen < 840 / this.ayar.kare) return;                // 60'ta 14 ms: 144 Hz ekranda da en çok 60 kare
     this._son = an; this.T += Math.min(.1, gecen / 1000) * this.ayar.hiz / 50;
     this.ciz();
   }
