@@ -814,7 +814,9 @@ u.CreateDesktopW.argtypes = (ctypes.c_wchar_p, P, P, ctypes.c_uint, ctypes.c_uin
 w = u.CreateWindowStationW(None, 0, 0x37F, None); assert w and u.SetProcessWindowStation(w), ctypes.get_last_error()
 d = u.CreateDesktopW("pano", None, None, 0, 0x1FF, None); assert d and u.SetThreadDesktop(d), ctypes.get_last_error()
 from studio import aktarim as a
-assert a.pano_oku() == ""
+u.GetProcessWindowStation.restype = P; u.GetUserObjectInformationW.argtypes = (P, ctypes.c_int, P, ctypes.c_uint, P); ad = ctypes.create_unicode_buffer(200)
+assert u.GetUserObjectInformationW(u.GetProcessWindowStation(), 2, ad, 400, None) and ad.value != "WinSta0"
+a._pano(lambda u, k: u.EmptyClipboard()); assert a.pano_oku() == ""      # istasyon testler arasında açık kalabilir
 for y in ("Şule ığ 😀\\niki\\r\\nüç", "x" * 30000, "kısa"): a.pano_yaz(y); assert a.pano_oku() == y.replace("\\r\\n", "\\n")
 """
 import subprocess as _sp2
