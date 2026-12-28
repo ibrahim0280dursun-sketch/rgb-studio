@@ -1,3 +1,0 @@
-- Telefon ile bilgisayar arasında pano ve dosya: telefonda PC > Telefon > "Pano ve dosya". Yazıyı bilgisayarın panosuna yolla, bilgisayarın panosundakini al, fotoğraf ve dosya yolla (İndirilenler > RGB Studio), bilgisayarda seçtiğin dosyayı indir.
-- Kapalı gelir: Telefon sayfasında "Telefon pano ve dosya aktarabilsin"i aç. Pano yalnızca telefonda düğmeye basınca okunur, gelen dosya açılmaz. Bir dosya evde en çok 2 GB, ev dışında 90 MB.
-- Telefon uygulaması 2.20: uygulamadan dosya ve fotoğraf seçilebilir.

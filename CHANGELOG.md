@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.124
+- Telefon ile bilgisayar arasında pano ve dosya: telefonda PC > Telefon > "Pano ve dosya". Yazıyı bilgisayarın panosuna yolla, bilgisayarın panosundakini al, fotoğraf ve dosya yolla (İndirilenler > RGB Studio), bilgisayarda seçtiğin dosyayı indir.
+- Kapalı gelir: Telefon sayfasında "Telefon pano ve dosya aktarabilsin"i aç. Pano yalnızca telefonda düğmeye basınca okunur, gelen dosya açılmaz. Bir dosya evde en çok 2 GB, ev dışında 90 MB.
+- Telefon uygulaması 2.20: uygulamadan dosya ve fotoğraf seçilebilir.
+
 ## 14.123
 - Bilgisayar başında yokken: seçtiğin süre boyunca klavyeye, fareye ya da oyun koluna dokunulmazsa veya Windows kilitlenirse ışıklar kısılır ya da söner, dönünce hemen eski hâline gelir. Sistem > Özellikler'den açılır (kapalı gelir); süresi ve kısılsın mı sönsün mü aynı sayfada seçilir.
 - Film izlerken, tam ekran oyunda, oyun koluyla oynarken ve telefondan kullanırken devreye girmez. Seçili modun, parlaklığın ve açık olan mod değişmez.
