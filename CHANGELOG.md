@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.131
+- Tema > Düğme animasyonları: üzerine gelince ve tıklayınca için ayrı animasyon süresi ve on animasyon şekli (Düz, Yumuşak, Yaylı, Adımlı…). Nabız, Zıpla ve Gökkuşağı artık sonsuza kadar sürmez: "En uzun süre" dolunca durur (başlangıçta 3 sn, 0 = sınırsız).
+- Bütün renk seçicilerde "Görünürlük" kaydırıcısı var; hex koduna 8 hane yazınca da ayarlanır (`#0000ff80` = yarı saydam mavi). Duvar kağıdı öğeleri, hava efektleri, Modlar'daki ekran rengi ve telefondaki tuş renkleri artık saydam olabilir
+- Işık renklerinde görünürlük parlaklık demektir: %50 mavi, yarı parlak mavi yanar; %0 seçilen renk söner
+
 ## 14.130
 - Duvar kağıdı: "Kütüphaneden aç" penceresinde kendi yaptığın duvar kağıtları köşedeki çarpıyla silinir ve Geri Dönüşüm Kutusu'na gider; masaüstünde ya da düzenleyicide açık olan silinmez.
 

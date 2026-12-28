@@ -1,1 +1,0 @@
-- Tema > Düğme animasyonları: üzerine gelince ve tıklayınca için ayrı animasyon süresi ve on animasyon şekli (Düz, Yumuşak, Yaylı, Adımlı…). Nabız, Zıpla ve Gökkuşağı artık sonsuza kadar sürmez: "En uzun süre" dolunca durur (başlangıçta 3 sn, 0 = sınırsız).
