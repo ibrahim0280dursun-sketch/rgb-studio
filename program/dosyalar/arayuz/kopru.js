@@ -291,6 +291,28 @@ function esit(...dugmeler) {
   return d;
 }
 
+// Eşit kutular (stil.css .dolu): satırlara dengeli dağılır ve her satır genişliği doldurur, sağda boşluk kalmaz.
+// en: kutunun istenen en dar hâli (piksel); satırda dar panelde de en az enAz, en çok enCok kutu. ".bolum" başlıklarının arası ayrı bölünür. Kutular gizlenip açılınca kap.doldur()
+const doldurGozcu = new ResizeObserver(l => requestAnimationFrame(() => l.forEach(x => x.target.doldur())));      // ertelenir: boyu değiştirdiği için gözcü döngüye girerdi
+function doldur(kap, en, enAz, enCok = Infinity) {
+  kap.doldur = () => {
+    if (!kap.clientWidth) return;
+    const b = getComputedStyle(kap), ara = parseFloat(b.columnGap), yer = kap.clientWidth - parseFloat(b.paddingLeft) - parseFloat(b.paddingRight);
+    const sigan = Math.max(enAz, Math.min(enCok, Math.floor((yer + ara) / (en + ara))));
+    let grup = [];
+    const bol = () => {
+      const n = grup.length, satir = Math.ceil(n / sigan), az = Math.floor(n / satir), uzun = n % satir * (az + 1);      // ilk satırlarda birer kutu fazla
+      grup.forEach((o, i) => o.style.setProperty("--s", i < uzun ? az + 1 : az));
+      grup = [];
+    };
+    for (const o of kap.children) if (o.matches(".bolum")) bol(); else if (!o.hidden) grup.push(o);
+    bol();
+  };
+  kap.classList.add("dolu");
+  doldurGozcu.observe(kap);
+  return kap;
+}
+
 // Gizlenenler paneli (Cihazlar, Ses, Fan): başlığa basınca açılır / kapanır; satırlar onay kutulu,
 // "Gizlemeyi kaldır" işaretlileri geri getirir. ogeler: [{id, ad, sag (isteğe bağlı öğe)}]; goster(idler).
 const gizliDurum = {};      // panel anahtarı -> {acik, secili: Set}

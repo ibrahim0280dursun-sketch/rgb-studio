@@ -1,0 +1,7 @@
+- Isı uyarısında ekran kartı ve işlemci ayrıldı: ikisinin de derecesi ve yanacak cihazları ayrı seçilir.
+- Oyun ışıklarında her olayın cihazı ayrı seçilir: can klavyede, öldürme farede yanabilir.
+- Bildirim ışığında her uygulama kendi seçtiğin cihazlarda yanar.
+- Mod sekmesindeki modların rengi (başlıktaki nokta ve cihazların altındaki şerit) değiştirilebilir.
+- Tepkiler: fare seçenekleri artık fare çizimiyle gösteriliyor. Kısayol tuşları öne geçti; Tepki renkleri yalnızca "Renk değiştir" bir tuşa ya da tepkiye atanınca görünür.
+- Işıklar paneli genişleyince efekt kartlarının ve düğmelerin yanında boşluk kalmıyor.
+- Oluştur sekmesinde alttaki düğmelerin üstünde duran boş kutu kaldırıldı.

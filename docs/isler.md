@@ -82,8 +82,11 @@
 - `sayfalar/isiklar.js`, `menuAc`.
 
 ## Mod sekmesi ve cihazların altındaki şerit (ısı uyarısı, oyun, bildirim)
-- Üçü de `isiklar.js` `MODLAR`'da: yeni mod oraya, `kipler`e, `KopruTepki._mod_cihazlari` ile `mod_cihaz`a ve motorun hedef döngüsüne yazılır; şerit ile sağ tuş menüsü (`modMenusu`) listeden kendiliğinden çizilir.
+- Üçü de `isiklar.js` `MODLAR`'da: yeni mod oraya, `kipler`e, `KopruTepki._mod_olaylari` ile `mod_cihaz`a ve motorun hedef döngüsüne yazılır; şerit ile sağ tuş menüsü (`modMenusu`) listeden kendiliğinden çizilir.
+- Cihazlar moda değil **olaya** bağlıdır (ısıda kaynak, oyunda tepki, bildirimde uygulama): sayfaya `olaylar` {mod: [{k, ad, acik, cihazlar}]} olarak gider, `mod_cihaz(mod, idler, ekle, olay)` yazar. Olay verilmezse (şerit, sağ tuş) modun bütün olaylarına.
 - Isı ve oyunda **çıkarılanlar** saklanır (`haric`): yeni takılan cihaz da yanar. Bildirimde seçilenler saklanır (seçilmediyse klavyeler).
+- 14.127'ye kadar cihaz listesi mod başına tekti: `isi.temizle`, `oyun_ayari` ve `bildirim.temizle` eski ayarı (ve yedeği) olaylara dağıtır.
+- Modun işaret rengi (başlıktaki nokta, şerit) `mod_renk` ayarı; seçilmediyse `MODLAR`'daki. Işığın kendi rengi değildir.
 - Sekmenin iç adı `kip`; `mod` Efektler sekmesidir.
 - Panel genişliği `isik_panel` (normali 800); sınırları `stil.css` `.isiklar` koyar, sahneye en az 420 piksel kalır. İçerik pencereye değil panele göre dizilir: `@media` yerine `@container` yaz.
 

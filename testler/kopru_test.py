@@ -111,12 +111,14 @@ _cfg=tempfile.mkdtemp()
 with mock.patch.object(oi,"cs2_klasorleri",lambda: [_cfg]):      # oyun ışıkları: açınca dosya gelir, tek tepki kapanır, kapatınca dosya gider; anahtar sayfaya gitmez
     assert k.isiklar()["oyun"]["acik"] is False
     v=k.oyun_isik("acik", True); a0=app.s["oyun_isik"]["anahtar"]; assert v["oyun"]["acik"] and not v["oyun"]["hata"] and os.listdir(_cfg)==[oi.CS2_DOSYA] and a0 not in json.dumps(v)
-    v=k.oyun_isik("can", False); assert ["can","Can",False] in v["oyun"]["tepkiler"] and app.s["oyun_isik"]["anahtar"]==a0 and r.load_settings()["oyun_tepki"]["can"] is False
+    v=k.oyun_isik("can", False); assert [o["acik"] for o in v["olaylar"]["oyun"] if o["k"]=="can"]==[False] and app.s["oyun_isik"]["anahtar"]==a0 and r.load_settings()["oyun_tepki"]["can"] is False
     k.oyun_isik("anahtar", True); assert app.s["oyun_isik"]["anahtar"]==a0
-    v=k.mod_cihaz("oyun", bl[:1], False); assert v["mod_cihaz"]["oyun"]==[c["id"] for c in v["bolgeler"] if c["id"]!=bl[0]] and r.load_settings()["oyun_tepki"]["haric"]==bl[:1] and app.s["oyun_isik"]["anahtar"]==a0      # moddan çıkar / moda ekle
-    v=k.mod_cihaz("oyun", bl[:1], True); assert bl[0] in v["mod_cihaz"]["oyun"] and app.s["oyun_tepki"]["haric"]==[]
+    v=k.mod_cihaz("oyun", bl[:1], False); assert all(o["cihazlar"]==[c["id"] for c in v["bolgeler"] if c["id"]!=bl[0]] for o in v["olaylar"]["oyun"]) and app.s["oyun_isik"]["anahtar"]==a0      # moddan çıkar / moda ekle
+    k.mod_cihaz("oyun", bl[:1], True); v=k.mod_cihaz("oyun", bl[:1], False, "can"); assert [o["k"] for o in v["olaylar"]["oyun"] if bl[0] not in o["cihazlar"]]==["can"] and r.load_settings()["oyun_tepki"]["haric"]=={t: bl[:1] if t=="can" else [] for t,_ in oi.OYUN_TEPKILERI}      # yalnızca o tepkiden
+    assert set(oi.oyun_ayari({"oyun_tepki":{"haric":["z",3]}})["haric"])==set(dict(oi.OYUN_TEPKILERI)) and oi.oyun_ayari({"oyun_tepki":{"haric":["z",3]}})["haric"]["raunt"]==["z"]      # eski ortak liste bütün tepkilere geçer
     v=k.oyun_isik("acik", False); assert not v["oyun"]["acik"] and os.listdir(_cfg)==[] and app.s["oyun_tepki"]["can"] is False
 os.rmdir(_cfg)
+assert k.mod_rengi("oyun","#FF00AA")["mod_renk"]=={"oyun":"#ff00aa"}==r.load_settings()["mod_renk"] and k.mod_rengi("baska","#ffffff")["mod_renk"]=={"oyun":"#ff00aa"} and k.mod_rengi("oyun","")["mod_renk"]=={}
 assert k.isiklar()["panel"]==800; k.panel_genisligi(5); assert k.isiklar()["panel"]==320==r.load_settings()["isik_panel"]; k.panel_genisligi(800)
 v=k.tepki_sure("ms", 99); assert v["tepki"]["sure"]["ms"]==[10.0, True] and app.react_time=={"kb": None, "ms": 10.0}       # 13.20: tuş ışığının süresi
 v=k.tepki_sure("ms", 0); assert v["tepki"]["sure"]["ms"]==[.6, False] and r.react_life(r.KB_WAVE)==1.8 and r.react_life(r.KB_WAVE, 3)==3

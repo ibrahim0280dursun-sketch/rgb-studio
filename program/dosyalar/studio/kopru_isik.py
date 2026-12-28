@@ -16,7 +16,7 @@ from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, EN_
 from .fan import FAN
 from .isi import ARA, ISI, KAYNAKLAR, Sicaklik, SINIR
 from .modlar import DENEME
-from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
+from .oyun_isik import OYUN, oyun_ayari
 from .oyunlar import OYUNLAR
 from .ozellikler import KAPALI
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
@@ -90,7 +90,7 @@ class KopruIsik:
         if self._isi_uyari():
             return "⚠  " + self._isi_uyari(), True
         acik = a.power and any(a._mode_cls(m) is Sicaklik for m in (a.mode_key, *a.zone_modes.values()))
-        kaynaklar = {k for k, var in ((ayar["kaynak"], acik), (ayar["uyari_kaynak"], ayar["uyari"])) if var}
+        kaynaklar = {k for k, u in ayar["uyarilar"].items() if ayar["uyari"] and u["acik"]} | ({ayar["kaynak"]} if acik else set())
         dereceler = {k: FAN.sicaklik(k) for k in KAYNAKLAR if k in kaynaklar}
         yok = [KAYNAKLAR[k] for k, d in dereceler.items() if d is None]
         if yok:
@@ -101,8 +101,8 @@ class KopruIsik:
         return "  ·  ".join(f"{KAYNAKLAR[k]} {d:.0f}°C" for k, d in dereceler.items()), False
 
     def _isi_uyari(self):
-        """Süren ısı uyarısının yazısı ya da "". Derecenin kendisi yazılmaz: telefona her yoklamada yeni veri giderdi."""
-        return f"{KAYNAKLAR[ISI.ayar['uyari_kaynak']]} sıcaklığı {ISI.ayar['uyari_derece']}°C'yi aştı" if ISI.uyari else ""
+        """Süren ısı uyarılarının yazısı ya da "". Derecenin kendisi yazılmaz: telefona her yoklamada yeni veri giderdi."""
+        return "  ·  ".join(f"{KAYNAKLAR[k]} sıcaklığı {ISI.ayar['uyarilar'][k]['derece']}°C'yi aştı" for k in ISI.uyari)
 
     def isi_ayar(self, ad, deger):
         """Sıcaklık efekti ve ısı uyarısının ayarları; alt ve üst derece birbirini iter."""
@@ -155,8 +155,8 @@ class KopruIsik:
                                "sinir": [REACT_MIN, REACT_MAX]},
                       "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
                       "hata": INPUT.error or ""},
-            "mod_cihaz": self._mod_cihazlari(), "panel": a.s["isik_panel"],
-            "oyun": {"acik": oyun["acik"], "hata": OYUN.hata, "tepkiler": [[t, ad, oyun[t]] for t, ad in OYUN_TEPKILERI]},
+            "olaylar": self._mod_olaylari(oyun), "mod_renk": a.s["mod_renk"], "panel": a.s["isik_panel"],
+            "oyun": {"acik": oyun["acik"], "hata": OYUN.hata},
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
                             "k": h.get("action")} for h in a.hotkeys],
             "eylemler": [list(x) for x in HOTKEY_ACTIONS],

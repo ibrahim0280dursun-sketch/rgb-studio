@@ -141,8 +141,9 @@ kendi_mod = kayit({"id": ad, "name": ad, "base": ad, "palette": palet},
                   {**GENEL, "focus": ad, "sens": ses_sayi, "thr": ses_sayi, "tarif": temizleyen(dict, tarif_temizle)})
 _deste = temizleyen(dict, lambda d: deste.temizle(d, lambda ac: True))      # açılacaklar onay penceresinde tek tek gösterilir
 acilacak = kayit({"ad": ad, "ac": yazi(1000)})
+onalti = lambda v: v if re.fullmatch("#[0-9a-f]{6}", yazi(7)(v)) else _bak(False)
 saat = lambda v: v if v == "" or SAAT.fullmatch(yazi(5)(v)) else _bak(False)
-kip = kayit({"id": ad, "ad": ad, "isik": ad, "duvar": liste(bos(lambda v: v if re.fullmatch("#[0-9a-f]{6}", yazi(7)(v)) else _bak(False)), 8),
+kip = kayit({"id": ad, "ad": ad, "isik": ad, "duvar": liste(bos(onalti), 8),
              "ac": liste(kayit({"ad": ad, "ac": yazi(1000), "ekran": sayi(0, 7, True)}), 8)},
             {"eq": ad, "parlak": parlakliklar, "oto": kayit({"exe": adlar, "bas": saat, "bit": saat})})
 tasarimlar = liste(temizleyen(dict, dugme_temizle))
@@ -176,8 +177,8 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
         "react_kb": ad, "react_ms": ad, "react_colors": liste(renk), "react_light": kayit({}, {"kb": bos(renk), "ms": bos(renk)}),
         "react_time": temizleyen(dict, clean_react_time), "lock_keys": kayit({}, {"caps": acma, "num": acma, "scroll": acma}),
         "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk,
-        "oyun_tepki": kayit({}, {**{k: acma for k, _ in OYUN_TEPKILERI}, "haric": adlar}),
-        "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle)}),
+        "oyun_tepki": kayit({}, {**{k: acma for k, _ in OYUN_TEPKILERI}, "haric": lambda v: (adlar if type(v) is list else sozluk(adlar))(v)}),      # liste: 14.127'ye kadarki yedekler
+        "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle), "mod_renk": sozluk(onalti)}),
     ("Temalar ve görünüm", {
         "theme": ad, "user_themes": liste(kayit({"name": ad, "colors": temizleyen(dict, theme_full)})), "kendi_dugmeler": tasarimlar,
         "kendi_yataylar": tasarimlar, "kendi_dikeyler": tasarimlar, "renk_kaynak": yazi(10, ("", "duvar", "tema")), "ipucu": ad,

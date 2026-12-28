@@ -97,11 +97,12 @@ DEFAULTS = {
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
     "oyun_isik": {},                 # oyuna tepki veren ışıklar (oyun_isik.py): açık mı, sunucunun gizli anahtarı
-    "oyun_tepki": {},                # ... hangi tepkiler açık {oyun_isik.OYUN_TEPKILERI anahtarı: bool}, "haric": yanmayan bölgeler
+    "oyun_tepki": {},                # ... hangi tepkiler açık {oyun_isik.OYUN_TEPKILERI anahtarı: bool}, "haric": {tepki: yanmayan bölgeler}
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
     "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
     "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı
-    "isi": {"kaynak": "CPU", "alt": 40, "ust": 80, "uyari": False, "uyari_kaynak": "CPU", "uyari_derece": 85, "haric": []},      # Sıcaklık efekti ve ısı uyarısı; haric: uyarının yanmadığı bölgeler (isi.temizle)
+    "isi": {"kaynak": "CPU", "alt": 40, "ust": 80, "uyari": False,      # Sıcaklık efekti ve ısı uyarısı (isi.temizle); haric: o uyarının yanmadığı bölgeler
+            "uyarilar": {"Ekran kartı": {"acik": False, "derece": 85, "haric": []}, "CPU": {"acik": True, "derece": 85, "haric": []}}},
     "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]; katmanlı modda base "Atölye" + "tarif" (atolye.py)
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
@@ -142,6 +143,7 @@ DEFAULTS = {
     "yokluk_isik": "sondur",   # ... "kis" | "sondur"
     "bildirim": False,         # bildirim ışığı açık mı (bildirim.py)
     "bildirim_isik": {},       # ... uygulamaları, renkleri ve cihazları (bildirim.temizle)
+    "mod_renk": {},            # Mod sekmesindeki modların seçilen işaret renkleri {"isi" | "oyun" | "bildirim": "#rrggbb"}; ilk renkleri isiklar.js MODLAR'da
     "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)

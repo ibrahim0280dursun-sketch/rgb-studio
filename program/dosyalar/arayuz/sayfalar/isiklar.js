@@ -137,6 +137,10 @@ sayfalar.isiklar = (() => {
     ipucuYaz();
     const odak = govde.contains(document.activeElement) && document.activeElement.id;       // yeniden çizince odak kaybolmasın
     govde.replaceChildren(...{ mod: modlar, olustur: atolye.ciz, yer: yerlesim, grup: gruplar, tepki: tepkiler, kip: kipler }[sekme]());
+    govde.parentNode.querySelector(":scope > .olustur-alt")?.remove();
+    const alt = govde.querySelector(".olustur-alt");       // kaydırılan içeriğin dışında durur: üstünden yazı geçmediği için zemine gerek kalmaz
+    if (alt) govde.after(alt);
+    for (const k of govde.querySelectorAll(".dolu")) k.doldur();
     govde.scrollTop = ust;
     if (odak) document.getElementById(odak)?.focus({ preventScroll: true });
     const yeniListe = govde.querySelector(".modlar");
@@ -176,6 +180,7 @@ sayfalar.isiklar = (() => {
         liste.append(d);
       }
     }
+    doldur(liste, 146, 2);
     const ara = el("input", "mod-ara"), yok = el("div", "bolum", "Bu adda efekt yok.");
     ara.type = "search"; ara.id = "is-ara"; ara.value = arama; ara.placeholder = "Efekt ara…";
     ara.setAttribute("aria-label", "Efekt ara");
@@ -193,6 +198,7 @@ sayfalar.isiklar = (() => {
         if (bolum.ariaExpanded === "false") o.hidden = true;      // arama kapalı bölümde de bulur
       }
       yok.hidden = !!liste.querySelector(".ac:not([hidden])");
+      liste.doldur();
     };
     ara.addEventListener("input", suz);
     suz();
@@ -255,10 +261,9 @@ sayfalar.isiklar = (() => {
 
   // ---- Sıcaklık efekti (isi.py); o anki derece ya da neden okunamadığı sahnenin altında yazar (ipucuYaz) ----
   const isiDerece = (etiket, ad) => kaydirici(etiket, ...v.isi_sinir[ad], v.isi[ad], x => x + "°C", null, x => uygula("isi_ayar", ad, x));
-  const isiKaynak = ad => secenekler(v.isi_kaynaklar, v.isi[ad], k => uygula("isi_ayar", ad, k), "kucuk ust-bosluk");
   const isiEfekti = () => [baslik("Hangi sıcaklık?"),
     ipucu("Alt derecede ve altında mavi, üst derecede ve üstünde kırmızı; arası yumuşak geçer. Sıcaklık okunamazsa ışıklar beyaz yanar."),
-    isiKaynak("kaynak"), isiDerece("Mavi (alt)", "alt"), isiDerece("Kırmızı (üst)", "ust")];
+    secenekler(v.isi_kaynaklar, v.isi.kaynak, k => uygula("isi_ayar", "kaynak", k), "kucuk ust-bosluk"), isiDerece("Mavi (alt)", "alt"), isiDerece("Kırmızı (üst)", "ust")];
 
   // GIF / video -> g.en x g.boy'luk r g b kareler (base64), saniyede g.fps kare, en çok g.sn saniye. Çözme tarayıcınındır.
   async function animasyonCoz(dosya, g, ilerle) {
@@ -588,15 +593,15 @@ sayfalar.isiklar = (() => {
 
   // ---- Akordiyon (Tepkiler ve Mod): aynı anda tek bölüm açık, başlığında seçilenlerin özeti ----
   const acikBolum = { tepki: "klavye", kip: "isi" };
-  // m: {k, ad, renk (başlıktaki nokta), acik, ac: verilirse başlıkta "Açık" kutusu}
+  // m: {k, ad, renk (başlıktaki nokta), acik, ac: verilirse başlıkta "Açık" kutusu, ust: bir bölümün içindeyse onun anahtarı}
   function bolme(m, ozet, ...ic) {
-    const kok = el("div", "bolme"), d = el("details"), s = el("summary"), govde = el("div", "ic"), yer = sekme;
-    d.name = "is-bolme"; d.open = acikBolum[yer] === m.k;
+    const kok = el("div", "bolme"), d = el("details"), s = el("summary"), govde = el("div", "ic"), yer = m.ust || sekme;
+    d.name = "is-" + yer; d.open = acikBolum[yer] === m.k;
     d.addEventListener("toggle", () => { if (d.open) acikBolum[yer] = m.k; else if (acikBolum[yer] === m.k) acikBolum[yer] = null; });
     if (m.renk) s.append(modNoktasi(m.renk));
     const yazi = el("span", "ozet");
     yazi.append(...[ozet].flat());
-    s.append(el("b", null, m.ad), yazi);
+    s.append(Object.assign(el("b", null, m.ad), { title: m.ad }), yazi);
     govde.append(...ic);
     d.append(s, govde);
     kok.append(d);
@@ -606,33 +611,45 @@ sayfalar.isiklar = (() => {
   const modNoktasi = r => { const n = el("i", "mod-nokta"); n.style.background = r; return n; };
   const blok = (yazi, ...ic) => { const b = el("div", "blok"); b.append(baslik(yazi), ...ic); return b; };
   const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };
+  // renk satırı: seçilmişse yanında ilk hâline döndüren düğme; degis("") ilk hâline döndürür
+  const renkSatiri = (yazi, renk, secilmis, ipucu_, degis) => {
+    const s = satir(el("span", "ad", yazi), renkGirisi(renk, degis));
+    if (secilmis) s.append(Object.assign(dugme("⟲", "kucuk", () => degis("")), { title: ipucu_ }));
+    return s;
+  };
   const satirKutusu = (yazi, acik, degis) => Object.assign(onayKutusu(yazi, acik, degis), { className: "onay ad", title: yazi });
 
-  // ---- Tepkiler: klavye, fare, ortak renkler, kısayollar ----
+  // ---- Tepkiler: klavye, fare, kısayollar, ortak renkler ----
   // seçeneğin küçük çizimi: tuşların hangisi yanar (0-1); x: ortadaki tuşa uzaklık, y: satır
   const DESENLER = { "Mod değiştir": (x, y) => (Math.ceil(x) + y) % 2 ? 0 : 1, "Renk değiştir": () => 1, "Sadece tuş": (x, y) => !x && !y, "Altıgen": (x, y) => Math.abs(x) + Math.abs(y) / 2 <= 1,
     "Dalga": (x, y) => 1 - Math.hypot(x, y) / 4, "Yatay satır": (x, y) => !y, "Dikey satır": x => Math.abs(x) < 1 && x >= 0, "Tüm fare": () => 1 };
+  // farenin çizimi: ışıklar gövdenin üstünde üç sütun (x: -1 sol, 0 orta, 1 sağ), üç sıra (y: 0 düğmeler ve tekerlek); tıklanan sol düğmedir
+  const FARE = [[10, 12], [17, 10], [24, 12], [9, 25], [17, 25], [25, 25], [11, 35], [17, 37], [23, 35]];
+  const FARE_DESENLERI = { "Mod değiştir": (x, y) => (x + y) % 2 ? 0 : 1, "Renk değiştir": () => 1, "Sadece tuş": (x, y) => x < 0 && !y, "Altıgen": (x, y) => x < 1 && y < 2,
+    "Dikey satır": (x, y) => x < 0 && 1 - y * .3, "Tüm fare": () => 1 };
+  const FARE_GOVDESI = '<path d="M17 1C8 1 3 7 3 17v10c0 10 5 16 14 16s14-6 14-16V17C31 7 26 1 17 1ZM3 18.5h28M17 1v4M17 15v3.5" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/>';
   const tepkiAdi = s => { const a = s.replace(/^Tuş ışığı \((.+)\)$/, "$1"); return a[0].toLocaleUpperCase("tr") + a.slice(1); };
   function tepkiSecimi(tur, liste, secili, isik) {
-    const d = secenekler(liste.map(k => ({ k, ad: tepkiAdi(k) })), secili, o => uygula("tepki", tur, o));
-    d.classList.add("desenler");
+    const d = secenekler(liste.map(k => ({ k, ad: tepkiAdi(k) })), secili, o => uygula("tepki", tur, o)), fare = tur === "ms";
+    d.classList.add("desenler", tur);
     liste.forEach((k, i) => {
-      const ad = tepkiAdi(k), yanar = DESENLER[ad] || (() => 0), c = el("span");
-      c.innerHTML = `<svg viewBox="0 0 56 24" aria-hidden="true">${[-1, 0, 1].flatMap(y => [-3, -2, -1, 0, 1, 2, 3].map(x => {
-        const px = x + (y ? .5 : 0), g = Math.max(0, +yanar(px, y));
-        return `<circle cx="${26 + px * 8}" cy="${12 + y * 8}" r="2.8" fill="${!g ? "currentColor" : ad === "Renk değiştir" ? `hsl(${(x + 3) * 48} 90% 62%)` : isik}" opacity="${g ? .15 + .85 * g : .18}"/>`;
-      })).join("")}</svg>`;
+      const ad = tepkiAdi(k), yanar = (fare ? FARE_DESENLERI : DESENLER)[ad] || (() => 0), c = el("span");
+      const nokta = (cx, cy, g, ton) => `<circle cx="${cx}" cy="${cy}" r="2.8" fill="${!g ? "currentColor" : ad === "Renk değiştir" ? `hsl(${ton} 90% 62%)` : isik}" opacity="${g > 0 ? .15 + .85 * g : .18}"/>`;
+      c.innerHTML = fare ? `<svg viewBox="0 0 34 44" aria-hidden="true">${FARE_GOVDESI}${FARE.map(([cx, cy], n) => nokta(cx, cy, +yanar(n % 3 - 1, Math.floor(n / 3)), n * 38)).join("")}</svg>`
+        : `<svg viewBox="0 0 56 24" aria-hidden="true">${[-1, 0, 1].flatMap(y => [-3, -2, -1, 0, 1, 2, 3].map(x => {
+          const px = x + (y ? .5 : 0);
+          return nokta(26 + px * 8, 12 + y * 8, Math.max(0, +yanar(px, y)), (x + 3) * 48);
+        })).join("")}</svg>`;
       d.children[i].prepend(c.firstChild);
     });
-    return d;
+    return doldur(d, 92, 3);
   }
   function tepkiler() {
     const t = v.tepki, k = v.kilit, kapali = durumu.kapali.includes("tepki"), cikti = [];
     // tuş ışığının rengi: seçilmediyse program tepki renklerinden modun renginden ayrışanı kullanır
     const isik = tur => {
-      const r = t.isik[tur], s = satir(el("span", "ad", "Renk" + (r ? "" : "  (kendisi seçer)")), renkGirisi(r || t.renkler[0].rgb, x => uygula("tepki_isik", tur, x)));
-      if (r) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_isik", tur, "")), { title: "Rengi program seçsin" }));
-      return s;
+      const r = t.isik[tur];
+      return renkSatiri("Renk" + (r ? "" : "  (kendisi seçer)"), r || t.renkler[0].rgb, r, "Rengi program seçsin", x => uygula("tepki_isik", tur, x));
     };
     // süre saniyenin onda biri adımlarla; dalgalarda aynı yol o sürede alınır
     const sure = tur => {
@@ -664,11 +681,6 @@ sayfalar.isiklar = (() => {
       secim("ms", "Tıklayınca", t.ms_sec, "Sadece tuş: yalnızca tıklanan düğme yanıp söner.\nAltıgen: tıklanan düğmenin ışığıyla birlikte yakınındaki ışıklar (en çok altı).\nDikey satır: ışık yalnızca tıklanan düğmenin sütununda öne ve arkaya yayılır.\nTüm fare: farenin bütün ışıkları yanıp söner."),
       blok("Tıklama ışığı", isik("ms"), sure("ms"))));
 
-    cikti.push(bolme({ k: "renk", ad: "Tepki renkleri" }, t.gecis === "random" ? "Rastgele" : t.renkler.map(r => modNoktasi(r.rgb)),
-      blok("'Renk değiştir' neye geçsin", secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
-      blok("Atadığım renkler", renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
-        ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur."))));
-
     const kisayollar = v.kisayollar.map((h, i) => {
       const ad = el("span", "ad");
       ad.append(el("span", null, h.tuslar), el("span", "alt-yazi", "  →  " + h.eylem));
@@ -678,44 +690,64 @@ sayfalar.isiklar = (() => {
       ...(kisayollar.length ? kisayollar : [not("Henüz kısayol yok.")]), dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)));
     kisa.classList.add("genis");
     cikti.push(bolme({ k: "kisayol", ad: "Kısayol tuşları" }, kisayollar.length ? `${kisayollar.length} kısayol` : "Yok", kisa));
+
+    // yalnızca "Renk değiştir" bir tuşa ya da tepkiye atanmışken
+    if (v.kisayollar.some(h => h.k === "color") || !kapali && [t.kb, t.ms].includes("Renk değiştir")) cikti.push(bolme({ k: "renk", ad: "Tepki renkleri" }, t.gecis === "random" ? "Rastgele" : t.renkler.map(r => modNoktasi(r.rgb)),
+      blok("'Renk değiştir' neye geçsin", secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
+      blok("Atadığım renkler", renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
+        ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur."))));
     return cikti;
   }
 
   // ---- Mod sekmesi: bir olay olunca efektin üstüne çıkan ışıklar; hangi cihazlarda yanacakları burada ve sahnede cihazın altındaki şeritten seçilir ----
   const MODLAR = [{ k: "isi", ad: "Isı uyarısı", kisa: "Isı", renk: "#ff6b4a" }, { k: "oyun", ad: "Oyun (CS2)", kisa: "Oyun", renk: "#ffc233" }, { k: "bildirim", ad: "Bildirim ışığı", kisa: "Bildirim", renk: "#35c3ff" }];
-  const modAcik = k => k === "isi" ? v.isi.uyari : v[k].acik;
-  const cihazinModlari = id => MODLAR.filter(m => modAcik(m.k) && v.mod_cihaz[m.k].includes(id));
+  const modRengi = m => v.mod_renk[m.k] || m.renk;
+  const modAcik = k => (k === "isi" ? v.isi.uyari : v[k].acik) && v.olaylar[k].some(o => o.acik);
+  const modda = (k, id) => v.olaylar[k].some(o => o.acik && o.cihazlar.includes(id));
+  const cihazinModlari = id => MODLAR.filter(m => modAcik(m.k) && modda(m.k, id));
   function modAyari(k) { acikBolum.kip = k; if (sekme === "kip") ciz(); else sekmeSec("kip"); }
-  // sağ tuş menüsünde ve şeride tıklayınca: cihazları moda ekle / moddan çıkar
+  // sağ tuş menüsünde ve şeride tıklayınca: cihazları modun bütün olaylarına ekle / hepsinden çıkar
   const modMenusu = idler => MODLAR.map(m => !modAcik(m.k) ? [`○  ${m.ad} kapalı, ayarını aç`, () => modAyari(m.k)]
-    : idler.every(z => v.mod_cihaz[m.k].includes(z)) ? [`－  ${m.ad} modundan çıkar`, () => uygula("mod_cihaz", m.k, idler, false)]
+    : idler.every(z => modda(m.k, z)) ? [`－  ${m.ad} modundan çıkar`, () => uygula("mod_cihaz", m.k, idler, false)]
       : [`＋  ${m.ad} moduna ekle`, () => uygula("mod_cihaz", m.k, idler, true)]);
   function kipler() {
     const hepsi = v.bolgeler.map(c => c.id), b = v.bildirim, o = v.oyun;
-    const cihazlar = m => {
+    const cihazlar = (m, x) => {
       const l = el("div", "kutular");
-      for (const c of v.bolgeler) l.append(Object.assign(onayKutusu(c.ad, v.mod_cihaz[m].includes(c.id), a => uygula("mod_cihaz", m, [c.id], a)), { title: c.ad }));
-      return blok("Hangi cihazlar yansın", l, esit(dugme("Tümünü ekle", "kucuk", () => uygula("mod_cihaz", m, hepsi, true)), dugme("Tümünü çıkar", "kucuk", () => uygula("mod_cihaz", m, hepsi, false))));
+      for (const c of v.bolgeler) l.append(Object.assign(onayKutusu(c.ad, x.cihazlar.includes(c.id), a => uygula("mod_cihaz", m, [c.id], a, x.k)), { title: c.ad }));
+      return blok("Hangi cihazlar yansın", l, esit(dugme("Tümünü ekle", "kucuk", () => uygula("mod_cihaz", m, hepsi, true, x.k)), dugme("Tümünü çıkar", "kucuk", () => uygula("mod_cihaz", m, hepsi, false, x.k))));
     };
-    const ozet = (m, yazi) => {
-      const n = hepsi.filter(z => v.mod_cihaz[m].includes(z)).length;
-      return !modAcik(m) ? "" : (yazi ? yazi + "  ·  " : "") + (n ? n === hepsi.length ? "bütün cihazlar" : `${n} cihaz` : "cihaz seçilmedi");
+    const cihazOzeti = x => {
+      const l = v.bolgeler.filter(c => x.cihazlar.includes(c.id));
+      return !l.length ? "cihaz seçilmedi" : l.length === hepsi.length ? "bütün cihazlar" : l.length === 1 ? l[0].ad.split(" › ")[0] : `${l.length} cihaz`;
     };
-    const kaynak = v.isi_kaynaklar.find(x => x.k === v.isi.uyari_kaynak).ad, oyunlar = el("div", "kutular"), liste = el("div");
-    for (const [a, ad, acik] of o.tepkiler) oyunlar.append(onayKutusu(ad, acik, x => uygula("oyun_isik", a, x)));
-    for (const u of b.uygulamalar) liste.append(satir(satirKutusu(u.ad, u.acik, x => uygula("bildirim_uygulama", u.k, x, u.renk)), renkGirisi(u.renk, x => uygula("bildirim_uygulama", u.k, u.acik, x))));
-    const [isi, oyun, bildirim] = MODLAR, derece = isiDerece("Derece", "uyari_derece");
-    derece.classList.add("satir");
+    // modun bir olayı (kaynak, tepki, uygulama): kendi "Açık" kutusu, kendi cihazları
+    const olay = (m, x, ac, ozet, ...ic) => bolme({ k: x.k, ad: x.ad, ust: m, acik: x.acik, ac }, ozet, ...ic, cihazlar(m, x));
+    const mod = (m, acik, ac, yazi, aciklama, ...ic) => {
+      const b = blok(yazi, ipucu(aciklama), ...ic);
+      b.classList.add("genis");
+      return bolme({ ...m, renk: modRengi(m), acik, ac }, acik ? v.olaylar[m.k].filter(x => x.acik).map(x => x.ad).join(", ") || "Hiçbiri seçilmedi" : "", b,
+        blok("Modun rengi", renkSatiri("Başlıkta ve cihazların altında", modRengi(m), v.mod_renk[m.k], "İlk rengine dön", x => uygula("mod_rengi", m.k, x))));
+    };
+    const [isi, oyun, bildirim] = MODLAR;
     return [
-      bolme({ ...isi, acik: v.isi.uyari, ac: x => uygula("isi_ayar", "uyari", x) }, ozet("isi", `${kaynak} ${v.isi.uyari_derece}°C`),
-        blok("Ne zaman yansın", ipucu("Seçilen derece aşılınca seçtiğin cihazlar kırmızı yanıp söner: hangi efekt açık olursa olsun, ışıklar kapalıyken de. 5 derece soğuyunca biter. Telefon sayfası açıksa orada da yazar."),
-          isiKaynak("uyari_kaynak"), derece), cihazlar("isi")),
-      bolme({ ...oyun, acik: o.acik, ac: x => uygula("oyun_isik", "acik", x) }, ozet("oyun", ""),
-        blok("Neye tepki versin", ipucu("Can azaldıkça seçtiğin cihazlar kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir."), oyunlar,
-          ...(o.hata ? [el("p", "kotu", o.hata)] : o.acik ? [not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur.")] : [])), cihazlar("oyun")),
-      bolme({ ...bildirim, acik: b.acik, ac: async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); } }, ozet("bildirim", b.uygulamalar.filter(u => u.acik).map(u => u.ad).join(", ")),
-        blok("Hangi uygulamalar", ipucu("Seçtiğin uygulamadan Windows bildirimi gelince cihazların üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz."),
-          ...(b.acik && b.hata ? [el("p", "kotu", b.hata)] : []), liste, el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir.")), cihazlar("bildirim")),
+      mod(isi, v.isi.uyari, x => uygula("isi_ayar", "uyari", x), "Ne zaman yansın",
+        "Seçilen derece aşılınca seçtiğin cihazlar kırmızı yanıp söner: hangi efekt açık olursa olsun, ışıklar kapalıyken de. 5 derece soğuyunca biter. Ekran kartının ve işlemcinin derecesi de cihazları da ayrıdır. Telefon sayfası açıksa orada da yazar.",
+        ...v.olaylar.isi.map(x => {
+          const derece = kaydirici("Derece", ...v.isi_sinir.derece, x.derece, y => y + "°C", null, y => uygula("isi_kaynak", x.k, x.acik, y));
+          derece.classList.add("satir");
+          return olay("isi", x, a => uygula("isi_kaynak", x.k, a, x.derece), `${x.derece}°C  ·  ${cihazOzeti(x)}`, blok("Kaç derecede", derece));
+        })),
+      mod(oyun, o.acik, x => uygula("oyun_isik", "acik", x), "Neye tepki versin",
+        "Her olay kendi cihazlarında yanar: can klavyede, öldürme farede gibi. Can azaldıkça ışık kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir.",
+        ...v.olaylar.oyun.map(x => olay("oyun", x, a => uygula("oyun_isik", x.k, a), cihazOzeti(x))),
+        ...(o.hata ? [el("p", "kotu", o.hata)] : o.acik ? [not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur.")] : [])),
+      mod(bildirim, b.acik, async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); }, "Hangi uygulamalar",
+        "Seçtiğin uygulamadan Windows bildirimi gelince o uygulamanın cihazları üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz.",
+        ...(b.acik && b.hata ? [el("p", "kotu", b.hata)] : []),
+        ...v.olaylar.bildirim.map(x => olay("bildirim", x, a => uygula("bildirim_uygulama", x.k, a, x.renk), [el("span", null, cihazOzeti(x)), modNoktasi(x.renk)],
+          blok("Işığın rengi", renkSatiri("Bildirim gelince", x.renk, false, "", y => uygula("bildirim_uygulama", x.k, x.acik, y))))),
+        el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir.")),
     ];
   }
 
@@ -1069,7 +1101,7 @@ sayfalar.isiklar = (() => {
       const enler = l.map(m => c.measureText(m.kisa).width + 19 * px), adli = enler.reduce((a, b) => a + b, 0) <= w;
       let sx = x + 8 * px;
       l.forEach((m, i) => {
-        c.fillStyle = m.renk; c.beginPath(); c.arc(sx, orta, 3 * px, 0, 7); c.fill();
+        c.fillStyle = modRengi(m); c.beginPath(); c.arc(sx, orta, 3 * px, 0, 7); c.fill();
         if (adli) { c.fillStyle = "rgba(255,255,255,.85)"; c.fillText(m.kisa, sx + 6 * px, orta); }
         sx += adli ? enler[i] : Math.min(9 * px, (w - 12 * px) / l.length);
       });
