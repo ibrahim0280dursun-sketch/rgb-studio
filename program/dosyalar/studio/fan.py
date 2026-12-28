@@ -175,6 +175,32 @@ def read_hardware(computer):
     return rows, temps, loads
 
 
+class _Yazici:
+    """Fana yazma kuralı: aynı değer yeniden yazılmaz, BIOS'a bir kez verilir."""
+
+    def __init__(self):
+        self.applied, self.written, self.touched = {}, {}, {}
+
+    def uygula(self, r, ctrl, target):
+        ad = r["name"]
+        try:
+            if target is None:
+                if self.applied.get(ad) is not None:
+                    ctrl.SetDefault()
+                    self.applied[ad] = None
+            elif self.applied.get(ad) is None or abs(self.applied[ad] - target) >= 1 \
+                    or time.time() - self.written[ad][1] >= FAN_REWRITE:
+                val = float(target)
+                if val == self.written.get(ad, (None,))[0]:
+                    val -= 0.5              # kütüphane aynı değeri çipe yeniden yazmaz
+                ctrl.SetSoftware(val)
+                self.written[ad] = (val, time.time())
+                self.applied[ad] = target
+                self.touched[ad] = ctrl
+        except Exception as e:
+            r["error"] = str(e)
+
+
 def fan_worker(conn):
     """AYRI SÜREÇTE çalışır: LibreHardwareMonitor ana programı (ve ışıkları) kilitlemesin.
     Kapanırken (ya da ana program beklenmedik şekilde kapanırsa) bütün fanları BIOS'a geri verir."""
@@ -189,7 +215,7 @@ def fan_worker(conn):
     except Exception:
         send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
         return
-    computer, touched, applied, written, cfg, states = None, {}, {}, {}, {}, {}
+    computer, yazici, cfg, states = None, _Yazici(), {}, {}
     try:
         computer = Computer()
         computer.IsMotherboardEnabled = True
@@ -217,22 +243,7 @@ def fan_worker(conn):
                 r["target"] = target
                 r["rpm_target"] = st.get("rpm_target")
                 if ctrl is not None:
-                    try:
-                        if target is None:
-                            if applied.get(r["name"]) is not None:
-                                ctrl.SetDefault()
-                                applied[r["name"]] = None
-                        elif applied.get(r["name"]) is None or abs(applied[r["name"]] - target) >= 1 \
-                                or time.time() - written[r["name"]][1] >= FAN_REWRITE:
-                            val = float(target)
-                            if val == written.get(r["name"], (None,))[0]:
-                                val -= 0.5              # kütüphane aynı değeri çipe yeniden yazmaz
-                            ctrl.SetSoftware(val)
-                            written[r["name"]] = (val, time.time())
-                            applied[r["name"]] = target
-                            touched[r["name"]] = ctrl
-                    except Exception as e:
-                        r["error"] = str(e)
+                    yazici.uygula(r, ctrl, target)
                 out.append(r)
             err = None
             if not any(r["rpm"] or r["can_control"] for r in out):
@@ -250,7 +261,7 @@ def fan_worker(conn):
         except Exception:
             pass
     finally:
-        for ctrl in touched.values():           # kontrolü BIOS'a geri ver
+        for ctrl in yazici.touched.values():    # kontrolü BIOS'a geri ver
             try:
                 ctrl.SetDefault()
             except Exception:
