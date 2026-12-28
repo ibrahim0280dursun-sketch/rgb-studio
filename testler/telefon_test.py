@@ -776,7 +776,7 @@ _izin[0] = True; _ham = bytes(range(256)) * 3000
 assert [json.loads(_yolla("..\\foto.jpg", x)[1]) for x in (_ham, b"iki", b"")] == [{"ad": x} for x in _geldi] and _geldi == ["foto.jpg", "foto (2).jpg", "foto (3).jpg"]
 assert open(_os.path.join(_kl, "foto.jpg"), "rb").read() == _ham and open(_os.path.join(_kl, "foto (2).jpg"), "rb").read() == b"iki" and len(_var()) == 3
 # boyut sınırı: evde ve tünelde ayrı; boyu yazmayan ya da eksik gelen istek dosya bırakmaz
-_s1, _s2 = _ak.SINIR, _ak.UZAK_SINIR; assert (_s1, _s2) == (2 << 30, 90 * 10 ** 6); _ak.SINIR, _ak.UZAK_SINIR = 1000, 100
+_s1, _s2 = _ak.SINIR, _ak.UZAK_SINIR; assert (_s1, _s2) == (2 * 10 ** 9, 90 * 10 ** 6); _ak.SINIR, _ak.UZAK_SINIR = 1000, 100
 assert _yolla("b", b"x" * 1000)[0] == 200 and _yolla("b", b"x" * 1001)[0] == 413 and len(_var()) == 4
 _bos, _ak.shutil.disk_usage = _ak.shutil.disk_usage, lambda y: types.SimpleNamespace(free=10); assert _yolla("c", b"x" * 100)[0] == 507; _ak.shutil.disk_usage = _bos
 for _b in ("", "Content-Length: abc\r\n", "Content-Length: -1\r\n"): assert ham_ist("/dosya", _b, anahtar=A) == 400, _b

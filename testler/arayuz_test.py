@@ -346,7 +346,7 @@ for _f in (k.tel_pano_al, lambda: k.tel_pano_yolla("x"), lambda: k.tel_indir("x"
     try: _f(); assert False
     except PermissionError as e: assert not e.errno
 assert _pn == {"yazi": "a\r\nş", "okuma": 0}
-k.ayar("phone_files", True); assert k.telefon()["aktarim"] and k.durum(True)["aktarim"] == {"dosyalar": [], "sinir": [2 << 30, 90 * 10 ** 6]} and not _pn["okuma"]      # yoklama panoya bakmaz
+k.ayar("phone_files", True); assert k.telefon()["aktarim"] and k.durum(True)["aktarim"] == {"dosyalar": [], "sinir": [2 * 10 ** 9, 90 * 10 ** 6]} and not _pn["okuma"]      # yoklama panoya bakmaz
 assert k.tel_pano_al() == "a\r\nş" and k.tel_pano_yolla("yeni") is True and _pn == {"yazi": "yeni", "okuma": 1}
 for _x in ("x" * 30001, "", None, 5):
     try: k.tel_pano_yolla(_x); assert False
@@ -700,7 +700,7 @@ const imza = {}, say = {}, dugum = {}, bos = () => {}, bekle = () => new Promise
 const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null };
 const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), kanal = null, ekEkranAcik = false, ULASILMIYOR = "yok";
 let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0;
-const gorunumYaz = bos, fareIzni = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
+const gorunumYaz = bos, fareIzni = bos, aktarimCiz = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
 const desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
 let desteCiz = () => { cizim++; };
 const basaDon = () => { basaDonus++; }, sesGerek = () => true, sesCiz = (d) => { ses = d; }, sesYokla = async () => sesCiz(await py("ses_durum"));
