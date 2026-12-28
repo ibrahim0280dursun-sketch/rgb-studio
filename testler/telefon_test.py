@@ -518,11 +518,12 @@ const kod = fs.readFileSync(process.argv[1], "utf8").match(/<script>([\s\S]*)<\/
 const kayit = {}, A = { ad: "A", mac: "M1", ip: "10.0.0.1" }, B = { ad: "B", mac: "M2", ip: "10.0.0.2" };
 let gidilen, aranan, og, c, an = 1e6;
 const oge = () => ({ dataset: {}, style: { setProperty() {} }, cocuk: [], append() {}, replaceChildren(...c) { this.cocuk = c; } });
-let davet = "", yanit = [];
+let davet = "", yanit = [], bekle, dinle, yavas;
 function ac(liste, sec) {              // uygulama açılır, ağda liste bulunur -> düğmeler
   gidilen = aranan = null; og = {};
   if (sec) kayit.sec = "1";
-  c = vm.createContext({ setTimeout() {}, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; } }), document: { hidden: false, documentElement: oge(), addEventListener() {},
+  dinle = {}; yavas = false;
+  c = vm.createContext({ setTimeout: (f, ms) => { bekle = ms; }, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; }, yavasla(a) { yavas = a; } }), document: { hidden: false, documentElement: oge(), addEventListener(ad, f) { dinle[ad] = f; },
     getElementById: k => og[k] ??= oge(), createElement: oge },
     Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; }, davet: () => davet, davetYanit: e => yanit.push(e) }, location: { hash: "" } });
   vm.runInContext(kod, c); c.bulundu(liste);
@@ -546,6 +547,16 @@ c.document.getElementById("ip").focus = () => {}; og.elle.onclick(); c.bulundu([
 c.ara(); og.ip.value = "10.0.0.2"; og.form.onsubmit({ preventDefault() {} });
 c.bulundu([]); esit([og.halka, aranan[0]], ["ara", "10.0.0.2"]);      // süren eski aramanın yanıtı "bulunamadı" saydırmaz
 c.bulundu([B]); esit(gidilen, B.ip);
+// bulunamadıkça arama ve halka seyrekleşir; dokununca ya da ekrana dönünce hemen aranır ve hızlanır
+const tur = ms => { an += ms; aranan = null; c.ara(); const soruldu = aranan !== null; c.bulundu([]); return [soruldu, bekle, yavas]; };
+ac([]); esit([bekle, yavas], [1000, false]);
+esit([tur(59000), tur(1000), tur(299000), tur(1000)], [[true, 1000, false], [true, 5000, true], [true, 5000, true], [true, 15000, true]]);
+aranan = null; dinle.pointerdown(); esit([aranan !== null, yavas], [true, false]);
+aranan = null; dinle.pointerdown(); c.ara(); esit(aranan, null);                     // süren arama varken ikincisi başlamaz
+c.bulundu([]); esit([bekle, yavas], [1000, false]);
+dinle.pointerdown(); esit(aranan, null);                                              // hızlıyken dokunuş sıradaki turu öne almaz
+tur(400000); esit(yavas, true); c.document.hidden = true; bekle = 0; tur(1); esit(bekle, 0);      // arkadayken yeni tur kurulmaz
+c.document.hidden = false; aranan = null; dinle.visibilitychange(); esit(aranan !== null, true); c.bulundu([]); esit([bekle, yavas], [1000, false]);
 // ev dışında okutulan QR: sorulmadan aranmaz ve bağlanılmaz; eklenince eski bilgisayarın kaydı saklanır, olmazsa hiçbir şey değişmez
 for (const k in kayit) delete kayit[k];
 bas(ac([A], true), "A"); kayit.anahtar = "aa"; davet = "https://x.trycloudflare.com";

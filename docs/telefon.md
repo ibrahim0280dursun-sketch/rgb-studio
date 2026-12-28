@@ -20,6 +20,7 @@
 
 ## Bağlanma ekranı (2.12)
 - ışıklı fan halkası `arayuz/telefon/halka.js` (`halkaKur(kap, yer)` → `yaz(durum, hane)`); açılış ekranı (`assets/index.html` `goster`) ve kod ekranı (`telefon.js` `kodYaz`) ortak kullanır, `derle.sh` APK'ya kopyalar: değişince APK da yeniden derlenir.
+- Bilgisayar bulunamadıkça arama seyrekleşir (`bulundu`: ilk 1 dk 1 sn, sonraki 5 dk 5 sn, sonra 15 sn) ve halka yavaşlar (`yavasla`, yalnızca açılış ekranında); dokunmak ya da ekrana dönmek (`uyan`) sıfırlar.
 
 ## Android uygulamasını derleme ve yayınlama
 - Push etmeden burada denemek için: `bash android/derle.sh <çıktı.apk>` (~7 sn, deneme anahtarıyla; Java ve SDK `~/android-araclari`'nda).
