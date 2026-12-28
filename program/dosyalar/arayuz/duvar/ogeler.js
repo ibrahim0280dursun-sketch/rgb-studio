@@ -619,7 +619,7 @@ function ogeKur(o) {
   return e;
 }
 
-const golge_ = o => o.golgeRenk ? `drop-shadow(${o.golgeX / 100}em ${o.golgeY / 100}em ${o.golgeB / 100}em ${o.golgeRenk}bb)` : "drop-shadow(0 .03em .09em #000b)";
+const golge_ = o => o.golgeRenk ? `drop-shadow(${o.golgeX / 100}em ${o.golgeY / 100}em ${o.golgeB / 100}em ${o.golgeRenk.slice(0, 7)}${Math.round(parseInt(o.golgeRenk.slice(7) || "ff", 16) * .7333).toString(16).padStart(2, "0")})` : "drop-shadow(0 .03em .09em #000b)";
 
 function metinBicimle(ic, o, s) {                            // s: dış kutunun biçimi; yazının arkasındaki kutu ona çizilir (renk geçişi ic'in zeminini kullanır)
   const i = ic.style, akis = o.canli === "akis";

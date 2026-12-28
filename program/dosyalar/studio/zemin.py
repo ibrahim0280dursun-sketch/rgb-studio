@@ -83,7 +83,7 @@ class Zemin:
         self._renkler, self._is, self._kilit, self._uyan = [], None, threading.Lock(), threading.Event()
 
     def goster(self, renkler):
-        """Ekran sırasıyla "#rrggbb" ya da None (olduğu gibi); [] hepsini kaldırır. Sıra: fare.ekranlar()."""
+        """Ekran sırasıyla "#rrggbb", "#rrggbbaa" (arkasından duvar kağıdı görünür) ya da None (olduğu gibi); [] hepsini kaldırır. Sıra: fare.ekranlar()."""
         with self._kilit:
             self._renkler = list(renkler)
             self._uyan.set()
@@ -133,11 +133,11 @@ class Zemin:
         U.GetWindowRect(taban, ctypes.byref(kose))
         for (e, renk) in istenen - set(acik):
             # WS_EX_LAYERED şart: 24H2'den beri kabuk penceresinin kendi yüzeyi yok, katmansız alt pencere hiç görünmez
-            h = U.CreateWindowExW(0x08000000 | 0x80000 | 0x20, _sinif(renk), None, 0x50000000, e[0] - kose.left, e[1] - kose.top,       # WS_CHILD | WS_VISIBLE
+            h = U.CreateWindowExW(0x08000000 | 0x80000 | 0x20, _sinif(renk[:7]), None, 0x50000000, e[0] - kose.left, e[1] - kose.top,       # WS_CHILD | WS_VISIBLE
                                   e[2] - e[0], e[3] - e[1], taban, None, None, None)
             if not h:
                 raise ctypes.WinError(ctypes.get_last_error())
-            U.SetLayeredWindowAttributes(h, 0, 255, 2)
+            U.SetLayeredWindowAttributes(h, 0, int(renk[7:] or "ff", 16), 2)
             U.SetWindowPos(h, None, 0, 0, 0, 0, 0x13)                    # en üste; yer, boy, odak değişmez
             acik[e, renk] = h
         if U.GetWindow(taban, 5) not in acik.values():

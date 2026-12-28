@@ -498,3 +498,5 @@ function hexOku(yazi) {
   const m = /^#?([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.exec(yazi.trim());
   return m && "#" + (m[1].length < 6 ? m[1].replace(/./g, "$&$&") : m[1]).toLowerCase();
 }
+// Işığın şeffafı olmaz: görünürlük parlaklığa çevrilir ("#0000ff80" → "#000080", %0 = söner). null olduğu gibi döner.
+const isikRengi = h => h && "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * parseInt(h.slice(7) || "ff", 16) / 255).toString(16).padStart(2, "0")).join("");

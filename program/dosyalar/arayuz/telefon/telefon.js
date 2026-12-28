@@ -218,23 +218,23 @@ function hexHsv(hex) {
 async function renkSec(hex) {
   const [h, s, v] = hexHsv(hex), onizle = el("div", { className: "onizle" });
   const cubuk = (ad, max, deger) => { const g = el("input", { type: "range", min: 0, max, step: "any", value: deger }); return [el("label", {}, ad, g), g]; };
-  const [l1, ton] = cubuk("Renk", 359, h), [l2, doy] = cubuk("Doygunluk", 100, s * 100), [l3, par] = cubuk("Parlaklık", 100, v * 100);
+  const [l1, ton] = cubuk("Renk", 359, h), [l2, doy] = cubuk("Doygunluk", 100, s * 100), [l3, par] = cubuk("Parlaklık", 100, v * 100), [l4, gor] = cubuk("Görünürlük", 100, parseInt(hex.slice(7) || "ff", 16) / 2.55);
   ton.className = "rs-ton";
-  const renk = () => hsvHex(+ton.value, doy.value / 100, par.value / 100);
+  const renk = () => hsvHex(+ton.value, doy.value / 100, par.value / 100) + (gor.value < 100 ? Math.round(gor.value * 2.55).toString(16).padStart(2, "0") : "");
   const kod = el("input", { type: "text", spellcheck: false, autocapitalize: "off", autocomplete: "off" });
-  const ciz = () => { onizle.style.background = renk(); dolu(doy); dolu(par); if (document.activeElement !== kod) kod.value = renk(); };
+  const ciz = () => { onizle.style.background = renk(); dolu(doy); dolu(par); dolu(gor); if (document.activeElement !== kod) kod.value = renk(); };
   kod.oninput = () => {
     const c = hexOku(kod.value);
-    if (!c || c.length > 7) return;      // ışık ve tuş renginde görünürlük yok
+    if (!c) return;
     const [h, s, v] = hexHsv(c);
     if (s) ton.value = h;                // gri renkte ton yerinde kalır
-    doy.value = s * 100; par.value = v * 100;
+    doy.value = s * 100; par.value = v * 100; gor.value = parseInt(c.slice(7) || "ff", 16) / 2.55;
     ciz();
   };
   kod.onblur = ciz;                      // yarım kalan kod seçili renge döner
-  for (const g of [ton, doy, par]) g.oninput = ciz;
+  for (const g of [ton, doy, par, gor]) g.oninput = ciz;
   ciz();
-  return (await pencere("Renk seç", "Tamam", onizle, l1, l2, l3, el("label", {}, "Hex kodu", kod))) ? renk() : null;
+  return (await pencere("Renk seç", "Tamam", el("div", { className: "onizle-zemin" }, onizle), l1, l2, l3, l4, el("label", {}, "Hex kodu", kod))) ? renk() : null;
 }
 
 // başlığa dokununca kapanan bölümler: kullanıcının seçimi hatırlanır; seçmediyse yalnızca bunlar açık gelir (uzun listeler kapalı)
@@ -322,7 +322,7 @@ function ciz() {
       const g = el("button", { className: "renk-kutu" + (r.on ? "" : " kapali"), ariaLabel: `${i + 1}. renk` });
       g.style.background = r.rgb;
       g.onclick = async () => {
-        const yeni = await renkSec(r.rgb);
+        const yeni = isikRengi(await renkSec(r.rgb));
         if (!yeni) return;
         isik.palet = isik.palet.map((x, j) => (j === i ? { ...x, rgb: yeni } : x));
         isik.palet = (await eylem("palet", isik.palet)) || isik.palet;

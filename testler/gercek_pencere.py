@@ -57,11 +57,11 @@ def gez():
                 ekran.ekranlar=asil
                 # renk karesi ışıklardaki pencereyi açar: seçerken nesne değişir; Vazgeç eskiye döner, Tamam yazar
                 js("window._rk={v:'#112233'};"+C+".document.body.append(window._re="+C+".renkSec('Renk',_rk,'v',()=>0));0")
-                for dugme, beklenen in (("tehlike", "#112233"), ("onay", "#00ff00")):
+                for dugme, beklenen in (("tehlike", "#112233"), ("onay", "#00ff0080")):
                     js("_re.querySelector('button').click()")
                     bekle("!!document.querySelector('dialog.pencere .rs-kare')", "duvar kağıdında renk penceresi açılmadı")
-                    js("{const h=document.querySelector('dialog input[title=\"Hex kodu\"]');h.value='#00ff00';h.dispatchEvent(new Event('input'))}")
-                    assert js("_rk.v")=="#00ff00", js("_rk.v")
+                    js("{const h=document.querySelector('dialog input[title=\"Hex kodu\"]');h.value='#00ff0080';h.dispatchEvent(new Event('input'))}")
+                    assert js("_rk.v")=="#00ff0080", js("_rk.v")
                     js("document.querySelector('dialog .dugme.%s').click()" % dugme)
                     bekle("!document.querySelector('dialog')&&_rk.v==%r&&%s.kaydedilmemis()==%s" % (beklenen, C, "true" if dugme=="onay" else "false"), "renk "+dugme+" işlenmedi")
                 js("_re.remove();"+C+".kirlet(false)")

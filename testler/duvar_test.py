@@ -102,6 +102,7 @@ const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEven
   for (let i = 0; i < pk.length; i += 4) if (pk[i + 3] > 200) { if (pk[i] || pk[i + 1] < 250) { sorun.push("ses rengi ayarı izlemiyor"); break; } yesil++; }
   if (!yesil) sorun.push("ses çubuğu boş");
   if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
+  if (!golge_({ ...OGE_ILK.metin, golgeRenk: "#00000080" }).endsWith("#0000005e)")) sorun.push("gölgenin görünürlüğü işlenmedi");
   if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
   if (bul("hava", "kart").innerText.replace(/\s+/g, " ") !== "7° Yağmurlu Ankara Open-Meteo.com") sorun.push("hava öğesi: " + bul("hava", "kart").innerText);
   for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, sehir: "Ankara", yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();

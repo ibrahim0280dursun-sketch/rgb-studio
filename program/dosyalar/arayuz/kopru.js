@@ -160,12 +160,12 @@ function dolu(i) {
   i.style.setProperty("--dolu", oran * 100 + "%"); i.style.setProperty("--oran", oran);
 }
 
-// Renk karesi: tıklanınca renk seçici açılır; "Tamam" denince degis(#rrggbb).
+// Işık rengi karesi: tıklanınca renk seçici açılır; "Tamam" denince degis(#rrggbb): görünürlük parlaklık olur (isikRengi).
 function renkGirisi(deger, degis, canli) {
   const c = el("button", "renk-kare");
   c.value = deger; c.style.background = deger; c.title = "Rengi değiştir";
   c.addEventListener("click", async () => {
-    const yeni = await renkSec(c.value, null, canli);
+    const yeni = isikRengi(await renkSec(c.value, null, canli));
     if (canli && !yeni) canli(null);
     if (yeni) { c.value = yeni; c.style.background = yeni; degis(yeni); }
   });
@@ -184,14 +184,14 @@ function hsvRgb(h, s, v) {
   return [f(5), f(3), f(1)];
 }
 
-// Renk seçici penceresi: doygunluk / parlaklık alanı, ton çubuğu, R G B, hex kodu; seçilen "#rrggbb", vazgeçilirse null.
-// baslik verilirse (tema renkleri) şeffaflık da seçilir: tam görünür değilse "#rrggbbaa" döner. canli(renk): seçerken her değişiklikte.
+// Renk seçici penceresi: doygunluk / parlaklık alanı, ton çubuğu, R G B, hex kodu, görünürlük; seçilen "#rrggbb", tam görünür değilse "#rrggbbaa", vazgeçilirse null.
+// canli(renk): seçerken her değişiklikte.
 function renkSec(ilk, baslik, canli) {
   const p = pencereAc(baslik || "Renk seç"), kare = el("div", "rs-kare"), nokta = el("i"), ton = el("input", "rs-ton"), alt = el("div", "dizi rs-alt"), onizle = el("span", "damali rs-onizle"), boya = onizle.appendChild(el("i"));
   const kutular = ["R", "G", "B"].map(a => { const i = el("input"); i.type = "number"; i.min = 0; i.max = 255; i.title = a; return i; });
   const hexSatir = el("div", "kaydirici"), hex = el("input");
-  let [h, s, v] = rgbHsv(hexRgb(ilk)), gorunur = ilk.length === 9 ? Math.round(parseInt(ilk.slice(7), 16) / 2.55) : 100;
-  const sonuc = () => rgbHex(hsvRgb(h, s, v)) + (gorunur < 100 ? Math.round(gorunur * 2.55).toString(16).padStart(2, "0") : "");
+  let [h, s, v] = rgbHsv(hexRgb(ilk)), a = parseInt(ilk.slice(7) || "ff", 16);      // a: görünürlük, 0-255 (yazılan kod yüzdeye yuvarlanmasın)
+  const sonuc = () => rgbHex(hsvRgb(h, s, v)) + (a < 255 ? rgbHex([a]).slice(1) : "");
   const yaz = () => {
     const c = hsvRgb(h, s, v);
     kare.style.setProperty("--ton", `hsl(${h} 100% 50%)`);
@@ -213,21 +213,21 @@ function renkSec(ilk, baslik, canli) {
   ton.type = "range"; ton.min = 0; ton.max = 360;
   ton.addEventListener("input", () => { h = +ton.value; yaz(); });
   for (const k of kutular) k.addEventListener("input", () => al(kutular.map(x => Math.max(0, Math.min(255, +x.value || 0)))));
-  const gorunurluk = baslik && kaydirici("Görünürlük", 0, 100, gorunur, x => "%" + x, x => { gorunur = x; yaz(); });
+  const gorunurluk = kaydirici("Görünürlük", 0, 100, Math.round(a / 2.55), x => "%" + x, x => { a = x * 255 / 100; yaz(); });
   hex.type = "text"; hex.title = "Hex kodu"; hex.spellcheck = false; hex.style.flex = 1;
   hex.addEventListener("input", () => {
     const c = hexOku(hex.value);
-    if (!c || c.length > 7 && !gorunurluk) return;
-    al(hexRgb(c));
-    if (gorunurluk) { gorunurluk.giris.value = c.length > 7 ? parseInt(c.slice(7), 16) / 2.55 : 100; gorunurluk.giris.dispatchEvent(new Event("input")); }
+    if (!c) return;
+    const g = parseInt(c.slice(7) || "ff", 16);
+    gorunurluk.giris.value = g / 2.55; gorunurluk.giris.dispatchEvent(new Event("input"));
+    a = g; al(hexRgb(c));
   });
   hex.addEventListener("blur", yaz);      // yarım kalan kod seçili renge döner
   hexSatir.append(el("label", null, "Hex kodu"), hex);
   kare.append(nokta);
   alt.append(onizle, ...kutular.flatMap((k, i) => [el("span", "bilgi", "RGB"[i]), k]));
   alt.append(Object.assign(dugme("💧", "kucuk", async () => { const r = await py("ekran_rengi"); if (r) al(hexRgb(r)); }), { title: "Ekrandan renk al (tıkla: seç, Esc: vazgeç)" }));
-  p.govde.append(kare, ton, alt, hexSatir);
-  if (gorunurluk) p.govde.append(gorunurluk);
+  p.govde.append(kare, ton, alt, hexSatir, gorunurluk);
   p.alt.append(dugme("Vazgeç", "tehlike", () => p.kapat(null)), dugme(baslik ? "Onayla" : "Tamam", "onay", () => p.kapat(sonuc())));
   yaz();
   return p.bitti;
@@ -238,7 +238,7 @@ function renkSec(ilk, baslik, canli) {
 function renkListesi(renkler, degis, sec = {}) {
   const kok = el("div", "renkler");
   let suruklenen = null;
-  const dene = i => sec.canli && (rgb => sec.canli(rgb && Object.assign([...renkler], { [i]: { rgb, on: true } })));
+  const dene = i => sec.canli && (rgb => sec.canli(rgb && Object.assign([...renkler], { [i]: { rgb: isikRengi(rgb), on: true } })));
   function ciz() {
     kok.replaceChildren();
     renkler.forEach((r, i) => {
@@ -274,7 +274,7 @@ function renkListesi(renkler, degis, sec = {}) {
     });
     if (renkler.length >= sec.azami) return;
     kok.append(dugme(sec.ekle || "＋  Renk ekle", "kucuk", async () => {
-      const canli = dene(renkler.length), rgb = sec.sor ? await renkSec("#8b5cf6", null, canli) : "#8b5cf6";
+      const canli = dene(renkler.length), rgb = sec.sor ? isikRengi(await renkSec("#8b5cf6", null, canli)) : "#8b5cf6";
       if (!rgb) { if (canli) canli(null); return; }
       renkler.push({ rgb, on: true }); ciz(); degis(renkler);
     }));

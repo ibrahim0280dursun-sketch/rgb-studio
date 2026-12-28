@@ -127,8 +127,8 @@ function kutucuk(ad, nesne, alanAdi, yaz = yenile) {
 }
 // Renk karesi: ışıklardaki renk penceresini (kabuğun kopru.js'i) açar; seçerken önizlemede görünür, vazgeçilirse eski renk döner.
 function renkSec(ad, nesne, alanAdi, yaz = yenile) {
-  const g = yeniEl("button", "renk-kare"), koy = renk => { nesne[alanAdi] = g.style.background = renk; yaz(); };
-  g.style.background = nesne[alanAdi]; g.title = "Rengi değiştir";
+  const g = yeniEl("button", "renk-kare"), koy = renk => { nesne[alanAdi] = renk; g.style.setProperty("--renk", renk); yaz(); };
+  g.style.setProperty("--renk", nesne[alanAdi]); g.title = "Rengi değiştir";
   g.onclick = async () => {
     const eski = nesne[alanAdi];
     gecmiseYaz();                                            // denenen renkler geri al listesine girmesin
@@ -268,9 +268,9 @@ function webAyarlari() {
     if (d.type === "bool") cikti.push(kutucuk(m, yer, "v", yaz));
     else if (d.type === "slider") cikti.push(kaydirici(m, yer, "v", d.min ?? 0, d.max ?? 100, d.step || (d.fraction ? .01 : 1), "", yaz));
     else if (d.type === "combo") cikti.push(secim(m, yer, "v", (d.options || []).map(s => [s.value, s.label]), yaz));
-    else if (d.type === "color") {                           // Wallpaper Engine rengi: "0.2 0.4 1"
+    else if (d.type === "color") {                           // Wallpaper Engine rengi: "0.2 0.4 1"; şeffaflığı yoktur, koyulaşır
       const r = { v: "#" + String(yer.v).split(" ").slice(0, 3).map(x => Math.round(oran(+x || 0) * 255).toString(16).padStart(2, "0")).join("") };
-      cikti.push(renkSec(m, r, "v", () => { yer.v = [1, 3, 5].map(i => +(parseInt(r.v.slice(i, i + 2), 16) / 255).toFixed(4)).join(" "); yaz(); }));
+      cikti.push(renkSec(m, r, "v", () => { yer.v = [1, 3, 5].map(i => +(parseInt(isikRengi(r.v).slice(i, i + 2), 16) / 255).toFixed(4)).join(" "); yaz(); }));
     } else if (d.type === "textinput") {
       const g = yeniEl("input"); g.type = "text"; g.value = yer.v ?? ""; g.oninput = () => { yer.v = g.value; kirlet(); yaz(); };
       cikti.push(ayar(m, g)[0]);

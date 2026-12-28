@@ -56,7 +56,7 @@ k = kopru(); z = k._kipler._zemin; assert isik() == once and k.kipler()["acik"] 
 app.s["deste"] = {**app.s["deste"], "tuslar": [None, {"is": "sema", "d": "Film", "ad": "Film"}, {"is": "sema", "d": "Film", "ad": "Gece"}, {"is": "efekt", "d": "Film", "ad": "Film"}]}
 k.kip_ac(film["id"]); k.sema_ad("Film", "Sinema"); assert [t and (t["d"], t["ad"]) for t in k.deste()["tuslar"]] == [None, ("Sinema", "Sinema"), ("Sinema", "Gece"), ("Film", "Film")]      # telefondaki tuş da izler
 film = k.kipler()["liste"][1]; assert film["isik"] == "sema:Sinema"
-v = k.kip_kaydet({**film, "duvar": ["#ff0000"]}); assert z.renkler == ["#ff0000"] and v["acik"] == film["id"] and len(v["liste"]) == 2
+v = k.kip_kaydet({**film, "duvar": ["#ff000080"]}); assert z.renkler == ["#ff000080"] and v["acik"] == film["id"] and len(v["liste"]) == 2
 k.kip_ac(film["id"]); assert isik() == once
 # şema silinmiş: açık olan mod bozulmaz, hata söylenir
 k.sema_sil("Sinema"); k.kip_ac("oyun"); assert "Sinema" in k.kip_ac(film["id"])["hata"] and k.kipler()["acik"] == "oyun" and not app.power
@@ -64,7 +64,7 @@ assert k.kip_sil("oyun")["acik"] is None and app.power and "hata" in k.kip_ac("o
 
 # doğrulama: ad, renk, ışık ve yalnızca bilinen uygulama / site
 iyi = {"ad": "x", "isik": "ayni", "duvar": [], "ac": []}
-for kotu in ({"ad": " "}, {"isik": "x"}, {"isik": "sema:yok"}, {"duvar": ["red"]}, {"duvar": ["#000000"] * 9}, {"ac": [{"ad": "c", "ac": "calc.exe", "ekran": 0}]},
+for kotu in ({"ad": " "}, {"isik": "x"}, {"isik": "sema:yok"}, {"duvar": ["red"]}, {"duvar": ["#ff00008"]}, {"duvar": ["#000000"] * 9}, {"ac": [{"ad": "c", "ac": "calc.exe", "ekran": 0}]},
              {"ac": [{"ad": "c", "ac": 'https://a.b/" --x', "ekran": 0}]}):
     assert "hata" in k.kip_kaydet({**iyi, **kotu}), kotu
 assert len(k.kipler()["liste"]) == 1

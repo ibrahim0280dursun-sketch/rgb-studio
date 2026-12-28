@@ -141,7 +141,7 @@ kendi_mod = kayit({"id": ad, "name": ad, "base": ad, "palette": palet},
                   {**GENEL, "focus": ad, "sens": ses_sayi, "thr": ses_sayi, "tarif": temizleyen(dict, tarif_temizle)})
 _deste = temizleyen(dict, lambda d: deste.temizle(d, lambda ac: True))      # açılacaklar onay penceresinde tek tek gösterilir
 acilacak = kayit({"ad": ad, "ac": yazi(1000)})
-onalti = lambda v: v if re.fullmatch("#[0-9a-f]{6}", yazi(7)(v)) else _bak(False)
+onalti = lambda v: v if re.fullmatch("#[0-9a-f]{6}([0-9a-f]{2})?", yazi(9)(v)) else _bak(False)
 saat = lambda v: v if v == "" or SAAT.fullmatch(yazi(5)(v)) else _bak(False)
 kip = kayit({"id": ad, "ad": ad, "isik": ad, "duvar": liste(bos(onalti), 8),
              "ac": liste(kayit({"ad": ad, "ac": yazi(1000), "ekran": sayi(0, 7, True)}), 8)},
