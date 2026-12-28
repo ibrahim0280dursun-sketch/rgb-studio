@@ -134,6 +134,8 @@ DEFAULTS = {
     "kapali": [],              # kapatılan özellikler (ozellikler.py)
     "oto_program": False,      # modlar programa göre kendiliğinden açılsın (kipler.oto_bak)
     "oto_saat": False,         # ... saate göre
+    "bildirim": False,         # bildirim ışığı açık mı (bildirim.py)
+    "bildirim_isik": {},       # ... uygulamaları, renkleri ve cihazları (bildirim.temizle)
     "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
@@ -338,4 +340,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "14.120"
+APP_VERSION = "14.121"

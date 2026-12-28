@@ -305,6 +305,64 @@ I.lock_track["num"]=(False,2.0); L.update(D,0); assert bekle(lambda: yz[1:]==[("
 L.update({},0); assert bekle(lambda: yz[2:]==[("1038:161C",4)]), yz; L.restore(); assert len(yz)==3; I.lock_track.clear()
 ok.append("kilit tuşları")
 
+# --- bildirim ışığı: uygulama seçimi, rahatsız etme, tekrar sınırı, cihaz seçimi, önceki görünümün aynen dönmesi
+from studio import anahtarlar as A, bildirim as B
+DC,WA=("com.squirrel.Discord.Discord","Discord"),("WhatsApp!App","WhatsApp")
+# okuma: yalnızca yeni bildirimin uygulamasına bakılır; içeriği veren alana (bildirimde sıra 6) hiç dokunulmaz, her nesne bırakılır
+cagri=[]; verilen=[0]; izin=[1]
+def com(p,i,*a):
+    p=getattr(p,"value",p); cagri.append((p,i))
+    if i==2: verilen[0]-=1
+    elif (p,i)==(2,7): a[0][0]=izin[0]                # GetAccessStatus
+    elif (p,i)==(2,10): a[1][0]=3; verilen[0]+=1       # GetNotificationsAsync
+    elif (p,i)==(4,7): a[0][0]=2                       # Size
+    elif (p,i)==(4,6): a[1][0]=100+a[0].value; verilen[0]+=1      # GetAt
+    elif p>=100 and i==8: a[0][0]=p-90                 # Id: 10, 11
+def ver(p,i): p=getattr(p,"value",p); cagri.append((p,i)); verilen[0]+=1; return {1:2,2:3}.get(p) or (200 if i==7 else 300)
+def sonuc(op,kutu,sn): verilen[0]+=1; kutu.value=4 if sn==5 else 2; return True
+def fab(*a): verilen[0]+=1; return 1
+with mock.patch.multiple(B, _com_call=com, _out=ver, _result=sonuc, fabrika=fab, com_init=lambda: None, _yazi=lambda p,i: {200:DC[0],300:DC[1]}[p]):
+    assert B.oku({10})==({10,11},[DC]) and verilen==[0] and (101,7) in cagri and (100,7) not in cagri and not {(100,6),(101,6)}&set(cagri), cagri
+    izin[0]=2; b=B.Bildirimler(); assert b.bak([],0)==(None,[]) and b.hata==B.IZIN_YOK and verilen==[0]
+# rahatsız etme: kullanıcının seçimi ya da Windows'un kendiliğinden açtığı (tam ekran)
+for secim,an,sessiz in ((A._NORMAL,"",False),(A._NORMAL,A._NORMAL,False),(A._ONCELIKLI,"",True),(A._NORMAL,"Microsoft.QuietHoursProfile.AlarmsOnly",True)):
+    with mock.patch.multiple(A, _sessiz_ayar=lambda: 0, _profil=lambda p,i: {3:secim,10:an}[i], _com_call=lambda *a: None): assert A.sessiz_mi() is sessiz
+merkez, sessiz={1:DC}, [False]                        # bildirim merkezinde duranlar
+B.oku=lambda bilinen: (set(merkez),[u for no,u in merkez.items() if no not in bilinen]); B.sessiz_mi=lambda: sessiz[0]
+uyg=[dict(k=DC[0],ad="Discord",acik=True,renk="#0000ff"),dict(k=WA[0],ad="WhatsApp",acik=False,renk="#00ff00")]
+b=B.Bildirimler(); assert b.bak(uyg,0)==(None,[DC])                                             # program açılırken duran bildirim yakmaz
+merkez[2]=WA; assert b.bak(uyg,1)==(None,[WA]) and b.bak(uyg,2)==(None,[])                      # kapalı uygulama yakmaz
+merkez[3]=DC; assert b.bak(uyg,3)==("#0000ff",[DC]) and b.bak(uyg,4)[0] is None                 # aynı bildirim ikinci kez yakmaz
+for i in range(1,B.ARA_SN): merkez[10+i]=DC; assert b.bak(uyg,3+i)[0] is None, i                # art arda gelenler
+assert b.bak(uyg,3+B.ARA_SN)[0] is None; merkez[50]=DC; assert b.bak(uyg,4+B.ARA_SN)[0]=="#0000ff"      # aradakiler birikip sonradan yanmaz
+sessiz[0]=True; merkez[51]=DC; assert b.bak(uyg,100)[0] is None; sessiz[0]=False; assert b.bak(uyg,101)[0] is None      # rahatsız etmedeyken gelen sonra da yakmaz
+merkez[52]=DC; assert b.bak(uyg,102)[0]=="#0000ff"                                              # yanmayan ışık sınırı işletmez
+merkez[53]=DC; B.sessiz_mi=mock.Mock(side_effect=OSError("yok")); assert b.bak(uyg,200)[0] is None and b.hata; B.sessiz_mi=lambda: sessiz[0]      # okunamayan durumda yanmaz
+b.sifirla(); merkez[54]=DC; assert b.bak(uyg,300)[0] is None and not b.hata                     # kapalıyken birikenler
+for bozuk in (None,[],{"uygulamalar":5,"cihazlar":"x"},{"uygulamalar":[3,{"k":""},{"k":["a"]}]}): assert B.temizle(bozuk)=={"uygulamalar":[],"cihazlar":None}, bozuk
+assert B.temizle({"uygulamalar":[{"k":"a","acik":1,"renk":"kırmızı"}],"cihazlar":["z",3]})=={"uygulamalar":[{"k":"a","ad":"a","acik":False,"renk":B.RENK}],"cihazlar":["z"]}
+# motorla: özellik kapalıyken okunmaz; yeni uygulama kapalı eklenir; ışık yalnızca seçilen cihazda yanar, bitince görünüm aynıdır
+kp=r.Kopru(app); efekt(r.Static); palet((90,30,10)); kilit(False,False); app._set_reaction("kb","Kapalı"); merkez.clear(); merkez[1]=DC
+app._bildirim_bak(0); assert not app.s["bildirim"] and app.s["bildirim_isik"]["uygulamalar"]==[] and app.bildirimler.bilinen is None
+kp.ozellik("bildirim",True); app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["bildirim"]["uygulamalar"]; assert (u["ad"],u["acik"])==("Discord",False)
+assert [c["id"] for c in kp.isiklar()["bildirim"]["cihazlar"] if c["acik"]]==[kb]                # seçilmediyse klavye
+kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.bildirim_cihaz(fare,True); assert app._bildirim_bolgeleri()=={kb,fare}
+kp.bildirim_cihaz(fare,False); assert r.load_settings()["bildirim_isik"]=={"uygulamalar":[{"k":DC[0],"ad":"Discord","acik":True,"renk":"#0000ff"}],"cihazlar":[kb]}
+def kare():
+    with app.lock: return {z:[tuple(x) for x in l] for z,l in app.preview.items()}
+time.sleep(1); once=kare(); assert len(set(once[kb]))==1 and kare()==once
+def yak(no): merkez[no]=DC; app.bildirimler.son=-math.inf; t=time.perf_counter(); app._bildirim_bak(t); return t
+t0=yak(2); mavi=[]; digeri=set()
+while time.perf_counter()-t0<B.SURE_SN-0.1: x=kare(); mavi.append(x[kb][0][2]); digeri.add(x[fare][0]); time.sleep(0.01)
+assert max(mavi)>240 and digeri=={once[fare][0]}, (max(mavi),digeri)
+assert sum(a<128<=c for a,c in zip(mavi,mavi[1:]))==B.SURE_SN, "saniyede bir parlamadı"
+assert bekle(lambda: kare()==once,1); time.sleep(0.3); assert kare()==once, "önceki görünüm dönmedi"
+yak(3); time.sleep(0.4); assert kare()!=once; kp.ozellik("bildirim",False); assert bekle(lambda: kare()==once,0.5); kp.ozellik("bildirim",True)      # kapatınca hemen söner
+app.power=False; app.wake.set(); assert bekle(lambda: renk(kb)==(0,0,0)); app._bildirim_bak(0); t0=yak(4)
+while time.perf_counter()-t0<1: assert renk(kb)==(0,0,0); time.sleep(0.01)                      # ışıklar kapalıyken yanmaz
+app.power=True; kp.ozellik("bildirim",False); app.bildirim_isigi=None; app.wake.set(); pompala(app)
+ok.append("bildirim ışığı")
+
 # --- kısayollar ve Renk değiştir
 K=lambda **kw: NS(**{"name":None,"vk":None,"char":None,**kw})
 assert r.hotkey_name(K(name="ctrl_l"))=="ctrl" and r.hotkey_name(K(vk=0x4D, char="\r"))=="m" and r.hotkey_label(["m","ctrl","shift"])=="Ctrl + Shift + M"

@@ -1,4 +1,4 @@
-"""Kopru'nun Işıklar sayfasındaki Tepkiler sekmesi: tuş / tık tepkileri, oyun tepkileri, kısayollar, kilit tuşları.
+"""Kopru'nun Işıklar sayfasındaki Tepkiler sekmesi: tuş / tık tepkileri, oyun tepkileri, kısayollar, kilit tuşları, bildirim ışığı.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
 Bağlı olduğu modüller: ayarlar, kopru_isik, oyun_isik, tepkiler
@@ -110,6 +110,31 @@ class KopruTepki:
             else:
                 a.lock_color = rgb
         a._update_lock_info()
+        return self._isik()
+
+    # ---- bildirim ışığı (bildirim.py; açıp kapatma: ozellik("bildirim", ...)) ----
+    def _bildirim(self):
+        a = self._app
+        secili = a._bildirim_bolgeleri()
+        with a.lock:
+            bolgeler = [t["id"] for t in a.scene_ui if t["id"] in a.layout]
+        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata, "uygulamalar": a.s["bildirim_isik"]["uygulamalar"],
+                "cihazlar": [{"id": z, "ad": a._zone_title(z), "acik": z in secili} for z in bolgeler]}
+
+    def bildirim_uygulama(self, k, acik, renk):
+        renk = to_hex(_rgb(renk))
+
+        def degis(v):
+            for u in v["uygulamalar"]:
+                if u["k"] == k:
+                    u.update(acik=bool(acik), renk=renk)
+        self._app._bildirim_ayarla(degis)
+        return self._isik()
+
+    def bildirim_cihaz(self, zid, acik):
+        a, zid = self._app, str(zid)
+        secili = a._bildirim_bolgeleri() - {zid} | ({zid} if acik else set())
+        a._bildirim_ayarla(lambda v: v.update(cihazlar=sorted(secili)))
         return self._isik()
 
     def kilit_goster(self):

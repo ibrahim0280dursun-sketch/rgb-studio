@@ -626,6 +626,16 @@ sayfalar.isiklar = (() => {
     if (o.hata) cikti.push(el("p", "kotu", o.hata));
     else if (o.acik) cikti.push(not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur."));
     if (o.acik) cikti.push(oyunlar);
+    const b = v.bildirim, liste = el("div", "kilit-renkler");
+    cikti.push(baslik("Bildirim ışığı"), ipucu("Seçtiğin uygulamadan Windows bildirimi gelince cihazların üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz."),
+      onayKutusu("Bildirim gelince ışık yanıp sönsün", b.acik, async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); }));
+    if (!b.acik) return cikti;
+    if (b.hata) cikti.push(el("p", "kotu", b.hata));
+    for (const u of b.uygulamalar) liste.append(satir(Object.assign(onayKutusu(u.ad, u.acik, x => uygula("bildirim_uygulama", u.k, x, u.renk)), { className: "onay ad" }),
+      renkGirisi(u.renk, x => uygula("bildirim_uygulama", u.k, u.acik, x))));
+    const cihazlar = el("div", "kilit-renkler");
+    for (const c of b.cihazlar) cihazlar.append(satir(Object.assign(onayKutusu(c.ad, c.acik, x => uygula("bildirim_cihaz", c.id, x)), { className: "onay ad" })));
+    cikti.push(baslik("Hangi uygulamalar"), el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir."), liste, baslik("Hangi cihazlar yansın"), cihazlar);
     return cikti;
   }
 
