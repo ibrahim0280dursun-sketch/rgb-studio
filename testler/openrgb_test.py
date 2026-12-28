@@ -63,7 +63,7 @@ def bekle(kosul, sn=5):
     while not kosul() and time.time()<son: time.sleep(0.01)
     assert kosul(), P[-6:]
 b=baglanti.Baglanti(types.SimpleNamespace(s={"host":"127.0.0.1","port":1}))
-tg={"dev":fare("HID: "+YOL),"dev_index":0,"slow":False}; K=(255,0,0); A=[(1,2,3),(4,5,6),(7,8,9),(10,11,12)]
+tg={"dev":fare("HID: "+YOL),"dev_index":0,"slow":False,"rival":YOL}; K=(255,0,0); A=[(1,2,3),(4,5,6),(7,8,9),(10,11,12)]
 b.bufs[0]=[K]*4; b.send(10.0,[tg],True)
 bekle(lambda: renkler()==[K]*4)
 assert [p for _,_,p in P]==[(0,6,0,4),(0,5,0,0,255,0,0,100)] and P[0][1]==YOL and not OPENRGB      # tek renk tek paket

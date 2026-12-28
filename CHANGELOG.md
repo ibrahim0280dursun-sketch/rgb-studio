@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.112
+- Işıkların hesabı hafifledi: gökkuşağı gibi hareketli modlarda bilgisayar bir kareyi yaklaşık %13 daha kısa sürede hazırlıyor. Renkler ve davranış aynı.
+- Telefon sayfası bilgisayara her turda beş ayrı soru yerine tek soru yolluyor: telefonun pili ve Wi-Fi'ı daha az çalışır
+
 ## 14.111
 - Telefon ek ekran olarak kullanılırken görüntü değişmiyorsa artık saniyede 60 yerine 4 kare gidiyor: telefonun pili, Wi-Fi ve ekran kartı boşuna çalışmıyor. Görüntü değişince yeni kare beklemeden yollanıyor.
 - Ekran rengi ve duvar kağıdından ışıklar daha az işlemci kullanır; renkler aynı kalır. Bu iki mod artık numpy paketini ister: paket eksikse Işıklar sayfası bunu yazar, Sistem sayfasından kurulur.
