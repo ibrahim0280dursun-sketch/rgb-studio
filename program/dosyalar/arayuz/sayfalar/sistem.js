@@ -1,4 +1,4 @@
-// Sistem sayfası: hesap (Project Ads taslağı), başlangıç, kısayol, kare hızı, paketler, tepsi, sıfırlama.
+// Sistem sayfası: hesap (Project Ads taslağı), başlangıç, kısayol, kare hızı, paketler, tepsi, yedek, sıfırlama.
 // Python: Kopru.sistem, otomatik_baslat / fps / ...
 "use strict";
 
@@ -89,6 +89,24 @@ sayfalar.sistem = (() => {
     return k;
   }
 
+  // ---- Yedek (Python: yedekle, yedek_sec, yedek_geri; yedek.py) ----
+  async function yedekle() {
+    const r = await py("yedekle");
+    if (!r || hataVarsa(r)) return;
+    bilgi(`Yedek alındı:\n${r.yol}` + (r.bozuk.length ? `\n\nŞu ayarlar bozuk olduğu için yedeğe girmedi: ${r.bozuk.join(", ")}` : ""));
+  }
+
+  async function geriYukle() {
+    const r = await py("yedek_sec");
+    if (!r || hataVarsa(r)) return;
+    const baslik = `Yedek: ${r.tarih}, sürüm ${r.surum}`, madde = l => l.map(x => "•  " + x).join("\n");
+    if (!r.degisen.length) return bilgi(`${baslik}\n\nBu yedek şu anki ayarlarınla aynı, değişecek bir şey yok.`);
+    const parca = [baslik, `Şunlar yedektekiyle değişecek:\n${madde(r.degisen)}`];
+    if (r.yeni_acilacak.length) parca.push(`Yedekte, şu anki ayarlarında olmayan program ve siteler var. Tuşlar, modlar ve telefon ızgarası bunları açabilir; tanımadığın varsa vazgeç:\n${madde(r.yeni_acilacak)}`);
+    parca.push(`Önce şu anki ayarların kendiliğinden yedeklenir:\n${r.klasor}`, "Program yeniden başlayacak. Eşleşmiş telefonların ve telefon izinlerin olduğu gibi kalır.");
+    if (await onayla(parca.join("\n\n"), "Geri yükle", true)) hataVarsa(await py("yedek_geri"));
+  }
+
   function ciz(v) {
     const kok = document.getElementById("ss-govde");
     if (!kok) return;
@@ -126,6 +144,10 @@ sayfalar.sistem = (() => {
         secenekler(v.fpsler.map(n => ({ k: n, ad: n + " FPS" })), v.fps, async n => ciz(await py("fps", n)))),
       paket,
       kart("Sistem simgesi menüsü", ipucu("Saatin yanındaki simgeye sağ tıklayınca görünecekler ('Göster' ve 'Çıkış' her zaman var):"), sira(tepsi)),
+      kart("Yedek", aciklama("Işık yerleşimi, şemalar, modlar, temalar, tuş atamaları, makrolar, fan ve ses ayarları, telefon ızgarası ve eklediğin yazı tipleri tek dosyaya yedeklenir. Geri yüklemeden önce neyin değişeceği sorulur."),
+        aciklama("Yedeğe girmeyenler: eşleşmiş telefonların anahtarları (ortak ızgarayı kullanmayan telefonun kendi ızgarası da), ev dışından erişimin tünel / adres notu, telefon izinleri ve destekçi anahtarı. Yeni bilgisayarda telefonunu yeniden eşleştirirsin. Duvar kağıtları ve görev çubuğu görünümü de girmez."),
+        aciklama("Dosya şifreli değildir: makroya parola yazdıysan yedekte okunur. Yalnızca kendi yedeğini geri yükle.", "uyari"),
+        esit(dugme("Yedekle", "ana", yedekle), dugme("Geri yükle", "", geriYukle))),
       kart("Sıfırlama", aciklama("Bütün ayarlar (renkler, modların, yerleşim, gruplar, fanlar, tema) ilk kurulumdaki hâline döner ve program yeniden başlar."),
         sira(dugme("⟲  Bütün ayarları sıfırla", "tehlike", async () => {
           if (await onayla("Bütün ayarlar silinip ilk hâline dönsün mü? Program yeniden başlayacak. Bu geri alınamaz.", "Sıfırla", true)) hataVarsa(await py("sifirla"));

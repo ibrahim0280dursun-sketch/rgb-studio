@@ -115,6 +115,8 @@ DEFAULTS = {
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
     "audio_ek": [],                # varsayılan çıkışla aynı anda çalan öteki çıkışlar (coklu_cikis.py)
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
+    "pil_uyari": 25,               # kulaklığın pili bu %'ye inince klavye ışığı uyarır (ses_cikis.PIL_ESIK); 0: kapalı
+    "pil_uyarildi": [],            # bu düşüşte uyarısı verilmiş kulaklıklar
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "kendi_dugmeler": [],      # Tema > Kendi düğmelerim: [{"ad", "html", "css"}] (tema.dugme_temizle)
     "kendi_yataylar": [],      # Tema > Kendi kaydırıcılarım: aynı biçimde

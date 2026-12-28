@@ -196,6 +196,14 @@ assert ids(k.ses_cihaz("kulak")) == [("hop", False), ("kulak", True)] and len(_s
 secili[0] = "mon"; assert ids(k.ses_durum())[-1] == ("mon", True) and len(_say) == 2
 secili[0], r.OUTPUTS.error = "hop", "hata"; k.ses_durum(); assert len(_say) == 3
 r.OUTPUTS.view = r.OUTPUTS.error = None; ks.list_speakers = _oku
+# kulaklığın pili: Ses sayfasında ve telefonda; kapanınca görünmez, düzey yalnızca listeden seçilir
+r.OUTPUTS.view = {"active": {"hop": "Hoparlör", "kulak": "Kulaklıklar (Arctis Nova 4)"}, "cur": "hop", "off": set()}
+r.OUTPUTS.heads, r.OUTPUTS.pil = {"Arctis Nova 4": True}, {"Arctis Nova 4": (75, False, r.time.monotonic())}; secili[0] = "hop"
+_p = lambda: ([d["pil"] for d in k.ses()["shown"] if d["active"]], [c["pil"] for c in k.ses_durum()["cihazlar"]], [p["yazi"] for p in k.ses_durum()["piller"]])
+assert sorted(_p()[0]) == ["", "%75"] and _p()[1:] == (["", "%75"], ["%75"])
+r.OUTPUTS.heads["Arctis Nova 4"] = False; assert set(_p()[0]) == {""} and _p()[1:] == (["", ""], ["Kapalı"])
+assert k.ses()["pil_uyari"] == 25 and k.pil_uyari(10)["pil_uyari"] == 10 == k.pil_uyari(33)["pil_uyari"] and k.pil_uyari(0)["pil_uyari"] == 0
+r.OUTPUTS.view, r.OUTPUTS.heads, r.OUTPUTS.pil = None, {}, {}
 # aynı anda birden fazla çıkış: telefondan ve Ses sayfasından
 secili[0], ks.sanal = "hop", lambda i: False
 birlikte = lambda d: [c["id"] for c in d["cihazlar"] if c["birlikte"]]

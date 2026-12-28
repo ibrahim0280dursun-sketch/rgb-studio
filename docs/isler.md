@@ -21,6 +21,7 @@
 ## Yeni ayar
 - `ayarlar.py` `DEFAULTS` → App alanında tutulacaksa `uygulama.py` `__init__`'te oku ve adını `App.FIELDS`'e ekle (değiştiren kod yalnızca alanı değiştirir, `_autosave` yazar); tutulmayacaksa `Kopru` yönteminde `self.s`'e yaz.
 - Motor okuyacaksa `motor.py` `_frame_settings`'e ekle.
+- Yedeğe girecekse `yedek.py` `BOLUMLER`'e doğrulayıcısıyla, girmeyecekse (gizli kayıt, izin, bu bilgisayarın durumu) `GIRMEZ`'e yaz; ikisinde de olmayan ayar `yedek_test`'i düşürür. Kaydın içine yeni alan eklenince doğrulayıcısına da eklenir: tanınmayan alan yedeğe girmez.
 
 ## Bir sayfaya kart / düğme
 - `arayuz/sayfalar/<ad>.html` + `.js`; düğme `dugme()`, eşit düğme dizisi `secenekler()`; Python işi gerekiyorsa `Kopru`'ya yöntem.

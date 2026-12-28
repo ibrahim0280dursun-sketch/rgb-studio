@@ -533,7 +533,7 @@ function sesCiz(d) {
   for (const [bolum, liste, komut] of [["cikis", d.cihazlar, "ses_cihaz"], ["giris", d.girisler || [], "ses_giris"]]) {
     $(bolum + "-adi").textContent = liste.find((c) => c.secili)?.ad || "";
     degistiyse(bolum, liste, () => $(bolum + "ler").replaceChildren(...liste.map((c) => {
-      const b = tus(c.ad, c.secili, async () => sesCiz(await eylem(komut, c.id)));
+      const b = tus(c.ad + (c.pil ? ` · 🔋 ${c.pil}` : ""), c.secili, async () => sesCiz(await eylem(komut, c.id)));
       b.setAttribute("aria-pressed", c.secili);
       return b;
     })));
