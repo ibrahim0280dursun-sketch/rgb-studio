@@ -88,6 +88,12 @@
 ## Grup değiştirme
 - Grup değiştiren kod `_save_groups` üzerinden geçmeli.
 
+## Oyun ışıkları (CS2)
+- Yalnızca oyunun resmî verisi: bellek, süreç ya da ekran okunmaz (hile koruması). FC 27'nin resmî canlı verisi yok (2026-12-28'de bakıldı).
+- Oyun cfg dosyasını yalnızca açılırken okur: port ve anahtar bu yüzden sabittir, değişirse CS2'yi yeniden başlatmak gerekir.
+- Kapanış haberi gelmez: `heartbeat` 2 sn, `OYUN_SUS` (6 sn) sessizlik kapanma sayılır. Kullanıcının modu hiç değişmediği için geri alınacak bir şey yoktur.
+- Ölünce izlenen oyuncunun verisi gelir: `player.steamid` ile `provider.steamid` aynı değilse can sayılmaz.
+
 ## Kilit tuşu durumu
 - `INPUT.lock_key_press/_release` (`kanca.py`) izler, `INPUT.locks(okunan)` motorun kullandığı değer; `read_lock_keys` yalnızca henüz basılmamış tuşun ilk durumunu verir (`INPUT.lock_base`).
 - Yanıp sönme `INPUT.lock_flash`.

@@ -95,6 +95,8 @@ DEFAULTS = {
     "hotkeys": [],                   # kısayol tuşları [{"keys": ["ctrl", "m"], "action": "mode" | "color"}]
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
+    "oyun_isik": {},                 # oyuna tepki veren ışıklar (oyun_isik.py): açık mı, sunucunun gizli anahtarı
+    "oyun_tepki": {},                # ... hangi tepkiler açık {oyun_isik.OYUN_TEPKILERI anahtarı: bool}
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
     "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
     "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı

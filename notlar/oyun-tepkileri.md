@@ -1,0 +1,1 @@
+- Işıklar artık CS2'ye tepki verebiliyor: can azaldıkça kırmızıya döner; ölünce, öldürünce, bombada ve raunt bitince kısa bir ışık yanar. Oyun kapanınca önceki ışıklar geri gelir. Işıklar > Tepkiler > Oyun (CS2) bölümünden açılır, tepkiler tek tek kapatılabilir.
