@@ -336,6 +336,27 @@ _sp.run = lambda c, **a: _km.append(c) or _sp.CompletedProcess(c, 0)
 try: k.bilgisayar("kapat"); assert False
 except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
 k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
+# pano ve dosya: izin kapalı gelir, izinsizken pano okunmaz; dosyayı yalnızca bilgisayardaki sayfa seçer
+from studio import aktarim as _akt
+_pn = {"yazi": "a\r\nş", "okuma": 0}
+def _pano_oku(): _pn["okuma"] += 1; return _pn["yazi"]
+_akt.pano_oku, _akt.pano_yaz = _pano_oku, lambda y: _pn.update(yazi=y)
+assert r.DEFAULTS["phone_files"] is False and k.telefon()["aktarim"] is False and k.durum(True)["aktarim"] is None and "aktarim" not in k.durum()
+for _f in (k.tel_pano_al, lambda: k.tel_pano_yolla("x"), lambda: k.tel_indir("x"), k._aktarim_izni):
+    try: _f(); assert False
+    except PermissionError as e: assert not e.errno
+assert _pn == {"yazi": "a\r\nş", "okuma": 0}
+k.ayar("phone_files", True); assert k.telefon()["aktarim"] and k.durum(True)["aktarim"] == {"dosyalar": [], "sinir": [2 << 30, 90 * 10 ** 6]} and not _pn["okuma"]      # yoklama panoya bakmaz
+assert k.tel_pano_al() == "a\r\nş" and k.tel_pano_yolla("yeni") is True and _pn == {"yazi": "yeni", "okuma": 1}
+for _x in ("x" * 30001, "", None, 5):
+    try: k.tel_pano_yolla(_x); assert False
+    except ValueError: pass
+assert _pn["yazi"] == "yeni"
+_ds, k._dosya = k._dosya, lambda: __file__; assert [x["ad"] for x in k.telefon_dosya_ver()["verilen"]] == ["arayuz_test.py"]
+_id = k.durum(True)["aktarim"]["dosyalar"][0]["id"]; k._telefon.arayan.ad = "Pixel"; assert k.tel_indir(_id).startswith("/indir/")
+k._dosya = lambda: None; assert len(k.telefon_dosya_ver()["verilen"]) == 1 and k.telefon_dosya_birak(_id)["verilen"] == []; k._dosya = _ds
+assert {"tel_pano_al", "tel_pano_yolla", "tel_indir"} <= r.IZINLI and not {"telefon_dosya_ver", "telefon_dosya_birak", "ayar"} & r.IZINLI
+k.ayar("phone_files", False)
 # uyku zamanlayıcısı (14.26): süresi dolunca kapatır, iptal edilince / izin kalkınca / bilgisayar uykudan geç uyanınca bir şey yapmaz
 _km.clear()
 assert k.zamanla("kapat", 30) == {"is": "kapat", "dk": 30} == k.durum(True)["zaman"] and "zaman" not in k.durum() and "ikon" not in k.durum(True)

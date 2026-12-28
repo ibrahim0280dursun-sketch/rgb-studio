@@ -7,7 +7,7 @@ Yalnızca özel ağ adreslerinden gelen istekler kabul edilir.
 Ev dışından (13.23, `uzak_ac`): yalnızca bu bilgisayara açık ikinci bir kapı, uzak.Tunel onu internete bağlar. Evde yapılan her şey
 orada da yapılır; bilgisayarın adı da anahtar ister, eşleşme 6 haneli kodla değil yalnızca QR'daki uzun kodla olur (`kod_uret(uzak=True)`).
 
-Bağlı olduğu modüller: ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), surec (mac), uzak (Tunel), yazitipi (eklenenler)
+Bağlı olduğu modüller: aktarim, ayarlar (APP_DIR), duvar (DosyaIstegi), kayit (write_log), surec (mac), uzak (Tunel), yazitipi (eklenenler)
 """
 
 import base64
@@ -26,6 +26,7 @@ import time
 from http.server import ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
+from . import aktarim
 from .ayarlar import APP_DIR
 from .duvar import DosyaIstegi
 from .kayit import write_log
@@ -40,7 +41,7 @@ IZINLI = frozenset({"tel_yokla", "durum", "guc", "isiklar", "mod_uygula", "isik_
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "sema_degistir", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekranda_kapat", "ekran_ekle", "ekran_sil",
                     "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "tel_birlikte", "ses_giris", "medya", "calan", "sozler", "zamanla", "tel_eq", "deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
-                    "tel_tuslar", "tel_kisayol", "tel_makro", "tel_anahtarlar", "tel_anahtar", "tel_programlar"})
+                    "tel_tuslar", "tel_kisayol", "tel_makro", "tel_anahtarlar", "tel_anahtar", "tel_programlar", "tel_pano_al", "tel_pano_yolla", "tel_indir"})
 DEGISTIREN = {"guc", "mod_uygula", "isik_tusu", "palet", "kaydirici", "renk_gecis", "sema_yukle", "sema_degistir", "fan_ayar", "sec", "bilgisayar",
               "zamanla", "tel_kip_ac", "tel_kip_kaydet", "kip_sil"}      # sonrasında PC sayfası yenilenir
 KOD_SURE = 120
@@ -221,6 +222,8 @@ class _Istek(DosyaIstegi):
         kanal = {"/girdi": self._girdi_kanali, "/kamera": self._kamera_kanali, "/ekran": self._ekran_kanali}.get(yol)
         if kanal and self.headers.get("Sec-WebSocket-Key"):
             return kanal()
+        if yol.startswith("/indir/"):
+            return self._dosya_ver(yol[7:])
         if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
             return super().do_GET()
         if yol in ("/ortak.css", "/stil.css", "/gorunum.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
@@ -389,6 +392,88 @@ class _Istek(DosyaIstegi):
             kes()
             ekran.kapat(kes)
 
+    def _dosya_al(self):
+        """Telefondan dosya: gövde dosyanın kendisidir, belleğe alınmadan parça parça diske akar. Ad `X-Dosya-Adi`nda (encodeURIComponent)."""
+        self.close_connection = True                   # reddedilen gövde okunmadan kalabilir
+        tel, anahtar = self.server.telefon, self.headers.get("X-Anahtar", "")
+        boy = self.headers.get("Content-Length") or ""
+        boy = int(boy) if boy.isascii() and boy.isdigit() and len(boy) < 16 else -1
+
+        def ret(kod, hata):                            # biraz okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
+            try:
+                self.connection.settimeout(1)          # aktarım yarıda kesildiyse gövdenin kalanı hiç gelmeyebilir
+                self.rfile.read(min(max(boy, 0), 1 << 20))
+            except OSError:
+                pass
+            self.connection.settimeout(self.timeout)
+            self._yanit(kod, {"hata": hata})
+
+        def izin():
+            tel.kopru._aktarim_izni()
+            if not tel.acik or not tel._anahtar_gecerli(anahtar):
+                raise PermissionError("Eşleşme geçersiz")
+        if not tel._anahtar_gecerli(anahtar):
+            return ret(401, "Anahtar gerekli")
+        sinir = aktarim.UZAK_SINIR if self.server.uzak else aktarim.SINIR
+        try:
+            izin()
+            if boy < 0:
+                return ret(400, "Dosyanın boyu bilinmiyor")
+            if boy > sinir:
+                return ret(413, "Dosya çok büyük")
+            if not aktarim.yer_var(boy):
+                return ret(507, "Bilgisayarda yer yok")
+            self.connection.settimeout(30)             # mobil ağ kısa süre susabilir
+            ad = aktarim.yaz(unquote(self.headers.get("X-Dosya-Adi", "")), boy, self.rfile.read1, izin)
+        except PermissionError as e:
+            if e.errno:                                # klasöre yazılamadı: iznin kapalı olması değil
+                write_log(f"Telefondan dosya: {e!r}")
+            return ret(500, "Dosya yazılamadı") if e.errno else ret(403, str(e))
+        except (ConnectionError, TimeoutError):
+            return                                     # telefon vazgeçti ya da koptu
+        except OSError as e:
+            write_log(f"Telefondan dosya: {e!r}")
+            return ret(500, "Dosya yazılamadı")
+        tel.kopru._dosya_geldi(ad)
+        self._yanit(200, {"ad": ad})
+
+    def _dosya_ver(self, bilet):
+        """Bilgisayarda seçilen dosya, süreli adresinden (aktarim.Aktarim.bilet). Aynı adres iki kez istenir: uygulama indirmeyi tarayıcıya devreder."""
+        tel, basladi = self.server.telefon, False
+
+        def izin():
+            tel.kopru._aktarim_izni()
+            if not tel.acik or telefon not in tel.telefonlar():
+                raise PermissionError("Eşleşme geçersiz")
+        yol, telefon = tel.kopru._aktarim.biletin(bilet)
+        if not yol or telefon not in tel.telefonlar():
+            return self._yanit(404, {"hata": "İndirme adresinin süresi doldu"})
+        try:
+            izin()
+            with open(yol, "rb") as f:
+                boy = os.fstat(f.fileno()).st_size
+                if boy > (aktarim.UZAK_SINIR if self.server.uzak else aktarim.SINIR):
+                    return self._yanit(413, {"hata": "Dosya çok büyük"})
+                self.close_connection = basladi = True           # yarıda kesilirse artanı yanıt sanılmasın
+                self.send_response(200)
+                for ad, deger in (("Content-Type", "application/octet-stream"), ("Content-Length", str(boy)), ("Cache-Control", "no-store"), ("Connection", "close"),
+                                  ("X-Content-Type-Options", "nosniff"), ("Content-Disposition", "attachment; filename*=UTF-8''" + quote(os.path.basename(yol), safe=""))):
+                    self.send_header(ad, deger)
+                self.end_headers()
+                while boy and (ham := f.read(min(aktarim.PARCA, boy))):
+                    izin()
+                    self.wfile.write(ham)
+                    boy -= len(ham)
+        except PermissionError as e:
+            if not basladi:                            # başlık gitmediyse
+                self._yanit(403, {"hata": "Dosya açılamadı" if e.errno else str(e)})
+        except (ConnectionError, TimeoutError):
+            pass                                       # telefon vazgeçti
+        except OSError as e:
+            write_log(f"Telefona dosya: {e!r}")
+            if not basladi:
+                self._yanit(404, {"hata": "Dosya açılamadı"})
+
     def _govde(self):
         """(ham gövde, sınır aşıldı mı). Aşırı gövde okunmaz, en çok 1 MB boşa okunur."""
         try:
@@ -411,6 +496,8 @@ class _Istek(DosyaIstegi):
             return self._kamera_kanali()
         if yol == "/ekran" and not self.server.uzak:
             return self._ekran_kanali()
+        if yol == "/dosya":
+            return self._dosya_al()
         try:
             self.govde = self._govde()                 # reddedilecek olsa da önce okunur: okunmadan kapanınca Windows bağlantıyı sıfırlar, yanıt kaybolabilir
         except ValueError:

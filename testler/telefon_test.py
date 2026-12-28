@@ -748,8 +748,79 @@ _h = json.dumps([["t", 3]]).encode(); _k.sendall(_iki(b"\0\0") + _iki(len(_h).to
 _k.close(); _f.close(); _bekle(lambda: not _ek.yayin); K.girdi = _eski_girdi
 assert ek._komut(1, 2, True)[-5:] == ["1", "2", "30", "4000000", "300"] and ek._komut(1, 2)[-3:] == ["60", "12000000", "600"]      # evin yükleme hızı dar
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
-_tm.Tunel = _gercek
 import types
+# --- pano ve dosya aktarımı (aktarim.py): izin, dosya adı, aynı ad, boyut sınırı, yarım kalan yükleme, indirme adresi
+from studio import aktarim as _ak
+for _ad, _olan in (("foto.jpg", "foto.jpg"), ("..\\..\\Startup\\a.exe", "a.exe"), ("../../b.txt", "b.txt"), ("C:\\Windows\\c.ini", "c.ini"), ("C:d.txt", "C_d.txt"),
+                   ("CON", "_CON"), ("nul.txt", "_nul.txt"), ("com1.a.b", "_com1.a.b"), ("LPT¹", "_LPT¹"), ("a.txt:gizli", "a.txt_gizli"), ("a.exe. . ", "a.exe"), ("", "dosya"), ("..", "dosya"), ("/", "dosya"),
+                   ("foto\u202egpj.exe", "fotogpj.exe"), ("a\x00\r\nb.txt", "ab.txt"), ('<>|?*".txt', "______.txt"), ("Şule ığ.pdf", "Şule ığ.pdf")):
+    assert _ak.temiz_ad(_ad) == _olan, (_ad, _ak.temiz_ad(_ad))
+for _ad in ("x" * 400 + ".jpg", "a." + "y" * 400, "x" * 119 + " .jpg", "😀" * 300): assert 0 < len(_ak.temiz_ad(_ad).encode("utf-16-le")) // 2 <= 150
+assert _ak.temiz_ad("x" * 400 + ".jpg").endswith("x.jpg")
+
+_kl = _os.path.join(tempfile.mkdtemp(prefix="rgb_aktarim_"), "RGB Studio"); _ak.klasor = lambda: _kl
+_izin = [False]
+def _aktarim_izni(s):
+    if not _izin[0]: raise PermissionError("izin verilmedi")
+K._aktarim_izni, K._aktarim, _geldi = _aktarim_izni, _ak.Aktarim(), []
+K._dosya_geldi = lambda s, ad: _geldi.append(ad)
+def _iste(yol, govde=None, **b):
+    try: a = urllib.request.urlopen(urllib.request.Request(URL + yol, data=govde, headers={k.replace("_", "-"): v for k, v in b.items()}), timeout=10)
+    except urllib.error.HTTPError as e: a = e
+    return a.status, a.headers, a.read()
+def _yolla(ad, ham, anahtar=A):
+    return _iste("/dosya", ham, **({"X_Anahtar": anahtar} if anahtar else {}), X_Dosya_Adi=urllib.request.quote(ad))[::2]
+_var = lambda: sorted(_os.listdir(_kl)) if _os.path.isdir(_kl) else []
+assert _yolla("a.txt", b"x", None)[0] == _yolla("a.txt", b"x", "yanlis")[0] == 401 and _yolla("a.txt", b"x")[0] == 403 and not _var() and not _geldi      # izinsiz: hiçbir şey yazılmaz
+_izin[0] = True; _ham = bytes(range(256)) * 3000
+assert [json.loads(_yolla("..\\foto.jpg", x)[1]) for x in (_ham, b"iki", b"")] == [{"ad": x} for x in _geldi] and _geldi == ["foto.jpg", "foto (2).jpg", "foto (3).jpg"]
+assert open(_os.path.join(_kl, "foto.jpg"), "rb").read() == _ham and open(_os.path.join(_kl, "foto (2).jpg"), "rb").read() == b"iki" and len(_var()) == 3
+# boyut sınırı: evde ve tünelde ayrı; boyu yazmayan ya da eksik gelen istek dosya bırakmaz
+_s1, _s2 = _ak.SINIR, _ak.UZAK_SINIR; assert (_s1, _s2) == (2 << 30, 90 * 10 ** 6); _ak.SINIR, _ak.UZAK_SINIR = 1000, 100
+assert _yolla("b", b"x" * 1000)[0] == 200 and _yolla("b", b"x" * 1001)[0] == 413 and len(_var()) == 4
+_bos, _ak.shutil.disk_usage = _ak.shutil.disk_usage, lambda y: types.SimpleNamespace(free=10); assert _yolla("c", b"x" * 100)[0] == 507; _ak.shutil.disk_usage = _bos
+for _b in ("", "Content-Length: abc\r\n", "Content-Length: -1\r\n"): assert ham_ist("/dosya", _b, anahtar=A) == 400, _b
+def _yarim():                                          # başlığı ve gövdenin yarısını yollar
+    k = socket.create_connection(("127.0.0.1", t.port), timeout=5)
+    k.sendall(f"POST /dosya HTTP/1.1\r\nX-Anahtar: {A}\r\nX-Dosya-Adi: yarim\r\nContent-Length: 800\r\n\r\n".encode() + b"x" * 400); _bekle(lambda: len(_var()) == 5); return k
+_k = _yarim(); _k.close(); _bekle(lambda: len(_var()) == 4)
+_pb, _ak.PARCA = _ak.PARCA, 100; _k = _yarim(); _izin[0] = False; _k.sendall(b"x" * 100); assert b" 403 " in _k.recv(100); _k.close(); _bekle(lambda: len(_var()) == 4)      # izin aktarım sürerken kapandı
+_izin[0], _ak.PARCA = True, _pb
+# indirme: yalnızca bilgisayarda seçilen dosya, süreli adresle; adresteki ad başlığa kaçışlı yazılır
+_yol = _os.path.join(_os.path.dirname(_kl), "Şarkı 1.txt"); open(_yol, "wb").write(b"q" * 900)
+K._aktarim.ver(_yol); K._aktarim.ver(_yol); (_v,) = K._aktarim.liste(); assert _v["ad"] == "Şarkı 1.txt" and _v["boy"] == 900 and _yol not in json.dumps(_v)
+_adr = K._aktarim.bilet(_v["id"], t.anahtarin_adi(A)); assert re.fullmatch(r"/indir/[\w-]{32}", _adr)
+for _ in range(2):                                     # uygulama adresi tarayıcıya devreder: aynı adres iki kez istenir
+    _c, _h, _g = _iste(_adr); assert _c == 200 and _g == b"q" * 900 and _h["Content-Disposition"] == "attachment; filename*=UTF-8''%C5%9Eark%C4%B1%201.txt" and _h["Content-Type"] == "application/octet-stream"
+assert _iste("/indir/yok")[0] == _iste("/indir/")[0] == 404
+_izin[0] = False; assert _iste(_adr)[0] == 403; _izin[0] = True
+_z, _ak.time.time = _ak.time.time, lambda: _z() + 200; assert _iste(_adr)[0] == 404; _ak.time.time = _z
+_adr = K._aktarim.bilet(_v["id"], "Silinmiş telefon"); assert _iste(_adr)[0] == 404
+_adr = K._aktarim.bilet(_v["id"], t.anahtarin_adi(A)); open(_yol, "ab").write(b"q" * 200); assert _iste(_adr)[0] == 413      # seçildikten sonra büyüdü
+_os.truncate(_yol, 900); t.uzak_ac({}); _ev, URL = URL, f"http://127.0.0.1:{t.tunel.port}"
+_izin[0] = False; assert _iste(_adr)[0] == 403 and _yolla("t", b"x")[0] == 403; _izin[0] = True
+assert _iste(_adr)[0] == 413 and _yolla("t", b"x" * 100)[0] == 200 and _yolla("t", b"x" * 101)[0] == 413 and _yolla("t", b"x", None)[0] == 401      # tünelin kendi sınırı
+URL = _ev; t.uzak_kapat(); K._aktarim.birak(_v["id"]); assert _iste(_adr)[0] == 404 and K._aktarim.liste() == []
+for _f in (lambda: K._aktarim.bilet(_v["id"], t.anahtarin_adi(A)), lambda: K._aktarim.bilet(["x"], "Telefon"), lambda: K._aktarim.ver(_kl)):
+    try: _f(); assert False
+    except ValueError: pass
+_ak.SINIR, _ak.UZAK_SINIR = _s1, _s2
+# Windows panosu gerçekten: ayrı pencere istasyonunda, kullanıcının panosuna dokunmadan
+_pano_kodu = """
+import ctypes, sys; sys.path.insert(0, sys.argv[1])
+u = ctypes.WinDLL("user32", use_last_error=True); P = ctypes.c_void_p
+u.CreateWindowStationW.restype = u.CreateDesktopW.restype = P; u.CreateWindowStationW.argtypes = (ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint, P)
+u.CreateDesktopW.argtypes = (ctypes.c_wchar_p, P, P, ctypes.c_uint, ctypes.c_uint, P); u.SetProcessWindowStation.argtypes = u.SetThreadDesktop.argtypes = (P,)
+w = u.CreateWindowStationW(None, 0, 0x37F, None); assert w and u.SetProcessWindowStation(w), ctypes.get_last_error()
+d = u.CreateDesktopW("pano", None, None, 0, 0x1FF, None); assert d and u.SetThreadDesktop(d), ctypes.get_last_error()
+from studio import aktarim as a
+assert a.pano_oku() == ""
+for y in ("Şule ığ 😀\\niki\\r\\nüç", "x" * 30000, "kısa"): a.pano_yaz(y); assert a.pano_oku() == y.replace("\\r\\n", "\\n")
+"""
+import subprocess as _sp2
+_s = _sp2.run([sys.executable, "-c", _pano_kodu, _os.path.join(_KOK, "program", "dosyalar")], capture_output=True, text=True, timeout=60); assert _s.returncode == 0, _s.stderr
+
+_tm.Tunel = _gercek
 # tünelin sınanma aralığı: adres çıkana kadar 4, yolundayken 60, ulaşılamayınca (internet yokken de) 20 saniye
 _yanit, _net, _bekleme = iter([False, True, True, False, False, True]), iter([True, True, False]), []
 class _Dur:
