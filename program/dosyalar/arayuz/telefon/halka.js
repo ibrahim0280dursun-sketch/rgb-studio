@@ -4,6 +4,7 @@
 
 // kap: konumlu öğe, tuvaller onu kaplar; yer: halkanın ortalandığı boşluk.
 // yaz(durum, hane): "ara" | "bulundu" | "kod" (hane: girilen rakam) | "yanlis" | "bagli" | "yok"; dur(): çizim biter, yaz yeniden başlatır.
+// yavasla(true): saniyede en çok 5 kare (açılış ekranı, uzun süre bilgisayar bulunamayınca); çağrılmazsa hep tam hız.
 function halkaKur(kap, yer) {
   const N = 24, TAM = Math.PI * 2, BEYAZ = [255, 255, 255];      // 24 LED: hane başına dört
   const az = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -20,7 +21,7 @@ function halkaKur(kap, yer) {
   // [rengin tam parlak hali, parlaklığı]: sönük ışık koyu renk değil saydam çizilir, açık temada leke olmaz
   const ayir = c => { const g = Math.max(...c, 1) / 255; return [c.map(x => x / g), g]; };
   const led = Array.from({ length: N }, () => [0, 0, 0]);
-  let renk = {}, durum = "", hane = 0, giris = 0, once = 0, istek = 0, aci = 0, hiz = 0, W = 0, H = 0, simdi = null, hedef = null;
+  let renk = {}, durum = "", hane = 0, giris = 0, once = 0, istek = 0, saat = 0, yavas = false, aci = 0, hiz = 0, W = 0, H = 0, simdi = null, hedef = null;
 
   function renkOku() {
     const s = getComputedStyle(document.documentElement);
@@ -59,7 +60,8 @@ function halkaKur(kap, yer) {
     cizim.fill();
   }
   function kare(an) {
-    istek = requestAnimationFrame(kare);
+    if (yavas) saat = setTimeout(() => { istek = requestAnimationFrame(kare); }, 200);
+    else istek = requestAnimationFrame(kare);
     if (!hedef || an - once < (durum === "yok" ? 30 : 12)) return;      // 120 Hz ekranda da en çok 60 kare; beklerken 30
     const dt = Math.min((an - once) / 1000, .05), s = Math.max(0, (an - giris) / 1000), y = 1 - Math.exp(-dt * 7);
     once = an;
@@ -111,6 +113,7 @@ function halkaKur(kap, yer) {
       renkOku(); olc();
       if (!istek) istek = requestAnimationFrame(kare);
     },
-    dur() { cancelAnimationFrame(istek); istek = 0; },
+    yavasla(acik) { yavas = acik; },
+    dur() { clearTimeout(saat); cancelAnimationFrame(istek); istek = 0; },
   };
 }

@@ -3,7 +3,7 @@
 `cloudflared` (resmi, sürümü ve özeti sabit) ilk açılışta `runtime/`a iner ve yalnızca bu bilgisayardan erişilen kapıyı
 (telefon.Telefon'un uzak sunucusu) https://<rastgele>.trycloudflare.com adresine bağlar. Adres her açılışta değişir:
 telefon onu ntfy.sh'ta, adı gizli bir konuya bırakılan imzalı nottan öğrenir ("adres|zaman|HMAC"; içinde eşleşme anahtarı
-yoktur). Telefon notu doğrulamadan anahtarını göndermez (android/…/MainActivity.java `uzakSor`).
+yoktur). Telefon notu doğrulamadan anahtarını göndermez (android/…/Bul.java `uzakSor`).
 
 Bağlı olduğu modüller: ayarlar (APP_DIR), kayit (write_log), surec
 """

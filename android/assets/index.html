@@ -62,7 +62,7 @@ const sec = Kabuk.oku("sec") === "1";      // "Bilgisayar değiştir"den gelindi
 Kabuk.yaz("sec", "");
 const son = json("kapanis", null);     // {is, an}: bilgisayar az önce buradan kapatıldı / uyutuldu (telefon.js basaDon)
 Kabuk.yaz("kapanis", "");
-let bitis = 0, elleIp = "", araniyor = false, aranan = "", sira = 0, tut = 0, basladi = 0, dugmeSaat = 0, formda = false, davetli = !!Kabuk.davet();      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez
+let bitis = 0, elleIp = "", araniyor = false, aranan = "", sira = 0, tut = 0, basladi = 0, ilgi = Date.now(), dugmeSaat = 0, formda = false, davetli = !!Kabuk.davet();      // bitis: "Bilgisayarı aç"tan sonra bu ana kadar "açılıyor" yazılır; tut: yazı bu ana kadar değişmez; ilgi: ekrana son dokunulan ya da dönülen an
 
 // Son bağlanılan bilgisayarın kaydını saklar, ad'ınkini yerine koyar (yeni bilgisayarsa boş: kod ister)
 function gecis(ad) {
@@ -104,14 +104,23 @@ function yeniAra(baslik = pc && !sec && !elleIp ? `${pc.ad} aranıyor` : "Bilgis
   basladi = Date.now();
   ara();
 }
-// Bulunamayınca arama kendiliğinden sürer: bilgisayar açılınca dokunmadan bağlanır
+// Bulunamayınca arama kendiliğinden sürer: bilgisayar açılınca dokunmadan bağlanır. Kimse bakmıyorsa seyrekleşir: gece masada duran tablet boşuna çalışmasın
+const YAVAS = 60000;
+function uyan() {
+  const yavasti = Date.now() - ilgi >= YAVAS;
+  ilgi = Date.now();
+  halka.yavasla(false);
+  if (yavasti) ara();
+}
 function bulundu(liste) {            // Kabuk.bul'un yanıtı
   araniyor = false;
   if (davetli) return;               // soru ekrandayken önceki aramanın yanıtı geldi
   if (elleIp !== aranan) return ara();      // adres, önceki arama sürerken yazıldı: bu yanıt onun değil
   const b = liste.find(x => elleIp ? x.ip === elleIp : !sec && pc && x.ad === pc.ad);
   if (b) return git(b);
-  if (!document.hidden) sira = setTimeout(ara, 1000);
+  const gecen = Date.now() - ilgi;
+  halka.yavasla(gecen >= YAVAS);
+  if (!document.hidden) sira = setTimeout(ara, gecen < YAVAS ? 1000 : gecen < YAVAS * 6 ? 5000 : 15000);
   if (Date.now() < bitis || formda) return;
   if (!pc && !elleIp && !liste.length && Date.now() - basladi < 3000) return;      // ilk turda hemen "bulunamadı" denmesin
   clearTimeout(dugmeSaat);
@@ -143,7 +152,8 @@ function bulundu(liste) {            // Kabuk.bul'un yanıtı
   else goster(hal, "Bilgisayar bulunamadı", "", true);
   elleIp = ""; bitis = 0;
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden) ara(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { uyan(); ara(); } });
+document.addEventListener("pointerdown", uyan);
 $("ara").onclick = () => yeniAra();
 $("ac").onclick = () => {
   if (!Kabuk.evde(pc.ip)) {            // uyandırma paketi yalnızca ev ağında yayılır: boşuna "açılıyor" yazılmasın
