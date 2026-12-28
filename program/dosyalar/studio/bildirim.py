@@ -1,4 +1,4 @@
-"""Bildirim ışığı: seçilen uygulamadan (Discord, WhatsApp…) Windows bildirimi gelince seçilen cihazlar kısa süre yanıp söner.
+"""Bildirim ışığı: seçilen uygulamadan (Discord, WhatsApp…) Windows bildirimi gelince o uygulama için seçilen cihazlar kısa süre yanıp söner.
 Kapalı gelir (özellik "bildirim"); ayar `bildirim_isik`. Resmî yol: UserNotificationListener, ctypes ile. Programa paket kimliği gerekmez;
 yalnızca hazır olayı (NotificationChanged) paketsiz programda çalışmaz ("Eleman bulunamadı"), bu yüzden App._bildirim_izle saniyede bir bakar.
 Bildirimin yalnızca hangi uygulamadan geldiği okunur: içeriği veren alana (IUserNotification.Notification, sıra 6) hiç dokunulmaz.
@@ -24,19 +24,19 @@ IZIN_YOK = "Windows bildirimlere erişim izni vermiyor: Windows Ayarları > Gizl
 
 
 def temizle(v):
-    """Ayar dosyasından gelen değer -> {"uygulamalar": [{"k", "ad", "acik", "renk"}], "cihazlar": [bölge] ya da None (klavyeler)}."""
+    """Ayar dosyasından gelen değer -> {"uygulamalar": [{"k", "ad", "acik", "renk", "cihazlar": [bölge] ya da None (klavyeler)}]}."""
     v = v if isinstance(v, dict) else {}
-    l, c = v.get("uygulamalar"), v.get("cihazlar")
+    l, eski = v.get("uygulamalar"), v.get("cihazlar")      # 14.127'ye kadar bütün uygulamalar aynı cihazlarda yanardı
+    bolgeler = lambda c: [z for z in c if isinstance(z, str)] if isinstance(c, list) else None
     return {"uygulamalar": [{"k": u["k"], "ad": str(u.get("ad") or u["k"]), "acik": u.get("acik") is True,
-                             "renk": u["renk"] if re.fullmatch("#[0-9a-fA-F]{6}", str(u.get("renk"))) else RENK}
-                            for u in (l if isinstance(l, list) else []) if isinstance(u, dict) and u.get("k") and isinstance(u["k"], str)],
-            "cihazlar": [z for z in c if isinstance(z, str)] if isinstance(c, list) else None}
+                             "renk": u["renk"] if re.fullmatch("#[0-9a-fA-F]{6}", str(u.get("renk"))) else RENK, "cihazlar": bolgeler(u.get("cihazlar", eski))}
+                            for u in (l if isinstance(l, list) else []) if isinstance(u, dict) and u.get("k") and isinstance(u["k"], str)]}
 
 
 def ekle(liste, gelen):
     """Bildirimi görülen yeni uygulamalar kapalı olarak listeye girer. gelen: [(kimlik, ad)]."""
     var = {u["k"] for u in liste}
-    return sorted([*liste, *({"k": k, "ad": ad, "acik": False, "renk": RENK} for k, ad in dict(gelen).items() if k not in var)],
+    return sorted([*liste, *({"k": k, "ad": ad, "acik": False, "renk": RENK, "cihazlar": None} for k, ad in dict(gelen).items() if k not in var)],
                   key=lambda u: tr_key(u["ad"]))
 
 
@@ -112,20 +112,20 @@ class Bildirimler:
         self.bilinen, self.hata = None, ""
 
     def bak(self, uygulamalar, simdi):
-        """Yeni bildirimlere bakar: (yanacak renk ya da None, görülen uygulamalar [(kimlik, ad)]). simdi: sn."""
+        """Yeni bildirimlere bakar: (ışığı yanacak uygulamalar, görülen uygulamalar [(kimlik, ad)]). simdi: sn."""
         gelen = []
         try:
             ilk = self.bilinen is None       # ilk bakışta duranlar eskidir
             self.bilinen, gelen = oku(self.bilinen or ())
             kimler = {k for k, _ in gelen}
-            renk = None if ilk or simdi - self.son < ARA_SN else next((u["renk"] for u in uygulamalar if u["acik"] and u["k"] in kimler), None)
-            if renk and sessiz_mi():         # okunamazsa da (OSError) yanmaz
-                renk = None
+            yanan = [] if ilk or simdi - self.son < ARA_SN else [u for u in uygulamalar if u["acik"] and u["cihazlar"] != [] and u["k"] in kimler]
+            if yanan and sessiz_mi():        # okunamazsa da (OSError) yanmaz
+                yanan = []
             self.hata = ""
         except OSError as e:
             bir_kez(("bildirim", type(e).__name__), "bildirim ışığı")
             self.hata = str(e) if isinstance(e, PermissionError) and str(e) == IZIN_YOK else "Windows bildirimleri okunamadı; yeniden deneniyor."
-            return None, gelen
-        if renk:
+            return [], gelen
+        if yanan:
             self.son = simdi
-        return renk, gelen
+        return yanan, gelen

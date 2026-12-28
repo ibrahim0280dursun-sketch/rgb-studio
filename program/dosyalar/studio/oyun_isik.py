@@ -145,22 +145,17 @@ class OyunIsigi:
             self._bomba, self._kazanan = bomba, kazanan
         return True
 
-    @property
-    def haric(self):
-        """Oyuna tepki vermeyen bölgeler."""
-        return self._ayar.get("haric", ())
-
     def katman(self, now):
-        """Motor: modun üstüne sırayla karışacak [(renk, oran 0-1)]; oyun kapalıysa boş. Ölüyken can kırmızısı yoktur."""
+        """Motor: modun üstüne sırayla karışacak [(renk, oran 0-1, yanmayan bölgeler)]; oyun kapalıysa boş. Ölüyken can kırmızısı yoktur."""
         if now - self._son > OYUN_SUS:
             return []
         ayar, can, cikti = self._ayar, self._can, []
         if can and can < 100 and ayar.get("can"):
-            cikti.append((CAN_RENGI, 1 - can / 100))
+            cikti.append((CAN_RENGI, 1 - can / 100, ayar["haric"]["can"]))
         for ad, (renk, sure) in OYUN_OLAYLARI.items():
-            yas = now - self._olaylar.get(ad, float("-inf"))
-            if yas < sure and ayar.get(OLAY_AYARI.get(ad, ad)):
-                cikti.append((renk, min(1.0, 1 - yas / sure)))
+            yas, tepki = now - self._olaylar.get(ad, float("-inf")), OLAY_AYARI.get(ad, ad)
+            if yas < sure and ayar.get(tepki):
+                cikti.append((renk, min(1.0, 1 - yas / sure), ayar["haric"][tepki]))
         return cikti
 
 
@@ -198,8 +193,10 @@ def oyun_ayari(s):
     """İki ayarın eksikleri tamamlanmış birleşimi; bütün tepkiler ve cihazlar açık, özellik kapalı gelir."""
     v, t = (x if isinstance(x, dict) else {} for x in (s.get("oyun_isik"), s.get("oyun_tepki")))
     anahtar, haric = v.get("anahtar"), t.get("haric")
+    if not isinstance(haric, dict):        # 14.127'ye kadar bütün tepkiler aynı cihazlarda yanardı
+        haric = {k: haric for k, _ in OYUN_TEPKILERI}
     return {"acik": v.get("acik") is True, **{k: t.get(k) is not False for k, _ in OYUN_TEPKILERI},
-            "haric": [z for z in haric if isinstance(z, str)] if isinstance(haric, list) else [],
+            "haric": {k: [z for z in haric[k] if isinstance(z, str)] if isinstance(haric.get(k), list) else [] for k, _ in OYUN_TEPKILERI},
             "anahtar": anahtar if isinstance(anahtar, str) and anahtar.isalnum() else secrets.token_hex(16)}
 
 

@@ -77,7 +77,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.s["eq"] = eq_temizle(self.s.get("eq"))
         self.s["bildirim_isik"] = bildirim.temizle(self.s.get("bildirim_isik"))
         self.bildirimler = bildirim.Bildirimler()
-        self.bildirim_isigi = None             # yanan bildirim ışığı: (başladığı an, renk, bölgeler); motor okur
+        self.bildirim_isigi = None             # yanan bildirim ışığı: (başladığı an, {bölge: renk}); motor okur
         self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
 
@@ -471,9 +471,9 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             degis(v)
             self.s["bildirim_isik"] = v
 
-    def _bildirim_bolgeleri(self):
-        """Bildirimde yanacak bölgeler; seçilmediyse klavyeler."""
-        c = self.s["bildirim_isik"]["cihazlar"]
+    def _bildirim_bolgeleri(self, uygulama):
+        """Uygulamanın bildiriminde yanacak bölgeler; seçilmediyse klavyeler."""
+        c = uygulama["cihazlar"]
         return frozenset(c if c is not None else (z["zid"] for z in self.zone_info if z["dtype"] in ("KEYBOARD", "KEYPAD")))
 
     def _bildirim_bak(self, simdi):
@@ -482,15 +482,15 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             self.bildirimler.sifirla()
             return
         hata, liste = self.bildirimler.hata, self.s["bildirim_isik"]["uygulamalar"]
-        renk, gelen = self.bildirimler.bak(liste, simdi)
+        yanan, gelen = self.bildirimler.bak(liste, simdi)
         yeni = {k for k, _ in gelen} - {u["k"] for u in liste}
         if yeni:
             self._bildirim_ayarla(lambda v: v.update(uygulamalar=bildirim.ekle(v["uygulamalar"], gelen)))
             self._autosave()
         if yeni or hata != self.bildirimler.hata:
             self.uiq.put(("telefon", self.power))      # açık sayfa yenilensin
-        if renk:
-            self.bildirim_isigi = simdi, hex_to_rgb(renk), self._bildirim_bolgeleri()
+        if yanan:                                      # aynı anda gelenler aynı cihazdaysa listede ilk olanın rengi
+            self.bildirim_isigi = simdi, {z: hex_to_rgb(u["renk"]) for u in reversed(yanan) for z in self._bildirim_bolgeleri(u)}
             self.wake.set()
 
     def _bildirim_izle(self):

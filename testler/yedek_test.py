@@ -41,7 +41,8 @@ s["keys"] = r.KEYS.configure({"on": True, "macros": [{"name": "Selam", "mode": "
     "profiles": [{"name": "Varsayılan", "map": {"sc:3B": {"t": "macro", "m": "Selam"}, "sc:3C": {"t": "run", "p": r"C:\Oyun\oyun.exe"}}}]})
 s["fan_cfg"] = {"Olmayan fan": {"mode": "Özel eğri", "pct": 50, "preset": "Dengeli", "source": "CPU", "points": [[30, 600], [80, 2000]]}}
 s["audio_order"] = ["{yok-ses-cihazi}"]; s["eq"]["cihaz"] = {"{yok-ses-cihazi}": [1] * 19}
-s["deste"] = {**s["deste"], "titre": False}; s["oyun_tepki"] = {"can": False, "bomba": True, "oldurme": True, "olum": True, "raunt": True, "haric": [YOK]}
+s["deste"] = {**s["deste"], "titre": False}; s["oyun_tepki"] = {"can": False, "bomba": True, "oldurme": True, "olum": True, "raunt": True, "haric": {"can": [YOK]}}; s["mod_renk"] = {"isi": "#00ff00"}
+assert yedek.temizle({"oyun_tepki": {"haric": [YOK]}})[0]["oyun_tepki"]["haric"] == [YOK]      # 14.127'ye kadarki yedek
 s["phone_programs"] = [{"ad": "Oyun", "ac": r"dosya:C:\Oyun\oyun.exe"}]
 FONT = b"\x00\x01\x00\x00" + b"yazi tipi" * 50; KARELER = bytes(range(256)) * 81        # 81 * 256 = 32 kare
 koy(os.path.join(yazitipi.KLASOR, "Benim Yazı.ttf"), FONT); koy(animasyon_dosyasi(), KARELER)

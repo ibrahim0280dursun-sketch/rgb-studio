@@ -658,13 +658,13 @@ class Motor:
                                 own_look=own_look, ri=ri, ripple_col=ripple_col,
                                 hue_sh=self.hue_shift)       # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             parla = bildirim.guc(now - c.bildirim[0]) if c.bildirim and c.bright > 0 else 0.0
-            uyari, oyun = ISI.uyari_rengi(now), OYUN.katman(now)
+            oyun = OYUN.katman(now)
             for tg in targets:
-                k.uyari = None if tg["id"] in ISI.ayar["haric"] else uyari
-                k.oyun = () if tg["id"] in OYUN.haric else oyun
+                k.uyari = ISI.uyari_rengi(now, tg["id"])
+                k.oyun = [(renk, oran) for renk, oran, haric in oyun if tg["id"] not in haric]
                 cols = self._hedef_rengi(tg, c, fx, k)
-                if parla and not k.uyari and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste (ısı uyarısı dışında): efektin kendi durumu değişmez
-                    cols = kirp([mix(x, c.bildirim[1], parla) for x in cols])
+                if parla and not k.uyari and tg["id"] in c.bildirim[1] and not tg["test"]:      # en üste (ısı uyarısı dışında): efektin kendi durumu değişmez
+                    cols = kirp([mix(x, c.bildirim[1][tg["id"]], parla) for x in cols])
                 if 0 < c.yok < 1 and not tg["test"] and not k.uyari:
                     cols = isikla(cols, c.yok)
                 preview[tg["id"]] = cols
