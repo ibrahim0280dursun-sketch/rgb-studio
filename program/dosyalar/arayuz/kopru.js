@@ -37,6 +37,7 @@ const ARAMA = [
   ["fan", "Fanlar", "hız devir rpm eğri"],
   ["cihazlar", "", "klavye fare ram anakart gizle ad led sayısı"],
   ["cihazlar", "Ekran parlaklığı", "monitör ışık kıs ddc"],
+  ["cihazlar", "WLED şeritleri", "led ağ wifi ip ekle"],
   ["tuslar", "", "klavye fare dpi"],
   ["tuslar", "Tuş atamaları", "makro profil dpi klavye düzeni"],
   ["sunucu", "", "openrgb bağlantı"],

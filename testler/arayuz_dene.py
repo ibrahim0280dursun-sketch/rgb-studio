@@ -86,6 +86,15 @@ def sahte_ses(r, app):
     o.step()
 
 
+def sahte_wled(app):
+    """Gerçek ağ ve OpenRGB'nin ayarı kullanılmaz: ağda iki sahte WLED var, ekleme geçici dosyaya yazar."""
+    from studio import wled as w
+    agda = [{"ip": "192.168.1.50", "ad": "Masa şeridi", "led": 120}, {"ip": "192.168.1.51", "ad": "Uzun adlı bir raf şeridi (salon)", "led": 300}]
+    w.AYAR = os.path.join(tempfile.mkdtemp(), "OpenRGB.json")
+    w.bul, w.bilgi = lambda: time.sleep(1) or agda, lambda ip: next((x for x in agda if x["ip"] == ip), None)
+    app._restart_openrgb = lambda wait=False, arada=None: time.sleep(1) or arada()
+
+
 def sahte_monitor():
     """Gerçek monitörlerin parlaklığına dokunulmaz; üçüncüsü DDC/CI desteklemiyor."""
     from contextlib import contextmanager
@@ -151,6 +160,7 @@ if __name__ == "__main__":
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
     sahte_ses(r, app)
     sahte_monitor()
+    sahte_wled(app)
     app.s["bildirim"], app.s["bildirim_isik"]["uygulamalar"] = True, [{"k": x, "ad": x, "acik": x == "Discord", "renk": c} for x, c in (("Discord", "#5865f2"), ("WhatsApp", "#25d366"))]
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.loads = {"CPU": 37.2, "Ekran kartı": 100.0}
