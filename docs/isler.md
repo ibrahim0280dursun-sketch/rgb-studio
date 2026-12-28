@@ -59,6 +59,11 @@
 - OpenRGB ayarını yalnızca açılırken okur. IP değişirse cihaz yeniden eklenir (modemden sabit IP).
 - Deneme: `testler/sahte_wled.py` (`openrgb_test`; tek başına çalıştırılınca gerçek OpenRGB'ye karşı 5568'i dinler). Gerçek WLED ile henüz denenmedi (2026-12-28).
 
+## Sıcaklığı kullanan ışık (`isi.py`)
+- İkinci okuyucu açma: derece `FAN.sicaklik(kaynak)`, süreci açık tutan `FAN.tut`. Motor `FAN.start()` çağırmaz (süreç kapanırken 3 sn bekletir); açmayı fan bekçisi yapar.
+- `FAN.temps` süreç ölünce ya da takılınca son değerinde kalır: doğrudan okuma, `sicaklik()` `SICAKLIK_ESKI` sonra None verir.
+- Denemek için: `arayuz_dene.py` açıkken `POST /api/dene_isi [{"CPU": 90}]`.
+
 ## Seçili cihaza özel mod
 - seçim `App.layout_multi` (`Kopru.sec`), `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır).
 

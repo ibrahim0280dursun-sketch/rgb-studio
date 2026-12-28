@@ -28,6 +28,8 @@ PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
 FAN_REWRITE = 10.0           # sn: hedef değişmese de yeniden yazılır (uyku / BIOS / başka program fanı geri almış olabilir)
 FAN_BOSTA = 60.0            # sn: bütün fanlar BIOS'tayken bu kadar süre kimse sormazsa süreç kapanır
 DISK_OKUMA = 30.0           # sn: disk sıcaklığı yavaş değişir, her turda sorulmaz
+SICAKLIK_ESKI = 10.0        # sn: süreç bu kadar susarsa (takıldı, kapandı) son derece geçerli sayılmaz
+PAKET_YOK = "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."
 FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
 
 
@@ -219,7 +221,7 @@ def fan_worker(conn):
     try:
         from HardwareMonitor.Hardware import Computer
     except Exception:
-        send({"error": "Fan kontrolü için HardwareMonitor paketi gerekli. Sistem > Eksik paketleri kur."})
+        send({"error": PAKET_YOK})
         return
     computer, yazici, cfg, states = None, _Yazici(), {}, {}
     try:
@@ -297,6 +299,8 @@ class FanManager:
         self.proc = None
         self.conn = None
         self.istendi = 0.0               # son start(): sayfa ve telefon fan bilgisini hep onunla ister
+        self.okundu = -SICAKLIK_ESKI     # son okumanın anı (monotonic)
+        self.tut = False                  # Sıcaklık efekti ya da uyarısı açık (isi.py): süreç BIOS'tayken de açık kalır
         self.izin = True                  # Fan kontrolü kapatıldıysa False (ozellikler.py): süreç açılmaz
 
     def start(self):
@@ -315,7 +319,7 @@ class FanManager:
             threading.Thread(target=self._reader, args=(parent,), daemon=True).start()
 
     def follow(self, saved, alive):
-        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar,
+        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar ya da `tut` varken fan sürecini hep açık tutar,
         yokken kimse sormuyorsa kapatır."""
         with self.lock:
             self.cfg = {k: dict(v) for k, v in saved.items()}
@@ -324,10 +328,13 @@ class FanManager:
             if not is_admin() or importlib.util.find_spec("HardwareMonitor") is None:
                 return                     # süreç zaten çalışamaz; nedenini Fan sayfası gösterir
             while alive():
+                tut = self.tut
                 self._bekci_turu()
                 for _ in range(20):
                     if not alive():
                         return
+                    if self.tut and not tut:
+                        break              # efekt / uyarı şimdi açıldı: sıradaki turu beklemesin
                     time.sleep(0.5)
 
         threading.Thread(target=watch, daemon=True).start()
@@ -335,7 +342,7 @@ class FanManager:
     def _bekci_turu(self):
         with self.io:                      # kapanırken gelen istek bekler, sonra start() yeniden açar
             with self.lock:
-                need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
+                need = self.tut or any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
             if need:
                 self.start()
             elif self.proc is not None and self.proc.is_alive() and time.monotonic() - self.istendi >= FAN_BOSTA:
@@ -353,6 +360,7 @@ class FanManager:
             with self.lock:
                 if "fans" in msg:
                     self.fans, self.temps, self.loads = msg["fans"], msg["temps"], msg["loads"]
+                    self.okundu = time.monotonic()
                 self.error = msg.get("error")
 
     def _push(self):
@@ -373,6 +381,18 @@ class FanManager:
     def snapshot(self):
         with self.lock:
             return [dict(f) for f in self.fans], dict(self.temps), self.error
+
+    def sicaklik(self, kaynak):
+        """Kaynağın taze derecesi ya da None. Motor her karede sorar: kilit beklemez, süreci açmaz (onu `tut` açtırır)."""
+        return self.temps.get(kaynak) if time.monotonic() - self.okundu < SICAKLIK_ESKI else None
+
+    def sicaklik_engeli(self):
+        """Sıcaklığın neden okunamadığı; bilinmiyorsa ""."""
+        if not self.izin:
+            return "Fan kontrolü kapalı. Sistem > Özellikler'den aç."
+        if self.error == "admin" or not is_admin():
+            return "Program yönetici olarak çalışmalı."
+        return PAKET_YOK if importlib.util.find_spec("HardwareMonitor") is None else self.error or ""
 
     def stop(self, wait=3.0):
         """Süreci kapatır; o da fanları BIOS'a verir. False: süreç cevap vermedi, zorla sonlandırıldı."""

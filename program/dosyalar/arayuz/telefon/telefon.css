@@ -84,6 +84,9 @@ details[open] > summary::after { content: "▾"; }
 .renk-kutu.kapali { opacity: .35; }
 .hata { color: var(--tehlike); min-height: 1.4em; text-align: center; }
 .ipucu { opacity: .7; color: var(--yazi); text-align: center; font-size: .9em; }
+/* ısı uyarısı: kararmış ızgaranın (z-index 99) da üstünde */
+#isi-uyari { position: sticky; top: 0; z-index: 100; margin: 0 calc(var(--bosluk) * -1); padding: 10px; text-align: center; font-weight: 600; background: var(--tehlike); color: #fff; }
+body.deste-acik #isi-uyari { flex: none; margin: 0; padding: 6px 12px; }
 #serit { position: sticky; top: 0; z-index: 9; margin: 0 calc(var(--bosluk) * -1); padding: 10px; text-align: center; background: var(--tehlike); color: #fff; }
 #serit .tus { display: flex; width: 100%; height: 48px; margin-top: 8px; }
 /* ---- alt menü ve sayfalar ---- */

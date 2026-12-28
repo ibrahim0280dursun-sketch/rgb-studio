@@ -6,7 +6,7 @@ bu bilgisayara özgü durum) hiç yazılmaz, dosyada varsa okunmaz. DEFAULTS'a e
 Dosya güvenilmez sayılır: oku() her şeyi bellekte doğrular ve hiçbir yere yazmaz; zip'teki ad yalnızca beklenen adlardan biriyse kabul edilir,
 zip hiç klasöre açılmaz. Tek bir ayar bile bozuksa dosyanın tamamı reddedilir.
 
-Bağlı olduğu modüller: ayarlar, bildirim, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), kayit, kipler (SAAT), oyun_isik, tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: ayarlar, bildirim, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), isi, kayit, kipler (SAAT), oyun_isik, tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -27,6 +27,7 @@ from .ekolayzir import bant_temizle, eq_temizle
 from .ekran_rengi import DOSYA_FPS, EN_COK_SN, SATIR, SUTUN
 from .fan import FAN_MODES, FAN_PRESETS
 from .guncelleme import version_tuple
+from .isi import temizle as isi_temizle
 from .kayit import write_log
 from .kipler import SAAT
 from .oyun_isik import OYUN_TEPKILERI
@@ -167,7 +168,7 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
     ("Işık efekti ve renkler", {
         **GENEL, "c1": renk, "c2": renk, "effect": ad, "mode": ad, "zone_modes": modlar, "zone_bright": parlakliklar, "ortak_hiz": acma,
         "slider_max": sozluk(sayi(0, 60000, True)), "color_switch": ad, "favorites": adlar, "isik_ekran": sayi(0, 63, True),
-        "animasyon": kayit({"secim": ad, "dosya": ad}), "kip_onceki": bos(_kip_onceki)}),
+        "animasyon": kayit({"secim": ad, "dosya": ad}), "isi": temizleyen(dict, isi_temizle), "kip_onceki": bos(_kip_onceki)}),
     ("Işık şemaları", {"layout_presets": liste(kayit({"name": ad}, {"fav": acma, **SAHNE}))}),
     ("Kendi ışık modların", {"custom_modes": liste(kendi_mod)}),
     ("Modlar sayfası", {"kipler": liste(kip), "oto_program": acma, "oto_saat": acma}),

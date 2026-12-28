@@ -92,6 +92,14 @@ if __name__=="__main__":
     F.istendi-=1000; F._bekci_turu(); assert not p.is_alive() and F.snapshot()==([],{},None) and F.loads=={}
     assert set(open(LOGFILE).read().splitlines()[-3:])=={x+"=default" for x in kayitli}
     F._bekci_turu(); assert F.proc is p                                 # kendiliğinden açılmaz
+    # Sıcaklık efekti / uyarısı açıkken (tut) bekçi süreci açar ve kimse sormasa da açık tutar; kapanınca süreç yine dinlenir
+    assert F.sicaklik("CPU") is None
+    F.tut=True; bekle(lambda: F.sicaklik("CPU")==50.0 and F.sicaklik("Ekran kartı")==72.0); assert F.sicaklik("Yok") is None
+    p=F.proc; F.istendi-=1000; F._bekci_turu(); assert F.proc is p and p.is_alive()
+    with F.lock: F.okundu-=1000; eski=F.sicaklik("CPU")
+    assert eski is None                                                 # süreç takılırsa donmuş derece geçerli sayılmaz
+    F.tut=False; F._bekci_turu(); assert p.is_alive()
+    F.istendi-=1000; F._bekci_turu(); assert not p.is_alive() and F.sicaklik("CPU") is None
     F.start(); bekle(lambda: F.snapshot()[0])
     # kapanma ile yeni istek aynı anda: istek kapanmanın bitmesini bekler, süreç açık kalır
     p=F.proc; asil=F.stop; istek=threading.Thread(target=F.start)

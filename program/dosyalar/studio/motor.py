@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, _hedef: LED konumları, _akis_sirasi: akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _kaynaklar, _read_inputs, _shared_frames, _kilitler, _hedef_rengi (_render, _draw_reactions, _draw_locks), Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, bildirim, efektler, ekran_rengi, ham_girdi, kanal, kayit, oyun_isik, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, bildirim, efektler, ekran_rengi, ham_girdi, isi, kanal, kayit, oyun_isik, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -15,6 +15,7 @@ from . import bildirim, ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
 from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
+from .isi import ISI, Sicaklik
 from .temel import BLACK, hsv, hue_rotate, isikla, kirp, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_leds, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_leds, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
@@ -502,11 +503,12 @@ class Motor:
         return cols
 
     def _kaynaklar(self, c, ov_p):
-        """Açık modların istediği kaynakları (ekran, duvar kağıdı, ses) açar, kimsenin istemediğini kapatır."""
+        """Açık modların istediği kaynakları (ekran, duvar kağıdı, sıcaklık, ses) açar, kimsenin istemediğini kapatır."""
         acik = [(c.cls, c.p), *ov_p.values()]
         ekran = c.power and any(k is EkranRengi for k, _ in acik)
         (EKRAN.start if ekran else EKRAN.stop)()
         (DUVAR.start if c.power and SECIM.animasyon == "duvar" and any(k is AnimasyonIsik for k, _ in acik) else DUVAR.stop)()
+        ISI.tur(c.power and any(k is Sicaklik for k, _ in acik))
         if any(getattr(k, "needs_audio", False) or (k is KatmanliEfekt and q.tarif.ses and ozellikler.acik(self.s, "sarki"))
                for k, q in acik) or ekran and EKRAN.siyah and ozellikler.acik(self.s, "sarki"):
             AUDIO.start()
@@ -536,6 +538,8 @@ class Motor:
         if tg["test"]:
             yanan = max(0, min(n, int(c.test["leds"])))
             return [tuple(c.test.get("rgb") or (255, 0, 0))] * yanan + [BLACK] * (n - yanan)
+        if k.uyari:                                      # ısı uyarısı her modun üstünde, ışıklar kapalıyken de
+            return [k.uyari] * n
         mk = c.zone_ov[tg["id"]][0] if tg["id"] in c.zone_ov else ""
         mcls, mp = k.modes[mk]
         try:
@@ -547,7 +551,7 @@ class Motor:
             raw = [BLACK] * n
         hs = k.hue_sh.get(tg["id"])
         hs = hs and hs[1 if mcls.colors else 0]   # palet modu / kendi renkli mod
-        if hs and not issubclass(mcls, EkranRengi):
+        if hs and not issubclass(mcls, (EkranRengi, Sicaklik)):
             raw = [hue_rotate(x, hs) for x in raw]
         b, a_dn, a_up = k.own_look.get(mk, k.general)
         if tg["id"] in c.zone_bright:
@@ -651,21 +655,21 @@ class Motor:
                         for k, o in ov_own.items()}             # kendi modunun parlaklığı ve yoğunluğu
             preview = {}
             k = SimpleNamespace(now=now, t=t, dt=dt, modes=modes, katmanli=katmanli, vframes=vframes, gframes=gframes, general=general,
-                                own_look=own_look, ri=ri, oyun=OYUN.katman(now), ripple_col=ripple_col,
+                                own_look=own_look, ri=ri, uyari=ISI.uyari_rengi(now), oyun=OYUN.katman(now), ripple_col=ripple_col,
                                 hue_sh=self.hue_shift)       # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             parla = bildirim.guc(now - c.bildirim[0]) if c.bildirim and c.bright > 0 else 0.0
             for tg in targets:
                 cols = self._hedef_rengi(tg, c, fx, k)
-                if parla and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste: efektin kendi durumu değişmez
+                if parla and not k.uyari and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste (ısı uyarısı dışında): efektin kendi durumu değişmez
                     cols = kirp([mix(x, c.bildirim[1], parla) for x in cols])
-                if 0 < c.yok < 1 and not tg["test"]:
+                if 0 < c.yok < 1 and not tg["test"] and not k.uyari:
                     cols = isikla(cols, c.yok)
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and link.client is not None:
                     link.load(tg, cols)
             # değişmeyen kare (sabit renk ya da ışık kapalı; tepki ve geçiş de sönmüş): 0,5 sn sonra seyrek dön. Yeni ayar ve basış uyandırır
             if fx.wave or fx.row or fx.spot or preview != self.preview or \
-                    c.power and any(cls is not Static for cls, _ in modes.values()):
+                    c.power and any(cls not in (Static, Sicaklik) for cls, _ in modes.values()):
                 degisti = now
             with self.lock:
                 self.preview = preview
