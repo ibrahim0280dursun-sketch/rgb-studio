@@ -92,6 +92,14 @@ const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEven
     yazilar(i); goz.observe(s.ogeler[i], { childList: true, characterData: true, subtree: true }); yazilar(i);
     if (goz.takeRecords().length) sorun.push(`${o.tur} ${o.model}: aynı yazı yeniden kondu`); goz.disconnect();
   });
+  const asil = getComputedStyle, cb = s.ogeler[s.t.ogeler.findIndex(o => o.tur === "cubuk" && o.model === "cubuk")], bo = { ...OGE_ILK.cubuk, model: "cubuk", renk: "#ff0000" }; let sorulan = 0;
+  window.getComputedStyle = (...a) => { sorulan++; return asil(...a); };
+  const sor = ek => { sorulan = 0; sesCiz(cb, { ...bo, ...ek }, ses); return sorulan; }, r0 = [sor({ efekt: "gokkusagi" }), sor({ otoRenk: "sarki" }), sor({}), sor({ renk: "#00ff00" })];
+  window.getComputedStyle = asil;
+  if (r0.join() !== "1,1,0,0") sorun.push("ses rengi: " + r0);
+  const cc = cb.querySelector("canvas"), pk = cc.getContext("2d").getImageData(0, 0, cc.width, cc.height).data; let yesil = 0;
+  for (let i = 0; i < pk.length; i += 4) if (pk[i + 3] > 200) { if (pk[i] || pk[i + 1] < 250) { sorun.push("ses rengi ayarı izlemiyor"); break; } yesil++; }
+  if (!yesil) sorun.push("ses çubuğu boş");
   if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
   if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
   for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();

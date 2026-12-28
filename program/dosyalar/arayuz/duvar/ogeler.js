@@ -22,7 +22,7 @@ const EFEKT = {
   neonakis: { ad: "Renk değiştiren neon", guc: 1, isik: 1, sure: 10 }, titreme: { ad: "Bozuk neon titremesi", renk: 1, guc: 1, isik: 1, sure: 5 },
   alev: { ad: "Alev", renk: 1, guc: 1, isik: 1, sure: 1.4 }, isilti: { ad: "Işıltı geçişi", guc: 1, sure: 4 }, yildiz: { ad: "Yıldız ışıltısı", renk: 1, tane: 1, sure: 2.8 },
   bocek: { ad: "Uçuşan ışıklar", renk: 1, tane: 1, sure: 6 }, kivilcim: { ad: "Yükselen kıvılcımlar", renk: 1, tane: 1, sure: 3 },
-  gokkusagi: { ad: "Gökkuşağı", sure: 12 }, glitch: { ad: "Glitch", guc: 1, sure: 3.5 }, nefes: { ad: "Yavaşça sönüp yanma", guc: 1, sure: 5 },
+  gokkusagi: { ad: "Gökkuşağı", sure: 12, renkOynar: 1 }, glitch: { ad: "Glitch", guc: 1, sure: 3.5 }, nefes: { ad: "Yavaşça sönüp yanma", guc: 1, sure: 5 },
   suzul: { ad: "Havada süzülme", guc: 1, sure: 6 }, salin: { ad: "Sallanma", guc: 1, sure: 4 }, kalp: { ad: "Kalp atışı", guc: 1, sure: 1.5 },
   zipla: { ad: "Zıplama", guc: 1, sure: 1.8 }, donus: { ad: "Kendi çevresinde dönme", sure: 14 }, ucboyut: { ad: "3B sağa sola dönme", guc: 1, sure: 6 },
   yakinlas: { ad: "Yavaşça yakınlaşma", guc: 1, sure: 24, resim: 1 },
@@ -754,7 +754,8 @@ function sesCiz(e, o, ses) {
   if (o.model === "tepe") { c._tepe = v.map((d, i) => Math.max(d, (c._tepe?.[i] || 0) - .012)); enCok = Math.max(enCok, ...c._tepe); }
   if (enCok < .002 && c._bos) return;                        // sessizken yeniden çizmez
   c._bos = enCok < .002;
-  const renk = getComputedStyle(c).color, adim = W / n, gen = Math.max(1, adim * (1 - o.bosluk / 100)), kose = w => w / 2 * o.kose / 100, enAz = Math.max(2, H * .02);
+  // hesaplanmış rengi okumak bekleyen biçim işini hemen yaptırır: yalnızca renk kendi kendine değişiyorsa sorulur
+  const renk = o.otoRenk !== "yok" || EFEKT[o.efekt]?.renkOynar ? getComputedStyle(c).color : o.renk, adim = W / n, gen = Math.max(1, adim * (1 - o.bosluk / 100)), kose = w => w / 2 * o.kose / 100, enAz = Math.max(2, H * .02);
   x.clearRect(0, 0, W, H); x.fillStyle = x.strokeStyle = renk;
   if (o.ikirenk) { const g = x.createLinearGradient(0, H, 0, 0); g.addColorStop(0, renk); g.addColorStop(1, o.renk2); x.fillStyle = x.strokeStyle = g; }
   const kutu = (X, Y, w, h) => { x.beginPath(); x.roundRect(X, Y, w, h, Math.min(kose(w), h / 2)); x.fill(); };
