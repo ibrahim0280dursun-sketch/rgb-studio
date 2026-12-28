@@ -68,6 +68,8 @@ const ARAMA = [
   ["tema", "Kendi düğmelerim", "html css buton tasarım ekle uiverse"],
   ["tema", "Yatay kaydırıcılar", "yüzde çubuk tasarım ekle html css"],
   ["tema", "Dikey kaydırıcılar", "kaydırma çubuğu ekolayzır tasarım ekle html css"],
+  ["tema", "Animasyonlar", "geçiş, hareket, efekt, açılış, kapanış, solma, fade, hız eğrisi, süre"],
+  ["tema", "Sayfaya özel geçişler", "animasyon, sayfa geçişi"],
   ["tema", "Arka plan", "aurora spektrum wallpaper engine"],
   ["telefon", "", "mobil android kumanda"],
   ["telefon", "Telefondan kontrol", "mobil qr android kumanda uzaktan ev dışı fare klavye uyut"],
@@ -364,7 +366,7 @@ function pencereAc(baslik, genis) {
   document.body.append(d);
   let coz;
   const bitti = new Promise(r => { coz = r; });
-  const kapat = s => { if (!d.isConnected) return; d.close(); d.remove(); coz(s); };
+  const kapat = s => { if (!d.open) return; pencereGitsin(d); coz(s); };
   d.addEventListener("cancel", e => { e.preventDefault(); kapat(null); });
   d.addEventListener("keydown", e => {
     const ana = [...alt.querySelectorAll(".dugme.onay")].pop();
@@ -406,7 +408,7 @@ function menuAc(x, y, ogeler) {
   const eski = document.querySelector(".acilir");
   if (eski) eski.remove();
   const m = el("div", "acilir");
-  const kapat = () => { m.remove(); removeEventListener("mousedown", dis, true); removeEventListener("keydown", tus, true); };
+  const kapat = () => { m.style.pointerEvents = "none"; cik(m, "menu").then(() => m.remove()); removeEventListener("mousedown", dis, true); removeEventListener("keydown", tus, true); };
   const dis = e => { if (!m.contains(e.target)) kapat(); };
   const tus = e => { if (e.key === "Escape") { e.stopPropagation(); kapat(); } };
   const yerlestir = () => {         // pencereden taşmasın
@@ -473,6 +475,7 @@ function durumDon() { clearTimeout(durumZaman); if (asilDurum) durumCiz(...asilD
 function bildir(metin, tur, sn) {
   clearTimeout(durumZaman);
   durumCiz(metin, tur);
+  gir(document.getElementById("durum"), "bildirim");
   if (sn) durumZaman = setTimeout(durumDon, sn * 1000);
 }
 function durumCiz(metin, tur) {
@@ -508,22 +511,31 @@ const betikYukle = yol => new Promise((tamam, hata) => {
 });
 
 const MENUSUZ = { notlar: { id: "notlar", ad: "Sürüm notları", ust: "sistem" } };      // menüde, aramada ve telefonda olmayan sayfa; menüde üstündeki seçili kalır
+let gorunenSayfa = null;                      // ekranda duran; acikSayfa: istenen (html'i gelene ve geçiş başlayana kadar ayrıdırlar)
 async function sayfaAc(istenen) {
   const sayfa = MENUSUZ[istenen] || durumu.sayfalar.find(p => p.id === istenen) || durumu.sayfalar.find(p => p.id === "sistem"), id = sayfa.id;      // kapatılan özelliğin sayfası menüde yoktur
   const eski = sayfalar[acikSayfa];
   if (eski && eski.ayril && !(await eski.ayril())) return;        // kaydedilmemiş değişiklik: kullanıcı sayfada kaldı
-  if (eski && eski.kapat) eski.kapat();
   acikSayfa = id;
+  const isaret = () => document.querySelector(".menu-oge.secili"), isaretli = isaret();
   for (const b of document.querySelectorAll(".menu-oge")) b.classList.toggle("secili", b.dataset.id === (sayfa.ust || id));
+  menuKay(isaretli, isaret());
   const kok = document.getElementById("sayfa");
   const html = await (await fetch(`sayfalar/${id}.html`)).text();     // kendi dosyamız
+  if (!sayfalar[id]) await betikYukle(`sayfalar/${id}.js`);              // geçişten önce: yüklenirken ekran donuk kalmasın
   if (acikSayfa !== id) return;                                          // bu arada başka sayfa açıldı
-  kok.dataset.sayfa = id;
-  kok.innerHTML = html;
-  if (id !== "duvar") kok.prepend(el("h1", null, sayfa.ad));             // editör bütün alanı kullanır
-  if (durumu.reklam.length) kok.append(reklamKarti(0));
-  if (!sayfalar[id]) await betikYukle(`sayfalar/${id}.js`);
-  if (acikSayfa === id) sayfalar[id].ac(kok);
+  const kur = async () => {
+    if (acikSayfa !== id) return;
+    sayfalar[gorunenSayfa]?.kapat?.();
+    kok.dataset.sayfa = gorunenSayfa = id;
+    kok.innerHTML = html;
+    if (id !== "duvar") kok.prepend(el("h1", null, sayfa.ad));           // editör bütün alanı kullanır
+    if (durumu.reklam.length) kok.append(reklamKarti(0));
+    const acildi = sayfalar[id].ac(kok);
+    if (id === "duvar") await Promise.race([acildi, new Promise(r => setTimeout(r, 400))]);      // editörün çerçevesi yeni görüntüye yetişsin
+    kartlarGelsin();
+  };
+  await (gorunenSayfa ? sayfaGecis(() => document.querySelector("#duvar-cerceve.acik") || kok, id, kur) : kur());      // ilk sayfa: programın açılış animasyonu oynar
 }
 
 // Sol menü; özellik açılıp kapanınca yeniden kurulur
@@ -611,7 +623,8 @@ window.addEventListener("pywebviewready", async () => {
   document.getElementById("guc").addEventListener("click", async () => gucYaz(await py("guc", !durumu.guc)));
   gucYaz(durumu.guc);
   if (!asilDurum) durumYaz(durumu.durum[0], durumu.durum[1]);   // bu arada gelen olay daha yenidir
-  await sayfaAc(durumu.sayfa);
+  try { await sayfaAc(durumu.sayfa); }
+  finally { document.documentElement.classList.remove("acilmadi"); acilisOynat(); }
   if (durumu.karsilama) { await betikYukle("karsilama.js"); await karsilama(); }
   else await pawnioSor();
   if (durumu.we_sor) {                              // Wallpaper Engine sonradan kuruldu

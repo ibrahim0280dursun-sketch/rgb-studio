@@ -1,0 +1,134 @@
+/* Animasyonlar (Tema sayfası > Animasyonlar). hareket.js başlatır; seçenekler Python: tema.ANIM, tema.TURLER. PC ve telefon birlikte kullanır.
+   Her animasyon iki parçadır ve birlikte oynar: hareket (yer, boy, kesim; seçilen hız eğrisiyle) ve tür (saydamlık, renk; hep yumuşak: sekerek giden eğri saydamlıkta yanıp söner). */
+
+@property --g-aci { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@property --g-boy { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --g-yol { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
+
+/* ---- Sayfa geçişi: eski (--e) ve yeni (--y) sayfa aynı anda ekranda ---- */
+::view-transition { pointer-events: none; background: linear-gradient(var(--zemin) 0 0), #000; }      /* geçiş sürerken de tıklanır */
+::view-transition-group(*) { animation: none; }
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+html[data-gecis] #alt-menu { view-transition-name: menu; }      /* telefonun alt menüsü yerinde durur, sayfası altından geçer */
+::view-transition-old(menu) { display: none; }
+::view-transition-new(menu) { animation: none; }
+::view-transition-group(sayfa) { overflow: hidden; }
+::view-transition-image-pair(sayfa) { perspective: 900px; isolation: auto; }
+::view-transition-old(sayfa) { mix-blend-mode: normal; animation: var(--e, none) var(--g-ms) var(--g-egri) both, var(--et, none) var(--g-ms) ease reverse both; }
+::view-transition-new(sayfa) { mix-blend-mode: normal; animation: var(--y, none) var(--g-ms) var(--g-egri) both, var(--yt, none) var(--g-ms) ease both; }
+html.gecti .kart { animation: g-buzlan 180ms ease-out; }
+@keyframes g-buzlan { from { backdrop-filter: blur(0); } }
+
+html[data-gecis=kay] { --y: gs-kay-y; --e: gs-kay-e; } @keyframes gs-kay-y { from { transform: translateX(100%); } to { transform: none; } } @keyframes gs-kay-e { from { transform: none; } to { transform: translateX(-100%); } }
+html[data-gecis=terskay] { --y: gs-terskay-y; --e: gs-terskay-e; } @keyframes gs-terskay-y { from { transform: translateX(-100%); } to { transform: none; } } @keyframes gs-terskay-e { from { transform: none; } to { transform: translateX(100%); } }
+html[data-gecis=alttan] { --y: gs-alttan-y; --e: gs-alttan-e; } @keyframes gs-alttan-y { from { transform: translateY(100%); } to { transform: none; } } @keyframes gs-alttan-e { from { transform: none; } to { transform: translateY(-100%); } }
+html[data-gecis=ustten] { --y: gs-ustten-y; --e: gs-ustten-e; } @keyframes gs-ustten-y { from { transform: translateY(-100%); } to { transform: none; } } @keyframes gs-ustten-e { from { transform: none; } to { transform: translateY(100%); } }
+html[data-gecis=yakin] { --y: gs-yakin-y; --e: gs-yakin-e; } @keyframes gs-yakin-y { from { transform: scale(.4); opacity: 0; } to { transform: none; } } @keyframes gs-yakin-e { from { transform: none; } to { transform: scale(1.6); opacity: 0; } }
+html[data-gecis=uzak] { --y: gs-uzak-y; --e: gs-uzak-e; } @keyframes gs-uzak-y { from { transform: scale(1.6); opacity: 0; } to { transform: none; } } @keyframes gs-uzak-e { from { transform: none; } to { transform: scale(.4); opacity: 0; } }
+html[data-gecis=kup] { --y: gs-kup-y; --e: gs-kup-e; } @keyframes gs-kup-y { from { transform: translateX(100%) rotateY(90deg); transform-origin: 0 50%; } to { transform: none; transform-origin: 0 50%; } } @keyframes gs-kup-e { from { transform: none; transform-origin: 100% 50%; } to { transform: translateX(-100%) rotateY(-90deg); transform-origin: 100% 50%; } }
+html[data-gecis=cevir] { --y: gs-cevir-y; --e: gs-cevir-e; } @keyframes gs-cevir-y { 0%, 50% { transform: rotateY(-90deg); } 100% { transform: none; } } @keyframes gs-cevir-e { 0% { transform: none; } 50%, 100% { transform: rotateY(90deg); } }
+html[data-gecis=yaprak] { --y: gt-belir; --e: gs-yaprak-e; } @keyframes gs-yaprak-e { from { transform: none; transform-origin: 0 50%; } to { transform: rotateY(-110deg); transform-origin: 0 50%; } }
+html[data-gecis=daire] { --y: gs-daire-y; --e: gs-daire-y; } @keyframes gs-daire-y { from { --g-boy: 0px; } to { --g-boy: var(--g-yari); } }
+html[data-gecis=perde] { --y: gs-perde-y; --e: gs-perde-e; } @keyframes gs-perde-y { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+  @keyframes gs-perde-e { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0%, 50% 0%, 50% 100%, 50% 100%, 50% 0%); } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%); } }
+html[data-gecis=capraz] { --y: gs-capraz-y; --e: gs-capraz-e; } @keyframes gs-capraz-y { from { clip-path: polygon(0 0, 0 0, -60% 100%, -60% 100%); } to { clip-path: polygon(0 0, 160% 0, 100% 100%, -60% 100%); } }
+  @keyframes gs-capraz-e { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 0 0, -60% 100%, -60% 100%, 0 0); } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0 0, 160% 0, 100% 100%, -60% 100%, 0 0); } }
+html[data-gecis=jaluzi] { --y: gs-jaluzi-y; --e: gs-jaluzi-y; } @keyframes gs-jaluzi-y { from { --g-boy: 0px; } to { --g-boy: 40px; } }
+html[data-gecis=bozulma] { --y: gs-bozulma-y; --e: gs-bozulma-e; } @keyframes gs-bozulma-y { 0% { transform: translateX(18px); clip-path: inset(70% 0 10% 0); } 25% { transform: translateX(-14px); clip-path: inset(10% 0 55% 0); } 50% { transform: translateX(8px); clip-path: inset(35% 0 20% 0); } 75% { transform: translateX(-4px); clip-path: inset(5% 0 5% 0); } 100% { transform: none; clip-path: inset(0); } }
+  @keyframes gs-bozulma-e { 0% { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 70%, 100% 70%, 100% 90%, 0% 90%, 0% 70%); } 25% { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 10%, 100% 10%, 100% 45%, 0% 45%, 0% 10%); } 50% { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 35%, 100% 35%, 100% 80%, 0% 80%, 0% 35%); } 75% { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 5%, 100% 5%, 100% 95%, 0% 95%, 0% 5%); } 100% { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%); } }
+/* Yerinde: renkli türler yarıda el değiştirir; Belir ve sol birbirine karışır, ötekilerde yalnızca biri görünür */
+html[data-gecis=yerinde] { --y: gs-yerinde-y; --e: gs-yerinde-e; } @keyframes gs-yerinde-y { 0%, 49.9% { opacity: 0; } } @keyframes gs-yerinde-e { 50%, 100% { opacity: 0; } } @keyframes gs-gizli { from, to { opacity: 0; } }
+html[data-gecis=yerinde]:is([data-gecis-tur=gel], [data-gecis-tur=yok]) { --y: none; --e: gs-gizli; }
+html[data-gecis=yerinde][data-gecis-tur=git] { --y: gs-gizli; --e: none; }
+html[data-gecis=yerinde]:is([data-gecis-tur=ikisi], [data-gecis-tur=vurgu]) { --y: none; --e: none; }
+html[data-gecis=yerinde]::view-transition-image-pair(sayfa) { isolation: isolate; }
+html[data-gecis=yerinde]:is(::view-transition-old(sayfa), ::view-transition-new(sayfa)) { mix-blend-mode: plus-lighter; }
+html[data-gecis=elmas] { --y: gs-elmas-y; --e: gs-elmas-e; } @keyframes gs-elmas-y { from { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); } to { clip-path: polygon(50% -52%, 152% 50%, 50% 152%, -52% 50%); } }
+  @keyframes gs-elmas-e { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%, 50% 50%); } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% -52%, 152% 50%, 50% 152%, -52% 50%, 50% -52%); } }
+html[data-gecis=yildiz] { --y: gs-yildiz-y; --e: gs-yildiz-e; } @keyframes gs-yildiz-y { from { clip-path: polygon(50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%); } to { clip-path: polygon(50.0% -115.0%, 93.6% -10.1%, 206.9% -1.0%, 120.6% 72.9%, 147.0% 183.5%, 50.0% 124.2%, -47.0% 183.5%, -20.6% 72.9%, -106.9% -1.0%, 6.4% -10.1%); } }
+  @keyframes gs-yildiz-e { from { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%, 50.0% 50.0%); } to { clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50.0% -115.0%, 93.6% -10.1%, 206.9% -1.0%, 120.6% 72.9%, 147.0% 183.5%, 50.0% 124.2%, -47.0% 183.5%, -20.6% 72.9%, -106.9% -1.0%, 6.4% -10.1%, 50.0% -115.0%); } }
+html[data-gecis=saat] { --y: gs-saat-y; --e: gs-saat-y; } @keyframes gs-saat-y { from { --g-aci: 0deg; } to { --g-aci: 360deg; } }
+html[data-gecis=noktalar] { --y: gs-noktalar-y; --e: gs-noktalar-y; } @keyframes gs-noktalar-y { from { --g-boy: 0px; } to { --g-boy: 30px; } }
+html[data-gecis=girdap] { --y: gs-girdap-y; --e: gs-girdap-e; } @keyframes gs-girdap-y { from { transform: rotate(-200deg) scale(0); } to { transform: none; } } @keyframes gs-girdap-e { from { transform: none; } to { transform: rotate(200deg) scale(0); } }
+html[data-gecis=sarkac] { --y: gs-sarkac-y; --e: gs-sarkac-e; } @keyframes gs-sarkac-y { from { transform: rotate(-75deg); transform-origin: 50% 0; } to { transform: none; transform-origin: 50% 0; } } @keyframes gs-sarkac-e { from { transform: none; transform-origin: 50% 0; } to { transform: rotate(75deg); transform-origin: 50% 0; } }
+html[data-gecis=deste] { --y: gs-deste-y; --e: gs-deste-e; } @keyframes gs-deste-y { from { transform: translateX(105%) rotate(8deg); } to { transform: none; } } @keyframes gs-deste-e { from { transform: none; } to { transform: scale(.86); opacity: 0; } }
+html[data-gecis=akordeon] { --y: gs-akordeon-y; --e: gs-akordeon-e; } @keyframes gs-akordeon-y { from { transform: scaleX(0); transform-origin: 100% 50%; } to { transform: none; transform-origin: 100% 50%; } } @keyframes gs-akordeon-e { from { transform: none; transform-origin: 0 50%; } to { transform: scaleX(0); transform-origin: 0 50%; } }
+html[data-gecis=dusus] { --y: gt-belir; --e: gs-dusus-e; } @keyframes gs-dusus-e { from { transform: none; } to { transform: translateY(115%) rotate(18deg); } }
+html[data-gecis=kapak] { --y: gt-belir; --e: gs-kapak-e; } @keyframes gs-kapak-e { from { transform: none; transform-origin: 50% 0; } to { transform: rotateX(100deg); transform-origin: 50% 0; } }
+/* eski sayfa üstte gider */
+html:is([data-gecis=uzak], [data-gecis=yaprak], [data-gecis=dusus], [data-gecis=kapak])::view-transition-old(sayfa) { z-index: 1; }
+/* sayfanın zemini saydamdır (arka plan canlı olabilir, yerinde durur): eski sayfa, yeninin açıldığı yerden tam o biçimde kesilir */
+html[data-gecis=daire]::view-transition-new(sayfa) { clip-path: circle(var(--g-boy) at var(--g-x) var(--g-y)); }
+html[data-gecis=daire]::view-transition-old(sayfa) { mask: radial-gradient(circle at var(--g-x) var(--g-y), #0000 var(--g-boy), #000 calc(var(--g-boy) + 1px)); }
+html[data-gecis=saat]::view-transition-new(sayfa) { mask: conic-gradient(#000 var(--g-aci), #0000 0); }
+html[data-gecis=saat]::view-transition-old(sayfa) { mask: conic-gradient(#0000 var(--g-aci), #000 0); }
+html[data-gecis=noktalar]::view-transition-new(sayfa) { mask: radial-gradient(circle, #000 var(--g-boy), #0000 calc(var(--g-boy) + 1px)) 0 0 / 36px 36px; }
+html[data-gecis=noktalar]::view-transition-old(sayfa) { mask: radial-gradient(circle, #0000 var(--g-boy), #000 calc(var(--g-boy) + 1px)) 0 0 / 36px 36px; }
+html[data-gecis=jaluzi]::view-transition-new(sayfa) { mask: repeating-linear-gradient(90deg, #000 0 var(--g-boy), #0000 var(--g-boy) 40px); }
+html[data-gecis=jaluzi]::view-transition-old(sayfa) { mask: repeating-linear-gradient(90deg, #0000 0 var(--g-boy), #000 var(--g-boy) 40px); }
+
+/* ---- Tür: gelen --yt'yi, giden --et'yi (tersten) oynar ---- */
+html[data-gecis-tur=gel] { --yt: gt-belir; }
+html[data-gecis-tur=git] { --et: gt-belir; }
+html[data-gecis-tur=ikisi] { --yt: gt-belir; --et: gt-belir; }
+html[data-gecis-tur=vurgu]::view-transition-image-pair(sayfa) { animation: gs-vurgu var(--g-ms) ease both; } @keyframes gs-vurgu { 50% { background: var(--vurgu); } }
+html[data-gecis-tur=vurgu] { --yt: gt-belir; --et: gt-belir; }
+@keyframes gt-belir { from { opacity: 0; } }
+@keyframes gt-vurgu { from { box-shadow: inset 0 0 0 999px var(--vurgu); opacity: 0; } 40% { box-shadow: inset 0 0 0 999px var(--vurgu); opacity: 1; } }
+html[data-gecis-tur=karar] { --yt: gt-karar; --et: gt-karar; } @keyframes gt-karar { from { filter: brightness(0); } }
+html[data-gecis-tur=beyaz] { --yt: gt-beyaz; --et: gt-beyaz; } @keyframes gt-beyaz { from { opacity: 0; filter: brightness(5); } }
+html[data-gecis-tur=bulanik] { --yt: gt-bulanik; --et: gt-bulanik; } @keyframes gt-bulanik { from { opacity: 0; filter: blur(16px); } }
+html[data-gecis-tur=parla] { --yt: gt-parla; --et: gt-parla; } @keyframes gt-parla { from { filter: brightness(3); } }
+html[data-gecis-tur=gri] { --yt: gt-gri; --et: gt-gri; } @keyframes gt-gri { from { opacity: 0; filter: grayscale(1); } }
+html[data-gecis-tur=renk] { --yt: gt-renk; --et: gt-renk; } @keyframes gt-renk { from { filter: hue-rotate(360deg); } }
+html[data-gecis-tur=negatif] { --yt: gt-negatif; --et: gt-negatif; } @keyframes gt-negatif { from { filter: invert(1); } }
+html[data-gecis-tur=film] { --yt: gt-film; --et: gt-film; } @keyframes gt-film { from { filter: sepia(1) contrast(1.6); } }
+
+/* ---- Tek öğe: kart, pencere, menü, panel, bildirim (gidişte tersten oynar) ---- */
+@keyframes gi-yuksel { from { transform: translateY(28px); } }
+@keyframes gi-alcal { from { transform: translateY(-28px); } }
+@keyframes gi-yandan { from { transform: translateX(48px); } }
+@keyframes gi-buyu { from { transform: scale(.8); } }
+@keyframes gi-cevir { from { transform: perspective(900px) rotateX(-70deg); } }
+@keyframes gi-acil { from { clip-path: inset(-60px -60px 100% -60px); } to { clip-path: inset(-60px); } }
+@keyframes gi-yerinde { }
+dialog.pencere.gidiyor { display: block; position: fixed; margin: 0; max-width: none; max-height: none; overflow: hidden; z-index: 60; pointer-events: none; }
+dialog.pencere::backdrop { animation: gt-belir 180ms ease-out; }
+
+/* Menüdeki seçili işareti yeni sayfaya kayarken (hareket.js: menuKay) */
+#menu-liste { position: relative; }
+.menu-isaret { position: absolute; pointer-events: none; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--vurgu) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vurgu) 55%, transparent); }
+#menu-liste:has(> .menu-isaret) > .menu-oge.secili { background: none; box-shadow: none; transition: none; }
+
+/* ---- Programın açılışı ve kapanışı (kapanışta tersten) ---- */
+html.perdeli, html.acilmadi { background: #000; overflow: hidden; }
+html.perdeli > body { height: 100vh; min-height: 0; overflow: hidden; }
+html.acilmadi > body { visibility: hidden; }      /* sayfa kurulana kadar; sonra açılış animasyonu */
+@keyframes ga-tv { 0% { transform: scale(0, .004); filter: brightness(8); } 30% { transform: scale(1, .004); filter: brightness(8); } 100% { transform: none; filter: none; } }
+@keyframes ga-buyu { from { transform: scale(.55); } }
+@keyframes ga-yuksel { from { transform: translateY(100%); } }
+@keyframes ga-perde { from { clip-path: inset(0 50%); } to { clip-path: inset(0); } }
+@keyframes ga-daire { from { clip-path: circle(0); } to { clip-path: circle(75%); } }
+@keyframes ga-kesik { from { clip-path: polygon(0 0, 0 0, -60% 100%, -60% 100%); } to { clip-path: polygon(0 0, 160% 0, 100% 100%, -60% 100%); } }
+@keyframes ga-tarama { from { clip-path: inset(0 0 100% 0); filter: brightness(2.4) contrast(1.4); } 85% { filter: brightness(1.5); } to { clip-path: inset(0); filter: none; } }
+@keyframes ga-bozulma { 0% { transform: translateX(-40px) skewX(20deg); clip-path: inset(40% 0 45% 0); filter: hue-rotate(120deg); } 20% { transform: translateX(26px); clip-path: inset(5% 0 70% 0); filter: hue-rotate(-90deg); }
+  40% { transform: translateX(-14px) skewX(-8deg); clip-path: inset(60% 0 8% 0); filter: hue-rotate(60deg); } 60% { transform: translateX(8px); clip-path: inset(12% 0 25% 0); filter: none; } 80% { transform: translateX(-3px); clip-path: inset(0 0 4% 0); }
+  100% { transform: none; clip-path: inset(0); } }
+@keyframes ga-netles { from { filter: blur(40px) brightness(1.6); transform: scale(1.15); } }
+@keyframes ga-kapi { from { transform: perspective(1400px) rotateY(-95deg); transform-origin: 0 50%; } to { transform: perspective(1400px) rotateY(0); transform-origin: 0 50%; } }
+/* logo ve ışık: üstteki katman (#perde) da oynar */
+@keyframes ga-logo { from, 60% { transform: scale(.86); } }
+@keyframes ga-isik { from { --g-yol: 0%; } to { --g-yol: 130%; } }
+html.perdeli:has(> #perde[data-h=isik]) > body { mask: linear-gradient(115deg, #000 calc(var(--g-yol) - 14%), #0000 var(--g-yol)); }
+#perde { position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; display: grid; place-items: center; }
+#perde[data-h=logo] { background: linear-gradient(var(--zemin) 0 0), #000; }
+#perde[data-h=logo] img { width: 140px; height: 140px; border-radius: 22%; mask: conic-gradient(#000 var(--g-aci), #0000 0); animation: gp-ciz var(--g-ms) ease both; }
+#perde.ters img { animation-direction: reverse; }
+@keyframes gp-logo { from, 60% { opacity: 1; } to { opacity: 0; } }
+@keyframes gp-ciz { 0% { --g-aci: 0deg; transform: scale(.8); } 50%, 60% { --g-aci: 360deg; transform: none; } 100% { --g-aci: 360deg; transform: scale(5); } }
+#perde[data-h=isik] { background: linear-gradient(115deg, #0000 calc(var(--g-yol) - 26%), #ff0040 calc(var(--g-yol) - 20%), #ffb000 calc(var(--g-yol) - 16%), #30ff60 calc(var(--g-yol) - 12%), #00c8ff calc(var(--g-yol) - 8%),
+  #7040ff calc(var(--g-yol) - 4%), #ff30d0 var(--g-yol), #0000 calc(var(--g-yol) + 5%)); }
+@keyframes gp-isik { from { --g-yol: 0%; } to { --g-yol: 130%; } }
+
+@media (prefers-reduced-motion: reduce) { dialog.pencere::backdrop, html.gecti .kart { animation: none; } }

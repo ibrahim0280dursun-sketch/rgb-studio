@@ -7,7 +7,10 @@
 sayfalar.tema = (() => {
   const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", altcizgi: "Alt çizgi", golge: "Sert gölge", ucboyut: "Üç boyut", zipla: "Zıpla", gokkusagi: "Gökkuşağı", yok: "Yok" };
   const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", gom: "Göm", don: "Dön", sek: "Sek", negatif: "Negatif", tara: "Tara", yok: "Yok" };
-  const SEKIL = { kendi: "Kendi hâli", duz: "Düz", yumusak: "Yumuşak", hizlanan: "Hızlanan", yavaslayan: "Yavaşlayan", keskin: "Keskin", yayli: "Yaylı", gerilen: "Gerilen", esnek: "Esnek", adimli: "Adımlı" };
+  const SEKIL = { kendi: "Kendi hâli", duz: "Düz", yumusak: "Yumuşak", hizlanan: "Hızlanan", yavaslayan: "Yavaşlayan", keskin: "Keskin", yayli: "Yaylı", gerilen: "Gerilen", esnek: "Esnek", adimli: "Adımlı",
+    sekerek: "Sekerek", salinarak: "Salınarak", inis: "Yumuşak iniş", ani: "Ani", agir: "Ağır kalkış", ipeksi: "İpeksi", cokadimli: "Çok adımlı" };
+  const YERLER = { sayfa: "Sayfa geçişi", acilis: "Program açılışı", kapanis: "Program kapanışı", kart: "Kartların gelişi", pencere: "Pencereler", menu: "Menüler, balonlar", panel: "Paneller", bildirim: "Bildirimler" };
+  const TEK = { fare: "Fare", ekran: "Ekran", kip: "Modlar", isik: "Işıklar", pc: "PC" };      // telefonun sayfaları
   const arka = () => ({ duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", ...(durumu.we_tema ? { we: "Wallpaper Engine…" } : {}) });
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
@@ -406,6 +409,73 @@ sayfalar.tema = (() => {
     return d;
   }
 
+  // ---- Animasyonlar: her yer bir satır (hareket, tür, süre, eğri); adları ve çizimleri hareket.js, hareket.css ----
+  const cevir = l => Object.fromEntries(Object.entries(l).map(([k, a]) => [k, [a.h, a.t, a.ms, v.egriler[a.e]]]));
+  // Düzenlenen takımla (PC ya da mobil) burada bir kez oynatır
+  function oynat(h, yer, id) {
+    const onceki = [anim, animSayfa];
+    hareketYaz(cevir(h.anim), cevir(h.anim_sayfa));
+    if (yer === "sayfa") sayfaGecis(() => document.getElementById("sayfa"), id, () => {});
+    else if (yer === "acilis") acilisOynat();
+    else if (yer === "kapanis") kapanisOynat().then(perdeKaldir);
+    else if (yer === "kart") document.querySelectorAll(".tema-sekme:not([hidden]) > .kart").forEach((k, i) => gir(k, "kart", i * 120));
+    else if (yer === "pencere") bilgi("Pencereler böyle açılıp kapanır.", "Örnek pencere");
+    else if (yer === "menu") menuAc(...sonNokta, ["Örnek menü", ["Birinci", () => {}], ["İkinci", () => {}], ["Üçüncü", () => {}]]);
+    else if (yer === "panel") gir(document.querySelector(".anim-tablo"), "panel");
+    else bildir("Örnek bildirim", "", 2);
+    setTimeout(() => hareketYaz(...onceki), 50);      // pencere ve menü eklendikten sonra
+  }
+  const acilir = (isim, secenek, secili, sec) => {
+    const son = x => ["yok", "rastgele"].indexOf(x) + 1, s = el("select");
+    s.append(...Object.entries(secenek).sort(([a, x], [b, y]) => son(b) - son(a) || x.localeCompare(y, "tr")).map(([k, ad]) => new Option(ad, k, false, k === secili)));
+    s.setAttribute("aria-label", isim); s.addEventListener("change", () => sec(s.value));
+    return s;
+  };
+  // a: dörtlü; yaz(alan, değer); dugmeler: satırın sonundakiler
+  function animSatiri(isim, yer, a, yaz, ...dugmeler) {
+    const turler = Object.fromEntries(Object.entries(TUR).filter(([k]) => !(["kart", "panel", "bildirim", "acilis"].includes(yer) ? ["git", "ikisi"] : yer === "kapanis" ? ["gel", "ikisi"] : []).includes(k)));      // yalnızca gelişi ya da gidişi olanlar
+    const sure = kaydirici("", 100, 1500, a.ms, x => (x / 1000).toLocaleString("tr", { minimumFractionDigits: 2 }) + " sn", x => yaz("ms", x));
+    sure.giris.step = 20; sure.giris.value = a.ms; dolu(sure.giris); sure.giris.setAttribute("aria-label", isim + ": süre");
+    const s = el("div", "anim-satir");
+    s.append(el("span", "ad", isim), acilir(isim + ": hareket", HAREKET[yer], a.h, x => yaz("h", x)), acilir(isim + ": tür", turler, a.t in turler ? a.t : yer === "kapanis" ? "git" : "gel", x => yaz("t", x)), sure,
+      acilir(isim + ": hız eğrisi", Object.fromEntries(Object.entries(SEKIL).slice(1)), a.e, x => yaz("e", x)), ...dugmeler);
+    return s;
+  }
+  let animMobil = false;                      // PC ve mobil ayrıyken hangisi düzenleniyor
+  function animasyonlar() {
+    const ust = el("div", "ikili"), tablo = el("div", "anim-tablo"), ozel = el("div", "anim-tablo");
+    const cizAnim = () => {
+      const ayri = "anim" in t.mobil, h = ayri && animMobil ? t.mobil : t;
+      const kutucuk = onayKutusu("PC + mobil", !ayri, ortak => {
+        for (const k of ["anim", "anim_sayfa"]) if (ortak) delete t.mobil[k]; else t.mobil[k] = t[k];
+        kirlet(); cizAnim();
+      });
+      ust.replaceChildren(ayri ? secenekler([{ k: false, ad: "Bilgisayar" }, { k: true, ad: "Telefon" }], animMobil, x => { animMobil = x; cizAnim(); }) : el("span"), kutucuk);
+      const baslik = el("div", "anim-satir anim-bas");
+      baslik.append(...["", "Hareket", "Tür", "Süre", "Hız eğrisi", ""].map(x => el("span", null, x)));
+      tablo.replaceChildren(baslik, ...Object.entries(YERLER).map(([yer, isim]) => animSatiri(isim, yer, h.anim[yer],
+        (k, x) => degis("anim", { ...h.anim, [yer]: { ...h.anim[yer], [k]: x } }, h), dugme("▶  Oynat", "kucuk", () => oynat(h, yer, "")))));
+      const pc = ayri && animMobil ? {} : Object.fromEntries(durumu.sayfalar.map(p => [p.id, p.ad])), tel = ayri && !animMobil ? {} : TEK, adlar = { ...pc, ...tel };
+      const ek = acilir("Sayfa seç", {}, "", id => { degis("anim_sayfa", { ...h.anim_sayfa, [id]: { ...h.anim.sayfa } }, h); cizAnim(); });
+      ek.append(new Option("＋  Sayfa ekle…", ""), ...[["Bilgisayar", pc], ["Telefon", tel]].map(([ad, l]) => {
+        const g = el("optgroup"); g.label = ad;
+        g.append(...Object.entries(l).filter(([id]) => !(id in h.anim_sayfa)).map(([id, x]) => new Option(x, id)));
+        return g;
+      }).filter(g => g.children.length));
+      ek.value = "";
+      ozel.replaceChildren(...Object.entries(h.anim_sayfa).filter(([id]) => id in adlar).map(([id, a]) => {
+        const sil = dugme("✕", "kucuk", () => { const { [id]: _, ...kalan } = h.anim_sayfa; degis("anim_sayfa", kalan, h); cizAnim(); });
+        sil.title = "Genel geçişe dön"; sil.setAttribute("aria-label", adlar[id] + ": genel geçişe dön");
+        const oyna = dugme("▶", "kucuk", () => oynat(h, "sayfa", id)); oyna.title = "Oynat"; oyna.setAttribute("aria-label", adlar[id] + ": oynat");
+        return animSatiri((id in TEK ? "Telefon: " : "") + adlar[id], "sayfa", a, (k, x) => degis("anim_sayfa", { ...h.anim_sayfa, [id]: { ...h.anim_sayfa[id], [k]: x } }, h), oyna, sil);
+      }), ek);
+    };
+    cizAnim();
+    const p = kart("Animasyonlar", ipucu("Hareket sayfanın ya da kutunun nasıl geldiğini, tür bu sırada nasıl belirip kaybolduğunu, hız eğrisi nasıl hızlanıp yavaşladığını seçer; üçü birbirinden bağımsızdır. Program tepsiden dönerken açılış yarı sürede oynar."), ust, tablo);
+    if (azHareket.matches) p.insertBefore(aciklama("Windows'ta animasyon efektleri kapalı olduğu için hiçbiri oynamaz. Açmak için: Windows Ayarlar > Erişilebilirlik > Görsel efektler.", "uyari"), ust);
+    return [p, kart("Sayfaya özel geçişler", ipucu("Eklemediğin sayfalar yukarıdaki Sayfa geçişi ile açılır. Gidilen sayfanın geçişi oynar."), ozel)];
+  }
+
   function ciz() {
     const secili = v.temalar.find(x => x.ad === v.secili) || v.temalar.find(x => x.ad === "Mor");
     ad = secili.ad; benim = secili.benim; t = { ...secili.t, mobil: { ...secili.t.mobil } }; kirli = false;
@@ -470,6 +540,7 @@ sayfalar.tema = (() => {
           ikiliSecim("Görünüm", SURGU, "surgu"), kendi("kendi_yatay")),
         kart("Dikey kaydırıcılar", ipucu("Listelerin ve sayfaların kaydırma çubukları. Kendi tasarımın bunlarla birlikte ekolayzırın bantlarında ve telefondaki yatay ızgaranın kaydırıcılarında da kullanılır."),
           ikiliSecim("Görünüm" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"), kendi("kendi_dikey"))],
+      "Animasyonlar": animasyonlar().map(genis),
       "Arka plan": [genis(kart("Arka plan", arkaPlan()))],
     };
     const duzen = el("div", "tema-sayfa"), sag = el("div", "tema-sag"), ust = el("section", "kart tema-ust"), sekmeler = el("div", "dizi esit tema-sekmeler"), icerik = {};

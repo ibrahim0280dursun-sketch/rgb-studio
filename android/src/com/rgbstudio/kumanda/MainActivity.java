@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private Bul bul;
     private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
     private String kameraIstek = "";                       // izin sorulurken seçilen kamera
+    private boolean kapaniyor;                             // geri tuşu: kapanış animasyonu oynuyor ya da oynadı
     private EkEkran ekEkran;                               // telefon ek ekran (Kabuk.ekEkran); yalnızca arayüz iş parçacığı dokunur
     private ValueCallback<Uri[]> dosyaYanit;               // sayfa dosya seçilmesini bekliyor
     private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
@@ -171,6 +172,8 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (kapaniyor) web.evaluateJavascript("window.hareketYaz&&void acilisOynat(.5)", null);      // geri tuşu uygulamayı arkaya almıştı
+        kapaniyor = false;
     }
 
     @Override
@@ -231,7 +234,18 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (ekEkran != null) {
             if (!ekEkran.klavyeKapat()) ekEkranDur();       // önce klavye, sonra ek ekran kapanır
-        } else super.onBackPressed();
+            return;
+        }
+        int ms = kapaniyor ? 0 : Denetim.kapanisMs(kayit.getString("anim", ""));      // ikinci basış beklemez
+        if (ms == 0) {
+            super.onBackPressed();
+            return;
+        }
+        kapaniyor = true;
+        web.evaluateJavascript("window.hareketYaz&&void kapanisOynat()", null);
+        web.postDelayed(() -> {          // süreyi uygulama sayar: takılan sayfa kapanmayı durduramaz
+            if (kapaniyor && !isFinishing()) super.onBackPressed();
+        }, ms);
     }
 
     /** Yayın sürerken (kamera, ek ekran) Wi-Fi'nin güç tasarrufunu kapatır: açıkken kareler öbek öbek, geç gelir. Bırakan: release(). */

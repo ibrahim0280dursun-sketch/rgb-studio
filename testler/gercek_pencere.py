@@ -161,15 +161,15 @@ def gez():
         bekle("!sayfalar.tema.taslak()&&"+V+"!='"+eski+"'&&"+V+"!='"+kirmizi+"'", "vazgeçince uyum geri gelmedi")
         # "PC + mobil": kutucuk kapanınca telefonun ayarı açılır, değişikliği PC'yi değiştirmez; açılınca kalkar
         I="[...document.querySelectorAll('.ikili')].find(k=>k.textContent.startsWith('%s'))"
-        K=I%"Kartlar"; U=I%"Üzerine gelince"
-        bekle("document.querySelectorAll('.ikili > .onay input:checked').length==18", "PC + mobil kutucukları yok")
+        K=I%"Kartlar"; U="[...document.querySelectorAll('.ikili')].find(k=>k.closest('.kart').querySelector('h2').textContent.startsWith('Üzerine gelince'))"
+        bekle("document.querySelectorAll('.ikili > .onay input:checked').length==29", "PC + mobil kutucukları yok")
         js(K+".querySelector('.onay input').click()"); js(U+".querySelector('.onay input').click()")
         assert js(K+".querySelectorAll('input[type=range]').length")==2 and js(U+".querySelectorAll('.dizi.esit').length")==2
         kose=js("document.documentElement.style.getPropertyValue('--kose')")
         js("(()=>{const g="+K+".querySelectorAll('input[type=range]')[1];g.value=100;g.dispatchEvent(new Event('input',{bubbles:true}))})()")
         js(U+".querySelectorAll('.dizi.esit')[1].children[7].click()")
         js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Kaydet').click()")
-        bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==16", "ayrı telefon ayarı kaydedilmedi")
+        bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==27", "ayrı telefon ayarı kaydedilmedi")
         assert app.user_themes[-1]["colors"]["mobil"]=={"kart_kose": 100, "ustune": "salla"}, app.user_themes[-1]["colors"]["mobil"]
         assert js("document.documentElement.style.getPropertyValue('--kose')")==kose and js("document.body.dataset.ustune")=="yuksel"
         js(K+".querySelector('.onay input').click()")
@@ -202,7 +202,9 @@ def gez():
         from studio import pencere
         pencere.UYKU=0.2; app.tray=NS(notify=lambda *a: None)
         uyuyor=lambda: w.native.Invoke(Func[Object](lambda: w.native.browser.webview.CoreWebView2.IsSuspended))
+        bekle("!document.documentElement.className.includes('perdeli')&&!document.getAnimations().some(a=>a.effect.pseudoElement?.includes('view-tr'))", "animasyon bitmedi")
         w.native.Invoke(Action(w.native.Close))
+        time.sleep(0.15); assert w.native.Visible, "kapanış animasyonu oynamadan gizlendi"
         son=time.time()+10
         while not uyuyor() and time.time()<son: time.sleep(0.05)
         assert uyuyor(), "gizli sayfa uyumadı"
@@ -212,6 +214,8 @@ def gez():
         son=time.time()+10
         while uyuyor() and time.time()<son: time.sleep(0.05)
         bekle("acikSayfa=='ses'&&document.visibilityState=='visible'&&document.getElementById('durum').innerText.includes('Uykuda gelen')", "uyanan sayfa olayı işlemedi")
+        bekle("!document.documentElement.className.includes('perdeli')&&!document.body.style.animation", "açılış animasyonu bitmedi")
+        assert w.native.Opacity==1 and not w.native.AllowTransparency, "pencere saydam kaldı"
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
         from System.Drawing import Icon            # 14.18: başlık simgesi rgb_studio.ico'dan gelir, eski kalabilen exe'den değil

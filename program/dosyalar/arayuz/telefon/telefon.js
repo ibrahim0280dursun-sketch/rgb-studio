@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 23;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 24;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -19,6 +19,7 @@ function anahtarYaz(a) {
 }
 if (KABUK && anahtar && !KABUK.oku("anahtar")) KABUK.yaz("anahtar", anahtar);      // yalnızca sayfada kalmış eski eşleşme: bildirim düğmeleri ve tünel de kullansın
 let bekleyen = 0, sonEylem = 0;      // kullanıcının yolladığı istekler: bunlardan eski yoklama yanıtı çizilmez
+const EKRAN = () => document.documentElement;      // sayfa geçişinde değişen öğe (hareket.js: sayfaGecis)
 let hataBitis = 0;                   // dokunuş hatası şeritte bu ana kadar okunabilir kalır (yoklama silmesin)
 let surukleme = false;               // kaydırıcı sürüklenirken yoklama durur
 const UZAK = location.protocol === "https:";      // ev dışından, tünel üzerinden (studio/uzak.py)
@@ -30,6 +31,7 @@ const imza = {};                     // bölüm -> son çizilen verinin JSON'u: 
 function serit(yazi, kopuk) {
   $("serit-yazi").textContent = yazi;
   $("bilgisayari-ac").hidden = !(kopuk && KABUK);
+  if ($("serit").hidden) gir($("serit"), "bildirim");
   $("serit").hidden = false;
 }
 // uygulamanın açılış ekranına döner; bilgisayar istenerek kapatıldıysa orada hemen "kapandı" yazar
@@ -201,9 +203,10 @@ function pencere(yazi, evet, ...govde) {
   $("pencere-govde").replaceChildren(...govde);
   const d = $("pencere");
   d.returnValue = "";
-  $("pencere-evet").onclick = () => d.close("evet");
-  $("pencere-hayir").onclick = () => d.close("");
+  $("pencere-evet").onclick = () => pencereGitsin(d, "evet");
+  $("pencere-hayir").onclick = () => pencereGitsin(d, "");
   d.showModal();
+  gir(d, "pencere");
   return new Promise((bitti) => { d.onclose = () => bitti(d.returnValue === "evet"); });
 }
 
@@ -680,7 +683,7 @@ function pcSekme(secilen) {
     b.classList.toggle("secili", b.dataset.sekme === ad); b.setAttribute("aria-pressed", b.dataset.sekme === ad);
   }
 }
-for (const b of document.querySelectorAll("[data-sekme]")) b.onclick = () => { pcSekme(b.dataset.sekme); sesYokla(); if (ekranda("fan-bolum")) fanYokla(); };
+for (const b of document.querySelectorAll("[data-sekme]")) b.onclick = async () => { await sayfaGecis(EKRAN, "", () => pcSekme(b.dataset.sekme)); sesYokla(); if (ekranda("fan-bolum")) fanYokla(); };
 
 // ---- alt menü: sayfalar ----
 function sayfaAc(ad) {
@@ -690,7 +693,8 @@ function sayfaAc(ad) {
   localStorage.setItem("sayfa", ad);
   scrollTo(0, 0);
 }
-for (const b of document.querySelectorAll("[data-git]")) b.onclick = () => { sayfaAc(b.dataset.git); sesYokla(); if (ekranda("ekran-isik")) ekranIsikOku(); };
+const sayfaGec = (ad) => sayfaGecis(EKRAN, ad, () => { sayfaAc(ad); kartlarGelsin(); });      // animasyonuyla (hareket.js)
+for (const b of document.querySelectorAll("[data-git]")) b.onclick = async () => { await sayfaGec(b.dataset.git); sesYokla(); if (ekranda("ekran-isik")) ekranIsikOku(); };
 sayfaAc(["fare", "ekran", "kip", "isik", "pc"].find((s) => s === localStorage.getItem("sayfa")) || "isik");
 
 // ---- fare ve klavye (studio/fare.py) ----
@@ -862,7 +866,7 @@ async function ekrandaAc(ad, ac) {
   const r = await eylem("ekranda_ac", ac, hedef < ekranlar.length ? hedef : 0);
   aciliyor = false;
   yaz(r === false ? `${ad} hâlâ açılıyor; penceresi gelince seçtiğin ekrana geçer.` : "");
-  if (r) sayfaAc("fare");                // açıldı: imleç o ekranda, sıradaki iş fareyle
+  if (r) sayfaGec("fare");                // açıldı: imleç o ekranda, sıradaki iş fareyle
 }
 $("yt").onsubmit = (o) => {
   o.preventDefault();
@@ -1016,16 +1020,16 @@ function sayfaTazele(surum) {
 function durumYaz(d) {
   sayfaTazele(d.surum);
   if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
-  degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.kart_tasarim, d.baslik_tasarim, d.baslik_yer, d.font_dosyalari, d.arkaplan, d.duvar], () => {
+  degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.kart_tasarim, d.baslik_tasarim, d.baslik_yer, d.font_dosyalari, d.arkaplan, d.duvar, d.anim, d.anim_sayfa], () => {
     gorunumYaz(d);
-    if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
+    if (KABUK) { KABUK.yaz("tema", JSON.stringify(d.tema)); KABUK.yaz("anim", JSON.stringify(d.anim)); }      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
   });
   if (KABUK) degistiyse("uzak", d.uzak || null, () => KABUK.yaz("uzak", JSON.stringify(d.uzak || null)));    // ev dışındayken bilgisayarın bulunacağı not
   $("pc-bolum").hidden = !d.kapatma;
   $("pc-izin").hidden = !!d.kapatma;
   aktarimCiz(d.aktarim);
   zamanCiz(d.zaman);
-  degistiyse("isi", d.isi_uyari || "", () => { $("isi-uyari").hidden = !d.isi_uyari; $("isi-uyari").textContent = "⚠ " + d.isi_uyari; });      // ekran okuyucu her yoklamada yeniden okumasın
+  degistiyse("isi", d.isi_uyari || "", () => { $("isi-uyari").hidden = !d.isi_uyari; $("isi-uyari").textContent = "⚠ " + d.isi_uyari; if (d.isi_uyari) gir($("isi-uyari"), "bildirim"); });      // ekran okuyucu her yoklamada yeniden okumasın
   $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
   kapali = d.kapali;
   $("ekran-isik").hidden = kapali.includes("parlaklik");
@@ -1101,6 +1105,7 @@ function baslat() {
   kodHalka?.dur();
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
+  acilisOynat();
   desteOku();
   surumDenetle();
   yokla().then(() => { sesYokla(); fanYokla(); desteVeri(); });
@@ -1121,8 +1126,8 @@ window.guncelleHata = (yazi) => { hataBitis = Date.now() + 6000; serit(yazi, fal
 // uygulamanın yeni sürümü var mı? Kendiliğinden her sürümü bir kez sorar, düğmeyle (elle) her seferinde
 async function surumDenetle(elle) {
   if (!KABUK || KABUK.ios) return;
-  // shortcut: ad numaradan türetilir (21 → 2.18), 3.0'a geçince değişir (telefon_test düşer)
-  const yazi = $("surum-yazi"), ad = (no) => `2.${no - 3}`, yuklu = `Sürüm ${ad(KABUK.surum())}`;
+  // ad numaradan türetilir: 23 → 2.20, 24 → 3.00
+  const yazi = $("surum-yazi"), ad = (no) => no < 24 ? `2.${no - 3}` : `3.${String(no - 24).padStart(2, "0")}`, yuklu = `Sürüm ${ad(KABUK.surum())}`;
   if (elle) yazi.textContent = "Denetleniyor…"; else yazi.textContent ||= yuklu;
   let son;
   try {                              // sayfa açıkken bilgisayar güncellenmiş olabilir: numara dosyadan taze okunur

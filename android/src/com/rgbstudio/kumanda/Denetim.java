@@ -18,6 +18,12 @@ class Denetim {
         return new String[] {"https://" + p[2], p[3]};
     }
 
+    /** Kapanış animasyonu kaç milisaniye sürer; seçilmediyse 0. anim: telefon.js'in sakladığı {"kapanis":["tv","yok",450,"ease"], ...}. */
+    static int kapanisMs(String anim) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"kapanis\":\\[\"(\\w+)\",\"\\w+\",(\\d{1,5}),").matcher(anim);
+        return m.find() && !"yok".equals(m.group(1)) ? Math.min(1500, Integer.parseInt(m.group(2))) : 0;
+    }
+
     /** Nottaki tünel adresi ("adres|zaman|HMAC", studio/uzak.py imzala); imza tutmuyorsa ya da not eskiyse null. simdi: saniye. */
     static String notuCoz(String not, String gizli, long simdi) throws Exception {
         String[] p = not.split("\\|");

@@ -15,7 +15,7 @@ from .ayarlar import tr_key
 from .duvar_studio import ekran, kutuphane, proje
 from .duvar_studio.proje import we_ayari
 from .kayit import gunluk
-from .tema import BUILTIN_THEMES, dugme_temizle, TASARIMLAR, theme_from_text, theme_full, THEME_KEYS, theme_to_code
+from .tema import BUILTIN_THEMES, dugme_temizle, EGRILER, TASARIMLAR, theme_from_text, theme_full, THEME_KEYS, theme_to_code
 from .ozellikler import KAPALI
 
 
@@ -214,7 +214,7 @@ class KopruGorunum:
         return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS if k[0] != "heading"],
                 "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
                            [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
-                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.dosyalar(), "tasarimlar": {tur: self._dugmeler(tur) for tur in TASARIMLAR}}
+                "fontlar": yazitipi.liste(), "egriler": EGRILER, "font_dosyalari": yazitipi.dosyalar(), "tasarimlar": {tur: self._dugmeler(tur) for tur in TASARIMLAR}}
 
     def _dugmeler(self, tur="kendi"):
         """Kullanıcının eklediği tasarımlar; tur: tema.TASARIMLAR (düğme, yatay ya da dikey kaydırıcı)."""

@@ -43,9 +43,25 @@ UI_NUMS = (("basinca_ms", 0, 400, 140), ("ustune_enuzun", 0, 30, 3), ("dugme_kos
            ("yazi_boy", 80, 130, 100), ("yazi_kalin", 100, 900, 400), ("baslik_boy", 80, 160, 100), ("baslik_kalin", 100, 900, 700))
 # animasyon şekli -> CSS zamanlama eğrisi; "initial": değişken boş sayılır, ortak.css'teki animasyonun kendi eğrisi kullanılır
 EGRILER = {"kendi": "initial", "duz": "linear", "yumusak": "ease-in-out", "hizlanan": "ease-in", "yavaslayan": "ease-out", "keskin": "cubic-bezier(.9, 0, .1, 1)",
-           "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)"}
+           "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)",
+           "sekerek": "linear(0, .06, .25, .56, 1 36%, .81, .75, .81, 1 73%, .94, 1 91%, .98, 1)",
+           "salinarak": "linear(0, .5 9%, 1.25 20%, 1.32 25%, .9 40%, .87 45%, 1.05 60%, 1.06 65%, .98 80%, 1)",
+           "inis": "cubic-bezier(.16, 1, .3, 1)", "ani": "cubic-bezier(.05, .95, .1, 1)", "agir": "cubic-bezier(.75, 0, .9, .3)", "ipeksi": "cubic-bezier(.65, 0, .35, 1)", "cokadimli": "steps(10)"}
 DONGU = {"nabiz": 6, "zipla": 5, "gokkusagi": 14}       # durmadan tekrarlayanlar: bir tur kaç anim_ms sürer
 CUBUKLAR = ("klasik", "neon", "hap", "ince", "cam", "cizgili", "noktali", "basamak", "kabartma", "halka", "elmas", "isi")
+# Animasyonlar: yer -> (hareketler, varsayılanı {"h": hareket, "t": tür, "ms": süre, "e": eğri}); çizimleri arayuz/hareket.css, adları hareket.js
+_GELIS = ("yuksel", "alcal", "yandan", "buyu", "cevir", "acil", "yerinde", "yok")
+_PERDE = ("tv", "buyu", "yuksel", "perde", "daire", "kesik", "tarama", "bozulma", "netles", "kapi", "logo", "isik", "rastgele", "yok")
+_dortlu = lambda h, t, ms, e: {"h": h, "t": t, "ms": ms, "e": e}
+ANIM = {"sayfa": (("kay", "terskay", "alttan", "ustten", "yakin", "uzak", "kup", "cevir", "yaprak", "daire", "perde", "capraz", "jaluzi", "bozulma", "yerinde", "elmas", "yildiz", "saat", "noktalar",
+                   "girdap", "sarkac", "deste", "akordeon", "dusus", "kapak", "rastgele", "yok"), _dortlu("kay", "ikisi", 380, "inis")),
+        "acilis": (_PERDE, _dortlu("isik", "yok", 1000, "ipeksi")), "kapanis": (_PERDE, _dortlu("tv", "yok", 450, "ipeksi")),
+        "kart": (_GELIS, _dortlu("yuksel", "gel", 420, "inis")), "pencere": (_GELIS, _dortlu("buyu", "ikisi", 220, "inis")), "menu": (_GELIS, _dortlu("acil", "ikisi", 160, "inis")),
+        "panel": (_GELIS, _dortlu("alcal", "gel", 260, "inis")), "bildirim": (_GELIS, _dortlu("yandan", "gel", 320, "inis"))}
+TURLER = ("yok", "gel", "git", "ikisi", "karar", "beyaz", "bulanik", "parla", "vurgu", "gri", "renk", "negatif", "film")
+ANIM_MS = (100, 1500)
+# geçişi ayrı seçilebilen sayfalar: PC'ninkiler (uygulama.PAGES), sonra telefonunkiler
+SAYFALAR = ("modlar", "isiklar", "ses", "fan", "cihazlar", "tuslar", "sunucu", "duvar", "gorev", "tema", "telefon", "sistem", "fare", "ekran", "kip", "isik", "pc")
 KARTLAR = ("klasik", "cam", "minimal", "futuristik", "neon", "kosebent", "piksel", "kabartma", "katmanli", "cift", "gecisli", "bilet", "bant", "kesikli", "teknik")      # çizimleri: cizim.css
 BASLIKLAR = ("sade", "altcizgi", "serit", "cubuk", "etiket", "parantez", "neon", "gecisli", "gosterge", "kanatli", "kesik", "noktali", "cerceveli", "fosforlu", "golgeli")
 UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "altcizgi", "golge", "ucboyut", "zipla", "gokkusagi", "yok")),
@@ -62,7 +78,7 @@ UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve",
 TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
 # telefonda ayrı değer alabilen ayarlar (Tema sayfası > "PC + mobil"): temadaki "mobil" yalnızca ayrılanları tutar
 MOBIL = ("font", "yazi_boy", "yazi_kalin", "yazi_italik", "baslik_font", "baslik_boy", "baslik_kalin", "baslik_italik", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "ustune_sekil", "ustune_enuzun", "basinca_ms", "basinca_sekil", "cubuk", "surgu",
-         "kart_tasarim", "baslik_tasarim", "baslik_yer", *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
+         "kart_tasarim", "baslik_tasarim", "baslik_yer", "anim", "anim_sayfa", *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")
@@ -80,6 +96,18 @@ def dugme_temizle(d):
 
 def _karistir(renk, oteki, oran):
     return "#" + "".join(f"{round(a + (b - a) * oran):02x}" for a, b in zip(hex_to_rgb(renk[:7]), hex_to_rgb(oteki[:7])))
+
+
+def anim_temizle(d, yer):
+    """Bir yerin animasyonu, her zaman tam dörtlü: bilinmeyen ya da bozuk değer o yerin varsayılanına döner, süre sınıra çekilir."""
+    hareketler, ilk = ANIM[yer]
+    d = d if isinstance(d, dict) else {}
+    out = {k: d[k] if d.get(k) in izinli else ilk[k] for k, izinli in (("h", hareketler), ("t", TURLER), ("e", tuple(EGRILER)[1:]))}      # "kendi" yalnızca düğmeler için
+    try:
+        out["ms"] = int(max(ANIM_MS[0], min(ANIM_MS[1], float(d["ms"]))))
+    except (KeyError, TypeError, ValueError):
+        out["ms"] = ilk["ms"]
+    return out
 
 
 def theme_full(colors):
@@ -119,6 +147,9 @@ def theme_full(colors):
     out["baslik_font"] = baslik if FONT_RE.fullmatch(baslik) else ""      # boş: yazılarla aynı
     out.update({k: dugme_temizle(c.get(k)) for k in TASARIMLAR})
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
+    anim, sayfa = (x if isinstance(x, dict) else {} for x in (c.get("anim"), c.get("anim_sayfa")))
+    out["anim"] = {yer: anim_temizle(anim.get(yer), yer) for yer in ANIM}
+    out["anim_sayfa"] = {s: anim_temizle(sayfa[s], "sayfa") for s in SAYFALAR if s in sayfa}       # yalnızca ayrılanlar; ötekiler anim["sayfa"]
     ayri = {k: mobil[k] for k in MOBIL if k in mobil}
     tam = theme_full({**ayri, "heading": out["heading"]}) if ayri else {}      # aynı doğrulama; heading: eski tema sayılmasın
     out["mobil"] = {k: tam[k] for k in ayri}

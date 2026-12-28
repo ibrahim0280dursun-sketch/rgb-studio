@@ -10,6 +10,7 @@ function gorunumYaz(g) {
   surguYaz("yatay", g.kendi_yatay);
   if (document.body.classList.toggle("kendi-dikey", surguYaz("dikey", g.kendi_dikey))) document.body.dataset.cubuk = "yok";
   fontlariYukle(g.font_dosyalari);
+  hareketYaz(g.anim, g.anim_sayfa);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
 

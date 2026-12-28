@@ -279,7 +279,9 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
             t = renk_uyumu.uyarla(t, a.s.get("renk_son"))
         if telefondan:
             t = {**t, **t["mobil"]}
+        anim_yaz = lambda a: [a["h"], a["t"], a["ms"], EGRILER[a["e"]]]      # hareket.js: hareketYaz
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
+             "anim": {yer: anim_yaz(a) for yer, a in t["anim"].items()}, "anim_sayfa": {s: anim_yaz(a) for s, a in t["anim_sayfa"].items()},
              "font_dosyalari": yazitipi.dosyalar({t["font"], t["baslik_font"]}), **{k: t[k] for k in TASARIMLAR}}
         if any(t[k] for k in TASARIMLAR):                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
             d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([*(t[k] for k in TASARIMLAR), t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))

@@ -379,6 +379,14 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .tema-sekme .kart > .satir:last-child, .tema-sekme .kendisiz > .satir:last-child { margin-bottom: 0; }
 .ikili + .ikili.genis { margin-top: 10px; }
 .ikili > .dugme + .onay ~ * { margin-top: 10px; }      /* "＋ Düğme ekle" ile altındaki liste */
+.anim-satir { display: grid; grid-template-columns: 8.6em repeat(2, minmax(0, 1fr)) minmax(0, 1.25fr) minmax(0, 1fr) 84px; gap: 10px; align-items: center; margin-top: 8px; }
+.anim-satir:has(> .dugme + .dugme) { grid-template-columns: 8.6em repeat(2, minmax(0, 1fr)) minmax(0, 1.25fr) minmax(0, 1fr) 37px 37px; }
+.anim-satir > :is(select, .dugme) { width: 100%; min-width: 0; height: 34px; padding-top: 0; padding-bottom: 0; }
+.anim-satir > .dugme { display: grid; place-items: center; padding-inline: 4px; }
+.anim-satir > .ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anim-satir > .kaydirici { margin: 0; min-width: 0; } .anim-satir .kaydirici input { min-width: 0; } .anim-satir .kaydirici > .deger { width: 4.4em; }
+.anim-bas { margin-top: 4px; opacity: .7; } .anim-bas > span { font-size: .85em; }
+.anim-tablo > select { margin-top: 10px; width: 100%; height: 34px; }
 .tema-sekme .kaydirici > select { flex: 1; min-width: 0; }
 .tema-ad > .aciklama { margin: 0; }
 .ikili .baslik-alt { margin: 14px 0; }      /* kutucukla aynı hizada */

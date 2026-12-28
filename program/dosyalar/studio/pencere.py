@@ -1,7 +1,7 @@
 """Programın penceresi: pywebview (WebView2) ile program/dosyalar/arayuz/index.html'i açar, arka plan iş
 parçacıklarının uiq kuyruğuna yazdığı olayları sayfaya iletir.
 
-Bağlı olduğu modüller: ayarlar, ikon, kayit, kopru, ozellikler, sistem, telefon
+Bağlı olduğu modüller: ayarlar, ikon, kayit, kopru, ozellikler, sistem, telefon, tema
 """
 
 import ctypes
@@ -21,6 +21,7 @@ from .kayit import bir_kez, gunluk
 from .kopru import Kopru
 from .sistem import relaunch, RUNTIME_DIR
 from .telefon import guvenlik_duvari
+from .tema import theme_full
 
 UI_DIR = os.path.join(APP_DIR, "arayuz")
 UYKU = 10                 # tepsiye gizlenen sayfa bu kadar saniye sonra uyutulur (yarım kalan kayıtlar bitsin)
@@ -59,6 +60,13 @@ def olay_js(kind, data):
     return None
 
 
+def animasyon_acik():
+    """Windows'ta Erişilebilirlik > Görsel efektler > Animasyon efektleri (sayfanın prefers-reduced-motion'ı da buna bakar)."""
+    acik = ctypes.c_int(1)
+    ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(acik), 0)
+    return bool(acik.value)
+
+
 class Pencere:
     """Pencerenin durumu ve olay döngüsü. win, webview penceresidir; adim() testte sahte pencereyle çalışır."""
 
@@ -69,6 +77,8 @@ class Pencere:
         self.bekleyen = {}                    # gizliyken gelen olaylar: {tür: js}, her türün sonuncusu; pencere açılınca gönderilir
         self.son_kare = 0.0
         self.kapaniyor = self.windows_kapaniyor = self.acilamadi = False
+        self.gidiyor = False                  # kapanış animasyonu oynuyor
+        self.kilit = threading.Lock()         # gizle / goster: biten kapanış, o an yeniden açılan pencereyi gizlemesin
         self.t0 = time.time()
 
     def yolla(self, kind, js):
@@ -83,12 +93,61 @@ class Pencere:
         from System import Action
         self.win.native.Invoke(Action(lambda: setattr(self.win.native.browser.webview, "Visible", acik)))
 
+    def _saydam(self, x):
+        """Pencerenin çerçevesiyle birlikte görünürlüğü (0-1). Beklemez: pencere yanıt vermese de çağıran sürer."""
+        from System import Action
+        form = self.win.native
+        def yaz():
+            form.Opacity = x
+            if x == 1:
+                form.AllowTransparency = False      # katmanlı pencere daha yavaş çizilir: yalnızca animasyon boyunca
+        try:
+            form.BeginInvoke(Action(yaz))
+        except Exception:                 # pencere o arada yok edildi
+            pass
+
+    def _anim_sn(self, yer):
+        """Temadaki "acilis" / "kapanis" kaç saniye sürer; oynamayacaksa 0."""
+        a = theme_full(self.app._theme_colors(self.app.s.get("theme", "Mor")))["anim"][yer]
+        return a["ms"] / 1000 if a["h"] != "yok" and animasyon_acik() else 0
+
+    def _solma(self, sn, gidis):
+        """Çerçeveyi sn sürede belirtir ya da soldurur (içerideki animasyon sayfanındır). Tersi başlarsa bırakır."""
+        t0, t = time.monotonic(), 0
+        while t < 1 and self.gidiyor == gidis:
+            t = min(1, (time.monotonic() - t0) / sn)
+            self._saydam(min(1, (1 - t) * 2.5 if gidis else t * 4))
+            time.sleep(0.012)
+
+    def _kapanis(self):
+        """Kapanış animasyonu; süresi dolunca döner. Süre burada sayılır: takılan sayfa pencereyi açık tutamaz."""
+        sn = self._anim_sn("kapanis")
+        if sn:
+            threading.Thread(target=self.win.evaluate_js, args=("window.olay&&void kapanisOynat()",), daemon=True).start()
+            self._solma(sn, True)
+
+    def _gizlen(self):
+        try:
+            self._kapanis()
+        finally:
+            with self.kilit:
+                if self.gidiyor and not (self.kapaniyor or self.windows_kapaniyor):
+                    self.gizle()
+                self.gidiyor = False
+
     def goster(self):
-        self._sayfa_gorunsun(True)
-        self.win.show()                   # görünen WebView2 kendiliğinden uyanır
-        self.win.restore()
+        with self.kilit:
+            sn = 0 if self.gorunur and not self.gidiyor else self._anim_sn("acilis") / 2      # zaten açık pencere yeniden oynatmaz
+            self.gidiyor = False
+            self._saydam(0 if sn else 1)
+            self._sayfa_gorunsun(True)
+            self.win.show()               # görünen WebView2 kendiliğinden uyanır
+            self.win.restore()
+            self.gorunur = True
+        if sn:
+            threading.Thread(target=self._solma, args=(sn, False), daemon=True).start()
         self.api._son_kare = None         # dönünce ilk kare mutlaka gitsin
-        self.gorunur = True
+        self.win.evaluate_js("window.olay&&void " + ("acilisOynat(.5)" if sn else "perdeKaldir()"))
         if self.bekleyen:
             js = ";".join("window.olay&&" + j for j in self.bekleyen.values())
             self.bekleyen.clear()
@@ -114,7 +173,9 @@ class Pencere:
         if self.kapaniyor:
             return True
         if app.tray is not None and app.s.get("keep_in_tray", True):
-            self.gizle()
+            if not self.gidiyor:
+                self.gidiyor = True
+                threading.Thread(target=self._gizlen, daemon=True).start()      # pencere iş parçacığı beklemez
             if not app.s.get("tray_told"):
                 app.s["tray_told"] = True
                 try:
@@ -153,7 +214,14 @@ class Pencere:
             self.kapaniyor = True
             if api._telefon:
                 api._telefon_durdur()     # tünel süreci geride kalmasın
+            solma = None
+            if action == "quit?" and self.gorunur:      # güncelleme ve yeniden başlatma beklemez
+                self.gidiyor = True
+                solma = threading.Thread(target=self._kapanis, daemon=True)
+                solma.start()             # _quit fanların bırakılmasını bekleyebilir: pencere bu sırada kapanır
             app._quit()
+            if solma:
+                solma.join(3)
             self.win.destroy()
             return
         if action == "show" or action.startswith("page:"):

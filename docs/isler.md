@@ -27,6 +27,10 @@
 - `arayuz/sayfalar/<ad>.html` + `.js`; düğme `dugme()`, eşit düğme dizisi `secenekler()`; Python işi gerekiyorsa `Kopru`'ya yöntem.
 - Yeni panelin adını `kopru.js` `ARAMA`'ya da yaz (`ortak_test` denetler).
 
+## Yeni kart / başlık tasarımı, animasyon, hız eğrisi
+- Anahtar `tema.py`'ye (`KARTLAR`, `BASLIKLAR`, `ANIM`, `TURLER`, `EGRILER`), Türkçe adı `sayfalar/tema.js`'e (hareket ve tür: `hareket.js`), çizimi `cizim.css`'e / `hareket.css`'e yazılır; biri eksikse `arayuz_test` düşer. Ayrıntı: `docs/arayuz.md`, "Animasyonlar".
+- Tasarım renk yazmaz, temanın değişkenlerini kullanır: renkler kullanıcınındır.
+
 ## Duvar kağıdına model / hava efekti / yazı ve resim ayarı
 - `ogeler.js` `MODEL` (müzik `MUZIK`, ses `SES` + `SES_CIZ`, yazı canlandırması `CANLI`, resim şekli `MASKE`), `hava.js` `HAVA` + `havaTane` + `SEKIL`. Kare hızı tasarımdaki `hava.kare` (60 / 30, ilk değer `HAVA_ILK`).
 - Gerçek hava (`arayuz/gercek-hava.js`): `Sahne._havaBak` saniyede bir bakar, internete 20 dakikada bir çıkar (`HAVA_SURE`); 3 saatten eski veri yok sayılır. Şehir `hava.sehir`de, efekt ve hava öğesi ortak kullanır.
