@@ -4,7 +4,7 @@ Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 Bu dosyada kabuk, özellikler, PawnIO, Tuşlar ve Sistem sayfası var; öteki sayfalar kopru_*.py mixin'lerindedir.
 
-Bağlı olduğu modüller: ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -41,6 +41,7 @@ from .kopru_gorunum import KopruGorunum
 from .kopru_isik import KopruIsik
 from .kopru_ses import KopruSes
 from .kopru_telefon import KopruTelefon, KURAL_YOK
+from .kopru_tepki import KopruTepki
 
 # tema rengi -> arayuz/stil.css değişkeni
 CSS_VARS = {"bg": "--zemin", "card": "--kart", "surface": "--yuzey", "line": "--cizgi", "accent": "--vurgu",
@@ -52,7 +53,7 @@ SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_confli
                    "phone_power", "phone_mouse", "phone_uac")
 
 
-class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
+class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
     def __init__(self, app):
         self._app = app
         self._loaded = False          # sayfa açılıp ilk kez durum() çağırınca True (pencere.py bekler)
