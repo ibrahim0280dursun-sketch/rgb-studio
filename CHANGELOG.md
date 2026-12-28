@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.116
+- Telefondaki tuş ızgarasının kodu bölündü: görünüşü ve kullanımı aynı, düzeltmeleri kolaylaşacak.
+- Testler ve ölçümler geçici dosyalarını arkalarında bırakmıyor; ölçüm tarayıcısı artık her açılışta 730 MB eklenti indirmiyor.
+
 ## 14.115
 - Işıklar sayfasının tepki, kısayol ve kilit tuşu kodu kendi dosyasına ayrıldı. Kullanımda değişen bir şey yok.
 - Duvar kağıdı: hava efektlerine "Kare hızı" ayarı geldi. 30 kare/sn seçilince kar, yağmur, kum gibi efektler bilgisayarı daha az yorar; kayıtlı tasarımlar 60 kare/sn ile aynen çalışır.

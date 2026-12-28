@@ -1,1 +1,0 @@
-- Testler ve ölçümler geçici dosyalarını arkalarında bırakmıyor; ölçüm tarayıcısı artık her açılışta 730 MB eklenti indirmiyor.
