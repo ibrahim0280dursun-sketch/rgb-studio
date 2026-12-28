@@ -62,6 +62,7 @@ class Kopru(KopruIsik, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
         self._win = None              # pywebview penceresi (dosya seçme pencereleri için; pencere.py yazar)
         self._sahne_acik = False      # Işıklar sayfası görünüyor: pencere.py canlı kare gönderir
         self._son_sahne = None
+        self._son_kare = None         # sayfaya son yollanan kare: aynısı yeniden yollanmaz
         self._guncelleme = None       # (sürüm, zip adresi): bulunan yeni sürüm
         self._bolge = None            # açık bölge ayarı penceresinin geri alma bilgisi
         self._telefon = None          # telefon kumandası sunucusu (ayar açıksa kurulur)

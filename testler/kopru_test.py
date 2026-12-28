@@ -66,6 +66,7 @@ k.kutu_boyu({duz: [30,240], "yok": [50,50]}); assert (q["x"],q["y"],q["w"],q["h"
 k.kutu_boyu({duz: [80,80]}); assert q["vertical"]; k.kutu_boyu({duz: [200,1]}); assert (q["w"],q["h"],q["vertical"])==(200,20,False), q
 mt=mats[0]; d0=app.layout[mt].get("vertical"); k.kutu_boyu({mt: [90,300]}); assert app.layout[mt].get("vertical")==d0
 k.kaydirici("hiz", 40, True); assert k.isiklar()["hiz"]==40
+app._ses_ister=lambda m: True; ip=k.isik_ipucu(); durum=k.isiklar(); del app._ses_ister; assert ip["ipucu"] and ip=={a: durum[a] for a in ("ipucu","ses_hata")}, ip       # sayfa 2 sn'de bir yalnızca bunu sorar
 # telefondaki ışık tuşları ve kaydırıcıları cihaza özel modlara da işler; hedef yalnızca kendi cihazını değiştirir; ikinci basış öncekine döner
 k.sec([]); once=(dict(app.zone_modes), dict(app.zone_bright), app.bright_pct, app.mode_key, list(app.palette), app.speed_pct, app.intensity)
 hal=lambda: k.isiklar()["hal"]; a0,a1=list(hal())[:2]; m1,m2,m3=[m["k"] for b in k.isiklar()["bolumler"] for m in b["modlar"]][:3]

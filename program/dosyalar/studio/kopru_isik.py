@@ -52,6 +52,7 @@ class KopruIsik:
                             for t in scene for pos, r in [fit_dots(t["pos"], t["box4"])]]}   # noktalar kutudan / başlıktan taşmaz
 
     def sahne_ac(self, acik):
+        self._son_kare = None           # yeni açılan (ya da yenilenen) sayfanın elinde kare yok
         self._sahne_acik = bool(acik)
 
     def _kare(self):
@@ -60,10 +61,24 @@ class KopruIsik:
         with a.lock:
             pv, scene = a.preview, a.scene_ui
         try:
-            k = {z: bytes(max(0, min(255, int(v))) for c in cols for v in c).hex() for z, cols in pv.items()}
+            k = {z: bytes(v for c in cols for v in c).hex() for z, cols in pv.items()}
         except (TypeError, ValueError):
             return None
         return {"k": k, "y": scene is not self._son_sahne}
+
+    def isik_ipucu(self):
+        """Işıklar sayfası açıkken 2 saniyede bir sorulur."""
+        a, ipucu = self._app, ""
+        if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
+            ipucu = AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç."
+        elif EKRAN.active.is_set() and EKRAN.error or DUVAR.active.is_set() and DUVAR.error:
+            ipucu = EKRAN.error or DUVAR.error
+        elif EKRAN.active.is_set():
+            ipucu = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
+                ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."
+        elif DUVAR.active.is_set() and DUVAR.siyah:
+            ipucu = "Duvar kağıdı siyah görünüyor. Wallpaper Engine açık mı?"
+        return {"ipucu": ipucu, "ses_hata": bool(AUDIO.error)}
 
     def isiklar(self):
         a = self._app
@@ -77,19 +92,9 @@ class KopruIsik:
                            "adlar": sorted((a._zone_title(m) for m in g["members"]), key=tr_key),
                            "yon": g.get("dir") if g.get("dir") in DIRECTIONS else f"genel ({a.direction.lower()})",
                            "mod": a._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"})
-        hint = ""
         with a.lock:
             scene = a.scene_ui
         hidden = set(a.s.get("hidden_zones") or [])
-        if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
-            hint = AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç."
-        elif EKRAN.active.is_set() and EKRAN.error or DUVAR.active.is_set() and DUVAR.error:
-            hint = EKRAN.error or DUVAR.error
-        elif EKRAN.active.is_set():
-            hint = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
-                ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."
-        elif DUVAR.active.is_set() and DUVAR.siyah:
-            hint = "Duvar kağıdı siyah görünüyor. Wallpaper Engine açık mı?"
         return {
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
             "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,
@@ -99,7 +104,7 @@ class KopruIsik:
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
             "hal": {t["id"]: [a.zone_modes.get(t["id"], a.mode_key), a._zone_pct(t["id"]), a._own_pct(t["id"]) == 0 and t["id"] not in a.zone_bright]
                     for t in scene}, "yuklu_sema": a.yuklu_sema or "",      # telefonda tuşun yanması: [mod, parlaklık, kendi modunda kapatılmış mı]
-            "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), "ipucu": hint, "ses_hata": bool(AUDIO.error),
+            "secili": sorted(a.layout_multi), "ozel": len(a.zone_modes), **self.isik_ipucu(),
             "palet": [{"rgb": to_hex(p["rgb"]), "on": bool(p["on"])} for p in a.palette],
             "hiz": a.speed_pct, "parlaklik": a.bright_pct, "yogunluk": int(round(a.intensity * 100)),
             "kaydirici_bilgi": SLIDER_INFO, "yuzde100": dict(SLIDER_MAX), "yuzde100_varsayilan": dict(SLIDER_MAX_DEFAULT),

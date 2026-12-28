@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 21;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 22;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -54,7 +54,7 @@ async function py(ad, ...args) {
   let yanit;
   try {
     // yoklama kısa sürer: kapanan bilgisayar hiç yanıt vermez, uzun beklemek kapandığını geç gösteriyordu
-    const sure = !["durum", "isiklar", "girdi"].includes(ad) || UZAK ? 8000 : kapanis ? 1500 : 3000;
+    const sure = !["tel_yokla", "girdi"].includes(ad) || UZAK ? 8000 : kapanis ? 1500 : 3000;
     yanit = await fetch("/api/" + ad, { method: "POST", headers: { "X-Anahtar": anahtar || "", ...(sonYanit[ad] && { "X-Imza": sonYanit[ad][0] }) }, body: JSON.stringify(args), signal: AbortSignal.timeout?.(sure) });
     if (yanit.status >= 502) throw new Error();          // tünel ayakta, bilgisayar değil
   } catch (e) {
@@ -68,7 +68,7 @@ async function py(ad, ...args) {
     throw new Error("Eşleşme geçersiz");
   }
   if (yanit.status === 204) return JSON.parse(sonYanit[ad][1]);      // her seferinde taze nesne: sayfa eldekini değiştirebiliyor
-  if (yanit.ok && ["durum", "isiklar", "fan", "ses_durum", "calan"].includes(ad)) {
+  if (yanit.ok && ["tel_yokla", "fan", "ses_durum", "calan"].includes(ad)) {
     const metin = await yanit.text(), veri = JSON.parse(metin);
     sonYanit[ad] = [yanit.headers.get("X-Imza"), metin];
     return veri;
@@ -110,7 +110,7 @@ function kodEkrani() {
   }
   if (UZAK) kodYaz("", "kod", "QR kodu okut", "Bilgisayarda: Telefon > Telefondan kontrol > Ev dışından telefon ekle. Çıkan QR kodu telefonun kamerasıyla okut.");
   else kodYaz("", "kod", "Kodu gir", "Bilgisayarda: Telefon > Telefondan kontrol > Telefon ekle");
-  window.desteYon?.();
+  desteYon();
 }
 function kodYaz(yeni, durum = "kod", baslik, yazi) {
   kod = yeni;
@@ -502,10 +502,10 @@ window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıc
   $("ek-ekran-yazi").textContent = yazi;
   $("ek-ekran-yazi").hidden = !yazi;
   ekEkranAcik = false;
-  window.desteYon?.();
+  desteYon();
   if (yazi && desteAcik) { hataBitis = Date.now() + 6000; serit(yazi); }      // kart ızgaranın altında kaldı
 };
-$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; window.desteYon?.(); KABUK.ekEkran(); };
+$("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; desteYon(); KABUK.ekEkran(); };
 
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz
@@ -566,9 +566,9 @@ function sesCiz(d) {
     : [el("p", { className: "ipucu", textContent: "Ses çıkışı bulunamadı." })])));
 }
 let sesOkunuyor = false;
+const sesGerek = () => !$("ses-bolum").hidden && (desteSesli() || ekranda("ses-bolum"));
 async function sesYokla(zorla = false) {
-  if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden
-    || !(zorla === true || window.desteSesli?.() || ekranda("ses-bolum"))) return;
+  if (sesOkunuyor || surukleme || bekleyen || document.hidden || $("ses-bolum").hidden || !(zorla === true || sesGerek())) return;
   const basla = performance.now();
   sesOkunuyor = true;
   try {
@@ -907,70 +907,96 @@ function sayfaTazele(surum) {
   if (surum === sayfaSurum || ekEkranAcik || document.querySelector("dialog[open], #deste-form:not([hidden]), #deste.duzen, #deste-kamera.secili, input:focus, textarea:focus")) return;
   location.reload();
 }
+function durumYaz(d) {
+  sayfaTazele(d.surum);
+  if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
+  degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
+    gorunumYaz(d);
+    if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
+  });
+  if (KABUK) degistiyse("uzak", d.uzak || null, () => KABUK.yaz("uzak", JSON.stringify(d.uzak || null)));    // ev dışındayken bilgisayarın bulunacağı not
+  $("pc-bolum").hidden = !d.kapatma;
+  $("pc-izin").hidden = !!d.kapatma;
+  zamanCiz(d.zaman);
+  $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
+  fareIzni(!!d.fare);
+  ekranListesi(d.ekranlar);
+  gucAcik = d.guc;
+  kipYaz(d.kipler);
+  if (!d.kipler) kipler = null;
+  kipGoster(!!d.kipler);
+}
+
+let tur = 0, fanTur = 0;               // fanTur: fanın son istendiği tur
+async function fanYokla() {
+  fanTur = tur;
+  let f;
+  try { f = await py("fan"); } catch (e) { return; }      // şeridi py gösterir
+  PARCALAR.fan.yaz(f); desteCiz();
+}
+// bir turda tek istekle okunanlar (kopru_telefon.py `tel_yokla`; ızgaranınkileri deste.js ekler): {gerek(): bu turda istensin mi, yaz(veri), iste(): tek başına}
+const PARCALAR = {
+  durum: { gerek: () => true, yaz: durumYaz },
+  isiklar: { gerek: () => true, yaz: (i) => { isik = i; ciz(); } },
+  ses_durum: { gerek: sesGerek, yaz: sesCiz, iste: sesYokla },
+  // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
+  fan: { gerek: () => tur - fanTur >= (desteFanli() || ekranda("fan-bolum") ? 2 : 10), yaz: (f) => { fan = f; fanCiz(); }, iste: fanYokla },
+};
+const eldeki = {};                     // parça -> [imzası, JSON'u]: ikisi hep birlikte değişir, "değişmedi" yanıtı eldeki veriyi yeniden yazar
+const ayri = {};                       // parça -> şu tura kadar ayrı istenir: bilgisayarda gecikti, ötekileri her turda bekletmesin
+const AYRI_TUR = 30;
+const ayriIste = (ad) => PARCALAR[ad].iste().then(desteCiz);
 async function yokla() {
   if (!anahtar || document.hidden || surukleme || bekleyen || yoklaniyor || parmak.size) return;      // parmak yüzeydeyken çizim imleci takmasın
-  const basla = performance.now();
+  const basla = performance.now(), imzalar = {};
+  for (const [ad, p] of Object.entries(PARCALAR)) {
+    if (!p.gerek()) continue;
+    if (ayri[ad] > tur) ayriIste(ad); else imzalar[ad] = eldeki[ad]?.[0] || "";
+  }
+  if ("fan" in imzalar) fanTur = tur;
+  let yanit;
   yoklaniyor = true;
-  try {
-    const [d, i] = await Promise.all([py("durum", true), py("isiklar")]);
-    if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
-    kopuk = 0; geldi = false;
-    if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
-    sayfaTazele(d.surum);
-    if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
-    degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
-      gorunumYaz(d);
-      if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
-    });
-    if (KABUK) degistiyse("uzak", d.uzak || null, () => KABUK.yaz("uzak", JSON.stringify(d.uzak || null)));    // ev dışındayken bilgisayarın bulunacağı not
-    $("pc-bolum").hidden = !d.kapatma;
-    $("pc-izin").hidden = !!d.kapatma;
-    zamanCiz(d.zaman);
-    $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
-    fareIzni(!!d.fare);
-    ekranListesi(d.ekranlar);
-    gucAcik = d.guc;
-    kipYaz(d.kipler);
-    if (!d.kipler) kipler = null;
-    kipGoster(!!d.kipler);
-    isik = i;
-    ciz();
-    window.desteProgram?.(d.ondeki);
-    window.desteYokla?.(d.deste);
-    pcSekme();
-  } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
+  try { yanit = await py("tel_yokla", imzalar, calan?.kapak_no || ""); }
+  catch (e) {                        // şerit ya da kod ekranı py içinde açıldı
     if (e.message !== ULASILMIYOR) return;
     kanalKapat(kanal, false);        // ağ değişmiş olabilir: ölü bağlantıya yazmayı sürdürmesin
     kopuk++;
     $("vazgec").hidden = true;
     // uygulamada açılış ekranı devralır: evdeyken / dışarıdayken doğru adresi bulur, bilgisayar açılınca bağlanır
     if (KABUK && kopuk >= (geldi ? 1 : !kapanis ? 3 : Date.now() > kapanis.an ? 2 : 4)) basaDon();
+    return;
   } finally { yoklaniyor = false; }
+  if (kopuk && kapanis && Date.now() > kapanis.an) { kapanis = null; $("serit").hidden = true; $("vazgec").hidden = true; }      // yeniden açıldı
+  kopuk = 0; geldi = false;
+  const veri = {};
+  for (const [ad, p] of Object.entries(yanit)) {
+    if (p?.gec) { ayri[ad] = tur + AYRI_TUR; ayriIste(ad); }
+    if (p && !Array.isArray(p)) continue;          // gecikti ya da hata verdi (izin yok): ötekiler yine yazılır
+    if (p) eldeki[ad] = [p[0], JSON.stringify(p[1])];
+    veri[ad] = JSON.parse(eldeki[ad][1]);          // her seferinde taze nesne: sayfa eldekini değiştirebiliyor
+  }
+  if (bekleyen || surukleme || basla < sonEylem) return;      // yoklama sürerken kullanıcı bir şey yaptı: eski veri
+  for (const ad in veri) PARCALAR[ad].yaz(veri[ad]);
+  yoklamaBitti(veri.durum);
 }
-
-let tur = 0;
-async function fanYokla() {
-  try { fan = await py("fan"); fanCiz(); window.desteCiz?.(); } catch (e) { /* aynı */ }
+// turun bütün verisi yazıldıktan sonra bir kez
+function yoklamaBitti(durum) {
+  if (durum) desteProgram(durum.ondeki);
+  desteYokla(durum?.deste);
+  pcSekme();
 }
 
 function baslat() {
   kodHalka?.dur();
   $("kod-ekran").hidden = true;
   $("ana").hidden = $("alt-menu").hidden = false;
-  window.desteOku?.();
+  desteOku();
   surumDenetle();
-  yokla().then(() => { sesYokla(); fanYokla(); });
+  yokla().then(() => { sesYokla(); fanYokla(); desteVeri(); });
 }
 
 // shortcut: yoklama, gecikme rahatsız ederse WebSocket
 const KARANLIK_TUR = UZAK ? 5 : 10;     // ızgara kararmışken 10 saniyede bir: telefon masada bütün gün açık durabilir
-setInterval(() => {
-  tur++;
-  if (!anahtar || window.desteKaranlik?.() && tur % KARANLIK_TUR) return;
-  yokla();
-  sesYokla();
-  if (tur % (window.desteFanli?.() || ekranda("fan-bolum") ? 2 : 10) === 0 && !document.hidden) fanYokla();      // bölüm gizliyken de: fan süreci ilk yanıtta boş olabilir
-}, UZAK ? 2000 : 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { geldi = true; yokla(); if (anahtar) surumDenetle(); } });
 
 // ---- uygulama: Android'de APK, iPhone'da ana ekran kısayolu; uygulamanın içindeyken yenisi varsa her sayfanın üstünde düğme ----
@@ -1010,5 +1036,11 @@ $("uygulama-yazi").textContent = iphone
 // QR'dan gelen adres: http://…/#123456 → kod kendiliğinden girilir; adres çubuğunda ve geçmişte kalmasın
 const qrKod = location.hash.slice(1);
 history.replaceState(null, "", location.pathname);
-if (UZAK && !KABUK && /^[\w-]{16}$/.test(qrKod)) davetEkrani(qrKod);      // telefon.kod_uret(uzak=True)
-else if (anahtar) baslat(); else { kodEkrani(); if (/^\d{6}$/.test(qrKod)) { kodYaz(qrKod); esles(); } }
+document.addEventListener("DOMContentLoaded", () => {      // deste.js de yüklenince: açılış onun işlevlerini çağırır
+  setInterval(() => {
+    tur++;
+    if (anahtar && !(desteKaranlik() && tur % KARANLIK_TUR)) yokla();
+  }, UZAK ? 2000 : 1000);
+  if (UZAK && !KABUK && /^[\w-]{16}$/.test(qrKod)) davetEkrani(qrKod);      // telefon.kod_uret(uzak=True)
+  else if (anahtar) baslat(); else { kodEkrani(); if (/^\d{6}$/.test(qrKod)) { kodYaz(qrKod); esles(); } }
+});

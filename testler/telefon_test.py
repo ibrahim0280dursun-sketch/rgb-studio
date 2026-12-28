@@ -25,6 +25,9 @@ except ValueError:
 
 
 
+import threading
+from studio.kopru_telefon import KopruTelefon
+_dur_fan = threading.Event()
 class K:
     guc = lambda s, a: bool(a)
     durum = lambda s, tel=False: {"guc": True}
@@ -32,6 +35,12 @@ class K:
     sistem = lambda s: "gizli"
     girdi = lambda s, o: o
     _cik = lambda s: "gizli"
+    tel_yokla, _PARCALAR = KopruTelefon.tel_yokla, KopruTelefon._PARCALAR
+    isiklar = lambda s: {"mod": 1}
+    ses_durum = lambda s: exec("raise PermissionError('ses kapalı')")
+    fan = lambda s: _dur_fan.wait(5) and {}
+    calan = lambda s, elde="": {"elde": elde}
+    tel_tuslar = lambda s: 1 / 0
     _gorunum = lambda s, telefondan=False: {"tema": {"--zemin": "#123456"}, "font": "</script>", "duvar": {"dosya": "/duvar/gizli"}}
 
 
@@ -190,6 +199,18 @@ def _bas(yol, govde=None, **b):
 _c, _h, _v = _bas("/api/durum", b"[]", X_Anahtar=A); assert _c == 200 and json.loads(_v) == {"guc": True}
 assert _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza=_h["X-Imza"])[::2] == (204, b"") and _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza="eski")[0] == 200
 assert _bas("/api/durum", b"[]", X_Imza=_h["X-Imza"])[0] == 401
+# --- bir yoklama turu tek istekte: parçalar kendi yöntemlerinden, biri hata verir ya da gecikirse ötekiler yine gelir
+assert set(K._PARCALAR) | {"tel_yokla"} <= _tm.IZINLI - _tm.DEGISTIREN
+_ty = lambda *a: ist("/api/tel_yokla", list(a), A)
+_b = _zaman.time(); _c, _v = _ty(dict.fromkeys(K._PARCALAR, ""), "k7"); assert _c == 200 and _zaman.time() - _b < 3 and list(_v) == list(K._PARCALAR)      # fan 5 sn sürer
+assert _v["durum"][1] == {"guc": True} and _v["isiklar"][1] == {"mod": 1} and _v["calan"][1] == {"elde": "k7"} and _v["fan"] == {"gec": True}
+assert _v["ses_durum"] == {"hata": "ses kapalı"} and "zero" in _v["tel_tuslar"]["hata"] and "hata" in _v["tel_anahtarlar"]
+_dur_fan.set(); _im = {"durum": _v["durum"][0], "isiklar": "eski"}; assert _ty(_im)[1] == {"durum": None, "isiklar": _v["isiklar"]} and _ty({"fan": ""})[1]["fan"][1] == {}
+# yalnızca sabit listedekiler: bilinmeyen ad, yanlış tür ve uzun liste atlanır, hiçbir yöntem çağrılmaz
+_cagri = []; K.sistem = lambda s: _cagri.append(1)
+for _x in ({"sistem": "", "_cik": "", "guc": "", "tel_yokla": "", "__class__": ""}, ["durum"], "durum", None, 5, {str(i): "" for i in range(5000)}): assert _ty(_x) == (200, {}), str(_x)[:50]
+assert not _cagri and _ty({"durum": ["x"]}, {"a": 1})[1]["durum"][1] == {"guc": True} and ist("/api/tel_yokla", [{"durum": ""}])[0] == 401
+_g = json.dumps([_im]).encode(); _h = _bas("/api/tel_yokla", _g, X_Anahtar=A)[1]; assert _bas("/api/tel_yokla", _g, X_Anahtar=A, X_Imza=_h["X-Imza"])[::2] == (204, b"")
 for yol in ("/telefon.js", "/", "/stil.css"):
     _c, _h, _duz = _bas(yol); _c2, _h2, _sik = _bas(yol, Accept_Encoding="gzip")
     assert "Content-Encoding" not in _h and _h2["Content-Encoding"] == "gzip" and gzip.decompress(_sik) == _duz and len(_sik) < len(_duz)
@@ -267,6 +288,9 @@ def _y(jpeg, donus):
 assert [int(_y(_jpeg(_im), 0)[360, x]) for x in (5, 1270)] == [16, 235] and [int(_y(_jpeg(_im), 2)[360, x]) for x in (5, 1270)] == [235, 16]
 assert [int(_y(_jpeg(_im), 1)[y, 640]) for y in (5, 715)] == [16, 235] and [int(_y(_jpeg(_im), 3)[y, 640]) for y in (5, 715)] == [235, 16]
 assert _y(_jpeg(Image.new("RGB", (720, 1280), "white")), 0)[360, [5, 640, 1270]].tolist() == [16, 235, 16]      # dik kare: yanlar siyah
+_im = _im.resize((960, 540))                            # dik başlayan yayın (Kamera.java boyut): aynı yere, aynı büyüklükte oturur; sonradan yatırılırsa bütün kareyi doldurur
+assert [int(_y(_jpeg(_im), 1)[y, 640]) for y in (5, 715)] == [16, 235] and _y(_jpeg(_im), 1)[715, [430, 445, 835, 850]].tolist() == [16, 235, 235, 16]
+assert [int(_y(_jpeg(_im), 0)[y, x]) for y, x in ((5, 5), (715, 1270))] == [16, 235]
 km.nv12(_jpeg(Image.new("RGB", (640, 480), (255, 0, 0))), 0, _h)
 assert abs(int(_h[360 * 1280 + 640]) - 81) < 4 and np.abs(_h[1280 * 720:].reshape(360, 640, 2)[180, 320].astype(int) - (90, 240)).max() < 4
 for bozuk in (b"x", _jpeg(Image.new("RGB", (4000, 10)))):
@@ -497,11 +521,12 @@ const kod = fs.readFileSync(process.argv[1], "utf8").match(/<script>([\s\S]*)<\/
 const kayit = {}, A = { ad: "A", mac: "M1", ip: "10.0.0.1" }, B = { ad: "B", mac: "M2", ip: "10.0.0.2" };
 let gidilen, aranan, og, c, an = 1e6;
 const oge = () => ({ dataset: {}, style: { setProperty() {} }, cocuk: [], append() {}, replaceChildren(...c) { this.cocuk = c; } });
-let davet = "", yanit = [];
+let davet = "", yanit = [], bekle, dinle, yavas;
 function ac(liste, sec) {              // uygulama açılır, ağda liste bulunur -> düğmeler
   gidilen = aranan = null; og = {};
   if (sec) kayit.sec = "1";
-  c = vm.createContext({ setTimeout() {}, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; } }), document: { hidden: false, documentElement: oge(), addEventListener() {},
+  dinle = {}; yavas = false;
+  c = vm.createContext({ setTimeout: (f, ms) => { bekle = ms; }, clearTimeout() {}, Date: { now: () => an }, halkaKur: () => ({ yaz(d) { og.halka = d; }, yavasla(a) { yavas = a; } }), document: { hidden: false, documentElement: oge(), addEventListener(ad, f) { dinle[ad] = f; },
     getElementById: k => og[k] ??= oge(), createElement: oge },
     Kabuk: { oku: k => kayit[k] || "", yaz: (k, d) => { kayit[k] = d; }, bul: (...x) => { aranan = x; }, git: ip => { gidilen = ip; }, basaDon: () => { gidilen = "bas"; }, davet: () => davet, davetYanit: e => yanit.push(e) }, location: { hash: "" } });
   vm.runInContext(kod, c); c.bulundu(liste);
@@ -525,6 +550,16 @@ c.document.getElementById("ip").focus = () => {}; og.elle.onclick(); c.bulundu([
 c.ara(); og.ip.value = "10.0.0.2"; og.form.onsubmit({ preventDefault() {} });
 c.bulundu([]); esit([og.halka, aranan[0]], ["ara", "10.0.0.2"]);      // süren eski aramanın yanıtı "bulunamadı" saydırmaz
 c.bulundu([B]); esit(gidilen, B.ip);
+// bulunamadıkça arama ve halka seyrekleşir; dokununca ya da ekrana dönünce hemen aranır ve hızlanır
+const tur = ms => { an += ms; aranan = null; c.ara(); const soruldu = aranan !== null; c.bulundu([]); return [soruldu, bekle, yavas]; };
+ac([]); esit([bekle, yavas], [1000, false]);
+esit([tur(59000), tur(1000), tur(299000), tur(1000)], [[true, 1000, false], [true, 5000, true], [true, 5000, true], [true, 15000, true]]);
+aranan = null; dinle.pointerdown(); esit([aranan !== null, yavas], [true, false]);
+aranan = null; dinle.pointerdown(); c.ara(); esit(aranan, null);                     // süren arama varken ikincisi başlamaz
+c.bulundu([]); esit([bekle, yavas], [1000, false]);
+dinle.pointerdown(); esit(aranan, null);                                              // hızlıyken dokunuş sıradaki turu öne almaz
+tur(400000); esit(yavas, true); c.document.hidden = true; bekle = 0; tur(1); esit(bekle, 0);      // arkadayken yeni tur kurulmaz
+c.document.hidden = false; aranan = null; dinle.visibilitychange(); esit(aranan !== null, true); c.bulundu([]); esit([bekle, yavas], [1000, false]);
 // ev dışında okutulan QR: sorulmadan aranmaz ve bağlanılmaz; eklenince eski bilgisayarın kaydı saklanır, olmazsa hiçbir şey değişmez
 for (const k in kayit) delete kayit[k];
 bas(ac([A], true), "A"); kayit.anahtar = "aa"; davet = "https://x.trycloudflare.com";
@@ -545,7 +580,7 @@ const vm = require("vm"), esit = require("assert").deepStrictEqual;
 const js = require("fs").readFileSync(process.argv[1], "utf8"), kod = js.slice(js.indexOf("// ---- eşleşme: 6 haneli kod"), js.indexOf("// ---- çizim ----"));
 const og = {}, giden = [], uzak = process.argv[2] === "uzak"; let dogru = false, halka, anahtar = null, acildi = 0;
 const oge = (o = {}) => Object.assign({ append() {}, setAttribute() {}, replaceChildren() {} }, o);
-const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, window: {}, ULASILMIYOR: "yok",
+const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, ULASILMIYOR: "yok", desteYon() {},
   UZAK: uzak, android: true, location: { host: "x.trycloudflare.com" }, PC_DEGISIR: false, pcDegistir() {}, halkaKur: () => ({ yaz(d, n) { halka = [d, n]; } }), anahtarYaz: a => { anahtar = a; }, baslat: () => acildi++, setTimeout: f => f(),
   fetch: async (y, i) => { giden.push(JSON.parse(i.body).kod); return { ok: dogru, json: async () => dogru ? { anahtar: "k" } : { hata: "Kod yanlış" } }; } });
 vm.runInContext(kod, c);
@@ -726,7 +761,8 @@ _uz.subprocess = types.SimpleNamespace(DEVNULL=0, PIPE=0, Popen=lambda *a, **k: 
     stderr=["https://a-b.trycloudflare.com", "Registered tunnel connection"], poll=lambda: None, kill=lambda: None))
 try: assert _tn._bir("x") and _bekleme == [8, 4, 60, 60, 20, 20, 60], _bekleme
 finally: _uz.subprocess = _asil
-# telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı
+# telefonun doğruladığı not: biçim ve imza Denetim.notuCoz ile aynı (DenetimTest.java bu yazıyı çözer)
+assert _uz.imzala("https://ornek-deneme.trycloudflare.com", 1700000000, "deneme-anahtari") in open(_os.path.join(_KOK, "android/test/DenetimTest.java"), encoding="utf-8").read()
 _n = _uz.imzala("https://a-b.trycloudflare.com", 1700000000.9, "gizli").split("|")
 assert _n[:2] == ["https://a-b.trycloudflare.com", "1700000000"] and _n[2] == _hm.new(b"gizli", "|".join(_n[:2]).encode(), hashlib.sha256).hexdigest()
 assert _uz._ADRES.search("|  https://x-y-1.trycloudflare.com  |")[0] == "https://x-y-1.trycloudflare.com" and not _uz._ADRES.search("https://api.trycloudflare.com/tunnel")

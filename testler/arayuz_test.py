@@ -361,6 +361,7 @@ _fr.yazi_yolla = lambda y: _gy.append(y); _fr.imlec_goturu = lambda i: _gy.appen
 for _f in (lambda: k.girdi([["g", 1, 1]]), k.oyuna_don):
     try: _f(); assert False
     except PermissionError: assert not _gy and k.telefon()["fare"] is k.durum()["fare"] is False
+_y = k.tel_yokla(dict.fromkeys(("tel_tuslar", "tel_anahtarlar", "isiklar"), "")); assert set(_y["tel_tuslar"]) == set(_y["tel_anahtarlar"]) == {"hata"} and _y["isiklar"][1] == k.isiklar()
 k.ayar("phone_mouse", True); assert k.durum()["fare"] and k.ekranlar()[0] == "Ana ekran"
 k.girdi([["g", 3, -4], ["t", -120], ["y", "ığ"], ["e", 1], ["k", "enter"], ["k", "yok"], ["b", "mouse:x1", True]])
 assert _gy == [(3, -4), (0, 0, -120), "ığ", 1, ("sc:1C", True), ("sc:1C", False)], _gy
@@ -619,6 +620,15 @@ esit([kalan.ad, kalan.caliyor, Math.round(kalan.konum)].join(), "V,false,15"); e
 esit(sonParca(kalan, P("A", "spotify", true)).ad, "A"); esit(sonParca(kalan, P("V2", "youtube", false)).ad, "V2"); esit(sonParca(null, P("A", "spotify", false)).ad, "A"); esit(sonParca(null, null), null);
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # ızgara her turda bütün sayfalarıyla çizilir: aynı yazı yeniden yazılmaz (yazılırsa her çizim yerleşimi baştan hesaplatır)
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    for _bas, _son in (("const WIDGETLAR", "const kayMi"), ("function desteCiz", "function bosYer"), ("function desteKay", "function desteWidget")):
+        assert ".textContent = " not in _d[_d.index(_bas):_d.index(_son)].replace('$("deste-duzenle").textContent = ', ""), _bas
+    _d = _d[_d.index("const yaziKoy"):_d.index("// widget: {ad, en")] + """
+let yazma = 0, v = ""; const d = { get textContent() { return v; }, set textContent(x) { yazma++; v = x; } };
+for (const [x, n] of [["%5", 1], ["%5", 1], ["%6", 2], ["", 3], ["", 3]]) { yaziKoy(d, x); if (v !== x || yazma !== n) throw new Error(x + " " + yazma); }
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # programa göre sayfa: arkaya geçince önceki sayfaya döner, arada elle değiştirildiyse dokunmaz
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _d = _d[_d.index("function desteGecisi"):_d.index("let ondeki")] + """
@@ -630,7 +640,7 @@ esit(desteGecisi(null, 2, 2), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # telefonda kayıt: art arda kayıtlar birbirine çakışmaz; başka telefonda değişen düzenin üstüne yazılmaz, yenisi gelir; yarım iş varken beklenir
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    _d = _d[_d.index("let desteImza"):_d.index("// ---- sürükleyip taşıma")] + _d[_d.index("const desteYarim"):_d.index("// ana yoklamada gelmeyen")] + """
+    _d = _d[_d.index("let desteImza"):_d.index("// ---- sürükleyip taşıma")] + _d[_d.index("const desteYarim"):_d.index("// yalnızca görünen sayfada onu")] + """
 let pc = { n: 0, imza: "0" }, deste = { ...pc }, desteDuzen = false, surukle = null, kapanan = 0; desteImza = "0";
 const form = { hidden: true }, $ = (k) => k === "deste-form" ? form : { open: false }, bos = () => {}, desteCiz = bos, desteYon = bos, desteVeri = bos, desteOku = bos, desteKaranlik = () => false;
 const formKapat = () => { form.hidden = true; kapanan++; }, bekle = () => new Promise((t) => setTimeout(t, 5));
@@ -658,31 +668,65 @@ gizli["deste-karanlik"] = false; esit(bak(), "false,false"); gizli["deste-karanl
 sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); desteAcik = false; esit(bak(), "false,false");
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
-    # bir yoklama turunda her bilgi en çok bir kez istenir (iki dosya birlikte denenir: yokla -> zamanCiz, desteYokla)
+    # bir yoklama turu tek istektir (iki dosya birlikte denenir); değişmeyen, geciken, hata veren parçalar ve bağlantı kopması
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _tjs = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "telefon.js"), encoding="utf-8").read()
-    _d = _tjs[_tjs.index("function degistiyse"):_tjs.index("function tus(")] + _tjs[_tjs.index("function zamanCiz"):_tjs.index("async function zamanIptal")] + _tjs[_tjs.index("let yoklaniyor"):_tjs.index("let tur = 0")] \
-        + _d[_d.index("let calan;"):_d.index("const calanYer")] + _d[_d.index("function desteYokla"):_d.index("function desteTazele")] + """
+    assert "window.deste" not in _tjs and "?.()" not in _tjs      # sayfa ızgaraya gizli bağla konuşmaz: adı değişen işlev hata verir
+    _d = """
 const imza = {}, say = {}, dugum = {}, bos = () => {}, bekle = () => new Promise((t) => setTimeout(t, 5));
-const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null }, window = { desteYokla, desteVeri };
-const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), sonEylem = 0, surukleme = false, bekleyen = false, ekEkranAcik = false, kanal = null;
-let kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, deste = {}, desteImza = "0", bozuk = false;
-const gorunumYaz = bos, fareIzni = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, desteCiz = bos, sozOku = bos, calanYaz = (y) => { calan = y; };
-const desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
-const py = async (ad) => { say[ad] = (say[ad] || 0) + 1; await bekle(); if (bozuk) throw new Error("ağ"); return ad === "durum" ? { ses: true, deste: "0", uzak: { ip: "1" } } : { ad }; };
-const klavyeOku = () => py("klavye"), anahtarOku = () => py("anahtarlar");
+const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null };
+const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), kanal = null, ekEkranAcik = false, ULASILMIYOR = "yok";
+let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0;
+const gorunumYaz = bos, fareIzni = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
+const desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
+let desteCiz = () => { cizim++; };
+const basaDon = () => { basaDonus++; }, sesGerek = () => true, sesCiz = (d) => { ses = d; }, sesYokla = async () => sesCiz(await py("ses_durum"));
+// bilgisayar (kopru_telefon.py tel_yokla): imza burada verinin kendisidir
+const pc = { durum: { ses: true, deste: "0", guc: true, uzak: { ip: "1" } }, isiklar: { n: 1 }, ses_durum: { n: 1 }, fan: { n: 1 }, calan: { ad: "p", kapak_no: "k1", kapak: "resim" }, tel_tuslar: { n: 1 }, tel_anahtarlar: { n: 1 } }, ozel = {};
+let istenen;
+const oku = (ad, elde) => ad === "calan" && pc.calan?.kapak_no === elde ? { ...pc.calan, kapak: null } : pc[ad];
+const py = async (ad, a, elde) => {
+  say[ad] = (say[ad] || 0) + 1; await bekle();
+  if (bozuk) throw new Error(ULASILMIYOR);
+  if (ad !== "tel_yokla") return structuredClone(oku(ad, a));
+  istenen = Object.keys(a);
+  return structuredClone(Object.fromEntries(istenen.map((k) => { const v = oku(k, elde), i = JSON.stringify(v); return [k, ozel[k] || (a[k] === i ? null : [i, v])]; })));
+};
+""" + _tjs[_tjs.index("function degistiyse"):_tjs.index("function tus(")] + _tjs[_tjs.index("function zamanCiz"):_tjs.index("async function zamanIptal")] + _tjs[_tjs.index("let yoklaniyor"):_tjs.index("function baslat()")] \
+        + _d[_d.index("let klavye = null"):_d.index("const kisayolAd")] + _d[_d.index("let anahtarlar = null"):_d.index("async function anahtarBas")] \
+        + _d[_d.index("let calan;"):_d.index("const calanYer")] + _d[_d.index("function desteYokla"):_d.index("function desteTazele")] + """
 const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
+const hepsi = ["durum", "isiklar", "ses_durum", "calan", "tel_tuslar", "tel_anahtarlar"], sil = () => { for (const k in say) delete say[k]; }, turla = async () => { sil(); tur++; await yokla(); await bekle(); await bekle(); };
 (async () => {
-  await yokla(); await bekle(); await bekle();
-  esit(say, { durum: 1, isiklar: 1, tema: 1, uzak: 1, klavye: 1, anahtarlar: 1, calan: 1 });
-  await yokla(); await bekle(); await bekle(); esit([say.durum, say.calan, say.uzak], [2, 2, 1]);      // değişmeyen ev dışı bilgisi uygulamaya yeniden yazılmaz
-  // istek sürerken ikincisi yeni istek açmaz; hata verince sıradaki yeniden ister
-  bozuk = true; say.calan = 0; await Promise.all([calanOku(), calanOku()]); esit(say.calan, 1);
-  bozuk = false; await calanOku(); esit([say.calan, calan.ad], [2, "calan"]);
+  await turla(); esit(say, { tel_yokla: 1, tema: 1, uzak: 1 }); esit(istenen, hepsi); esit(cizim, 1);
+  esit([gucAcik, isik.n, ses.n, klavye.n, anahtarlar.n, calan.kapak], [true, 1, 1, 1, 1, "resim"]);
+  // değişmeyen parça eldekiyle yeniden yazılır (sayfa kendi kopyasını değiştirmiş olabilir), boş kalmaz; resim yeniden gelmez
+  for (let i = 0; i < 2; i++) { gucAcik = false; isik.n = 9; ses = null; await turla(); esit(say, { tel_yokla: 1 }); esit([gucAcik, isik.n, ses.n, calan.kapak], [true, 1, 1, "resim"]); }
+  // çalan parça sayfada silindiyse eski imzayla resimsiz kalmaz
+  calan = null; await turla(); await turla(); esit(calan.kapak, "resim");
+  pc.calan = null; await turla(); esit(calan, null); pc.calan = { ad: "q", kapak_no: "k2", kapak: "yeni" }; await turla(); esit(calan.kapak, "yeni");
+  // fan: görünürken 2, değilken 10 turda bir, o da aynı istekte
+  const fanSay = async () => { let n = 0; for (let i = 0; i < 20; i++) { await turla(); esit(say, { tel_yokla: 1 }); n += istenen.includes("fan"); } return n; };
+  esit(await fanSay(), 2); fanli = true; esit(await fanSay(), 10); fanli = false; esit(fan.n, 1);
+  // hata veren parça ötekileri düşürmez ve eldekini silmez
+  ozel.ses_durum = { hata: "" }; ozel.durum = { hata: "x" }; pc.isiklar = { n: 2 }; await turla(); esit([isik.n, ses.n], [2, 1]); delete ozel.ses_durum; delete ozel.durum;
+  // geciken parça bir süre ayrı istenir, sonra yeniden denenir
+  ozel.calan = { gec: true }; await turla(); esit([say.tel_yokla, say.calan], [1, 1]); delete ozel.calan;
+  await turla(); esit([istenen.includes("calan"), say.calan], [false, 1]); tur += AYRI_TUR; await turla(); esit([istenen.includes("calan"), say.calan], [true, undefined]);
+  // izin kapalı: fare ve klavye izni isteyenler sorulmaz
+  fareAcik = false; $("medya").hidden = true; istenen = 0; pc.durum.ses = false; await turla(); esit(istenen, ["durum", "isiklar", "ses_durum"]); fareAcik = true; pc.durum.ses = true; await turla();
+  // bağlantı kopup gelince eldeki veri yeniden yazılır; art arda üç yanıtsız turda uygulama açılış ekranına döner
+  bozuk = true; await turla(); esit([kopuk, basaDonus], [1, 0]); await turla(); await turla(); esit([kopuk, basaDonus], [3, 1]);
+  bozuk = false; isik = null; await turla(); esit([kopuk, isik.n], [0, 2]);
+  // yoklama sürerken dokunulduysa yanıt çizilmez ama imzasıyla birlikte saklanır: sonraki "değişmedi" onu yazar
+  pc.isiklar = { n: 3 }; let y = turla(); sonEylem = performance.now() + 1; await y; esit(isik.n, 2); sonEylem = 0; await turla(); esit(isik.n, 3);
+  // istek sürerken ikincisi yeni istek açmaz
+  sil(); await Promise.all([yokla(), yokla()]); esit(say.tel_yokla, 1); await Promise.all([calanOku(), calanOku()]); esit(say.calan, 1);
+  // ızgaradaki işlev bozulursa sessizce geçilmez
+  desteCiz = undefined; esit(await turla().then(() => "sessiz", (e) => e.name), "TypeError");
 })().catch((e) => { console.error(e); process.exit(1); });
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
-    # kararınca saat: bir kenardan ötekine düzenli gider gelir, öteki yönde seçilen yerde durur; sabitse hiç kımıldamaz. Varsayılanlar iki tarafta aynı
     import studio.deste as _ds
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _d = _d[_d.index("const SAAT ="):_d.index("function karanlikSaat")] + "const V = " + json.dumps({x: l[0] for x, l in _ds.SAAT.items()}) + """;
@@ -871,6 +915,36 @@ bildir("iniyor", "ok", 0); if (kur) throw new Error("süren iş kendiliğinden s
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run() içinde işlenir (sürüm notu penceresi)
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
+# olay döngüsünün bir turu sahte pencereyle: gizliyken gelen olay birikir (türün sonuncusu), gösterilince sırayla gider; gizli sayfa bir kez uyutulur
+from studio import pencere as _p
+_js, _uyku = [], []
+_w = _ty.SimpleNamespace(evaluate_js=_js.append, show=lambda: None, restore=lambda: None, hide=lambda: None)
+_api = _ty.SimpleNamespace(_loaded=True, _sahne_acik=False, _telefon=None)
+app.uiq.queue.clear(); _pen = _p.Pencere(app, _api, _w); _pen._sayfa_gorunsun = lambda acik: None
+_pen.uyut = lambda: (_uyku.append(1), setattr(_pen, "gizlendi", None))
+def _tur(*olaylar):
+    for o in olaylar: app.uiq.put(o); _pen.adim()
+_tur(("status", ("görünürken", "ok"))); assert len(_js) == 1 and "görünürken" in _js[0]; _js.clear()
+_pen.gizle(); _tur(("status", ("bir", "ok")), ("error", "iki"), ("status", ("üç", "ok"))); assert not _js and not _uyku
+_pen.gizlendi -= _p.UYKU + 1; _tur(("colors", None), ("colors", None)); assert _uyku == [1] and not _js
+_tur(("tray", "page:ses")); assert _js[0].count("window.olay&&") == 3 and "bir" not in _js[0] and _js[0].index("iki") < _js[0].index("üç") < _js[0].index("yenile") and _js[1:] == ['sayfaAc("ses")'], _js
+# canlı kare: aynısı yeniden yollanmaz; sahne değiştiyse sayfa alana kadar, sayfa yenilenince ve pencere dönünce mutlaka yollanır; olay kare beklenirken gecikmez
+_kare, _hata = {"k": {"a": "ff0000"}, "y": False}, []
+def _yolla(js):
+    if _hata: raise RuntimeError("ulaşmadı")
+    _js.append(js)
+_w.evaluate_js = _yolla; _api._kare = lambda: dict(_kare); _api._son_kare = None; _api._sahne_acik = True; _js.clear()
+def _kareler(n=3):
+    _js.clear()
+    for _ in range(n): _pen.son_kare = 0.0; _pen.adim()
+    return len(_js)
+assert _kareler() == 1 and _kareler() == 0
+_kare["k"] = {"a": "00ff00"}; assert _kareler() == 1 and _kareler() == 0
+_kare["y"] = True; assert _kareler() == 3; _kare["y"] = False; assert _kareler() == 1
+r.Kopru.sahne_ac(_api, True); assert _kareler() == 1
+_pen.gizle(); assert _kareler(1) == 0; _pen.goster(); assert _kareler() == 1
+_kare["k"] = {}; _hata.append(1); _kareler(1); _hata.clear(); assert _kareler() == 1
+_js.clear(); _pen.son_kare = _t.perf_counter() + 5; _th.Timer(0.05, app.uiq.put, [("colors", None)]).start(); _t0 = _t.perf_counter(); _pen.adim(); assert len(_js) == 1 and _t.perf_counter() - _t0 < 2
 
 # --- 6) açılış: pywebview eksikse (güncelleme zip'i paket kurmaz) sorup kurar, pencere açılamazsa nedenini gösterir
 acilan, sorulan, kurulan = [], [], []

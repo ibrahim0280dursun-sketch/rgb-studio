@@ -1,5 +1,20 @@
 # Sürüm geçmişi
 
+## 14.114
+- Telefon uygulaması 2.19: bilgisayar kapalıyken uygulama giderek seyrek arıyor ve ışıklı halka yavaşlıyor; masada açık duran tablet boşuna pil harcamıyor. Ekrana dokununca hemen yeniden arar
+- Telefon uygulaması, modem bilgisayara yeni adres verdiğinde birkaç saniye daha çabuk bağlanıyor
+- Telefon kamerası dik tutulunca hem telefonu hem bilgisayarı daha az yoruyor; zayıf ağda telefon gidemeyecek görüntüyü hazırlamıyor
+- Bildirim panelindeki ışık ve mod düğmeleri daha çabuk yanıt veriyor
+- Telefondaki tuş ızgarası yalnızca değişen yazıları yeniliyor: eski tabletler daha az yorulur
+
+## 14.113
+- Işıklar sayfası açık dururken bilgisayarı daha az yorar: sahne yalnızca renkler ya da sen bir şey değiştirince yeniden çizilir.
+- Tema rengi duvar kağıdına uyarken değişirse Işıklar sahnesindeki seçim çerçevesi de hemen yeni renge geçer.
+
+## 14.112
+- Işıkların hesabı hafifledi: gökkuşağı gibi hareketli modlarda bilgisayar bir kareyi yaklaşık %13 daha kısa sürede hazırlıyor. Renkler ve davranış aynı.
+- Telefon sayfası bilgisayara her turda beş ayrı soru yerine tek soru yolluyor: telefonun pili ve Wi-Fi'ı daha az çalışır
+
 ## 14.111
 - Telefon ek ekran olarak kullanılırken görüntü değişmiyorsa artık saniyede 60 yerine 4 kare gidiyor: telefonun pili, Wi-Fi ve ekran kartı boşuna çalışmıyor. Görüntü değişince yeni kare beklemeden yollanıyor.
 - Ekran rengi ve duvar kağıdından ışıklar daha az işlemci kullanır; renkler aynı kalır. Bu iki mod artık numpy paketini ister: paket eksikse Işıklar sayfası bunu yazar, Sistem sayfasından kurulur.
