@@ -521,6 +521,16 @@ assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""
 _hd = lambda t: k.deste_kaydet({"tuslar": [{"ad": "A", **t}]})["tuslar"][0]
 assert _hd({"is": "efekt", "d": "b:X", "hedef": ["z:1", 5, "yok", "z:1", "g:2"]})["hedef"] == ["z:1", "g:2"] and "hedef" not in _hd({"is": "parlaklik", "d": 30, "hedef": []})
 assert _hd(_ky("ses"))["hedef"] == ["ana"] and _hd({**_ky("ses"), "hedef": ["a.exe", "", "b.exe"]})["hedef"] == ["a.exe", "", "b.exe"] and "hedef" not in _hd({**_ky(), "hedef": ["z:1"]})
+assert _hd({"is": "widget", "d": "hava", "sehir": "Ankara"})["sehir"] == "Ankara" and "sehir" not in _hd({"is": "widget", "d": "hava", "sehir": None}) and "sehir" not in _hd({"is": "widget", "d": "saat", "sehir": "Ankara"})
+# telefondaki hava: siteye yalnızca yuvarlanmış konum gider, bozuk konum hiç gitmez (ağa çıkılmaz)
+import io as _io, studio.kopru_telefon as _kt
+_ac, _giden = _kt.urllib.request.urlopen, []
+_kt.urllib.request.urlopen = lambda istek, timeout: _giden.append(istek.full_url) or _io.BytesIO(b'{"current": {"weather_code": 61}}')
+assert k.hava(39.94321, 32.87) == {"weather_code": 61} and "latitude=39.9&longitude=32.9&" in _giden[0]
+for _e, _b in ((91, 0), (0, 181), (float("nan"), 0), ("39", 32)):
+    try: k.hava(_e, _b); assert False
+    except (ValueError, TypeError): pass
+assert len(_giden) == 1; _kt.urllib.request.urlopen = _ac
 assert _hd({"is": "widget", "d": "isi", "goster": ["GPU", "CPU", "GPU"]})["goster"] == ["GPU", "CPU"] and _hd({"is": "bilgisayar", "d": "uyut", "dk": 9999})["dk"] == 720
 _hd({"is": "parlaklik", "d": 5, "hedef": ["s:Eski"]}); r.ad_degisti(app.s, "sema", "Eski", "Yeni"); assert app.s["deste"]["tuslar"][0]["hedef"] == ["s:Yeni"]
 assert (lambda v: (v["dongu"], v["onay"]))(k.deste_kaydet({"dongu": False, "onay": "x"})) == (False, True)

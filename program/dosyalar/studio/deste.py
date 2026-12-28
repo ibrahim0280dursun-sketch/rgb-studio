@@ -5,7 +5,7 @@ Tuş: {"is", "d": hedef, "ad", "simge", "renk"}; `ac` işinde ayrıca "ekran", s
 telefon onu sayfalara böler. Her sayfanın tuş boyu ayrıdır: `boylar` (sayfa sırasıyla), orada olmayan sayfa `boy`dadır. `gecis_dikey`: sayfalar yan yana değil alt alta.
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
-müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü, `tema` (çalan uygulamanın görünümü), `sarki_renk`, `video` (YouTube videosunun kapağı), `son_kapak` (kapanınca son parça görünsün) açık mı; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
+müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü, `tema` (çalan uygulamanın görünümü), `sarki_renk`, `video` (YouTube videosunun kapağı), `son_kapak` (kapanınca son parça görünsün) açık mı; havada `sehir`; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
 `hedef` (yoksa hepsi): ışık işlerinde `Kopru._isik_hedef` biçimi, fan kaydırıcısında fan adları, ses kaydırıcısında ses_duzey anahtarları ("ana", "spotify.exe").
 `bilgisayar` işinde `dk`: basınca hemen değil o kadar dakika sonra. `onay`: bu tuşlar önce sorsun mu. `dongu`: son sayfadan sonra ilk sayfa gelsin mi.
 
@@ -35,7 +35,7 @@ EN_COK_SAYFA = 15                  # deste.js DESTE_SAYFA ile aynı
 SEMA_EN_COK = 50
 YEDEK = "Önceki ızgara"            # senkron seçiminde silinen ızgaranın şeması
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "hava": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
 _ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
 _LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler", "birlikte")
@@ -60,6 +60,8 @@ def _ek(t, is_, d):
         ek = {"hedef": _yazilar(t.get("hedef"))}
     elif is_ == "widget" and d in _LISTELI:
         ek = {"goster": _yazilar(t.get("goster"))}
+    elif is_ == "widget" and d == "hava":
+        ek = {"sehir": str(t.get("sehir") or "")[:40]}
     elif is_ == "widget" and d == "muzik":
         ek = {k: t.get(k) is True for k in ("tema", "sarki_renk", "video", "son_kapak")}
     else:

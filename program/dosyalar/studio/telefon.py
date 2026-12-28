@@ -39,7 +39,7 @@ PORT = 46771
 IZINLI = frozenset({"tel_yokla", "durum", "guc", "isiklar", "mod_uygula", "isik_tusu", "palet", "kaydirici", "renk_gecis",
                     "sema_yukle", "fan", "fan_ayar", "sec", "bilgisayar", "girdi", "ekranlar", "oyuna_don",
                     "sema_degistir", "ekran_durum", "uygulamalar", "uygulama_simge", "ekranda_ac", "ekranda_kapat", "ekran_ekle", "ekran_sil",
-                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "tel_birlikte", "ses_giris", "medya", "calan", "sozler", "zamanla", "tel_eq", "deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
+                    "tel_kip_ac", "tel_kip_kaydet", "kip_sil", "ses_durum", "ses_ayar", "ses_cihaz", "tel_birlikte", "ses_giris", "medya", "calan", "sozler", "hava", "zamanla", "tel_eq", "deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil",
                     "tel_tuslar", "tel_kisayol", "tel_makro", "tel_anahtarlar", "tel_anahtar", "tel_programlar"})
 DEGISTIREN = {"guc", "mod_uygula", "isik_tusu", "palet", "kaydirici", "renk_gecis", "sema_yukle", "sema_degistir", "fan_ayar", "sec", "bilgisayar",
               "zamanla", "tel_kip_ac", "tel_kip_kaydet", "kip_sil"}      # sonrasında PC sayfası yenilenir
@@ -223,7 +223,7 @@ class _Istek(DosyaIstegi):
             return kanal()
         if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
             return super().do_GET()
-        if yol in ("/ortak.css", "/stil.css", "/gorunum.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
+        if yol in ("/ortak.css", "/stil.css", "/gorunum.js", "/gercek-hava.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
             dosya = os.path.join(APP_DIR, "arayuz", ad)
         elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
             dosya = os.path.join(SAYFA_DIR, ad)

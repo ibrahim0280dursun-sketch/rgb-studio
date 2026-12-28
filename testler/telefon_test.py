@@ -105,11 +105,11 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
 # ızgara, tuşlar ve çalan şarkı PC sayfasını yeniletmez; ışığı / modu değiştirenler yeniletir
-assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil", "tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler", "girdi", "ses_ayar", "tel_programlar"} <= _tm.IZINLI - _tm.DEGISTIREN
+assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil", "tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler", "hava", "girdi", "ses_ayar", "tel_programlar"} <= _tm.IZINLI - _tm.DEGISTIREN
 assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js"):
+for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js", "/gercek-hava.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()

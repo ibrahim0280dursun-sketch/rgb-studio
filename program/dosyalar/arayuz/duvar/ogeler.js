@@ -1,4 +1,4 @@
-// Duvar kağıdına konan öğeler: saat, tarih, müzik kartı, ses çubukları, yazı, resim. cizim.js gibi hem editörde hem Wallpaper Engine'de çalışır.
+// Duvar kağıdına konan öğeler: saat, tarih, müzik kartı, ses çubukları, hava durumu, yazı, resim. cizim.js gibi hem editörde hem Wallpaper Engine'de çalışır.
 // Bir modelin kur(e, o) işlevi içini hazırlar, yaz(e, o, an) her saniye günceller. Bütün ölçüler em: "boyut" her şeyi büyütür.
 
 const ORTAK = { x: .5, renk: "#ffffff", renk2: "#8b5cf6", kart: "#1c1c22", ikirenk: false, font: "Segoe UI", gorunurluk: 100, kalin: false,
@@ -9,6 +9,7 @@ const OGE_ILK = {
   tarih: { ...ORTAK, tur: "tarih", model: "duz", boyut: 4, y: .56, bicim: "uzun", buyuk: false },
   muzik: { ...ORTAK, tur: "muzik", model: "yatay", boyut: 2.6, y: .85, kose: 10, zemin: false },
   cubuk: { ...ORTAK, tur: "cubuk", model: "cubuk", boyut: 5, y: .7, golge: false, sayi: 32, bosluk: 30, kose: 30, duyar: 100, yumusak: 50, simetri: false },
+  hava: { ...ORTAK, tur: "hava", model: "duz", boyut: 5, y: .2 },
   metin: { ...ORTAK, ...SERBEST, tur: "metin", model: "duz", boyut: 6, y: .3, metin: "Kendi yazın", isim: "", hiza: "center",
            agirlik: 0, italik: false, harf: "yok", cizgi: "none", satir: 110, egri: 0, gecisAci: 180, kontur: 0, konturRenk: "#000000", bos: false,      // agirlik 0: "kalin" belirler
            kutu: false, kutuGuc: 60, kutuPay: 50, kutuKose: 30, kutuCizgi: 0, kutuCizgiRenk: "#8b5cf6", canli: "yok", canliHiz: 50 },
@@ -204,6 +205,10 @@ const muzikYaz = {
   },
 };
 
+// Hava öğesi: derece, hava, şehir ve verinin kaynağı (Open-Meteo kaynağının yazılmasını şart koşar)
+const havaKur = e => { sirala(e, "gun", "yan"); sirala(e.lastChild, "", "", "kaynak"); };
+const havaYaz_ = (e, o, n, s) => { const h = havaYazi(s.sehir); yaziKoy(e.firstChild, h.derece); yazSirayla(e.lastChild, h.ad, s.sehir || "", HAVA_KAYNAK); };
+
 const KARE_SES = ["halka", "daire", "nabiz", "sarmal"];         // kare çizilen ses modelleri
 const SES = {                                                // cizgi: aralık ve köşe ayarı yok. sayisiz: çubuk sayısı da yok
   cubuk: { ad: "Çubuk" }, ayna: { ad: "Ayna" }, blok: { ad: "Bloklar" }, nokta: { ad: "Noktalar" }, dalga: { ad: "Dalga", cizgi: 1 }, ikiz: { ad: "İkiz dalga", cizgi: 1 }, yansima: { ad: "Yansıma" }, halka: { ad: "Halka" },
@@ -398,6 +403,10 @@ const MODEL = {
     },
   }])),
   cubuk: Object.fromEntries(Object.entries(SES).map(([k, m]) => [k, { ...m, iki: 1, sinif: "ds-ses ds-s-" + k, kur: e => e.append(yeniEl("canvas")) }])),
+  hava: {
+    duz: { ad: "Düz", yazi: 1, sinif: "ds-buyukgun ds-havadurumu", kur: havaKur, yaz: havaYaz_ },
+    kart: { ad: "Kart", kart: 1, yazi: 1, sinif: "ds-buyukgun ds-havadurumu ds-havakart", kur: havaKur, yaz: havaYaz_ },
+  },
   metin: {
     duz: { ad: "Kendi yazın", yazi: 1, sinif: "ds-metin", yaz: (e, o, n, s) => yaziYaz(e, o, jetonlu(o.metin, n, s)) },
     selam: { ad: "Selamlama", yazi: 1, sinif: "ds-metin", yaz: (e, o, n) => yaziYaz(e, o, `${selam(n.getHours())} ${o.isim}`.trim()) },
@@ -525,6 +534,7 @@ const OGE_BICIM = `
 .ds-takvim .ust { background: var(--r2); font-size: .62em; line-height: 1.9; letter-spacing: .06em; } .ds-takvim .gun { font-size: 2.3em; line-height: 1.15; } .ds-takvim .alt { font-size: .56em; padding-bottom: .8em; opacity: .75; }
 .ds-hafta { display: flex; gap: .3em; } .ds-hafta div { width: 1.7em; line-height: 1.7em; border-radius: 50%; opacity: .6; } .ds-hafta .bugun { background: currentColor; opacity: 1; } .ds-hafta .bugun::first-letter { color: var(--kart); }
 .ds-buyukgun { display: flex; align-items: center; gap: .3em; text-align: left; } .ds-buyukgun .gun { font-size: 2.6em; line-height: 1; } .ds-buyukgun .yan { line-height: 1.25; }
+.ds-havadurumu .kaynak { font-size: .42em; opacity: .65; } .ds-havakart { padding: .5em .8em; margin: 0; background: var(--kart); border-radius: .6em; }
 .ds-kontur { -webkit-text-stroke: .022em currentColor; -webkit-text-fill-color: transparent; }
 .ds-ikiton span:first-child { font-weight: 700; } .ds-ikiton span + span { color: var(--r2); margin-left: .08em; }
 .ds-kutular { display: flex; gap: .18em; } .ds-kutular span { min-width: 1.7em; padding: .16em .2em .12em; background: var(--kart); border-radius: .16em; }
