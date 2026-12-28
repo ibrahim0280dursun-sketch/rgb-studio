@@ -1,0 +1,1 @@
+- Duvar kağıdı: "Kütüphaneden aç" penceresinde kendi yaptığın duvar kağıtları köşedeki çarpıyla silinir ve Geri Dönüşüm Kutusu'na gider; masaüstünde ya da düzenleyicide açık olan silinmez.

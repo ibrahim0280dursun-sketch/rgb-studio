@@ -1,5 +1,6 @@
 """Duvar kağıdını Wallpaper Engine projesi olarak yazar, geri okur ve masaüstüne uygular."""
 
+import ctypes
 import hashlib
 import json
 import os
@@ -7,6 +8,7 @@ import re
 import shutil
 import subprocess
 import uuid
+from ctypes import wintypes
 
 from PIL import Image
 
@@ -198,6 +200,28 @@ def duzen(we=None):
 
 def acik_mi():
     return bool(surecler("wallpaper64.exe"))
+
+
+def masaustunde_mi(klasor):
+    """Wallpaper Engine'de seçili mi? Tek duvar kağıdı uzatılırken yalnızca Monitor0 geçerlidir, ötekiler eskiden kalmadır."""
+    c = we_ayari() or {}
+    s = c.get("selectedwallpapers") or {}
+    secili = [s.get("Monitor0")] if c.get("layout") else s.values()
+    ayni = lambda yol: os.path.normcase(os.path.normpath(yol))
+    return any(isinstance(m, dict) and isinstance(m.get("file"), str) and ayni(os.path.dirname(m["file"])) == ayni(klasor) for m in secili)
+
+
+class _Islem(ctypes.Structure):             # SHFILEOPSTRUCTW
+    _fields_ = [("pencere", wintypes.HWND), ("is_", wintypes.UINT), ("kaynak", wintypes.LPCWSTR), ("hedef", wintypes.LPCWSTR), ("bayrak", ctypes.c_uint16),
+                ("vazgecildi", wintypes.BOOL), ("adlar", ctypes.c_void_p), ("baslik", wintypes.LPCWSTR)]
+
+
+def cope_at(klasor):
+    """Klasörü Geri Dönüşüm Kutusu'na taşır; kutuya sığmıyorsa kalıcı silmeden önce Windows sorar."""
+    # FO_DELETE; FOF_SILENT | NOCONFIRMATION | ALLOWUNDO | NOERRORUI | WANTNUKEWARNING. Yol listesi çift sıfırla biter.
+    i = _Islem(is_=3, kaynak=os.path.abspath(klasor) + "\0", bayrak=0x4 | 0x10 | 0x40 | 0x400 | 0x4000)
+    if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(i)) or i.vazgecildi or os.path.exists(klasor):
+        raise OSError("Silinemedi. Dosyaları başka bir program kullanıyor olabilir.")
 
 
 def uygula(klasor):

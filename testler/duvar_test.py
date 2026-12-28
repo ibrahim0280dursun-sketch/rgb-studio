@@ -332,6 +332,38 @@ class Testler(unittest.TestCase):
         self.assertEqual(sorted(d["ekran"] for d in k.kutuphane()), [2, 3])
         self.assertEqual(len(proje.oku(p)[0]["ekranlar"]), 2)
 
+    def test_sil(self):
+        """Yalnızca kendi yaptığımız silinir; masaüstünde ya da düzenleyicide açık olan kalır."""
+        we, a, atilan = self._we(), os.path.join(self.k, "a.png"), []
+        Image.new("RGB", (8, 8)).save(a)
+        t = {"ad": "A", "ekranlar": [{}], "ogeler": [], "arka": {}}
+        acik, eski, bos = (proje.kaydet(t, a) for _ in range(3))
+        k = duvar_studio.Duvar(None)
+        self.addCleanup(k._kapat)
+        k._liste = {"acik": {"tur": "bizim", "klasor": acik, "ad": "A"}, "eski": {"tur": "bizim", "klasor": eski, "ad": "A"},
+                    "bos": {"tur": "bizim", "klasor": bos, "ad": "A"}, "inen": {"tur": "video", "klasor": self.k, "ad": "V"}}
+
+        def sec(duzen):
+            m = {f"Monitor{i}": {"file": p.replace("\\", "/") + "/index.html"} for i, p in enumerate((acik, eski))}
+            with open(os.path.join(we, "config.json"), "w") as f:
+                json.dump({"u": {"general": {"wallpaperconfig": {"layout": duzen, "selectedwallpapers": m}}}}, f)
+        with mock.patch.object(proje, "cope_at", atilan.append):
+            sec(0)                                                    # her ekranda ayrı: ikisi de masaüstünde
+            for kimlik, neden in (("inen", "Yalnızca"), ("acik", "masaüstünde"), ("eski", "masaüstünde")):
+                self.assertIn(neden, k.sil(kimlik)["hata"])
+            k.ac("bos")
+            self.assertIn("düzenleyicide", k.sil("bos")["hata"])
+            self.assertEqual(atilan, [])
+            k.yeni()
+            sec(1)                                                    # uzatılmış: Monitor1 eskiden kalma
+            self.assertIn("masaüstünde", k.sil("acik")["hata"])
+            self.assertEqual([k.sil("eski"), k.sil("bos")], [None, None])
+            self.assertEqual(atilan, [eski, bos])
+        with mock.patch.object(proje, "cope_at", side_effect=OSError("Silinemedi")):
+            self.assertEqual(k.sil("bos"), {"hata": "Silinemedi"})
+        with self.assertRaises(OSError):
+            proje.cope_at(os.path.join(self.k, "yok"))
+
     def test_ekran_takilinca(self):
         """Ekran sayısı değişince o düzene uyan tasarım açılır, geri dönünce önceki; başkasının duvar kağıdına dokunulmaz."""
         we = self._we()

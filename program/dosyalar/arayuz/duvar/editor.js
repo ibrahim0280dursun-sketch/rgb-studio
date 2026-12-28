@@ -545,7 +545,16 @@ $("kutuphane").onclick = () => dene(async () => {
         $("ad").value = r.tasarim?.ad || d.ad; kirlet(!r.tasarim || r.eksik); mesaj(r.eksik ? "Bir resim dosyası bulunamadı, tasarımdan çıkarıldı." : "", r.eksik);
       });
     };
-    (d.tur === "bizim" ? bizim : inen).append(b);
+    if (d.tur !== "bizim") { inen.append(b); continue; }
+    const yer = yeniEl("div", "kutu-yer"), sil = yeniEl("button", "kutu-sil", "✕");
+    sil.title = "Sil"; sil.setAttribute("aria-label", d.ad + ": sil");
+    sil.onclick = async () => {
+      if (!await parent.onayla(`"${d.ad}" silinsin mi?\n\nGeri Dönüşüm Kutusu'na taşınır.`, "Sil", true)) return;
+      sil.disabled = true;                                   // silinirken ikinci kez basılmasın
+      try { sonuc(await py("sil", d.kimlik)); } catch (e) { sil.disabled = false; return parent.bilgi(e.message || String(e)); }
+      yer.remove(); if (!bizim.children.length) goster(bizim);
+    };
+    yer.append(b, sil); bizim.append(yer);
   }
   const govde = yeniEl("div"), sekmeler = yeniEl("div", "dugmeler sekmeler");
   const goster = k => { [...sekmeler.children].forEach((s, i) => s.setAttribute("aria-pressed", k === [bizim, inen][i]));

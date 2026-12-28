@@ -215,6 +215,20 @@ class Duvar:
         except OSError:
             pass                            # klasöre yazılamıyor: sonraki açılışta yeniden denenir
 
+    def sil(self, kimlik):
+        """Yalnızca burada yapılmış olanı Geri Dönüşüm Kutusu'na atar; masaüstünde ya da düzenleyicide açık olana dokunmaz."""
+        d = self._liste[kimlik]
+        if d["tur"] != "bizim":
+            return {"hata": "Yalnızca RGB Studio ile yaptığın duvar kağıtları silinebilir."}
+        if d["klasor"] in self._klasorler.values():
+            return {"hata": "Bu duvar kağıdı şu an düzenleyicide açık. Önce Yeni'ye bas ya da başka birini aç, sonra sil."}
+        if proje.masaustunde_mi(d["klasor"]):
+            return {"hata": "Bu duvar kağıdı şu an masaüstünde. Önce başka birini uygula, sonra sil."}
+        try:
+            proje.cope_at(d["klasor"])
+        except OSError as e:
+            return {"hata": str(e)}
+
     def ac(self, kimlik):
         """Bizimki: tasarımıyla açılır ve üstüne kaydedilir. İndirilen: arka planı alınır (web ise kendisi çalışır), yeni proje olur."""
         d, eksik = self._liste[kimlik], False
