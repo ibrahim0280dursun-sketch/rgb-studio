@@ -139,6 +139,7 @@ const isiListe = () => { const yer = (k) => ISI_SIRA.indexOf(k.d) + 1 || 9;
 const fanListe = () => (fan?.fanlar || []).map((f) => ({ d: f.ad, ad: f.baslik, rpm: parseInt(f.rpm) || 0 }));
 const yukListe = () => Object.entries(fan?.yuk || {}).sort().map(([k, v]) => ({ d: k, ad: k === "CPU" ? "İşlemci" : k, v }));
 const sesListe = (k) => (sesDurum?.[k] || []).map((c) => ({ d: c.id, ad: c.ad, secili: c.secili }));
+const pilListe = () => (sesDurum?.piller || []).map((p) => ({ d: p.ad, ad: p.ad.replace("Arctis ", ""), yazi: p.yazi, az: p.yuzde !== null && p.yuzde <= 25 && !p.sarj }));
 // ses çıkışı / girişi: cihazlar düğme olarak durur, dokununca ona geçilir; birlikte: dokunulan çıkış çalanlara eklenir ya da çıkar
 const cihazWidget = (ad, liste, yap) => ({ ad, en: 1, ilk: [2, 2], ses: true, degerler: liste, kur: (t) => {
   const kap = el("div", { className: "w-cihazlar" });
@@ -206,6 +207,11 @@ const WIDGETLAR = {
   cikislar: cihazWidget("Ses çıkışı", () => sesListe("cihazlar"), (c) => eylem("ses_cihaz", c.d)),
   girisler: cihazWidget("Ses girişi", () => sesListe("girisler"), (c) => eylem("ses_giris", c.d)),
   birlikte: cihazWidget("Aynı anda çalanlar", birlikteListe, (c) => eylem("tel_birlikte", c.d, !c.secili)),
+  pil: { ad: "Kulaklık pili", en: 1, ilk: [2, 1], ses: true, degerler: pilListe, kur: (t) => {
+    const [liste, yaz] = wListe();
+    return { ic: [el("span", { className: "w-baslik", textContent: t.ad }), liste],
+      yenile: () => yaz(gosterilen(t, pilListe()).map((p) => [p.ad, p.yazi, p.az]), sesDurum ? "Kulaklık bulunamadı." : "Okunuyor…") };
+  } },
   saat: { ad: "Saat", en: 1, ilk: [2, 1], kur: () => {
     const saat = el("b"), tarih = el("span");
     return { ic: [saat, tarih], yenile: () => { yaziKoy(saat, saatYazi()); yaziKoy(tarih, new Date().toLocaleDateString("tr", { day: "numeric", month: "long", weekday: "long" })); } };

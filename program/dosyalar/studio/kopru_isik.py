@@ -12,7 +12,7 @@ import os
 from . import atolye, deste, tarif, vitrin
 from .ayarlar import animasyon_dosyasi, to_hex, tr_key
 from .efektler import color_badge
-from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, SATIR, SECIM, SUTUN
+from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, EN_COK_SN, SATIR, SECIM, SUTUN
 from .modlar import DENEME
 from .oyunlar import OYUNLAR
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
@@ -22,7 +22,6 @@ from .tepkiler import HOTKEY_ACTIONS, hotkey_label, INPUT, KB_REACTIONS, led_lab
 from .yerlesim import box4, DIRECTIONS, fan_layout, FLOWS, led_positions, mouse_template, ring_template, SCENE, set_scene_size
 
 
-EN_COK_SN = 30              # seçilen GIF / videonun ışıklarda dönen en uzun bölümü
 
 
 def _rgb(h):

@@ -4,7 +4,7 @@ Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 Bu dosyada kabuk, özellikler, PawnIO, Tuşlar ve Sistem sayfası var; öteki sayfalar kopru_*.py mixin'lerindedir.
 
-Bağlı olduğu modüller: aktarim, ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: aktarim, ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yedek, yerlesim
 """
 
 import json
@@ -14,7 +14,7 @@ import time
 import webbrowser
 import zlib
 
-from . import ayarlar, deste, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi
+from . import ayarlar, deste, duvar, gorev_cubugu, guncelleme, ozellikler, pawnio, renk_uyumu, yazitipi, yedek
 from .ayarlar import APP_DIR, APP_VERSION, tr_key
 from .duvar_studio import Duvar, kutuphane
 from . import ekranda
@@ -81,6 +81,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         self._duzen_iz = self._duzen_son = None   # _duzen_bak: son görülen ekranlar; son işlenen (ekranlar, WE ayarının tarihi)
         self._fare = Fare()
         self._izin_ekrani = izin_ekrani.IzinEkrani()
+        self._yedek = None            # seçilip doğrulanan yedek, onay bekliyor (yedek_sec -> yedek_geri)
         self._ekranda = ekranda.Ekranda()
         ekranda.EKLENEN = app.s["phone_programs"]
         self._kipler = Kipler(app, self._ekranda, self._kip_eq)
@@ -547,6 +548,55 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
     def tepsi_ogesi(self, k, acik):
         self._app._set_tray_item(k, bool(acik))
         self._kaydet()
+
+    # ---- yedek (yedek.py) ----
+    def yedekle(self):
+        """Ayarları kullanıcının seçtiği dosyaya yedekler; vazgeçerse None."""
+        yol = self._dosya(kaydet=True, ad=time.strftime("RGB Studio yedeği %Y-%m-%d.zip"), turler=("RGB Studio yedeği (*.zip)",))
+        if not yol:
+            return None
+        a = self._app
+        try:
+            with a._kayit_kilidi:
+                a._collect_settings()
+                bozuk = yedek.yaz(a.s, yol)
+        except (OSError, ValueError) as e:
+            return {"hata": f"Yedek alınamadı: {e}"}
+        return {"yol": yol, "bozuk": bozuk}
+
+    def yedek_sec(self):
+        """Yedek dosyasını seçtirir ve doğrular, ayarlara dokunmaz: neyin değişeceği döner (yedek.fark); vazgeçilirse None."""
+        self._yedek = None
+        yol = self._dosya(turler=("RGB Studio yedeği (*.zip)",))
+        if not yol:
+            return None
+        a = self._app
+        try:
+            y = yedek.oku(yol)
+            with a._kayit_kilidi:
+                a._collect_settings()
+                v = yedek.fark(a.s, y)
+        except (OSError, ValueError) as e:
+            return {"hata": str(e)}
+        self._yedek = y
+        return {**v, "tarih": y.tarih, "surum": y.surum, "klasor": yedek.oto_klasor()}
+
+    def yedek_geri(self):
+        """yedek_sec'in doğruladığı yedeği geri yükler: önce şu anki ayarlar yedeklenir, bitince program yeniden başlar."""
+        a, y, self._yedek = self._app, self._yedek, None
+        if y is None:
+            return {"hata": "Önce yedek dosyasını seç."}
+        with a._kayit_kilidi:
+            a._collect_settings()
+            a._settings_reset = True          # kapanışta eski ayarlar yeniden yazılmasın
+            try:
+                yedek.oto_yaz(a.s)
+                yedek.uygula(a.s, y)
+            except (OSError, ValueError) as e:
+                a._settings_reset = False
+                return {"hata": f"Geri yüklenemedi: {e}\n\nAyarların değişmedi."}
+        relaunch(["--restarted"])
+        self._cik()
 
     def sifirla(self):
         """Bütün ayarları siler, programı yeniden başlatır (onayı sayfa alır)."""

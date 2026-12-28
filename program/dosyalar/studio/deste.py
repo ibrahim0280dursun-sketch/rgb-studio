@@ -35,10 +35,10 @@ EN_COK_SAYFA = 15                  # deste.js DESTE_SAYFA ile aynı
 SEMA_EN_COK = 50
 YEDEK = "Önceki ızgara"            # senkron seçiminde silinen ızgaranın şeması
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
-WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
+WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1, "pil": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
 _ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
-_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler", "birlikte")
+_LISTELI = ("isi", "fanlar", "yuk", "cikislar", "girisler", "birlikte", "pil")
 
 
 def _sayi(x, en_cok):
