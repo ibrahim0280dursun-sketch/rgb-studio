@@ -27,7 +27,7 @@
 - Yeni panelin adını `kopru.js` `ARAMA`'ya da yaz (`ortak_test` denetler).
 
 ## Duvar kağıdına model / hava efekti / yazı ve resim ayarı
-- `ogeler.js` `MODEL` (müzik `MUZIK`, ses `SES` + `SES_CIZ`, yazı canlandırması `CANLI`, resim şekli `MASKE`), `hava.js` `HAVA` + `havaTane` + `SEKIL`.
+- `ogeler.js` `MODEL` (müzik `MUZIK`, ses `SES` + `SES_CIZ`, yazı canlandırması `CANLI`, resim şekli `MASKE`), `hava.js` `HAVA` + `havaTane` + `SEKIL`. Kare hızı tasarımdaki `hava.kare` (60 / 30, ilk değer `HAVA_ILK`).
 - Yeni ayarın `OGE_ILK`'teki ilk değeri eski görünümü vermeli: kayıtlı tasarım değişmez.
 
 ## Kapatılabilen yeni özellik
