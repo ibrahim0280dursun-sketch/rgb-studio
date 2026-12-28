@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.130
+- Duvar kağıdı: "Kütüphaneden aç" penceresinde kendi yaptığın duvar kağıtları köşedeki çarpıyla silinir ve Geri Dönüşüm Kutusu'na gider; masaüstünde ya da düzenleyicide açık olan silinmez.
+
 ## 14.129
 - Duvar kağıdı: renkler artık ışıklardaki renk penceresiyle seçilir (hex kodu ve ekrandan renk alma dahil); seçerken önizlemede görünür, Vazgeç eski renge döndürür.
 
