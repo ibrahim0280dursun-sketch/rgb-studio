@@ -10,7 +10,7 @@ import time
 from . import ozellikler
 from .temel import BLACK
 from .ayarlar import AUTO_FAN_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
-from .kanal import Istemci, Lane, rival3_yolu, RivalLane
+from .kanal import Istemci, Lane, RivalLane
 
 
 class Baglanti:
@@ -119,15 +119,16 @@ class Baglanti:
         if len(buf) < start + n:
             buf.extend([BLACK] * (start + n - len(buf)))
         phys = cols if tg["pmap"] is None else [cols[k] for k in tg["pmap"]]
-        buf[start:start + n] = [reorder(c, tg["order"]) for c in phys]
+        buf[start:start + n] = phys if tg["order"] == "RGB" else [reorder(c, tg["order"]) for c in phys]
 
     def send(self, now, targets, fight):
         """Her cihaza kendi kanalından en son kareyi yollar. fight: çakışan program açık; cihazlar sık sık yeniden bizim
         moda alınır ve değişmeyen kare de 10 kez/sn tekrar yazılır -> diğer programın yazdığı renk hemen ezilir."""
         rival = {}                                     # Rival 3: OpenRGB'ye hiç yazdırılmaz (kanal.RivalLane)
+        yerel = self.host in ("127.0.0.1", "localhost")
         for tg in targets:
-            if tg["dev"] is not None and self.host in ("127.0.0.1", "localhost") and (yol := rival3_yolu(tg["dev"])):
-                rival[tg["dev_index"]] = yol, [l.deger for l in tg["dev"].leds]
+            if tg["rival"] and yerel:
+                rival[tg["dev_index"]] = tg
             elif tg["dev"] is not None and tg["dev_index"] not in self.moded:
                 try:
                     tg["dev"].set_custom_mode()
@@ -137,13 +138,15 @@ class Baglanti:
         if fight and now >= self.next_reassert:
             self.next_reassert = now + 3.0
             self.moded.clear()
-        slow = {tg["dev_index"] for tg in targets if tg["slow"]}
         for di, buf in self.bufs.items():
             frame = tuple(buf)
             if frame == self.pushed.get(di) and now - self.push_time.get(di, 0.0) < (0.1 if fight else 2.0):
                 continue
             if di not in self.lanes:
-                self.lanes[di] = RivalLane(*rival[di]) if di in rival else Lane(self.host, self.port, di, 0.05 if di in slow else 0.0)
+                if di in rival:
+                    self.lanes[di] = RivalLane(rival[di]["rival"], [l.deger for l in rival[di]["dev"].leds])
+                else:
+                    self.lanes[di] = Lane(self.host, self.port, di, 0.05 if any(tg["slow"] for tg in targets if tg["dev_index"] == di) else 0.0)
                 self.lanes[di].start()
-            self.lanes[di].push(list(buf))
+            self.lanes[di].push(frame)
             self.pushed[di], self.push_time[di] = frame, now
