@@ -324,8 +324,8 @@ kod = k.telefon_kod(); assert len(kod["kod"]) == 6 and kod["sure"] == 120
 app.s["phone_tokens"] = [{"ad": "Pixel", "ozet": "x"}]
 _a = d["adresler"][0]; d = k.telefon_adres(_a); assert d["secili_adres"] == _a and f"//{_a}:" in d["adres"]
 assert k.telefon_adres("kotu.com")["secili_adres"] == "" and app.s["phone_host"] == ""
-assert k.telefon_ad("Pixel", "Ev")["telefonlar"] == ["Ev"] and k.telefon_ad("Ev", "Pixel")["uyari"] == ""
-assert k.telefon()["telefonlar"] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
+assert k.telefon_ad("Pixel", "Ev")["telefonlar"] == [{"ad": "Ev", "ortak": True}] and k.telefon_ad("Ev", "Pixel")["uyari"] == ""
+assert [x["ad"] for x in k.telefon()["telefonlar"]] == ["Pixel"] and k.telefon_unut("Pixel")["telefonlar"] == []
 k._telefon.degisti()
 assert ("telefon", True) in list(app.uiq.queue)
 # bilgisayarı kapatma (13.21): izin yoksa komut çalışmaz; zorla (/f) hiç yok
@@ -466,10 +466,38 @@ v = k.deste_kaydet({"boy": "9x9", "karart": 7, "tuslar": [_o, None, {"is": "ac",
                     {"is": "medya", "d": "sil"}, {"is": "bilgisayar", "d": "bitir"}, {"is": "guc", "ad": "x" * 99, "renk": "red"}, None, None]})
 assert (v["boy"], v["karart"]) == ("5x3", 5) and v["yatay"] is v["acik"] is v["titre"] is True and v["gecis_dikey"] is False
 assert k.deste_kaydet({"gecis_dikey": True})["gecis_dikey"] is True and k.deste_kaydet({"gecis_dikey": "x"})["gecis_dikey"] is False
-k.deste_kaydet(v)
+del v["imza"]; k.deste_kaydet(v)
 assert [t and t["is"] for t in v["tuslar"]] == ["ac", None, None, None, None, "parlaklik", None, None, "guc"], v
 assert v["tuslar"][5]["d"] == 100 and len(v["tuslar"][8]["ad"]) == 40 and v["tuslar"][8]["renk"] == ""
-assert k.deste() == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 300})["tuslar"]) == 225      # 15 sayfa x 5x3
+_d = k.deste(); assert _d.pop("imza") == k.durum(True)["deste"] and _d == v == app.s["deste"] and len(k.deste_kaydet({"tuslar": [{"is": "guc"}] * 300})["tuslar"]) == 225      # 15 sayfa x 5x3
+# telefon başına ızgara: senkronu kapanan kopyayla sürer; açılınca farklıysa sorulur, silinen yedeklenir
+_tl, _dy, _sy = app.s["phone_tokens"], app.s["deste"], app.s["deste_semalar"]
+app.s["phone_tokens"] = [{"ad": x, "ozet": x} for x in "AB"]
+_guc, _uyku = {"tuslar": [{"is": "guc"}]}, {"tuslar": [{"is": "bilgisayar", "d": "uyut"}]}
+def _tel(ad, d=None):
+    k._telefon.arayan.ad = ad
+    try: return k.deste_kaydet(d) if d else k.deste()
+    finally: k._telefon.arayan.ad = ""
+_ilki = lambda ad: _tel(ad)["tuslar"][0]["is"]
+_ort = lambda: [x["ortak"] for x in k.telefon()["telefonlar"]]
+_tel("A", _guc); assert _ilki("B") == "guc" and _ort() == [True, True]
+assert k.telefon_izgara("A", False)["sor"] is None and _ort() == [False, True] and _tel("A") == _tel("B")
+assert k.telefon_izgara("A", True)["sor"] is None and _ort() == [True, True]                 # ızgaralar aynı: sorulmaz
+k.telefon_izgara("A", False); _tel("A", _uyku); assert (_ilki("A"), _ilki("B")) == ("bilgisayar", "guc")
+assert k.telefon_izgara("A", True)["sor"] == ["B"] and _ort() == [False, True] and _ilki("A") == "bilgisayar"      # vazgeçilirse bir şey değişmez
+k.telefon_izgara("A", True, "ortak"); assert _ilki("A") == "guc" and _ort() == [True, True]
+_yd = lambda: [x["tuslar"][0]["is"] for x in k.deste_semalar() if x["ad"] == "Önceki ızgara" and x["tum"]]
+assert _yd() == ["bilgisayar"]
+k.telefon_izgara("A", False); _tel("A", _uyku); k.telefon_izgara("A", True, "telefon")
+assert _ilki("A") == _ilki("B") == "bilgisayar" and _yd() == ["guc"]
+k.telefon_izgara("A", False); k.telefon_izgara("B", False); _tel("A", _guc)
+assert k.telefon_izgara("A", True)["sor"] is None and _ilki("A") == "guc" == app.s["deste"]["tuslar"][0]["is"] and _ilki("B") == "bilgisayar"      # ortağı kullanan yok
+_e = _tel("A"); _tel("A", _uyku)
+try: _tel("A", {**_guc, "imza": _e["imza"]}); assert False
+except ValueError: assert _ilki("A") == "bilgisayar"          # eski düzenin üstüne kaydedilmez
+_tel("B", {"tuslar": [{"is": "sema", "d": "E", "ad": "E"}]}); r.ad_degisti(app.s, "sema", "E", "Y"); assert _tel("B")["tuslar"][0]["d"] == "Y"
+assert k.telefon_ad("B", "C")["telefonlar"][1] == {"ad": "C", "ortak": False} and _ilki("C") == "sema"
+app.s["phone_tokens"], app.s["deste"], app.s["deste_semalar"] = _tl, _dy, _sy
 # sayfayı açan programlar: bir program tek sayfada; öndeki program yalnızca bağlı sayfa varken telefona gider
 import studio.kopru_telefon as _kt
 _fe, _kt.foreground_exe = _kt.foreground_exe, lambda: "FC27.exe"
@@ -598,6 +626,24 @@ const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new 
 esit(desteGecisi(null, 0, 2), [{ no: 2, geri: 0 }, 2]); esit(desteGecisi({ no: 2, geri: 0 }, 2, -1), [null, 0]);
 esit(desteGecisi({ no: 2, geri: 0 }, 1, -1), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }, 2, 1), [{ no: 1, geri: 0 }, 1]);
 esit(desteGecisi(null, 2, 2), [null, null]); esit(desteGecisi({ no: 2, geri: 0 }, 1, 2), [{ no: 2, geri: 1 }, 2]); esit(desteGecisi(null, 1, -1), [null, null]);
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # telefonda kayıt: art arda kayıtlar birbirine çakışmaz; başka telefonda değişen düzenin üstüne yazılmaz, yenisi gelir; yarım iş varken beklenir
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = _d[_d.index("let desteImza"):_d.index("// ---- sürükleyip taşıma")] + _d[_d.index("const desteYarim"):_d.index("// ana yoklamada gelmeyen")] + """
+let pc = { n: 0, imza: "0" }, deste = { ...pc }, desteDuzen = false, surukle = null, kapanan = 0; desteImza = "0";
+const form = { hidden: true }, $ = (k) => k === "deste-form" ? form : { open: false }, bos = () => {}, desteCiz = bos, desteYon = bos, desteVeri = bos, desteOku = bos, desteKaranlik = () => false;
+const formKapat = () => { form.hidden = true; kapanan++; }, bekle = () => new Promise((t) => setTimeout(t, 5));
+const py = async () => { await bekle(); return { ...pc }; }, yaz = (n) => { pc = { n, imza: String(n) }; };
+const eylem = async (ad, d) => { await bekle(); if (d.imza !== pc.imza) return null; yaz(d.n); return { ...pc }; };
+const esit = (a, b) => { if (String(a) !== String(b)) throw new Error(a + " != " + b); };
+(async () => {
+  esit(await Promise.all([1, 2, 3].map((n) => desteKaydet({ ...deste, n }))), "true,true,true"); esit([pc.n, deste.n, desteImza], "3,3,3");
+  yaz(7); form.hidden = false; esit(await desteKaydet({ ...deste, n: 4 }), false); esit([pc.n, deste.n, kapanan], "7,7,1");
+  esit(await desteKaydet({ ...deste, n: 8 }), true); esit(pc.n, 8);
+  yaz(9); desteDuzen = true; desteYokla("9"); await bekle(); await bekle(); await bekle(); esit(deste.n, 8);
+  desteDuzen = false; desteYokla("9"); await bekle(); await bekle(); await bekle(); esit([deste.n, desteImza], "9,9");
+})().catch((e) => { console.error(e); process.exit(1); });
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # yalnızca görünen sayfanın (ve sağdaki sabit şeridin) verisi okunur; form açıkken ve ekran kararınca hiçbiri

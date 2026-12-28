@@ -23,10 +23,13 @@ from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
 from .ozellikler import KAPALI
 from .tuslar import combo_codes, combo_keys, foreground_exe, KEYS
 
+DESTE_ESKI = "Izgara başka bir telefonda değişti. Yeni hâli yüklendi, değişikliğini yeniden yap."
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 
 
 class KopruTelefon:
+    _deste_kilit = threading.Lock()          # okuyup karşılaştırıp yazma bölünmesin
+
     # ================= Telefon kumandası =================
     def _telefon_kur(self):
         """Ayar açıksa ve sunucu çalışmıyorsa başlatır; hata metni ya da None."""
@@ -121,7 +124,7 @@ class KopruTelefon:
             secili = ""
         adres = f"http://{secili or yerel_ip()}:{t.port if t else tel_mod.PORT}"
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
-                "telefonlar": [x["ad"] for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
+                "telefonlar": [{"ad": x["ad"], "ortak": not x.get("deste")} for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
                 "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")), "uac": bool(self._app.s.get("phone_uac")),
                 "uzak": bool(self._app.s.get("phone_tunnel")),
                 "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
@@ -261,20 +264,35 @@ class KopruTelefon:
     def _uygulama_ekli(self, ac):
         s = self._app.s
         return any(k["ac"] == ac for k in s["screen_items"]) or any(
-            t and t["is"] == "ac" and t["d"] == ac for d in (s["deste"], *s["deste_semalar"]) for t in d["tuslar"])
+            t and t["is"] == "ac" and t["d"] == ac for d in (s["deste"], *s["deste_semalar"], *(x["deste"] for x in s.get("phone_tokens", []) if x.get("deste"))) for t in d["tuslar"])
 
     @staticmethod
     def _listede(ac):
         return any(u["ac"] == ac for u in ekranda.uygulamalar())
 
+    def _ozel(self):
+        """İsteği yollayan telefonun kaydı; ortak ızgarayı kullanıyorsa None."""
+        ad = getattr(self._telefon.arayan, "ad", "") if self._telefon else ""
+        return next((x for x in self._app.s.get("phone_tokens", []) if x["ad"] == ad and x.get("deste")), None)
+
+    def _deste_al(self):
+        return (self._ozel() or self._app.s)["deste"]
+
+    def _deste_yaz(self, d):
+        ozel = self._ozel()
+        if ozel:
+            self._telefon.izgara_yaz(ozel["ad"], d)
+        else:
+            self._app.s["deste"] = d
+        return {**d, "imza": deste_mod.imza(d)}
+
     def deste(self):
-        s = self._app.s
-        s["deste"] = deste_mod.temizle(s["deste"], lambda ac: True)      # eski sürümde kaydedilmiş düzen yeni biçime geçer
-        return s["deste"]
+        with self._deste_kilit:
+            return self._deste_yaz(deste_mod.temizle(self._deste_al(), lambda ac: True))      # eski sürümde kaydedilmiş düzen yeni biçime geçer
 
     def _ondeki(self):
         """Öndeki programın adı; ızgarada hiçbir sayfa programa bağlı değilse None (telefona boşuna gitmesin)."""
-        return foreground_exe().lower() if self._app.s["deste"].get("programlar") else None
+        return foreground_exe().lower() if self._deste_al().get("programlar") else None
 
     def tel_programlar(self):
         """Izgara sayfasına bağlanabilecek, şu an açık programlar."""
@@ -287,14 +305,47 @@ class KopruTelefon:
         return deste_mod.temizle(d, lambda ac: self._uygulama_ekli(ac) or yeni(ac))
 
     def deste_kaydet(self, d):
-        self._app.s["deste"] = self._deste_temiz(d)
+        """d["imza"]: telefonun elindeki düzenin imzası; o arada değiştiyse kaydedilmez."""
+        yeni, eski = self._deste_temiz(d), d.get("imza") if isinstance(d, dict) else None
+        with self._deste_kilit:
+            if eski and eski != deste_mod.imza(self._deste_al()):
+                raise ValueError(DESTE_ESKI)
+            y = self._deste_yaz(yeni)
         self._kaydet()
-        return self._app.s["deste"]
+        return y
+
+    def telefon_izgara(self, ad, ortak, kalan=None):
+        """Telefon ortak ızgarayı mı kullansın. İkisi farklıysa ve ortağı kullanan başka telefon varsa yanıtta "sor" (onların adları) gelir;
+        kalan: "ortak" ya da "telefon" ile yeniden çağrılır, silinen ızgara YEDEK şemasına gider."""
+        s, sor = self._app.s, None
+        with self._deste_kilit:
+            kendi = next((x.get("deste") for x in s.get("phone_tokens", []) if x["ad"] == ad), None)
+            temiz = lambda d: deste_mod.temizle(d, lambda ac: True)
+            if self._telefon and not ortak and not kendi:
+                self._telefon.izgara_yaz(ad, temiz(s["deste"]))
+            elif self._telefon and ortak and kendi:
+                kendi, genel = temiz(kendi), temiz(s["deste"])
+                otekiler = [x["ad"] for x in s["phone_tokens"] if not x.get("deste")]
+                if kendi != genel and otekiler and kalan not in ("ortak", "telefon"):
+                    sor = otekiler
+                else:
+                    if kendi != genel and otekiler:
+                        self._sema_yaz(deste_mod.YEDEK, True, kendi if kalan == "ortak" else genel)
+                    if not otekiler or kalan == "telefon":
+                        s["deste"] = kendi
+                    self._telefon.izgara_yaz(ad, None)
+        self._kaydet()
+        return {**self.telefon(), "sor": sor}
 
     def deste_semalar(self):
         s = self._app.s
         s["deste_semalar"] = [{**x, "tuslar": t["tuslar"], "yan": t["yan"]} for x in s["deste_semalar"] for t in [deste_mod.temizle(x, lambda ac: True)]]
         return s["deste_semalar"]
+
+    def _sema_yaz(self, ad, tum, d):
+        oteki = [x for x in self._app.s["deste_semalar"] if (x["ad"], x["tum"]) != (ad, tum)]
+        yeni = {"ad": ad, "tum": tum, **{k: d[k] for k in ("boy", "boylar", "yan", "tuslar")}}
+        self._app.s["deste_semalar"] = sorted([*oteki, yeni], key=lambda x: (tr_key(x["ad"]), x["tum"]))
 
     def deste_sema_kaydet(self, ad, tum, d):
         """Düzeni adla saklar (tum: bütün sayfalar, değilse d tek sayfadır); aynı adlı eskisinin yerine geçer. Yeni listeyi döndürür."""
@@ -304,8 +355,7 @@ class KopruTelefon:
         oteki = [x for x in self._app.s["deste_semalar"] if (x["ad"], x["tum"]) != (ad, tum)]
         if len(oteki) >= deste_mod.SEMA_EN_COK:
             raise ValueError(f"En çok {deste_mod.SEMA_EN_COK} şema saklanır: önce birini sil")
-        yeni = {"ad": ad, "tum": tum, **{k: d[k] for k in ("boy", "boylar", "yan", "tuslar")}}
-        self._app.s["deste_semalar"] = sorted([*oteki, yeni], key=lambda x: (tr_key(x["ad"]), x["tum"]))
+        self._sema_yaz(ad, tum, d)
         self._kaydet()
         return self._app.s["deste_semalar"]
 

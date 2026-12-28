@@ -434,6 +434,9 @@ assert ist("/api/durum", [], A)[0] == 200
 s["phone_tokens"].append({"ad": "Tablet", "ozet": "x"})
 assert t.ad_degistir("Telefon", "Tablet") and t.ad_degistir("Telefon", "  ") is None and t.telefonlar() == ["Telefon", "Tablet"]
 assert t.ad_degistir("Telefon", " Pixel ") is None and t.telefonlar() == ["Pixel", "Tablet"] and ist("/api/durum", [], A)[0] == 200
+K.guc = lambda s, a: t.arayan.ad
+assert ist("/api/guc", [True], A)[1] == "Pixel"      # köprü hangi telefonun sorduğunu bilir (ızgara telefona göre)
+K.guc = lambda s, a: bool(a)
 t.ad_degistir("Pixel", "Telefon"); t.unut("Tablet")
 from studio import telefon as _tm
 import re
@@ -575,7 +578,7 @@ const c = vm.createContext({ $: (k) => og[k] ??= { hidden: k === "kod-ekran", cl
   document: { body: { classList: { toggle() {} } } }, matchMedia: () => ({ matches: true, addEventListener() {} }), screen: { orientation: { type: "portrait-primary", addEventListener() {} } } });
 c.window = c;
 vm.runInContext(bolum("telefon.js", "// ---- telefonu bilgisayarın ek ekranı yap", "// ---- ses: çıkış cihazı"), c);
-vm.runInContext(bolum("deste.js", "// ---- açılış: telefon yatayken", "// shortcut: düzen sayfa açılırken"), c);
+vm.runInContext(bolum("deste.js", "// ---- açılış: telefon yatayken", "let desteOkunuyor"), c);
 const cevir = (yon) => { c.screen.orientation.type = yon + "-primary"; c.desteYon(); return c.desteAcik; };
 esit(cevir("landscape"), true); esit(cevir("portrait"), false);
 og["ek-ekran-ac"].onclick(); esit(acilan, 1);

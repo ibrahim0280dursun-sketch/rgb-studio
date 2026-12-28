@@ -492,6 +492,7 @@ class _Istek(DosyaIstegi):
         except (ValueError, RecursionError):
             return self._yanit(400, {"hata": "Gövde JSON liste olmalı"})
         try:
+            tel.arayan.ad = tel.anahtarin_adi(self.headers.get("X-Anahtar", ""))
             sonuc = getattr(tel.kopru, ad)(*args)
             ham = json.dumps(sonuc, ensure_ascii=False).encode("utf-8")
         except Exception as e:
@@ -519,6 +520,7 @@ class Telefon:
         self.acik = False
         self._sunucu = None
         self._kilit = threading.Lock()
+        self.arayan = threading.local()        # .ad: o anki isteği yollayan telefon (ızgara telefona göre değişir)
         self._kod, self._kod_bitis, self._kod_deneme, self._kod_uzak = None, 0, 0, False
         self._udp = None
         self._uzak = self.tunel = None
@@ -603,6 +605,12 @@ class Telefon:
         with self._kilit:
             self.s["phone_tokens"] = [t for t in self.s.get("phone_tokens", []) if t["ad"] != ad]
             self.kaydet()
+
+    def izgara_yaz(self, ad, deste):
+        """Telefonun kendi ızgarası; None: ortak ızgaraya döner. Kaydetmek çağırana kalır."""
+        with self._kilit:
+            self.s["phone_tokens"] = [{**{k: v for k, v in t.items() if k != "deste"}, **({"deste": deste} if deste else {})} if t["ad"] == ad else t
+                                      for t in self.s.get("phone_tokens", [])]
 
     def ad_degistir(self, eski, yeni):
         """Telefonun adını değiştirir; hata metni ya da None."""

@@ -33,6 +33,23 @@ sayfalar.telefon = (() => {
       if (v.acik && v.uzak && !v.uzak_hazir) uzakBekle = setTimeout(() => { if (k.isConnected) yenile(); }, 2000);
     }
 
+    // Python: telefon_izgara; ızgaralar farklıysa ("sor") hangisinin kalacağı sorulur
+    async function izgaraSec(ad, ortak) {
+      let r = await py("telefon_izgara", ad, ortak);
+      if (r.sor) {
+        const p = pencereAc("Hangi ızgara kalsın?", true), sec = el("div", "dizi esit"), liste = el("ul", "metin");
+        sec.style.setProperty("--n", 3);
+        liste.append(el("li", null, "Ortak ızgarayı kullan: bu telefonun ızgarası silinir."), el("li", null, "Bu telefonunkini ortak yap: yukarıdaki telefonların ızgarası da bununla değişir."));
+        p.govde.append(el("p", "metin", `"${ad}" telefonunun yatay ızgarası ortak ızgaradan farklı.`), el("p", "metin", "Ortak ızgarayı kullananlar: " + r.sor.join(", ")), liste,
+          aciklama("Silinen ızgara \"Önceki ızgara\" adıyla saklanır; telefonda Düzenle > Sayfalar > Tüm sayfalar'dan geri yüklenir."));
+        sec.append(dugme("Vazgeç", "", () => p.kapat(null)), dugme("Bu telefonunkini ortak yap", "", () => p.kapat("telefon")), dugme("Ortak ızgarayı kullan", "onay", () => p.kapat("ortak")));
+        p.alt.append(sec);
+        const kalan = await p.bitti;
+        if (kalan) r = await py("telefon_izgara", ad, true, kalan);
+      }
+      ciz(r);
+    }
+
     function ciz(v) {
       cizili = imza(v);
       const parca = [onayKutusu("Telefondan kontrole izin ver", v.acik, async a => {
@@ -82,16 +99,17 @@ sayfalar.telefon = (() => {
         izgara.append(bagla, izinler);
         parca.push(izgara, el("div", "baslik-alt", "Telefonlar"));
         if (!v.telefonlar.length) parca.push(aciklama("Henüz eşleşmiş telefon yok."));
-        for (const ad of v.telefonlar) {
+        else parca.push(ipucu("Yatay ızgarası senkronize edilen telefonlar aynı tuşları gösterir; birinde yapılan değişiklik hepsine geçer. İşareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder."));
+        for (const { ad, ortak } of v.telefonlar) {
           const satir = el("div", "satir");
-          satir.append(el("span", "ad", ad), dugme("✎  Ad değiştir", "", async () => {
+          satir.append(el("span", "ad", ad), onayKutusu("Yatay ızgara senkronize edilsin", ortak, a => izgaraSec(ad, a)), dugme("✎  Ad değiştir", "", async () => {
             const yeni = await sor("Telefonun adı", ad);
             if (yeni === null) return;
             const r = await py("telefon_ad", ad, yeni);
             if (r.uyari) bilgi(r.uyari);
             ciz(r);
           }), dugme("Unut", "tehlike", async () => {
-            if (await onayla(`"${ad}" unutulsun mu? Bu telefon yeniden eşleşmeden kontrol edemez.`, "Unut", true)) ciz(await py("telefon_unut", ad));
+            if (await onayla(`"${ad}" unutulsun mu? Bu telefon yeniden eşleşmeden kontrol edemez.${ortak ? "" : " Bu telefona özel yatay ızgara da silinir."}`, "Unut", true)) ciz(await py("telefon_unut", ad));
           }));
           parca.push(satir);
         }

@@ -674,11 +674,21 @@ new ResizeObserver(() => { if ($("deste-sayfalar").clientWidth) desteSayfaya(Mat
 $("deste-duzenle").onclick = () => { desteDuzen = !desteDuzen; desteCiz(); };
 
 // yanıt beklenmeden çizilir; kaydedilemezse eski düzene döner
+// art arda kayıtlar sırayla gider: her biri öncekinin imzasını taşımalı, yoksa kendi değişikliği başka telefonunki sanılır
+let desteImza = "", desteSon = Promise.resolve(), kayitNo = 0;
 async function desteKaydet(yeni) {
-  const eski = deste;
+  const eski = deste, no = ++kayitNo;
   deste = yeni; desteCiz();
-  const d = await eylem("deste_kaydet", yeni);
-  deste = d || eski;
+  const is = desteSon = desteSon.then(() => eylem("deste_kaydet", { ...yeni, imza: desteImza })).then((d) => { if (d) desteImza = d.imza; return d; });
+  const d = await is;
+  if (no !== kayitNo) return !!d;         // arkasından yeni kayıt geldi: düzeni o yazar
+  const guncel = d || await py("deste").catch(() => null);
+  if (no !== kayitNo) return !!d;
+  deste = guncel || eski;
+  if (!d && guncel && guncel.imza !== desteImza) {      // başka telefonda değişmiş: açık form eski düzene göre
+    desteImza = guncel.imza;
+    if (!$("deste-form").hidden) formKapat();
+  }
   desteYon();
   return !!d;
 }
@@ -1112,16 +1122,24 @@ function desteYon() {
 screen.orientation?.addEventListener("change", desteYon);
 YATAY.addEventListener("change", desteYon);
 
-// shortcut: düzen sayfa açılırken okunur; iki telefon aynı anda düzenlerse son kaydeden kalır, gerekirse yoklamaya eklenir
 let desteOkunuyor = false;
 async function desteOku() {
   if (deste || desteOkunuyor || !anahtar) return desteYon();
   desteOkunuyor = true;
-  try { deste = await py("deste"); } catch (e) { /* sonraki yoklamada yeniden denenir */ } finally { desteOkunuyor = false; }
+  try { deste = await py("deste"); desteImza = deste.imza; } catch (e) { /* sonraki yoklamada yeniden denenir */ } finally { desteOkunuyor = false; }
   desteYon();
 }
-function desteYokla() {
+// başka telefonda ya da bilgisayarda değişen düzen: yarım iş bitince ve kararmış ekran uyanınca gelir
+const desteYarim = () => desteDuzen || surukle || !$("deste-form").hidden || $("pencere").open || desteKaranlik();
+async function desteYenile() {
+  const no = kayitNo, d = await py("deste").catch(() => null);
+  if (!d || no !== kayitNo || desteYarim()) return;
+  deste = d; desteImza = d.imza;
+  desteYon();
+}
+function desteYokla(imza) {
   if (!deste) return desteOku();
+  if (imza && imza !== desteImza && !desteYarim()) desteYenile();
   desteCiz();
   desteVeri();
 }
