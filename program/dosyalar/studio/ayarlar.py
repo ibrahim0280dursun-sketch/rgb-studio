@@ -57,7 +57,7 @@ DEFAULTS = {
     "phone_programs": [],    # telefondan açılabilsin diye bilgisayarda elle eklenen programlar: [{"ad", "ac"}] (ekranda.py)
     "phone_tunnel": False,   # ev dışından erişim (uzak.py)
     "phone_note": None,      # telefonun tünel adresini öğrendiği not: {"konu", "anahtar"} (ilk açılışta üretilir)
-    "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet"}]
+    "phone_tokens": [],      # eşleşmiş telefonlar: [{"ad", "ozet", "deste": kendi ızgarası (yalnızca senkron kapalıysa)}]
     "known": [],           # görülmüş bölgeler; yeni gelen (ör. RAM) otomatik aktif olur
     "fans": [],            # fan bağlı bölgeler
     "color_order": {},     # {bölge: "BGR"} renk kanalı sırası düzeltmesi

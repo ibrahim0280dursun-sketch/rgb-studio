@@ -12,10 +12,14 @@ müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görün
 `karanlik_saat`: ekran kararınca loş saat görünsün. Görünüşü `SAAT`: `saat_kay` (kendiliğinden kayma: yatay bir kenardan ötekine, dikey, sabit), `saat_x` / `saat_y` (yeri, %; kaydığı yönde kullanılmaz), `saat_boy`, `saat_isik`.
 `programlar`: sayfa sırasıyla program adları ([["fc27.exe"], [], ...]); o program öne gelince ızgara o sayfaya geçer. Bir program tek sayfadadır.
 
+Ortak ızgara ayar `deste`dir; senkronu kapalı telefonunki kendi kaydında durur (`phone_tokens`, "deste"). `imza`: telefon değişikliği bununla görür, eski düzenin üstüne kaydedemez.
+
 Şema (ayar `deste_semalar`): adla saklanan düzen. `tum` ise bütün sayfalar (boylar ve sağdaki şeritle), değilse tek sayfa (`boy`u ve tuşları).
 
 Bağlı olduğu modüller: anahtarlar (ADLAR), ekranda (ADRES), tuslar (combo_codes)
 """
+import hashlib
+import json
 import os
 import re
 
@@ -29,6 +33,7 @@ KARART = (0, 1, 5, 15)             # dakika; 0: hiç
 SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y": (50, 0, 100), "saat_boy": (22, 14, 36), "saat_isik": (54, 30, 85)}      # ilki varsayılan (deste.js `SAAT` ile aynı); boy ve ışık: %
 EN_COK_SAYFA = 15                  # deste.js DESTE_SAYFA ile aynı
 SEMA_EN_COK = 50
+YEDEK = "Önceki ızgara"            # senkron seçiminde silinen ızgaranın şeması
 KAYAN = ("parlaklik", "hiz", "fan", "ses")
 WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
@@ -95,6 +100,10 @@ def _programlar(ham):
     return l
 
 
+def imza(d):
+    return hashlib.sha256(json.dumps(d, sort_keys=True).encode()).hexdigest()[:16]
+
+
 def ad_degisti(s, is_, eski, yeni):
     """Işık şemasının / makronun adı değişti: ızgaradaki ve kayıtlı düzenlerdeki tuşu da izler; kullanıcının verdiği ad kalır. s: ayarlar."""
     def tus(t):
@@ -107,6 +116,7 @@ def ad_degisti(s, is_, eski, yeni):
     def izle(d):
         return {**d, "tuslar": [tus(t) for t in d["tuslar"]], **({"yan": [tus(t) for t in d["yan"]]} if d.get("yan") else {})}
     s["deste"], s["deste_semalar"] = izle(s["deste"]), [izle(x) for x in s["deste_semalar"]]
+    s["phone_tokens"] = [{**t, "deste": izle(t["deste"])} if t.get("deste") else t for t in s.get("phone_tokens", [])]
 
 
 def temizle(d, uygulama_mi):

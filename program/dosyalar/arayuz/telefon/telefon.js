@@ -937,7 +937,7 @@ async function yokla() {
     isik = i;
     ciz();
     window.desteProgram?.(d.ondeki);
-    window.desteYokla?.();
+    window.desteYokla?.(d.deste);
     pcSekme();
   } catch (e) {                      // şerit ya da kod ekranı py içinde açıldı
     if (e.message !== ULASILMIYOR) return;
