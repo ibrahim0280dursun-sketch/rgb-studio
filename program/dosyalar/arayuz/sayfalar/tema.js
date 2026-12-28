@@ -12,6 +12,9 @@ sayfalar.tema = (() => {
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili", noktali: "Noktalı", basamak: "Basamak", kabartma: "Kabartma", halka: "Halka", elmas: "Elmas", isi: "Isı" };
+  const KART = { klasik: "Klasik", cam: "Cam", minimal: "Minimal", futuristik: "Fütüristik", neon: "Neon", kosebent: "Köşebent", piksel: "Piksel", kabartma: "Kabartma", katmanli: "Katmanlı", cift: "Çift çizgi", gecisli: "Geçişli", bilet: "Bilet", bant: "Yan bant", kesikli: "Kesikli", teknik: "Teknik" };
+  const BASLIKTA = { sade: "Sade", altcizgi: "Alt çizgi", serit: "Şerit", cubuk: "Çubuk", etiket: "Etiket", parantez: "Parantez", neon: "Neon", gecisli: "Geçişli", gosterge: "Gösterge", kanatli: "Kanatlı", kesik: "Kesik", noktali: "Noktalı", cerceveli: "Çerçeveli", fosforlu: "Fosforlu", golgeli: "Gölgeli" };
+  const YER = { sol: "Solda", orta: "Ortada", sag: "Sağda" };
   const KIMDEN = { tasarim: "Tasarımınki", tema: "Temanınki" };        // kendi düğmesinin rengi, köşesi, hareketi
   let acikSekme = "Renkler";                  // sayfa yeniden çizilince ve sonraki gelişte aynı sekme açılır
   let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
@@ -434,7 +437,11 @@ sayfalar.tema = (() => {
     const kendi = (tur, ...ek) => ikili(TASARIM[tur].baslik, [tur, ...ek], (h, ciz) => kendiBolum(tur, h, ciz), ciz => dugme(`＋  ${TASARIM[tur].yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, t)));
     const SEKMELER = {
       "Renkler": [genis(kart("Renkler", uyumNot, renkler()))],
-      "Tasarım": [genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
+      "Tasarım": [
+        kart("Kart tasarımı", ipucu("Panellerin ve pencerelerin yalnızca dış çizimi değişir, renkler temanınkidir. Minimal, Köşebent, Yan bant ve Teknik hep köşelidir; Fütüristik, Piksel ve Bilet'te kart köşesi ayarı kesiğin boyudur."),
+          ikiliSecim("Çizim", KART, "kart_tasarim")),
+        kart("Başlık tasarımı", ikiliSecim("Çizim", BASLIKTA, "baslik_tasarim"), ikiliSecim("Yeri", YER, "baslik_yer")),
+        genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
       "Yazı tipi": [genis(kart("Yazı tipi", ikili("Yazı tipi", ["font"], yaziTipi)))],
       "Düğmeler": [
         kart("Üzerine gelince", ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
@@ -474,6 +481,7 @@ sayfalar.tema = (() => {
     duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), sag);
     kok.replaceChildren(duzen);
     listeCiz();
+    liste.children[v.temalar.indexOf(secili)].scrollIntoView({ block: "nearest" });
   }
   const tazele = async () => { v = await py("temalar"); ciz(); };
 

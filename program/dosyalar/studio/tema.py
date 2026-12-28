@@ -18,8 +18,17 @@ THEME_KEYS = (("bg", "Arka plan"), ("card", "Kart"), ("surface", "Yüzey"), ("li
 BUILTIN_THEMES = {   # alfabetik
     "Aydınlık": {"bg": "#eceef4", "card": "#ffffff40", "surface": "#e4e7ef", "line": "#c9cfdc",
                  "accent": "#6d4aff", "accent2": "#38bdf8", "heading": "#6d4aff33", "text": "#1b1f2e", "danger": "#d63a3a", "success": "#1f9d55"},
+    "Cam": {"bg": "#0a1120", "card": "#16243a59", "surface": "#1b2b45", "line": "#ffffff2e",
+            "accent": "#2f8fe0", "accent2": "#a78bfa", "heading": "#2f8fe033", "text": "#eaf4ff", "danger": "#e0525c", "success": "#2aa66c",
+            "kart_tasarim": "cam", "baslik_yer": "orta", "kart_kose": 80, "dugme_kose": 60, "bulaniklik": 20, "arkaplan": "aurora", "ustune": "isilda", "cubuk": "cam", "surgu": "cam"},
+    "Fütüristik": {"bg": "#05080f", "card": "#0a1626a6", "surface": "#0f2036", "line": "#1c4a6e",
+                   "accent": "#0b84d8", "accent2": "#22e3ff", "heading": "#0b84d833", "text": "#dff6ff", "danger": "#e0405e", "success": "#17a673",
+                   "kart_tasarim": "futuristik", "baslik_tasarim": "gosterge", "kart_kose": 30, "dugme_kose": 0, "font": "Bahnschrift", "ustune": "supur", "basinca": "flas", "cubuk": "neon", "surgu": "neon"},
     "Karanlık": {"bg": "#0e1014", "card": "#16191f40", "surface": "#1f232b", "line": "#2d333d",
                  "accent": "#3b82f6", "accent2": "#38bdf8", "heading": "#3b82f633", "text": "#e6e9ef", "danger": "#d9443f", "success": "#22a35a"},
+    "Minimal": {"bg": "#141416", "card": "#1d1d20cc", "surface": "#26262a", "line": "#3d3d44",
+                "accent": "#787884", "accent2": "#c8c8d0", "heading": "#78788433", "text": "#ededf0", "danger": "#c9484d", "success": "#3f9468",
+                "kart_tasarim": "minimal", "kart_kose": 0, "dugme_kose": 0, "bulaniklik": 0, "hover": 8, "press": 12, "ustune": "altcizgi", "basinca": "bas", "cubuk": "ince", "surgu": "ince"},
     "Mor": {"bg": "#0d0817", "card": "#170f2640", "surface": "#21163a", "line": "#33245a",
             "accent": "#8b5cf6", "accent2": "#38bdf8", "heading": "#8b5cf633", "text": "#f1ebff", "danger": "#d7434f", "success": "#2fa36b"},
 }
@@ -36,19 +45,22 @@ EGRILER = {"kendi": "initial", "duz": "linear", "yumusak": "ease-in-out", "hizla
            "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)"}
 DONGU = {"nabiz": 6, "zipla": 5, "gokkusagi": 14}       # durmadan tekrarlayanlar: bir tur kaç anim_ms sürer
 CUBUKLAR = ("klasik", "neon", "hap", "ince", "cam", "cizgili", "noktali", "basamak", "kabartma", "halka", "elmas", "isi")
+KARTLAR = ("klasik", "cam", "minimal", "futuristik", "neon", "kosebent", "piksel", "kabartma", "katmanli", "cift", "gecisli", "bilet", "bant", "kesikli", "teknik")      # çizimleri: cizim.css
+BASLIKLAR = ("sade", "altcizgi", "serit", "cubuk", "etiket", "parantez", "neon", "gecisli", "gosterge", "kanatli", "kesik", "noktali", "cerceveli", "fosforlu", "golgeli")
 UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "altcizgi", "golge", "ucboyut", "zipla", "gokkusagi", "yok")),
               ("basinca", ("kucul", "bas", "sisir", "cevir", "halka", "dalga", "yaylan", "titre", "flas", "gom", "don", "sek", "negatif", "tara", "yok")),
               ("ustune_sekil", tuple(EGRILER)), ("basinca_sekil", tuple(EGRILER)),
               ("arkaplan", ("duz", "aurora", "spektrum", "we")),
               ("cubuk", CUBUKLAR),       # dikey: sayfaların kaydırma çubuğu
               ("surgu", CUBUKLAR),       # yatay: yüzde kaydırıcıları
+              ("kart_tasarim", KARTLAR), ("baslik_tasarim", BASLIKLAR), ("baslik_yer", ("sol", "orta", "sag")),
               # kullanıcının kendi düğmesi ("kendi") seçiliyken bu özellikler ondan mı gelir, temadan mı
               ("kendi_renk", ("tasarim", "tema")), ("kendi_kose", ("tasarim", "tema")), ("kendi_hareket", ("tasarim", "tema")))
 # kullanıcının HTML ve CSS ile eklediği tasarımlar: temadaki anahtar -> eklenenlerin listesinin ayarı
 TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
 # telefonda ayrı değer alabilen ayarlar (Tema sayfası > "PC + mobil"): temadaki "mobil" yalnızca ayrılanları tutar
 MOBIL = ("font", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "ustune_sekil", "ustune_enuzun", "basinca_ms", "basinca_sekil", "cubuk", "surgu",
-         *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
+         "kart_tasarim", "baslik_tasarim", "baslik_yer", *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
 COLOR_RE = re.compile(r"#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?")

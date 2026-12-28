@@ -25,7 +25,7 @@ input:not([type=range]):not([type=color]) {
 }
 .tus small { max-width: 100%; font-size: .75em; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* stil.css'in kartı: yan yana dizilen bölümler (boşluğu main verir) */
-.kart { margin-bottom: 0; padding: 12px; }
+.kart { margin-bottom: 0; padding: 12px; --ic-ust: 12px; --ic-yan: 12px; --bas-alt: 0px; }
 /* bağlanma: uygulamanın açılış ekranıyla (android/assets/index.html) aynı düzen; halka (halka.js) kod-yer'in ortasında */
 #kod-ekran { position: relative; min-height: 100vh; min-height: 100svh; padding-bottom: calc(20px + var(--alt-pay)); gap: 0; }
 body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yokken yeri de yok */
@@ -58,7 +58,7 @@ body:has(> #kod-ekran:not([hidden])) { padding-bottom: 0; }      /* alt menü yo
 #dosyalar { grid-template-columns: minmax(0, 1fr); }
 #dosyalar:not(:empty) { margin-top: 8px; }
 dialog { user-select: none; }      /* Chrome <dialog> içinde yazı seçimini açar: kaydırıcı sürüklenirken üstündeki yazı seçilmesin */
-#pencere { width: min(420px, calc(100vw - 32px)); box-sizing: border-box; padding: 18px; color: var(--yazi); background: var(--kart-dolu); border: 1px solid var(--cizgi); border-radius: var(--kose); }
+#pencere { width: min(420px, calc(100vw - 32px)); min-width: 0; box-sizing: border-box; padding: 18px; }
 #pencere::backdrop { background: rgba(0, 0, 0, .6); }
 #pencere-yazi { text-align: center; font-weight: 600; margin-bottom: 14px; }
 #pencere-govde:not(:empty) { margin-bottom: 14px; }

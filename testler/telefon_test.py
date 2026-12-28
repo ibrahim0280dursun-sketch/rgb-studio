@@ -109,7 +109,7 @@ assert {"ekran_parlaklik", "ekran_parlaklik_ayar", "deste", "deste_kaydet", "des
 assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js", "/gercek-hava.js"):
+for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/cizim.css", "/gorunum.js", "/gercek-hava.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()

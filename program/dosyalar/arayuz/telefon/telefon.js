@@ -1016,7 +1016,7 @@ function sayfaTazele(surum) {
 function durumYaz(d) {
   sayfaTazele(d.surum);
   if (UZAK && d.duvar) d.duvar.dosya = d.duvar.gorsel = null;         // ev dışında video ve büyük görsel indirilmez: önizleme resmi
-  degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
+  degistiyse("gorunum", [d.tema, d.ustune, d.basinca, d.cubuk, d.surgu, d.kart_tasarim, d.baslik_tasarim, d.baslik_yer, d.font, d.font_dosya, d.arkaplan, d.duvar], () => {
     gorunumYaz(d);
     if (KABUK) KABUK.yaz("tema", JSON.stringify(d.tema));      // uygulamanın çubukları ve bilgisayar kapalıyken açılan ekran da aynı temada olsun
   });

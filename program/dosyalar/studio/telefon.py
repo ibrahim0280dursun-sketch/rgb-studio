@@ -228,7 +228,7 @@ class _Istek(DosyaIstegi):
             return self._dosya_ver(yol[7:])
         if yol.startswith("/duvar/"):                # temanın duvar kağıdı: adresi yalnızca eşleşmiş telefon bilir (duvar.ANAHTAR)
             return super().do_GET()
-        if yol in ("/ortak.css", "/stil.css", "/gorunum.js", "/gercek-hava.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
+        if yol in ("/ortak.css", "/stil.css", "/cizim.css", "/gorunum.js", "/gercek-hava.js") or quote(ad) in eklenenler().values():      # sonuncusu: fontlar/<dosya>
             dosya = os.path.join(APP_DIR, "arayuz", ad)
         elif ad in os.listdir(SAYFA_DIR):            # klasör düz: saldırganın yazdığı yol dosya sistemine verilmez (UNC / sürücü)
             dosya = os.path.join(SAYFA_DIR, ad)

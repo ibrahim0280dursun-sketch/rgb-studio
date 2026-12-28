@@ -127,7 +127,7 @@ k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
 
 # --- 4a2) Tema sayfası: kaydetme, doğrulama, eski ayarlardan geçiş, yazı tipi dosyası
 v = k.temalar(); json.dumps(v)
-assert len(v["anahtarlar"]) == 11 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
+assert len(v["anahtarlar"]) == 11 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Cam", "Fütüristik", "Karanlık", "Minimal", "Mor"] and "Segoe UI" in v["fontlar"]
 assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(None, " ", _mor)
 g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
@@ -148,11 +148,18 @@ son = json.dumps(s); r.upgrade_settings(s); assert json.dumps(s) == son and r.th
 s = {"theme": "Mor", "ui_shape": "hafif", "ui_bg": "duz", "ui_bg_alpha": 40, "ui_blur": 14}
 r.upgrade_settings(s); assert s["theme"] == "Mor" and s["user_themes"] == []                     # hiç değiştirilmemiş: kopya yok
 _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
-_css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css"))
+_css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css", "cizim.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
-assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu")] == [15, 15, 12, 12]
+    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu", "kart_tasarim", "baslik_tasarim", "baslik_yer")] == [15, 15, 12, 12, 15, 15, 3]
+# kart ve başlık çizimi: yeni temada bugünkü hâl, bilinmeyen değer oraya döner, kodla taşınır; hazır temalar ayarlarıyla gelir ve eksiksizdir
+_ciz = lambda t: (t["kart_tasarim"], t["baslik_tasarim"], t["baslik_yer"])
+assert _ciz(_mor) == _ciz(r.theme_full({**_mor, "kart_tasarim": "<x>", "baslik_tasarim": ["neon"], "baslik_yer": 5})) == ("klasik", "sade", "sol")
+x = {**_mor, "kart_tasarim": "bilet", "baslik_tasarim": "kesik", "baslik_yer": "sag", "mobil": {"kart_tasarim": "neon", "baslik_yer": "x"}}
+x = r.theme_from_text(r.theme_to_code("Çizim", x))[1]; assert _ciz(x) == ("bilet", "kesik", "sag") and x["mobil"] == {"kart_tasarim": "neon", "baslik_yer": "sol"}
+assert _ciz(k.tema_onizle(x)) == ("bilet", "kesik", "sag") and "#" not in _css.split("Kart ve başlık çizimleri")[1].split("---- Başlık ----")[0].replace("#fff", "").replace("#000", "").replace("#pencere", "")      # renk temadan gelir
+for ad, t in r.BUILTIN_THEMES.items(): assert {a: r.theme_full(t)[a] for a in t} == t and "heading" in t, ad
 # animasyon süresi, şekli ve en uzun süresi: üzerine gelme ile tıklamanınki ayrı; tekrarlayan animasyon süre dolunca tam turda durur
 _anim = lambda **x: [k.tema_onizle({**_mor, "ustune": "nabiz", "anim_ms": 100, **x})["tema"][a] for a in ("--ustune-tur", "--ustune-tekrar")]
 assert _anim() == ["600ms", "5"] and _anim(ustune_enuzun=0) == ["600ms", "infinite"] and _anim(anim_ms=0) == ["0ms", "infinite"]

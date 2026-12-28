@@ -358,7 +358,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 }
 
 /* ================= 13.19: Tema sayfası ================= */
-.tema-sayfa > .kart:first-child { display: flex; flex-direction: column; }
+.tema-sayfa > .kart:first-child { display: flex; flex-direction: column; max-height: calc(100vh - 3 * var(--bosluk) - 2.1em); }      /* sayfa adının altına sığar: uzayan tema listesi kendi içinde kayar */
 .tema-sag, .tema-sekme { display: grid; gap: var(--bosluk); min-width: 0; }
 .tema-sekme { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tema-sekme[hidden] { display: none; }

@@ -58,6 +58,8 @@ const ARAMA = [
   ["tema", "Seçili tema", "görünüm"],
   ["tema", "Renkler", "vurgu zemin"],
   ["tema", "Yazı tipi", "font"],
+  ["tema", "Kart tasarımı", "panel cam fütüristik minimal neon çizim"],
+  ["tema", "Başlık tasarımı", "yeri solda ortada sağda çizim"],
   ["tema", "Köşeler", "yuvarlak çerçeve"],
   ["tema", "Üzerine gelince", "düğme animasyonları hareket parlama"],
   ["tema", "Tıklayınca", "düğme animasyonları hareket koyulaşma"],
