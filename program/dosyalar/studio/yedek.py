@@ -187,7 +187,7 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
             "points": liste(lambda v: [sinir(x) for sinir, x in zip((sayi(0, 110, True), sayi(0, 6000, True)), nokta(v))], 10, 2)})),
         "fan_names": sozluk(ad), "hidden_fans": adlar, "hide_idle_fans": acma}),
     ("Ses çıkışı ve ekolayzır", {
-        "audio_auto": acma, "audio_mic": acma, "audio_order": adlar, "audio_hidden": adlar, "audio_ek": adlar, "audio_names": sozluk(ad),
+        "audio_auto": acma, "audio_mic": acma, "audio_order": adlar, "audio_hidden": adlar, "audio_ek": adlar, "audio_names": sozluk(ad), "pil_uyari": sayi(0, 100, True),
         "eq": temizleyen(dict, eq_temizle),
         "kip_eq": bos(kayit({"dev": kimlik, "bant": bos(temizleyen(list, bant_temizle)), "acik": acma, "yazilan": temizleyen(list, bant_temizle)}))}),
     ("Telefon ızgarası ve kısayolları", {
@@ -201,7 +201,7 @@ GIRMEZ = frozenset((
     "phone_tokens", "phone_note", "phone_host", "license_key",                              # gizli: telefon anahtarları, tünel / adres notu, destekçi anahtarı
     "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac",              # izin: dosya telefona kapı açamasın
     "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev",      # bu bilgisayarın durumu
-    "audio_mic_once", "pawnio_ram", "karsilama", "dev_ads"))
+    "audio_mic_once", "pil_uyarildi", "pawnio_ram", "karsilama", "dev_ads"))
 
 
 # ---- yedekleme ----
