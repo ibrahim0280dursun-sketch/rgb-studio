@@ -11,12 +11,12 @@ kutuphane.we_klasoru = lambda: "C:\\we"
 D = r.DEFAULTS
 assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
 s = {"kapali": []}
-assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 13
+assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 14
 o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
 assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
 o.ayarla(s, "fan", True); assert s["kapali"] == []
 # isteğe bağlı: eski kullanıcıda da kapalı gelir, ötekilerin listesine karışmaz
-assert not D["oto_saat"] and not o.acik({}, "oto_saat"); o.ayarla(s, "oto_saat", True)
+assert not D["bildirim"] and not o.acik({}, "bildirim") and not D["oto_saat"] and not o.acik({}, "oto_saat"); o.ayarla(s, "oto_saat", True)
 assert o.acik(s, "oto_saat") and not o.acik(s, "oto_program") and s["kapali"] == []; o.ayarla(s, "oto_saat", False); assert not o.acik(s, "oto_saat")
 ortak = dict(D); o.ayarla(ortak, "fan", False); assert D["kapali"] == []       # ortak varsayılan liste değişmedi
 for bozuk in ({}, {"kapali": None}, {"kapali": "fan"}, {"kapali": ["eski", 3, ["fan"]]}):
