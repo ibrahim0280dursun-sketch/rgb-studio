@@ -69,3 +69,4 @@
   Yeni test App'i başka yoldan başlatıyorsa `_startup_setup`'ı kapat: yoksa test kopyası kendini Windows başlangıcına yazar.
 - Tek kopya testleri (`surec_test`) 46770 test portunu kullanır; gerçek port (46769) açık duran programa aittir. Portu kullanan yeni test de oraya yazılır: iki dosya aynı anda çalışırsa çakışır.
 - Süre / hız ölçen test dosyası `testleri_calistir.py`'de `TEK`'te durur; ötekiler aynı anda çalışır.
+- Deneme ve ölçümün geçici dosyaları iş bitince silinir. Edge açan betik (geçici olan da) `--inprivate --enable-automation --disable-extensions` verir: yoksa bilgisayardaki tarayıcının kayıtlı parolaları profile kopyalanır (`docs/isler.md`, "Ölçüm").

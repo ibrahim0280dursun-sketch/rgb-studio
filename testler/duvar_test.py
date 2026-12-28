@@ -118,7 +118,7 @@ def edge_calistir(dosyalar, betik, *secenek):
                 kod += f"<script>{f.read()}</script>"
         with open(os.path.join(k, "a.html"), "w", encoding="utf-8") as f:
             f.write(f"<!doctype html><meta charset=utf-8><body>{kod}<script>{betik}</script>")
-        r = subprocess.run([EDGE, "--headless=new", "--disable-extensions", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"), *secenek,
+        r = subprocess.run([EDGE, "--headless=new", "--inprivate", "--enable-automation", "--disable-extensions", "--no-first-run", "--enable-unsafe-swiftshader", "--user-data-dir=" + os.path.join(k, "p"), *secenek,
                             "--dump-dom", "file:///" + os.path.join(k, "a.html").replace("\\", "/")], capture_output=True, timeout=60)
     m = re.search(r"<pre>(.*?)</pre>", r.stdout.decode("utf-8", "replace"), re.S)
     assert m, r.stderr[-500:]

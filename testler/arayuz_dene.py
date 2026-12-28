@@ -4,7 +4,7 @@
                                                http://127.0.0.1:8766/telefon   (telefon sayfası; ?sayfa=2: yatay ızgaranın o sayfası; ?kabuk: Android uygulamasındaymış gibi)
 
 Ayarlar geçici klasördedir. Kopru gerçektir: sayfaya bakmak içindir, dosya seçen ve bilgisayarı değiştiren düğmelere basma."""
-import json, os, sys, threading, time
+import json, os, shutil, sys, tempfile, threading, time
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from sahte import kur, pompala
@@ -121,6 +121,9 @@ def sahte_telefon(kopru):
 
 
 if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
+    tempfile.tempdir = os.path.join(tempfile.gettempdir(), f"rgb_arayuz_dene_{port}")      # araç zorla kapatılır, silemez: aynı klasör açılışta boşaltılır
+    shutil.rmtree(tempfile.tempdir, ignore_errors=True); os.makedirs(tempfile.tempdir)
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
     sahte_ses(r, app)
@@ -129,7 +132,6 @@ if __name__ == "__main__":
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
     Istek.kopru = r.Kopru(app)
     sahte_telefon(Istek.kopru)
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
     threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), partial(Istek, directory=UI)).serve_forever, daemon=True).start()
     print(f"http://127.0.0.1:{port}/index.html", flush=True)
     while True:
