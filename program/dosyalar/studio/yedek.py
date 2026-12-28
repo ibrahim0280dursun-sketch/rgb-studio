@@ -6,7 +6,7 @@ bu bilgisayara özgü durum) hiç yazılmaz, dosyada varsa okunmaz. DEFAULTS'a e
 Dosya güvenilmez sayılır: oku() her şeyi bellekte doğrular ve hiçbir yere yazmaz; zip'teki ad yalnızca beklenen adlardan biriyse kabul edilir,
 zip hiç klasöre açılmaz. Tek bir ayar bile bozuksa dosyanın tamamı reddedilir.
 
-Bağlı olduğu modüller: ayarlar, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), kayit, kipler (SAAT), tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
+Bağlı olduğu modüller: ayarlar, bildirim, deste, dpi, duzen, ekolayzir, ekran_rengi, fan, guncelleme (version_tuple), kayit, kipler (SAAT), tarif, tema, tepkiler, tuslar, yazitipi, yerlesim
 """
 
 import json
@@ -20,6 +20,7 @@ from types import SimpleNamespace
 
 from . import ayarlar, deste, yazitipi
 from .ayarlar import APP_VERSION, ORDERS
+from .bildirim import temizle as bildirim_temizle
 from .dpi import clean_dpi
 from .duzen import esya_temizle, SEKILLER
 from .ekolayzir import bant_temizle, eq_temizle
@@ -169,10 +170,11 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
     ("Işık şemaları", {"layout_presets": liste(kayit({"name": ad}, {"fav": acma, **SAHNE}))}),
     ("Kendi ışık modların", {"custom_modes": liste(kendi_mod)}),
     ("Modlar sayfası", {"kipler": liste(kip), "oto_program": acma, "oto_saat": acma}),
-    ("Tuş tepkileri ve kilit ışıkları", {
+    ("Tuş tepkileri, kilit ışıkları ve bildirim ışığı", {
         "react_kb": ad, "react_ms": ad, "react_colors": liste(renk), "react_light": kayit({}, {"kb": bos(renk), "ms": bos(renk)}),
         "react_time": temizleyen(dict, clean_react_time), "lock_keys": kayit({}, {"caps": acma, "num": acma, "scroll": acma}),
-        "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk}),
+        "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk,
+        "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle)}),
     ("Temalar ve görünüm", {
         "theme": ad, "user_themes": liste(kayit({"name": ad, "colors": temizleyen(dict, theme_full)})), "kendi_dugmeler": tasarimlar,
         "kendi_yataylar": tasarimlar, "kendi_dikeyler": tasarimlar, "renk_kaynak": yazi(10, ("", "duvar", "tema")), "ipucu": ad,
@@ -186,7 +188,7 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
             "points": liste(lambda v: [sinir(x) for sinir, x in zip((sayi(0, 110, True), sayi(0, 6000, True)), nokta(v))], 10, 2)})),
         "fan_names": sozluk(ad), "hidden_fans": adlar, "hide_idle_fans": acma}),
     ("Ses çıkışı ve ekolayzır", {
-        "audio_auto": acma, "audio_mic": acma, "audio_order": adlar, "audio_hidden": adlar, "audio_ek": adlar, "audio_names": sozluk(ad),
+        "audio_auto": acma, "audio_mic": acma, "audio_order": adlar, "audio_hidden": adlar, "audio_ek": adlar, "audio_names": sozluk(ad), "pil_uyari": sayi(0, 100, True),
         "eq": temizleyen(dict, eq_temizle),
         "kip_eq": bos(kayit({"dev": kimlik, "bant": bos(temizleyen(list, bant_temizle)), "acik": acma, "yazilan": temizleyen(list, bant_temizle)}))}),
     ("Telefon ızgarası ve kısayolları", {
@@ -200,7 +202,7 @@ GIRMEZ = frozenset((
     "phone_tokens", "phone_note", "phone_host", "license_key",                              # gizli: telefon anahtarları, tünel / adres notu, destekçi anahtarı
     "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac", "phone_files",            # izin: dosya telefona kapı açamasın
     "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev",      # bu bilgisayarın durumu
-    "audio_mic_once", "pawnio_ram", "karsilama", "dev_ads"))
+    "audio_mic_once", "pil_uyarildi", "pawnio_ram", "karsilama", "dev_ads"))
 
 
 # ---- yedekleme ----
