@@ -10,7 +10,7 @@ Kaldırmak için Windows Ayarlar > Uygulamalar > RGB Studio (ya da programda Sis
 Ayrıntılar: `program/dosyalar/KURULUM REHBERİ.txt`.
 
 ## Geliştirenler
-- Kod: `program/dosyalar/rgb_studio.py` (giriş noktası) ve `program/dosyalar/studio/` (konu konu modüller, harita: `CLAUDE.md`)
+- Kod: `program/dosyalar/rgb_studio.py` (giriş noktası) ve `program/dosyalar/studio/` (konu konu modüller, harita: `docs/harita.md`)
 - Testler: `python testler/testleri_calistir.py` (gerçek ekran / OpenRGB gerekmez)
 - Proje notları, donanım, kurallar, öğrenilen dersler: `PROJE NOTLARI.md`
 - Sürüm geçmişi: `CHANGELOG.md` (eski sürümler git geçmişinde)
