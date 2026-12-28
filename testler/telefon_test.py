@@ -345,6 +345,40 @@ assert list(ek.kareleri_oku(_akis(*_iki).read)) == _iki and not list(ek.kareleri
 assert list(ek.kareleri_oku(io.BytesIO(_akis(*_iki, _iki[0]).getvalue()[:-1]).read)) == _iki                 # yarım kare verilmez
 _n = lambda *t: b"".join(b"\0\0\1" + bytes([0x60 | x]) + b"xx" for x in t)
 assert [ey.bak(_n(*t)) for t in ((9, 7, 8, 5), (9, 5, 7), (6, 1), (7, 8), ())] == [(True, True), (True, False), (False, False), (False, True), (False, False)]
+# kare döngüsü sahte saatle: ekran `degisim` anlarında değişir; dönüş: her karenin (zamanı, yeni görüntü mü)
+def _yayin(degisim, bitis, ana=(), takil=None):
+    an, kalan, giden = [10.0], sorted(10 + x for x in degisim), []
+    class Y:
+        def nv12(self, yeni): return yeni
+        def bekle_oku(self, ms):
+            assert ms > 0
+            var = bool(kalan) and kalan[0] <= an[0] + ms / 1000
+            an[0] = max(an[0], kalan[0]) if var else an[0] + ms / 1000
+            while kalan and kalan[0] <= an[0]: kalan.pop(0)
+            return var
+    class K_:
+        no = ana_no = 0
+        def ver(self, yeni):
+            if an[0] - 10 > bitis: raise OSError("bitti")
+            giden.append((an[0] - 10, yeni)); self.no += 1
+            if self.no in ana: self.ana_no = self.no
+            if self.no == takil: an[0] += .5
+    try: ey.surdur(Y(), K_(), 60, lambda: an[0])
+    except OSError: pass
+    return giden
+_ara = lambda g: [b - a for (a, _), (b, _) in zip(g, g[1:])]
+assert ey.bekleme(5, 5, True, 64) == 1 / 64 and ey.bekleme(5, 5, False, 50) == ey.DURGUN_SN == .25 and ey.bekleme(5.5, 5, False, 50) < 0
+_g = _yayin([], 11); _d = _ara([x for x in _g if x[0] > 1.5])
+assert 58 <= sum(x < 1 for x, _ in _g) <= 61 and [y for _, y in _g] == [True] + [False] * (len(_g) - 1)      # açılışta 1 sn tam hız
+assert len(_d) > 30 and .24 < min(_d) and max(_d) < .256, (min(_d), max(_d))                                 # sonra saniyede 4
+_g = [x for x in _yayin([5.1], 6) if 5.05 < x[0] < 5.9]                                                    # durgunken tek değişiklik: hemen gider, ardından 3 kare
+assert abs(_g[0][0] - 5.1) < 1e-6 and [y for _, y in _g[:5]] == [True] + [False] * 4, _g
+assert all(.012 < x < .019 for x in _ara(_g[:4])) and _ara(_g)[3] > .24, _ara(_g)
+for _hz in (60, 240):                                                                                       # sürekli değişen ekran: 60'ı geçmez, 60'ın altına da düşmez
+    _g = _yayin([i / _hz for i in range(1, _hz * 5)], 4.9); assert 285 <= len(_g) <= 296 and min(_ara(_g)) > .012, (_hz, len(_g), min(_ara(_g)))
+_g = _yayin([i / 60 for i in range(1, 300)], 4.9, takil=100); _d = _ara(_g)
+assert _d[99] >= .5 and all(x > .012 for x in _d[100:]), _d[98:104]                                          # geride kaldı: kareler art arda gitmez
+_g = _yayin([], 6, ana=(65,)); assert sum(x > 1.2 for x, _ in _g) > 60                                       # aradaki anahtar kare de 1 sn tam hızla netleşir
 if sys.platform == "win32" and not _os.environ.get("CI"):       # gerçek yakalama ve kodlama (GitHub'ın sunucusunda ekran kartı yok): ana ekrandan birkaç kare
     _gr = ek.EkEkran(); _yer, ek.yer = ek.yer, lambda: fare_mod.ekranlar()[0]
     _gk = _gr._yakala(); _kr = [next(_gk) for _ in range(30)]; _gk.close(); ek.yer = _yer
@@ -393,6 +427,9 @@ _sonra = int(_paket(_f1)[1]); assert _sonra == 2 * 10 ** 6, _sonra      # aradak
 def _dokun(k, o): h = json.dumps(o).encode(); k.sendall(len(h).to_bytes(2, "big") + h)
 _dokun(_k1, [["p", 0, 0], ["b", "mouse:left", True], ["p", 65535, 99999]]); _bekle(lambda: _girdi)
 assert _girdi == [[["m", 2560, 0], ["b", "mouse:left", True], ["m", 4159, 719]]], _girdi
+_yr, ek.yer = ek.yer, lambda: _yc.append(1) or (_yr() if len(_yc) > 1 else None)      # monitörün yeri 1 sn saklanır; bulunamadıysa saklanmaz
+_yc = []; _ek._yer = None; assert [_ek.kutu() for _ in range(4)] == [None] + [_yr()] * 3 and len(_yc) == 2
+_ek._yer = _ek._yer[0] - 1.1, (0, 0, 1, 1); assert _ek.kutu() == _yr() and len(_yc) == 3; ek.yer = _yr
 def _izinsiz(s): raise PermissionError("izin yok")
 K._fare_izni = _izinsiz; _dokun(_k1, [["p", 1, 1]]); _dokun(_k1, [["p", 2, 2]]); _k1.sendall(b"\0\0" * 5); _yazi = []
 for _ in range(20):
@@ -400,7 +437,7 @@ for _ in range(20):
 assert _yazi == [b"izin yok"] and len(_girdi) == 1                    # yazı bir kez gider, dokunuş uygulanmaz
 _k2, _f2, _kod = _ekrana("ucuncu"); assert _kod == 409 and '"Telefon"' in json.loads(_f2.read())["hata"]
 _k3, _f3, _kod = _ekrana(A); assert _kod == 200 and _ekran == [(1600, 720), "kapat", (1600, 720)]      # aynı telefon: önce eskisi kapanır
-_k3.close(); _f3.close(); _bekle(lambda: not _ek.yayin); assert _ekran[-1] == "kapat"
+_ek.kutu(); assert _ek._yer; _k3.close(); _f3.close(); _bekle(lambda: not _ek.yayin); assert _ekran[-1] == "kapat" and not _ek._yer
 _k4, _f4, _kod = _ekrana("ucuncu"); t.unut("Üçüncü"); _bekle(lambda: not _ek.yayin); assert _kod == 200 and _ekran[-1] == "kapat"
 _k5, _f5, _kod = _ekrana(A); _ek.durdur(); assert _kod == 200 and not _ek.yayin and _ekran[-1] == "kapat"      # program kapanırken ekran kapanmış olur
 ek.ekrani_ac = lambda en, boy: "açılmadı"

@@ -31,7 +31,8 @@ ESKI = os.path.join(APP_DIR, "runtime", "ffmpeg.exe")            # eskiden gör�
 KISA_KENAR = 720                 # telefonun küçük ekranında yazılar okunsun
 SINIR = 20                       # bu kadar kare onaysızsa (~1/3 sn) telefon yetişene kadar beklenir, yayın yeni anahtar kareyle sürer
 # anahtar kare ötekilerin ~10 katıdır, her gelişi Wi-Fi'de takılma demek: 10 sn'de bir. Küçültmek yazıları bulandırıyor.
-# 600 kareden uzun aralığı AMD kodlayıcısı kabul etmeyebilir
+# 600 kareden uzun aralığı AMD kodlayıcısı kabul etmeyebilir. Kare sayısıyla ölçülür, durgun ekranda uzar: TCP kare yitirmez, yeni yayın da
+# anahtar kareyle başlar, yani telefon aradakini beklemez
 ANAHTAR_SN = 10
 
 
@@ -172,6 +173,7 @@ class EkEkran:
         self._kilit = threading.Lock()
         self.yayin, self._kesen, self._surec = "", None, None
         self._bekleyen, self._uzak = 0, False
+        self._yer = None                               # (an, kutu)
 
     def baslat(self):
         """Program yayın sırasında çöktüyse açık kalan ekranı kapatır; artık kullanılmayan FFmpeg'i (110 MB) siler."""
@@ -196,6 +198,7 @@ class EkEkran:
         except (OSError, subprocess.TimeoutExpired) as e:
             write_log(f"Ek ekran: {e!r}", "ek ekran")
             hata = "Ek ekran açılamadı"
+        self._yer = None
         if hata:
             self.kapat(kesen)
         return hata
@@ -209,7 +212,14 @@ class EkEkran:
             surec.kill()
         ekrani_kapat()
         with self._kilit:
-            self.yayin, self._kesen, self._surec = "", None, None
+            self.yayin, self._kesen, self._surec, self._yer = "", None, None, None
+
+    def kutu(self):
+        """`yer()`; her parmak hareketinde bütün monitörler sayılmasın diye 1 sn saklanır."""
+        an, sakli = time.monotonic(), self._yer
+        if not sakli or not sakli[1] or an - sakli[0] > 1:
+            sakli = self._yer = an, yer()
+        return sakli[1]
 
     def kes(self):
         kesen = self._kesen

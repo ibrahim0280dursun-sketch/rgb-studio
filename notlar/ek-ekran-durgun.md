@@ -1,0 +1,1 @@
+- Telefon ek ekran olarak kullanılırken görüntü değişmiyorsa artık saniyede 60 yerine 4 kare gidiyor: telefonun pili, Wi-Fi ve ekran kartı boşuna çalışmıyor. Görüntü değişince yeni kare beklemeden yollanıyor.
