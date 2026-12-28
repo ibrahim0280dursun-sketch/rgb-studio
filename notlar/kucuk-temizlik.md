@@ -1,3 +1,0 @@
-- Bir ayarı değiştirince ayar dosyası daha çabuk yazılıyor.
-- Duvar kağıdındaki yazılar yalnızca değişince yenileniyor ve ses çubukları daha az işlemci kullanıyor. Kayıtlı tasarımına geçmesi için onu Duvar kağıdı sayfasında yeniden uygula.
-- Ev dışı bağlantı sorunsuzken daha seyrek denetleniyor (20 yerine 60 saniyede bir). Kopan bağlantının fark edilmesi biraz daha uzun sürebilir.

@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 14.111
+- Telefon ek ekran olarak kullanılırken görüntü değişmiyorsa artık saniyede 60 yerine 4 kare gidiyor: telefonun pili, Wi-Fi ve ekran kartı boşuna çalışmıyor. Görüntü değişince yeni kare beklemeden yollanıyor.
+- Ekran rengi ve duvar kağıdından ışıklar daha az işlemci kullanır; renkler aynı kalır. Bu iki mod artık numpy paketini ister: paket eksikse Işıklar sayfası bunu yazar, Sistem sayfasından kurulur.
+- Aynı anda çıkan iki hata artık günlükte birbirinin yerine yazılmaz.
+- Bir ayarı değiştirince ayar dosyası daha çabuk yazılıyor.
+- Duvar kağıdındaki yazılar yalnızca değişince yenileniyor ve ses çubukları daha az işlemci kullanıyor. Kayıtlı tasarımına geçmesi için onu Duvar kağıdı sayfasında yeniden uygula.
+- Ev dışı bağlantı sorunsuzken daha seyrek denetleniyor (20 yerine 60 saniyede bir). Kopan bağlantının fark edilmesi biraz daha uzun sürebilir.
+- Şarkı modu çalan sesi yaklaşık yarı işlemci yüküyle çözümlüyor; ışıkların müziğe tepkisi değişmedi.
+- Telefon görüşmesi kipindeki Bluetooth kulaklık gibi düşük hızlı ses çıkışlarında en tiz bantların değeri bozuk hesaplanıyordu, düzeltildi.
+
 ## 14.110
 - Telefon tuş ızgarası: müzik, makro ve Wi-Fi / Bluetooth bilgisi artık her turda iki kez değil bir kez soruluyor; telefonun pili ve Wi-Fi'ı daha az çalışır
 
