@@ -1,2 +1,0 @@
-- Sistem sayfasına "Yedekle" ve "Geri yükle" geldi: ışık yerleşimi, şemalar, modlar, temalar, tuş atamaları, makrolar, fan ve ses ayarları, telefon ızgarası ve eklediğin yazı tipleri tek dosyada. Geri yüklemeden önce neyin değişeceği sorulur ve o anki ayarların kendiliğinden yedeklenir.
-- Telefon anahtarları, tünel / adres notu, telefon izinleri ve destekçi anahtarı yedeğe girmez; bozuk ya da daha yeni sürümden gelen dosya ayarlarına dokunmadan reddedilir.
