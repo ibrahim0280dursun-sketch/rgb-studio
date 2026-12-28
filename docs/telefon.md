@@ -16,18 +16,19 @@
 - Evde HTTP bağlantısı açık kalır (14.61, `_Istek.setup`; tünel kapısında kalmaz): gövdesi okunmadan verilen yanıt bağlantıyı kapatmalı (`_yanit` 400 ve üstünde kapatır), yoksa artan gövde sonraki istek sanılır.
 
 ## Android uygulaması (13.21)
-- `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `MainActivity.java` pencere, izinler ve köprü; `Bul.java` arama, tünel notu ve davetle eşleşme; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP, ağ, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `davet` / `davetYanit` / `basaDon` / `surum` / `guncelle` (2.7, `Guncelleme.java`: bilgisayardaki APK'yı indirir, Android'in kurulum onayını açar; soran `telefon.js` `surumDenetle`)).
+- `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `MainActivity.java` pencere, izinler ve köprü; `Bul.java` arama, tünel notu ve davetle eşleşme; `Istek.java` HTTP istekleri; `Denetim.java` adres, davet ve not imzası denetimi; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP, ağ, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `davet` / `davetYanit` / `basaDon` / `surum` / `guncelle` (2.7, `Guncelleme.java`: bilgisayardaki APK'yı indirir, Android'in kurulum onayını açar; soran `telefon.js` `surumDenetle`)).
 
 ## Bağlanma ekranı (2.12)
 - ışıklı fan halkası `arayuz/telefon/halka.js` (`halkaKur(kap, yer)` → `yaz(durum, hane)`); açılış ekranı (`assets/index.html` `goster`) ve kod ekranı (`telefon.js` `kodYaz`) ortak kullanır, `derle.sh` APK'ya kopyalar: değişince APK da yeniden derlenir.
 
 ## Android uygulamasını derleme ve yayınlama
 - Push etmeden burada denemek için: `bash android/derle.sh <çıktı.apk>` (~7 sn, deneme anahtarıyla; Java ve SDK `~/android-araclari`'nda).
+- Android'e bağlı olmayan işlevleri `android/test/DenetimTest.java` dener: `derle.sh` onu her derlemeden önce çalıştırır (GitHub'da da), tutmazsa APK çıkmaz.
 - `.github/workflows/kumanda.yml` derler ve imzalar (Secrets `KUMANDA_KEYSTORE`, `KUMANDA_KEYSTORE_PASS`; asıl anahtar `android/imza.*`, git'te yok); çıkan APK elle `arayuz/telefon/rgb-studio.apk` yapılır.
 - Uygulama değişince `versionCode` ile `telefon.js` `KABUK_SURUM` birlikte artar.
 
 ## Ev dışından ilk eşleşme (2.15)
-- `kod_uret(uzak=True)` → tünel adresli QR → tarayıcı (`telefon.js` `davetEkrani`) → `rgbstudio://<tünel>/<kod>` → `MainActivity.davetAl` → açılış ekranı onay sorar → `davetEsles` → `eslesti`.
+- `kod_uret(uzak=True)` → tünel adresli QR → tarayıcı (`telefon.js` `davetEkrani`) → `rgbstudio://<tünel>/<kod>` → `MainActivity.davetAl` (`Denetim.davet`) → açılış ekranı onay sorar → `davetEsles` → `eslesti`.
 - Bu bağlantıyı herkes yazabilir: onaysız bağlanma.
 - `pcler` (öteki bilgisayarların anahtarları) yalnızca açılış ekranına açıktır (`basEk`).
 

@@ -108,10 +108,10 @@ public class MainActivity extends Activity {
 
     /** rgbstudio://<tünel>/<kod>: tarayıcıda açılan QR sayfasından (telefon.js davetEkrani). Bağlantıyı herkes yazabilir: açılış ekranı sormadan hiçbir yere bağlanılmaz. */
     private boolean davetAl(Intent i) {
-        String[] p = String.valueOf(i.getDataString()).split("/");
-        if (p.length != 4 || !"rgbstudio:".equals(p[0]) || !p[2].matches("[a-z0-9-]+\\.trycloudflare\\.com") || !p[3].matches("[\\w-]{16}")) return false;
-        davetAdres = "https://" + p[2];
-        davetKod = p[3];
+        String[] d = Denetim.davet(String.valueOf(i.getDataString()));
+        if (d == null) return false;
+        davetAdres = d[0];
+        davetKod = d[1];
         return true;
     }
 
@@ -278,13 +278,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    static boolean ozelIp(String ip) {
-        return ip != null && ip.matches("(10|127|192\\.168|172\\.(1[6-9]|2\\d|3[01]))(\\.\\d{1,3}){2,3}");
-    }
-
     private static boolean bilgisayarMi(Uri u) {
         if (!Bul.uzakAdres.isEmpty() && u.toString().startsWith(Bul.uzakAdres + "/")) return true;
-        return "http".equals(u.getScheme()) && u.getPort() == Bul.PORT && ozelIp(u.getHost());
+        return "http".equals(u.getScheme()) && u.getPort() == Bul.PORT && Denetim.ozelIp(u.getHost());
     }
 
     /** Sayfadaki JavaScript'in çağırdığı yöntemler (window.Kabuk). */
@@ -376,7 +372,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void git(String ip) {
             if (!yeniAdres.isEmpty() && ip.equals(yeniAdres)) Bul.uzakAdres = yeniAdres;
-            if (ozelIp(ip)) runOnUiThread(() -> web.loadUrl("http://" + ip + ":" + Bul.PORT + "/"));
+            if (Denetim.ozelIp(ip)) runOnUiThread(() -> web.loadUrl("http://" + ip + ":" + Bul.PORT + "/"));
             else if (!Bul.uzakAdres.isEmpty() && ip.equals(Bul.uzakAdres)) runOnUiThread(() -> web.loadUrl(Bul.uzakAdres + "/"));
         }
 

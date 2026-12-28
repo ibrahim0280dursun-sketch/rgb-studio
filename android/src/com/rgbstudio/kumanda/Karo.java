@@ -115,7 +115,7 @@ public abstract class Karo extends TileService {
         String pc = kayit().getString("pc", "");
         if (pc.isEmpty()) throw new Exception("Önce uygulamayı açıp bilgisayara bağlan");
         JSONObject b = new JSONObject(pc);
-        JSONObject o = MainActivity.ozelIp(b.optString("ip")) ? Bul.sor(b.optString("ip")) : null;
+        JSONObject o = Denetim.ozelIp(b.optString("ip")) ? Bul.sor(b.optString("ip")) : null;
         if (o != null && o.optString("ad").equals(b.optString("ad"))) return evde(o.getString("ip"));
         for (String ip : Bul.ara()) {
             o = Bul.sor(ip);

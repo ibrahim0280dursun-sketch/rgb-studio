@@ -747,7 +747,8 @@ _uz.subprocess = types.SimpleNamespace(DEVNULL=0, PIPE=0, Popen=lambda *a, **k: 
     stderr=["https://a-b.trycloudflare.com", "Registered tunnel connection"], poll=lambda: None, kill=lambda: None))
 try: assert _tn._bir("x") and _bekleme == [8, 4, 60, 60, 20, 20, 60], _bekleme
 finally: _uz.subprocess = _asil
-# telefonun doğruladığı not: biçim ve imza Bul.notuCoz ile aynı
+# telefonun doğruladığı not: biçim ve imza Denetim.notuCoz ile aynı (DenetimTest.java bu yazıyı çözer)
+assert _uz.imzala("https://ornek-deneme.trycloudflare.com", 1700000000, "deneme-anahtari") in open(_os.path.join(_KOK, "android/test/DenetimTest.java"), encoding="utf-8").read()
 _n = _uz.imzala("https://a-b.trycloudflare.com", 1700000000.9, "gizli").split("|")
 assert _n[:2] == ["https://a-b.trycloudflare.com", "1700000000"] and _n[2] == _hm.new(b"gizli", "|".join(_n[:2]).encode(), hashlib.sha256).hexdigest()
 assert _uz._ADRES.search("|  https://x-y-1.trycloudflare.com  |")[0] == "https://x-y-1.trycloudflare.com" and not _uz._ADRES.search("https://api.trycloudflare.com/tunnel")

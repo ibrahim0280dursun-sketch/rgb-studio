@@ -7,12 +7,9 @@ import java.net.InetAddress;
 import java.net.InterfaceAddress;
 import java.net.NetworkInterface;
 import java.net.SocketTimeoutException;
-import java.security.MessageDigest;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -34,7 +31,7 @@ class Bul {
 
     /** Telefon bu adresle aynı ağda mı? (Adres bilinmiyorsa evde sayılır.) */
     static boolean ayniAg(String ip) {
-        if (!MainActivity.ozelIp(ip)) return true;
+        if (!Denetim.ozelIp(ip)) return true;
         try {
             byte[] hedef = InetAddress.getByName(ip).getAddress();
             for (NetworkInterface k : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -105,18 +102,6 @@ class Bul {
         }
     }
 
-    /** Nottaki tünel adresi ("adres|zaman|HMAC", studio/uzak.py imzala); imza tutmuyorsa ya da not eskiyse null. */
-    private static String notuCoz(String not, String gizli) throws Exception {
-        String[] p = not.split("\\|");
-        if (p.length != 3 || !p[0].matches("https://[a-z0-9-]+\\.trycloudflare\\.com")) return null;
-        Mac m = Mac.getInstance("HmacSHA256");
-        m.init(new SecretKeySpec(gizli.getBytes("UTF-8"), "HmacSHA256"));
-        StringBuilder imza = new StringBuilder();
-        for (byte b : m.doFinal((p[0] + "|" + p[1]).getBytes("UTF-8"))) imza.append(String.format("%02x", b));
-        if (!MessageDigest.isEqual(imza.toString().getBytes("UTF-8"), p[2].getBytes("UTF-8"))) return null;
-        return Math.abs(System.currentTimeMillis() / 1000 - Long.parseLong(p[1])) < 13 * 3600 ? p[0] : null;
-    }
-
     /** Ev dışı: bilgisayarın bıraktığı nottan tünel adresini öğrenir, bilgisayara sorar; yanıt yoksa null. */
     static JSONObject uzakSor(SharedPreferences kayit) {
         try {
@@ -128,7 +113,7 @@ class Bul {
                 String son = "";
                 for (String satir : Istek.yolla("https://ntfy.sh/" + u.getString("konu") + "/json?poll=1&since=12h", "", null, 5000, 5000, 65536).split("\n")) {
                     if (satir.trim().isEmpty()) continue;
-                    String a = notuCoz(new JSONObject(satir).optString("message"), u.getString("anahtar"));
+                    String a = Denetim.notuCoz(new JSONObject(satir).optString("message"), u.getString("anahtar"), System.currentTimeMillis() / 1000);
                     if (a != null) son = a;
                 }
                 uzakAdres = son;
@@ -162,7 +147,7 @@ class Bul {
                         DatagramPacket p = new DatagramPacket(t, t.length);
                         s.receive(p);
                         String ip = p.getAddress().getHostAddress();
-                        if (new String(t, 0, p.getLength(), "UTF-8").startsWith("rgbstudio!") && MainActivity.ozelIp(ip)) ipler.add(ip);
+                        if (new String(t, 0, p.getLength(), "UTF-8").startsWith("rgbstudio!") && Denetim.ozelIp(ip)) ipler.add(ip);
                     }
                 } catch (SocketTimeoutException e) {
                     // bu turun yanıtları bitti
@@ -180,7 +165,7 @@ class Bul {
         new Thread(() -> {
             JSONArray l = new JSONArray();
             Thread u = uzakBaslat();
-            JSONObject son = MainActivity.ozelIp(sonIp) ? sor(sonIp) : null;
+            JSONObject son = Denetim.ozelIp(sonIp) ? sor(sonIp) : null;
             if (son != null) l.put(son);
             if (son == null || !(ad.isEmpty() || ad.equals(son.optString("ad")))) {
                 for (String ip : ara()) {
