@@ -1,2 +1,1 @@
 - Telefon sayfası bilgisayara her turda beş ayrı soru yerine tek soru yolluyor: telefonun pili ve Wi-Fi'ı daha az çalışır
-- Telefonda takılan bir müzik uygulaması ışıkların ve ses düzeyinin güncellenmesini bekletmiyor
