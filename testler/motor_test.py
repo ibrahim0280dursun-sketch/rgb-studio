@@ -284,9 +284,9 @@ ok.append("kısayollar, renk değiştir kapsamı")
 # --- çakışan programlar ve öncelik
 from studio import surec
 gercek=surec.surecler; surec.surecler=lambda ad=None: [surec.Surec(i,ad) for i,ad in enumerate(("SteelSeriesGG.exe","SteelSeriesEngine.exe","RGBFusion.exe","explorer.exe","OpenRGB.exe"),11)]
-assert [x["app"] for x in r.find_conflicts()]==["Gigabyte RGB Fusion","SteelSeries GG"]
+assert [x["app"] for x in r.find_conflicts()]==["Gigabyte RGB Fusion","SteelSeries GG"]==[x["app"] for x in r.find_conflicts(surec.surecler())] and not r.find_conflicts([])
 surec.surecler=gercek
-r.find_conflicts=lambda: app.conflicts; palet((9,9,9))      # izleyici bu bilgisayarda gerçekten açık olan programı görmesin
+r.find_conflicts=lambda *a: app.conflicts; palet((9,9,9))      # izleyici bu bilgisayarda gerçekten açık olan programı görmesin
 time.sleep(0.4)
 def yazim(sn):
     with srv.lock: n=len(srv.log)
