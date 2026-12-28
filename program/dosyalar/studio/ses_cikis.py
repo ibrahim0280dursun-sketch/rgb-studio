@@ -1,6 +1,6 @@
 """Ses çıkışı önceliği: Windows'un varsayılan ses çıkışını, kullanıcının sıraladığı listede kullanılabilir olan
 ilk cihaza alır (SteelSeries GG kapalıyken onun yaptığı otomatik geçiş). Kablosuz kulaklığın açık / kapalı olduğu
-USB alıcısından anlaşılır: alıcı dinlenir, açılışta (Nova 3P'de 3 sn'de bir) durum sorgusu yazılır. Otomatik geçişte aynı aygıtın mikrofonu da
+USB alıcısından anlaşılır: alıcı dinlenir, dakikada bir (otomatik geçişte Nova 3P'ye 3 sn'de bir) durum sorgusu yazılır; pil de o cevaptadır. Otomatik geçişte aynı aygıtın mikrofonu da
 varsayılan ses girişi olur, ses o aygıttan ayrılınca önceki giriş döner. Tekil nesne: OUTPUTS.
 
 Bağlı olduğu modüller: dpi, kayit, ozellikler, ses
@@ -25,6 +25,13 @@ HEADSET_ON, HEADSET_OFF = b"\xb9\x03", b"\xb9\x02"   # rapor[1:3]: kulaklık ba�
 HEADSET_REPORT = 65
 HEADSET_ASK_HID = "&mi_03"                         # durum sorgusu kanalı
 HEADSET_ASK = b"\x00\xb0"                          # cevap rapor[1:3]: b0 03 açık / b0 02 kapalı (denenerek bulundu)
+# Aynı cevapta pil: {kulaklık: (pilin yeri, %'ye çeviren kat)}; sonraki bayt 1 ise şarjda. Nova 4 pili 0-4 kademe verir
+# (cngksy/wireless-battery, loteran/Arctis-Sound-Manager), Nova 3P doğrudan % (HeadsetControl).
+HEADSET_PIL = {"Arctis Nova 4": (3, 25), "Arctis Nova 3P": (4, 1)}
+PIL_ARA = 60                                       # sn; pil bu arayla sorulur
+PIL_ESKI = 150                                     # sn; bundan eski değer gösterilmez (alıcı cevap vermiyor)
+PIL_ESIK = (0, 10, 25, 50)                         # ayar `pil_uyari`nin seçenekleri, %; 0: uyarı kapalı
+PIL_PAY = 5                                        # pil eşiğin bu kadar üstüne çıkınca uyarı yeniden kurulur (sınırda gidip gelen değer tekrarlatmasın)
 
 
 def otomatik(s):
@@ -47,6 +54,14 @@ def pick_speaker(order, hidden, active, off=()):
         if i in active and i not in hidden and i not in off:
             return i
     return None
+
+
+def pil_coz(head, rapor):
+    """Durum sorgusunun cevabındaki pil: (%, şarjda mı). Kulaklık kapalıysa (alıcı son değeri vermeyi sürdürür) ya da değer anlamsızsa None."""
+    yer, kat = HEADSET_PIL[head]
+    if rapor[1] != HEADSET_ASK[1] or rapor[2] == 2 or rapor[yer] * kat > 100:
+        return None
+    return rapor[yer] * kat, rapor[yer + 1] == 1
 
 
 def headset_path(head, kanal=HEADSET_HID):
@@ -187,18 +202,19 @@ class OutputSwitch:
     def __init__(self):
         self.kick = threading.Event()
         self.heads = {}           # {kulaklık: açık mı}; yoksa durumu bilinmiyor (alıcı yok, ayar kapalı ya da sorguya cevap gelmedi)
+        self.pil = {}             # {kulaklık: (%, şarjda mı, okunduğu an)}; okuyan: piller()
         self.mic_ayar = None      # `audio_mic`in son adımdaki hâli
-        self.view = None          # arayüz için son durum {"active", "cur", "off": kapalı kulaklıklar}
+        self.view = None          # arayüz için son durum {"active", "cur", "off": kapalı kulaklıklar, "pil": piller()}
         self.avail = None
         self.get_s = self.on_change = None
-        self.kaydet = lambda: None
+        self.kaydet = self.pil_az = lambda: None
         self.started = False
         self.error = None
 
-    def start(self, get_s, on_change, kaydet):
-        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca `audio_mic_once` yazılır, ardından kaydet çağrılır).
-        on_change: durum değişince çağrılır."""
-        self.get_s, self.on_change, self.kaydet = get_s, on_change, kaydet
+    def start(self, get_s, on_change, kaydet, pil_az):
+        """get_s: güncel ayar sözlüğünü veren fonksiyon (yalnızca `audio_mic_once` ve `pil_uyarildi` yazılır, ardından kaydet çağrılır).
+        on_change: durum değişince, pil_az: pil seçilen düzeye inince çağrılır."""
+        self.get_s, self.on_change, self.kaydet, self.pil_az = get_s, on_change, kaydet, pil_az
         if sys.platform == "win32" and not self.started:
             self.started = True
             threading.Thread(target=self._watch, daemon=True, name="ses çıkışı").start()
@@ -208,6 +224,35 @@ class OutputSwitch:
     def refresh(self):
         """Sıra / gizleme / ayar değişti: listeyi hemen yeniden değerlendir."""
         self.kick.set()
+
+    def piller(self):
+        """Alıcısı takılı kulaklıklar: [{"ad", "yuzde", "sarj", "yazi"}]. Kapalıyken ya da değer eskiyse yuzde None."""
+        out = []
+        for head, on in list(self.heads.items()):
+            yuzde, sarj, an = self.pil.get(head, (None, False, 0))
+            if not on or time.monotonic() - an > PIL_ESKI:
+                yuzde, sarj = None, False
+            yazi = ("Okunuyor…" if on else "Kapalı") if yuzde is None else (f"%{yuzde}" if yuzde else "Bitiyor") + (", şarjda" if sarj else "")
+            out.append({"ad": head, "yuzde": yuzde, "sarj": sarj, "yazi": yazi})
+        return out
+
+    def pil_yazi(self, name):
+        """Ses cihazının pil yazısı; kulaklık değilse ya da pili bilinmiyorsa ''."""
+        return next((p["yazi"] for p in self.piller() if p["yuzde"] is not None and p["ad"] == headset_name(name)), "")
+
+    def _pil_uyar(self, s, piller):
+        """Pil seçilen düzeye inince bir kez uyarır; şarja takılınca ya da düzeyin üstüne çıkınca yeniden kurulur. Uyarılanlar ayarda
+        durur (`pil_uyarildi`): kulaklığı ya da programı kapatıp açmak aynı düşüşte uyarıyı tekrarlatmaz."""
+        esik, eski = s.get("pil_uyari"), s.get("pil_uyarildi") or []
+        if not esik or not ozellikler.acik(s, "ses"):
+            return
+        yeni = [h for h in eski if not any(p["ad"] == h and p["yuzde"] is not None and (p["sarj"] or p["yuzde"] > esik + PIL_PAY) for p in piller)]
+        az = [p["ad"] for p in piller if p["yuzde"] is not None and not p["sarj"] and p["yuzde"] <= esik and p["ad"] not in yeni]
+        if yeni + az != eski:
+            s["pil_uyarildi"] = yeni + az
+            self.kaydet()
+        if az:
+            self.pil_az()
 
     def step(self, forced=False):
         s = self.get_s()
@@ -229,10 +274,11 @@ class OutputSwitch:
                 cur = target
                 AUDIO.rebind = True             # şarkı modu yeni cihazı dinlesin
         self.avail = avail
-        view = {"active": active, "cur": cur, "off": off}
+        view = {"active": active, "cur": cur, "off": off, "pil": self.piller()}
         if view != self.view:
             self.view = view
             self.on_change()
+        self._pil_uyar(s, view["pil"])
         self._mikrofon(s, cur, degisti, degisti and cur != onceki)
 
     def _mikrofon(self, s, cur, degisti, gecti):
@@ -281,15 +327,19 @@ class OutputSwitch:
                     write_log(f"Ses çıkışı değiştirilemedi: {e!r}", "ses çıkışı")
 
     def _ask_loop(self, k32, head):
-        """Açılışta bir kez, gerekiyorsa alıcı takılı kaldıkça 3 sn'de bir sorar. Ayrı iş parçacığında çalışır: alıcı cevap
-        vermezse okuma sonsuza kadar bekler, dinleyiciyi tutmasın."""
-        while self._ask(k32, head) and HEADSETS[head][1]:
-            time.sleep(3)
-            while not otomatik(self.get_s()):
-                time.sleep(2)
+        """Alıcı takılı kaldıkça PIL_ARA'da bir sorar; kulaklık yeni açıldıysa ve otomatik geçişte açılışı kendi bildirmeyene 3 sn'de bir.
+        Ayrı iş parçacığında çalışır: alıcı cevap vermezse okuma sonsuza kadar bekler, dinleyiciyi tutmasın."""
+        while self._ask(k32, head):
+            sordu = time.monotonic()
+            while True:
+                time.sleep(3)
+                s = self.get_s()
+                if ozellikler.acik(s, "ses") and (time.monotonic() - sordu >= PIL_ARA or self.heads.get(head) and head not in self.pil
+                                                  or HEADSETS[head][1] and otomatik(s)):
+                    break
 
     def _ask(self, k32, head):
-        """Kulaklık açık mı: alıcıya bir durum sorgusu yazar (ayar değiştirmez), cevabı okur. Alıcıya ulaşılamadıysa False."""
+        """Kulaklık açık mı, pili kaç: alıcıya bir durum sorgusu yazar (ayar değiştirmez), cevabı okur. Alıcıya ulaşılamadıysa False."""
         path = headset_path(head, HEADSET_ASK_HID)
         h = k32.CreateFileW(path, 0xC0000000, 3, None, 3, 0, None) if path else None
         if h in (None, ctypes.c_void_p(-1).value):
@@ -305,11 +355,18 @@ class OutputSwitch:
                     # tek sorguda, bu arada açma / kapama olayı geldiyse o geçerli
                     if head not in self.heads or HEADSETS[head][1]:
                         self._durum(head, buf.raw[2] != 2)
+                    pil = pil_coz(head, buf.raw)
+                    if pil:
+                        self.pil[head] = (*pil, time.monotonic())
+                    else:
+                        self.pil.pop(head, None)
                     break
         k32.CloseHandle(h)
         return bool(ok)
 
     def _durum(self, head, on):
+        if not on:
+            self.pil.pop(head, None)               # açılınca eski değer görünmesin
         if self.heads.get(head) != on:
             self.heads[head] = on
             self.kick.set()
@@ -324,7 +381,7 @@ class OutputSwitch:
         k32.CloseHandle.argtypes = [ctypes.c_void_p]
         buf, got = ctypes.create_string_buffer(HEADSET_REPORT), ctypes.c_uint()
         while True:
-            if not otomatik(self.get_s()):     # ayar kapalıyken alıcıya hiç dokunma
+            if not ozellikler.acik(self.get_s(), "ses"):     # özellik kapalıyken alıcıya hiç dokunma
                 time.sleep(2)
                 continue
             path = headset_path(head)
@@ -340,6 +397,7 @@ class OutputSwitch:
                     self._durum(head, ev == HEADSET_ON)
             k32.CloseHandle(h)
             self.heads.pop(head, None)                 # alıcı çıkarıldı
+            self.pil.pop(head, None)
             time.sleep(10)
 
 
