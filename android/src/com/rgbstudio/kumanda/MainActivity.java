@@ -19,6 +19,8 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -45,6 +47,7 @@ public class MainActivity extends Activity {
     private Kamera kamera;                                 // yayın sürüyor (Kabuk.kamera); yalnızca arayüz iş parçacığı dokunur
     private String kameraIstek = "";                       // izin sorulurken seçilen kamera
     private EkEkran ekEkran;                               // telefon ek ekran (Kabuk.ekEkran); yalnızca arayüz iş parçacığı dokunur
+    private ValueCallback<Uri[]> dosyaYanit;               // sayfa dosya seçilmesini bekliyor
     private boolean ekranAcik, ekranKisik;                 // sayfanın son isteği (ekranAyarla)
     private boolean tamEkran;                              // tuş ızgarası açık (Kabuk.ekran)
     @Override
@@ -82,6 +85,20 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView w, WebResourceRequest istek, WebResourceResponse yanit) {
                 if (istek.isForMainFrame()) w.loadUrl(BAS + basEk);       // tünel ayakta, bilgisayar değil (Cloudflare hata sayfası)
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient() {     // sayfadaki "Dosya yolla": seçiciyi uygulama açmalı
+            @Override
+            public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> yanit, FileChooserParams istek) {
+                if (dosyaYanit != null) dosyaYanit.onReceiveValue(null);
+                dosyaYanit = yanit;
+                try {
+                    startActivityForResult(istek.createIntent().putExtra(Intent.EXTRA_ALLOW_MULTIPLE, istek.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE), 2);
+                    return true;
+                } catch (ActivityNotFoundException e) {
+                    dosyaYanit = null;
+                    return false;
+                }
             }
         });
         web.setDownloadListener((adres, ua, yer, tur, boy) -> tarayicidaAc(Uri.parse(adres)));    // yeni APK
@@ -173,6 +190,19 @@ public class MainActivity extends Activity {
     public void onRequestPermissionsResult(int no, String[] izinler, int[] yanit) {
         if (yanit.length > 0 && yanit[0] == PackageManager.PERMISSION_GRANTED) kameraBasla(kameraIstek);
         else kameraYaz("", "Kamera izni verilmedi. Telefonun ayarlarından RGB Studio'ya kamera izni ver.");
+    }
+
+    @Override
+    protected void onActivityResult(int no, int kod, Intent veri) {
+        super.onActivityResult(no, kod, veri);
+        if (no != 2 || dosyaYanit == null) return;
+        Uri[] secilen = WebChromeClient.FileChooserParams.parseResult(kod, veri);
+        if (kod == RESULT_OK && veri != null && veri.getClipData() != null) {      // birden fazla: parseResult yalnızca ilkini verir
+            secilen = new Uri[veri.getClipData().getItemCount()];
+            for (int i = 0; i < secilen.length; i++) secilen[i] = veri.getClipData().getItemAt(i).getUri();
+        }
+        dosyaYanit.onReceiveValue(secilen);                // vazgeçilince null: sayfa beklemesin
+        dosyaYanit = null;
     }
 
     /** Telefonu bilgisayarın ek ekranı yapar: sayfanın üstünü kaplar, geri tuşu kapatır. */

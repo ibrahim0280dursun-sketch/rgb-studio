@@ -128,7 +128,7 @@ for ad, kw in {"tür": {"speed": "hızlı"}, "nan": {"speed": float("nan")}, "re
     dene(ad, ayarla(**kw))
 dene("sonsuz", zipla([("yedek.json", ham.replace(b'"speed": ', b'"speed": -Infinity, "x": ', 1))]))
 # dosyaya elle konan gizli kayıt ve izin okunmaz
-ayarla(phone_tokens=[{"ad": "Hırsız", "ozet": "x"}], phone_remote=True, phone_note={"konu": "x", "anahtar": "x"}, host="kotu.example", bilinmeyen=1)()
+ayarla(phone_tokens=[{"ad": "Hırsız", "ozet": "x"}], phone_remote=True, phone_files=True, phone_note={"konu": "x", "anahtar": "x"}, host="kotu.example", bilinmeyen=1)()
 y = yedek.oku(dosya); assert not set(y.ayarlar) & (yedek.GIRMEZ | {"bilinmeyen"})
 # telefondan çağrılamaz
 assert not {"yedekle", "yedek_sec", "yedek_geri"} & set(r.IZINLI)

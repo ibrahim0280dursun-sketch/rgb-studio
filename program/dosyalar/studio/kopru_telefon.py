@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, qr, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: aktarim, anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, qr, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import json
@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.request
 
-from . import anahtarlar, deste as deste_mod, duvar, ozellikler
+from . import aktarim, anahtarlar, deste as deste_mod, duvar, ozellikler
 from .ayarlar import tr_key
 from .ekolayzir import HAZIR
 from . import ek_ekran as ek_mod, ekranda
@@ -135,6 +135,7 @@ class KopruTelefon:
         return {"acik": bool(t and t.acik), "adres": adres, "adresler": liste, "secili_adres": secili, "qr": qr(adres),
                 "telefonlar": [{"ad": x["ad"], "ortak": not x.get("deste")} for x in self._app.s.get("phone_tokens", [])], "hata": self._telefon_hata,
                 "kapatma": bool(self._app.s.get("phone_power")), "fare": bool(self._app.s.get("phone_mouse")), "uac": bool(self._app.s.get("phone_uac")),
+                "aktarim": bool(self._app.s.get("phone_files")), "verilen": self._aktarim.liste(),
                 "uzak": bool(self._app.s.get("phone_tunnel")),
                 "uzak_durum": t.tunel.durum if t and t.tunel else "", "uzak_hazir": bool(t and t.tunel and t.tunel.adres)}
 
@@ -202,6 +203,51 @@ class KopruTelefon:
         # bilgisayar o arada uyuyup geç uyandıysa süre çoktan geçmiştir: başına oturan kişinin elinde yeniden uyumasın
         if z and time.time() < z[1] + 60 and self._app.s.get("phone_power"):
             self.bilgisayar(z[0])
+
+    # ---- pano ve dosya (aktarim.py); dosyanın kendisi telefon._Istek `/dosya` ve `/indir/`den akar ----
+    def _aktarim_izni(self):
+        if not self._app.s.get("phone_files"):
+            raise PermissionError("Bilgisayarda izin verilmedi: Telefon > Telefondan kontrol")
+
+    def _aktarim_durum(self):
+        """Telefon sayfasına: verilen dosyalar ve sınırlar [evde, ev dışında]; izin yoksa None. Pano burada okunmaz."""
+        return {"dosyalar": self._aktarim.liste(), "sinir": [aktarim.SINIR, aktarim.UZAK_SINIR]} if self._app.s.get("phone_files") else None
+
+    def tel_pano_al(self):
+        """Bilgisayarın panosundaki yazı: yalnızca telefondaki düğmeye basılınca."""
+        self._aktarim_izni()
+        yazi = aktarim.pano_oku()
+        if len(yazi) > aktarim.PANO_SINIR:
+            raise ValueError("Panodaki yazı çok uzun")
+        return yazi
+
+    def tel_pano_yolla(self, yazi):
+        self._aktarim_izni()
+        if not isinstance(yazi, str) or not 0 < len(yazi) <= aktarim.PANO_SINIR:
+            raise ValueError("Yazı boş ya da çok uzun")
+        aktarim.pano_yaz(yazi)
+        return True
+
+    def tel_indir(self, kimlik):
+        self._aktarim_izni()
+        return self._aktarim.bilet(kimlik, self._telefon.arayan.ad)
+
+    def _dosya_geldi(self, ad):
+        self._app._bildir(f"Telefondan geldi: {ad} (İndirilenler > RGB Studio)")
+
+    # yalnızca bilgisayardaki sayfadan (telefon.IZINLI'de yok), yoksa telefon istediği dosyayı alabilirdi
+    def telefon_dosya_ver(self):
+        yol, hata = self._dosya(), ""
+        try:
+            if yol:
+                self._aktarim.ver(yol)
+        except (OSError, ValueError) as e:
+            hata = str(e)
+        return {**self.telefon(), "uyari": hata}
+
+    def telefon_dosya_birak(self, kimlik):
+        self._aktarim.birak(kimlik)
+        return self.telefon()
 
     def _fare_izni(self):
         if not self._app.s.get("phone_mouse"):

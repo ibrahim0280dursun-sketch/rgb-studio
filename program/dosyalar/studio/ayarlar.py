@@ -36,6 +36,7 @@ DEFAULTS = {
     "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
     "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
     "phone_mouse": False,    # telefon fareyi ve klavyeyi kullanabilsin (fare.py)
+    "phone_files": False,    # telefon pano ve dosya aktarabilsin (aktarim.py)
     "phone_uac": False,      # ... yönetici izni (UAC) ekranında da (izin_ekrani.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)

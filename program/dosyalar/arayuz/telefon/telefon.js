@@ -8,7 +8,7 @@ const el = (etiket, ozellik = {}, ...cocuk) => {
 };
 const FAN_MOD = "Sıcaklığa göre", FAN_SABIT = "Sabit";
 const KABUK = window.Kabuk;          // uygulamanın içindeysek (android/…/MainActivity.java; iPhone: ios/Uygulama.swift, orada Kabuk.ios da var)
-const KABUK_SURUM = 22;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
+const KABUK_SURUM = 23;              // sunulan APK'nın sürümü: android/AndroidManifest.xml versionCode ile aynı
 
 let anahtar = (KABUK && KABUK.oku("anahtar")) || localStorage.getItem("anahtar");
 // uygulamada anahtar uygulamanın kendisinde de durur: bilgisayarın IP'si değişince yeniden eşleşmek gerekmez
@@ -507,6 +507,70 @@ window.ekEkranBitti = (yazi) => {         // uygulamadan: kapandı ve (kullanıc
 };
 $("ek-ekran-ac").onclick = () => { ekEkranBitti(""); ekEkranAcik = true; desteYon(); KABUK.ekEkran(); };
 
+// ---- pano ve dosya (studio/aktarim.py); pano yalnızca düğmeye basınca okunur ----
+const DOSYA_OLUR = !KABUK || !!KABUK.ios || KABUK.surum() >= 23;      // daha eski uygulamada dosya seçici yok
+const boyYaz = (b) => b < 1e6 ? `${Math.ceil(b / 1e3)} KB` : b < 1e9 ? `${(b / 1e6).toLocaleString("tr", { maximumFractionDigits: 1 })} MB` : `${(b / 1e9).toLocaleString("tr", { maximumFractionDigits: 1 })} GB`;
+let dosyaSinir = 0, dosyaGidiyor = false;
+function aktarimCiz(a) {             // a: {dosyalar, sinir: [evde, ev dışında]}; izin yoksa null
+  $("aktarim-izin").hidden = !!a; $("aktarim-ic").hidden = !a;
+  if (!a) return;
+  dosyaSinir = a.sinir[+UZAK];
+  if (!$("dosya-yazi").textContent) $("dosya-yazi").textContent = DOSYA_OLUR ? `Bilgisayarda İndirilenler > RGB Studio klasörüne gider. En çok ${boyYaz(dosyaSinir)}.` : "Dosya yollamak için uygulamayı güncelle.";
+  $("dosya-yok").hidden = !!a.dosyalar.length;
+  degistiyse("dosyalar", a.dosyalar, () => $("dosyalar").replaceChildren(...a.dosyalar.map((d) => {
+    const buyuk = d.boy > dosyaSinir, b = tus(d.ad, false, async () => { const yol = await eylem("tel_indir", d.id); if (yol) location.href = yol; });
+    b.append(el("small", { textContent: buyuk ? `${boyYaz(d.boy)} · ev dışından inmez` : `İndir · ${boyYaz(d.boy)}` })); b.disabled = buyuk;
+    return b;
+  })));
+}
+const panoYaz = (yazi) => { $("pano-durum").textContent = yazi; $("pano-durum").hidden = false; };
+$("pano-yolla").onclick = async () => {
+  if (!$("pano").value) return panoYaz("Önce yazıyı kutuya yapıştır.");
+  if (await eylem("tel_pano_yolla", $("pano").value)) panoYaz("Bilgisayarın panosuna kondu.");
+};
+$("pano-al").onclick = async () => {
+  const yazi = await eylem("tel_pano_al");
+  if (yazi === null) return;
+  if (yazi) $("pano").value = yazi;
+  panoYaz(yazi ? "Alındı. Telefona almak için Kopyala'ya bas." : "Bilgisayarın panosunda yazı yok.");
+};
+$("pano-kopyala").onclick = () => {
+  if (!$("pano").value) return panoYaz("Kopyalanacak yazı yok.");
+  $("pano").select();                // navigator.clipboard evdeki http sayfasında yoktur
+  panoYaz(document.execCommand("copy") ? "Telefonun panosuna kopyalandı." : "Kopyalanamadı: yazıya uzun basıp kopyala.");
+};
+$("dosya-yolla").disabled = !DOSYA_OLUR;
+$("dosya-yolla").onclick = () => { if (!dosyaGidiyor) $("dosya-sec").click(); };
+$("dosya-sec").onchange = async () => {
+  const dosyalar = [...$("dosya-sec").files], sonuc = [];
+  $("dosya-sec").value = "";         // aynı dosya yeniden seçilebilsin
+  if (!dosyalar.length) return;
+  dosyaGidiyor = $("dosya-yolla").disabled = true;
+  for (const [i, d] of dosyalar.entries()) sonuc.push(await dosyaYolla(d, dosyalar.length > 1 ? `${i + 1} / ${dosyalar.length} · ` : ""));
+  dosyaGidiyor = $("dosya-yolla").disabled = false;
+  const hatalar = sonuc.filter(Boolean);
+  $("dosya-yazi").textContent = [dosyalar.length > hatalar.length && `${dosyalar.length - hatalar.length} dosya gitti.`, ...hatalar].filter(Boolean).join(" ");
+};
+// XMLHttpRequest: fetch yüklemenin ilerlemesini vermez; dosya telefonun belleğine alınmaz. Dönüş: hata yazısı ya da ""
+function dosyaYolla(d, bas) {
+  if (d.size > dosyaSinir) return `${d.name}: en çok ${boyYaz(dosyaSinir)} olabilir.`;
+  return new Promise((bitti) => {
+    const x = new XMLHttpRequest(), yaz = (o) => { $("dosya-yazi").textContent = `${bas}${d.name} · %${o}`; };
+    yaz(0);
+    x.upload.onprogress = (o) => yaz(Math.floor(o.loaded / Math.max(1, o.total) * 100));
+    x.onload = () => {
+      let hata = "yollanamadı";
+      try { hata = JSON.parse(x.responseText).hata || hata; } catch (e) { /* yanıt bizim sunucudan değil */ }
+      bitti(x.status === 200 ? "" : `${d.name}: ${x.status === 413 ? "çok büyük" : hata}.`);
+    };
+    x.onerror = x.onabort = () => bitti(`${d.name}: bağlantı koptu.`);
+    x.open("POST", "/dosya");
+    x.setRequestHeader("X-Anahtar", anahtar || "");
+    x.setRequestHeader("X-Dosya-Adi", encodeURIComponent(d.name.replace(/[\ud800-\udfff]/gu, "_")));
+    x.send(d);
+  });
+}
+
 // ---- ses: çıkış cihazı, ana ses, uygulamalar (studio/ses_duzey.py) ----
 const sesSatirlari = new Map();      // anahtar -> satır: kaydırıcı sürüklenirken ya da odaktayken yeniden kurulmaz
 function sesSatiri(k) {
@@ -917,6 +981,7 @@ function durumYaz(d) {
   if (KABUK) degistiyse("uzak", d.uzak || null, () => KABUK.yaz("uzak", JSON.stringify(d.uzak || null)));    // ev dışındayken bilgisayarın bulunacağı not
   $("pc-bolum").hidden = !d.kapatma;
   $("pc-izin").hidden = !!d.kapatma;
+  aktarimCiz(d.aktarim);
   zamanCiz(d.zaman);
   $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
   fareIzni(!!d.fare);
