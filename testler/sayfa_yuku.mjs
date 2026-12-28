@@ -1,9 +1,9 @@
 // Sayfanın boştaki yükü: istek sayısı, ana iş parçacığı süresi, yerleşim / biçim sayısı
-// --disable-extensions: yoksa Edge her yeni profile 730 MB eklenti indirir
+// --inprivate --enable-automation: yoksa Edge kullanıcının parolalarını, geçmişini ve yer imlerini yeni profile kopyalar; --disable-extensions: yoksa 730 MB eklenti indirir
 import { spawn } from "node:child_process"; import { mkdtempSync, rmSync } from "node:fs"; import { tmpdir } from "node:os"; import { join } from "node:path";
 const [,, takim, port, sayfaPort = 8791] = process.argv, U = "http://127.0.0.1:" + sayfaPort, bekle = (ms) => new Promise(r => setTimeout(r, ms));
 const profil = mkdtempSync(join(tmpdir(), "olcum-"));
-const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-extensions", "--remote-debugging-port=" + port, "--user-data-dir=" + profil, "--no-first-run", "about:blank"], { stdio: "ignore", env: { ...process.env, TEMP: profil, TMP: profil } });
+const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--inprivate", "--enable-automation", "--disable-extensions", "--remote-debugging-port=" + port, "--user-data-dir=" + profil, "--no-first-run", "about:blank"], { stdio: "ignore", env: { ...process.env, TEMP: profil, TMP: profil } });
 const isler = {
   telefon: [["telefon dikey (ana sayfa)", "/telefon", 412, 915, true, ""], ["telefon yatay ızgara (müzik widget'lı sayfa)", "/telefon", 915, 412, true, "desteSayfaya(0,'instant')"], ["telefon yatay ızgara (müziksiz sayfa)", "/telefon", 915, 412, true, "desteSayfaya(1,'instant')"]],
   masaustu: ["isiklar", "ses", "cihazlar", "fan", "telefon", "sistem"].map(s => [`PC ${s}`, "/index.html", 1400, 900, false, `sayfaAc('${s}')`]),
@@ -28,4 +28,4 @@ try {
     await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
   };
   for (const i of isler) await isle(i);
-} finally { edge.kill(); rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); process.exit(0); }
+} catch (h) { console.error(h); process.exitCode = 1; } finally { edge.kill(); rmSync(profil, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); process.exit(); }
