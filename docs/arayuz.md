@@ -10,7 +10,7 @@
 - `gorunum.js` (temayı sayfaya uygular: `gorunumYaz`; kullanıcının yapıştırdığı düğme tasarımını ayıklar ve giydirir: `dugmeAyikla` (CSS süzgeci), `kendiKur` (düğmeyi izinli öğelerle yeniden kurar), `kendiYaz`, `.kendisiz` içi hiç değişmez; telefon sayfası da kullanır),
 - `kopru.js` (kabuk, aramada çıkanların listesi `ARAMA` ve ortak parçalar:
   - `el`, `kart`, `aciklama` (hep görünür: hata, durum, alan etiketi), `ipucu` (özelliği anlatan yazı: ayar `ipucu`ya göre yazı / "?" / gizli; "?" en yakın başlığa kendiliğinden eklenir; HTML'de `class="aciklama not"`),
-  - `dugme`, `secenekler` ve `esit` (eşit genişlikte), `doldur` (sayısı değişen eşit kutular: her satır genişliği doldurur, sağda boşluk kalmaz), `pencereAc`, `kaydirici`, `renkListesi`, `renkGirisi` (renk karesi) / `renkSec` (onaylı renk seçici penceresi; başlık verilirse şeffaflık da),
+  - `dugme`, `secenekler` ve `esit` (eşit genişlikte), `doldur` (sayısı değişen eşit kutular: her satır genişliği doldurur, sağda boşluk kalmaz), `pencereAc`, `kaydirici`, `renkListesi`, `renkGirisi` (renk karesi) / `renkSec` (onaylı renk seçici penceresi; başlık verilirse şeffaflık da; duvar kağıdı editörü de `parent.renkSec` ile bunu açar),
   - `gizliPanel` (gizlenenler)...),
 - `sayfalar/<ad>.html` + `.js`.
 

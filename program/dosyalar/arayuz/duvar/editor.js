@@ -125,9 +125,17 @@ function kutucuk(ad, nesne, alanAdi, yaz = yenile) {
   l.append(g, yeniEl("span", "", ad));
   return l;
 }
+// Renk karesi: ışıklardaki renk penceresini (kabuğun kopru.js'i) açar; seçerken önizlemede görünür, vazgeçilirse eski renk döner.
 function renkSec(ad, nesne, alanAdi, yaz = yenile) {
-  const g = yeniEl("input"); g.type = "color"; g.value = nesne[alanAdi];
-  g.oninput = () => { nesne[alanAdi] = g.value; kirlet(); yaz(); };
+  const g = yeniEl("button", "renk-kare"), koy = renk => { nesne[alanAdi] = g.style.background = renk; yaz(); };
+  g.style.background = nesne[alanAdi]; g.title = "Rengi değiştir";
+  g.onclick = async () => {
+    const eski = nesne[alanAdi];
+    gecmiseYaz();                                            // denenen renkler geri al listesine girmesin
+    const yeni = await parent.renkSec(eski, null, koy);
+    koy(yeni || eski);
+    if (yeni && yeni !== eski) kirlet();
+  };
   return ayar(ad, g)[0];
 }
 function secim(ad, nesne, alanAdi, secenek, yaz = yenile) {  // secenek: [[değer, yazı], …]
