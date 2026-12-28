@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -20,6 +20,7 @@ from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
+from .kayit import bir_kez
 from .baglanti import Baglanti
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout,
     led_positions, linear_u, projector, VIRTUAL)
@@ -386,7 +387,8 @@ class Motor:
         def frame(key, cls, p):
             try:
                 return self._instance(key, cls, VIRTUAL).frame(t, dt, p)
-            except Exception:
+            except Exception as e:
+                bir_kez((cls.__name__, type(e).__name__), "efekt")
                 return [BLACK] * VIRTUAL
 
         whole, by_group = {}, {}
@@ -414,7 +416,8 @@ class Motor:
                 mine = [tg for tg in mine if tg["id"] not in lamba]
             try:
                 out[mk] = self._instance("_atolye:" + mk, cls, 1).kare(mine, dt, p) if mine else {}
-            except Exception:
+            except Exception as e:
+                bir_kez((cls.__name__, type(e).__name__), "efekt")
                 out[mk] = {tg["id"]: [BLACK] * tg["n"] for tg in mine}
             out[mk].update(lamba)
         return out
@@ -568,7 +571,8 @@ class Motor:
                         raw = katmanli[mk][tg["id"]] if mk in katmanli else \
                             self._render(tg, mcls, t, dt, mp, c.flow, vframes.get(mk), gframes.get(mk),
                                          key=tg["id"] + ((":" + mk) if mk else ""))
-                    except Exception:
+                    except Exception as e:
+                        bir_kez((mcls.__name__, type(e).__name__), "efekt")
                         raw = [BLACK] * n
                     hs = hue_sh.get(tg["id"])
                     hs = hs and hs[1 if mcls.colors else 0]   # palet modu / kendi renkli mod

@@ -1,0 +1,2 @@
+- Bir ışık efekti hata verirse nedeni artık `loglar` klasörüne yazılıyor (aynı hata bir kez). Eskiden cihaz yalnızca siyah kalıyordu.
+- OpenRGB'yi ve çakışan programları izleyen bölümler, tuş atamaları, klavye / fare listesi, canlı önizleme ve otomatik başlatma da karşılaştıkları hatayı günlüğe yazıyor.

@@ -86,7 +86,25 @@ open(os.path.join(p,"OpenRGB.exe"),"w").close()
 found=r.find_openrgb(""); print("bulundu:", found); assert found and found.endswith("OpenRGB.exe")
 assert r.find_openrgb(found)==found
 
+# --- bekçinin kararı: her dal bir örnek
+from studio.uygulama import bekci_karari
+for beklenen, *g in (            # izle, up, procs, exe, cevapsiz, cihazsiz, baslatma, arama, soruldu
+        ("bekle",    False, False, [],  "x",  99, 99, 999, 99, False),      # izleme kapalı ya da kullanıcı durdurdu
+        ("bekle",    True,  True,  [1], "x",  0,  0,  999, 99, False),      # çalışıyor
+        ("bekle",    True,  True,  [1], "x",  0,  40, 999, 99, False),      # cihaz yok, daha erken
+        ("bekle",    True,  True,  [1], "x",  0,  41, 300, 99, False),      # cihaz yok, yeni başlatıldı
+        ("cihazsiz", True,  True,  [1], "x",  0,  41, 301, 99, False),
+        ("bekle",    True,  False, [1], "x",  25, 0,  999, 99, False),      # cevap yok, daha erken
+        ("bekle",    True,  False, [1], "x",  26, 0,  120, 99, False),      # cevap yok, yeni başlatıldı
+        ("cevapsiz", True,  False, [1], "x",  26, 0,  121, 99, False),
+        ("baslat",   True,  False, [],  "x",  0,  0,  0,   0,  False),
+        ("ara",      True,  False, [],  None, 0,  0,  0,   61, True),
+        ("sor",      True,  False, [],  None, 0,  0,  0,   60, False),
+        ("bekle",    True,  False, [],  None, 0,  0,  0,   60, True)):
+    assert bekci_karari(*g)==beklenen, (beklenen, g, bekci_karari(*g))
+
 # --- bekçi
+r.LOG_DIR=tempfile.mkdtemp(prefix="rgb_orgb_log_")
 r.sys.platform="win32"            # bekçi sadece Windows'ta çalışıyor; davranışını burada simüle ediyoruz
 LOG=[]; STATE={"up":False,"procs":[]}
 r.server_up=lambda h,p,timeout=0.4: STATE["up"]
@@ -98,7 +116,7 @@ def fake_launch(exe, port, hidden=False):
 r.launch_openrgb=fake_launch
 r.stop_openrgb=lambda: (LOG.append(("durdur",)), STATE.__setitem__("procs", []))
 real_sleep=time.sleep
-r.time=types.SimpleNamespace(time=lambda: CLOCK[0], perf_counter=time.perf_counter, sleep=lambda s: (CLOCK.__setitem__(0, CLOCK[0]+s), real_sleep(0.001)))
+r.time=types.SimpleNamespace(time=lambda: CLOCK[0], perf_counter=time.perf_counter, strftime=time.strftime, sleep=lambda s: (CLOCK.__setitem__(0, CLOCK[0]+s), real_sleep(0.001)))
 CLOCK=[1000.0]
 app=types.SimpleNamespace(s={"host":"127.0.0.1","port":6742,"orgb_watch":True,"orgb_mode":"Görünmez (sadece sunucu)","openrgb_path":""},
                           running=True, orgb_user_stopped=False, connected=False, dev_count=0, uiq=types.SimpleNamespace(put=lambda x: LOG.append(("ui",x[0]))))
@@ -121,5 +139,16 @@ assert ("durdur",) in LOG
 LOG.clear(); app.dev_count=6; real_sleep(0.3); assert not [x for x in LOG if x[0]!="ui"]
 app.orgb_user_stopped=True; STATE["up"]=False; STATE["procs"]=[]; CLOCK[0]+=400; real_sleep(0.3)
 print("4) kullanıcı durdurdu ->", [x for x in LOG if x[0]!="ui"]); assert not [x for x in LOG if x[0]=="başlat"]
+# 5) hata: bekçiler denemeyi sürdürür, neden günlüğe bir kez yazılır
+DENEME=[]
+def bozuk(*a): DENEME.append(1); raise PermissionError("yol okunamadı")
+r.server_up=r.find_conflicts=bozuk
+threading.Thread(target=A._conflict_watch, args=(app,), daemon=True).start(); real_sleep(0.6)
+g="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR))
+print("5) hata ->", len(DENEME), "deneme"); assert len(DENEME)>4 and g.count("(OpenRGB bekçisi)")==g.count("(çakışma izleyici)")==1 and g.count("PermissionError: yol okunamadı")==2, g
+# 6) exe hiç yok: bir kez aranır, yeri bir kez sorulur; süre dolunca yeniden aranır
+ARA=[]; LOG.clear(); r.find_openrgb=lambda saved="": ARA.append(CLOCK[0]); app.s["openrgb_path"]=""
+r.server_up=lambda h,p,timeout=0.4: False; app.orgb_user_stopped=False; CLOCK[0]+=400; real_sleep(0.6)
+assert LOG==[("ui","openrgb_locate?")] and len(ARA)>1 and min(y-x for x,y in zip(ARA,ARA[1:]))>60, (LOG, ARA)
 app.running=False
 print("OPENRGB TESTİ OK")
