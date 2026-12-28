@@ -60,7 +60,7 @@ _t0 = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
 assert _t0.baslat() is None and _t0.acik and len(_dolu) == 2
 _t0.durdur(); _tm._Sunucu.server_bind = _bag
 for u in _dolu: u.close()
-t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
+t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0, basinda=lambda: olaylar.update(basinda=olaylar.get("basinda", 0) + 1))
 assert t.baslat() is None and t.port > 0
 URL = f"http://127.0.0.1:{t.port}"
 
@@ -105,11 +105,11 @@ for yol in ("/%5C%5C127.0.0.1%5Cx%5Cy", "/D:/x", "/C:/Windows/win.ini", "/%2e%2e
     assert _k == 404 and _zaman.time() - _b < 3, (yol, _k, _zaman.time() - _b)
 
 # ızgara, tuşlar ve çalan şarkı PC sayfasını yeniletmez; ışığı / modu değiştirenler yeniletir
-assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil", "tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler", "girdi", "ses_ayar", "tel_programlar"} <= _tm.IZINLI - _tm.DEGISTIREN
+assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_sema_sil", "tel_tuslar", "tel_kisayol", "tel_makro", "calan", "sozler", "hava", "girdi", "ses_ayar", "tel_programlar"} <= _tm.IZINLI - _tm.DEGISTIREN
 assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js"):
+for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js", "/gercek-hava.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
@@ -179,6 +179,9 @@ _b = _zaman.time()
 while not olaylar["degisti"] and _zaman.time() - _b < 2: _zaman.sleep(0.01)      # sunucu önce yanıtlar, sonra haber verir
 assert olaylar["degisti"] == 1
 assert ist("/api/durum", None, A)[0] == 200 and olaylar["degisti"] == 1
+while "basinda" not in olaylar and _zaman.time() - _b < 4: _zaman.sleep(0.01)
+assert olaylar["basinda"] == 1            # ışık komutu "başında" sayılır (yokluk.py), yoklama sayılmaz
+assert _tm.ISIK <= _tm.DEGISTIREN
 assert ist("/api/sistem", [], A)[0] == 403
 assert ist("/api/_cik", [], A)[0] == 403
 c, j = ist("/api/mod_uygula", ["x"], A)

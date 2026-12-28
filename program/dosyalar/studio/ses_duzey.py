@@ -94,6 +94,12 @@ def _oturumlar(al, exe_adi=exe_adi):
                 continue
 
 
+def program_caliyor():
+    """Bizden ve sistem seslerinden başka bir program ses çalıyor mu (sessiz sahnede de sürer)."""
+    with _nesneler() as al:
+        return any(etkin and exe not in ("", BIZ) for exe, etkin, _ in _oturumlar(al))
+
+
 def grupla(oturumlar):
     """[(exe, etkin, düzey 0-1, sessiz)] -> satırlar. Düzey: çalan oturumunki, yoksa ilkininki."""
     prog = {}
