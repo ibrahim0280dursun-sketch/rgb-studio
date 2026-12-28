@@ -231,8 +231,11 @@ with mock.patch.object(oi,"cs2_klasorleri",lambda: [cfg]), mock.patch.object(oi,
     assert yolla(veri())==200; time.sleep(.15); assert renk(fare)==(0,0,200)
     assert yolla(veri(50))==200 and bekle(lambda: renk(fare)==renk(fan1)==renk(kb)==(127,0,100), .5), renk(fare)
     assert yolla(veri(10))==200 and bekle(lambda: renk(fare)[0]>220 and renk(fare)[2]<30, .5), renk(fare)
-    oi.OYUN._ayar["haric"]=[fare]; assert bekle(lambda: renk(fare)==(0,0,200) and renk(kb)[0]>220, .5), renk(fare)       # moddan çıkarılan cihaz kendi modunda kalır
-    oi.OYUN._ayar["haric"]=[]; assert bekle(lambda: renk(fare)[0]>220, .5), renk(fare)
+    # can klavyede, öldürme farede: her tepki yalnızca kendi cihazlarında yanar, ötekiler kendi modunda kalır
+    bos=oi.OYUN._ayar["haric"]; oi.OYUN._ayar["haric"]={**bos,"can":[fare],"oldurme":[kb]}
+    assert bekle(lambda: renk(fare)==(0,0,200) and renk(kb)[0]>220, .5), renk(fare)
+    yolla(veri(10,oldurme=1)); assert bekle(lambda: renk(fare)[1]>100, .5) and renk(kb)[0]>220 and renk(kb)[1]<30, (renk(fare),renk(kb))
+    oi.OYUN._ayar["haric"]=bos; assert bekle(lambda: renk(fare)[0]>220, 1.5), renk(fare)
     # geçersiz veri işlenmez ve son durumu değiştirmez
     for d in (veri(100,anahtar="yanlış"), veri(100,no=570), veri(500), veri("9"), veri(True), veri(100,oldurme=-1), [], {"auth":[]}): assert yolla(d)==403, d
     for ham, kod in ((b"{bozuk",400), (b"\xff\xfe",400), (b"",413), (b" "*(oi.EN_COK_BAYT+1),413)): assert yolla(None,ham)==kod, kod
@@ -247,7 +250,7 @@ with mock.patch.object(oi,"cs2_klasorleri",lambda: [cfg]), mock.patch.object(oi,
     yolla(veri(100,3,bomba="planted",kazanan="T")); assert not oi.OYUN._olaylar
     # tepkiler tek tek kapatılır
     yolla(veri(100,3)); yolla(veri(100,4,bomba="planted",kazanan="CT")); yolla(veri(0,4,bomba="planted",kazanan="CT"))
-    t=time.perf_counter(); renkler=lambda: {c for c,_ in oi.OYUN.katman(t)}; R_=oi.OYUN_OLAYLARI
+    t=time.perf_counter(); renkler=lambda: {c for c,*_ in oi.OYUN.katman(t)}; R_=oi.OYUN_OLAYLARI
     acik={"olum":{R_["olum"][0]}, "oldurme":{R_["oldurme"][0]}, "bomba":{R_["bomba"][0]}, "raunt":{R_["kazandi"][0]}}
     assert renkler()==set().union(*acik.values())
     for ad, c in acik.items(): oi.OYUN._ayar[ad]=False; assert not renkler()&c, ad; oi.OYUN._ayar[ad]=True
@@ -325,31 +328,32 @@ def sonuc(op,kutu,sn): verilen[0]+=1; kutu.value=4 if sn==5 else 2; return True
 def fab(*a): verilen[0]+=1; return 1
 with mock.patch.multiple(B, _com_call=com, _out=ver, _result=sonuc, fabrika=fab, com_init=lambda: None, _yazi=lambda p,i: {200:DC[0],300:DC[1]}[p]):
     assert B.oku({10})==({10,11},[DC]) and verilen==[0] and (101,7) in cagri and (100,7) not in cagri and not {(100,6),(101,6)}&set(cagri), cagri
-    izin[0]=2; b=B.Bildirimler(); assert b.bak([],0)==(None,[]) and b.hata==B.IZIN_YOK and verilen==[0]
+    izin[0]=2; b=B.Bildirimler(); assert b.bak([],0)==([],[]) and b.hata==B.IZIN_YOK and verilen==[0]
 # rahatsız etme: kullanıcının seçimi ya da Windows'un kendiliğinden açtığı (tam ekran)
 for secim,an,sessiz in ((A._NORMAL,"",False),(A._NORMAL,A._NORMAL,False),(A._ONCELIKLI,"",True),(A._NORMAL,"Microsoft.QuietHoursProfile.AlarmsOnly",True)):
     with mock.patch.multiple(A, _sessiz_ayar=lambda: 0, _profil=lambda p,i: {3:secim,10:an}[i], _com_call=lambda *a: None): assert A.sessiz_mi() is sessiz
 merkez, sessiz={1:DC}, [False]                        # bildirim merkezinde duranlar
 B.oku=lambda bilinen: (set(merkez),[u for no,u in merkez.items() if no not in bilinen]); B.sessiz_mi=lambda: sessiz[0]
-uyg=[dict(k=DC[0],ad="Discord",acik=True,renk="#0000ff"),dict(k=WA[0],ad="WhatsApp",acik=False,renk="#00ff00")]
-b=B.Bildirimler(); assert b.bak(uyg,0)==(None,[DC])                                             # program açılırken duran bildirim yakmaz
-merkez[2]=WA; assert b.bak(uyg,1)==(None,[WA]) and b.bak(uyg,2)==(None,[])                      # kapalı uygulama yakmaz
-merkez[3]=DC; assert b.bak(uyg,3)==("#0000ff",[DC]) and b.bak(uyg,4)[0] is None                 # aynı bildirim ikinci kez yakmaz
-for i in range(1,B.ARA_SN): merkez[10+i]=DC; assert b.bak(uyg,3+i)[0] is None, i                # art arda gelenler
-assert b.bak(uyg,3+B.ARA_SN)[0] is None; merkez[50]=DC; assert b.bak(uyg,4+B.ARA_SN)[0]=="#0000ff"      # aradakiler birikip sonradan yanmaz
-sessiz[0]=True; merkez[51]=DC; assert b.bak(uyg,100)[0] is None; sessiz[0]=False; assert b.bak(uyg,101)[0] is None      # rahatsız etmedeyken gelen sonra da yakmaz
-merkez[52]=DC; assert b.bak(uyg,102)[0]=="#0000ff"                                              # yanmayan ışık sınırı işletmez
-merkez[53]=DC; B.sessiz_mi=mock.Mock(side_effect=OSError("yok")); assert b.bak(uyg,200)[0] is None and b.hata; B.sessiz_mi=lambda: sessiz[0]      # okunamayan durumda yanmaz
-b.sifirla(); merkez[54]=DC; assert b.bak(uyg,300)[0] is None and not b.hata                     # kapalıyken birikenler
-for bozuk in (None,[],{"uygulamalar":5,"cihazlar":"x"},{"uygulamalar":[3,{"k":""},{"k":["a"]}]}): assert B.temizle(bozuk)=={"uygulamalar":[],"cihazlar":None}, bozuk
-assert B.temizle({"uygulamalar":[{"k":"a","acik":1,"renk":"kırmızı"}],"cihazlar":["z",3]})=={"uygulamalar":[{"k":"a","ad":"a","acik":False,"renk":B.RENK}],"cihazlar":["z"]}
+uyg=[dict(k=DC[0],ad="Discord",acik=True,renk="#0000ff",cihazlar=None),dict(k=WA[0],ad="WhatsApp",acik=False,renk="#00ff00",cihazlar=None)]
+b=B.Bildirimler(); renkler=lambda t: [u["renk"] for u in b.bak(uyg,t)[0]]; assert b.bak(uyg,0)==([],[DC])                                             # program açılırken duran bildirim yakmaz
+merkez[2]=WA; assert b.bak(uyg,1)==([],[WA]) and b.bak(uyg,2)==([],[])                      # kapalı uygulama yakmaz
+merkez[3]=DC; assert b.bak(uyg,3)==([u for u in uyg if u["k"]==DC[0]],[DC]) and b.bak(uyg,4)[0]==[]                 # aynı bildirim ikinci kez yakmaz
+for i in range(1,B.ARA_SN): merkez[10+i]=DC; assert b.bak(uyg,3+i)[0]==[], i                # art arda gelenler
+assert b.bak(uyg,3+B.ARA_SN)[0]==[]; merkez[50]=DC; assert renkler(4+B.ARA_SN)==["#0000ff"]      # aradakiler birikip sonradan yanmaz
+sessiz[0]=True; merkez[51]=DC; assert b.bak(uyg,100)[0]==[]; sessiz[0]=False; assert b.bak(uyg,101)[0]==[]      # rahatsız etmedeyken gelen sonra da yakmaz
+merkez[52]=DC; assert b.bak([{**u,"cihazlar":[]} for u in uyg],102)[0]==[]; merkez[56]=DC; assert renkler(102)==["#0000ff"]                                              # yanmayan ışık sınırı işletmez
+merkez[53]=DC; B.sessiz_mi=mock.Mock(side_effect=OSError("yok")); assert b.bak(uyg,200)[0]==[] and b.hata; B.sessiz_mi=lambda: sessiz[0]      # okunamayan durumda yanmaz
+b.sifirla(); merkez[54]=DC; assert b.bak(uyg,300)[0]==[] and not b.hata                     # kapalıyken birikenler
+for bozuk in (None,[],{"uygulamalar":5,"cihazlar":"x"},{"uygulamalar":[3,{"k":""},{"k":["a"]}]}): assert B.temizle(bozuk)=={"uygulamalar":[]}, bozuk
+assert B.temizle({"uygulamalar":[{"k":"a","acik":1,"renk":"kırmızı"},{"k":"b","cihazlar":None}],"cihazlar":["z",3]})=={"uygulamalar":[{"k":k,"ad":k,"acik":False,"renk":B.RENK,"cihazlar":c} for k,c in (("a",["z"]),("b",None))]}      # eski ortak cihaz listesi uygulamalara geçer
 # motorla: özellik kapalıyken okunmaz; yeni uygulama kapalı eklenir; ışık yalnızca seçilen cihazda yanar, bitince görünüm aynıdır
 kp=r.Kopru(app); efekt(r.Static); palet((90,30,10)); kilit(False,False); app._set_reaction("kb","Kapalı"); merkez.clear(); merkez[1]=DC
 app._bildirim_bak(0); assert not app.s["bildirim"] and app.s["bildirim_isik"]["uygulamalar"]==[] and app.bildirimler.bilinen is None
-kp.ozellik("bildirim",True); app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["bildirim"]["uygulamalar"]; assert (u["ad"],u["acik"])==("Discord",False)
-assert kp.isiklar()["mod_cihaz"]["bildirim"]==[kb]                # seçilmediyse klavye
-kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.mod_cihaz("bildirim",[fare],True); assert app._bildirim_bolgeleri()=={kb,fare}
-kp.mod_cihaz("bildirim",[fare],False); assert r.load_settings()["bildirim_isik"]=={"uygulamalar":[{"k":DC[0],"ad":"Discord","acik":True,"renk":"#0000ff"}],"cihazlar":[kb]}
+kp.ozellik("bildirim",True); app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["olaylar"]["bildirim"]; assert (u["ad"],u["acik"],u["cihazlar"])==("Discord",False,[kb])      # cihaz seçilmediyse klavye
+merkez[60]=WA; app._bildirim_bak(time.perf_counter()); cihaz=lambda: {u["ad"]:set(u["cihazlar"]) for u in kp.isiklar()["olaylar"]["bildirim"]}
+kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.mod_cihaz("bildirim",[fare],True); assert cihaz()=={"Discord":{kb,fare},WA[1]:{kb,fare}}      # şeritten: bütün uygulamalara
+kp.mod_cihaz("bildirim",[kb],False,WA[0]); kp.mod_cihaz("bildirim",[fare],False,DC[0]); assert cihaz()=={"Discord":{kb},WA[1]:{fare}}      # her uygulama kendi cihazında
+assert {"k":DC[0],"ad":"Discord","acik":True,"renk":"#0000ff","cihazlar":[kb]} in r.load_settings()["bildirim_isik"]["uygulamalar"]
 def kare():
     with app.lock: return {z:[tuple(x) for x in l] for z,l in app.preview.items()}
 time.sleep(1); once=kare(); assert len(set(once[kb]))==1 and kare()==once
@@ -359,6 +363,8 @@ while time.perf_counter()-t0<B.SURE_SN-0.1: x=kare(); mavi.append(x[kb][0][2]); 
 assert max(mavi)>240 and digeri=={once[fare][0]}, (max(mavi),digeri)
 assert sum(a<128<=c for a,c in zip(mavi,mavi[1:]))==B.SURE_SN, "saniyede bir parlamadı"
 assert bekle(lambda: kare()==once,1); time.sleep(0.3); assert kare()==once, "önceki görünüm dönmedi"
+kp.bildirim_uygulama(WA[0],True,"#00ff00"); merkez[61]=WA; yak(62); time.sleep(.5); x=kare(); assert x[kb][0][2]>200 and x[fare][0][1]>200, (x[kb][0],x[fare][0])      # birlikte gelenler: Discord klavyede, WhatsApp farede
+assert bekle(lambda: kare()==once,4)
 yak(3); time.sleep(0.4); assert kare()!=once; kp.ozellik("bildirim",False); assert bekle(lambda: kare()==once,0.5); kp.ozellik("bildirim",True)      # kapatınca hemen söner
 app.power=False; app.wake.set(); assert bekle(lambda: renk(kb)==(0,0,0)); app._bildirim_bak(0); t0=yak(4)
 while time.perf_counter()-t0<1: assert renk(kb)==(0,0,0); time.sleep(0.01)                      # ışıklar kapalıyken yanmaz
@@ -508,7 +514,8 @@ mavi,kirmizi=(0,0,255),(255,0,0); yakin=lambda c,h: max(abs(a-b) for a,b in zip(
 assert I.oran(None,40,80) is None and [I.oran(x,40,80) for x in (20,40,60,80,99)]==[0,0,.5,1,1]
 gecis=[I.isi_rengi(k/50) for k in range(51)]; assert yakin(gecis[0],mavi) and yakin(gecis[-1],kirmizi) and all(max(c)>=250 for c in gecis)
 assert all(a[0]<=b[0]+1 and a[2]>=b[2]-1 and max(abs(x-y) for x,y in zip(a,b))<=12 for a,b in zip(gecis,gecis[1:])), gecis      # basamaksız, geri dönmeden
-assert I.temizle(None)==I.temizle({"alt":"x","uyari":1,"kaynak":["a"]})==r.DEFAULTS["isi"] and I.temizle({"alt":95,"ust":20})["ust"]==100
+assert I.temizle(None)==I.temizle({"alt":"x","uyari":1,"kaynak":["a"]})==I.temizle({"uyarilar":[1]})==r.DEFAULTS["isi"] and I.temizle({"alt":95,"ust":20})["ust"]==100
+assert I.temizle({"uyari":True,"uyari_kaynak":"Ekran kartı","uyari_derece":70,"haric":["z"]})["uyarilar"]=={"Ekran kartı":{"acik":True,"derece":70,"haric":["z"]},"CPU":{"acik":False,"derece":85,"haric":[]}}      # tek kaynaklı eski ayar
 app.hue_shift={}; derece(CPU=30,GPU=90); app._apply_mode("b:Sıcaklık"); assert bekle(lambda: yakin(renk(kb),mavi) and yakin(renk(ram),mavi)) and r.FAN.tut
 derece(CPU=99,GPU=90); time.sleep(.15); c=renk(kb); assert c[0]>5 and c[2]>5, c                        # birden değil, yumuşayarak
 assert bekle(lambda: yakin(renk(kb),kirmizi)); app.hue_shift={kb:(.5,.5)}; time.sleep(.1); assert yakin(renk(kb),kirmizi); app.hue_shift={}      # Renk değiştir dereceyi yanıltmaz
@@ -531,13 +538,20 @@ def yanip():
     c=set(); son=time.time()+1.3
     while time.time()<son: c|={renk(kb),renk(ram),renk(fan1,30)}; time.sleep(.01)
     return c=={kirmizi,(0,0,0)}
-app._apply_mode("b:Sabit renk"); palet((0,255,0)); derece(CPU=90); kp.isi_ayar("uyari_derece",85); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and not r.FAN.tut      # uyarı kapalıyken karışmaz
+app._apply_mode("b:Sabit renk"); palet((0,255,0)); derece(CPU=90); kp.isi_kaynak("CPU",True,85); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and not r.FAN.tut      # uyarı kapalıyken karışmaz
 kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and yanip(); yazi=kp.durum(True)["isi_uyari"]; assert "85°C" in yazi and "İşlemci" in yazi and "isi_uyari" not in kp.durum()
 assert yazi in kp.isik_ipucu()["ipucu"]
 app.power=False; assert yanip(); app.power=True
-v_=kp.mod_cihaz("isi",[fare,ram],False)["mod_cihaz"]["isi"]; assert kb in v_ and fare not in v_ and bekle(lambda: yakin(renk(fare),(0,255,0)) and yakin(renk(ram),(0,255,0)))      # moddan çıkan cihaz efektini sürdürür
-assert r.load_settings()["isi"]["haric"]==sorted([fare,ram]) and I.ISI.uyari; assert fare in kp.mod_cihaz("isi",[fare,ram],True)["mod_cihaz"]["isi"] and I.ISI.ayar["haric"]==[] and yanip()
-app.s["bildirim"]=True; app.bildirim_isigi=(time.perf_counter(),(0,0,255),{kb,ram}); assert yanip(), "bildirim ışığı ısı uyarısını örttü"; app.s["bildirim"]=False; app.bildirim_isigi=None
+isinan=lambda v,k="CPU": next(o["cihazlar"] for o in v["olaylar"]["isi"] if o["k"]==k)
+v_=isinan(kp.mod_cihaz("isi",[fare,ram],False)); assert kb in v_ and fare not in v_ and bekle(lambda: yakin(renk(fare),(0,255,0)) and yakin(renk(ram),(0,255,0)))      # moddan çıkan cihaz efektini sürdürür
+assert all(u["haric"]==sorted([fare,ram]) for u in r.load_settings()["isi"]["uyarilar"].values()) and I.ISI.uyari; assert fare in isinan(kp.mod_cihaz("isi",[fare,ram],True)) and yanip()
+# ekran kartı ve işlemci ayrı: kendi derecesi, kendi cihazları
+kp.isi_kaynak("Ekran kartı",True,70); kp.mod_cihaz("isi",[kb],False,"Ekran kartı"); v_=kp.mod_cihaz("isi",[fare],False,"CPU"); assert fare in isinan(v_,"Ekran kartı") and kb in isinan(v_)
+yesil,uyariyor=(0,255,0),lambda z: bekle(lambda: renk(z)==kirmizi,1.2)
+derece(CPU=90,GPU=60); assert uyariyor(kb) and yakin(renk(fare),yesil); derece(CPU=60,GPU=75); assert uyariyor(fare) and yakin(renk(kb),yesil) and "Ekran kartı sıcaklığı 70°C" in kp.durum(True)["isi_uyari"]
+derece(CPU=90,GPU=75); assert uyariyor(fare) and uyariyor(kb); yazi2=kp.durum(True)["isi_uyari"]; assert "İşlemci" in yazi2 and "Ekran kartı" in yazi2
+kp.isi_kaynak("Ekran kartı",False,70); assert bekle(lambda: yakin(renk(fare),yesil)); kp.mod_cihaz("isi",[kb,fare],True); derece(CPU=90); assert yanip()
+app.s["bildirim"]=True; app.bildirim_isigi=(time.perf_counter(),{kb:(0,0,255),ram:(0,0,255)}); assert yanip(), "bildirim ışığı ısı uyarısını örttü"; app.s["bildirim"]=False; app.bildirim_isigi=None
 eski_yok,app.yokluk=app.yokluk,NS(isik=.2); assert yanip(), "başında yokken uyarı kısıldı"; app.yokluk.isik=0; assert yanip(); app.yokluk=eski_yok
 derece(CPU=81); time.sleep(.1); assert I.ISI.uyari; assert yanip()                                    # sınırın hemen altında sürer
 derece(CPU=80); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and kp.durum(True)["isi_uyari"]==""

@@ -101,16 +101,17 @@ function olusturSekmesi(sayfa) {
   }
 
   // ---- parçalar ----
-  // Eşit sütunlu seçenekler; öğenin "not"u üzerine gelince görünür
+  // Eşit seçenekler; öğenin "not"u üzerine gelince görünür. sutun verilmezse panele göre üç - beş sütun
   function secim(liste, etkin, tikla, sutun) {
     const d = secenekler(liste, null, tikla, "kucuk");
-    d.style.setProperty("--n", sutun);
     [...d.children].forEach((b, i) => {
       const e = etkin(liste[i].k);
       b.classList.toggle("secili", e);
       b.setAttribute("aria-pressed", e);
       if (liste[i].not) b.title = liste[i].not;
     });
+    if (!sutun) return doldur(d, 88, 3, 5);
+    d.style.setProperty("--n", sutun);
     return d;
   }
   const surgu = (L, alan, ad) => kaydirici(ad, 0, 100, L[alan], x => "%" + x, x => { L[alan] = x; dene(); }, () => { isle(); sayfa.ciz(); });
@@ -187,7 +188,7 @@ function olusturSekmesi(sayfa) {
         if (L.yon && L.yon === d.bas.yon) L.yon = null;          // önceki desenin kendi yönü yenisine kalmasın
         Object.assign(L, { desen: k }, kopya(desen(k).bas));
         degis();
-      }, 3));
+      }));
 
     const renkler = (tek ? L.renkler.slice(0, 1) : L.renkler).map(rgb => ({ rgb, on: true }));
     const yaz = l => l.map(r => r.rgb);
@@ -220,11 +221,11 @@ function olusturSekmesi(sayfa) {
       secim([{ k: "", ad: "Hepsi" }, ...kapsamlar], k => k ? L.kapsam.includes(k) : !L.kapsam.length, k => {
         L.kapsam = !k ? [] : L.kapsam.includes(k) ? L.kapsam.filter(x => x !== k) : [...L.kapsam, k];
         degis();
-      }, 3));
+      }));
 
     cikti.push(baslik("Alttaki katmanlarla karışım"), ipucu("Bu katmanın ışığı, altındaki katmanların ışığıyla nasıl birleşsin?\n\n" + B.karisimlar.map(k => k.ad + ": " + k.not).join("\n")),
       L === enAlt() ? el("p", "aciklama", "Bu katman en altta, karışacağı bir katman yok. Karışım için onu listede yukarı sürükle.")
-        : secim(B.karisimlar, k => k === L.karisim, k => { L.karisim = k; degis(); }, 3));
+        : secim(B.karisimlar, k => k === L.karisim, k => { L.karisim = k; degis(); }));
     return cikti;
   }
 

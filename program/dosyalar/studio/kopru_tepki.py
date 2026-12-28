@@ -5,7 +5,7 @@ Bağlı olduğu modüller: ayarlar, isi, kopru_isik, oyun_isik, tepkiler
 """
 
 from .ayarlar import to_hex
-from .isi import ISI
+from .isi import ISI, KAYNAKLAR
 from .kopru_isik import _renkler, _rgb
 from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
 from .tepkiler import clean_react_time, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
@@ -119,7 +119,7 @@ class KopruTepki:
     # ---- bildirim ışığı (bildirim.py; açıp kapatma: ozellik("bildirim", ...)) ----
     def _bildirim(self):
         a = self._app
-        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata, "uygulamalar": a.s["bildirim_isik"]["uygulamalar"]}
+        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata}
 
     def bildirim_uygulama(self, k, acik, renk):
         renk = to_hex(_rgb(renk))
@@ -131,27 +131,46 @@ class KopruTepki:
         self._app._bildirim_ayarla(degis)
         return self._isik()
 
-    # ---- hangi cihaz hangi modda (Mod sekmesi ve sahnedeki şerit) ----
-    def _mod_cihazlari(self):
-        """{mod: ışığı yanacak bölgeler}. Isı ve oyunda çıkarılanlar saklanır (yeni takılan cihaz da yansın), bildirimde seçilenler."""
+    # ---- hangi olayda hangi cihaz yanar (Mod sekmesi ve sahnedeki şerit) ----
+    def _mod_olaylari(self, oyun):
+        """{mod: [{"k", "ad", "acik", "cihazlar": ışığı yanacak bölgeler, ...}]}. Isı ve oyunda çıkarılanlar saklanır (yeni takılan cihaz da
+        yansın), bildirimde seçilenler. oyun: oyun_ayari()."""
         a = self._app
         with a.lock:
             hepsi = [t["id"] for t in a.scene_ui]
-        haric, secili = {"isi": ISI.ayar["haric"], "oyun": oyun_ayari(a.s)["haric"]}, a._bildirim_bolgeleri()
-        return {**{m: [z for z in hepsi if z not in h] for m, h in haric.items()}, "bildirim": [z for z in hepsi if z in secili]}
+        kalan = lambda haric: [z for z in hepsi if z not in haric]
+        return {"isi": [{"k": k, "ad": KAYNAKLAR[k], "acik": u["acik"], "derece": u["derece"], "cihazlar": kalan(u["haric"])} for k, u in ISI.ayar["uyarilar"].items()],
+                "oyun": [{"k": k, "ad": ad, "acik": oyun[k], "cihazlar": kalan(oyun["haric"][k])} for k, ad in OYUN_TEPKILERI],
+                "bildirim": [{**u, "cihazlar": [z for z in hepsi if z in a._bildirim_bolgeleri(u)]} for u in a.s["bildirim_isik"]["uygulamalar"]]}
 
-    def mod_cihaz(self, mod, idler, ekle):
-        """Cihazları moda ("isi" / "oyun" / "bildirim") ekler ya da moddan çıkarır."""
+    def mod_cihaz(self, mod, idler, ekle, olay=None):
+        """Cihazları moda ("isi" / "oyun" / "bildirim") ekler ya da moddan çıkarır; olay verilirse (kaynak, tepki, uygulama) yalnızca onda."""
         a, idler = self._app, {str(z) for z in idler}
         yeni = lambda eski, kat: sorted(set(eski) | idler if kat else set(eski) - idler)
+        secili = lambda k: olay in (None, k)
         if mod == "isi":
-            return self.isi_ayar("haric", yeni(ISI.ayar["haric"], not ekle))
+            return self.isi_ayar("uyarilar", {k: {**u, "haric": yeni(u["haric"], not ekle)} if secili(k) else u for k, u in ISI.ayar["uyarilar"].items()})
         if mod == "oyun":
             with self._ozellik_kilit:
-                self._oyun_yaz(haric=yeni(oyun_ayari(a.s)["haric"], not ekle))
+                self._oyun_yaz(haric={k: yeni(h, not ekle) if secili(k) else h for k, h in oyun_ayari(a.s)["haric"].items()})
         elif mod == "bildirim":
-            secili = yeni(a._bildirim_bolgeleri(), ekle)
-            a._bildirim_ayarla(lambda v: v.update(cihazlar=secili))
+            def degis(v):
+                for u in v["uygulamalar"]:
+                    if secili(u["k"]):
+                        u["cihazlar"] = yeni(a._bildirim_bolgeleri(u), ekle)
+            a._bildirim_ayarla(degis)
+        return self._isik()
+
+    def isi_kaynak(self, kaynak, acik, derece):
+        """Isı uyarısının bir kaynağı ("CPU" / "Ekran kartı"): açık mı, kaç derecede."""
+        u = ISI.ayar["uyarilar"]
+        return self.isi_ayar("uyarilar", {**u, kaynak: {**u[kaynak], "acik": bool(acik), "derece": derece}})
+
+    def mod_rengi(self, mod, renk):
+        """Modun işaret rengi (başlığındaki nokta ve sahnedeki şerit); boşsa ilk rengi."""
+        if mod in ("isi", "oyun", "bildirim"):
+            s = self._app.s
+            s["mod_renk"] = {**{k: r for k, r in s["mod_renk"].items() if k != mod}, **({mod: to_hex(_rgb(renk))} if renk else {})}
         return self._isik()
 
     def kilit_goster(self):
