@@ -1,3 +1,0 @@
-- Duvar kağıdı: hava efektlerine "Kare hızı" ayarı geldi. 30 kare/sn seçilince kar, yağmur, kum gibi efektler bilgisayarı daha az yorar; kayıtlı tasarımlar 60 kare/sn ile aynen çalışır.
-- Tuş tepkileri: hızlı yazarken yayılan dalga ve satır ışığı işlemciyi daha az yorar, görünüşü aynıdır.
-- Tuş tepkileri ya da tuş atamaları açıkken arka planda yoğun iş olsa da fare ve klavye daha az bekler.
