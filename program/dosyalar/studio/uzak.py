@@ -136,7 +136,7 @@ class Tunel:
             adres = bulundu[0]
             self._dur.wait(8)           # ad DNS'e düşmeden sorulursa "yok" yanıtı dakikalarca önbellekte kalıyor
             while s.poll() is None and not self._dur.is_set():
-                if self._ulasiliyor(adres):
+                if iyi := self._ulasiliyor(adres):
                     kotu = 0
                     if not oldu or time.time() - notta > NOT_YENILE:
                         if self._yaz(adres):
@@ -146,7 +146,7 @@ class Tunel:
                     kotu += 1
                     if kotu > (3 if oldu else 30):
                         break
-                self._dur.wait(20 if oldu else 4)
+                self._dur.wait(4 if not oldu else 60 if iyi else 20)
             return oldu
         finally:
             s.kill()
