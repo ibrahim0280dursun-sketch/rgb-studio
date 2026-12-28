@@ -6,7 +6,7 @@ telefon onu sayfalara böler. Her sayfanın tuş boyu ayrıdır: `boylar` (sayfa
 Kaydırıcı (is "kaydirici") alt alta iki yer kaplar: listede üstteki yerdedir, altındaki None kalır. `yan`: None (kaydırıcılar ızgarada)
 ya da sağdaki sabit şeridin iki kaydırıcısı. Widget (is "widget", d: WIDGET) aynı düzende `en` x `boy` yer kaplar, listede sol üstteki yerdedir;
 müzikte ayrıca `kapak` (şarkının resmi) ve `soz` (şarkı sözleri) görünsün mü, `tema` (çalan uygulamanın görünümü), `sarki_renk`, `video` (YouTube videosunun kapağı), `son_kapak` (kapanınca son parça görünsün) açık mı; listeli widget'ta `goster`: görünecek değerler, sırasıyla (yoksa hepsi).
-`hedef` (yoksa hepsi): ışık işlerinde `Kopru._isik_hedef` biçimi, fan kaydırıcısında fan adları, ses kaydırıcısında ses_duzey anahtarları ("ana", "spotify.exe").
+`hedef` (yoksa hepsi): ışık işlerinde `Kopru._isik_hedef` biçimi, fan kaydırıcısında fan adları, ekran parlaklığında monitör anahtarları (monitor.py), ses kaydırıcısında ses_duzey anahtarları ("ana", "spotify.exe").
 `bilgisayar` işinde `dk`: basınca hemen değil o kadar dakika sonra. `onay`: bu tuşlar önce sorsun mu. `dongu`: son sayfadan sonra ilk sayfa gelsin mi.
 
 `karanlik_saat`: ekran kararınca loş saat görünsün. Görünüşü `SAAT`: `saat_kay` (kendiliğinden kayma: yatay bir kenardan ötekine, dikey, sabit), `saat_x` / `saat_y` (yeri, %; kaydığı yönde kullanılmaz), `saat_boy`, `saat_isik`.
@@ -34,7 +34,7 @@ SAAT = {"saat_kay": ("yatay", "dikey", "sabit"), "saat_x": (50, 0, 100), "saat_y
 EN_COK_SAYFA = 15                  # deste.js DESTE_SAYFA ile aynı
 SEMA_EN_COK = 50
 YEDEK = "Önceki ızgara"            # senkron seçiminde silinen ızgaranın şeması
-KAYAN = ("parlaklik", "hiz", "fan", "ses")
+KAYAN = ("parlaklik", "hiz", "fan", "ses", "ekran")
 WIDGET = {"muzik": 2, "isi": 1, "fanlar": 1, "ses": 2, "yuk": 1, "saat": 1, "cikislar": 1, "girisler": 1, "birlikte": 1}      # widget -> en az kaç sütun
 _SECENEK = {"widget": tuple(WIDGET), "medya": ("onceki", "oynat", "sonraki", "ses_ac", "ses_kis"), "bilgisayar": ("uyut", "yeniden", "kapat"), "anahtar": ADLAR, "kaydirici": KAYAN}
 _ISIK_HEDEF = re.compile(r"sec|[zgs]:.+", re.S)
@@ -56,7 +56,7 @@ def _ek(t, is_, d):
         return {"hedef": _yazilar(t.get("hedef")) or ["ana"]}
     if is_ in ("efekt", "parlaklik") or is_ == "kaydirici" and d == "parlaklik":
         ek = {"hedef": _yazilar(t.get("hedef"), _ISIK_HEDEF.fullmatch)}
-    elif is_ == "kaydirici" and d == "fan":
+    elif is_ == "kaydirici" and d in ("fan", "ekran"):
         ek = {"hedef": _yazilar(t.get("hedef"))}
     elif is_ == "widget" and d in _LISTELI:
         ek = {"goster": _yazilar(t.get("goster"))}

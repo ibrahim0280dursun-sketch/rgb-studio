@@ -35,6 +35,7 @@ const ARAMA = [
   ["fan", "Bilgi", "hub bios yardım"],
   ["fan", "Fanlar", "hız devir rpm eğri"],
   ["cihazlar", "", "klavye fare ram anakart gizle ad led sayısı"],
+  ["cihazlar", "Ekran parlaklığı", "monitör ışık kıs ddc"],
   ["tuslar", "", "klavye fare dpi"],
   ["tuslar", "Tuş atamaları", "makro profil dpi klavye düzeni"],
   ["sunucu", "", "openrgb bağlantı"],
@@ -135,6 +136,18 @@ function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
   s.append(i, d);
   s.giris = i; s.yazi = d;
   return s;
+}
+
+// Sürüklerken aynı anda tek istek gider (köprü her çağrıyı ayrı iş parçacığında çalıştırır); son değer kaçmaz
+function tekTek(gonder) {
+  let bekleyen = null, suren = null;
+  return x => {
+    bekleyen = x;
+    return suren ??= (async () => {
+      while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
+      suren = null;
+    })();
+  };
 }
 
 // Kaydırıcının dolu kısmı (ortak.css: --dolu)

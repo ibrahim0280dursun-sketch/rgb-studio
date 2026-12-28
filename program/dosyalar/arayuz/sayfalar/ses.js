@@ -4,17 +4,6 @@
 sayfalar.ses = (() => {
   const HAL = { current: "●  Şu an kullanılan", together: "●  Birlikte çalıyor", failed: "Açılamadı, yeniden deneniyor", missing: "Bağlı değil", off: "Kapalı", ready: "Hazır" };
 
-  function tekTek(gonder) {                               // sürüklerken aynı anda tek istek; son değer kaçmaz
-    let bekleyen = null, suren = null;
-    return x => {
-      bekleyen = x;
-      return suren ??= (async () => {
-        while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
-        suren = null;
-      })();
-    };
-  }
-
   function ciz(v) {
     const liste = document.getElementById("ses-liste"), gizli = document.getElementById("ses-gizli");
     if (!liste) return;                                   // sayfa değişmiş

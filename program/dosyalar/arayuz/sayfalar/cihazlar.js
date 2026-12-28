@@ -1,4 +1,5 @@
-// Cihazlar sayfası: bölge listesi, seçme / gizleme ve bölge ayarı penceresi. Python: Kopru.cihaz*, Kopru.bolge_*
+// Cihazlar sayfası: bölge listesi, seçme / gizleme ve bölge ayarı penceresi. Üstte monitörlerin parlaklığı.
+// Python: Kopru.cihaz*, Kopru.bolge_*, Kopru.ekran_parlaklik*
 "use strict";
 
 sayfalar.cihazlar = (() => {
@@ -121,15 +122,47 @@ sayfalar.cihazlar = (() => {
     yenile();
   }
 
+  // ---- monitörlerin parlaklığı (studio/monitor.py); dokunulan satırın üstüne eski değer yazılmaz ----
+  let ekranlar = "", ekranSatirlari = [], okunuyor = false, giden = 0, sonIs = 0;
+  async function ekranYolla(k, v) {
+    giden++;
+    try { await py("ekran_parlaklik_ayar", [k], v); } catch (e) { console.error(e); } finally { giden--; sonIs = performance.now(); }
+  }
+  function ekranSatiri(e) {
+    const s = el("div", "satir ekran-isik");
+    s.append(el("span", "ad", e.ad));
+    if (e.v === null) { s.append(el("span", "aciklama", EKRAN_ISIK_YOK)); return s; }
+    const kay = kaydirici("", 0, 100, e.v, x => "%" + x, tekTek(x => ekranYolla(e.k, x)));
+    kay.giris.setAttribute("aria-label", e.ad + " parlaklığı");
+    s.append(kay);
+    s.yaz = v => { kay.giris.value = v; kay.yazi.textContent = "%" + v; dolu(kay.giris); };
+    return s;
+  }
+  async function ekranOku() {
+    const kok = document.getElementById("ch-ekranlar"), basla = performance.now(), mesgul = () => giden || kok.querySelector("input:active");
+    if (!kok || okunuyor || mesgul()) return;
+    okunuyor = true;
+    let l = null;
+    try { l = await py("ekran_parlaklik"); } catch (e) { console.error(e); }
+    okunuyor = false;
+    if (!l || !kok.isConnected || basla < sonIs || mesgul()) return;
+    const yeni = JSON.stringify(l.map(e => [e.k, e.ad, e.v === null]));
+    if (yeni === ekranlar) return l.forEach((e, i) => ekranSatirlari[i].yaz?.(e.v));
+    ekranlar = yeni;
+    ekranSatirlari = l.map(ekranSatiri);
+    kok.replaceChildren(...(l.length ? ekranSatirlari : [el("div", "bos", "Ekran bulunamadı.")]));
+  }
+
   async function yenile() {
     if (acikSayfa === "cihazlar") ciz(await py("cihazlar"));
   }
 
   return {
     async ac() {
-      imza = "";
+      imza = ekranlar = "";
+      ekranOku();
       await yenile();
-      zaman = setInterval(yenile, 1000);       // kare/sn yazıları
+      zaman = setInterval(() => { yenile(); ekranOku(); }, 1000);       // kare/sn yazıları
     },
     kapat() { clearInterval(zaman); },
     olay(ad) { if (ad === "cihazlar") yenile(); },
