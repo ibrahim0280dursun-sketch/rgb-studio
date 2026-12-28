@@ -123,6 +123,14 @@ try:
     k.ses_cihaz("yok"); assert False
 except ValueError:
     assert secili == ["mon"]
+# çıkışlar izleyicinin son okumasından gelir; izleyici takıldıysa ya da ses onun görmediği cihazdaysa Windows'tan okunur
+_oku, _say = ks.list_speakers, []; ks.list_speakers = lambda: _say.append(1) or _oku()
+r.OUTPUTS.view = {"active": {"hop": "Hoparlör", "kulak": "Kulaklık"}, "cur": "hop", "off": set()}
+secili[0] = "hop"; assert ids(k.ses_durum()) == [("hop", True), ("kulak", False)] and not _say
+assert ids(k.ses_cihaz("kulak")) == [("hop", False), ("kulak", True)] and len(_say) == 1      # yalnızca seçimin denetimi
+secili[0] = "mon"; assert ids(k.ses_durum())[-1] == ("mon", True) and len(_say) == 2
+secili[0], r.OUTPUTS.error = "hop", "hata"; k.ses_durum(); assert len(_say) == 3
+r.OUTPUTS.view = r.OUTPUTS.error = None; ks.list_speakers = _oku
 # aynı anda birden fazla çıkış: telefondan ve Ses sayfasından
 secili[0], ks.sanal = "hop", lambda i: False
 birlikte = lambda d: [c["id"] for c in d["cihazlar"] if c["birlikte"]]

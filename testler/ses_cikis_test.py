@@ -134,7 +134,19 @@ assert g[2] == {"k": "spotify.exe", "ad": "Spotify", "duzey": 55, "sessiz": Fals
 import contextlib
 _sd = sd._nesneler, sd._ana, sd._oturumlar, sd._oku       # Spotify'ın düzeyi duyulan sesi değiştirmez: kaydırıcısı hiç çıkmaz
 sd._nesneler, sd._ana, sd._oku = contextlib.nullcontext, lambda al: None, lambda *a: 1
-sd._oturumlar = lambda al: [("spotify.exe", True, 0), ("discord.exe", True, 0)]
-assert [x["k"] for x in sd.durum()["uygulamalar"]] == ["discord.exe"]
+sd._oturumlar = lambda al, ad=None: [("spotify.exe", True, 0), ("discord.exe", True, 0)]
+_uyg = lambda: [x["k"] for x in sd.durum()["uygulamalar"]]
+assert _uyg() == ["discord.exe"]
+# uygulama listesi 3 sn saklanır; düzey değişince hemen, okuma sürerken değiştiyse bir sonrakinde taze okunur
+_saat, _gercek, _pid, _ad = [100.0], (sd.time, sd.exe_adi), [7], {7: "a.exe", 8: "b.exe"}
+sd.time, sd.exe_adi = type("T", (), {"monotonic": staticmethod(lambda: _saat[0])}), lambda p: _ad[p]
+sd._oturumlar = lambda al, ad=None: [((ad or sd.exe_adi)(p), True, 0) for p in _pid]
+sd._uyg = None; assert _uyg() == ["a.exe"]; _pid[:] = [8]; assert _uyg() == ["a.exe"]
+sd.ayarla("yok.exe", 5); assert _uyg() == ["b.exe"] and list(sd._adlar) == [8]      # listeden çıkan pid atılır
+_ad[8] = "c.exe"; _saat[0] += 4; assert _uyg() == ["b.exe"]; _saat[0] += 27; assert _uyg() == ["c.exe"]      # pid'in adı en çok 30 sn saklanır
+_oturum = sd._oturumlar
+sd._oturumlar = lambda al, ad=None: (_pid.__setitem__(slice(None), [7]), sd.__dict__.__setitem__("_yazma", sd._yazma + 1), [("b.exe", True, 0)])[2]
+_saat[0] += 4; assert _uyg() == ["b.exe"]; sd._oturumlar = _oturum; assert _uyg() == ["a.exe"]
+(sd.time, sd.exe_adi), sd._uyg, sd._adlar = _gercek, None, {}
 sd._nesneler, sd._ana, sd._oturumlar, sd._oku = _sd
 print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama, ses girişi)")

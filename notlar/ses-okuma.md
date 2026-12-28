@@ -1,0 +1,1 @@
+- Telefondaki ses düzeyleri ve çalan parça bilgisi daha çabuk gelir, bilgisayarı daha az yorar. Bilgisayardan değiştirilen uygulama sesi telefonda en geç birkaç saniyede görünür.
