@@ -7,6 +7,7 @@ Bağlı olduğu modüller: ekran_kopya, ses_cikis (_com_call)
 """
 
 import ctypes
+import math
 import sys
 import threading
 import time
@@ -16,6 +17,7 @@ from .ses_cikis import _com_call as com
 
 KOD = "import sys;sys.path.insert(0,sys.argv[1]);from studio.ekran_yayin import main;main(*map(int,sys.argv[2:]))"
 TAKILDI_SN = 3                      # kodlayıcı bu kadar susarsa bırakılır
+DURGUN_SN = .25                     # görüntü değişmezken iki kare arası; telefon 15 sn, sunucu 10 sn ses gelmezse bağlantıyı koparır
 _NV12, _BGRA = 103, 87
 _VERI_BEKLIYOR, _BICIM_DEGISTI = 0xC00D6D72, 0xC00D6D61        # MF_E_TRANSFORM_NEED_MORE_INPUT, _STREAM_CHANGE
 _H264, _NV12_TUR = "{34363248-0000-0010-8000-00AA00389B71}", "{3231564E-0000-0010-8000-00AA00389B71}"
@@ -137,7 +139,7 @@ class Kodlayici:
 
     def __init__(self, etkin, yakala, hz, bit, gop, yaz):
         self.mf, self.yaz, self.yakala = ctypes.OleDLL("mfplat"), yaz, yakala
-        self.no, self.hz, self.cikan, self.hata, self.baslik = 0, hz, 0, None, b""
+        self.no, self.hz, self.cikan, self.ana_no, self.hata, self.baslik = 0, hz, 0, 0, None, b""
         self.m = P()
         com(etkin, 33, _kimlik("{bf94c121-5b05-4e6f-8000-ba598961414d}"), ctypes.pointer(self.m))      # ActivateObject
         ozellik = P()
@@ -280,6 +282,8 @@ class Kodlayici:
             _birak(tampon, P(c.ornek), P(c.olaylar))
         self.cikan += 1
         ana, sps = bak(kare)
+        if ana:
+            self.ana_no = self.cikan
         self.yaz(kare if sps or not ana else self._baslik() + kare, ana)
         return True
 
@@ -317,6 +321,25 @@ def _kodlayicilar():
             yield P(liste[i])
 
 
+def bekleme(an, son, canli, hz):
+    """Sıradaki kareye kalan süre (sn; 0 ve altı: şimdi kodla). son: son karenin zamanı, canli: durgun hızda beklenmesin."""
+    return son + (1 / hz if canli else DURGUN_SN) - an
+
+
+def surdur(y, k, hz, saat=time.perf_counter):
+    """Kareleri kodlayıcıya verir: yeni görüntü gelince hemen (en çok hz), ekran durgunken DURGUN_SN'de bir. Yalnızca hatayla biter."""
+    son, degisen, yeni = 0, 0, True
+    while True:
+        # değişen kareden sonra 3 kare daha: kodlayıcı sonuncuyu içinde tutabilir. Anahtar kareden sonra 1 sn: bulanık gelir, ardındaki kareler netleştirir
+        while (kalan := bekleme(an := saat(), son, yeni or k.no < max(degisen + 4, k.ana_no + hz), hz)) > 0:
+            yeni |= y.bekle_oku(math.ceil(kalan * 1000))             # yalnızca imleç oynayınca da erken döner
+        if yeni:
+            degisen = k.no
+        son = max(son + 1 / hz, an - .25 / hz)                       # küçük gecikme birikip hızı düşürmesin; geride kalınca kareler art arda gitmez
+        k.ver(y.nv12(yeni))
+        yeni = False
+
+
 def main(kart, cikis, hz, bit, gop):
     ctypes.OleDLL("ole32").CoInitializeEx(None, 0)
     ctypes.OleDLL("mfplat").MFStartup(0x20070, 0)
@@ -331,12 +354,8 @@ def main(kart, cikis, hz, bit, gop):
     for aday in _kodlayicilar():
         k = None
         try:
-            k, yeni, sira = Kodlayici(aday, y, hz, bit, gop, yaz), True, time.perf_counter()
-            while True:
-                k.ver(y.nv12(yeni))
-                sira = max(sira + 1 / hz, time.perf_counter() - 1 / hz)      # geride kaldıysa kareleri art arda yollamaz
-                time.sleep(max(0, sira - time.perf_counter()))
-                yeni = y.bekle_oku(0)
+            k = Kodlayici(aday, y, hz, bit, gop, yaz)
+            surdur(y, k, hz)
         except OSError as e:
             print(f"kodlayıcı: {e!r}", file=sys.stderr, flush=True)
             if k and k.cikan:                                        # çalışıyordu: ekran değişti ya da kapandı, açan yeniden başlatır
