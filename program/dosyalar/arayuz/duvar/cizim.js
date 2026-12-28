@@ -239,7 +239,7 @@ class Sahne {
       e.style.filter = renk + (z.bulanik ? ` blur(${z.bulanik * (this.web && !t.arka.yay ? S[n].k : 1 / this.arkaYer.olcek)}px)` : "");
     for (const e of this.onler) e.style.filter = renk;
     for (const d of this.ekranlar) d.querySelector(".ds-karart").style.background = z.karart ? `radial-gradient(ellipse at center, transparent 35%, rgba(0,0,0,${z.karart / 100}) 110%)` : "";
-    this.hava.kur(t.hava, this.ekranlar, S, t.ekranlar);
+    this.hava.kur(gercekHava(t.hava), this.ekranlar, S, t.ekranlar); this.sarki.sehir = t.hava.sehir;       // öğeler canlı bilgiyi sarki'dan okur
     this._netKur();
     this._arkaYaz(); this._saat(); this._yaz(o => o.tur === "muzik");
   }
@@ -262,7 +262,14 @@ class Sahne {
   }
 
   _yaz(hangi) { const n = new Date(); this.t.ogeler.forEach((o, i) => { if (hangi(o)) ogeYaz(this.ogeler[i], o, n, this.sarki); }); }
+  // Saniyede bir bakılır, internete yalnızca süresi gelince çıkılır (havaTazele). Dışarıdaki hava değişince efekt de değişir.
+  _havaBak() {
+    const t = this.t, h = gercekHava(t.hava);
+    if (t.hava.tur === "gercek" || t.ogeler.some(o => o.tur === "hava")) havaTazele(t.hava.sehir);
+    if (h.tur !== this.hava.ayar.tur) this.hava.kur(h, this.ekranlar, this.yerler, t.ekranlar);
+  }
   _saat() {
+    this._havaBak();
     this._yaz(o => o.tur !== "cubuk" && (o.tur !== "muzik" || modeli(o).sure));
     clearTimeout(this._zaman);
     this._zaman = setTimeout(() => this._saat(), 1005 - new Date().getMilliseconds());

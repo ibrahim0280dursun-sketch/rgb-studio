@@ -196,7 +196,8 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
         "deste": _deste, "deste_semalar": liste(_deste_sema), "screen_items": liste(acilacak), "phone_programs": liste(acilacak)}),
     ("Program ayarları", {
         "fps": sayi(1, 1000, True), "kapali": adlar, "tray_items": adlar, "keep_in_tray": acma, "auto_update": acma, "orgb_mode": ad,
-        "orgb_watch": acma, "priority_mode": acma, "auto_close_conflicts": acma}),
+        "orgb_watch": acma, "priority_mode": acma, "auto_close_conflicts": acma,
+        "yokluk": acma, "yokluk_dk": sayi(1, 60, True), "yokluk_isik": yazi(10, ("kis", "sondur"))}),
 )
 DOGRULA = {k: f for _, alanlar in BOLUMLER for k, f in alanlar.items()}
 GIRMEZ = frozenset((

@@ -7,14 +7,14 @@ Bağlı olduğu modüller: yok
 
 KAPALI = "Bu özellik kapalı: Sistem > Özellikler"
 OZELLIKLER = (
-    ("Işıklar", (("ram", "RAM ışıkları"), ("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"), ("bildirim", "Bildirim ışığı"))),
+    ("Işıklar", (("ram", "RAM ışıkları"), ("tepki", "Tuş tepkileri"), ("sarki", "Şarkı modları"), ("bildirim", "Bildirim ışığı"), ("yokluk", "Bilgisayar başında yokken"))),
     ("Donanım", (("fan", "Fan kontrolü"), ("ses", "Ses çıkışı"), ("tuslar", "Tuş atamaları"))),
     ("Masaüstü", (("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("renk", "Renk uyumu"))),
     ("Kumanda", (("modlar", "Modlar"), ("telefon", "Telefondan kontrol"))),
     ("Otomatik modlar", (("oto_program", "Program açılınca"), ("oto_saat", "Saat aralığında"))),
 )
-OTOMATIK = ("oto_program", "oto_saat")
-ISTEGE_BAGLI = (*OTOMATIK, "bildirim")
+OTOMATIK = ("oto_program", "oto_saat")          # modları kendiliğinden açanlar (kipler.oto_bak)
+ISTEGE_BAGLI = (*OTOMATIK, "bildirim", "yokluk")
 _ANAHTARLAR = frozenset(k for _, liste in OZELLIKLER for k, _ in liste)
 
 

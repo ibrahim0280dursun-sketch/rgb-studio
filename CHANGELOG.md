@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.122
+- Yeni: Bildirim ışığı (Işıklar > Tepkiler). Discord, WhatsApp gibi seçtiğin uygulamadan bildirim gelince seçtiğin cihazlar üç saniye yanıp söner, sonra önceki görünüm sürer. Kapalı gelir; rahatsız etme açıkken yanmaz, bildirimin içeriği okunmaz.
+- Duvar kağıdında "Gerçek hava" efekti: seçtiğin ilde yağmur varsa yağmur, karda kar, fırtınada fırtına, siste sis görünür; hava açık ya da bulutluysa efekt olmaz.
+- Duvar kağıdına "Hava durumu" öğesi ve telefondaki tuş ızgarasına "Hava durumu" widget'ı eklendi: sıcaklığı ve havayı yazar. İli sen seçersin, konumun aranmaz.
+- Hava Open-Meteo.com'dan 20 dakikada bir okunur; internet yoksa son bilinen hava 3 saat kullanılır.
+
 ## 14.120
 - Sistem sayfasına "Yedekle" ve "Geri yükle" geldi: ışık yerleşimi, şemalar, modlar, temalar, tuş atamaları, makrolar, fan ve ses ayarları, telefon ızgarası ve eklediğin yazı tipleri tek dosyada. Geri yüklemeden önce neyin değişeceği sorulur ve o anki ayarların kendiliğinden yedeklenir.
 - Telefon anahtarları, tünel / adres notu, telefon izinleri ve destekçi anahtarı yedeğe girmez; bozuk ya da daha yeni sürümden gelen dosya ayarlarına dokunmadan reddedilir.

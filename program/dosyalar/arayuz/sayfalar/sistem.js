@@ -10,7 +10,7 @@ sayfalar.sistem = (() => {
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
   function ozellikKarti(tumu) {
-    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır. Otomatik modlar, Modlar > Düzenle'de programını ya da saatini seçtiğin modu kendiliğinden açar; seçmediysen hiçbir şey değişmez."));
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır. Otomatik modlar, Modlar > Düzenle'de programını ya da saatini seçtiğin modu kendiliğinden açar; seçmediysen hiçbir şey değişmez. Bilgisayar başında yokken'i açınca süresi ve ne yapacağı aşağıda çıkar."));
     const govde = el("div");
     k.id = "ozellikler";
     k.append(govde);
@@ -133,7 +133,11 @@ sayfalar.sistem = (() => {
     for (const t of v.tepsi) tepsi.append(onayKutusu(t.ad, t.acik, a => py("tepsi_ogesi", t.k, a)));
 
     kok.replaceChildren(
-      ozellikKarti(tazele), baslangic,
+      ozellikKarti(tazele),
+      ...(v.yokluk ? [kart("Bilgisayar başında yokken", ipucu("Seçtiğin süre boyunca klavyeye, fareye ya da oyun koluna dokunulmazsa veya Windows kilitlenirse (süre beklenmez) ışıklar geçici olarak kısılır ya da söner; dönünce eski hâline gelir. Film izlerken, tam ekran oyunda ve telefondan kullanırken devreye girmez. Seçili modun ve parlaklığın değişmez."),
+        el("div", "baslik-alt", "Süre"), secenekler(v.yokluk.dkler.map(n => ({ k: n, ad: n + " dk" })), v.yokluk.dk, async n => ciz(await py("yokluk_ayar", "dk", n))),
+        el("div", "baslik-alt", "Işıklar"), secenekler([{ k: "kis", ad: "Kısılsın" }, { k: "sondur", ad: "Sönsün" }], v.yokluk.isik, async i => ciz(await py("yokluk_ayar", "isik", i))))] : []),
+      baslangic,
       kart("Kısayol", aciklama("Varsa eskisinin üstüne yazılır."),
         sira(dugme("Masaüstüne kısayol oluştur", "ana", async () => bilgi(await py("kisayol_olustur"))))),
       kart("Kare hızı", ipucu("Işıkların saniyede kaç kez yenileneceği. Yüksek değer daha akıcıdır ama işlemciyi daha çok kullanır; cihaz ya da OpenRGB yetişemezse gerçek hız düşük kalır (Cihazlar sayfasında her cihazın yanında yazar)."),

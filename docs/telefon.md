@@ -85,6 +85,7 @@
 ## Yeni widget
 - `deste.py` `WIDGET` (en az sütun) + `deste-widget.js` `WIDGETLAR` (`kur` → düğümler ve `yenile`) + `telefon.css` `.w-…`; verisi `desteGorunen(ad)` ile yalnızca sayfası ekrandayken sık okunur.
 - Listeler (`wListe`) alanı `wYay` ile doldurur; müzikte `kapak` / `soz` seçimi, sözler `wSozler` (14.64); seçmeli görünümler `tema` / `sarki_renk` / `video`: `muzikHali`, `son_kapak`: `sonParca` (widget parçayı `calan`'dan değil `parcasi(t)`'den okur), `telefon.css` `.w-muzik…`.
+- `hava` (şehir tuşta, `sehir`): `gercek-hava.js`, veri `Kopru.hava` üstünden; telefon siteye kendisi sormaz (tarayıcı `Origin`de tünel adresini yollardı).
 - `yuk` verisi `fan` yanıtındadır (`FAN.loads`, fan süreci okur).
 - Kararınca saat: `karanlikSaat` (yeri `saatYeri`), ayar `deste.karanlik_saat` ve `deste.py` `SAAT` (hareket, yer, boy, ışık).
 

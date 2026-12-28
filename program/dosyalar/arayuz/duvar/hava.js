@@ -1,9 +1,10 @@
 // Hava efektleri: kar, yağmur, dolu, fırtına, yaprak, kum, kutup ışığı… (liste HAVA'da). Taneler şablon biriminde tek bir alandadır; her ekran kendi payını çizer,
 // böylece efekt ekranlar arasında bölünmez. Bir tanenin yeri yalnızca sırasına ve geçen süreye bağlıdır (saklanan durum yok).
 
-const HAVA_ILK = { tur: "yok", yogunluk: 50, hiz: 50, boyut: 50, renk: "#ffffff", onde: false, kare: 60 };
+const HAVA_ILK = { tur: "yok", yogunluk: 50, hiz: 50, boyut: 50, renk: "#ffffff", onde: false, kare: 60, sehir: "" };       // sehir: gerçek hava ve hava öğesi (gercek-hava.js)
 const HAVA = {                                               // adet: 1920×1080'lik alanda, yoğunluk 50 iken
   yok: { ad: "Yok", renk: "#ffffff" },
+  gercek: { ad: "Gerçek hava", renk: "#ffffff" },             // çizilmez: gercekHava onu dışarıdaki havanın efektine çevirir
   kar: { ad: "Kar", renk: "#ffffff", adet: 260 },
   yagmur: { ad: "Yağmur", renk: "#b9d4ff", adet: 420 },
   ates: { ad: "Ateş böcekleri", renk: "#ffe27a", adet: 45 },
@@ -24,6 +25,12 @@ const HAVA = {                                               // adet: 1920×1080
   gunisigi: { ad: "Güneş huzmeleri", renk: "#ffe2a8", adet: 16, isik: 1 },
   konfeti: { ad: "Konfeti", renk: "#ff4d6d", adet: 130 },
 };
+// Çizilecek hava: "Gerçek hava" seçiliyse şehrin şu anki havasına uyan efekt; hava açıksa, bilinmiyorsa ya da bilgi çok eskiyse efekt yok.
+function gercekHava(h) {
+  if (h.tur !== "gercek") return h;
+  const s = havaSimdi(h.sehir), tur = s ? havaKodu(s.kod)[0] : "yok";
+  return { ...h, tur, renk: h.renk === HAVA.gercek.renk ? HAVA[tur].renk : h.renk };       // renk elle seçilmediyse efektin kendi rengi
+}
 const rast = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
 const mod = (a, b) => (a % b + b) % b;
 

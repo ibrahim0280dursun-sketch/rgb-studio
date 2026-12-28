@@ -216,6 +216,15 @@ const WIDGETLAR = {
     const saat = el("b"), tarih = el("span");
     return { ic: [saat, tarih], yenile: () => { yaziKoy(saat, saatYazi()); yaziKoy(tarih, new Date().toLocaleDateString("tr", { day: "numeric", month: "long", weekday: "long" })); } };
   } },
+  hava: { ad: "Hava durumu", en: 1, ilk: [2, 1], kur: (t) => {
+    const derece = el("b"), durum = el("span"), kaynak = el("span", { className: "w-kaynak" });
+    return { ic: [derece, durum, kaynak], yenile: () => {
+      if (desteGorunen("hava")) havaTazele(t.sehir, (enlem, boylam) => py("hava", enlem, boylam));
+      const h = havaYazi(t.sehir);
+      yaziKoy(derece, `${h.simge} ${h.derece}`.trim()); yaziKoy(durum, [h.ad, t.sehir].filter(Boolean).join(" · "));
+      yaziKoy(kaynak, HAVA_KAYNAK + (h.an ? " " + new Date(h.an).toLocaleTimeString("tr", { hour: "2-digit", minute: "2-digit" }) : ""));
+    } };
+  } },
   ses: { ad: "Ses", en: 2, ilk: [2, 1], ses: true, kur: (t) => {
     const duzey = el("b"), cikis = el("span", { className: "w-alt" }), cubuk = el("i", { className: "w-cubuk" }), ana = () => sesDurum?.ana;
     const adim = (d, fark) => async () => { const y = await eylem("medya", d); if (y !== null && ana()) { ana().duzey = Math.max(0, Math.min(100, ana().duzey + fark)); sesYokla(); } return y; };

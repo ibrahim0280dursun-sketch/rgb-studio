@@ -284,6 +284,9 @@ class Motor:
             if getattr(c.cls, "needs_audio", False):
                 c.cls = RainbowWave
             c.zone_ov = {z: o for z, o in c.zone_ov.items() if not getattr(o[1], "needs_audio", False)}
+        c.yok = self.yokluk.isik           # başında yokken (yokluk.py); 0: ışık kapalıymış gibi, kaynaklar da durur
+        if not c.yok:
+            c.power, c.bright = False, 0.0
         return c
 
     @staticmethod
@@ -584,7 +587,7 @@ class Motor:
         start = last = time.perf_counter()
         link = Baglanti(self)
         # kareden kareye süren durum; trails: yoğunluk için her LED'in bir önceki gösterilen rengi, locks: Caps/Num/Scroll Lock durumu
-        fx = SimpleNamespace(wave=[], row=[], spot=[], switched=0.0, trails={}, locks={}, next_lock=0.0)
+        fx = SimpleNamespace(wave=[], row=[], spot=[], switched=0.0, trails={}, locks={}, next_lock=0.0, yok=1.0)
         c, targets, tkey = None, [], None
         # Windows'ta bekleme ~15,6 ms'lik adımlarla uyanır (50 FPS isteyen döngü 33'te kalıyordu): 1 ms'ye indir
         winmm = None
@@ -605,6 +608,9 @@ class Motor:
             dt, last, t = min(0.1, now - last), now, now - start
             link.step(now)
             c = self._frame_settings(c)
+            if c.yok != fx.yok:              # yoğunluğun izi geçişi geciktirmesin: eski ışık hemen dönsün
+                fx.yok = c.yok
+                fx.trails.clear()
             ov_p, ov_own = self._zone_params(c)
             self._kaynaklar(c, ov_p)
 
@@ -650,6 +656,8 @@ class Motor:
                 cols = self._hedef_rengi(tg, c, fx, k)
                 if parla and not k.uyari and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste (ısı uyarısı dışında): efektin kendi durumu değişmez
                     cols = kirp([mix(x, c.bildirim[1], parla) for x in cols])
+                if 0 < c.yok < 1 and not tg["test"] and not k.uyari:
+                    cols = isikla(cols, c.yok)
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and link.client is not None:
                     link.load(tg, cols)

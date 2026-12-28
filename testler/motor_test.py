@@ -487,6 +487,7 @@ kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and y
 assert yazi in kp.isik_ipucu()["ipucu"]
 app.power=False; assert yanip(); app.power=True
 app.s["bildirim"]=True; app.bildirim_isigi=(time.perf_counter(),(0,0,255),{kb,ram}); assert yanip(), "bildirim ışığı ısı uyarısını örttü"; app.s["bildirim"]=False; app.bildirim_isigi=None
+eski_yok,app.yokluk=app.yokluk,NS(isik=.2); assert yanip(), "başında yokken uyarı kısıldı"; app.yokluk.isik=0; assert yanip(); app.yokluk=eski_yok
 derece(CPU=81); time.sleep(.1); assert I.ISI.uyari; assert yanip()                                    # sınırın hemen altında sürer
 derece(CPU=80); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and kp.durum(True)["isi_uyari"]==""
 derece(CPU=84); time.sleep(.1); assert not I.ISI.uyari and yakin(renk(kb),(0,255,0))
