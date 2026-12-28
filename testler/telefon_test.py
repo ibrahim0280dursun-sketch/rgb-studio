@@ -109,13 +109,15 @@ assert {"deste", "deste_kaydet", "deste_semalar", "deste_sema_kaydet", "deste_se
 assert {"guc", "tel_kip_ac", "kip_sil"} <= _tm.DEGISTIREN < _tm.IZINLI
 
 # --- sayfa dosyaları
-for yol in ("/telefon.js", "/deste.js", "/halka.js", "/telefon.css", "/gorunum.js"):
+for yol in ("/telefon.js", "/deste.js", "/deste-widget.js", "/deste-form.js", "/halka.js", "/telefon.css", "/gorunum.js"):
     assert ist(yol, yontem="GET")[0] == 200, yol
 _sd = _os.path.join(_KOK, "program", "dosyalar", "arayuz", "telefon")
 _oku = lambda ad: open(_os.path.join(_sd, ad), encoding="utf-8").read()
-for parca in ("telefon.js", "deste.js", "halka.js", "ortak.css", "stil.css", '<meta name="viewport"'):
+for parca in ("halka.js", "ortak.css", "stil.css", '<meta name="viewport"'):
     assert parca in _oku("index.html"), parca
-assert "innerHTML" not in _oku("telefon.js") + _oku("deste.js")
+# yükleme sırası: deste.js yüklenirken deste-widget.js'in `calanOku` ve `calanGeldi`sini okur
+assert re.findall(r'src="/((?:telefon|deste)[\w-]*\.js)"', _oku("index.html")) == ["telefon.js", "deste-widget.js", "deste.js", "deste-form.js"]
+assert "innerHTML" not in "".join(map(_oku, ("telefon.js", "deste-widget.js", "deste.js", "deste-form.js")))
 
 # --- PC teması sayfanın içinde gider (eşleşmeden önce de); duvar kağıdının adresi gitmez, dosyası anahtarsız adresle açılmaz
 _ana = urllib.request.urlopen(URL + "/").read().decode()
@@ -643,7 +645,7 @@ c.ekEkranAcik = false; esit(dene("14.95"), 1);
     # ek ekran telefonu yan çevirir: altında tuş ızgarası açılmaz (ekranı karartırdı); bitince açılır, kapanma nedeni şeritte okunur
     _DENE = r"""
 const vm = require("vm"), oku = require("fs").readFileSync, esit = require("assert").deepStrictEqual;
-const bolum = (ad, bas, son) => { const s = oku(process.argv[1] + "/" + ad, "utf8"); return s.slice(s.indexOf(bas), s.indexOf(son)); };
+const bolum = (ad, bas, son) => { const s = oku(process.argv[1] + "/" + ad, "utf8"); const a = s.indexOf(bas), b = s.indexOf(son, a); if (a < 0 || b < 0) throw new Error(ad + ": bölüm yok: " + bas); return s.slice(a, b); };
 const og = {}, serit = []; let acilan = 0;
 const c = vm.createContext({ $: (k) => og[k] ??= { hidden: k === "kod-ekran", classList: { toggle() {} }, setAttribute() {} }, UZAK: false, anahtar: "a", hataBitis: 0, desteAcik: false,
   KABUK: { surum: () => 12, ekEkran: () => { acilan++; } }, serit: (y) => serit.push(y), deste: { yatay: true }, uyandir() {}, desteCiz() {}, sesYokla() {},
@@ -663,7 +665,7 @@ const giden = [], sinif = new Set(), kd = og["deste-kamera"] = { setAttribute() 
 c.KABUK.kamera = (y) => { giden.push(y); c.kameraDurum(y, ""); }; c.document.querySelectorAll = () => []; c.localStorage = { getItem: () => null, setItem() {} };
 c.el = () => ({ replaceChildren() {} }); c.desteSira = () => {}; let sorulan = 0; c.pencere = async () => { sorulan++; return true; };
 vm.runInContext(bolum("telefon.js", "// ---- telefonu bilgisayarın kamerası yap", "// ---- telefonu bilgisayarın ek ekranı yap"), c);
-vm.runInContext(bolum("deste.js", "// ---- alt satırdaki geçişler", "// ---- sayfalar: temizleme"), c);
+vm.runInContext(bolum("deste.js", "// ---- alt satırdaki geçişler", "// ---- açılış: telefon yatayken"), c);
 (async () => {
   await kd.onclick(); esit([giden, kd.textContent, sorulan], [["on"], "Kamera ✕", 1]);
   await kd.onclick(); esit([giden, kd.textContent, sorulan], [["on", ""], "Kamera", 1]);

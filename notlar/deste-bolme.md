@@ -1,0 +1,1 @@
+- Telefondaki tuş ızgarasının kodu bölündü: görünüşü ve kullanımı aynı, düzeltmeleri kolaylaşacak.

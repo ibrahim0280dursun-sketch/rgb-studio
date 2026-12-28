@@ -244,7 +244,7 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .deste-widget:not(.uzun) .w-soz { flex: none; height: 1.4em; margin: 0; overflow: hidden; }
 .deste-widget:not(.uzun) .w-soz p { padding: 0; font-size: 1em; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .w-soz { scroll-behavior: auto; } }
-/* müzik widget'ının seçmeli görünümleri (deste.js: muzikHali): çalan uygulamanın teması, şarkının rengi, ikisi üst üste, video kapağı */
+/* müzik widget'ının seçmeli görünümleri (deste-widget.js: muzikHali): çalan uygulamanın teması, şarkının rengi, ikisi üst üste, video kapağı */
 .w-muzik.boyali { position: relative; color: #fff; border-color: transparent; background: var(--sarki); }
 .w-muzik[data-tema] { --zemin: #0f0f0f; --oynat: #fff; --oynat-yazi: #000; background: linear-gradient(to bottom, var(--sarki), var(--zemin)) var(--zemin); }
 .w-muzik[data-tema=spotify] { --zemin: #121212; --oynat: #1ed760; }
@@ -274,7 +274,7 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .w-saat b { font-size: min(52cqh, 32cqw); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .w-saat span { max-width: 100%; font-size: clamp(11px, min(15cqh, 10cqw), 20px); line-height: 1.25; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-birlikte .w-baslik, .w-liste p { text-align: center; }
-/* yer varken: eşit kareler alanı doldurur, değer büyük ve ortada, ikişerli iner, tek kalan ortada durur (sütun ve yazı boyu deste.js wYay'dan) */
+/* yer varken: eşit kareler alanı doldurur, değer büyük ve ortada, ikişerli iner, tek kalan ortada durur (sütun ve yazı boyu deste-widget.js wYay'dan) */
 .w-liste.yay { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-content: stretch; overflow: hidden; }
 .w-liste.yay div { flex: 0 0 calc((100% - (var(--c) - 1) * 6px) / var(--c) - 1px); max-width: 100%; box-sizing: border-box; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yazi) 6%, transparent); }
 .w-liste.yay b { font-size: var(--f); line-height: 1.1; }

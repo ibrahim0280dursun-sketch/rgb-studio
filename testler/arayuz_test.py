@@ -556,7 +556,8 @@ assert [(x["ad"], x["tum"]) for x in k.deste_sema_sil("İş", False)] == [("Çay
 import shutil, subprocess
 if shutil.which("node"):
     _js = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    _js = "const DESTE_SAYFA = 15;\n" + _js[_js.index("function wYay"):_js.index("// satırlar: [[ad")] + _js[_js.index("function sayfalar"):_js.index("const desteSayfa =")] + """
+    _w = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste-widget.js"), encoding="utf-8").read()
+    _js = "const DESTE_SAYFA = 15;\n" + _w[_w.index("function wYay"):_w.index("// satırlar: [[ad")] + _js[_js.index("function sayfalar"):_js.index("const desteSayfa =")] + """
 const K = (n) => ({ is: "kaydirici", n }), T = (n) => ({ is: "guc", n }), W = (n, en, boy) => ({ is: "widget", n, en, boy }), sira = (l) => l.filter(Boolean).map((t) => t.n).sort().join();
 // hiçbir kare sayfadan taşmaz, ikisi aynı yere gelmez
 const saglam = (l, b) => { const d = new Set(); return l.every((t, i) => !t || yerler(i, olcu(t), b)?.every((k) => !d.has(k) && d.add(k))); };
@@ -608,7 +609,7 @@ ekSayfa = 0; esit(bak(0), null); esit(bak(200), null);
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # müzik widget'ının görünümü: seçilmeyen hiç uygulanmaz; şarkı rengi yalnızca müzikte, video kapağı yalnızca YouTube videosunda
-    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste-widget.js"), encoding="utf-8").read()
     _d = _d[_d.index("const calanYer"):_d.index("let sonCalan")] + _d[_d.index("const muzikHali"):_d.index("// söylenen satır ortada")] + """
 const hepsi = { tema: true, sarki_renk: true, video: true }, bak = (t, kaynak) => Object.values(muzikHali(t, kaynak === null ? null : { kaynak, renk: "#123456", kapak: "x" })).join();
 const esit = (a, b) => { if (a !== b) throw new Error(a + " != " + b); };
@@ -622,9 +623,10 @@ esit(sonParca(kalan, P("A", "spotify", true)).ad, "A"); esit(sonParca(kalan, P("
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # ızgara her turda bütün sayfalarıyla çizilir: aynı yazı yeniden yazılmaz (yazılırsa her çizim yerleşimi baştan hesaplatır)
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
-    for _bas, _son in (("const WIDGETLAR", "const kayMi"), ("function desteCiz", "function bosYer"), ("function desteKay", "function desteWidget")):
+    assert ".textContent = " not in _w[_w.index("const WIDGETLAR"):]
+    for _bas, _son in (("function desteCiz", "function bosYer"), ("function desteKay", "function desteWidget")):
         assert ".textContent = " not in _d[_d.index(_bas):_d.index(_son)].replace('$("deste-duzenle").textContent = ', ""), _bas
-    _d = _d[_d.index("const yaziKoy"):_d.index("// widget: {ad, en")] + """
+    _d = _d[_d.index("const yaziKoy"):_d.index("const kayMi")] + """
 let yazma = 0, v = ""; const d = { get textContent() { return v; }, set textContent(x) { yazma++; v = x; } };
 for (const [x, n] of [["%5", 1], ["%5", 1], ["%6", 2], ["", 3], ["", 3]]) { yaziKoy(d, x); if (v !== x || yazma !== n) throw new Error(x + " " + yazma); }
 """
@@ -668,7 +670,7 @@ gizli["deste-karanlik"] = false; esit(bak(), "false,false"); gizli["deste-karanl
 sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); desteAcik = false; esit(bak(), "false,false");
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
-    # bir yoklama turu tek istektir (iki dosya birlikte denenir); değişmeyen, geciken, hata veren parçalar ve bağlantı kopması
+    # bir yoklama turu tek istektir (sayfanın dosyaları birlikte denenir); değişmeyen, geciken, hata veren parçalar ve bağlantı kopması
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _tjs = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "telefon.js"), encoding="utf-8").read()
     assert "window.deste" not in _tjs and "?.()" not in _tjs      # sayfa ızgaraya gizli bağla konuşmaz: adı değişen işlev hata verir
@@ -694,7 +696,7 @@ const py = async (ad, a, elde) => {
 };
 """ + _tjs[_tjs.index("function degistiyse"):_tjs.index("function tus(")] + _tjs[_tjs.index("function zamanCiz"):_tjs.index("async function zamanIptal")] + _tjs[_tjs.index("let yoklaniyor"):_tjs.index("function baslat()")] \
         + _d[_d.index("let klavye = null"):_d.index("const kisayolAd")] + _d[_d.index("let anahtarlar = null"):_d.index("async function anahtarBas")] \
-        + _d[_d.index("let calan;"):_d.index("const calanYer")] + _d[_d.index("function desteYokla"):_d.index("function desteTazele")] + """
+        + _w[_w.index("let calan;"):_w.index("const calanYer")] + _d[_d.index("function desteYokla"):_d.index("function desteTazele")] + """
 const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
 const hepsi = ["durum", "isiklar", "ses_durum", "calan", "tel_tuslar", "tel_anahtarlar"], sil = () => { for (const k in say) delete say[k]; }, turla = async () => { sil(); tur++; await yokla(); await bekle(); await bekle(); };
 (async () => {
