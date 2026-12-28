@@ -204,7 +204,7 @@ DOGRULA = {k: f for _, alanlar in BOLUMLER for k, f in alanlar.items()}
 GIRMEZ = frozenset((
     "phone_tokens", "phone_note", "phone_host", "license_key",                              # gizli: telefon anahtarları, tünel / adres notu, destekçi anahtarı
     "oyun_isik",                                                                            # gizli anahtar ve oyunun klasörüne dosya koyma izni
-    "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac",              # izin: dosya telefona kapı açamasın
+    "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac", "phone_files",            # izin: dosya telefona kapı açamasın
     "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev",      # bu bilgisayarın durumu
     "audio_mic_once", "pil_uyarildi", "pawnio_ram", "karsilama", "dev_ads"))
 
