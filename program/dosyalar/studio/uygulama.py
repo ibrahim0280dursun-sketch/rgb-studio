@@ -137,6 +137,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.react_time = clean_react_time(self.s.get("react_time"))       # tuş ışığının süresi (13.20)
         self.react_idx = 0
         self.color_seq = None      # Renk değiştir son renkleri (motor, 12.11)
+        self.uyari_an = -1e9       # klavyedeki pil uyarısının başladığı an (motor, perf_counter)
         self.hue_shift = {}        # Renk değiştir ton kayması {bölge: (kendi renkli modda, palet modunda)} (motor, 12.14)
         self.color_switch = "random" if self.s.get("color_switch") == "random" else "list"
         self.lock_keys = dict(self.s.get("lock_keys") or {})
@@ -180,6 +181,11 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         if ozellikler.acik(self.s, "tuslar"):
             threading.Thread(target=restore_buttons, args=(self.s.get("keys"),), daemon=True).start()
 
+    def _pil_uyarisi(self):
+        """Kulaklığın pili azaldı (ses_cikis): klavye kısa süre kırmızı yanıp söner."""
+        self.uyari_an = time.perf_counter()
+        self.wake.set()
+
     def _start_background(self):
         """Motor, tepsi, OpenRGB bekçisi, çakışma izleyici, ses çıkışı, güncelleme denetimi."""
         threading.Thread(target=self._engine, daemon=True).start()
@@ -187,7 +193,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
-        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
+        OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave, self._pil_uyarisi)
         COKLU.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
         ses_eklenti.yaz(self.s)
         threading.Thread(target=ses_eklenti.izle, args=(lambda: self.running, lambda: self.uiq.put(("audio", None))), daemon=True, name="ses eklentisi").start()

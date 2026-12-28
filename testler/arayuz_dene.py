@@ -80,6 +80,8 @@ def sahte_ses(r, app):
     se.isliyor, se.engel = lambda: True, lambda: ""
     Istek.eklenti = hal
     o = r.OUTPUTS
+    sc.list_speakers = km.list_speakers = lambda: {"a": "Hoparlör", "b": "Kulaklıklar (Arctis Nova 4)", "c": "Monitör"}
+    o.heads, o.pil = {"Arctis Nova 4": True, "Arctis Nova 3P": False}, {"Arctis Nova 4": (75, False, time.monotonic() + 1e6)}
     o.refresh, o.get_s, o.on_change = o.step, lambda: app.s, lambda: None
     o.step()
 
@@ -96,7 +98,8 @@ def sahte_telefon(kopru):
     kopru.tel_programlar = lambda: ["chrome.exe", "discord.exe", "fc27.exe", "spotify.exe"]
     onde = [""]                            # denerken: POST /api/dene_ondeki ["fc27.exe"]
     kopru.dene_ondeki, kopru._ondeki = lambda ad: onde.__setitem__(0, ad), lambda: onde[0]
-    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True, "birlikte": True, "eklenir": True}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False, "birlikte": False, "eklenir": True}, {"id": "v", "ad": "Voicemeeter (sanal)", "secili": False, "birlikte": False, "eklenir": False}], "eq": None,
+    sesler = {"cihazlar": [{"id": "b", "ad": "Kulaklık (Arctis Nova 4 Wireless)", "secili": True, "birlikte": True, "eklenir": True, "pil": "%75"}, {"id": "h", "ad": "Hoparlör (Realtek)", "secili": False, "birlikte": False, "eklenir": True}, {"id": "v", "ad": "Voicemeeter (sanal)", "secili": False, "birlikte": False, "eklenir": False}], "eq": None,
+              "piller": [{"ad": "Arctis Nova 4", "yuzde": 25, "sarj": False, "yazi": "%25"}, {"ad": "Arctis Nova 3P", "yuzde": None, "sarj": False, "yazi": "Kapalı"}],
               "girisler": [{"id": "m1", "ad": "Mikrofon (Arctis Nova 4 Wireless)", "secili": True}, {"id": "m2", "ad": "Mikrofon (Webcam)", "secili": False}], "ana": {"duzey": 42, "sessiz": False},
               "uygulamalar": [{"k": "discord.exe", "ad": "Discord", "duzey": 80, "sessiz": False}]}
     sec = lambda liste: lambda dev: [c.update(secili=c["id"] == dev) for c in sesler[liste]] and sesler
@@ -111,7 +114,7 @@ def sahte_telefon(kopru):
 
     def tus(is_, d="", ad="", simge="", **ek):
         return {"is": is_, "d": d, "ad": ad, "simge": simge, "renk": "", **ek}
-    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "hava": "Hava durumu", "cikislar": "Ses çıkışı", "girisler": "Ses girişi", "birlikte": "Aynı anda çalanlar"}[d], en=en, boy=boy, **ek)
+    w = lambda d, en, boy, **ek: tus("widget", d, {"muzik": "Müzik", "isi": "Sıcaklık", "fanlar": "Fanlar", "ses": "Ses", "yuk": "Sistem yükü", "saat": "Saat", "hava": "Hava durumu", "cikislar": "Ses çıkışı", "girisler": "Ses girişi", "birlikte": "Aynı anda çalanlar", "pil": "Kulaklık pili"}[d], en=en, boy=boy, **ek)
     kay, guc, uzun = tus("kaydirici", "ses", "Bilgisayar sesi", "🔊"), tus("guc", ad="Işıklar", simge="💡"), tus("tus", "sc:1D+sc:32", "Mikrofonu aç / kapat uzun ad", "🎤", renk="#22c55e")
     s["deste"] = kopru._deste_temiz({"boylar": ["3x3", "4x2", "5x3", "6x3", "6x4", "6x4"], "tuslar":
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
@@ -119,7 +122,7 @@ def sahte_telefon(kopru):
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
         + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
         + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
-        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 4 + [w("hava", 1, 1, sehir="İstanbul"), None] + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("hava", 1, 2, sehir="Afyonkarahisar")]})
+        + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 4 + [w("hava", 1, 1, sehir="İstanbul"), None] + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("hava", 1, 2, sehir="Afyonkarahisar"), w("pil", 2, 1), None, w("pil", 1, 1)]})
 
 
 if __name__ == "__main__":

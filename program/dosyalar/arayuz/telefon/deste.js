@@ -387,7 +387,7 @@ function desteKay(t, duzenle) {
 }
 function desteWidget(t, i) {
   const { ic, yenile } = WIDGETLAR[t.d].kur(t);
-  const b = el("div", { className: `dugme tus deste-tus deste-widget w-${t.d}${t.boy > 1 ? " uzun" : WIDGETLAR[t.d].ses && sayfasi(i, deste).r > 3 ? " basik" : ""}`, role: desteDuzen ? "button" : "group", ariaLabel: t.ad }, ...ic);
+  const b = el("div", { className: `dugme tus deste-tus deste-widget w-${t.d}${t.boy > 1 ? " uzun" : WIDGETLAR[t.d].ses && t.d !== "pil" && sayfasi(i, deste).r > 3 ? " basik" : ""}`, role: desteDuzen ? "button" : "group", ariaLabel: t.ad }, ...ic);
   b.dataset.yer = i; b.yenile = yenile;
   if (t.renk) { b.classList.add("renkli"); b.style.setProperty("--renk", t.renk); }
   if (desteDuzen) {
