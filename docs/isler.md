@@ -58,6 +58,7 @@
 
 ## Sahnedeki ekran / kasa / LED şekli
 - çizim ve boyutlar `sayfalar/sahne_cizim.js`, pencereler `isiklar.js` (`esyaPenceresi`, `sekilPenceresi`), kayıt `duzen.py` (`_set_items`: ayar `sahne_esya`; `_set_shape`: yerleşim kutusunda `sekil`).
+- Sahne yalnızca `kirli` ise çizilir (`isiklar.js` `sahneCiz`): çizimi etkileyen yeni bir durum eklersen değiştiği yerde `kirli = true` yaz, yoksa ekranda eski görüntü kalır.
 - Yalnızca görünüm: motor bunları bilmez.
 - Aynı penceredeki kutu biçimi (`kutu_boyu` → `_resize_boxes`) ise kutunun `w` / `h` / `vertical` değeridir: LED konumlarını değiştirir.
 
