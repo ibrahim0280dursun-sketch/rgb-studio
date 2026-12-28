@@ -1,3 +1,0 @@
-- Duvar kağıdında "Gerçek hava" efekti: seçtiğin ilde yağmur varsa yağmur, karda kar, fırtınada fırtına, siste sis görünür; hava açık ya da bulutluysa efekt olmaz.
-- Duvar kağıdına "Hava durumu" öğesi ve telefondaki tuş ızgarasına "Hava durumu" widget'ı eklendi: sıcaklığı ve havayı yazar. İli sen seçersin, konumun aranmaz.
-- Hava Open-Meteo.com'dan 20 dakikada bir okunur; internet yoksa son bilinen hava 3 saat kullanılır.
