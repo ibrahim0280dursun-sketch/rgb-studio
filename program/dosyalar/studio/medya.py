@@ -40,11 +40,12 @@ def _result(op, box, sn=1):
     info, st = ctypes.c_void_p(), ctypes.c_int()
     _com_call(op, 0, ctypes.pointer(_guid("{00000036-0000-0000-C000-000000000046}")), ctypes.pointer(info))     # IAsyncInfo
     try:
-        for _ in range(sn * 100):
+        son = time.monotonic() + sn          # tur sayılmaz: 1 ms'lik uyku Windows'ta daha uzun sürebilir
+        while True:
             _com_call(info, 7, ctypes.pointer(st))
-            if st.value:
+            if st.value or time.monotonic() >= son:
                 break
-            time.sleep(0.01)
+            time.sleep(0.001)
         if st.value == 1:
             _com_call(op, 8, ctypes.pointer(box))
         return st.value == 1
