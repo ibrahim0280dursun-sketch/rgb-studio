@@ -87,6 +87,7 @@ class Pencere:
         self._sayfa_gorunsun(True)
         self.win.show()                   # görünen WebView2 kendiliğinden uyanır
         self.win.restore()
+        self.api._son_kare = None         # dönünce ilk kare mutlaka gitsin
         self.gorunur = True
         if self.bekleyen:
             js = ";".join("window.olay&&" + j for j in self.bekleyen.values())
@@ -218,13 +219,16 @@ class Pencere:
                 self.son_kare = now
                 try:
                     kare = api._kare()
-                    if kare:
+                    if kare and (kare["y"] or kare != api._son_kare):     # y: sayfa sahneyi yeniden alana kadar söylenir (sürüklerken almaz)
+                        api._son_kare = kare
                         self.win.evaluate_js("window.kare&&kare(%s)" % json.dumps(kare))
                 except Exception as e:
+                    api._son_kare = None        # ulaşmamış olabilir
                     if not self.kapaniyor:      # kapanan pencereye kare yollanamaz: arıza değil
                         bir_kez(("kare", type(e).__name__), "canlı önizleme")
+        sure = 0.5 if not self.gorunur else max(0.001, self.son_kare + 1 / 60 - time.perf_counter()) if api._sahne_acik else 0.025
         try:
-            kind, data = app.uiq.get(timeout=0.5 if not self.gorunur else 0.004 if api._sahne_acik else 0.025)
+            kind, data = app.uiq.get(timeout=sure)          # gelen olay beklemeyi hemen bitirir
         except queue.Empty:
             return
         try:

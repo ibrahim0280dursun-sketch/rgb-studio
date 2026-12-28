@@ -52,6 +52,7 @@ class KopruIsik:
                             for t in scene for pos, r in [fit_dots(t["pos"], t["box4"])]]}   # noktalar kutudan / başlıktan taşmaz
 
     def sahne_ac(self, acik):
+        self._son_kare = None           # yeni açılan (ya da yenilenen) sayfanın elinde kare yok
         self._sahne_acik = bool(acik)
 
     def _kare(self):
@@ -60,7 +61,7 @@ class KopruIsik:
         with a.lock:
             pv, scene = a.preview, a.scene_ui
         try:
-            k = {z: bytes(max(0, min(255, int(v))) for c in cols for v in c).hex() for z, cols in pv.items()}
+            k = {z: bytes(v for c in cols for v in c).hex() for z, cols in pv.items()}
         except (TypeError, ValueError):
             return None
         return {"k": k, "y": scene is not self._son_sahne}

@@ -860,6 +860,23 @@ _tur(("status", ("görünürken", "ok"))); assert len(_js) == 1 and "görünürk
 _pen.gizle(); _tur(("status", ("bir", "ok")), ("error", "iki"), ("status", ("üç", "ok"))); assert not _js and not _uyku
 _pen.gizlendi -= _p.UYKU + 1; _tur(("colors", None), ("colors", None)); assert _uyku == [1] and not _js
 _tur(("tray", "page:ses")); assert _js[0].count("window.olay&&") == 3 and "bir" not in _js[0] and _js[0].index("iki") < _js[0].index("üç") < _js[0].index("yenile") and _js[1:] == ['sayfaAc("ses")'], _js
+# canlı kare: aynısı yeniden yollanmaz; sahne değiştiyse sayfa alana kadar, sayfa yenilenince ve pencere dönünce mutlaka yollanır; olay kare beklenirken gecikmez
+_kare, _hata = {"k": {"a": "ff0000"}, "y": False}, []
+def _yolla(js):
+    if _hata: raise RuntimeError("ulaşmadı")
+    _js.append(js)
+_w.evaluate_js = _yolla; _api._kare = lambda: dict(_kare); _api._son_kare = None; _api._sahne_acik = True; _js.clear()
+def _kareler(n=3):
+    _js.clear()
+    for _ in range(n): _pen.son_kare = 0.0; _pen.adim()
+    return len(_js)
+assert _kareler() == 1 and _kareler() == 0
+_kare["k"] = {"a": "00ff00"}; assert _kareler() == 1 and _kareler() == 0
+_kare["y"] = True; assert _kareler() == 3; _kare["y"] = False; assert _kareler() == 1
+r.Kopru.sahne_ac(_api, True); assert _kareler() == 1
+_pen.gizle(); assert _kareler(1) == 0; _pen.goster(); assert _kareler() == 1
+_kare["k"] = {}; _hata.append(1); _kareler(1); _hata.clear(); assert _kareler() == 1
+_js.clear(); _pen.son_kare = _t.perf_counter() + 5; _th.Timer(0.05, app.uiq.put, [("colors", None)]).start(); _t0 = _t.perf_counter(); _pen.adim(); assert len(_js) == 1 and _t.perf_counter() - _t0 < 2
 
 # --- 6) açılış: pywebview eksikse (güncelleme zip'i paket kurmaz) sorup kurar, pencere açılamazsa nedenini gösterir
 acilan, sorulan, kurulan = [], [], []
