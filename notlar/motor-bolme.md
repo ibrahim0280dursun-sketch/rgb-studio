@@ -1,0 +1,1 @@
+- Işıkların hesabı hafifledi: gökkuşağı gibi hareketli modlarda bilgisayar bir kareyi yaklaşık %13 daha kısa sürede hazırlıyor. Renkler ve davranış aynı.

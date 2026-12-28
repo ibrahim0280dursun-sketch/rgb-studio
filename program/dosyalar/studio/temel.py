@@ -1,4 +1,4 @@
-"""Renk yardımcıları: clamp, kirp, hsv, hue_rotate, mix, scale, add ve sabit renkler (BLACK, WHITE).
+"""Renk yardımcıları: clamp, kirp, isikla, hsv, hue_rotate, mix, scale, add ve sabit renkler (BLACK, WHITE).
 
 Bağlı olduğu modüller: yok
 """
@@ -22,6 +22,12 @@ def kirp(cols):
     """Renk listesini 0-255 tam sayılara çevirir."""
     return [(0 if r < 0 else 255 if r > 255 else int(r), 0 if g < 0 else 255 if g > 255 else int(g),
              0 if b < 0 else 255 if b > 255 else int(b)) for r, g, b in cols]
+
+
+def isikla(cols, k):
+    """Renkleri k ile çarpıp 0-255 tam sayılara çevirir: kirp([scale(c, k) for c in cols]) ile aynı sonuç, tek geçişte."""
+    return [(0 if (r := x * k) < 0 else 255 if r > 255 else int(r), 0 if (g := y * k) < 0 else 255 if g > 255 else int(g),
+             0 if (b := z * k) < 0 else 255 if b > 255 else int(b)) for x, y, z in cols]
 
 
 def hsv(h, s=1.0, v=1.0):
