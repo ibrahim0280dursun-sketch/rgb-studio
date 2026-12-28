@@ -620,6 +620,15 @@ esit([kalan.ad, kalan.caliyor, Math.round(kalan.konum)].join(), "V,false,15"); e
 esit(sonParca(kalan, P("A", "spotify", true)).ad, "A"); esit(sonParca(kalan, P("V2", "youtube", false)).ad, "V2"); esit(sonParca(null, P("A", "spotify", false)).ad, "A"); esit(sonParca(null, null), null);
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # ızgara her turda bütün sayfalarıyla çizilir: aynı yazı yeniden yazılmaz (yazılırsa her çizim yerleşimi baştan hesaplatır)
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    for _bas, _son in (("const WIDGETLAR", "const kayMi"), ("function desteCiz", "function bosYer"), ("function desteKay", "function desteWidget")):
+        assert ".textContent = " not in _d[_d.index(_bas):_d.index(_son)].replace('$("deste-duzenle").textContent = ', ""), _bas
+    _d = _d[_d.index("const yaziKoy"):_d.index("// widget: {ad, en")] + """
+let yazma = 0, v = ""; const d = { get textContent() { return v; }, set textContent(x) { yazma++; v = x; } };
+for (const [x, n] of [["%5", 1], ["%5", 1], ["%6", 2], ["", 3], ["", 3]]) { yaziKoy(d, x); if (v !== x || yazma !== n) throw new Error(x + " " + yazma); }
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # programa göre sayfa: arkaya geçince önceki sayfaya döner, arada elle değiştirildiyse dokunmaz
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
     _d = _d[_d.index("function desteGecisi"):_d.index("let ondeki")] + """
