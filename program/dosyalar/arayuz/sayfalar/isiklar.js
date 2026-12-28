@@ -214,7 +214,7 @@ sayfalar.isiklar = (() => {
     return [
       el("p", "aciklama", (n ? `${n} cihaz seçili: seçtiğin mod yalnızca onlara uygulanır.` : "Seçili cihaz yok: mod bütün cihazlara uygulanır.")
         + (v.ozel ? `  Kendi modu olan cihaz: ${v.ozel}.` : "")),
-      ara, liste, yeni, araclar, ...(v.goruntu ? goruntu(v.goruntu) : []),
+      ara, liste, yeni, araclar, ...(v.goruntu ? goruntu(v.goruntu) : []), ...(v.isi_efekt ? isiEfekti() : []),
       ...(v.hedef_atolye ? [] : [baslik("Renk paleti"),
       ipucu("● 1 renk / ●● 2 renk / ●●● palet: mod renklerini bu paletten alır ve 'Renk değiştir' ile değişir. İşaretsiz modlar kendi renklerini kullanır."),
       renkListesi(v.palet, async l => { await py("palet", l); vitrinTazele(); })]),      // katmanlı efektin renkleri katmanlarındadır
@@ -249,6 +249,17 @@ sayfalar.isiklar = (() => {
       secenekler(secim, g.secim, k => k === "dosya" ? girdi.click() : uygula("isik_animasyon", k), "kucuk"), girdi, durum,
       ...(g.dosya && g.secim !== "dosya" ? [dugme(`▶  ${g.dosya}`, "kucuk tam", () => uygula("isik_animasyon", "dosya"))] : []), ...ekranSec];
   }
+
+  // ---- Sıcaklık efekti ve ısı uyarısı (isi.py); o anki derece ya da neden okunamadığı sahnenin altında yazar (ipucuYaz) ----
+  const isiDerece = (etiket, ad) => kaydirici(etiket, ...v.isi_sinir[ad], v.isi[ad], x => x + "°C", null, x => uygula("isi_ayar", ad, x));
+  const isiKaynak = ad => secenekler(v.isi_kaynaklar, v.isi[ad], k => uygula("isi_ayar", ad, k), "kucuk ust-bosluk");
+  const isiEfekti = () => [baslik("Hangi sıcaklık?"),
+    ipucu("Alt derecede ve altında mavi, üst derecede ve üstünde kırmızı; arası yumuşak geçer. Sıcaklık okunamazsa ışıklar beyaz yanar."),
+    isiKaynak("kaynak"), isiDerece("Mavi (alt)", "alt"), isiDerece("Kırmızı (üst)", "ust")];
+  const isiUyarisi = () => [baslik("Isı uyarısı"),
+    ipucu("Seçilen derece aşılınca bütün ışıklar kırmızı yanıp söner: hangi mod açık olursa olsun, ışıklar kapalıyken de. 5 derece soğuyunca biter. Telefon sayfası açıksa orada da yazar."),
+    onayKutusu("Çok ısınınca ışıklar yanıp sönsün", v.isi.uyari, x => uygula("isi_ayar", "uyari", x)),
+    ...(v.isi.uyari ? [isiKaynak("uyari_kaynak"), isiDerece("Uyarı derecesi", "uyari_derece")] : [])];
 
   // GIF / video -> g.en x g.boy'luk r g b kareler (base64), saniyede g.fps kare, en çok g.sn saniye. Çözme tarayıcınındır.
   async function animasyonCoz(dosya, g, ilerle) {
@@ -618,7 +629,7 @@ sayfalar.isiklar = (() => {
         renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true))));
     cikti.push(baslik("Kilit tuşları (klavye)"), ipucu("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
       el("p", "aciklama metin", k.bilgi),
-      dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
+      dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }), ...isiUyarisi());
     return cikti;
   }
 

@@ -1,6 +1,6 @@
 """App'in ışık ayarları: renk paleti, hız / parlaklık / yoğunluk, klavye-fare tepkileri, kısayol tuşları, kilit tuşları.
 
-Bağlı olduğu modüller: ayarlar, ekran_rengi, ham_girdi, kayit, oyunlar, sahne, tepkiler
+Bağlı olduğu modüller: ayarlar, ekran_rengi, ham_girdi, isi, kayit, oyunlar, sahne, tepkiler
 """
 
 import os
@@ -10,6 +10,7 @@ import time
 from .ayarlar import animasyon_dosyasi
 from .ekran_rengi import SATIR, SECIM, SUTUN
 from .ham_girdi import RAW
+from .isi import ISI, temizle
 from .oyunlar import OYUNLAR
 from .tepkiler import HOTKEY_ACTIONS, INPUT, lock_led_index
 from .kayit import LOG_DIR, write_log
@@ -31,6 +32,11 @@ class IsikAyarlari:
             veri = b""
         SECIM.kareler = b"" if len(veri) % (SATIR * SUTUN * 3) else veri
         SECIM.animasyon = secim
+        self.wake.set()
+
+    def _isi_yukle(self):
+        """Sıcaklık efektinin ve ısı uyarısının ayarını motorun okuduğu yere (ISI) taşır."""
+        ISI.ayar = self.s["isi"] = temizle(self.s.get("isi"))
         self.wake.set()
 
     # ---- kilit tuşları ----

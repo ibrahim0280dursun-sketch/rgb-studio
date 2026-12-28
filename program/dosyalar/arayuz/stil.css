@@ -152,6 +152,7 @@ dialog.pencere input[type=text] { width: 100%; }
 .sahne-ust .aciklama { margin: 0; flex: 1 1 240px; text-align: right; }
 #is-sahne { flex: 1; min-height: 0; width: 100%; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .28); }
 .ipucu { min-height: 1.4em; margin-top: 8px; color: var(--vurgu); }
+.ipucu.kotu { color: var(--tehlike); }
 .led-duzen { display: flex; gap: 16px; align-items: center; }
 .led-duzen canvas { margin: 0 auto; flex: none; }
 .led-liste { width: 200px; max-height: 380px; overflow-y: auto; background: rgba(0, 0, 0, .2); border-radius: var(--kose-kucuk); padding: 4px; }

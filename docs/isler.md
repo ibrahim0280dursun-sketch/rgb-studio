@@ -50,6 +50,11 @@
 ## Fan davranışı
 - `fan.py` `fan_target` ve `fan_worker`; arayüzü `Kopru.fan*` ve `sayfalar/fan.js`.
 
+## Sıcaklığı kullanan ışık (`isi.py`)
+- İkinci okuyucu açma: derece `FAN.sicaklik(kaynak)`, süreci açık tutan `FAN.tut`. Motor `FAN.start()` çağırmaz (süreç kapanırken 3 sn bekletir); açmayı fan bekçisi yapar.
+- `FAN.temps` süreç ölünce ya da takılınca son değerinde kalır: doğrudan okuma, `sicaklik()` `SICAKLIK_ESKI` sonra None verir.
+- Denemek için: `arayuz_dene.py` açıkken `POST /api/dene_isi [{"CPU": 90}]`.
+
 ## Seçili cihaza özel mod
 - seçim `App.layout_multi` (`Kopru.sec`), `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır).
 

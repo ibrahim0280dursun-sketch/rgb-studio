@@ -918,6 +918,7 @@ function durumYaz(d) {
   $("pc-bolum").hidden = !d.kapatma;
   $("pc-izin").hidden = !!d.kapatma;
   zamanCiz(d.zaman);
+  degistiyse("isi", d.isi_uyari || "", () => { $("isi-uyari").hidden = !d.isi_uyari; $("isi-uyari").textContent = "⚠ " + d.isi_uyari; });      // ekran okuyucu her yoklamada yeniden okumasın
   $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
   fareIzni(!!d.fare);
   ekranListesi(d.ekranlar);

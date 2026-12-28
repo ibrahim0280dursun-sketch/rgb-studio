@@ -129,8 +129,9 @@ if __name__ == "__main__":
     sahte_ses(r, app)
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.loads = {"CPU": 37.2, "Ekran kartı": 100.0}
-    r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
+    r.FAN.temps, r.FAN.okundu = {"CPU": 54.0, "GPU": 47.0}, float("inf")
     Istek.kopru = r.Kopru(app)
+    Istek.kopru.dene_isi = r.FAN.temps.update      # denerken: POST /api/dene_isi [{"CPU": 90}]
     sahte_telefon(Istek.kopru)
     threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), partial(Istek, directory=UI)).serve_forever, daemon=True).start()
     print(f"http://127.0.0.1:{port}/index.html", flush=True)

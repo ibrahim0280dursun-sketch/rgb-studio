@@ -388,6 +388,48 @@ kp.isik_ekran(1); assert E.SECIM.ekran==1; kp.isik_ekran(0)
 app._apply_mode("b:Okyanus"); assert bekle(lambda: not E.DUVAR.active.is_set()) and kp.isiklar()["goruntu"] is None
 ok.append("oyunlar, animasyondan ışıklara")
 
+# --- sıcaklık (isi.py): renk maviden kırmızıya geçer; okunamazsa ışık beyaza döner, sönmez
+from studio import isi as I
+def derece(**t): r.FAN.temps={"Ekran kartı" if k=="GPU" else k:float(v) for k,v in t.items()}; r.FAN.okundu=time.monotonic()
+mavi,kirmizi=(0,0,255),(255,0,0); yakin=lambda c,h: max(abs(a-b) for a,b in zip(c,h))<=3
+assert I.oran(None,40,80) is None and [I.oran(x,40,80) for x in (20,40,60,80,99)]==[0,0,.5,1,1]
+gecis=[I.isi_rengi(k/50) for k in range(51)]; assert yakin(gecis[0],mavi) and yakin(gecis[-1],kirmizi) and all(max(c)>=250 for c in gecis)
+assert all(a[0]<=b[0]+1 and a[2]>=b[2]-1 and max(abs(x-y) for x,y in zip(a,b))<=12 for a,b in zip(gecis,gecis[1:])), gecis      # basamaksız, geri dönmeden
+assert I.temizle(None)==I.temizle({"alt":"x","uyari":1,"kaynak":["a"]})==r.DEFAULTS["isi"] and I.temizle({"alt":95,"ust":20})["ust"]==100
+app.hue_shift={}; derece(CPU=30,GPU=90); app._apply_mode("b:Sıcaklık"); assert bekle(lambda: yakin(renk(kb),mavi) and yakin(renk(ram),mavi)) and r.FAN.tut
+derece(CPU=99,GPU=90); time.sleep(.15); c=renk(kb); assert c[0]>5 and c[2]>5, c                        # birden değil, yumuşayarak
+assert bekle(lambda: yakin(renk(kb),kirmizi)); app.hue_shift={kb:(.5,.5)}; time.sleep(.1); assert yakin(renk(kb),kirmizi); app.hue_shift={}      # Renk değiştir dereceyi yanıltmaz
+i=kp.isi_ayar("kaynak","Ekran kartı"); assert i["isi"]["kaynak"]=="Ekran kartı" and i["isi_efekt"]; derece(CPU=99,GPU=30); assert bekle(lambda: yakin(renk(kb),mavi))
+kp.isi_ayar("ust",50); kp.isi_ayar("alt",60); assert (I.ISI.ayar["alt"],I.ISI.ayar["ust"])==(60,65)      # biri ötekini iter
+kp.isi_ayar("ust",45); assert (I.ISI.ayar["alt"],I.ISI.ayar["ust"])==(40,45) and r.load_settings()["isi"]==I.ISI.ayar
+assert "30°C" in kp.isik_ipucu()["ipucu"] and not kp.isik_ipucu()["ses_hata"]
+derece(CPU=50); assert bekle(lambda: min(renk(kb))>=250) and "okunam" in kp.isik_ipucu()["ipucu"] and kp.isik_ipucu()["ses_hata"], (renk(kb),kp.isik_ipucu())
+derece(GPU=30); assert bekle(lambda: yakin(renk(kb),mavi)); r.FAN.okundu-=1000; assert bekle(lambda: min(renk(kb))>=250)      # fan süreci sustu: eski derece kullanılmaz
+r.FAN.izin=False; assert "Özellikler" in kp.isik_ipucu()["ipucu"]; r.FAN.izin=True
+app.power=False; assert bekle(lambda: not r.FAN.tut) and kp.isik_ipucu()["ipucu"]==""; app.power=True; assert bekle(lambda: r.FAN.tut)
+app._apply_mode("b:Okyanus"); assert bekle(lambda: not r.FAN.tut) and not kp.isiklar()["isi_efekt"]     # mod kapanınca süreç dinlenebilir
+
+# --- ısı uyarısı: derece aşılınca hangi mod açık olursa olsun, ışıklar kapalıyken de yanıp söner; SOGUMA kadar soğuyunca biter
+u=False; iz=[]
+for x in (84,85,86,84,86,81,80,84,85,86,None,84): u=I.uyari_surer(u,x,85); iz.append(u)
+assert iz==[False,False,True,True,True,True,False,False,False,True,False,False], iz
+def yanip():
+    """Bir süre izlenen renkler: yalnızca kırmızı ile siyah görülmeli."""
+    c=set(); son=time.time()+1.3
+    while time.time()<son: c|={renk(kb),renk(ram),renk(fan1,30)}; time.sleep(.01)
+    return c=={kirmizi,(0,0,0)}
+app._apply_mode("b:Sabit renk"); palet((0,255,0)); derece(CPU=90); kp.isi_ayar("uyari_derece",85); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and not r.FAN.tut      # uyarı kapalıyken karışmaz
+kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and yanip(); yazi=kp.durum(True)["isi_uyari"]; assert "85°C" in yazi and "İşlemci" in yazi and "isi_uyari" not in kp.durum()
+assert yazi in kp.isik_ipucu()["ipucu"]
+app.power=False; assert yanip(); app.power=True
+derece(CPU=81); time.sleep(.1); assert I.ISI.uyari; assert yanip()                                    # sınırın hemen altında sürer
+derece(CPU=80); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and kp.durum(True)["isi_uyari"]==""
+derece(CPU=84); time.sleep(.1); assert not I.ISI.uyari and yakin(renk(kb),(0,255,0))
+derece(CPU=90); assert bekle(lambda: I.ISI.uyari); r.FAN.temps={}; assert bekle(lambda: not I.ISI.uyari and yakin(renk(kb),(0,255,0))) and "okunam" in kp.isik_ipucu()["ipucu"]
+derece(CPU=90); assert bekle(lambda: I.ISI.uyari); kp.isi_ayar("uyari",False); assert bekle(lambda: not I.ISI.uyari and not r.FAN.tut and yakin(renk(kb),(0,255,0)))
+r.FAN.temps={}; app._apply_mode("b:Okyanus")
+ok.append("sıcaklık efekti ve ısı uyarısı")
+
 # --- hata kaydı
 r.messagebox=NS(showerror=lambda *a, **k: None); r.tk=None; r.report_crash("Traceback: deneme")
 kayit=[f for f in os.listdir(r.LOG_DIR) if f.startswith("hata_")]; assert len(kayit)==1 and re.fullmatch(r"hata_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.log", kayit[0])

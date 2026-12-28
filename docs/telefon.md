@@ -9,6 +9,7 @@
 ## Yoklama (tek istek)
 - Her turda tek istek: `telefon.js` `yokla` → `Kopru.tel_yokla(imzalar, elde)`. Parçalar bilgisayarda sabit liste (`KopruTelefon._PARCALAR`, hepsi `IZINLI`de), telefonda `PARCALAR` (`gerek` / `yaz` / `iste`; ızgaranınkileri `deste.js` ekler). Yeni parça ikisine de yazılır.
 - Parça yanıtı: `[imza, veri]`, `null` (değişmedi: telefon `eldeki` kopyayı yeniden yazar), `{hata}` (kendi izin denetiminden) ya da `{gec}` (`GEC_SN` içinde yetişmedi: telefon onu `AYRI_TUR` tur boyunca ayrı ister).
+- Isı uyarısı (`#isi-uyari`) `durum.isi_uyari`dan gelir; o anki derece yazılmaz, yoksa `durum` her turda yeniden giderdi. Kararmış ızgarada yoklama seyrek olduğu için 10 sn gecikebilir.
 - Turun sonunda bir kez `yoklamaBitti`. `telefon.js` ızgaranın işlevlerini doğrudan çağırır; açılış bu yüzden `DOMContentLoaded`'dadır.
 - `durum`, `isiklar`, `ses_durum`… tek başına da `IZINLI`de kalır: eski sayfası açık telefon ve dokunuştan sonraki okumalar kullanır.
 

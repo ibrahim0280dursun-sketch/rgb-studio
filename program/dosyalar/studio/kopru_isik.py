@@ -2,7 +2,7 @@
 Tepkiler, kısayollar ve kilit tuşları kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, fan, isi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import base64
@@ -13,6 +13,8 @@ from . import atolye, deste, tarif, vitrin
 from .ayarlar import animasyon_dosyasi, to_hex, tr_key
 from .efektler import color_badge
 from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, SATIR, SECIM, SUTUN
+from .fan import FAN
+from .isi import ARA, ISI, KAYNAKLAR, Sicaklik, SINIR
 from .modlar import DENEME
 from .oyunlar import OYUNLAR
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
@@ -78,7 +80,37 @@ class KopruIsik:
                 ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."
         elif DUVAR.active.is_set() and DUVAR.siyah:
             ipucu = "Duvar kağıdı siyah görünüyor. Wallpaper Engine açık mı?"
-        return {"ipucu": ipucu, "ses_hata": bool(AUDIO.error)}
+        isi, hata = self._isi_yazi()
+        return {"ipucu": "  ·  ".join(filter(None, (isi, ipucu))), "ses_hata": bool(AUDIO.error) or hata}
+
+    def _isi_yazi(self):
+        """(yazı, hata mı): açık olan Sıcaklık efektinin ve ısı uyarısının dereceleri; okunamayan kaynak nedeniyle yazılır."""
+        a, ayar = self._app, ISI.ayar
+        if self._isi_uyari():
+            return "⚠  " + self._isi_uyari(), True
+        acik = a.power and any(a._mode_cls(m) is Sicaklik for m in (a.mode_key, *a.zone_modes.values()))
+        kaynaklar = {k for k, var in ((ayar["kaynak"], acik), (ayar["uyari_kaynak"], ayar["uyari"])) if var}
+        dereceler = {k: FAN.sicaklik(k) for k in KAYNAKLAR if k in kaynaklar}
+        yok = [KAYNAKLAR[k] for k, d in dereceler.items() if d is None]
+        if yok:
+            neden = FAN.sicaklik_engeli()
+            if not neden and not FAN.temps:             # süreç yeni açıldı
+                return f"Sıcaklık henüz okunamadı ({', '.join(yok)}).", False
+            return f"Sıcaklık okunamıyor ({', '.join(yok)})" + (f": {neden}" if neden else "."), True
+        return "  ·  ".join(f"{KAYNAKLAR[k]} {d:.0f}°C" for k, d in dereceler.items()), False
+
+    def _isi_uyari(self):
+        """Süren ısı uyarısının yazısı ya da "". Derecenin kendisi yazılmaz: telefona her yoklamada yeni veri giderdi."""
+        return f"{KAYNAKLAR[ISI.ayar['uyari_kaynak']]} sıcaklığı {ISI.ayar['uyari_derece']}°C'yi aştı" if ISI.uyari else ""
+
+    def isi_ayar(self, ad, deger):
+        """Sıcaklık efekti ve ısı uyarısının ayarları; alt ve üst derece birbirini iter."""
+        s = self._app.s
+        s["isi"] = {**s["isi"], ad: deger}
+        if ad == "ust":
+            s["isi"]["alt"] = min(s["isi"]["alt"], deger - ARA)
+        self._app._isi_yukle()
+        return self._isik()
 
     def isiklar(self):
         a = self._app
@@ -99,6 +131,7 @@ class KopruIsik:
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
             "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,
             "goruntu": self._goruntu(a._mode_cls(target)),
+            "isi": ISI.ayar, "isi_efekt": a._mode_cls(target) is Sicaklik, "isi_sinir": SINIR, "isi_kaynaklar": [{"k": k, "ad": ad} for k, ad in KAYNAKLAR.items()],
             "bolumler": [{"ad": t, "modlar": [{"k": k, "ad": a._mode_name(k), "rozet": color_badge(a._mode_cls(k)),
                                                "fav": k in favs} for k in keys]} for t, keys in a._mode_sections()],
             "bolgeler": [{"id": t["id"], "ad": t["label"]} for t in scene if t["id"] not in hidden],   # telefondaki cihaz seçimi
