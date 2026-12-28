@@ -264,7 +264,7 @@ window.pywebview = { api: new Proxy({}, { get() { window.kacti = true; } }) };</
   q("#sonuc").textContent = "tamam";
 } catch (h) { document.getElementById("sonuc").textContent = "HATA " + h.stack; } })();
 </script>""")
-    _n = subprocess.run([_edge, "--headless=new", "--no-first-run", "--disable-gpu", "--virtual-time-budget=5000", "--user-data-dir=" + _os.path.join(_kl, "profil"), "--dump-dom", "file:///" + _kl.replace("\\", "/") + "/d.html"],
+    _n = subprocess.run([_edge, "--headless=new", "--disable-extensions", "--no-first-run", "--disable-gpu", "--virtual-time-budget=5000", "--user-data-dir=" + _os.path.join(_kl, "profil"), "--dump-dom", "file:///" + _kl.replace("\\", "/") + "/d.html"],
                         capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
     assert '<pre id="sonuc">tamam</pre>' in _n.stdout, _n.stdout[_n.stdout.find('<pre id="sonuc">'):][:1500] or _n.stderr[-500:]
     shutil.rmtree(_kl, ignore_errors=True)

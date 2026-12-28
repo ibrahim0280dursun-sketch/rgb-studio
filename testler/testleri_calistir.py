@@ -4,8 +4,10 @@ bir modülün testleri: python testleri_calistir.py tepkiler)
 
 Testler pencere açmaz; 'sahte.py' cihazları ve tuş kancasını, 'fake_server.py' OpenRGB'yi taklit eder."""
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -43,6 +45,10 @@ TESTSIZ = "damlalik reklam zemin temel"      # ekran / Windows ister ya da örne
 TEK = ("motor_test", "atolye_test", "kopru_test", "ses_dinleme_test", "fan_test", "gercek_pencere")
 
 
+# Testlerin geçici dosyaları burada toplanır ve silinir. mkdtemp değil: onun izinleri kısıtlıdır, kurulum_test'in aradığı hatayı gizler
+GECICI = os.path.join(tempfile.gettempdir(), f"rgb_testler_{os.getpid()}")
+
+
 def harita_eksigi():
     """Haritada olmayan test dosyası ya da modül, dosyası olmayan satır."""
     prog = os.path.join(os.path.dirname(HERE), "program", "dosyalar")
@@ -54,11 +60,14 @@ def harita_eksigi():
 
 def calistir(name, what, _):
     t0 = time.time()
+    gecici = os.path.join(GECICI, name)
+    os.makedirs(gecici)
     try:
         r = subprocess.run([sys.executable, "-I", os.path.join(HERE, name + ".py")], cwd=HERE,
-                           capture_output=True, text=True, timeout=180)
+                           env={**os.environ, "TEMP": gecici, "TMP": gecici, "TMPDIR": gecici}, capture_output=True, text=True, timeout=180)
     except subprocess.TimeoutExpired:
         r = subprocess.CompletedProcess([], 1, "", "3 dakikada bitmedi (takıldı)")
+    shutil.rmtree(gecici, ignore_errors=True)
     good = r.returncode == 0
     yazi = f"{'✓' if good else '✗'}  {name:<20} {time.time() - t0:5.1f} sn  {what}\n"
     if not good:
@@ -77,6 +86,7 @@ def main():
     with ThreadPoolExecutor(4) as havuz:      # uzun sürenler (surec_test, ses_eklenti_test) önce başlar
         sonuc = list(havuz.map(lambda t: calistir(*t), sorted((t for t in secilen if t[0] not in TEK), key=lambda t: t[0] not in ("surec_test", "ses_eklenti_test"))))
     sonuc += [calistir(*t) for t in secilen if t[0] in TEK]
+    shutil.rmtree(GECICI, ignore_errors=True)      # kapanmakta olan tarayıcının ilk seferde tuttuğu dosyalar
     print(f"\n{sum(sonuc)} geçti, {len(sonuc) - sum(sonuc)} kaldı ({time.time() - t0:.0f} sn)")
     return 0 if sonuc and all(sonuc) and not eksik else 1
 
