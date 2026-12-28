@@ -17,7 +17,7 @@ from .efektler import RainbowWave, Static
 from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
 from .temel import BLACK, hsv, hue_rotate, isikla, kirp, mix, WHITE
 from .ses import AUDIO
-from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
+from .tepkiler import column_leds, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_leds, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
 from .kanal import rival3_yolu
@@ -337,7 +337,8 @@ class Motor:
             c.p = SimpleNamespace(**vars(self.params))
 
     def _read_inputs(self, now, c, targets, fx):
-        """Basılan tuş / düğme ve kısayolları işler; fx: süren ışıklar (wave: dalga, row: klavyede yatay / farede dikey satır, spot: LED'ler ya da None = bütün cihaz)."""
+        """Basılan tuş / düğme ve kısayolları işler; fx: süren ışıklar (wave: dalga, row: klavyede yatay / farede dikey satır, spot: LED'ler ya da None = bütün cihaz).
+        wave ve row'un sonundaki sözlük: {bölge: uzaklıklar}, ilk çizimde dolar (_draw_reactions), hedefler yeniden kurulunca boşalır."""
         if c.react_kb != "Kapalı" or c.react_ms != "Kapalı" or any(c.lock_cfg.values()) or INPUT.hotkeys:
             INPUT.start()                  # kilit tuşları ve kısayollar da kancadan izlenir
         boards = [tg for tg in targets if tg["dtype"] in ("KEYBOARD", "KEYPAD")]
@@ -361,7 +362,7 @@ class Motor:
             elif mode in (KB_KEY, KB_HEX, KB_ROW) and kind == "key":
                 tg, idx = next(((tg, i) for tg in boards for i in [key_led(tg, data)] if i is not None), (None, None))
                 if tg and mode == KB_ROW:
-                    fx.row.append((now, tg["id"], tg["pos"][idx]))
+                    fx.row.append((now, tg["id"], tg["pos"][idx], {}))
                 elif tg:
                     fx.spot.append((now, tg["id"], hex_neighbors(tg["mat"], idx) if mode == KB_HEX else {idx}))
             elif mode in (MS_ALL, MS_KEY, KB_HEX, MS_COL) and kind == "click":
@@ -371,7 +372,7 @@ class Motor:
                 else:
                     hit = next(((tg, i) for tg in mice for i in [mouse_led_for(tg["keys"], data)] if i is not None), None)
                     if hit and mode == MS_COL:
-                        fx.row.append((now, hit[0]["id"], hit[0]["pos"][hit[1]]))
+                        fx.row.append((now, hit[0]["id"], hit[0]["pos"][hit[1]], {}))
                     elif hit:
                         tg, idx = hit
                         fx.spot.append((now, tg["id"], mouse_hex(tg["pos"], tg["box4"], idx) if mode == KB_HEX else {idx}))
@@ -387,7 +388,7 @@ class Motor:
                     x, y, w, h = tg["box4"]
                     origin = origin or (x + w / 2, y + h / 2)
                 if origin:
-                    fx.wave.append((now, origin))
+                    fx.wave.append((now, origin, {}))
         fx.spot = [f for f in fx.spot if now - f[0] < max(c.kb_life, c.ms_life)][-48:]
         fx.wave = [f for f in fx.wave if now - f[0] < c.kb_life][-24:]
         fx.row = [f for f in fx.row if now - f[0] < max(c.kb_life, c.ms_life)][-24:]
@@ -435,15 +436,21 @@ class Motor:
     @staticmethod
     def _draw_reactions(tg, cols, now, c, fx, col_wave, col_spot):
         """Tuş / tıklama ışıkları. Süre seçildiyse (13.20) dalga aynı yolu o sürede alır: yaşı türün kendi süresine ölçeklenir."""
+        def sakla(uzaklik, hesapla):
+            if tg["id"] not in uzaklik:
+                uzaklik[tg["id"]] = hesapla()
+            return uzaklik[tg["id"]]
+
         if fx.wave:
-            cols = ripple_overlay(cols, tg["pos"], [(now - (now - t0) * RIPPLE_TIME / c.kb_life, o) for t0, o in fx.wave], now, col_wave)
+            cols = ripple_overlay(cols, [(now - (now - t0) * RIPPLE_TIME / c.kb_life, sakla(u, lambda: [math.hypot(px - ox, py - oy) for px, py in tg["pos"]]))
+                                         for t0, (ox, oy), u in fx.wave], now, col_wave)
         mouse = tg["dtype"] == "MOUSE"
         life = c.ms_life if mouse else c.kb_life
-        mine = [(now - (now - t0) * ROW_TIME / life, o) for t0, tid, o in fx.row if tid == tg["id"]]
-        if mine and mouse:
-            cols = column_overlay(cols, tg["pos"], tg["box4"], mine, now, col_spot)
-        elif mine:
-            cols = row_overlay(cols, tg["pos"], tg["box4"], mine, now, col_wave, tg["mat"][1] if tg["mat"] else 6)
+        mine = [(now - (now - t0) * ROW_TIME / life, sakla(u, lambda: column_leds(tg["pos"], tg["box4"], o) if mouse else
+                                                           row_leds(tg["pos"], tg["box4"], o, tg["mat"][1] if tg["mat"] else 6)))
+                for t0, tid, o, u in fx.row if tid == tg["id"]]
+        if mine:
+            cols = row_overlay(cols, tg["box4"][3 if mouse else 2], mine, now, col_spot if mouse else col_wave)
         for t0, tid, leds in fx.spot:
             if tid == tg["id"]:
                 k = max(0.0, 1 - (now - t0) / life) ** 1.5
@@ -601,6 +608,8 @@ class Motor:
                     self.scene_ui = [{"id": tg["id"], "label": tg["label"], "box4": tg["box4"], "pos": tg["pos"],
                                       "circles": tg["circles"]} for tg in targets]
                 fx.trails = {k: v for k, v in fx.trails.items() if any(tg["id"] == k for tg in targets)}
+                for *_, uzaklik in (*fx.wave, *fx.row):
+                    uzaklik.clear()              # LED'lerin yeri değişmiş olabilir
 
             self._read_inputs(now, c, targets, fx)
 

@@ -573,31 +573,35 @@ def _wave(gap, width2, tail):
     return math.exp(-gap * gap / width2) if gap >= 0 else math.exp(gap / tail)
 
 
-def row_overlay(cols, positions, box4, fx, now, color, rows=6):
-    """Basılan tuşun satırında, tuştan iki yana yayılan dalga (13.8). fx: [(an, (x, y))]; ölçü klavyenin kutusundan,
-    rows: klavyenin satır sayısı (matristen). shortcut: satır yerleşim alanında yatay sayılır, döndürülmüş klavyede
-    satır yerine o yöndeki tuşlar yanar."""
+def row_leds(positions, box4, origin, rows=6):
+    """Basılan tuşun satırındaki ışıklar: [(sıra, tuşa uzaklık)]. rows: klavyenin satır sayısı (matristen).
+    shortcut: satır yerleşim alanında yatay sayılır, döndürülmüş klavyede satır yerine o yöndeki tuşlar yanar."""
+    (ox, oy), tol = origin, max(1.0, box4[3]) / max(1, rows) * 0.4
+    return [(i, abs(px - ox)) for i, (px, py) in enumerate(positions) if abs(py - oy) <= tol]
+
+
+def column_leds(positions, box4, origin):
+    """row_leds'in dikeyi: tıklanan ışığın sütunu. Fare üç sütun sayılır (sol, orta, sağ)."""
+    x, y, w, h = box4
+    return row_leds([(py, px) for px, py in positions], (y, x, h, w), origin[::-1], 3)
+
+
+def row_overlay(cols, size, fx, now, color):
+    """Basılan tuştan satır (ya da sütun) boyunca iki yana yayılan dalga (13.8). fx: [(an, row_leds)]; size: cihazın o yöndeki boyu."""
     out = list(cols)
-    w, h = max(1.0, box4[2]), max(1.0, box4[3])
-    tol, wide = h / max(1, rows) * 0.4, 2 * (w / 18) ** 2
-    for t0, (ox, oy) in fx:
+    w = max(1.0, size)
+    wide = 2 * (w / 18) ** 2
+    for t0, leds in fx:
         age = now - t0
         fade = max(0.0, 1 - age / ROW_TIME)
         if fade <= 0:
             continue
         radius = age * w * 0.9
-        for i, (px, py) in enumerate(positions):
-            if abs(py - oy) <= tol:
-                k = _wave(abs(px - ox) - radius, wide, w / 3) * fade
-                if k > 0.02:
-                    out[i] = mix(out[i], color, min(1.0, k))
+        for i, d in leds:
+            k = _wave(d - radius, wide, w / 3) * fade
+            if k > 0.02:
+                out[i] = mix(out[i], color, min(1.0, k))
     return out
-
-
-def column_overlay(cols, positions, box4, fx, now, color):
-    """row_overlay'in dikeyi: tıklanan ışığın sütununda öne ve arkaya yayılır. Fare üç sütun sayılır (sol, orta, sağ)."""
-    x, y, w, h = box4
-    return row_overlay(cols, [(py, px) for px, py in positions], (y, x, h, w), [(t0, (oy, ox)) for t0, (ox, oy) in fx], now, color, 3)
 
 
 def mouse_hex(positions, box4, idx):
@@ -641,19 +645,19 @@ def react_color(react_cols, start, mode_cols):
     return order[0] if far(order[0]) > 60 ** 2 else max(order, key=far)
 
 
-def ripple_overlay(cols, positions, fx, now, color):
+def ripple_overlay(cols, fx, now, color):
     """Tuşa basılan / tıklanan noktadan yayılan halka. Konumlar yerleşim alanında olduğu için
-    dalga klavyeden kasa fanlarına, fareye, her cihaza gerçek mesafesine göre ulaşır."""
+    dalga klavyeden kasa fanlarına, fareye, her cihaza gerçek mesafesine göre ulaşır. fx: [(an, her LED'in o noktaya uzaklığı)]."""
     out = list(cols)
     w2 = 2 * RIPPLE_WIDTH ** 2
-    for t0, (ox, oy) in fx:
+    for t0, uzaklik in fx:
         age = now - t0
         fade = max(0.0, 1 - age / RIPPLE_TIME)
         if fade <= 0:
             continue
         radius = age * RIPPLE_SPEED
-        for i, (px, py) in enumerate(positions):
-            k = _wave(math.hypot(px - ox, py - oy) - radius, w2, RIPPLE_TAIL) * fade
+        for i, d in enumerate(uzaklik):
+            k = _wave(d - radius, w2, RIPPLE_TAIL) * fade
             if k > 0.02:
                 out[i] = mix(out[i], color, min(1.0, k))
     return out
