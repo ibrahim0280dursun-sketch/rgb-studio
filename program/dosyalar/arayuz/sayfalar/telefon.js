@@ -95,9 +95,26 @@ sayfalar.telefon = (() => {
           onayKutusu("Telefon fareyi ve klavyeyi kullanabilsin, uygulama açabilsin", v.fare, a => py("ayar", "phone_mouse", a)),
           aciklama("Eşleşmiş telefon bilgisayarı tamamen kontrol edebilir; başka ağdan bağlanmaya izin verdiysen ev dışından da."),
           onayKutusu("Yönetici izni ekranında da çalışsın", v.uac, a => py("ayar", "phone_uac", a)),
-          aciklama("Windows'un izin sorularını da o telefon onaylayabilir."));
+          aciklama("Windows'un izin sorularını da o telefon onaylayabilir."),
+          onayKutusu("Telefon pano ve dosya aktarabilsin", v.aktarim, async a => { await py("ayar", "phone_files", a); yenile(); }),
+          ipucu("Telefonda PC > Telefon > Pano ve dosya. Gelen dosyalar İndirilenler > RGB Studio klasörüne konur ve açılmaz. Bilgisayarın panosu yalnızca telefonda düğmeye basınca okunur.\n\nEvdeki bağlantı şifresizdir: panodaki parola ev ağında açık gider."));
         izgara.append(bagla, izinler);
-        parca.push(izgara, el("div", "baslik-alt", "Telefonlar"));
+        parca.push(izgara);
+        if (v.aktarim) {               // Python: telefon_dosya_ver, telefon_dosya_birak
+          parca.push(el("div", "baslik-alt", "Telefona verilen dosyalar"));
+          for (const d of v.verilen) {
+            const satir = el("div", "satir");
+            satir.append(el("span", "ad", d.ad), dugme("Kaldır", "", async () => ciz(await py("telefon_dosya_birak", d.id))));
+            parca.push(satir);
+          }
+          parca.push(aciklama(v.verilen.length ? "Eşleşmiş bütün telefonlar indirebilir. RGB Studio kapanınca liste boşalır." : "Seçtiğin dosya telefonda PC > Telefon > Pano ve dosya'da çıkar."),
+            sira(dugme("＋  Dosya ver", "ana", async () => {
+              const r = await py("telefon_dosya_ver");
+              if (r.uyari) bilgi(r.uyari);
+              ciz(r);
+            })));
+        }
+        parca.push(el("div", "baslik-alt", "Telefonlar"));
         if (!v.telefonlar.length) parca.push(aciklama("Henüz eşleşmiş telefon yok."));
         else parca.push(ipucu("Yatay ızgarası senkronize edilen telefonlar aynı tuşları gösterir; birinde yapılan değişiklik hepsine geçer. İşareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder."));
         for (const { ad, ortak } of v.telefonlar) {

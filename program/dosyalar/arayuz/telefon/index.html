@@ -146,6 +146,18 @@
     <p class="ipucu">Bu telefon bilgisayarın yeni bir monitörü olur; pencereleri buraya sürükle. Dokun: tıkla. Sürükle: taşı. Uzun bas: sağ tık. İki parmak: kaydır. ⌨: klavye. Kapatmak için telefonun geri tuşu.</p>
     <div class="satir"><button class="dugme tus" id="ek-ekran-ac">Ek ekranı aç</button></div>
     <p id="ek-ekran-yazi" class="ipucu" role="status" hidden></p></details>
+   <details class="kart" id="aktarim-bolum" data-ad="Pano ve dosya"><summary>Pano ve dosya</summary>
+    <p id="aktarim-izin" class="ipucu">Kullanmak için bilgisayarda izin ver: Telefon &gt; Telefondan kontrol.</p>
+    <div id="aktarim-ic" hidden>
+     <textarea id="pano" rows="4" maxlength="30000" aria-label="Pano yazısı" placeholder="Yazıyı buraya yapıştır ya da PC panosunu al"></textarea>
+     <div class="satir uc"><button class="dugme tus" id="pano-yolla">PC'ye yolla</button><button class="dugme tus" id="pano-al">PC panosunu al</button><button class="dugme tus" id="pano-kopyala">Kopyala</button></div>
+     <p id="pano-durum" class="ipucu" role="status" hidden></p>
+     <input id="dosya-sec" type="file" multiple hidden>
+     <div class="satir"><button class="dugme tus" id="dosya-yolla">Dosya yolla</button></div>
+     <p id="dosya-yazi" class="ipucu" role="status"></p>
+     <div id="dosyalar" class="satir"></div>
+     <p id="dosya-yok" class="ipucu">Bilgisayardan dosya almak için orada Telefon sayfasında "Dosya ver"e bas.</p>
+    </div></details>
    <section class="kart" id="deste-bolum" hidden><h2>Tuş ızgarası</h2>
     <button id="deste-yatay" class="dugme tus">Telefonu yan çevirince tuşlar açılsın<small id="deste-yatay-durum"></small></button></section>
    <section class="kart" id="uygulama" hidden><h2>Uygulama</h2>
