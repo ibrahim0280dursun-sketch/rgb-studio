@@ -1,0 +1,2 @@
+- "Güncellemeleri şimdi denetle" artık "HTTP Error 403: rate limit exceeded" hatası vermiyor: yeni sürüm, GitHub'ın saatlik istek sınırı olmayan adresinden denetleniyor.
+- Güncellemeden sonraki "Yenilikler" penceresi internet olmadan da açılıyor.

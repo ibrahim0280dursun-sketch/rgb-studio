@@ -3,7 +3,7 @@ kullanıcıya gösterir (App._update_found), onaylanırsa zip'i indirir, program
 indirilen dosyaları siler ve programı yeniden başlatır. Zip, yanındaki .imza dosyasıyla doğrulanmadan açılmaz. Kurmadan önce o anki sürüm yedek/ klasörüne alınır; yeni sürüm
 açılınca yedek silinir (drop_backup), açılamazsa rgb_studio.py yedeği geri koyar. 13.3 öncesi klasör düzeninden
 (her şey RGB Studio.exe'nin yanında) gelen kurulumu migrate_old_layout / clean_old_layout yeni düzene taşır. Güncellemeden sonraki ilk açılışta o sürümün notları
-"Yenilikler" olarak bir kez gösterilir (release_notes).
+"Yenilikler" olarak bir kez gösterilir (whats_new).
 Kullanıcı verisine (ayarlar, loglar, runtime) dokunmaz. Yalnızca program rgb_studio.py ile açıldığında çalışır (testlerde çalışmaz).
 
 Bağlı olduğu modüller: ayarlar, kayit
@@ -11,7 +11,6 @@ Bağlı olduğu modüller: ayarlar, kayit
 
 import base64
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -23,7 +22,8 @@ from .ayarlar import APP_DIR, APP_VERSION, ROOT_DIR
 from .kayit import write_log
 
 REPO = "ibrahim0280dursun-sketch/rgb-studio"
-LATEST_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+# api.github.com kullanılmaz: anahtarsız istek orada IP başına saatte 60 ile sınırlı, dolunca 403 (rate limit exceeded) döner
+RELEASES_URL = f"https://github.com/{REPO}/releases"
 # Sürümleri imzalayan anahtarın herkese açık yarısı. Gizli yarısı GitHub Secrets'ta (GUNCELLEME_ANAHTARI): kaybolursa
 # kurulu programlar yeni sürümü kendiliğinden kuramaz.
 ACIK_ANAHTAR = "B181BF8126B4827CE9B57E1C1B3D24E618E4F08D00DFAB91F14BB821A715034E4D8415C9A7FAE2198B5ED5DF7AD823B8C7A94DEE3A09B94E7CB0D1B9FF8A5EF3849334FA6D1C8E98B4D8485AB032A83062C0667BA24B159CBAC3BBC31813ADFFDC80A5CCA585AB3664C245C1EE3CEDDCCF0B6D96ED3EB45A4BAAA811FE6E0B9E0A753F98AC25F3ACF68CF7701C9ADEC7B6DE2E754D28DBCEEA6A2AD8FF4BE0B1459C4FAAE2F96A888E404173011A186B7E328F014AA49F90D4C0C32CDF77AF5DEBA7124DD544F6F62F637BC193CC4D5BF1DDC1C5BA04717D28E4F4CE889DDB879483811CD089F10B1E0059305B8EAB21D83736153E851BE2D1F11A889B912B4C28AAEF10A7AED69EFD4FD55525FF93D6ED0952B1A7E99AD0C4BDFCB399F22DCD01F3884C91A6CB2F140ED1809E65A16E15F66B4A78D78F3557E868FEFEA3B9D6AF1F853661FDC8EDD28A81325F067FAF5C32897200E0908F06D5F634371A0F3FC86AB47AE9B7E28C6D34C0346DA14CA077355331C9AD7DA586BF1E33576A6029"  # noqa: E501
@@ -48,33 +48,28 @@ def is_dev_copy():
 
 
 def _get(url, timeout=6):
-    req = urllib.request.Request(url, headers={"User-Agent": "RGB-Studio-guncelleme",
-                                               "Accept": "application/vnd.github+json"})
+    req = urllib.request.Request(url, headers={"User-Agent": "RGB-Studio-guncelleme"})
     return urllib.request.urlopen(req, timeout=timeout)
 
 
-def _release_notes(data):
-    return str(data.get("body") or "").strip()
+def _bolumler(metin):
+    """CHANGELOG.md metni -> [(sürüm, notları)], en yeni üstte."""
+    return [(ad.strip(), g.strip()) for ad, _, g in (b.partition("\n") for b in re.split(r"(?m)^## ", metin)[1:])]
 
 
 def check_latest():
     """(sürüm, zip adresi, sürüm notları) ya da daha yeni sürüm yoksa None."""
-    with _get(LATEST_URL) as r:
-        data = json.loads(r.read().decode("utf-8"))
-    ver = str(data.get("tag_name") or "").lstrip("vV")
+    with _get(RELEASES_URL + "/latest") as r:
+        ver = r.url.rsplit("/", 1)[-1].lstrip("vV")          # .../releases/tag/v14.118 adresine yönlenir
     if version_tuple(ver) <= version_tuple(APP_VERSION):
         return None
-    zips = [a for a in data.get("assets") or [] if str(a.get("name", "")).lower().endswith(".zip")]
-    if not zips:
-        return None
-    return ver, zips[0]["browser_download_url"], _release_notes(data)
-
-
-def release_notes(ver=None):
-    """Bir sürümün GitHub Releases notları (yoksa boş)."""
-    ver = ver or APP_VERSION
-    with _get(f"https://api.github.com/repos/{REPO}/releases/tags/v{ver}") as r:
-        return _release_notes(json.loads(r.read().decode("utf-8")))
+    notlar = ""
+    try:
+        with _get(f"https://raw.githubusercontent.com/{REPO}/v{ver}/CHANGELOG.md") as r:
+            notlar = dict(_bolumler(r.read().decode("utf-8"))).get(ver, "")
+    except Exception as e:                # notlar okunamasa da güncelleme sunulur
+        _log(f"sürüm notları okunamadı: {e}")
+    return ver, f"{RELEASES_URL}/download/v{ver}/RGB-Studio-v{ver}.zip", notlar      # zip'in adı: surum.yml
 
 
 def imza_dogru(veri, imza):
@@ -163,17 +158,17 @@ def install_async(ver, url, on_installed, on_error=None):
 
 
 def whats_new(on_notes):
-    """Arka planda çalışır: bu sürümün notlarını okuyup on_notes(sürüm, notlar) çağırır."""
+    """Arka planda çalışır: bu sürümün notlarını (programla gelen CHANGELOG.md) okuyup on_notes(sürüm, notlar) çağırır."""
     try:
-        notes = release_notes(APP_VERSION)
+        notes = dict(_yerel_notlar()).get(APP_VERSION)
         if notes:
             on_notes(APP_VERSION, notes)
     except Exception as e:
         _log(f"sürüm notları okunamadı: {e}")
 
 
-def tum_notlar():
-    """Sürüm notları sayfası: [{"surum", "notlar": [satır]}], en yeni üstte. CHANGELOG.md yayın zip'inde dosyalar/ içindedir (surum.yml),
+def _yerel_notlar():
+    """Bilgisayardaki CHANGELOG.md'nin bölümleri. Yayın zip'inde dosyalar/ içindedir (surum.yml),
     depoda kökte; ikisi de varsa (kendini güncelleyen proje klasörü) yenisi okunur."""
     yollar = [os.path.join(APP_DIR, "CHANGELOG.md")]
     if os.path.basename(ROOT_DIR) == "program":                # kurulu programın üst klasörü bizim değildir
@@ -182,8 +177,12 @@ def tum_notlar():
     if not yollar:
         return []
     with open(max(yollar, key=os.path.getmtime), encoding="utf-8") as f:
-        bolumler = [b.partition("\n") for b in re.split(r"(?m)^## ", f.read())[1:]]
-    return [{"surum": ad.strip(), "notlar": [" ".join(re.sub(r"\*\*|`", "", n).split()) for n in re.split(r"(?m)^- ", g)[1:]]} for ad, _, g in bolumler]
+        return _bolumler(f.read())
+
+
+def tum_notlar():
+    """Sürüm notları sayfası: [{"surum", "notlar": [satır]}], en yeni üstte."""
+    return [{"surum": ad, "notlar": [" ".join(re.sub(r"\*\*|`", "", n).split()) for n in re.split(r"(?m)^- ", g)[1:]]} for ad, g in _yerel_notlar()]
 
 
 def drop_backup():
