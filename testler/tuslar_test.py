@@ -190,14 +190,16 @@ def _al(*o):
     if o[1] in (0x87, 0x86, 0x1015F, 2): _olay.append(o)
     if o[1] == 0x86: _bit.set()
 kl = Kn.Kanca(Kn.KLAVYE, lambda m, d: d.ek == 77 and d.vkCode == 0x85, _al); ms_ = Kn.Kanca(Kn.FARE, lambda m, d: 1 / 0 if m == 0x200 else False, _al)
-kl.start(); ms_.start()
+_ara = sys.getswitchinterval(); kl.start(); ms_.start()
+assert round(sys.getswitchinterval(), 6) == .001                                  # kanca açıkken Python sırayı daha sık devreder
 _ver = lambda k, m, d: k._cagri(0, m, ctypes.addressof(d))
 assert _ver(kl, 0x100, _vk(0x85)) == 1                                           # yutulan: Windows'a da olaya da gitmez
 assert _ver(ms_, 0x200, Kn._Fare(mouseData=0)) != 1                              # hareket süzgece hiç uğramaz
 _ver(ms_, 0x20B, Kn._Fare(mouseData=2 << 16)); ms_.stop(); ms_.join(3)
 for v in (_vk(0x87), _vk(0xE7, 0x15F), _vk(0x86)): assert _ver(kl, 0x100, v) != 1
 assert _bit.wait(3) and not ms_.is_alive() and sorted(_olay) == sorted([(0x20B, 2), (0x100, 0x87), (0x100, 0x1015F), (0x100, 0x86)]), _olay
-kl.stop(); kl.join(3); assert not kl.is_alive()
+assert round(sys.getswitchinterval(), 6) == .001                                            # biri kapandı, öteki açık
+kl.stop(); kl.join(3); assert not kl.is_alive() and sys.getswitchinterval() == _ara
 assert (Kn.tus(0x1015F).char, Kn.tus(0x7C).name, Kn.tus(0x41).name, Kn.tus(0x41).vk) == ("ş", "f13", None, 0x41)
 class _Bozuk:                                  # kanca kurulamazsa hata yazılır ve her karede değil 5 sn'de bir denenir
     say = 0
