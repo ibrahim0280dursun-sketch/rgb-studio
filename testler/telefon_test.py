@@ -60,7 +60,7 @@ _t0 = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
 assert _t0.baslat() is None and _t0.acik and len(_dolu) == 2
 _t0.durdur(); _tm._Sunucu.server_bind = _bag
 for u in _dolu: u.close()
-t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0)
+t = r.Telefon(K(), s, kaydet, degisti, host="127.0.0.1", port=0, basinda=lambda: olaylar.update(basinda=olaylar.get("basinda", 0) + 1))
 assert t.baslat() is None and t.port > 0
 URL = f"http://127.0.0.1:{t.port}"
 
@@ -179,6 +179,9 @@ _b = _zaman.time()
 while not olaylar["degisti"] and _zaman.time() - _b < 2: _zaman.sleep(0.01)      # sunucu önce yanıtlar, sonra haber verir
 assert olaylar["degisti"] == 1
 assert ist("/api/durum", None, A)[0] == 200 and olaylar["degisti"] == 1
+while "basinda" not in olaylar and _zaman.time() - _b < 4: _zaman.sleep(0.01)
+assert olaylar["basinda"] == 1            # ışık komutu "başında" sayılır (yokluk.py), yoklama sayılmaz
+assert _tm.ISIK <= _tm.DEGISTIREN
 assert ist("/api/sistem", [], A)[0] == 403
 assert ist("/api/_cik", [], A)[0] == 403
 c, j = ist("/api/mod_uygula", ["x"], A)

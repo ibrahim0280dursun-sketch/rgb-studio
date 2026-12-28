@@ -74,6 +74,11 @@
 ## Motoru uyandırma (kare değişmiyorken)
 - Kare değişmiyorken (`Static` ya da ışık kapalı) motor `BOS_ARALIK` ile döner (14.44): motorun hemen görmesi gereken yeni bir girdi `self.wake`'i (tepkide `INPUT._olay`) çağırmalı.
 
+## Bilgisayar başında yokken (`yokluk.py`)
+- Işığı geçici değiştiren her şey gibi yalnızca karenin kopyasına uygulanır (`c.yok`); `self.power` / `self.brightness`'a yazma, yoksa kaydedilir.
+- `GetLastInputInfo` oyun kolunu, `SetCursorPos`'u ve kilit ekranını görmez: telefondan yeni bir girdi yolu eklenirse `yokluk.basinda()` çağırmalı, ışık komutu eklenirse `telefon.ISIK`'a yazılmalı.
+- Yalnızca "ekran açık kalsın" isteği film sayılmaz: bunu sürekli isteyen araçlar özelliği hiç çalıştırmazdı; ses çalan program da aranır.
+
 ## Seçili cihazların modu
 - Sahnede cihaz seçiliyken Modlar listesi seçililerin modunu hedefler: `_target_key()` (karışıksa None).
 

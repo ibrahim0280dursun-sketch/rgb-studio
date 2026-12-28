@@ -37,10 +37,10 @@ r.APP_HOLDER.clear()
 if sys.platform == "win32":
     import ctypes as _ct
     from studio.tepsi import Tepsi as _T
-    _bil, _secilen = [], []
+    _bil, _secilen, _kilit = [], [], []
     class _Tepsi(_T):                       # gerçek pencere ve ileti döngüsü; yalnızca görev çubuğu sahte
         def _bildir(self, is_, alanlar, **d): _bil.append((is_, d)); return is_ != 0 or sum(b[0] == 0 for b in _bil) >= 3
-    _te = _Tepsi("Deneme", lambda: [("Aç", "show"), ("A & B", [("%50", "bright:50"), ("%25", "bright:25")]), None, ("Çıkış", "quit?")], _secilen.append, .02)
+    _te = _Tepsi("Deneme", lambda: [("Aç", "show"), ("A & B", [("%50", "bright:50"), ("%25", "bright:25")]), None, ("Çıkış", "quit?")], _secilen.append, .02, kilit=_kilit.append)
     _son = _t.time() + 5
     while (_te.deneme or sum(b[0] == 0 for b in _bil) < 3) and _t.time() < _son: _t.sleep(.01)
     assert [b[0] for b in _bil] == [2, 0] * 3 and all(b[1]["ikon"] for b in _bil if b[0] == 0), _bil
@@ -48,6 +48,8 @@ if sys.platform == "win32":
     assert _u.SendMessageW(_te.hwnd, 0x0011, 0, 0) == 1                             # WM_QUERYENDSESSION
     _u.SendMessageW(_te.hwnd, 0x0010, 0, 0); assert _te._is.is_alive()             # WM_CLOSE simgeyi götürmez
     _u.SendMessageW(_te.hwnd, 0x8001, 0, 0x0202); assert _secilen == ["show"]      # sol tık
+    for _w in (7, 5, 8): _u.SendMessageW(_te.hwnd, 0x02B1, _w, 0)                    # WM_WTSSESSION_CHANGE: kilitlendi, oturum açıldı, kilit açıldı
+    assert _kilit == [True, False]
     _ey = []; _h = _te._menu_kur(_te.menu(), _ey); _u.GetMenuItemCount.argtypes = [_ct.c_void_p]
     assert _ey == ["show", "bright:50", "bright:25", "quit?"] and _u.GetMenuItemCount(_h) == 4
     _te._u.DestroyMenu(_h)

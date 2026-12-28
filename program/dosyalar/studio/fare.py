@@ -60,18 +60,18 @@ def gizli_mi(h):
     return bool(g.value)
 
 
-def tam_ekran_mi(h):
-    """Pencere ana ekranı tam kaplıyor mu (oyun)? Masaüstü ve üst üste binen katmanlar sayılmaz."""
+def tam_ekran_mi(h, hepsi=False):
+    """Pencere ana ekranı (hepsi: herhangi bir ekranı) tam kaplıyor mu (oyun)? Masaüstü, ekran koruyucu ve üst üste binen katmanlar sayılmaz."""
     from ctypes import wintypes as W
     if not h or not U.IsWindowVisible(h) or U.IsIconic(h) or U.GetWindowLongW(h, -20) & KATMAN:
         return False
     ad = ctypes.create_unicode_buffer(64)
     U.GetClassNameW(h, ad, 64)
-    if ad.value in ("Progman", "WorkerW"):
+    if ad.value in ("Progman", "WorkerW", "WindowsScreenSaverClass"):
         return False
     r = W.RECT()
     U.GetWindowRect(h, ctypes.byref(r))
-    return not gizli_mi(h) and (r.left, r.top, r.right, r.bottom) == ekranlar()[0]
+    return not gizli_mi(h) and (r.left, r.top, r.right, r.bottom) in ekranlar()[:None if hepsi else 1]
 
 
 def _pencereler():

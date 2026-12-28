@@ -130,6 +130,9 @@ DEFAULTS = {
     "kapali": [],              # kapatılan özellikler (ozellikler.py)
     "oto_program": False,      # modlar programa göre kendiliğinden açılsın (kipler.oto_bak)
     "oto_saat": False,         # ... saate göre
+    "yokluk": False,           # bilgisayar başında yokken ışıklar kısılsın / sönsün (yokluk.py)
+    "yokluk_dk": 10,           # ... kaç dakika dokunulmayınca (yokluk.SURELER)
+    "yokluk_isik": "sondur",   # ... "kis" | "sondur"
     "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)

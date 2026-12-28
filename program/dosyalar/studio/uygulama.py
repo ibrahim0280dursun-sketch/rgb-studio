@@ -4,7 +4,7 @@ sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gid
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
 Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
-sarki_modlari, ses, ses_cikis, coklu_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
+sarki_modlari, ses, ses_cikis, coklu_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim, yokluk
 """
 
 from types import SimpleNamespace
@@ -41,6 +41,7 @@ from .modlar import Modlar
 from .isik_ayar import IsikAyarlari
 from .duzen import Duzen
 from .motor import Motor
+from .yokluk import Yokluk
 
 PAGES = (("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"), ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"),
          ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"), ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem"))      # telefondaki sırayla
@@ -161,6 +162,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.orgb_state = {"up": False, "procs": 0, "pid": None}
         self.conflicts = []            # açık olan çakışan ışık programları
         self.power = True
+        self.yokluk = Yokluk(self)     # başında yokken ışığı geçici kısar
         kb = OLD_REACTIONS.get(self.s.get("react_kb"), self.s.get("react_kb"))
         ms = OLD_REACTIONS.get(self.s.get("react_ms"), self.s.get("react_ms"))
         self.react_kb = kb if kb in KB_REACTIONS else "Kapalı"
@@ -184,6 +186,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         """Motor, tepsi, OpenRGB bekçisi, çakışma izleyici, ses çıkışı, güncelleme denetimi."""
         threading.Thread(target=self._engine, daemon=True).start()
         self._start_tray()
+        threading.Thread(target=self.yokluk.izle, daemon=True, name="yokluk").start()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
@@ -297,7 +300,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
     def _start_tray(self):
         try:
-            self.tray = Tepsi("RGB Studio", self._tray_menu, lambda eylem: self.uiq.put(("tray", eylem)))
+            self.tray = Tepsi("RGB Studio", self._tray_menu, lambda eylem: self.uiq.put(("tray", eylem)), kilit=self.yokluk.kilit)
         except Exception as e:
             gunluk(f"tepsi simgesi açılamadı: {e!r}")
 
