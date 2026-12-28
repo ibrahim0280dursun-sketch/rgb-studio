@@ -1,1 +1,0 @@
-- Geliştirme testlerinde açılan tarayıcı, bilgisayardaki tarayıcı verisini (parola, geçmiş, yer imi) geçici klasöre kopyalamıyor.

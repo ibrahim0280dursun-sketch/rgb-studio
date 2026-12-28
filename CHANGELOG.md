@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.118
+- Geliştirme testlerinde açılan tarayıcı, bilgisayardaki tarayıcı verisini (parola, geçmiş, yer imi) geçici klasöre kopyalamıyor.
+
 ## 14.117
 - Başka bir ışık programı açıkken ışıkları bekleten cihaz günlüğe yazılıyor; takılma olursa nedeni oradan görülür.
 
