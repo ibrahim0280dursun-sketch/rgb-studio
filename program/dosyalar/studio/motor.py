@@ -1,4 +1,4 @@
-"""App'in motoru: _build_targets (aktif bölgeler, LED konumları, akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
+"""App'in motoru: _build_targets (aktif bölgeler, _hedef: LED konumları, _akis_sirasi: akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _read_inputs, _shared_frames, _render, _draw_reactions, _draw_locks, Baglanti.send.
 
 Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
@@ -39,6 +39,68 @@ class Motor:
             self.instances[key] = inst
         return inst
 
+    @staticmethod
+    def _hedef(inf, d, z, box, cfg, grup, fans, orders, direction, testing):
+        """Tek bölgenin hedefi: LED sayısı ve konumları, fan halkası, sahnedeki kutusu ve adı, yönü. grup: içinde olduğu grup ya da None."""
+        zid = inf["zid"]
+        n_phys = len(z.leds)
+        vleds = int(cfg.get("vleds") or 0)
+        resizable = inf["hi"] > inf["lo"]
+        nr = vleds if (vleds > 0 and not resizable and not inf["mat"] and not testing) else n_phys
+        fan = cfg.get("fan") if inf["fan_ok"] else None
+        fan_on = bool(fan and fan.get("on")) and not inf["mat"]
+        seq = radial = circles = None
+        if fan_on:
+            pos, seq, radial, circles = fan_layout(nr, box, fan)
+            cpos = custom_positions(nr, box)
+            if cpos is not None:              # fan LED'leri elle yerleştirildi
+                pos = cpos
+        else:
+            pos = led_positions(nr, inf["mat"], box)
+        if nr == n_phys:
+            pmap = None
+        elif n_phys == 1:
+            pmap = [0]
+        else:
+            pmap = [min(nr - 1, int(i * nr / n_phys)) for i in range(n_phys)]
+        notes = []
+        if box.get("rot"):
+            notes.append("döndürülmüş")
+        if box.get("rev"):
+            notes.append("ters çevrilmiş")
+        if custom_positions(nr, box) is not None:
+            notes.append("özel LED yerleşimi")
+        if box.get("dir") in DIRECTIONS and not grup:
+            notes.append("yön: " + box["dir"].lower())
+        label = f"{inf['title']}  ›  {inf['zone']}" + ("  ·  " + ", ".join(notes) if notes else "")
+        shape = box4(box)
+        if fan_on and circles:     # fan şekli: kutu, fanları saran kare / dikdörtgen olur
+            m_ = max(R for _, _, R in circles) * 1.2
+            shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
+                     max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
+                     max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
+            if custom_positions(nr, box) is not None:   # elle taşınan LED'ler kutunun dışında kalmasın
+                pad = 6.0
+                x0 = min([shape[0]] + [p_[0] - pad for p_ in pos])
+                y0 = min([shape[1]] + [p_[1] - pad for p_ in pos])
+                x1 = max([shape[0] + shape[2]] + [p_[0] + pad for p_ in pos])
+                y1 = max([shape[1] + shape[3]] + [p_[1] + pad for p_ in pos])
+                shape = (x0, y0, x1 - x0, y1 - y0)
+        if grup:
+            notes.append(f"grup: {grup['name']}")
+            label = f"{inf['title']}  ›  {inf['zone']}  ·  " + ", ".join(notes)
+        tdir = (grup.get("dir") if grup else box.get("dir")) or direction
+        return {
+            "dir": tdir if tdir in DIRECTIONS else direction, "gid": grup and grup["id"],
+            "custom": custom_positions(nr, box) is not None,
+            "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
+            "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
+            "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
+            "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
+            "keys": inf.get("keys", {}), "lock_leds": inf.get("lock_leds"), "label": label,
+            "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
+            "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100}
+
     def _build_targets(self, client, zones, info, sel, fans, orders, test, flow, direction, layout, zone_cfg):
         """Aktif bölgeler + her LED'in yerleşimdeki konumu ve akış sırası. Sadece ayar değişince çalışır."""
         targets = []
@@ -59,68 +121,10 @@ class Motor:
                 if zid not in zones or ((zid not in sel) and not testing):
                     continue
                 d, z = zones[zid]
-                n_phys = len(z.leds)
-                if n_phys == 0:
+                if len(z.leds) == 0:
                     continue
-                cfg = zone_cfg.get(zid, {})
-                vleds = int(cfg.get("vleds") or 0)
-                resizable = inf["hi"] > inf["lo"]
-                nr = vleds if (vleds > 0 and not resizable and not inf["mat"] and not testing) else n_phys
-                box = layout.get(zid) or {"x": 100.0, "y": 100.0, "w": 200.0, "h": 50.0}
-                fan = cfg.get("fan") if inf["fan_ok"] else None
-                fan_on = bool(fan and fan.get("on")) and not inf["mat"]
-                seq = radial = circles = None
-                if fan_on:
-                    pos, seq, radial, circles = fan_layout(nr, box, fan)
-                    cpos = custom_positions(nr, box)
-                    if cpos is not None:              # fan LED'leri elle yerleştirildi
-                        pos = cpos
-                else:
-                    pos = led_positions(nr, inf["mat"], box)
-                if nr == n_phys:
-                    pmap = None
-                elif n_phys == 1:
-                    pmap = [0]
-                else:
-                    pmap = [min(nr - 1, int(i * nr / n_phys)) for i in range(n_phys)]
-                notes = []
-                if box.get("rot"):
-                    notes.append("döndürülmüş")
-                if box.get("rev"):
-                    notes.append("ters çevrilmiş")
-                if custom_positions(nr, box) is not None:
-                    notes.append("özel LED yerleşimi")
-                if box.get("dir") in DIRECTIONS and not groups_of.get(zid):
-                    notes.append("yön: " + box["dir"].lower())
-                label = f"{inf['title']}  ›  {inf['zone']}" + ("  ·  " + ", ".join(notes) if notes else "")
-                shape = box4(box)
-                if fan_on and circles:     # fan şekli: kutu, fanları saran kare / dikdörtgen olur
-                    m_ = max(R for _, _, R in circles) * 1.2
-                    shape = (min(cx - m_ for cx, _, _ in circles), min(cy - m_ for _, cy, _ in circles),
-                             max(cx + m_ for cx, _, _ in circles) - min(cx - m_ for cx, _, _ in circles),
-                             max(cy + m_ for _, cy, _ in circles) - min(cy - m_ for _, cy, _ in circles))
-                    if custom_positions(nr, box) is not None:   # elle taşınan LED'ler kutunun dışında kalmasın
-                        pad = 6.0
-                        x0 = min([shape[0]] + [p_[0] - pad for p_ in pos])
-                        y0 = min([shape[1]] + [p_[1] - pad for p_ in pos])
-                        x1 = max([shape[0] + shape[2]] + [p_[0] + pad for p_ in pos])
-                        y1 = max([shape[1] + shape[3]] + [p_[1] + pad for p_ in pos])
-                        shape = (x0, y0, x1 - x0, y1 - y0)
-                gid = groups_of.get(zid)
-                if gid:
-                    notes.append(f"grup: {groups[gid]['name']}")
-                    label = f"{inf['title']}  ›  {inf['zone']}  ·  " + ", ".join(notes)
-                tdir = (groups[gid].get("dir") if gid else box.get("dir")) or direction
-                targets.append({
-                    "dir": tdir if tdir in DIRECTIONS else direction, "gid": gid,
-                    "custom": custom_positions(nr, box) is not None,
-                    "id": zid, "zone": z, "dev": d, "dev_index": inf["dev_index"], "z_start": inf["z_start"],
-                    "n": nr, "n_phys": n_phys, "pmap": pmap, "mat": inf["mat"],
-                    "kind": "fan" if (inf["fan_ok"] and zid in fans) else ("matrix" if inf["mat"] else "linear"),
-                    "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
-                    "keys": inf.get("keys", {}), "lock_leds": inf.get("lock_leds"), "label": label,
-                    "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
-                    "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100})
+                targets.append(self._hedef(inf, d, z, layout.get(zid) or {"x": 100.0, "y": 100.0, "w": 200.0, "h": 50.0}, zone_cfg.get(zid, {}),
+                                           groups.get(groups_of.get(zid)), fans, orders, direction, testing))
         if not targets:
             box = {"x": 100.0, "y": 270.0, "w": 800.0, "h": 80.0}
             targets = [{"id": "_onizleme", "zone": None, "dev": None, "dev_index": None, "z_start": 0,
@@ -129,7 +133,11 @@ class Motor:
                         "label": "Önizleme (OpenRGB bağlı değil)", "pos": led_positions(PREVIEW_LEDS, None, box),
                         "seq": None, "radial": None, "circles": [], "fan_on": False, "box4": box4(box),
                         "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False}]
+        self._akis_sirasi(targets, flow, direction)
+        return targets
 
+    def _akis_sirasi(self, targets, flow, direction):
+        """Her hedefe akış sırasını yazar (m, uidx, yon, akis, cevre): Birleşik akışta ve grupta tek şerit gibi, yoksa kendi yönünde."""
         def tek_serit(tgs, yon, merkez):
             """Verilen hedefler tek şerit gibi akar (Birleşik akış ya da grup)."""
             pts = [pt for tg in tgs for pt in tg["pos"]]
@@ -146,7 +154,7 @@ class Motor:
         if flow == "Birleşik":
             # bütün cihazlar tek şerit: merkez, yerleşim alanının (ızgaradaki) merkez noktası
             tek_serit(targets, direction, tuple(self.layout_center))
-            return targets
+            return
         # gruplar: gruptaki cihazlar tek şerit gibi, grubun yönüyle ve grubun ortasına göre akar
         for gid in {tg["gid"] for tg in targets if tg.get("gid")}:
             members = [tg for tg in targets if tg.get("gid") == gid]
@@ -161,7 +169,6 @@ class Motor:
             us, m = self._akis(tg, tg["dir"])
             tg["m"] = max(2, m)
             tg["uidx"] = [min(tg["m"] - 1, int(round(x * (tg["m"] - 1)))) for x in us]
-        return targets
 
     @staticmethod
     def _akis(tg, direction):
