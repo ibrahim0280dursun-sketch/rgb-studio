@@ -146,6 +146,8 @@ r.server_up=r.find_conflicts=bozuk
 threading.Thread(target=A._conflict_watch, args=(app,), daemon=True).start(); real_sleep(0.6)
 g="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR))
 print("5) hata ->", len(DENEME), "deneme"); assert len(DENEME)>4 and g.count("(OpenRGB bekçisi)")==g.count("(çakışma izleyici)")==1 and g.count("PermissionError: yol okunamadı")==2, g
+ts=[threading.Thread(target=lambda i=i: [r.write_log(f"yarış {i}-{k}.") for k in range(50)]) for i in range(8)]; [x.start() for x in ts]; [x.join() for x in ts]
+g="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR)); assert g.count("yarış ")==400, g.count("yarış ")      # aynı anda yazan bekçiler birbirinin satırını ezmez
 # 6) exe hiç yok: bir kez aranır, yeri bir kez sorulur; süre dolunca yeniden aranır
 ARA=[]; LOG.clear(); r.find_openrgb=lambda saved="": ARA.append(CLOCK[0]); app.s["openrgb_path"]=""
 r.server_up=lambda h,p,timeout=0.4: False; app.orgb_user_stopped=False; CLOCK[0]+=400; real_sleep(0.6)
