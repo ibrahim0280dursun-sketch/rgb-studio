@@ -29,10 +29,16 @@ THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
               ("press", "Tıklayınca koyulaşma (%)", 0, 100, 22),
               ("outline", "Düğme çerçevesi (px)", 0, 6, 1))
 # Öteki görünüm ayarları: (anahtar, en az, en çok, varsayılan) ve (anahtar, seçenekler; ilki varsayılan)
-UI_NUMS = (("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14))
+# basinca_ms: tıklama animasyonunun süresi (anim_ms üzerine gelmeninki); ustune_enuzun: tekrarlayan animasyon kaç saniye sürer, 0 = sınırsız
+UI_NUMS = (("basinca_ms", 0, 400, 140), ("ustune_enuzun", 0, 30, 3), ("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14))
+# animasyon şekli -> CSS zamanlama eğrisi; "initial": değişken boş sayılır, ortak.css'teki animasyonun kendi eğrisi kullanılır
+EGRILER = {"kendi": "initial", "duz": "linear", "yumusak": "ease-in-out", "hizlanan": "ease-in", "yavaslayan": "ease-out", "keskin": "cubic-bezier(.9, 0, .1, 1)",
+           "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)"}
+DONGU = {"nabiz": 6, "zipla": 5, "gokkusagi": 14}       # durmadan tekrarlayanlar: bir tur kaç anim_ms sürer
 CUBUKLAR = ("klasik", "neon", "hap", "ince", "cam", "cizgili", "noktali", "basamak", "kabartma", "halka", "elmas", "isi")
 UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve", "nabiz", "salla", "egil", "altcizgi", "golge", "ucboyut", "zipla", "gokkusagi", "yok")),
               ("basinca", ("kucul", "bas", "sisir", "cevir", "halka", "dalga", "yaylan", "titre", "flas", "gom", "don", "sek", "negatif", "tara", "yok")),
+              ("ustune_sekil", tuple(EGRILER)), ("basinca_sekil", tuple(EGRILER)),
               ("arkaplan", ("duz", "aurora", "spektrum", "we")),
               ("cubuk", CUBUKLAR),       # dikey: sayfaların kaydırma çubuğu
               ("surgu", CUBUKLAR),       # yatay: yüzde kaydırıcıları
@@ -41,7 +47,7 @@ UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve",
 # kullanıcının HTML ve CSS ile eklediği tasarımlar: temadaki anahtar -> eklenenlerin listesinin ayarı
 TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
 # telefonda ayrı değer alabilen ayarlar (Tema sayfası > "PC + mobil"): temadaki "mobil" yalnızca ayrılanları tutar
-MOBIL = ("font", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "cubuk", "surgu",
+MOBIL = ("font", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "ustune_sekil", "ustune_enuzun", "basinca_ms", "basinca_sekil", "cubuk", "surgu",
          *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
@@ -75,6 +81,11 @@ def theme_full(colors):
         for k, alfa in (("card", "40"), ("line", "59")):       # HTML'de cam gibiydiler: bu iki renk kullanılmıyordu
             if len(str(c.get(k) or "")) == 7:
                 c[k] += alfa
+    mobil = dict(c["mobil"]) if isinstance(c.get("mobil"), dict) else {}
+    if "basinca_ms" not in c:                  # eski tema: tek süre ikisine de geçerliydi
+        for x in (c, mobil):
+            if "anim_ms" in x:
+                x["basinca_ms"] = x["anim_ms"]
     ok = lambda k: COLOR_RE.fullmatch(str(c.get(k) or ""))
     if not ok("heading") and ok("accent"):
         c["heading"] = c["accent"][:7] + "33"
@@ -93,7 +104,6 @@ def theme_full(colors):
     out["font"] = font if FONT_RE.fullmatch(font) else DEFAULT_FONT
     out.update({k: dugme_temizle(c.get(k)) for k in TASARIMLAR})
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
-    mobil = c.get("mobil") if isinstance(c.get("mobil"), dict) else {}
     ayri = {k: mobil[k] for k in MOBIL if k in mobil}
     tam = theme_full({**ayri, "heading": out["heading"]}) if ayri else {}      # aynı doğrulama; heading: eski tema sayılmasın
     out["mobil"] = {k: tam[k] for k in ayri}

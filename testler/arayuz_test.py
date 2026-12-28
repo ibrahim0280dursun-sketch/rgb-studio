@@ -151,8 +151,16 @@ _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
 _css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
 assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu")] == [15, 15, 12, 12]
+# animasyon süresi, şekli ve en uzun süresi: üzerine gelme ile tıklamanınki ayrı; tekrarlayan animasyon süre dolunca tam turda durur
+_anim = lambda **x: [k.tema_onizle({**_mor, "ustune": "nabiz", "anim_ms": 100, **x})["tema"][a] for a in ("--ustune-tur", "--ustune-tekrar")]
+assert _anim() == ["600ms", "5"] and _anim(ustune_enuzun=0) == ["600ms", "infinite"] and _anim(anim_ms=0) == ["0ms", "infinite"]
+assert _anim(ustune="gokkusagi", anim_ms=400, ustune_enuzun=2) == ["2000ms", "1"]                # bir turu sınırdan uzun: tur kısalır
+c = k.tema_onizle({**_mor, "anim_ms": 300, "basinca_ms": 80, "basinca_sekil": "adimli"})["tema"]
+assert (c["--gecis"], c["--basinca-sure"], c["--ustune-egri"], c["--basinca-egri"]) == ("300ms", "80ms", "initial", "steps(4)")
+x = r.theme_full({"heading": "#ff0000", "anim_ms": 80, "mobil": {"anim_ms": 200}}); assert (x["basinca_ms"], x["mobil"]) == (80, {"anim_ms": 200, "basinca_ms": 200})      # eski tema
+assert all(f"dg-{a} var(--ustune-tur)" in _css for a in r.DONGU) and "infinite" not in _css.split("Düğme animasyonları (Tema")[1].split("@keyframes dg-zipla")[0]
 # kendi düğme tasarımı: temada saklanır, kodla taşınır, listede değişince / silinince temalar da değişir
 _dg = lambda ad="Neon", css=".b { color: red }", html="<button class=b>x</button>": {"ad": ad, "html": html, "css": css}
 for kotu in (None, "x", [], {}, _dg(css=5), _dg(css="a" * 20001), _dg(html="a" * 4001), _dg(ad="a" * 41), _dg(css=" "), _dg(html="\0"), {"ad": "x"}): assert r.theme_full({**_mor, "kendi": kotu})["kendi"] is None, kotu
