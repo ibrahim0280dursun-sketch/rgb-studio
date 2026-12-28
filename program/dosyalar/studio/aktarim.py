@@ -15,7 +15,7 @@ import unicodedata
 import uuid
 
 SINIR = 2 << 30                  # evde bir dosya
-UZAK_SINIR = 90 * 10 ** 6        # tünelde: Cloudflare 100 MB'tan büyük isteği geri çevirir
+UZAK_SINIR = 90 * 10 ** 6        # tünelde; Cloudflare'in belgesi 100 MB der (28.12.2026'da ölçüldü: hesapsız tünelde 120 MB da geçti, güvenilmez)
 PANO_SINIR = 30000               # karakter; isteğin gövdesi telefon.GOVDE_SINIR'ı aşmasın
 PARCA = 1 << 18
 BILET_SN = 120                   # indirme bu sürede başlatılmalı; başlayan indirme sürer
