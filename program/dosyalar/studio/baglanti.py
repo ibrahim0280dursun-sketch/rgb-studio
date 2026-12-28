@@ -1,7 +1,7 @@
 """Motorun OpenRGB bağlantısı: bağlanma, cihaz taraması, LED sayısı komutu, kopunca yeniden deneme ve kareleri cihaz
 kanallarına (Lane) yazma. Yalnızca motor iş parçacığı kullanır; durum iletilerini app.uiq'ya yazar.
 
-Bağlı olduğu modüller: ayarlar, kanal, ozellikler, temel
+Bağlı olduğu modüller: ayarlar, kanal, kayit, ozellikler, temel
 """
 
 import queue
@@ -11,6 +11,7 @@ from . import ozellikler
 from .temel import BLACK
 from .ayarlar import AUTO_FAN_LEDS, reorder, RESCAN_EVERY, scan_devices, signature
 from .kanal import Istemci, Lane, RivalLane
+from .kayit import write_log
 
 
 class Baglanti:
@@ -19,7 +20,7 @@ class Baglanti:
         self.client, self.zones, self.info, self.sig = None, {}, [], ()
         self.ver = 0                                   # artınca motor hedefleri yeniden kurar
         self.next_try = self.next_scan = self.next_reassert = 0.0
-        self.moded, self.auto_sized = set(), set()
+        self.moded, self.auto_sized, self.yavas_mod = set(), set(), set()
         self.lanes, self.bufs, self.pushed, self.push_time = {}, {}, {}, {}
 
     def say(self, text, state):
@@ -130,11 +131,16 @@ class Baglanti:
             if tg["rival"] and yerel:
                 rival[tg["dev_index"]] = tg
             elif tg["dev"] is not None and tg["dev_index"] not in self.moded:
+                bas = time.perf_counter()
                 try:
                     tg["dev"].set_custom_mode()
                 except Exception:                      # bağlantı koptuysa sıradaki tarama fark eder
                     pass
                 self.moded.add(tg["dev_index"])
+                sure = (time.perf_counter() - bas) * 1000
+                if fight and sure > 20 and tg["dev_index"] not in self.yavas_mod:      # bu sürede bütün ışıklar durur; cihaz başına bir kez yazılır
+                    self.yavas_mod.add(tg["dev_index"])
+                    write_log(f"Çakışan program açıkken {getattr(tg['dev'], 'name', 'cihaz')} {sure:.0f} ms bekletti (3 saniyede bir).", "cihaz modu")
         if fight and now >= self.next_reassert:
             self.next_reassert = now + 3.0
             self.moded.clear()
