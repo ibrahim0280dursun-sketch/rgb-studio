@@ -1,5 +1,0 @@
-- Işıklar sayfasında soldaki panelin normal genişliği iki katına çıktı. Kenarından sürükleyerek genişletip daraltabilirsin; çift tıklayınca normal genişliğine döner, seçtiğin genişlik hatırlanır.
-- Tepkiler sekmesi açılır kapanır bölümlere ayrıldı: klavye ayarları Klavye'de, fare ayarları Fare'de. Tuş ışığı seçenekleri küçük çizimleriyle görünüyor.
-- Yeni Mod sekmesi: ısı uyarısı, oyun (CS2) ışığı ve bildirim ışığı burada açılıp kapanıyor, her birinin hangi cihazlarda yanacağı seçiliyor.
-- Sahnede her cihazın altında hangi modlara tepki verdiği yazıyor. Oraya ya da sağ tuşa tıklayıp cihazı moda ekleyebilir, moddan çıkarabilirsin.
-- Sağ tuş menüsünde "Mod ata" artık "Efekt ata", "Genel moda dönsün" de "Genel efekte dönsün".
