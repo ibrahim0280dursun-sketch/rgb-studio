@@ -67,6 +67,7 @@
 
 ## Tuş formu ve ızgara ayarları (`deste-form.js`)
 - Tuş formu (`tusFormu`) dört sekmedir (İş: Butonlar / Kaydırıcılar / Widgetlar, Seçim, Hedef, Görünüm; `sekmeAc`), hepsi üstteki tek satırda: küçük telefonda kaydırmadan iş görülsün.
+- Her sekme ayrı işlevdir (`isSekmesi`, `secimSekmesi`, `hedefSekmesi`, `gorunumSekmesi`); ortak durum tek nesne `f`, onu `tusFormu` kurar. Bir sekme ötekini `f` üstünden çizdirir (`f.isCiz`, `f.secimCiz`, `f.nereyeCiz`, `f.simgeCiz`).
 - Izgara ayarları (`deste-ayar`: Bu sayfa, Kullanım, Ekran, Saat) aynı formu kullanır: `formSekmeleri`, `formAc`, `formKapat`; sığdığını `arayuz_olc.py telefon` ölçer (`/telefon?kabuk`: Android uygulamasındaymış gibi).
 
 ## Eski WebView (İbrahim'in tableti): `dvh`, `color-mix`

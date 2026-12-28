@@ -51,31 +51,43 @@ function formAc(dugmeler, hata, bolumler) {
 }
 function formKapat() { $("deste-form").hidden = true; $("deste-form").replaceChildren(); $("deste-govde").hidden = false; uyandir(); desteCiz(); }
 const TURLER = [["tus", "Butonlar"], ["kaydirici", "Kaydırıcılar"], ["widget", "Widgetlar"]];
-// yan: sağdaki sabit şeridin i. yeri (yalnızca kaydırıcı)
-function tusFormu(i, yan = false) {
-  const eski = (yan ? deste.yan : deste.tuslar)[i], t = eski ? { ...eski } : yan ? { ...yeniKay("parlaklik"), d: "", ad: "", simge: ISLER.kaydirici.simge } : { is: "efekt", d: "", ad: "", simge: ISLER.efekt.simge, renk: "", ekran: 0 };
+// tuşun sekmelerini belirleyen sorular
+const secmeli = (t) => t.is === "widget" ? !!t.d : !kayMi(t) && (!!ISLER[t.is].hedefler || KLAVYELI.includes(t.is));
+const hedefli = (t) => t.is === "efekt" || t.is === "parlaklik" || kayMi(t) && !!t.d && t.d !== "hiz";
+const hazirSimge = (t) => kayMi(t) && t.d ? kayan(t.d, t.hedef).simge : t.is === "anahtar" && t.d ? ANAHTARLAR[t.d][1] : ISLER[t.is].simge;
+// sekmelerin ortak durumu f (tusFormu kurar): {i, yan, eski, t: düzenlenen tuş, ad ve ara: yazı alanları, hata, adElle, uygulamaAd, hedefAd(), sonrakiSekme()}
+// her sekme gövdesini döndürür, ötekilerin çağırdığını f'ye koyar: isCiz, secimCiz, sec(d), nereyeCiz, simgeCiz
+function isSekmesi(f) {
+  const { t, yan, ad, ara, hata } = f, isler = el("div", { className: "deste-sekme" });
   let tur = ["kaydirici", "widget"].includes(t.is) ? t.is : "tus";
-  const hedefAd = () => kayMi(t) ? t.d && kayan(t.d, t.hedef).ad : t.is === "bilgisayar" && t.d ? PC[t.d][1] + (t.dk ? ` (${t.dk} dk)` : "") : t.is === "ac" ? (t.d === eski?.d ? eski.ad : uygulamaAd) : t.is === "tus" ? kisayolAd(t.d) : (ISLER[t.is].hedefler?.() || []).find((h) => h.d === t.d)?.ad || (ISLER[t.is].hedefler ? "" : ISLER[t.is].ad);
-  const secmeli = () => t.is === "widget" ? !!t.d : !kayMi(t) && (!!ISLER[t.is].hedefler || KLAVYELI.includes(t.is));
-  const hedefli = () => t.is === "efekt" || t.is === "parlaklik" || kayMi(t) && !!t.d && t.d !== "hiz";
-  let uygulamaAd = "", liste = null, klavyeTaze = false;
-  const ad = el("input", { type: "text", maxLength: 40, value: eski && eski.ad !== hedefAd() ? eski.ad : "", ariaLabel: "Tuşun adı", autocomplete: "off" });
-  const isler = el("div", { className: "deste-sekme" }), hedefKart = el("div", { className: "deste-sekme" }), simgeler = el("div"), boyutKart = el("div", { className: "deste-ikili" }), gorunen = el("div", { className: "deste-sekme" }), nerede = el("div", { className: "deste-sekme" }), renk = el("div"), hata = el("p", { className: "hata", role: "alert" });
-  const ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
+  const isDegis = (k) => {
+    if (t.simge === hazirSimge(t) || t.simge === IKON) t.simge = ISLER[k].simge;
+    if (!f.adElle) ad.value = "";
+    t.is = k; t.d = ""; t.hedef = []; ara.value = ""; hata.textContent = "";
+  };
+  f.isCiz = () => {
+    isler.replaceChildren(...(yan ? [] : [desteSira(TURLER, tur, (k) => { tur = k; f.isCiz(); })]), tur === "tus"
+      ? desteSira(Object.entries(ISLER).filter(([k]) => k !== "kaydirici" && k !== "widget").map(([k, v]) => [k, v.ad]), t.is, (k) => {
+        if (k !== t.is) { isDegis(k); f.isCiz(); f.simgeCiz(); }
+        f.sonrakiSekme();
+      })
+      : desteSira(ISLER[tur].hedefler().map((h) => [h.d, h.ad]), t.is === tur ? t.d : null, (d) => {
+        if (t.is !== tur) isDegis(tur);
+        f.sec(d); f.isCiz(); f.simgeCiz(); f.sonrakiSekme();
+      }));
+    f.nereyeCiz(); f.secimCiz();
+    if ((t.is === "cikis" || t.is === "giris" || tur !== "tus") && !sesDurum) sesYokla(true).then(() => { if (sesDurum) f.isCiz(); });
+  };
+  return el("div", { className: "deste-sekme" }, isler);
+}
+function secimSekmesi(f) {
+  const { i, t, ad, ara, hata } = f;
+  const hedefKart = el("div", { className: "deste-sekme" }), boyutKart = el("div", { className: "deste-ikili" }), gorunen = el("div", { className: "deste-sekme" });
   const sonuc = el("div", { className: "deste-sekme" }), ipucu = el("p", { className: "ipucu" });
-
-  let adElle = false;                     // hedef değişince eski ad kalmasın; bu formda elle yazılan kalır
-  ad.oninput = () => { adElle = true; };
-  const hazirSimge = () => kayMi(t) && t.d ? kayan(t.d, t.hedef).simge : t.is === "anahtar" && t.d ? ANAHTARLAR[t.d][1] : ISLER[t.is].simge;
-  const nereyeCiz = () => nerede.replaceChildren(...(hedefli() ? hedefSecimi(t, (h) => {
-    const hazir = t.simge === hazirSimge();
-    t.hedef = h; hata.textContent = "";
-    if (kayMi(t) && hazir) { t.simge = hazirSimge(); simgeCiz(); }
-    nereyeCiz(); ad.placeholder = hedefAd() || "Tuşun adı";
-  }) : []));
-  const sec = (d) => {
-    const hazir = t.simge === hazirSimge();
-    if (d !== t.d && !adElle) ad.value = "";
+  let liste = null, klavyeTaze = false;
+  const sec = f.sec = (d) => {
+    const hazir = t.simge === hazirSimge(t);
+    if (d !== t.d && !f.adElle) ad.value = "";
     if (d !== t.d && (kayMi(t) || t.is === "widget")) { t.hedef = d === "ses" ? ["ana"] : []; t.goster = []; }
     t.d = d; hata.textContent = "";
     if (t.is === "widget") {
@@ -83,7 +95,7 @@ function tusFormu(i, yan = false) {
       t.en = Math.max(w.en, Math.min(s, t.en || w.ilk[0])); t.boy = Math.min(r, t.boy || w.ilk[1]);
       boyutCiz();
     }
-    if ((kayMi(t) || t.is === "anahtar") && hazir) { t.simge = hazirSimge(); simgeCiz(); }      // simge elle seçilmediyse ayarladığı değerinki
+    if ((kayMi(t) || t.is === "anahtar") && hazir) { t.simge = hazirSimge(t); f.simgeCiz(); }      // simge elle seçilmediyse ayarladığı değerinki
     hedefCiz();
   };
   const boyutCiz = () => {
@@ -112,15 +124,15 @@ function tusFormu(i, yan = false) {
     }));
   };
   const hedefCiz = () => {
-    ad.placeholder = hedefAd() || "Tuşun adı";
+    ad.placeholder = f.hedefAd() || "Tuşun adı";
     const y = kucuk(ara.value.trim());
     if (t.is === "ac") {
       const b = y ? adayBul(ara.value, liste, () => false) : { liste: [], ipucu: "" };
-      const secilen = t.d ? [[t.d, hedefAd()]] : [];
+      const secilen = t.d ? [[t.d, f.hedefAd()]] : [];
       sonuc.replaceChildren(...(ekranlar.length > 1 ? [desteSira(ekranlar.map((e, j) => [j, e]), t.ekran ?? 0, (e) => { t.ekran = e; hedefCiz(); })] : []), desteSira([...secilen, ...b.liste.filter((u) => u.ac !== t.d).map((u) => [u.ac, u.ad])], t.d, (d) => {
-        uygulamaAd = b.liste.find((u) => u.ac === d)?.ad || uygulamaAd;
+        f.uygulamaAd = b.liste.find((u) => u.ac === d)?.ad || f.uygulamaAd;
         if (t.simge === ISLER.ac.simge) t.simge = IKON;      // simge elle seçilmediyse uygulamanınki
-        sec(d); simgeCiz();
+        sec(d); f.simgeCiz();
       }));
       ipucu.textContent = b.ipucu;
       return;
@@ -140,43 +152,41 @@ function tusFormu(i, yan = false) {
       el("p", { className: "ipucu", textContent: "Zamanlayıcı kuruluyken tuşta kalan süre yazar; yeniden basınca iptal olur." })] : []));
     ipucu.textContent = bulunan.length ? "" : hepsi.length ? "Bulunamadı." : t.is !== "makro" ? "Bilgisayarda henüz yok." : !klavye ? "" : klavye.makrolar ? "Makroları bilgisayarda Tuşlar sayfasından kaydet." : MAKRO_KAPALI;
   };
-  const sonrakiSekme = () => sekmeAc(secmeli() ? "secim" : hedefli() ? "nerede" : "is");
-  const isDegis = (k) => {
-    if (t.simge === hazirSimge() || t.simge === IKON) t.simge = ISLER[k].simge;
-    if (!adElle) ad.value = "";
-    t.is = k; t.d = ""; t.hedef = []; ara.value = ""; hata.textContent = "";
-  };
-  const isCiz = () => {
-    isler.replaceChildren(...(yan ? [] : [desteSira(TURLER, tur, (k) => { tur = k; isCiz(); })]), tur === "tus"
-      ? desteSira(Object.entries(ISLER).filter(([k]) => k !== "kaydirici" && k !== "widget").map(([k, v]) => [k, v.ad]), t.is, (k) => {
-        if (k !== t.is) { isDegis(k); isCiz(); simgeCiz(); }
-        sonrakiSekme();
-      })
-      : desteSira(ISLER[tur].hedefler().map((h) => [h.d, h.ad]), t.is === tur ? t.d : null, (d) => {
-        if (t.is !== tur) isDegis(tur);
-        sec(d); isCiz(); simgeCiz(); sonrakiSekme();
-      }));
-    nereyeCiz();
+  ara.oninput = hedefCiz;
+  f.secimCiz = () => {
     const { hedefler } = ISLER[t.is], ac = t.is === "ac", klavyeli = t.is === "tus" || t.is === "makro";
-    simgeler.hidden = t.is === "widget";
     boyutCiz();
     ara.placeholder = ara.ariaLabel = ac ? "Uygulama adı ya da site (netflix.com)" : "Ara";
     const engel = KLAVYELI.includes(t.is) && !fareAcik;
     hedefKart.hidden = kayMi(t) || t.is === "widget";
-    if (hedefKart.hidden) ad.placeholder = hedefAd() || "Tuşun adı"; else hedefKart.replaceChildren(...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
+    if (hedefKart.hidden) ad.placeholder = f.hedefAd() || "Tuşun adı"; else hedefKart.replaceChildren(...(engel ? [el("p", { className: "ipucu", textContent: IZIN_YOK })] : [...(ac || t.is === "tus" || (hedefler?.() || []).length > 12 ? [ara] : []), sonuc, ipucu]));
     if (ac && !engel && !liste) eylem("uygulamalar").then((l) => { liste = l || []; if (t.is === "ac") hedefCiz(); });
     if (klavyeli && !engel && !klavyeTaze) klavyeOku().then(() => {
       if (t.is !== "tus" && t.is !== "makro") return;
       klavyeTaze = !!klavye;
-      if (klavye) isCiz(); else ipucu.textContent = "Tuşlar bilgisayardan okunamadı. Başka bir iş seçip yeniden dene.";
+      if (klavye) f.isCiz(); else ipucu.textContent = "Tuşlar bilgisayardan okunamadı. Başka bir iş seçip yeniden dene.";
     });
-    if ((t.is === "cikis" || t.is === "giris" || tur !== "tus") && !sesDurum) sesYokla(true).then(() => { if (sesDurum) isCiz(); });
     if (!hedefKart.hidden) hedefCiz();
   };
-  const simgeCiz = () => {
+  return el("div", { className: "deste-sekme" }, hedefKart, boyutKart, gorunen);
+}
+function hedefSekmesi(f) {
+  const { t, ad, hata } = f, nerede = el("div", { className: "deste-sekme" });
+  f.nereyeCiz = () => nerede.replaceChildren(...(hedefli(t) ? hedefSecimi(t, (h) => {
+    const hazir = t.simge === hazirSimge(t);
+    t.hedef = h; hata.textContent = "";
+    if (kayMi(t) && hazir) { t.simge = hazirSimge(t); f.simgeCiz(); }
+    f.nereyeCiz(); ad.placeholder = f.hedefAd() || "Tuşun adı";
+  }) : []));
+  return nerede;
+}
+function gorunumSekmesi(f) {
+  const { t, ad } = f, simgeler = el("div"), renk = el("div");
+  f.simgeCiz = () => {
     const ikonlu = t.is === "ac" && t.d;
+    simgeler.hidden = t.is === "widget";
     if (ikonMu(t)) t.simge = IKON;
-    simgeler.replaceChildren(desteSira([["", "Yok"], ...(ikonlu ? [[IKON, ikonResmi(t.d)]] : []), ...[...new Set([t.simge, ...SIMGELER])].filter((x) => x && x !== IKON && !(ikonlu && siteMi(t.d) && x === ISLER.ac.simge)).map((x) => [x, x])], t.simge, (x) => { t.simge = x; simgeCiz(); }));
+    simgeler.replaceChildren(desteSira([["", "Yok"], ...(ikonlu ? [[IKON, ikonResmi(t.d)]] : []), ...[...new Set([t.simge, ...SIMGELER])].filter((x) => x && x !== IKON && !(ikonlu && siteMi(t.d) && x === ISLER.ac.simge)).map((x) => [x, x])], t.simge, (x) => { t.simge = x; f.simgeCiz(); }));
     simgeler.firstChild.classList.add("simgeler");
     if (ikonlu) simgeler.firstChild.children[1].ariaLabel = siteMi(t.d) ? "Sitenin simgesi" : "Uygulamanın simgesi";
   };
@@ -188,13 +198,25 @@ function tusFormu(i, yan = false) {
     if (t.renk) { const kare = el("i", { className: "kip-renk" }); kare.style.background = t.renk; d.lastChild.prepend(kare); }
     renk.replaceChildren(d);
   };
-  // sekmeler: iş seçilince Seçim'e geçilir; ad, simge ve renk hazır gelir, isteyen Görünüm'den değiştirir
-  const bolumler = { is: el("div", { className: "deste-sekme" }, isler), secim: el("div", { className: "deste-sekme" }, hedefKart, boyutKart, gorunen), nerede, gorunum: el("div", { className: "deste-sekme" }, el("div", { className: "deste-ikili" }, ad, renk), simgeler) };
-  const [sekmeler, sekmeAc] = formSekmeleri([["is", "İş"], ["secim", "Seçim"], ["nerede", "Hedef"], ["gorunum", "Görünüm"]], bolumler, (k) => k === "secim" && !secmeli() || k === "nerede" && !hedefli());
-  ara.oninput = hedefCiz;
+  renkCiz();
+  return el("div", { className: "deste-sekme" }, el("div", { className: "deste-ikili" }, ad, renk), simgeler);
+}
+// yan: sağdaki sabit şeridin i. yeri (yalnızca kaydırıcı)
+function tusFormu(i, yan = false) {
+  const eski = (yan ? deste.yan : deste.tuslar)[i], t = eski ? { ...eski } : yan ? { ...yeniKay("parlaklik"), d: "", ad: "", simge: ISLER.kaydirici.simge } : { is: "efekt", d: "", ad: "", simge: ISLER.efekt.simge, renk: "", ekran: 0 };
+  const f = { i, yan, eski, t, adElle: false, uygulamaAd: "" };      // adElle: hedef değişince eski ad kalmasın; bu formda elle yazılan kalır
+  const hedefAd = f.hedefAd = () => kayMi(t) ? t.d && kayan(t.d, t.hedef).ad : t.is === "bilgisayar" && t.d ? PC[t.d][1] + (t.dk ? ` (${t.dk} dk)` : "") : t.is === "ac" ? (t.d === eski?.d ? eski.ad : f.uygulamaAd) : t.is === "tus" ? kisayolAd(t.d) : (ISLER[t.is].hedefler?.() || []).find((h) => h.d === t.d)?.ad || (ISLER[t.is].hedefler ? "" : ISLER[t.is].ad);
+  const ad = f.ad = el("input", { type: "text", maxLength: 40, value: eski && eski.ad !== hedefAd() ? eski.ad : "", ariaLabel: "Tuşun adı", autocomplete: "off" });
+  const ara = f.ara = el("input", { type: "search", enterKeyHint: "search", autocomplete: "off", spellcheck: false });
+  const hata = f.hata = el("p", { className: "hata", role: "alert" });
+  ad.oninput = () => { f.adElle = true; };
   for (const g of [ara, ad]) g.onkeydown = (o) => { if (o.key === "Enter") g.blur(); };      // klavye kapansın
-  isCiz(); simgeCiz(); renkCiz();
-  if (eski) sonrakiSekme(); else sekmeAc("is");
+  // sekmeler: iş seçilince Seçim'e geçilir; ad, simge ve renk hazır gelir, isteyen Görünüm'den değiştirir
+  const bolumler = { is: isSekmesi(f), secim: secimSekmesi(f), nerede: hedefSekmesi(f), gorunum: gorunumSekmesi(f) };
+  const [sekmeler, sekmeAc] = formSekmeleri([["is", "İş"], ["secim", "Seçim"], ["nerede", "Hedef"], ["gorunum", "Görünüm"]], bolumler, (k) => k === "secim" && !secmeli(t) || k === "nerede" && !hedefli(t));
+  f.sonrakiSekme = () => sekmeAc(secmeli(t) ? "secim" : hedefli(t) ? "nerede" : "is");
+  f.isCiz(); f.simgeCiz();
+  if (eski) f.sonrakiSekme(); else sekmeAc("is");
 
   const yaz = async (yeni) => {
     const nerede = yan ? "yan" : "tuslar";
@@ -212,7 +234,7 @@ function tusFormu(i, yan = false) {
     formKapat();
   };
   const kaydet = () => {
-    if (!t.d && t.d !== 0 && (ISLER[t.is].hedefler || KLAVYELI.includes(t.is))) { hata.textContent = "Önce tuşun ne yapacağını seç."; return sekmeAc(secmeli() ? "secim" : "is"); }
+    if (!t.d && t.d !== 0 && (ISLER[t.is].hedefler || KLAVYELI.includes(t.is))) { hata.textContent = "Önce tuşun ne yapacağını seç."; return sekmeAc(secmeli(t) ? "secim" : "is"); }
     if (sesliKay(t) && !t.hedef.length) { hata.textContent = "En az bir ses seç."; return sekmeAc("nerede"); }
     yaz({ ...t, ad: ad.value.trim() || hedefAd() });
   };
