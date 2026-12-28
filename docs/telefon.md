@@ -39,7 +39,11 @@
 - "Bilgisayar değiştir" `sec` bayrağıyla açılış ekranına döner.
 
 ## Tuş ızgarası (2.6, 14.54)
-- telefon yatayken `deste.js` (`telefon.js`'ten sonra yüklenir, işlevlerini kullanır; `ISLER`: iş → ad, hedefler, yanma, yaptığı komut).
+- telefon yatayken üç dosya; düz `<script>`, ortak ad alanı, `telefon.js`'ten sonra şu sırayla yüklenir (sırayı `telefon_test` denetler):
+  - `deste-widget.js`: `WIDGETLAR`, çalan parça, sözler, liste widget'ları. Önce yüklenir: `deste.js` yüklenirken `calanOku` ve `calanGeldi`yi okur.
+  - `deste.js`: `ISLER` (iş → ad, hedefler, yanma, yaptığı komut), `KAYANLAR`, yerleşim, çizim, sürükleme, kayıt, açılış, kararma.
+  - `deste-form.js`: tuş formu, ızgara ayarları, sayfalar ve şemalar.
+- Dosyanın en üst düzeyinde (işlev içinde değil) yalnızca daha önce yüklenen dosyanın adları okunabilir, yoksa ızgara hiç açılmaz.
 - `simdi` olan işte yanan tuşa yeniden basınca `desteGeri` önceki seçime döner (telefonda `deste-onceki`; şemada `Kopru.sema_degistir`, ışık efekti ve parlaklıkta `Kopru.isik_tusu`), `tekrar(d)` basılı tutunca yineler (`telefon.js` `tekrarla`), `tut(tuş)` basılı tutunca bir kez yapılır (uygulama / site: sorup kapatır, `Ekranda.kapat`).
 - Yatay oluş `screen.orientation`'dan okunur, görünür alandan değil: dikeyde klavye açılınca o yanılır.
 
@@ -61,7 +65,7 @@
 ## Programa göre sayfa
 - ayar `deste.programlar` (sayfa sırasıyla exe adları); `durum(True)["ondeki"]` yalnızca bağlı sayfa varken dolu, telefonda `desteProgram` / `desteGecisi`; seçilebilenler `tel_programlar`.
 
-## Tuş formu ve ızgara ayarları (`tusFormu`)
+## Tuş formu ve ızgara ayarları (`deste-form.js`)
 - Tuş formu (`tusFormu`) dört sekmedir (İş: Butonlar / Kaydırıcılar / Widgetlar, Seçim, Hedef, Görünüm; `sekmeAc`), hepsi üstteki tek satırda: küçük telefonda kaydırmadan iş görülsün.
 - Izgara ayarları (`deste-ayar`: Bu sayfa, Kullanım, Ekran, Saat) aynı formu kullanır: `formSekmeleri`, `formAc`, `formKapat`; sığdığını `arayuz_olc.py telefon` ölçer (`/telefon?kabuk`: Android uygulamasındaymış gibi).
 
@@ -77,7 +81,7 @@
 - PC sayfası sekmelidir (14.68, `telefon.js` `pcSekme`): `index.html`'de `data-grup` içindeki kartlar; görünür kartı kalmayan sekme gizlenir, `ekranda(id)` bölüm şu an görünüyor mu.
 
 ## Yeni widget
-- `deste.py` `WIDGET` (en az sütun) + `deste.js` `WIDGETLAR` (`kur` → düğümler ve `yenile`) + `telefon.css` `.w-…`; verisi `desteGorunen(ad)` ile yalnızca sayfası ekrandayken sık okunur.
+- `deste.py` `WIDGET` (en az sütun) + `deste-widget.js` `WIDGETLAR` (`kur` → düğümler ve `yenile`) + `telefon.css` `.w-…`; verisi `desteGorunen(ad)` ile yalnızca sayfası ekrandayken sık okunur.
 - Listeler (`wListe`) alanı `wYay` ile doldurur; müzikte `kapak` / `soz` seçimi, sözler `wSozler` (14.64); seçmeli görünümler `tema` / `sarki_renk` / `video`: `muzikHali`, `son_kapak`: `sonParca` (widget parçayı `calan`'dan değil `parcasi(t)`'den okur), `telefon.css` `.w-muzik…`.
 - `yuk` verisi `fan` yanıtındadır (`FAN.loads`, fan süreci okur).
 - Kararınca saat: `karanlikSaat` (yeri `saatYeri`), ayar `deste.karanlik_saat` ve `deste.py` `SAAT` (hareket, yer, boy, ışık).
