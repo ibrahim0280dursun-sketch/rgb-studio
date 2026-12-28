@@ -89,22 +89,21 @@ def _yakala(duvar=False):
 
 def bolgeler(veri):
     """Okunan resim -> SATIR x SUTUN bölgenin (r, g, b) ortalamaları, soldan sağa ve yukarıdan aşağı. Tam siyahsa None."""
-    satirlar = [[veri[i:i + 3] for i in range(y * EN * 4, (y + 1) * EN * 4, 4)] for y in range(BOY)]
-    dolu = lambda dizi: any(max(p) > 6 for p in dizi)
-    if sum(max(p) > 2 for s in satirlar for p in s) < EN * BOY * .02:       # imleç ya da oynatıcı düğmesi görüntü sayılmaz
+    import numpy as np
+    resim = np.frombuffer(veri, np.uint8).reshape(BOY, EN, 4)[:, :, 2::-1]      # b g r x -> r g b
+    parlak = resim.max(axis=2)
+    if np.count_nonzero(parlak > 2) < EN * BOY * .02:       # imleç ya da oynatıcı düğmesi görüntü sayılmaz
         return None
-    ust = next((y for y in range(BOY // 4) if dolu(satirlar[y])), 0)         # film şeridi (yanda / üstte siyah) kırpılır
-    alt = next((y for y in range(BOY // 4) if dolu(satirlar[-1 - y])), 0)
-    sol = next((x for x in range(EN // 4) if dolu(s[x] for s in satirlar)), 0)
-    sag = next((x for x in range(EN // 4) if dolu(s[-1 - x] for s in satirlar)), 0)
-    w, h, out = EN - sol - sag, BOY - ust - alt, []
-    for y in range(SATIR):
-        for x in range(SUTUN):
-            p = [q for s in satirlar[ust + y * h // SATIR:ust + (y + 1) * h // SATIR]
-                 for q in s[sol + x * w // SUTUN:sol + (x + 1) * w // SUTUN]]
-            b, g, r = (sum(k) / len(p) for k in zip(*p))
-            out.append((r, g, b))
-    return out
+    dolu = parlak > 6
+    satir, sutun = dolu.any(axis=1), dolu.any(axis=0)
+    ust, alt = (int(k[:BOY // 4].argmax()) for k in (satir, satir[::-1]))       # film şeridi (yanda / üstte siyah) kırpılır; hepsi siyahsa 0
+    sol, sag = (int(k[:EN // 4].argmax()) for k in (sutun, sutun[::-1]))
+    resim = resim[ust:BOY - alt, sol:EN - sag]
+    ys = np.arange(SATIR + 1) * resim.shape[0] // SATIR     # bölge sınırları
+    xs = np.arange(SUTUN + 1) * resim.shape[1] // SUTUN
+    toplam = np.add.reduceat(np.add.reduceat(resim, ys[:-1], axis=0, dtype=np.int64), xs[:-1], axis=1)
+    alan = np.diff(ys)[:, None] * np.diff(xs)
+    return [tuple(renk) for renk in (toplam / alan[:, :, None]).reshape(-1, 3).tolist()]
 
 
 class EkranOkuyucu:
@@ -113,7 +112,7 @@ class EkranOkuyucu:
     def __init__(self, yakala, aralik, birak=lambda: None):
         self.yakala, self.aralik, self.birak = yakala, aralik, birak      # birak: mod kapanınca okuma kaynağını bırakır
         self.izgara, self.siyah, self.active = None, False, threading.Event()
-        self._basladi, self._goruldu = False, 0.0
+        self._basladi, self._goruldu, self.error = False, 0.0, None
 
     def start(self):
         if self.active.is_set() or sys.platform != "win32":
@@ -138,6 +137,12 @@ class EkranOkuyucu:
             self.siyah = True
 
     def _run(self):
+        try:
+            import numpy        # noqa: F401  (ilk yükleme ~110 ms: yalnızca mod açılınca ve burada)
+        except Exception as e:
+            self.error, self._basladi = f"numpy yüklenemedi: {e}", False
+            return
+        self.error = None
         while True:
             if not self.active.is_set():
                 self.birak()
