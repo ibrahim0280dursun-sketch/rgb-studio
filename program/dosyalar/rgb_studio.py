@@ -9,7 +9,7 @@ Gerekenler:
     Gigabyte Control Center / RGB Fusion ve SteelSeries GG KAPALI olmalı (çakışır)
 
 Bu dosya sadece giriş noktasıdır. Kodun kendisi yanındaki studio/ klasöründe, konu konu ayrı dosyalarda.
-Hangi özelliğin hangi dosyada olduğu: kök klasördeki CLAUDE.md.
+Hangi özelliğin hangi dosyada olduğu: kök klasördeki docs/harita.md.
 
 Eski tek dosya düzeniyle uyum: "import rgb_studio as r" ile r.App, r.FAN, r.SETTINGS_FILE gibi bütün adlara
 hâlâ ulaşılır (testler böyle kullanır). r.AD = değer ile yapılan değişiklik, o adı kullanan bütün studio

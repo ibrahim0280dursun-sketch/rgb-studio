@@ -1,0 +1,134 @@
+# RGB Studio: sık yapılan işler ve konuya özel tuzaklar
+
+> Bütününü okuma. Konular: `grep -n '^## ' docs/isler.md`. Tek konu: `awk '/^#/{p=/başlıktan bir söz/}p' docs/isler.md`.
+
+# Sık yapılan işler: nereye bakılır
+
+## Yeni ışık efekti
+- `efektler.py`: `Effect`'ten türet, `name` ver, `frame(t, dt, p)` yaz, `EFFECTS`'e ekle; p.c1 / p.c2 / palette(p) kullanıyorsa dosyanın sonundaki `_COLOR_COUNT`'a (şarkı modunda `sarki_modlari.py` sonundaki `colors` atamasına) ekle.
+
+## Katmanlı efekt (Atölye)
+- `atolye.py`: yeni desen / karışım hem `atolye.py` hem `tarif.py`'deki `DESENLER` / `KARISIMLAR`'a (biri çizim, öteki ad ve açıklama; test eşitliği denetler).
+- Arayüzü `sayfalar/olustur.js` (Işıklar > Oluştur).
+- Kaydedilmeden deneme: `App._dene` -> `App.deneme` (`c:_deneme`), ayarlara yazılmaz.
+- Tarif `_mode_tarif` ile hazırlanıp `params.tarif` / `_mode_own`'dan motora gider; motorda `_katmanli_kareler` aynı modu gösteren cihazları tek seferde hesaplar.
+- Hedefin `akis(yön)`'ü o yöndeki akış sırasını verir.
+- Ölçüm: `python testler/atolye_test.py olc`.
+
+## Yeni şarkı modu
+- `sarki_modlari.py`: `MusicEffect`'ten türet, `a = self.audio(p)` (`level`, `bass`, `mid`, `treble`, `bands`, `beat`, `beats`), `MUSIC_EFFECTS`'e ekle.
+
+## Yeni ayar
+- `ayarlar.py` `DEFAULTS` → App alanında tutulacaksa `uygulama.py` `__init__`'te oku ve adını `App.FIELDS`'e ekle (değiştiren kod yalnızca alanı değiştirir, `_autosave` yazar); tutulmayacaksa `Kopru` yönteminde `self.s`'e yaz.
+- Motor okuyacaksa `motor.py` `_frame_settings`'e ekle.
+
+## Bir sayfaya kart / düğme
+- `arayuz/sayfalar/<ad>.html` + `.js`; düğme `dugme()`, eşit düğme dizisi `secenekler()`; Python işi gerekiyorsa `Kopru`'ya yöntem.
+- Yeni panelin adını `kopru.js` `ARAMA`'ya da yaz (`ortak_test` denetler).
+
+## Duvar kağıdına model / hava efekti / yazı ve resim ayarı
+- `ogeler.js` `MODEL` (müzik `MUZIK`, ses `SES` + `SES_CIZ`, yazı canlandırması `CANLI`, resim şekli `MASKE`), `hava.js` `HAVA` + `havaTane` + `SEKIL`.
+- Yeni ayarın `OGE_ILK`'teki ilk değeri eski görünümü vermeli: kayıtlı tasarım değişmez.
+
+## Kapatılabilen yeni özellik
+- `ozellikler.OZELLIKLER`'e satır, çalıştığı yerde `ozellikler.acik(s, "<ad>")`, durdurulacak iş varsa `Kopru._ozellik_<ad>(acik)`; anahtar sayfa kimliğiyle aynıysa menüden kendiliğinden kalkar.
+- `ozellik_test` ve `gercek_pencere`'deki sayıyı artır.
+
+## Yeni sayfa
+- `uygulama.PAGES`'e satır + `sayfalar/<ad>.html` ve `.js` (`sayfalar.<ad> = { ac(kok), olay(ad, veri), kapat() }`).
+- Başlığı (`h1`) `kopru.js` `sayfaAc` menüdeki addan yazar.
+- `PAGES` sırası telefonunkiyle aynıdır; program her zaman Işıklar'da açılır (`Kopru.durum` > `sayfa`).
+- Menüde olmayan sayfa (Sürüm notları) `kopru.js` `MENUSUZ`'a yazılır.
+
+## Renk değiştir (12.14)
+- `motor.py` `_color_scope(targets, INPUT.hotkey_src)` (tuşun cihazı + grubu, yoksa None = hepsi) ve `self.hue_shift` {bölge: (kendi renkli modda, palet modunda)}; çıkan kare `temel.hue_rotate` ile döndürülür.
+- Kapsam yokken palet modları eskisi gibi tepki renk listesinden renk alır.
+
+## Cihaza özel mod
+- `zone_ov[z] = (anahtar, sınıf, odak, duy., eşik, kendi ayarları)`; kendi modunun renk/hız/parlaklık/yoğunluğu motorda `ov_own`.
+
+## Fan davranışı
+- `fan.py` `fan_target` ve `fan_worker`; arayüzü `Kopru.fan*` ve `sayfalar/fan.js`.
+
+## Seçili cihaza özel mod
+- seçim `App.layout_multi` (`Kopru.sec`), `zone_modes` → `_sync_zone_ov` → motor `zone_ov` (her mod kendi örneğiyle hesaplanır).
+
+## Cihaz yerleşimi / yön
+- `yerlesim.py` ve `motor.py` `_build_targets`.
+
+## Sahnedeki ekran / kasa / LED şekli
+- çizim ve boyutlar `sayfalar/sahne_cizim.js`, pencereler `isiklar.js` (`esyaPenceresi`, `sekilPenceresi`), kayıt `duzen.py` (`_set_items`: ayar `sahne_esya`; `_set_shape`: yerleşim kutusunda `sekil`).
+- Yalnızca görünüm: motor bunları bilmez.
+- Aynı penceredeki kutu biçimi (`kutu_boyu` → `_resize_boxes`) ise kutunun `w` / `h` / `vertical` değeridir: LED konumlarını değiştirir.
+
+## Sağ tuş menüsü (sahnede)
+- `sayfalar/isiklar.js`, `menuAc`.
+
+# Konuya özel tuzaklar
+
+## Zamanlı döngü (motor hızı)
+- Windows'ta `Event.wait` / `sleep` ~15,6 ms adımlarla uyanır: motor `timeBeginPeriod(1)` çağırır ve kare son tarihini (`next_frame`) biriktirerek bekler.
+- Yeni bir zamanlı döngü yazarsan aynısını yap, yoksa hedef hızın çok altında kalır (12.19: 50 isteyen döngü 33'teydi).
+
+## Motoru uyandırma (kare değişmiyorken)
+- Kare değişmiyorken (`Static` ya da ışık kapalı) motor `BOS_ARALIK` ile döner (14.44): motorun hemen görmesi gereken yeni bir girdi `self.wake`'i (tepkide `INPUT._olay`) çağırmalı.
+
+## Seçili cihazların modu
+- Sahnede cihaz seçiliyken Modlar listesi seçililerin modunu hedefler: `_target_key()` (karışıksa None).
+
+## Grup değiştirme
+- Grup değiştiren kod `_save_groups` üzerinden geçmeli.
+
+## Kilit tuşu durumu
+- `INPUT.lock_key_press/_release` (`kanca.py`) izler, `INPUT.locks(okunan)` motorun kullandığı değer; `read_lock_keys` yalnızca henüz basılmamış tuşun ilk durumunu verir (`INPUT.lock_base`).
+- Yanıp sönme `INPUT.lock_flash`.
+
+## Klavyenin kendi kilit göstergesi
+- Klavye, kilit açıkken kendi göstergesiyle rengimizi ezer (Apex 5; uygulamada doğru, klavyede yanlış görünür): `tepkiler.LOCK_LIGHTS` (motor her karede `update`) `ham_girdi.set_indicators` ile göstergeyi söndürür, kapanışta geri verir (13.23).
+
+## Kilit LED'leri
+- `scan_devices` her bölgeye `lock_leds` ({"caps": [sıra, ...]}) koyar (`tepkiler.lock_led_map`).
+
+## Kısayol tuşları
+- ayar `hotkeys` = [{"keys": [...], "action": "mode"|"color"}]; INPUT tetikleyince `("hotkey", eylem)` olayı motorda "Mod değiştir" / "Renk değiştir" tepkisi gibi işlenir.
+- Sol fare tuşu atanamaz.
+- `color_switch` ("list" / "random") Renk değiştir'in tepki renklerinden mi rastgele mi geçeceğini seçer (motor, `react_idx`).
+- Renk değiştir `color_seq`'i (8 renk) yazar; cihaza özel kendi renkli modlar da onu kullanır, `_sync_palette` sıfırlar.
+- Fare düğmeleri hem kancadan hem Raw Input'tan gelir; `down` kümesi çifti engeller.
+- Raw Input yalnızca kısayol penceresinde ya da kısayolda fare / HID tuşu varken açılır (fare hareketi başına ileti).
+
+# Kurulum, zip, sürüm
+
+## Kurulum / kaldırma
+- `program/dosyalar/kurulum.py` (Kurulum.bat) kurduklarını `kurulum_kaydi.json`'a yazar; paket sürümleri `paketler.txt`'te sabit (yeni paket oraya da yazılır) (`record`: python, winget, packages); `program/dosyalar/kaldirma.py` (Kaldir.bat, Sistem > Programı kaldır, Ayarlar > Uygulamalar: `sistem.kaldirma_kaydi` her açılışta yazar) tersi sırayla kaldırır.
+
+## Kaldırırken silinecek klasör (`install_root`)
+- `install_root` yalnızca bize ait klasörü seçer (yabancı dosya varsa yalnızca `dosyalar/`; `.git` varsa hiçbiri): depo köküne ya da ana klasöre yeni ad eklenirse `DEPO_BIZIM` / `KOK_BIZIM` güncellenir.
+
+## Exe ikonu
+- `rgb_studio_exe.ico` BMP biçimli ikondur: csc.exe PNG'li `rgb_studio.ico`'yu okuyamaz (`ensure_launcher_exe`).
+
+## Zip'in düzeni
+- Zip: `RGB Studio/dosyalar/` (= `program/dosyalar/`) + ana klasörde `Kurulum.bat` (dosyalar'dakini çağırır) ve `rgb_studio.py` (= `eski_duzen.py`: 13.3 öncesi kurulumun güncelleyicisi / exe'si / görevi onu açar; ayarları taşır, asıl programı açar).
+- İkisini de program açılınca siler (`sistem.startup_setup` → `guncelleme.clean_old_layout`; exe ve görev yenilendiyse).
+
+## Sürüm zip'i ve imza
+- Zip'e `program/dosyalar/`ın tamamı, `LICENSE` ve `CHANGELOG.md` girer (Sistem > Sürüm notları: `guncelleme.tum_notlar`).
+- Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
+
+## Sürüm akışı yarışırsa
+- Test sürerken main ilerlediyse akış sürüm commit'ini güncel main'den baştan hesaplar (en çok 5 deneme); birleştirme önceki sürümün içinde yayınlandıysa yeni sürüm çıkarmaz.
+
+## Tek dosyalık kurucu
+- Aynı akış sürüme tek dosyalık `RGB-Studio-Kurulum.exe`'yi de ekler: `kurucu/Kurucu.cs` (gömülü zip'i açar, `Kurulum.bat`'ı çalıştırır), `kurucu/yap.py` (csc ile derler).
+
+# Testler
+
+## Test durumu (2026-12-25: Windows'ta 22 testin hepsi geçiyor, ~90 sn)
+
+## `motor_test`
+- `motor_test` içinde basışları art arda doğrudan `INPUT.key_down` ile veriyorsan motorun işlemesini bekle (yoksa sayaçlar bir adım kayar).
+
+## `klasor_duzeni_test`
+- eski düzenden taşıma, temizlik (başkasının aynı adlı dosyasına dokunmaz), güncelleme yedeği, yedeğe geri dönüş.
+- Gerçek exe / görev / kısayol yenilemesi testte yok.

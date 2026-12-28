@@ -22,7 +22,7 @@ RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara Ope
 ## Klasör yapısı
 - `program/` – kullanıcının gördüğü klasör: yalnızca `RGB Studio.exe` (program kendisi derler, git'te yok) ve `dosyalar/` (13.3)
 - `program/dosyalar/` – dağıtılan dosyalar, ayarlar, loglar, runtime: `rgb_studio.py` (giriş noktası) + `studio/` klasörü (kodun kendisi, 35 küçük
-  dosya; hangi dosyada ne olduğu kökteki `CLAUDE.md`'de),
+  dosya; hangi dosyada ne olduğu `docs/harita.md`'de),
   `rgb_studio.ico`, `kurulum.py` + `Kurulum.bat` (tek seferlik kurulum, RGB Studio.exe
   hazırlar), `KURULUM REHBERİ.txt` (son kullanıcı rehberi)
 - `program/dosyalar/arayuz/` – HTML / CSS arayüzü (tek arayüz; eski Tkinter arayüzü 13.23'ten sonra kaldırıldı). Görünüm `ortak.css`'in başındaki
@@ -42,7 +42,7 @@ RGB ve fan kontrol programı. Python + HTML arayüz (pywebview), ışıklara Ope
 - Hatalar `loglar/hata_TARİH_SAAT.log`, ani kapanma `loglar/cokme_TARİH_SAAT.log`.
 - Kod değişince **önce test**: `python testler/testleri_calistir.py`.
 
-## Mimari özeti (`program/dosyalar/studio/` içinde; dosya haritası `CLAUDE.md`'de)
+## Mimari özeti (`program/dosyalar/studio/` içinde; dosya haritası `docs/harita.md`'de)
 - Efektler: `Effect` sınıfları (`frame(t, dt, p)`), şarkı modları `MusicEffect` (`self.audio(p)`
   ile odak Tümü/Bas/Tiz, duyarlılık, hassasiyet).
 - Motor (`_engine`): ayarlanabilir kare hızı (varsayılan 144 FPS), `threading.Event` ile uyanır. Her cihaz için ayrı `Lane`
