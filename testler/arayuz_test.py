@@ -658,6 +658,30 @@ gizli["deste-karanlik"] = false; esit(bak(), "false,false"); gizli["deste-karanl
 sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); desteAcik = false; esit(bak(), "false,false");
 """
     _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
+    # bir yoklama turunda her bilgi en çok bir kez istenir (iki dosya birlikte denenir: yokla -> zamanCiz, desteYokla)
+    _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
+    _tjs = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "telefon.js"), encoding="utf-8").read()
+    _d = _tjs[_tjs.index("function degistiyse"):_tjs.index("function tus(")] + _tjs[_tjs.index("function zamanCiz"):_tjs.index("async function zamanIptal")] + _tjs[_tjs.index("let yoklaniyor"):_tjs.index("let tur = 0")] \
+        + _d[_d.index("let calan;"):_d.index("const calanYer")] + _d[_d.index("function desteYokla"):_d.index("function desteTazele")] + """
+const imza = {}, say = {}, dugum = {}, bos = () => {}, bekle = () => new Promise((t) => setTimeout(t, 5));
+const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null }, window = { desteYokla, desteVeri };
+const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), sonEylem = 0, surukleme = false, bekleyen = false, ekEkranAcik = false, kanal = null;
+let kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, deste = {}, desteImza = "0", bozuk = false;
+const gorunumYaz = bos, fareIzni = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, desteCiz = bos, sozOku = bos, calanYaz = (y) => { calan = y; };
+const desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
+const py = async (ad) => { say[ad] = (say[ad] || 0) + 1; await bekle(); if (bozuk) throw new Error("ağ"); return ad === "durum" ? { ses: true, deste: "0", uzak: { ip: "1" } } : { ad }; };
+const klavyeOku = () => py("klavye"), anahtarOku = () => py("anahtarlar");
+const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
+(async () => {
+  await yokla(); await bekle(); await bekle();
+  esit(say, { durum: 1, isiklar: 1, tema: 1, uzak: 1, klavye: 1, anahtarlar: 1, calan: 1 });
+  await yokla(); await bekle(); await bekle(); esit([say.durum, say.calan, say.uzak], [2, 2, 1]);      // değişmeyen ev dışı bilgisi uygulamaya yeniden yazılmaz
+  // istek sürerken ikincisi yeni istek açmaz; hata verince sıradaki yeniden ister
+  bozuk = true; say.calan = 0; await Promise.all([calanOku(), calanOku()]); esit(say.calan, 1);
+  bozuk = false; await calanOku(); esit([say.calan, calan.ad], [2, "calan"]);
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+    _n = subprocess.run(["node", "-"], input=_d, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
     # kararınca saat: bir kenardan ötekine düzenli gider gelir, öteki yönde seçilen yerde durur; sabitse hiç kımıldamaz. Varsayılanlar iki tarafta aynı
     import studio.deste as _ds
     _d = open(_os.path.join(r.APP_DIR, "arayuz", "telefon", "deste.js"), encoding="utf-8").read()
