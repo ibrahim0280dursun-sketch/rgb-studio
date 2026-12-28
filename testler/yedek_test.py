@@ -25,7 +25,8 @@ assert yedek.temizle(DEFAULTS)[1] == []
 
 # ---- her bölümden ayar + gizli kayıtlar ----
 GIZLI = {"phone_tokens": [{"ad": "Telefonum", "ozet": "GIZLI-ozet"}], "phone_note": {"konu": "GIZLI-konu", "anahtar": "GIZLI-anahtar"},
-         "phone_host": "GIZLI-adres", "license_key": "GIZLI-destek", "phone_remote": False, "phone_tunnel": True, "phone_mouse": True}
+         "phone_host": "GIZLI-adres", "license_key": "GIZLI-destek", "phone_remote": False, "phone_tunnel": True, "phone_mouse": True,
+         "oyun_isik": {"acik": False, "anahtar": "GIZLIoyun"}}
 s.update(copy.deepcopy(GIZLI))
 zid = next(iter(app.layout)); YOK = "Başka Kasa @HID9|D_LED9"       # bu bilgisayarda olmayan cihaz
 app.layout[zid].update(x=321.0, custom_pos=[[0.1, 0.2]], sekil={"tur": "kare", "en": 100, "boy": 100, "yon": 180})
@@ -40,12 +41,12 @@ s["keys"] = r.KEYS.configure({"on": True, "macros": [{"name": "Selam", "mode": "
     "profiles": [{"name": "Varsayılan", "map": {"sc:3B": {"t": "macro", "m": "Selam"}, "sc:3C": {"t": "run", "p": r"C:\Oyun\oyun.exe"}}}]})
 s["fan_cfg"] = {"Olmayan fan": {"mode": "Özel eğri", "pct": 50, "preset": "Dengeli", "source": "CPU", "points": [[30, 600], [80, 2000]]}}
 s["audio_order"] = ["{yok-ses-cihazi}"]; s["eq"]["cihaz"] = {"{yok-ses-cihazi}": [1] * 19}
-s["deste"] = {**s["deste"], "titre": False}
+s["deste"] = {**s["deste"], "titre": False}; s["oyun_tepki"] = {"can": False, "bomba": True, "oldurme": True, "olum": True, "raunt": True}
 s["phone_programs"] = [{"ad": "Oyun", "ac": r"dosya:C:\Oyun\oyun.exe"}]
 FONT = b"\x00\x01\x00\x00" + b"yazi tipi" * 50; KARELER = bytes(range(256)) * 81        # 81 * 256 = 32 kare
 koy(os.path.join(yazitipi.KLASOR, "Benim Yazı.ttf"), FONT); koy(animasyon_dosyasi(), KARELER)
 ozel = {z: dict(b) for z, b in app.layout.items()}
-k._kipler.kaydet({"ad": "Gece modu", "isik": "sema:Gece", "duvar": ["#000000", None], "ac": [{"ad": "Site", "ac": "https://ornek.com/", "ekran": 1}],
+k._kipler.kaydet({"ad": "Gece modu", "isik": "sema:Gece", "duvar": ["#000000", None], "ac": [{"ad": "Site", "ac": "https://ornek.com/", "ekran": 1}], "parlak": {"SAM1#a": 35},
                   "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}})
 s["deste_semalar"] = []; k._sema_yaz("Düzen", True, s["deste"])
 # programın kendi yazdığı kayıtların hiçbir alanı yedekte kaybolmaz: kayda yeni alan eklenince doğrulayıcısına da eklenmeli
@@ -63,7 +64,7 @@ assert k.yedek_sec()["degisen"] == []                                        # a
 
 # ---- geri yükle: değişenler söylenir, önce kendiliğinden yedek alınır, gizliler ve izinler yerinde kalır ----
 app.layout = {zid: {**ozel[zid], "x": 1.0}}; app.layout_presets = []; app.custom_modes = []; app.zone_modes = {}; app.mode_key = "b:" + r.ALL_EFFECTS[0].name
-app.user_themes = []; s["theme"] = "Mor"; s["keys"] = r.KEYS.configure({}); s["fan_cfg"] = {}; s["phone_programs"] = []
+app.user_themes = []; s["theme"] = "Mor"; s["keys"] = r.KEYS.configure({}); s["fan_cfg"] = {}; s["phone_programs"] = []; s["oyun_tepki"] = {}
 s["kip_onceki"] = {"parlaklik": 7, "zone_bright": {}}; os.remove(os.path.join(yazitipi.KLASOR, "Benim Yazı.ttf")); koy(animasyon_dosyasi(), b"")
 s["phone_note"]["konu"] = "GIZLI-yeni"; s["host"] = "10.0.0.9"
 app._save_now(); once = oku(r.SETTINGS_FILE)
@@ -79,6 +80,7 @@ yedek.ayarlar.save_settings = gercek; assert "hata" in k.yedek_geri()         # 
 k.yedek_sec(); assert k.yedek_geri() is None and basladi
 assert app._settings_reset and not app._autosave()                            # kapanırken eski ayarlar yeniden yazılmaz
 yeni = load_settings(); assert json_(yedek.temizle(yeni)[0]) == ILK
+assert yeni["oyun_isik"] == GIZLI["oyun_isik"] and yeni["oyun_tepki"]["can"] is False
 assert yeni["phone_tokens"] == GIZLI["phone_tokens"] and yeni["phone_note"]["konu"] == "GIZLI-yeni" and yeni["license_key"] == "GIZLI-destek" and yeni["host"] == "10.0.0.9"
 assert yeni["kip_onceki"] is None and yeni["layout"][zid]["x"] == 321.0
 assert oku(os.path.join(yazitipi.KLASOR, "Benim Yazı.ttf")) == FONT and oku(animasyon_dosyasi()) == KARELER
@@ -128,7 +130,7 @@ for ad, kw in {"tür": {"speed": "hızlı"}, "nan": {"speed": float("nan")}, "re
     dene(ad, ayarla(**kw))
 dene("sonsuz", zipla([("yedek.json", ham.replace(b'"speed": ', b'"speed": -Infinity, "x": ', 1))]))
 # dosyaya elle konan gizli kayıt ve izin okunmaz
-ayarla(phone_tokens=[{"ad": "Hırsız", "ozet": "x"}], phone_remote=True, phone_note={"konu": "x", "anahtar": "x"}, host="kotu.example", bilinmeyen=1)()
+ayarla(phone_tokens=[{"ad": "Hırsız", "ozet": "x"}], phone_remote=True, phone_files=True, phone_note={"konu": "x", "anahtar": "x"}, host="kotu.example", bilinmeyen=1)()
 y = yedek.oku(dosya); assert not set(y.ayarlar) & (yedek.GIRMEZ | {"bilinmeyen"})
 # telefondan çağrılamaz
 assert not {"yedekle", "yedek_sec", "yedek_geri"} & set(r.IZINLI)

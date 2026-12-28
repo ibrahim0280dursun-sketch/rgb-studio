@@ -1,0 +1,1 @@
+- Yeni sürüm yalnızca testlerden geçmiş kodla yayınlanır: iki yenilik art arda eklenince, birlikte denenmemiş hâlleri sürüme girmez.

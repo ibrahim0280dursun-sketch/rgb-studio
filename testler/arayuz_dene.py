@@ -86,10 +86,37 @@ def sahte_ses(r, app):
     o.step()
 
 
+def sahte_wled(app):
+    """Gerçek ağ ve OpenRGB'nin ayarı kullanılmaz: ağda iki sahte WLED var, ekleme geçici dosyaya yazar."""
+    from studio import wled as w
+    agda = [{"ip": "192.168.1.50", "ad": "Masa şeridi", "led": 120}, {"ip": "192.168.1.51", "ad": "Uzun adlı bir raf şeridi (salon)", "led": 300}]
+    w.AYAR = os.path.join(tempfile.mkdtemp(), "OpenRGB.json")
+    w.bul, w.bilgi = lambda: time.sleep(1) or agda, lambda ip: next((x for x in agda if x["ip"] == ip), None)
+    app._restart_openrgb = lambda wait=False, arada=None: time.sleep(1) or arada()
+
+
+def sahte_monitor():
+    """Gerçek monitörlerin parlaklığına dokunulmaz; üçüncüsü DDC/CI desteklemiyor."""
+    from contextlib import contextmanager
+    from studio import monitor as m
+    deger = {"A": 80, "B": 45}
+
+    @contextmanager
+    def monitorler():
+        yield [("A", (0, 0, 2560, 1440), "A"), ("B", (344, -1080, 2264, 0), "B"), ("C", (2560, 0, 3840, 720), "C")]
+
+    def yaz(h, v):
+        time.sleep(.06); deger[h] = v
+        return True
+    m._monitorler, m._oku, m._yaz = monitorler, lambda h: (0, deger[h], 100) if h in deger else None, yaz
+
+
 def sahte_telefon(kopru):
     """Telefondan gelen işler bilgisayarda hiçbir şey yapmaz; ızgarada her tuş boyundan bir sayfa durur."""
     s, bos = kopru._app.s, [None]
-    s["phone_mouse"] = s["phone_power"] = True
+    s["phone_mouse"] = s["phone_power"] = s["phone_files"] = True
+    kopru._aktarim.ver(__file__)            # telefona verilmiş dosya; panoya dokunulmaz
+    kopru.tel_pano_al, kopru.tel_pano_yolla = lambda: "Bilgisayarın panosu", lambda yazi: True
     for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ekranda_kapat", "ses_ayar", "oyuna_don"):
         setattr(kopru, ad, lambda *a: time.sleep(.6) or True)      # gecikme: bekleyen tuş görünsün
     anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
@@ -120,7 +147,7 @@ def sahte_telefon(kopru):
         [w("muzik", 2, 2), None, kay, None, None, None, guc, uzun, tus("sessiz", ad="Sessiz", simge="🔇")]
         + [w("isi", 1, 1), w("fanlar", 1, 1), w("ses", 2, 1), None, guc, uzun, kay | {"d": "parlaklik"}, guc]
         + [w("muzik", 3, 2, soz=True), None, None, w("isi", 2, 2), None] + bos * 5 + [w("ses", 2, 1), None, w("fanlar", 2, 1), None, uzun]
-        + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
+        + [w("isi", 2, 1), None, w("fanlar", 2, 1), None, kay | {"d": "ekran", "ad": "Ekran parlaklığı", "simge": "🔆"}, guc, w("muzik", 2, 1), None, w("ses", 2, 1), None, None, guc] + [uzun] * 6
         + [w("muzik", 2, 1), None, w("ses", 2, 1), None, kay, guc, w("isi", 1, 1), w("fanlar", 1, 1), guc, uzun, None, guc] + [uzun] * 6 + [guc] * 6
         + [w("cikislar", 2, 2), None, w("isi", 2, 2, goster=["GPU", "CPU", "Anakart"]), None, w("saat", 1, 1), w("yuk", 1, 1)] + bos * 4 + [w("hava", 1, 1, sehir="İstanbul"), None] + [w("birlikte", 2, 1), None, w("yuk", 2, 1), None, w("girisler", 1, 2), w("hava", 1, 2, sehir="Afyonkarahisar"), w("pil", 2, 1), None, w("pil", 1, 1)]})
 
@@ -132,6 +159,8 @@ if __name__ == "__main__":
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
     sahte_ses(r, app)
+    sahte_monitor()
+    sahte_wled(app)
     app.s["bildirim"], app.s["bildirim_isik"]["uygulamalar"] = True, [{"k": x, "ad": x, "acik": x == "Discord", "renk": c} for x, c in (("Discord", "#5865f2"), ("WhatsApp", "#25d366"))]
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.loads = {"CPU": 37.2, "Ekran kartı": 100.0}

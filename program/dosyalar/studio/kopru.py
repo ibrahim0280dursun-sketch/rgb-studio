@@ -4,7 +4,7 @@ Mantık App'tedir; burada yalnızca durum sözlüğe
 çevrilir ve onay / dosya penceresi isteyen birkaç iş pencere açmadan yapılır.
 Bu dosyada kabuk, özellikler, PawnIO, Tuşlar ve Sistem sayfası var; öteki sayfalar kopru_*.py mixin'lerindedir.
 
-Bağlı olduğu modüller: ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yedek, yerlesim, yokluk
+Bağlı olduğu modüller: aktarim, ayarlar, deste, dpi, duvar, duvar_studio, ekranda, fan, fare, gorev_cubugu, guncelleme, ham_girdi, ikon, izin_ekrani, kipler, kopru_cihaz, kopru_gorunum, kopru_isik, kopru_ses, kopru_telefon, kopru_tepki, ozellikler, pawnio, reklam, renk_uyumu, ses_cikis, ses_eklenti, sistem, telefon, tema, tepkiler, tuslar, yazitipi, yedek, yerlesim, yokluk
 """
 
 import json
@@ -35,6 +35,7 @@ from .telefon import guvenlik_duvari
 from .tuslar import KEY_MEDIA, key_labels, KEYS, layout_iso, LAYOUTS, MACRO_MODES, set_layout
 from .yerlesim import FPS_CHOICES
 from .yokluk import SURELER
+from .aktarim import Aktarim
 from .ek_ekran import EkEkran
 from .kamera import Kamera
 from .kopru_cihaz import KopruCihaz
@@ -51,7 +52,7 @@ SUPPORT_URL = "https://github.com/sponsors"     # Project Ads taslağı: kendi d
 IPUCU = ("yazi", "soru", "gizli")
 KOSE_PX = 22      # %100 köşe yuvarlaklığı (düğme tam hap biçiminde olur)
 SIMPLE_SETTINGS = ("menu_dar", "keep_in_tray", "auto_update", "auto_close_conflicts", "orgb_watch", "priority_mode", "led_snap", "audio_mic",
-                   "phone_power", "phone_mouse", "phone_uac")
+                   "phone_power", "phone_mouse", "phone_uac", "phone_files")
 
 
 class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, KopruSes):
@@ -71,6 +72,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         self._telefon_hata = ""
         self._kamera = Kamera()
         self._ek_ekran = EkEkran()
+        self._aktarim = Aktarim()     # telefona verilen dosyalar
         self._ozellik_kilit = threading.Lock()
         self._pawnio_kilit = threading.Lock()
         self._renk_kilit = threading.RLock()      # görev çubuğunun dosyasına ve renk_* ayarlarına aynı anda tek iş yazar
@@ -308,7 +310,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
-                **({"ses": self._acik("ses"), "zaman": self._zaman(), "ekranlar": self.ekranlar(), "ondeki": self._ondeki(), "deste": deste.imza(self._deste_al())} if telefondan
+                **({"ses": self._acik("ses"), "aktarim": self._aktarim_durum(), "zaman": self._zaman(), "ekranlar": self.ekranlar(), "ondeki": self._ondeki(), "deste": deste.imza(self._deste_al())} if telefondan
                    else {"ikon": "data:image/png;base64," + "".join(ICON_B64.split())}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}

@@ -338,6 +338,27 @@ _sp.run = lambda c, **a: _km.append(c) or _sp.CompletedProcess(c, 0)
 try: k.bilgisayar("kapat"); assert False
 except PermissionError: assert not _km and k.telefon()["kapatma"] is False and k.durum()["kapatma"] is False
 k.ayar("phone_power", True); assert k.durum()["kapatma"] and k.bilgisayar("kapat") and k.bilgisayar("iptal") and _km == [["shutdown", "/s", "/t", "30"], ["shutdown", "/a"]]
+# pano ve dosya: izin kapalı gelir, izinsizken pano okunmaz; dosyayı yalnızca bilgisayardaki sayfa seçer
+from studio import aktarim as _akt
+_pn = {"yazi": "a\r\nş", "okuma": 0}
+def _pano_oku(): _pn["okuma"] += 1; return _pn["yazi"]
+_akt.pano_oku, _akt.pano_yaz = _pano_oku, lambda y: _pn.update(yazi=y)
+assert r.DEFAULTS["phone_files"] is False and k.telefon()["aktarim"] is False and k.durum(True)["aktarim"] is None and "aktarim" not in k.durum()
+for _f in (k.tel_pano_al, lambda: k.tel_pano_yolla("x"), lambda: k.tel_indir("x"), k._aktarim_izni):
+    try: _f(); assert False
+    except PermissionError as e: assert not e.errno
+assert _pn == {"yazi": "a\r\nş", "okuma": 0}
+k.ayar("phone_files", True); assert k.telefon()["aktarim"] and k.durum(True)["aktarim"] == {"dosyalar": [], "sinir": [2 * 10 ** 9, 90 * 10 ** 6]} and not _pn["okuma"]      # yoklama panoya bakmaz
+assert k.tel_pano_al() == "a\r\nş" and k.tel_pano_yolla("yeni") is True and _pn == {"yazi": "yeni", "okuma": 1}
+for _x in ("x" * 30001, "", None, 5):
+    try: k.tel_pano_yolla(_x); assert False
+    except ValueError: pass
+assert _pn["yazi"] == "yeni"
+_ds, k._dosya = k._dosya, lambda: __file__; assert [x["ad"] for x in k.telefon_dosya_ver()["verilen"]] == ["arayuz_test.py"]
+_id = k.durum(True)["aktarim"]["dosyalar"][0]["id"]; k._telefon.arayan.ad = "Pixel"; assert k.tel_indir(_id).startswith("/indir/")
+k._dosya = lambda: None; assert len(k.telefon_dosya_ver()["verilen"]) == 1 and k.telefon_dosya_birak(_id)["verilen"] == []; k._dosya = _ds
+assert {"tel_pano_al", "tel_pano_yolla", "tel_indir"} <= r.IZINLI and not {"telefon_dosya_ver", "telefon_dosya_birak", "ayar"} & r.IZINLI
+k.ayar("phone_files", False)
 # uyku zamanlayıcısı (14.26): süresi dolunca kapatır, iptal edilince / izin kalkınca / bilgisayar uykudan geç uyanınca bir şey yapmaz
 _km.clear()
 assert k.zamanla("kapat", 30) == {"is": "kapat", "dk": 30} == k.durum(True)["zaman"] and "zaman" not in k.durum() and "ikon" not in k.durum(True)
@@ -523,6 +544,7 @@ assert [t and t["d"] for t in v["tuslar"]] == ["hiz", None, None, None, None, ""
 _hd = lambda t: k.deste_kaydet({"tuslar": [{"ad": "A", **t}]})["tuslar"][0]
 assert _hd({"is": "efekt", "d": "b:X", "hedef": ["z:1", 5, "yok", "z:1", "g:2"]})["hedef"] == ["z:1", "g:2"] and "hedef" not in _hd({"is": "parlaklik", "d": 30, "hedef": []})
 assert _hd(_ky("ses"))["hedef"] == ["ana"] and _hd({**_ky("ses"), "hedef": ["a.exe", "", "b.exe"]})["hedef"] == ["a.exe", "", "b.exe"] and "hedef" not in _hd({**_ky(), "hedef": ["z:1"]})
+assert _hd({**_ky("ekran"), "hedef": ["SAM1#5", 3]})["hedef"] == ["SAM1#5"] and "hedef" not in _hd(_ky("ekran"))
 assert _hd({"is": "widget", "d": "hava", "sehir": "Ankara"})["sehir"] == "Ankara" and "sehir" not in _hd({"is": "widget", "d": "hava", "sehir": None}) and "sehir" not in _hd({"is": "widget", "d": "saat", "sehir": "Ankara"})
 # telefondaki hava: siteye yalnızca yuvarlanmış konum gider, bozuk konum hiç gitmez (ağa çıkılmaz)
 import io as _io, studio.kopru_telefon as _kt
@@ -691,8 +713,8 @@ const imza = {}, say = {}, dugum = {}, bos = () => {}, bekle = () => new Promise
 const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null };
 const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), kanal = null, ekEkranAcik = false, ULASILMIYOR = "yok";
 let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0;
-const gorunumYaz = bos, fareIzni = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
-const desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
+const gorunumYaz = bos, fareIzni = bos, aktarimCiz = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
+const ekranIsikCiz = bos, ekranIsikOku = bos, desteEkranli = () => false, desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
 let desteCiz = () => { cizim++; };
 const basaDon = () => { basaDonus++; }, sesGerek = () => true, sesCiz = (d) => { ses = d; }, sesYokla = async () => sesCiz(await py("ses_durum"));
 // bilgisayar (kopru_telefon.py tel_yokla): imza burada verinin kendisidir

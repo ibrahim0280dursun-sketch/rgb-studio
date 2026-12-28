@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, _hedef: LED konumları, _akis_sirasi: akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _kaynaklar, _read_inputs, _shared_frames, _kilitler, _hedef_rengi (_render, _draw_reactions, _draw_locks), Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, bildirim, efektler, ekran_rengi, ham_girdi, kanal, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, bildirim, efektler, ekran_rengi, ham_girdi, kanal, kayit, oyun_isik, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -22,6 +22,7 @@ from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
 from .kanal import rival3_yolu
 from .kayit import bir_kez
+from .oyun_isik import OYUN
 from .baglanti import Baglanti
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout,
     led_positions, linear_u, projector, VIRTUAL)
@@ -556,8 +557,9 @@ class Motor:
         tepki = c.bright > 0 and (fx.wave or fx.row or fx.spot)
         kilit = c.bright > 0 and tg["keys"] and (fx.locks or INPUT.lock_flash)
         sonda = c.probe and c.probe[0] == tg["id"]       # LED yerleşimi: seçilen LED'i göster
+        oyun = b > 0 and k.oyun
         uyari = c.bright > 0 and tg["dtype"] in ("KEYBOARD", "KEYPAD") and 0 <= k.now - self.uyari_an < UYARI_SURE
-        if not (iz or tepki or kilit or sonda or uyari):
+        if not (iz or tepki or kilit or sonda or oyun or uyari):
             return isikla(raw, b)
         cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
         if iz:
@@ -571,6 +573,10 @@ class Motor:
             rc = react_color(c.react_cols, k.ri, mp.colors) if c.react_cols and mcls.colors else k.ripple_col     # modun renginden ayrışsın
             kc = c.light["kb"] or rc                # klavye tepkisinin rengi: seçildiyse o
             cols = self._draw_reactions(tg, cols, k.now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
+        if oyun:
+            for renk, oran in oyun:
+                hedef = [x * b for x in renk]
+                cols = [mix(col, hedef, oran) for col in cols]
         if kilit:
             cols = self._draw_locks(tg, cols, c, fx.locks, raw)
         if uyari:                                # efektin üstüne karışmaz: kırmızı modda da fark edilsin
@@ -645,7 +651,7 @@ class Motor:
                         for k, o in ov_own.items()}             # kendi modunun parlaklığı ve yoğunluğu
             preview = {}
             k = SimpleNamespace(now=now, t=t, dt=dt, modes=modes, katmanli=katmanli, vframes=vframes, gframes=gframes, general=general,
-                                own_look=own_look, ri=ri, ripple_col=ripple_col,
+                                own_look=own_look, ri=ri, oyun=OYUN.katman(now), ripple_col=ripple_col,
                                 hue_sh=self.hue_shift)       # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             parla = bildirim.guc(now - c.bildirim[0]) if c.bildirim and c.bright > 0 else 0.0
             for tg in targets:

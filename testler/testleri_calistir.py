@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # Yeni test KONUSU EN YAKIN dosyaya yazılır, en son eklenene değil: aynı davranışı deneyen satır varsa ona eklenir, yoksa o konunun
 # bölümüne. Yeni dosya yalnızca hiçbir satıra uymayan yeni bir konu için açılır. Yeni modül de buraya yazılır (harita_eksigi denetler).
 TESTS = [
-    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, kilit tuşları, bildirim ışığı, kısayollar, fan halkası, kayıt, çakışan programlar", "motor bildirim kanal efektler oyunlar ekran_kopya ekran_rengi sarki_modlari modlar vitrin yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
+    ("motor_test", "App + motor: gecikme, yön, gruplar, modlar, tepkiler, oyun ışıkları (CS2 verisi), kilit tuşları, bildirim ışığı, kısayollar, fan halkası, kayıt, çakışan programlar", "motor oyun_isik bildirim kanal efektler oyunlar ekran_kopya ekran_rengi sarki_modlari modlar vitrin yerlesim duzen sahne isik_ayar tepkiler ayarlar uygulama"),
     ("kopru_test", "motorun gerçek kare hızı; sayfanın çağırdığı işler (Kopru) çalışan motorla: seçim, grup, şema, sahne, kaydırıcı uçları", "motor kopru kopru_isik kopru_tepki kopru_cihaz"),
     ("atolye_test", "Efekt Atölyesi: desenler, karışımlar, zaman adımları, kapsam, deneme ve kaydetme, paylaşım kodu, yazıyla tarif, ses, hız", "atolye tarif"),
     ("arayuz_test", "App ve Kopru'nun pencereye bakan yanı: ses sayfası, temalar, görev çubuğu, telefon kumandasının izinleri (fare, ekranda aç, izin ekranı), tuş ızgarasının düzeni, eksik paket, açılamayan pencere, tepsi simgesi", "tepsi anahtarlar kopru kopru_gorunum kopru_telefon pencere tema yazitipi duvar gorev_cubugu fare ekranda deste izin_ekrani"),
@@ -28,8 +28,8 @@ TESTS = [
     ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
     ("openrgb_test", "OpenRGB: cihazları okuyan istemci, programı bulma ve bekçisi; doğrudan sürülen Rival 3; WLED'i ağda bulma, ekleme, kopup geri gelme", "baglanti kanal wled"),
     ("fan_test", "fan süreci: hız hedefi, yeniden yazma, ölünce geri gelme, disk okuma aralığı, boştayken kapanma, kapanınca BIOS'a verme", "fan"),
-    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı; telefon kamerası: kare çevirme, tek yayın; ek ekran: kareler, geride kalma, dokunma", "telefon qr uzak kamera ek_ekran ekran_yayin"),
-    ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni", "kipler"),
+    ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı; telefon kamerası: kare çevirme, tek yayın; ek ekran: kareler, geride kalma, dokunma; pano ve dosya aktarımı: dosya adı, sınır, indirme adresi", "telefon aktarim qr uzak kamera ek_ekran ekran_yayin"),
+    ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni; monitörlerin parlaklığı: yazmaların seyrelmesi, desteklemeyen monitör", "kipler monitor"),
     ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir; bilgisayar başında yokken ışığın sönmesi; telefondaki müzik widget'ı (parçanın yeri, sözler)", "ozellikler yokluk sozler medya"),
     ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar", "pawnio"),
     ("renk_test", "Renk uyumu: duvar kağıdından okunur renk, görev çubuğunu boyama ve geri alma, kaynak seçimi", "renk_uyumu gorev_cubugu"),

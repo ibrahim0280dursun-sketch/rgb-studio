@@ -1,4 +1,5 @@
-// Cihazlar sayfası: bölge listesi, seçme / gizleme ve bölge ayarı penceresi. Python: Kopru.cihaz*, Kopru.bolge_*
+// Cihazlar sayfası: bölge listesi, seçme / gizleme ve bölge ayarı penceresi. Üstte monitörlerin parlaklığı, altta WLED şeritleri.
+// Python: Kopru.cihaz*, Kopru.bolge_*, Kopru.ekran_parlaklik*, Kopru.wled*
 "use strict";
 
 sayfalar.cihazlar = (() => {
@@ -121,15 +122,89 @@ sayfalar.cihazlar = (() => {
     yenile();
   }
 
+  // ---- monitörlerin parlaklığı (studio/monitor.py); dokunulan satırın üstüne eski değer yazılmaz ----
+  let ekranlar = "", ekranSatirlari = [], okunuyor = false, giden = 0, sonIs = 0;
+  async function ekranYolla(k, v) {
+    giden++;
+    try { await py("ekran_parlaklik_ayar", [k], v); } catch (e) { console.error(e); } finally { giden--; sonIs = performance.now(); }
+  }
+  function ekranSatiri(e) {
+    const s = el("div", "satir ekran-isik");
+    s.append(el("span", "ad", e.ad));
+    if (e.v === null) { s.append(el("span", "aciklama", EKRAN_ISIK_YOK)); return s; }
+    const kay = kaydirici("", 0, 100, e.v, x => "%" + x, tekTek(x => ekranYolla(e.k, x)));
+    kay.giris.setAttribute("aria-label", e.ad + " parlaklığı");
+    s.append(kay);
+    s.yaz = v => { kay.giris.value = v; kay.yazi.textContent = "%" + v; dolu(kay.giris); };
+    return s;
+  }
+  async function ekranOku() {
+    const kok = document.getElementById("ch-ekranlar"), basla = performance.now(), mesgul = () => giden || kok.querySelector("input:active");
+    if (!kok || okunuyor || mesgul()) return;
+    okunuyor = true;
+    let l = null;
+    try { l = await py("ekran_parlaklik"); } catch (e) { console.error(e); }
+    okunuyor = false;
+    if (!l || !kok.isConnected || basla < sonIs || mesgul()) return;
+    const yeni = JSON.stringify(l.map(e => [e.k, e.ad, e.v === null]));
+    if (yeni === ekranlar) return l.forEach((e, i) => ekranSatirlari[i].yaz?.(e.v));
+    ekranlar = yeni;
+    ekranSatirlari = l.map(ekranSatiri);
+    kok.replaceChildren(...(l.length ? ekranSatirlari : [el("div", "bos", "Ekran bulunamadı.")]));
+  }
+
+  // ---- WLED şeritleri (studio/wled.py) ----
+  let wledEkli = [], wledBulunan = [], wledIs = "";          // wledIs: süren işin yazısı; o sırada düğmeler kapalı
+  function wledCiz() {
+    const kok = document.getElementById("ch-wled");
+    if (!kok) return;
+    const satir = (w, yazi, sinif, is) => {
+      const s = el("div", "satir"), ad = el("span", "ad");
+      ad.append(el("div", null, w.ad), el("div", "alt-yazi", `${w.ip}  ·  ${w.led} LED`));
+      s.append(ad, dugme(yazi, "kucuk " + sinif, () => is(w)));
+      return s;
+    };
+    const yeni = wledBulunan.filter(w => !wledEkli.some(e => e.ip === w.ip));
+    const durum = el("div", "bos", wledIs || (wledEkli.length || yeni.length ? "" : "Ağda WLED bulunamadı. Şerit açıksa IP adresini yazarak ekleyebilirsin."));
+    durum.setAttribute("role", "status");
+    kok.replaceChildren(...wledEkli.map(w => satir(w, "Sil", "tehlike", wledSil)), ...yeni.map(w => satir(w, "Ekle", "onay", w => wledEkle(w.ip))), durum,
+      esit(dugme("Yeniden ara", "", wledAra), dugme("IP ile ekle", "", wledIp)));
+    if (wledIs) for (const b of kok.querySelectorAll("button")) b.disabled = true;
+  }
+  async function wledCalis(yazi, is) {
+    if (wledIs) return;
+    wledIs = yazi; wledCiz();
+    try { await is(); } finally { wledIs = ""; wledCiz(); }
+  }
+  const wledAra = () => wledCalis("WLED aranıyor…", async () => { wledEkli = await py("wled"); wledBulunan = await py("wled_bul"); });
+  async function wledYaz(soru, evet, tehlikeli, yazi, ...cagri) {
+    if (!(await onayla(soru + "\n\nOpenRGB yeniden başlar, bütün ışıklar birkaç saniye kesilir.", evet, tehlikeli))) return;
+    await wledCalis(yazi, async () => { const r = await py(...cagri); if (!hataVarsa(r)) wledEkli = r; });
+  }
+  const wledEkle = ip => wledYaz(`${ip} adresindeki WLED eklensin mi?`, "Ekle", false, "Ekleniyor…", "wled_ekle", ip);
+  const wledSil = w => wledYaz(`${w.ad} silinsin mi?`, "Sil", true, "Siliniyor…", "wled_sil", w.ip);
+  async function wledIp() {
+    const p = pencereAc("IP ile ekle"), ip = el("input");
+    ip.type = "text"; ip.maxLength = 15; ip.placeholder = "ör. 192.168.1.50"; ip.style.width = "100%"; ip.setAttribute("aria-label", "WLED'in IP adresi");
+    ip.addEventListener("keydown", e => { if (e.key === "Enter" && ip.value.trim()) { e.preventDefault(); p.kapat(ip.value.trim()); } });
+    p.govde.append(aciklama("IP adresi WLED uygulamasında ve modeminin cihaz listesinde yazar."), ip);
+    p.alt.append(dugme("Vazgeç", "", () => p.kapat(null)), dugme("Devam", "onay", () => { if (ip.value.trim()) p.kapat(ip.value.trim()); }));
+    ip.focus();
+    const v = await p.bitti;
+    if (v) wledEkle(v);
+  }
+
   async function yenile() {
     if (acikSayfa === "cihazlar") ciz(await py("cihazlar"));
   }
 
   return {
     async ac() {
-      imza = "";
+      imza = ekranlar = "";
+      ekranOku();
+      wledCiz(); wledAra();
       await yenile();
-      zaman = setInterval(yenile, 1000);       // kare/sn yazıları
+      zaman = setInterval(() => { yenile(); ekranOku(); }, 1000);       // kare/sn yazıları
     },
     kapat() { clearInterval(zaman); },
     olay(ad) { if (ad === "cihazlar") yenile(); },

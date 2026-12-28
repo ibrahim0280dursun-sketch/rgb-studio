@@ -2,14 +2,14 @@
 Kodda "kip" denir: "mod" ışık efektinin anahtarıdır (modlar.py). Aynı kipe yeniden dokununca önceki ışık ve duvar kağıdı döner.
 
 Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | None], "ac": [{"ad", "ac", "ekran"}],
-  "eq": "" | ekolayzır ayarının adı (eski kiplerde yok), "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
-Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir ("kip_eq": ekolayzırınki, Kopru._kip_eq).
+  "parlak": {monitörün anahtarı: %} (monitor.py; eski kiplerde yok), "eq": "" | ekolayzır ayarının adı (eski kiplerde yok), "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
+Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir ("kip_eq": ekolayzırınki, Kopru._kip_eq; "kip_parlak": ekranların önceki parlaklığı).
 
 Kendiliğinden açılma (Sistem > Özellikler'deki "oto_program" ve "oto_saat" açıksa): Kopru._kip_izle üç saniyede bir oto_bak() çağırır. Program çalışırken ya da saat aralığındayken kip açılır, bitince
 kapanır; program saatten önce gelir. Elle açılan kipe dokunulmaz, elle kapatılan kip koşulu bitip yeniden başlayana dek açılmaz.
 Kendiliğinden açılan kip "ac" listesini açmaz: öne gelen pencere oyunu böler.
 
-Bağlı olduğu modüller: ayarlar, ekolayzir, ekranda, ozellikler, sahne, surec, zemin
+Bağlı olduğu modüller: ayarlar, ekolayzir, ekranda, monitor, ozellikler, sahne, surec, zemin
 """
 
 import os
@@ -20,6 +20,7 @@ import uuid
 
 from . import ekolayzir, ekranda, ozellikler
 from .ayarlar import tr_key
+from .monitor import MONITOR
 from .sahne import pct_from_speed
 from .surec import surecler
 from .zemin import Zemin
@@ -50,6 +51,7 @@ class Kipler:
         self._red = set()                  # kullanıcının kapattıkları: koşulları bitene dek kendiliğinden açılmaz
         self._eq = eq
         self._isik_don()
+        self._parlak_don()
         eq(None)
 
     def durum(self):
@@ -133,6 +135,7 @@ class Kipler:
             if k["isik"] != "kisik":       # kapalı ışık kısılınca yanmasın
                 self._gucu_yaz(bool(sema))
         self._zemin.goster(k["duvar"])
+        self._parlak_ver(k.get("parlak"))
         self._acik = k["id"]
         if k.get("eq"):
             self._eq(k["eq"])
@@ -142,11 +145,25 @@ class Kipler:
             return
         self._acik = self._oto = None
         self._zemin.goster([])
+        self._parlak_don()
         self._isik_don()
         self._eq(None)
         if self._guc is not None:
             self._gucu_yaz(self._guc)
             self._guc = None
+
+    def _parlak_ver(self, parlak):
+        if not parlak:
+            return
+        MONITOR.oku()                      # monitörün kendi düğmesiyle değişmiş olabilir: döneceği değer taze olsun
+        onceki = {m["k"]: m["v"] for m in MONITOR.durum() if m["k"] in parlak and m["v"] is not None}      # okunamayana dokunulmaz: geri alınamazdı
+        self._app.s["kip_parlak"] = onceki
+        MONITOR.ayarla({i: parlak[i] for i in onceki})
+
+    def _parlak_don(self):
+        onceki, self._app.s["kip_parlak"] = self._app.s.get("kip_parlak"), None
+        if onceki:
+            MONITOR.ayarla(onceki)
 
     def _gucu_yaz(self, acik):
         with self._app.lock:
@@ -197,6 +214,9 @@ class Kipler:
             raise ValueError(f"Bir modda en çok {EN_COK} açılacak olabilir")
         if any(r is not None and not re.fullmatch(r"#[0-9a-f]{6}", str(r)) for r in duvar):
             raise ValueError("Duvar kağıdı rengi geçersiz")
+        parlak = kip.get("parlak") or {}
+        if not isinstance(parlak, dict) or len(parlak) > EN_COK or any(not isinstance(v, int) or not 0 <= v <= 100 or len(i) > 200 for i, v in parlak.items()):
+            raise ValueError("Ekran parlaklığı geçersiz")
         eq = str(kip.get("eq") or "")
         if eq and not ekolayzir.bul(self._app.s["eq"], eq):
             raise ValueError(f"\"{eq}\" ekolayzır ayarı artık yok. Başka ayar seç.")
@@ -214,7 +234,7 @@ class Kipler:
             raise ValueError(f"Otomatik için en çok {EN_COK} program (.exe) seçilebilir")
         if (bas or bit) and not (SAAT.fullmatch(bas) and SAAT.fullmatch(bit) and bas != bit):
             raise ValueError("Otomatik için başlangıç ve bitiş saatini yaz; ikisi aynı olamaz")
-        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "ac": temiz, "eq": eq,
+        return {"id": eski["id"] if eski else uuid.uuid4().hex[:8], "ad": ad, "isik": isik, "duvar": list(duvar), "parlak": dict(parlak), "ac": temiz, "eq": eq,
                 "oto": {"exe": exe, "bas": bas, "bit": bit}}
 
     def sil(self, kid):

@@ -36,6 +36,7 @@ DEFAULTS = {
     "phone_host": "",        # telefon adresi: "" = kendiliğinden (yerel_ip), yoksa telefon.adresler()'den biri
     "phone_power": False,    # telefon bilgisayarı uyutabilsin / kapatabilsin
     "phone_mouse": False,    # telefon fareyi ve klavyeyi kullanabilsin (fare.py)
+    "phone_files": False,    # telefon pano ve dosya aktarabilsin (aktarim.py)
     "phone_uac": False,      # ... yönetici izni (UAC) ekranında da (izin_ekrani.py)
     "screen_items": [{"ad": "YouTube", "ac": "https://www.youtube.com/"}],      # telefondaki Ekran sayfasının kısayolları (ekranda.py)
     "kipler": [{"id": "oyun", "ad": "Oyun modu", "isik": "kapali", "duvar": ["#000000"] * 8, "ac": []}],      # Modlar sayfası (kipler.py)
@@ -94,6 +95,8 @@ DEFAULTS = {
     "hotkeys": [],                   # kısayol tuşları [{"keys": ["ctrl", "m"], "action": "mode" | "color"}]
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
+    "oyun_isik": {},                 # oyuna tepki veren ışıklar (oyun_isik.py): açık mı, sunucunun gizli anahtarı
+    "oyun_tepki": {},                # ... hangi tepkiler açık {oyun_isik.OYUN_TEPKILERI anahtarı: bool}
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
     "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
     "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı
@@ -141,6 +144,7 @@ DEFAULTS = {
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"
     "pawnio_ram": None,        # PawnIO sorusu yanıtlanırken takılı RAM modelleri; None = hiç sorulmadı (Kopru.pawnio_sor)
     "we_var": None,            # Wallpaper Engine son açılışta kurulu muydu (sonradan kurulunca bir kez sorulur)
+    "kip_parlak": None,        # mod açıkken ekranların önceki parlaklığı {monitörün anahtarı: %} (kipler.py)
     "kip_eq": None,            # mod açıkken önceki ekolayzır ayarı (Kopru._kip_eq)
     "eq": {},                  # ekolayzır (ekolayzir.eq_temizle)
     "karsilama": False,        # ilk açılış penceresi gösterilsin (karsilama.js); yalnızca hiç ayar dosyası yokken True olur (load_settings)
@@ -341,4 +345,4 @@ def signature(info):
     return tuple((z["zid"], z["n"]) for z in info)
 
 
-APP_VERSION = "14.122"
+APP_VERSION = "14.124"

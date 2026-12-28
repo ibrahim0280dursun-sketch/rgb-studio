@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 14.124
+- Telefon ile bilgisayar arasında pano ve dosya: telefonda PC > Telefon > "Pano ve dosya". Yazıyı bilgisayarın panosuna yolla, bilgisayarın panosundakini al, fotoğraf ve dosya yolla (İndirilenler > RGB Studio), bilgisayarda seçtiğin dosyayı indir.
+- Kapalı gelir: Telefon sayfasında "Telefon pano ve dosya aktarabilsin"i aç. Pano yalnızca telefonda düğmeye basınca okunur, gelen dosya açılmaz. Bir dosya evde en çok 2 GB, ev dışında 90 MB.
+- Telefon uygulaması 2.20: uygulamadan dosya ve fotoğraf seçilebilir.
+
+## 14.123
+- Bilgisayar başında yokken: seçtiğin süre boyunca klavyeye, fareye ya da oyun koluna dokunulmazsa veya Windows kilitlenirse ışıklar kısılır ya da söner, dönünce hemen eski hâline gelir. Sistem > Özellikler'den açılır (kapalı gelir); süresi ve kısılsın mı sönsün mü aynı sayfada seçilir.
+- Film izlerken, tam ekran oyunda, oyun koluyla oynarken ve telefondan kullanırken devreye girmez. Seçili modun, parlaklığın ve açık olan mod değişmez.
+
 ## 14.122
 - Yeni: Bildirim ışığı (Işıklar > Tepkiler). Discord, WhatsApp gibi seçtiğin uygulamadan bildirim gelince seçtiğin cihazlar üç saniye yanıp söner, sonra önceki görünüm sürer. Kapalı gelir; rahatsız etme açıkken yanmaz, bildirimin içeriği okunmaz.
 - Duvar kağıdında "Gerçek hava" efekti: seçtiğin ilde yağmur varsa yağmur, karda kar, fırtınada fırtına, siste sis görünür; hava açık ya da bulutluysa efekt olmaz.

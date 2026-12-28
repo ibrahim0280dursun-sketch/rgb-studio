@@ -24,7 +24,7 @@ const IKONLAR = {
 // Aramada (Ctrl+K) çıkanlar: [sayfa, panel, eş anlamlılar, kapatılınca aramadan da çıkan özellik]. Panel "": sayfanın kendisi. Denetleyen: testler/ortak_test.py
 const ARAMA = [
   ["modlar", "", "oyun sinema kip uygulama aç duvar kağıdı otomatik saat zamanlama gece kısık"],
-  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik bildirim discord whatsapp"],
+  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik bildirim discord whatsapp oyun cs2 counter-strike can ölüm bomba"],
   ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
   ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
   ["ses", "Kulaklık pili uyarısı", "arctis nova şarj batarya düşük"],
@@ -36,6 +36,8 @@ const ARAMA = [
   ["fan", "Bilgi", "hub bios yardım"],
   ["fan", "Fanlar", "hız devir rpm eğri"],
   ["cihazlar", "", "klavye fare ram anakart gizle ad led sayısı"],
+  ["cihazlar", "Ekran parlaklığı", "monitör ışık kıs ddc"],
+  ["cihazlar", "WLED şeritleri", "led ağ wifi ip ekle"],
   ["tuslar", "", "klavye fare dpi"],
   ["tuslar", "Tuş atamaları", "makro profil dpi klavye düzeni"],
   ["sunucu", "", "openrgb bağlantı"],
@@ -138,6 +140,18 @@ function kaydirici(etiket, enAz, enCok, deger, yaz, degis, bitti) {
   s.append(i, d);
   s.giris = i; s.yazi = d;
   return s;
+}
+
+// Sürüklerken aynı anda tek istek gider (köprü her çağrıyı ayrı iş parçacığında çalıştırır); son değer kaçmaz
+function tekTek(gonder) {
+  let bekleyen = null, suren = null;
+  return x => {
+    bekleyen = x;
+    return suren ??= (async () => {
+      while (bekleyen !== null) { const d = bekleyen; bekleyen = null; await gonder(d); }
+      suren = null;
+    })();
+  };
 }
 
 // Kaydırıcının dolu kısmı (ortak.css: --dolu)

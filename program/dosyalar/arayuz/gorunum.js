@@ -472,6 +472,10 @@ function adayBul(yazi, uygulamalar, varMi) {
   liste.push(...bulunan.slice(0, 10));
   return { liste, ipucu: !uygulamalar ? "Uygulamalar okunuyor…" : bulunan.length > 10 ? `${bulunan.length - 10} uygulama daha var; adını yazarak daralt.` : liste.length ? "" : "Bulunamadı." };
 }
+// Monitör parlaklığı (Kopru.ekran_parlaklik: [{k, ad, v}]); v null ise kaydırıcı yerine bu yazar
+const EKRAN_ISIK_YOK = "Bu ekranın parlaklığı buradan ayarlanamıyor. Monitörün kendi menüsünde DDC/CI ayarı varsa aç; dizüstü ekranını Windows'tan ayarla.";
+// Mod formundaki satırlar: bağlı ekranlar, sonra modda kayıtlı olup şu an bağlı olmayanlar
+const kipIsikli = (ekranlar, parlak) => [...ekranlar, ...Object.keys(parlak).filter(k => !ekranlar.some(e => e.k === k)).map(k => ({ k, ad: "Bağlı olmayan ekran", v: parlak[k] }))];
 const kipEkran = (ekranlar, i) => ekranlar[i] || `${i + 1}. ekran (takılı değil)`;
 // Modun ne yaptığı, tek satır: "Işıklar kapalı · Ana ekran siyah · YouTube: 2. ekran"
 // acikOto: açık olan otomatik özellikler (Kopru.kipler "oto")
@@ -480,6 +484,8 @@ function kipOzeti(k, ekranlar, acikOto) {
   const boyali = k.duvar.map((r, i) => [r, i]).filter(([r, i]) => r && i < ekranlar.length);
   if (boyali.length > 1 && boyali.length === ekranlar.length && boyali.every(([r]) => r === "#000000")) s.push("Bütün ekranlar siyah");
   else s.push(...boyali.map(([r, i]) => `${kipEkran(ekranlar, i)} ${r === "#000000" ? "siyah" : "renkli"}`));
+  const parlak = [...new Set(Object.values(k.parlak || {}))];
+  if (parlak.length) s.push("Ekran parlaklığı " + parlak.map(v => "%" + v).join(", "));
   s.push(...k.ac.map(x => `${x.ad}: ${kipEkran(ekranlar, x.ekran)}`));
   if (k.eq) s.push(`Ekolayzır: ${k.eq}`);
   const o = k.oto || {}, oto = [...(acikOto.includes("oto_program") && o.exe || []), ...(acikOto.includes("oto_saat") && o.bas ? [`${o.bas} - ${o.bit}`] : [])];

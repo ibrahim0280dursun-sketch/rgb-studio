@@ -89,7 +89,7 @@
 - Kararınca saat: `karanlikSaat` (yeri `saatYeri`), ayar `deste.karanlik_saat` ve `deste.py` `SAAT` (hareket, yer, boy, ışık).
 
 ## Hedefler (ışık, fan, ses tuşları)
-- Hedefler: ışık tuşu ve kaydırıcısı `hedef` listesi taşır (`[]` bütün cihazlar, `sec`, `z:` cihaz, `g:` grup, `s:` şema; bilgisayarda `Kopru._isik_hedef`, telefonda `telefon.js` `isikYerler` / `isikOyle`), fan kaydırıcısında fan adları, seste uygulama anahtarları.
+- Hedefler: ışık tuşu ve kaydırıcısı `hedef` listesi taşır (`[]` bütün cihazlar, `sec`, `z:` cihaz, `g:` grup, `s:` şema; bilgisayarda `Kopru._isik_hedef`, telefonda `telefon.js` `isikYerler` / `isikOyle`), fan kaydırıcısında fan adları, ekran parlaklığında monitör anahtarları (`monitor.py`), seste uygulama anahtarları.
 - Cihazların çoğu kendi modundadır: genel parlaklık / mod onları değiştirmez, telefon hep hedefli yolu kullanır (`isiklar()["hal"]`, `App.zone_bright`).
 - Widget'ta `goster`: seçilen değerler, sırasıyla.
 
@@ -114,6 +114,14 @@
 ## Telefon kamerası (`Kabuk.kamera`)
 - `Kabuk.kamera("on" / "arka" / "")` (2.8, `Kamera.java`): telefonun kamerasını bilgisayara yollar, durum sayfadaki `kameraDurum(yon, yazi)`'ye gelir; uygulama arkaya geçince ya da sayfa yenilenince durur. Yayın başlarken telefon dikse 960 x 540, değilse 1280 x 720; sonradan dönünce boy değişmez.
 - Yayınlar (kamera, ek ekran) sürerken `MainActivity.wifiTut` Wi-Fi güç tasarrufunu kapatır (2.13).
+
+## Pano ve dosya (`aktarim.py`)
+- İzin `phone_files` (kapalı gelir); her yolda `KopruTelefon._aktarim_izni`. Aktarım sürerken izin her parçada yeniden sorulur.
+- Telefondan dosya: `POST /dosya`, gövde dosyanın kendisi, ad `X-Dosya-Adi`nda. `telefon._Istek._dosya_al` `_govde`'yi kullanmaz (o 64 KB'ta keser). Dosya `.parca` olarak yazılır, sonunda `os.rename` ile adını alır: Windows'ta var olanın üstüne yazmaz.
+- Telefona dosya: yalnızca bilgisayardaki sayfadan verilenler (`telefon_dosya_ver`, `IZINLI`'de yok). `tel_indir` süreli `/indir/<bilet>` adresi verir: tarayıcı anahtar başlığı yollayamaz, uygulama da indirmeyi tarayıcıya devrettiği için aynı adres iki kez istenir (tek kullanımlık yapma).
+- Pano yoklamada okunmaz, yalnızca `tel_pano_al` okur. Telefonda `navigator.clipboard` evdeki http sayfasında yoktur: `execCommand("copy")`.
+- Dosya seçici uygulamada `MainActivity.onShowFileChooser` (2.20); daha eskisinde "Dosya yolla" kapalıdır.
+- Pano testi ayrı pencere istasyonunda çalışır: kullanıcının panosuna dokunma.
 
 ## Bildirim paneli düğmeleri ve ses tuşları (`Karo.java`)
 - `Karo.java` (2.4): bildirim paneli düğmeleri (ışıklar, son açılan mod); ses tuşları `MainActivity.dispatchKeyEvent` → sayfada `sesTusu` (kayıt `ses_tusu`, kapalı gelir).

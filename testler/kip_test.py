@@ -83,6 +83,34 @@ assert k.kipler()["acik"] is None and not acilan
 k.kip_ac(sid); bekle(app, lambda: acilan); assert k.tel_kip_ac(sid)["acik"] is None
 assert "kipler" in k.durum(True) and "kipler" not in k.durum()
 
+# monitörlerin parlaklığı (monitor.py, DDC/CI sahte): A 20-120 aralıklı, C desteklemiyor
+from studio import monitor as mn
+from contextlib import contextmanager
+hat, yazilan, bozuk = {"A": [20, 120, 120], "B": [0, 70, 100]}, [], set()
+@contextmanager
+def sahte_monitorler(): yield [("A", (0, 0, 2560, 1440), "A"), ("B", (344, -1080, 2264, 0), "B"), ("C", (2560, 0, 3840, 720), "C")]
+def sahte_yaz(h, v):
+    time.sleep(.05)                                                              # DDC yavaş
+    if h in bozuk: return False
+    hat[h][1] = v; yazilan.append((h, v)); return True
+mn._monitorler, mn._oku, mn._yaz, mn.ARA_SN = sahte_monitorler, lambda h: tuple(hat[h]) if h in hat else None, sahte_yaz, .01
+M = mn.MONITOR; bitti = lambda: bekle(app, lambda: not M._calisiyor); degerler = lambda: [x["v"] for x in k.ekran_parlaklik()]
+assert [(x["ad"], x["v"]) for x in k.ekran_parlaklik()] == [("Ana ekran", 100), ("2. ekran (üstte)", 70), ("3. ekran (sağda)", None)]
+t0 = time.perf_counter()                                                        # kaydırırken beklemez, ara değerler atlanır, sonuncusu yazılır
+for i in range(100, 29, -1): k.ekran_parlaklik_ayar(["A", "C", "yok"], i)
+assert time.perf_counter() - t0 < .05 and degerler() == [30, 70, None]
+bitti(); assert yazilan[-1] == ("A", 50) and len(yazilan) < 5 and not M._bekleyen and degerler() == [30, 70, None], yazilan
+hat["B"][1] = 65; M._an = -1e9; k.ekran_parlaklik(); bitti(); assert degerler() == [30, 65, None]      # monitörün kendi düğmesiyle değişti: arkada tazelenir
+bozuk.add("B"); k.ekran_parlaklik_ayar(["B"], 10); bitti(); assert degerler() == [30, 65, None]; bozuk.clear()      # yazılamadı: gerçek değere döner
+# mod: seçilen ekran kısılır, kapanınca eski değerine döner (arada elle değişse de); öteki moda geçince ve program kapanıp açılınca da
+ka = k.kip_kaydet({**iyi, "parlak": {"A": 10, "C": 5, "bagsiz": 5}})["liste"][-1]["id"]; kb = k.kip_kaydet({**iyi, "parlak": {"A": 80, "B": 0}})["liste"][-1]["id"]
+hat["B"][1] = 60                                                                # açılmadan hemen önce monitörden değişti
+k.kip_ac(ka); bitti(); assert degerler() == [10, 60, None] and app.s["kip_parlak"] == {"A": 30}
+k.ekran_parlaklik_ayar(["A"], 55); k.kip_ac(kb); assert app.s["kip_parlak"] == {"A": 30, "B": 60}; bitti(); assert degerler() == [80, 0, None]
+k = kopru(); bitti(); assert degerler() == [30, 60, None] and app.s["kip_parlak"] is None and hat["A"][1] == 50
+for kotu in ([1], {"A": 101}, {"A": "x"}, {"A": None}): assert "hata" in k.kip_kaydet({**iyi, "parlak": kotu}), kotu
+assert not k.kip_ac(kid)["liste"][0].get("parlak"); once_y = len(yazilan); k.kip_ac(kid); bitti(); assert len(yazilan) == once_y      # parlaklık seçilmemiş mod dokunmaz
+
 # kısık ışık: parlaklık iner, kapanınca döner; kapalı ışık yanmaz
 for i in list(k.kipler()["liste"]): k.kip_sil(i["id"])
 app._set_sliders(bright=80); once = isik()

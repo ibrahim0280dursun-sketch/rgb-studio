@@ -34,29 +34,30 @@ jobs:
           F=program/dosyalar/studio/ayarlar.py
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for DENEME in 1 2 3 4 5; do
-            V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
-            if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
-              NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
-              sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
-              V=$NEW
-            fi
-            # notlar/*.md -> CHANGELOG.md'de "## <sürüm>"; o bölüm sürüm notu olur (program yeni sürümü bulunca gösterir)
-            python3 .github/notlari_topla.py "$V" > "$RUNNER_TEMP/notlar.md"
-            cat "$RUNNER_TEMP/notlar.md"
-            if git diff --quiet; then break; fi
+          # Yalnızca bu çalıştırmanın test ettiği commit yayınlanır: main ilerlediyse sürümü yeni birleştirmenin kendi çalıştırması çıkarır
+          atla() { echo "::notice::main ilerledi, sürümü sıradaki çalıştırma çıkaracak"; exit 0; }   # v boş kalır: sonraki adımlar atlanır
+          git fetch --tags origin main
+          if [ "$(git log -1 --format='%an %P' origin/main)" = "github-actions[bot] $(git rev-parse HEAD)" ] && [ -z "$(git tag --points-at origin/main 'v*')" ]; then
+            git reset --hard origin/main   # yayını yarıda kalan çalıştırma yeniden başlatıldı: üstünde yalnızca kendi "Sürüm X" commit'i var
+          fi
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then atla; fi
+          V=$(grep -oP '^APP_VERSION = "\K[^"]+' "$F")
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then
+            NEW=$(python3 -c "v='$V'.split('.'); v[-1]=str(int(v[-1])+1); print('.'.join(v))")
+            sed -i "s/^APP_VERSION = \"$V\"/APP_VERSION = \"$NEW\"/" "$F"
+            V=$NEW
+          fi
+          # notlar/*.md -> CHANGELOG.md'de "## <sürüm>"; o bölüm sürüm notu olur (program yeni sürümü bulunca gösterir)
+          python3 .github/notlari_topla.py "$V" > "$RUNNER_TEMP/notlar.md"
+          cat "$RUNNER_TEMP/notlar.md"
+          if ! git diff --quiet; then
             git commit -am "Sürüm $V"
-            if git push; then break; fi
-            # test sürerken main ilerlediyse güncel main'den baştan hesapla; başka nedenle reddedildiyse dur
-            git fetch --tags origin main
-            if git merge-base --is-ancestor origin/main HEAD; then echo "::error::Sürüm commit'i gönderilemedi (main ilerlememiş)"; exit 1; fi
-            if [ "$DENEME" = 5 ]; then echo "::error::main sürekli ilerledi, sürüm commit'i 5 denemede gönderilemedi"; exit 1; fi
-            git reset --hard origin/main
-            if [ -n "$(git tag --points-at HEAD 'v*')" ]; then
-              echo "::notice::Bu birleştirme önceki sürümle yayınlanmış, yeni sürüm gerekmiyor"
-              exit 0          # v boş kalır: sonraki adımlar atlanır
+            if ! git push; then            # main tam bu arada ilerlediyse atla; başka nedenle reddedildiyse dur
+              git fetch origin main
+              if git merge-base --is-ancestor origin/main HEAD; then echo "::error::Sürüm commit'i gönderilemedi (main ilerlememiş)"; exit 1; fi
+              atla
             fi
-          done
+          fi
           echo "v=$V" >> "$GITHUB_OUTPUT"
 
       - name: Dağıtım zip'ini hazırla
