@@ -11,7 +11,7 @@ kutuphane.we_klasoru = lambda: "C:\\we"
 D = r.DEFAULTS
 assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
 s = {"kapali": []}
-assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 14
+assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 15
 o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
 assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
 o.ayarla(s, "fan", True); assert s["kapali"] == []
@@ -45,6 +45,62 @@ app._next_mode(); assert app.mode_key != sarki and not ses(app.mode_key)        
 o.ayarla(app.s, "sarki", True); assert any(ses(k) for _, l in app._mode_sections() for k in l)
 app.favorites = []; app.zone_modes.clear(); app._sync_zone_ov()
 
+# --- bilgisayar başında yokken: yalnızca karenin kopyası söner / kısılır. Saat ve Windows'un durumu sahte, iş parçacıkları gerçek
+from types import SimpleNamespace as NS
+from studio import yokluk as y
+Y, asil_y, saat, girdi, film, kol = app.yokluk, dict(vars(y)), [1000.0], [1000.0], [False], [False]
+gec = lambda sn: saat.__setitem__(0, saat[0] + sn)
+def oyna(): girdi[0] = saat[0]
+y.time = NS(monotonic=lambda: saat[0]); y.bos_sn = lambda: saat[0] - girdi[0]; y.film_ya_da_oyun = lambda: film[0]; Y._kollar = NS(oynadi=lambda simdi: kol[0])
+app.effect_cls = r.Static; app.palette = [{"rgb": (200, 100, 50), "on": True}]; app._sync_palette(); app.intensity = .3
+led = lambda: app.preview[zid][0]
+isikta = lambda c: bekle(app, lambda: all(abs(a - b) < 2 for a, b in zip(led(), c)), 3)
+TAM = tuple(int(v * app.brightness) for v in (200, 100, 50)); assert isikta(TAM), (led(), TAM)
+kayitli = lambda: (app.power, app.brightness, app.bright_pct, app.mode_key, app.effect_cls, dict(app.zone_bright), app._current_settings())
+once = kayitli()
+assert D["yokluk"] is False and D["yokluk_dk"] == 10 and not o.acik({}, "yokluk") and "yokluk" not in o.OTOMATIK
+gec(99999); Y.adim(); assert not Y.yok and led() == TAM                          # kapalıyken hiçbir şey yapmaz
+Y.kilit(True); Y.adim(); assert not Y.yok; Y.kilit(False)
+app.s["yokluk"] = True; oyna(); Y.adim()
+# süre dolması ve dönüş
+gec(599); Y.adim(); assert not Y.yok
+gec(2); Y.adim(); assert Y.yok and isikta((0, 0, 0)) and kayitli() == once
+oyna(); assert isikta(TAM) and not Y.yok and kayitli() == once                   # dönüşü izleyen iş parçacığı kendisi görür
+gec(700); Y._uyan.set(); assert isikta((0, 0, 0)); time.sleep(.2); oyna(); t0 = time.perf_counter(); assert isikta(TAM) and time.perf_counter() - t0 < .6
+app.s["yokluk_isik"] = "kis"; gec(700); Y.adim(); assert isikta(tuple(int(v * y.KISIK_ISIK) for v in TAM)) and kayitli() == once
+# açık mod, saatle açılan mod ve kapalı ışık: altta değişen kalır, yokluk onu geri almaz
+app._parlaklik_ver(50); yari = tuple(int(v * app.brightness) for v in (200, 100, 50)); assert yari != TAM
+assert isikta(tuple(int(v * y.KISIK_ISIK) for v in yari)) and Y.yok; oyna(); assert isikta(yari) and app.bright_pct == 50
+app.s["yokluk_isik"] = "sondur"; app.power = False; gec(700); Y.adim(); assert Y.yok; oyna(); Y.adim(); assert not Y.yok and app.power is False and isikta((0, 0, 0))
+app.power = True; app.wake.set(); app._parlaklik_ver(once[2]); assert isikta(TAM)
+# film / tam ekran oyun ve oyun kolu: girdi yokken de başında; bitince süre baştan başlar
+for durum in (film, kol):
+    durum[0] = True
+    for _ in range(30): gec(60); Y.adim(); assert not Y.yok
+    durum[0] = False; gec(590); Y.adim(); assert not Y.yok
+    gec(20); Y.adim(); assert Y.yok
+    durum[0] = True; gec(6); Y.adim(); assert not Y.yok; durum[0] = False; oyna()
+# kilit: süre beklenmez, film sayılmaz; kilit ekranındaki tuş ışığı açmaz, kilit açılınca gelir
+film[0] = True; Y.adim(); assert not Y.yok; Y.kilit(True); assert isikta((0, 0, 0)); oyna(); gec(5); Y.adim(); assert Y.yok
+Y.kilit(False); assert isikta(TAM); film[0] = False
+# telefon: kilitliyken de başında sayılır, sonra süre yeniden işler
+Y.kilit(True); Y.adim(); assert Y.yok; gec(1); Y.basinda(); assert isikta(TAM); gec(601); Y.adim(); assert Y.yok; Y.kilit(False); oyna(); Y.adim()
+# okunamayan durum ışığı söndürmez, bozuk ayar 10 dk sayılır
+y.bos_sn = lambda: 1 / 0; gec(9999); Y.adim(); assert not Y.yok; y.bos_sn = lambda: saat[0] - girdi[0]
+oyna(); app.s["yokluk_dk"] = "x"; gec(599); Y.adim(); assert not Y.yok; gec(2); Y.adim(); assert Y.yok
+assert isikta((0, 0, 0)); o.ayarla(app.s, "yokluk", False); assert isikta(TAM) and not Y.yok               # kapatınca ışık döner
+app.s["yokluk_dk"] = 10; app.intensity = 1.0
+# oyun kolu: titreme sayılmaz, düğme ve çubuk sayılır, yeni takılan kol tek başına sayılmaz
+pad = [None]; y._xinput = lambda i: pad[0] if i == 0 else None; y._winmm = lambda i: None; K = y.Kollar()
+assert not K.oynadi(0); pad[0] = (b"\0\0", [.5]); assert not K.oynadi(1) and not K.oynadi(6)
+pad[0] = (b"\0\0", [.55]); assert not K.oynadi(7); pad[0] = (b"\1\0", [.55]); assert K.oynadi(8) and not K.oynadi(9)
+pad[0] = (b"\1\0", [.9]); assert K.oynadi(10); pad[0] = None; assert not K.oynadi(11)
+# Windows'un gerçek işlevleri çağrılabiliyor
+if sys.platform == "win32":
+    assert asil_y["bos_sn"]() >= 0 and isinstance(asil_y["film_ya_da_oyun"](), bool)
+    for f in ("_xinput", "_winmm"): setattr(y, f, asil_y[f])
+    assert y.Kollar().oynadi(0) is False
+
 # --- sayfalar
 assert app.sayfalar() == list(r.PAGES); app.s["we_var"] = None; r.Kopru(app).durum()
 o.ayarla(app.s, "fan", False); assert "fan" not in dict(app.sayfalar()) and "sistem" in dict(app.sayfalar())
@@ -69,6 +125,15 @@ class SahteZemin:
 k = r.Kopru(app); k._kipler._zemin = z = SahteZemin(); k._ekranda.ac = lambda *a: True
 json.dumps(k.ozellikler()); json.dumps(k.durum())
 assert [x["k"] for g in k.ozellikler()["gruplar"] for x in g["ogeler"] if x["acik"]] == [x for _, l in o.OZELLIKLER for x, _ in l if x not in o.ISTEGE_BAGLI]
+
+# yokluk ayarı: yalnızca açıkken sayfada; geçersiz değer yazılmaz. Telefondan fare / klavye başında sayılır
+assert k.sistem()["yokluk"] is None; k.ozellik("yokluk", True); assert k.sistem()["yokluk"]["dk"] == 10
+assert k.yokluk_ayar("dk", 5)["yokluk"]["dk"] == 5 and k.yokluk_ayar("dk", 7)["yokluk"]["dk"] == 5 and k.yokluk_ayar("isik", "kis")["yokluk"]["isik"] == "kis"
+app.s["phone_mouse"] = True; k._fare = NS(isle=lambda olaylar: None, birak=lambda: None); km.izin_ekrani.acik = lambda: False
+for is_ in (lambda: k.girdi([["m", 1, 1]]), k._klavye_izni):
+    oyna(); gec(301); Y.adim(); assert Y.yok; is_(); Y.adim(); assert not Y.yok
+oyna(); gec(301); Y.adim(); k.girdi([]); Y.adim(); assert Y.yok; k.ozellik("yokluk", False); app.s["phone_mouse"] = False
+assert k.kipler()["oto"] == []
 
 # Wallpaper Engine: ilk açılışta varsa soru yok; yokken gizli; sonradan kurulunca cevap verilene kadar sorulur
 menu = lambda d: [p["id"] for p in d["sayfalar"]]

@@ -30,7 +30,7 @@ TESTS = [
     ("fan_test", "fan süreci: hız hedefi, yeniden yazma, ölünce geri gelme, disk okuma aralığı, boştayken kapanma, kapanınca BIOS'a verme", "fan"),
     ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı; telefon kamerası: kare çevirme, tek yayın; ek ekran: kareler, geride kalma, dokunma", "telefon qr uzak kamera ek_ekran ekran_yayin"),
     ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni", "kipler"),
-    ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir; telefondaki müzik widget'ı (parçanın yeri, sözler)", "ozellikler sozler medya"),
+    ("ozellik_test", "Özellikler: kapatılan gerçekten durur, ayarları korunur, Wallpaper Engine yoksa gizlenir; bilgisayar başında yokken ışığın sönmesi; telefondaki müzik widget'ı (parçanın yeri, sözler)", "ozellikler yokluk sozler medya"),
     ("pawnio_test", "PawnIO: RAM modeli, kurma, ne zaman sorulacağı, yanıtlar", "pawnio"),
     ("renk_test", "Renk uyumu: duvar kağıdından okunur renk, görev çubuğunu boyama ve geri alma, kaynak seçimi", "renk_uyumu gorev_cubugu"),
     ("tuslar_test", "tuş atamaları ve makrolar: atama, tekrar, makro modları, kayıt, profiller, DPI, klavye düzeni ve basılan tuşun ışığı, klavye / fare kancası", "tuslar dpi ham_girdi kanca tepkiler"),

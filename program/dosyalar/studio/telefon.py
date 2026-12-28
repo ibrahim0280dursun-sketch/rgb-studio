@@ -43,6 +43,7 @@ IZINLI = frozenset({"tel_yokla", "durum", "guc", "isiklar", "mod_uygula", "isik_
                     "tel_tuslar", "tel_kisayol", "tel_makro", "tel_anahtarlar", "tel_anahtar", "tel_programlar"})
 DEGISTIREN = {"guc", "mod_uygula", "isik_tusu", "palet", "kaydirici", "renk_gecis", "sema_yukle", "sema_degistir", "fan_ayar", "sec", "bilgisayar",
               "zamanla", "tel_kip_ac", "tel_kip_kaydet", "kip_sil"}      # sonrasında PC sayfası yenilenir
+ISIK = {"guc", "mod_uygula", "isik_tusu", "palet", "kaydirici", "renk_gecis", "sema_yukle", "sema_degistir", "sec", "tel_kip_ac"}      # ışığı değiştiren başındadır (yokluk.py)
 KOD_SURE = 120
 KOD_DENEME = 5
 UZAK_KOD_SURE = 600            # ev dışı: telefon önce uygulamayı indirebilir; kod uzun olduğu için tahmin edilemez
@@ -448,6 +449,8 @@ class _Istek(DosyaIstegi):
             self._yanit(200, ham=ham, imza=imza)
         if ad in DEGISTIREN:
             tel.degisti()
+        if ad in ISIK:
+            tel.basinda()
 
 
 class _Sunucu(ThreadingHTTPServer):
@@ -456,8 +459,8 @@ class _Sunucu(ThreadingHTTPServer):
 
 
 class Telefon:
-    def __init__(self, kopru, s, kaydet, degisti=lambda: None, host="0.0.0.0", port=PORT):
-        self.kopru, self.s, self.kaydet, self.degisti = kopru, s, kaydet, degisti
+    def __init__(self, kopru, s, kaydet, degisti=lambda: None, host="0.0.0.0", port=PORT, basinda=lambda: None):
+        self.kopru, self.s, self.kaydet, self.degisti, self.basinda = kopru, s, kaydet, degisti, basinda
         self.host, self.port = host, port
         self.acik = False
         self._sunucu = None
