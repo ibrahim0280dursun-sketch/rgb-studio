@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.120
+- Sistem sayfasına "Yedekle" ve "Geri yükle" geldi: ışık yerleşimi, şemalar, modlar, temalar, tuş atamaları, makrolar, fan ve ses ayarları, telefon ızgarası ve eklediğin yazı tipleri tek dosyada. Geri yüklemeden önce neyin değişeceği sorulur ve o anki ayarların kendiliğinden yedeklenir.
+- Telefon anahtarları, tünel / adres notu, telefon izinleri ve destekçi anahtarı yedeğe girmez; bozuk ya da daha yeni sürümden gelen dosya ayarlarına dokunmadan reddedilir.
+- Arctis Nova 3P ve Nova 4'ün pili Ses sayfasında ve telefonda görünür; tuş ızgarası için "Kulaklık pili" widget'ı var. SteelSeries GG'nin açık olması gerekmez. Nova 4 pilini %25'lik adımlarla bildirir. Kulaklık kapalıyken eski değer gösterilmez.
+- Kulaklığın pili seçilen düzeye inince klavye üç kez kırmızı yanıp söner (Ses > Kulaklık pili uyarısı: Kapalı, %10, %25, %50). Aynı düşüşte bir kez uyarır.
+
 ## 14.119
 - "Güncellemeleri şimdi denetle" artık "HTTP Error 403: rate limit exceeded" hatası vermiyor: yeni sürüm, GitHub'ın saatlik istek sınırı olmayan adresinden denetleniyor.
 - Güncellemeden sonraki "Yenilikler" penceresi internet olmadan da açılıyor.
