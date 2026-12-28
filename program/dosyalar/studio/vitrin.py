@@ -16,7 +16,7 @@ from .yerlesim import linear_u
 
 GRUPLAR = (
     ("EKRAN TAKİBİ", ("Animasyondan ışıklara", "Ekran rengi")),
-    ("BİLGİSAYAR", ("Günün saati", "İşlemci yükü")),
+    ("BİLGİSAYAR", ("Günün saati", "İşlemci yükü", "Sıcaklık")),
     ("OYUNLAR", ("Pacman", "Pong", "Tetris", "Tuğla kırma", "Uzay savaşı", "Yılan oyunu")),
     ("SAKİN", ("Gökkuşağı dalgası", "Gökkuşağı nefes", "İki renk geçiş", "İki renk nefes", "İpek", "Merkezden dalga", "Nefes",
                "Nefes dalgası", "Palet dalgası", "Palet döngüsü", "Pastel döngü", "Renk döngüsü", "Sabit renk", "Sinüs dalgası")),
@@ -71,6 +71,7 @@ def _kareler(cls, p):
     else:
         e.setup(ONIZ_LED)
         e.audio = lambda _: _ses(simdi[0], p.focus)
+        e.oran = lambda: .5 - .5 * math.cos(2 * math.pi * simdi[0] / SURE)      # Sıcaklık kartı: örnek ısınma ve soğuma
 
         def kare(t, dt):
             simdi[0] = t

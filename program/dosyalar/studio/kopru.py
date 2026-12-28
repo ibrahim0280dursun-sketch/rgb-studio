@@ -310,7 +310,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
                 "guc": bool(a.power), "sayfa": "isiklar", "durum": list(a._status_now),
                 "menu_dar": bool(a.s.get("menu_dar")),
                 "kapatma": bool(a.s.get("phone_power")), "fare": bool(a.s.get("phone_mouse")), "uzak": a.s.get("phone_note") if a.s.get("phone_tunnel") else None,
-                **({"ses": self._acik("ses"), "aktarim": self._aktarim_durum(), "zaman": self._zaman(), "ekranlar": self.ekranlar(), "ondeki": self._ondeki(), "deste": deste.imza(self._deste_al())} if telefondan
+                **({"ses": self._acik("ses"), "aktarim": self._aktarim_durum(), "zaman": self._zaman(), "ekranlar": self.ekranlar(), "ondeki": self._ondeki(), "isi_uyari": self._isi_uyari(), "deste": deste.imza(self._deste_al())} if telefondan
                    else {"ikon": "data:image/png;base64," + "".join(ICON_B64.split())}),
                 **({"kipler": self.kipler()} if telefondan and self._acik("modlar") else {}),
                 "reklam": [{"baslik": ad["title"], "yazi": ad["text"]} for ad in TEST_ADS] if ads_enabled(a.s) else []}

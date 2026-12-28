@@ -24,7 +24,7 @@ const IKONLAR = {
 // Aramada (Ctrl+K) çıkanlar: [sayfa, panel, eş anlamlılar, kapatılınca aramadan da çıkan özellik]. Panel "": sayfanın kendisi. Denetleyen: testler/ortak_test.py
 const ARAMA = [
   ["modlar", "", "oyun sinema kip uygulama aç duvar kağıdı otomatik saat zamanlama gece kısık"],
-  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik bildirim discord whatsapp oyun cs2 counter-strike can ölüm bomba"],
+  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik bildirim discord whatsapp oyun cs2 counter-strike can ölüm bomba sıcaklık ısı uyarısı"],
   ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
   ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
   ["ses", "Kulaklık pili uyarısı", "arctis nova şarj batarya düşük"],

@@ -1,0 +1,3 @@
+- Yeni "Sıcaklık" efekti (Işıklar > Efektler > Bilgisayar): işlemci ya da ekran kartı ısındıkça ışıklar maviden kırmızıya yumuşakça geçer. Kaynağı, mavi ve kırmızı dereceyi sen seçersin.
+- Isı uyarısı (Işıklar > Tepkiler): seçtiğin derece aşılınca hangi mod açık olursa olsun, ışıklar kapalıyken de bütün ışıklar kırmızı yanıp söner; 5 derece soğuyunca biter. Telefon sayfası açıksa orada da görünür.
+- Sıcaklık okunamazsa nedeni Işıklar sayfasında yazar; Sıcaklık efektinde ışıklar sönmez, beyaz yanar.

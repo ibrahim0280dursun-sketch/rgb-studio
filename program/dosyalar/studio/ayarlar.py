@@ -100,6 +100,7 @@ DEFAULTS = {
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
     "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
     "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı
+    "isi": {"kaynak": "CPU", "alt": 40, "ust": 80, "uyari": False, "uyari_kaynak": "CPU", "uyari_derece": 85},      # Sıcaklık efekti ve ısı uyarısı (isi.temizle)
     "custom_modes": [],    # [{"id", "name", "base", "palette", "speed", "intensity"}]; katmanlı modda base "Atölye" + "tarif" (atolye.py)
     "favorites": [],       # mod anahtarları
     "layout_presets": [],  # [{"name", "fav", "layout", "flow", "direction"}]
