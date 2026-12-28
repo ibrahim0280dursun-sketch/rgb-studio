@@ -6,6 +6,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RGB Studio</title>
+<link rel="icon" href="ikon.png">
+<link rel="stylesheet" href="hareket.css">
 <style>
 :root { --zemin: #0d0817; --yuzey: #21163a; --cizgi: #33245a; --vurgu: #8b5cf6; --vurgu2: #38bdf8; --yazi: #f1ebff; --tehlike: #d7434f; --kose-kucuk: 3px; }
 * { box-sizing: border-box; }
@@ -47,12 +49,16 @@ small { display: block; opacity: .7; }
   <form id="form" hidden><input id="ip" inputmode="decimal" placeholder="192.168.1.20" aria-label="Bilgisayarın IP adresi"><button class="ana">Bağlan</button><button type="button" id="vazgec">Vazgeç</button></form>
 </div>
 <script src="halka.js"></script>
+<script src="hareket.js"></script>
 <script>
 "use strict";
 const IOS = Kabuk.ios;               // iPhone uygulaması da bu sayfayı kullanır (ios/derle.sh)
 const $ = id => document.getElementById(id);
 const json = (k, yok) => { try { return JSON.parse(Kabuk.oku(k)) || yok; } catch (e) { return yok; } };
 for (const [k, v] of Object.entries(json("tema", {}))) document.documentElement.style.setProperty(k, v);
+// açılış ve kapanış animasyonu temadan gelir (telefon.js durumYaz saklar); ilk bağlanmadan önce programın varsayılanı (tema.py ANIM). Kapanışın süresini MainActivity de buradan okur
+if (!json("anim", null)) Kabuk.yaz("anim", JSON.stringify({ acilis: ["isik", "yok", 1000, "cubic-bezier(.65, 0, .35, 1)"], kapanis: ["tv", "yok", 450, "cubic-bezier(.65, 0, .35, 1)"] }));
+if (typeof hareketYaz === "function") { hareketYaz(json("anim", {})); acilisOynat(); }
 const pc = json("pc", null);         // son bağlanılan bilgisayar: {ad, mac, ip}
 const PCLER = "pcler" + location.hash;      // yalnızca bu ekran okuyabilir (MainActivity basEk)
 const pcler = json(PCLER, {});     // eşleşilmiş öteki bilgisayarlar: ad -> KAYIT alanları

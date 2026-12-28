@@ -14,6 +14,7 @@ from PIL import Image
 
 from ..ayarlar import APP_DIR
 from ..surec import surecler
+from ..yazitipi import degisken
 from .ekran import uzaklik
 from .kutuphane import _icindeki, _proje, liste, we_klasoru
 
@@ -86,9 +87,19 @@ def onizleme_ekle(klasor, kaynak):
         _yaz(os.path.join(klasor, "project.json"), json.dumps({**p, "preview": "preview.jpg"}, ensure_ascii=False, indent=1))
 
 
-def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None):
+def _yanina(klasor, on, kaynak):
+    """Dosyayı duvar kağıdının klasörüne kopyalar, yeni adını döndürür. Adı içeriğinden: aynı dosya bir kez durur, değişmeyen yeniden yazılmaz."""
+    with open(kaynak, "rb") as f:
+        ad = on + hashlib.sha1(f.read()).hexdigest()[:12] + os.path.splitext(kaynak)[1].lower()
+    if not os.path.isfile(os.path.join(klasor, ad)):
+        shutil.copyfile(kaynak, os.path.join(klasor, ad))
+    return ad
+
+
+def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None, fontlar=None):
     """tasarim + arka plan (dosya; web ise web_hazirla'nın klasörü) -> proje klasörü. klasor verilmezse yeni klasör açılır; verilirse yalnızca bizimkinin üstüne yazar.
-    ekler: {kimlik: dosya}, resim öğelerinin ve öndeki katmanın dosyaları. kare: sayfanın çektiği önizleme (açık dosya); Python video karesi okuyamaz."""
+    ekler: {kimlik: dosya}, resim öğelerinin ve öndeki katmanın dosyaları. kare: sayfanın çektiği önizleme (açık dosya); Python video karesi okuyamaz.
+    fontlar: {ad: dosya}, programa eklenmiş yazı tipleri; Wallpaper Engine programın klasörünü göremez, kullanılanlar yanına kopyalanır."""
     if klasor is None or not os.path.isdir(klasor):         # açıkken Wallpaper Engine'den silinmiş olabilir
         kok = kok or os.path.join(we_klasoru(), "projects", "myprojects")
         klasor = os.path.join(kok, "duvar-studio-" + uuid.uuid4().hex[:8])
@@ -107,12 +118,14 @@ def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None):
     t["arka"]["tur"] = "web" if web else "video" if uz in VIDEO else "resim"
     for r in resimler(t):
         r.pop("adres", None)
-        kaynak = (ekler or {})[r.pop("kimlik")]
-        with open(kaynak, "rb") as f:                       # adı içeriğinden: aynı resim bir kez durur, değişmeyen yeniden yazılmaz
-            r["dosya"] = "ek-" + hashlib.sha1(f.read()).hexdigest()[:12] + os.path.splitext(kaynak)[1].lower()
-        if not os.path.isfile(os.path.join(klasor, r["dosya"])):
-            shutil.copyfile(kaynak, os.path.join(klasor, r["dosya"]))
-    kalan = {ad, *(r["dosya"] for r in resimler(t))}
+        r["dosya"] = _yanina(klasor, "ek-", (ekler or {})[r.pop("kimlik")])
+    t["fontlar"] = []
+    for font in sorted({str(o.get("font")) for o in t["ogeler"]} & set(fontlar or {})):      # tasarımdan gelen ad yalnızca sözlükte aranır, yol olarak kullanılmaz
+        try:
+            t["fontlar"].append([font, _yanina(klasor, "font-", fontlar[font]), degisken(fontlar[font])])
+        except OSError:
+            pass                                            # dosya silinmiş: yazı Segoe UI ile çıkar
+    kalan = {ad, *(r["dosya"] for r in resimler(t)), *(f[1] for f in t["fontlar"])}
     p = {"file": "index.html", "title": str(t.get("ad") or "Duvar kağıdım"), "type": "web",
          "general": {"supportsaudioprocessing": True, "properties": {}}}
     gorsel = os.path.join(klasor, ad) if uz in RESIM else ""
@@ -130,7 +143,7 @@ def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None):
     _yaz(os.path.join(klasor, "project.json"), json.dumps(p, ensure_ascii=False, indent=1))
     _yaz(os.path.join(klasor, "tasarim.js"), BAS + json.dumps(t, ensure_ascii=False) + ";\n")
     for eski in os.listdir(klasor):
-        if eski.startswith(("arka-", "ek-")) and eski not in kalan:
+        if eski.startswith(("arka-", "ek-", "font-")) and eski not in kalan:
             eski = os.path.join(klasor, eski)
             try:
                 (shutil.rmtree if os.path.isdir(eski) else os.remove)(eski)

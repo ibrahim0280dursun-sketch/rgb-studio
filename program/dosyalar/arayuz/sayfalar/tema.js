@@ -1,4 +1,4 @@
-// Tema sayfası: solda temalar, sağda seçili temanın bütün görünümü (renkler, yazı tipi, köşeler, animasyonlar, arka plan).
+// Tema sayfası: solda temalar, sağda seçili temanın görünümü: sekmeler (SEKMELER), her sekmede yan yana paneller.
 // Değişiklikler taslaktır: ekranda hemen görünür, "Kaydet"e basınca yazılır, "Vazgeç" kayıtlı hâline döner.
 // Hazır tema değişmez, kaydedince kendi kopyası oluşur.
 // Python: Kopru.temalar, tema_onizle / _kaydet / _uygula / _sil / _ice ..., font_ekle, duvar_kagitlari
@@ -7,12 +7,20 @@
 sayfalar.tema = (() => {
   const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", altcizgi: "Alt çizgi", golge: "Sert gölge", ucboyut: "Üç boyut", zipla: "Zıpla", gokkusagi: "Gökkuşağı", yok: "Yok" };
   const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", gom: "Göm", don: "Dön", sek: "Sek", negatif: "Negatif", tara: "Tara", yok: "Yok" };
-  const SEKIL = { kendi: "Kendi hâli", duz: "Düz", yumusak: "Yumuşak", hizlanan: "Hızlanan", yavaslayan: "Yavaşlayan", keskin: "Keskin", yayli: "Yaylı", gerilen: "Gerilen", esnek: "Esnek", adimli: "Adımlı" };
+  const SEKIL = { kendi: "Kendi hâli", duz: "Düz", yumusak: "Yumuşak", hizlanan: "Hızlanan", yavaslayan: "Yavaşlayan", keskin: "Keskin", yayli: "Yaylı", gerilen: "Gerilen", esnek: "Esnek", adimli: "Adımlı",
+    sekerek: "Sekerek", salinarak: "Salınarak", inis: "Yumuşak iniş", ani: "Ani", agir: "Ağır kalkış", ipeksi: "İpeksi", cokadimli: "Çok adımlı" };
+  const YERLER = { sayfa: "Sayfa geçişi", acilis: "Program açılışı", kapanis: "Program kapanışı", kart: "Kartların gelişi", pencere: "Pencereler", menu: "Menüler, balonlar", panel: "Paneller", bildirim: "Bildirimler" };
+  const TEK = { fare: "Fare", ekran: "Ekran", kip: "Modlar", isik: "Işıklar", pc: "PC" };      // telefonun sayfaları
   const arka = () => ({ duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", ...(durumu.we_tema ? { we: "Wallpaper Engine…" } : {}) });
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili", noktali: "Noktalı", basamak: "Basamak", kabartma: "Kabartma", halka: "Halka", elmas: "Elmas", isi: "Isı" };
+  const KART = { klasik: "Klasik", cam: "Cam", minimal: "Minimal", futuristik: "Fütüristik", neon: "Neon", kosebent: "Köşebent", piksel: "Piksel", kabartma: "Kabartma", katmanli: "Katmanlı", cift: "Çift çizgi", gecisli: "Geçişli", bilet: "Bilet", bant: "Yan bant", kesikli: "Kesikli", teknik: "Teknik" };
+  const BASLIKTA = { sade: "Sade", altcizgi: "Alt çizgi", serit: "Şerit", cubuk: "Çubuk", etiket: "Etiket", parantez: "Parantez", neon: "Neon", gecisli: "Geçişli", gosterge: "Gösterge", kanatli: "Kanatlı", kesik: "Kesik", noktali: "Noktalı", cerceveli: "Çerçeveli", fosforlu: "Fosforlu", golgeli: "Gölgeli" };
+  const YER = { sol: "Solda", orta: "Ortada", sag: "Sağda" };
   const KIMDEN = { tasarim: "Tasarımınki", tema: "Temanınki" };        // kendi düğmesinin rengi, köşesi, hareketi
+  const yuzde = x => "%" + x;
+  let acikSekme = "Renkler";                  // sayfa yeniden çizilince ve sonraki gelişte aynı sekme açılır
   let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
   function renkKare(renk) {
@@ -53,7 +61,7 @@ sayfalar.tema = (() => {
     kirli = k;
     kaydetDugme.disabled = vazgecDugme.disabled = !k;
     not.textContent = k ? "Kaydedilmemiş değişiklik var: solda Kaydet ya da Vazgeç."
-      : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Bu hazır bir tema. Değiştirip kaydedersen kendi kopyan oluşur.";
+      : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Hazır tema: kaydedersen kendi kopyan oluşur.";
   }
   // h: yazılacağı yer; t bilgisayarın (ve ayrılmadıysa telefonun), t.mobil yalnızca telefonun ayarları
   const degis = (k, deger, h = t) => { h[k] = deger; kirlet(); return onizle(); };
@@ -78,11 +86,14 @@ sayfalar.tema = (() => {
     do { bekleyen = false; gorunumYaz(await py("tema_onizle", t)); } while (bekleyen);
     soruluyor = false;
   }
-  const ayar = (etiket, k, enAz, enCok, goster, h = t) =>
-    kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
+  const ayar = (etiket, k, enAz, enCok, goster, h = t) => {
+    const s = kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
+    if (k.endsWith("_kalin")) { s.giris.step = 100; s.giris.value = h[k]; dolu(s.giris); }
+    return s;
+  };
 
   // "PC + mobil" kutucuğu: açıkken ayar ikisine de uygulanır, kapanınca altında telefonun kendi ayarı açılır.
-  // kur(h, ciz): h'nin denetimi; bas verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
+  // kur(h, ciz): h'nin denetimi; bas (öğe ya da bas(ciz)) verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
   function ikili(isim, anahtarlar, kur, bas) {
     const kutu = el("div", "ikili"), ayri = () => anahtarlar[0] in t.mobil;
     const kutucuk = onayKutusu("PC + mobil", !ayri(), ortak => {
@@ -90,8 +101,9 @@ sayfalar.tema = (() => {
       kirlet();
       ciz();
     });
+    kutucuk.title = "PC + mobil";
     kutucuk.querySelector("input").setAttribute("aria-label", isim + ": PC + mobil");
-    kutu.append(bas || kur(t), kutucuk);
+    kutu.append(typeof bas === "function" ? bas(ciz) : bas || kur(t), kutucuk);
     function ciz() {
       while (kutucuk.nextSibling) kutucuk.nextSibling.remove();
       if (bas) kutu.append(kur(t, ciz));
@@ -113,10 +125,19 @@ sayfalar.tema = (() => {
   function secim(secenek, k, tikla, h = t) {
     const anahtarlar = Object.keys(secenek);
     const d = secenekler(anahtarlar.map(x => ({ k: x, ad: secenek[x] })), h[k], x => tikla(x));
-    if (anahtarlar.length > 6) d.style.setProperty("--n", anahtarlar.length % 6 ? 5 : 6);
     d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === h[k]));
     return d;
   }
+
+  // uzun liste: düğme yerine açılır liste
+  const ikiliListe = (etiket, secenek, k) => ikili(etiket, [k], h => {
+    const s = el("div", "kaydirici"), l = el("select");
+    l.append(...Object.entries(secenek).map(([x, yazi]) => new Option(yazi, x, false, x === h[k])));
+    l.setAttribute("aria-label", h === t ? etiket : "Mobil: " + etiket);
+    l.addEventListener("change", () => degis(k, l.value, h));
+    s.append(el("label", null, h === t ? etiket : "↳ Mobil"), l);
+    return s;
+  });
 
   // ---- sol: renk uyumu (Python: renk_uyumu, renk_kaynak; renk_uyumu.py). Taslaktan ayrıdır, hemen uygulanır ----
   function uyumCiz(kutu, u) {
@@ -219,30 +240,37 @@ sayfalar.tema = (() => {
     }
     return d;
   }
-  function yaziTipi(h) {
+  // Yazı tipi listesi ve "Font ekle"; k: "font" ya da "baslik_font" (onda boş değer: yazılarla aynı)
+  const fontListeleri = new Set();
+  function fontSec(k, isim, h) {
     const d = el("div", "dizi tema-font"), s = el("select");
-    s.setAttribute("aria-label", h === t ? "Yazı tipi" : "Mobil yazı tipi");
+    s.setAttribute("aria-label", h === t ? isim : "Mobil: " + isim);
     const doldur = () => {
-      const adlar = v.fontlar.includes(h.font) ? v.fontlar : [h.font, ...v.fontlar];
-      s.replaceChildren(...adlar.map(f => {
+      const adlar = !h[k] || v.fontlar.includes(h[k]) ? v.fontlar : [h[k], ...v.fontlar];
+      s.replaceChildren(...(k === "baslik_font" ? [new Option("Yazılarla aynı", "")] : []), ...adlar.map(f => {
         const o = el("option", null, v.fontlar.includes(f) ? f : f + " (bu bilgisayarda yok)");
         o.value = f; o.style.fontFamily = `"${f}"`;
         return o;
       }));
-      s.value = h.font;
+      s.value = h[k];
     };
     doldur();
-    s.addEventListener("change", () => degis("font", s.value, h));
+    fontListeleri.add(doldur);
+    s.addEventListener("change", () => degis(k, s.value, h));
     d.append(s, dugme("＋  Font ekle…", "", async () => {
       const r = await py("font_ekle");
       if (!r || hataVarsa(r)) return;
       yukluFontlar.delete(r.ad);                // aynı adla yeni dosya eklendiyse yeniden yüklensin
-      await degis("font", r.ad, h);
-      doldur();
+      if (!v.fontlar.includes(r.ad)) v.fontlar.push(r.ad);
+      await degis(k, r.ad, h);
+      fontListeleri.forEach(f => f());          // iki panelin ve mobilin listesine de gelir
     }));
-    if (h !== t) d.prepend(aciklama("↳ Mobil: telefon, Font ekle ile eklediklerini ve kendisinde kurulu olanları gösterebilir."));
+    if (h !== t && k === "font") d.prepend(aciklama("↳ Mobil: telefon, Font ekle ile eklediklerini ve kendisinde kurulu olanları gösterebilir."));
     return d;
   }
+  const yaziPaneli = (baslik, on, fontK, enCok, ...ek) => kart(baslik, ...ek,
+    ikili(baslik + ": yazı tipi", [fontK], h => fontSec(fontK, baslik + ": yazı tipi", h)), ikiliAyar("Büyüklük", on + "_boy", 80, enCok, yuzde),
+    ikiliAyar("Kalınlık", on + "_kalin", 100, 900, String), ikiliSecim("Biçim", { normal: "Düz", italic: "İtalik" }, on + "_italik"));
   // ---- kendi düğmelerim ve kaydırıcılarım (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur, surguKur) ----
   // ornek: kullanıcının üstünde oynayacağı çalışan tasarım; rehber: pencerede hep görünen "ne neyi değiştirir" listesi
   const surguOrnek = (yon, kalin, uzun, gecis) => `.ornek {
@@ -268,10 +296,10 @@ sayfalar.tema = (() => {
     ["::-webkit-slider-thumb", "Tutamak: eni, boyu, rengi, çerçevesi, gölgesi"], [":hover  :active", "Üzerine gelince ve tutunca"], TEMA_RENK,
     ...(yon === "dikey" ? [["var(--renk)", "Izgarada o tuşa seçtiğin renk"], ["Ekolayzırda", "Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük görünür"], ["Kaydırma çubuğunda", "Boş kısmın rengi ve tutamak görünür; kalınlık en çok 14px, tutamağın boyu listenin uzunluğuna göredir"]] : []),
     ["Değişmeyenler", "Uzunluğu, yeri ve yönü program verir; animasyon (@keyframes) ve internetten resim kullanılmaz"]];
-  const surgu = (yon, kalin, uzun, gecis) => ({ bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
+  const surgu = (yon, kalin, uzun, gecis) => ({ baslik: "Kendi kaydırıcılarım", bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
     html: '<input type="range" class="ornek">', css: surguOrnek(yon, kalin, uzun, gecis), rehber: surguRehber(yon, kalin) });
   const TASARIM = {
-    kendi: { bos: "Programın düğmesi", yeni: "Düğme ekle", duzenle: "Düğmeyi düzenle", ad: "Benim düğmem", bulunamadi: "Bu HTML'de düğme bulunamadı.",
+    kendi: { baslik: "Kendi düğmelerim", bos: "Programın düğmesi", yeni: "Düğme ekle", duzenle: "Düğmeyi düzenle", ad: "Benim düğmem", bulunamadi: "Bu HTML'de düğme bulunamadı.",
       html: '<button class="ornek">Düğme</button>', css: `.ornek {
   background: linear-gradient(135deg, #7c3aed, #2563eb);   /* zemin: tek renk de olur */
   color: #ffffff;                      /* yazının rengi */
@@ -301,15 +329,13 @@ sayfalar.tema = (() => {
       s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => { degis(tur, d, h); ciz(); }));
       return s;
     };
-    kutu.append(satir(T.bos, null),
-      ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, ciz, h)), dugme("Sil", "kucuk tehlike", async () => {
+    kutu.append(satir(T.bos, null), ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, ciz, h)), dugme("Sil", "kucuk tehlike", async () => {
         if (!(await onayla(`'${d.ad}' tasarımı silinsin mi? Onu kullanan temalar programınkine döner.`, "Sil", true))) return;
         await py("dugme_sil", d.ad, tur);
         v = await py("temalar");
         tasarimDegis(tur, d.ad, null);
         ciz();
-      }))),
-      esit(dugme(`＋  ${T.yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, h))));
+      }))));
     if (tur === "kendi" && h.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
       const s = secim(KIMDEN, k, x => { degis(k, x, h); s.goster(); }, h);
       kutu.append(aciklama(yazi, "etiket"), s);
@@ -383,10 +409,78 @@ sayfalar.tema = (() => {
     return d;
   }
 
+  // ---- Animasyonlar: her yer bir satır (hareket, tür, süre, eğri); adları ve çizimleri hareket.js, hareket.css ----
+  const cevir = l => Object.fromEntries(Object.entries(l).map(([k, a]) => [k, [a.h, a.t, a.ms, v.egriler[a.e]]]));
+  // Düzenlenen takımla (PC ya da mobil) burada bir kez oynatır
+  function oynat(h, yer, id) {
+    const onceki = [anim, animSayfa];
+    hareketYaz(cevir(h.anim), cevir(h.anim_sayfa));
+    if (yer === "sayfa") sayfaGecis(() => document.getElementById("sayfa"), id, () => {});
+    else if (yer === "acilis") acilisOynat();
+    else if (yer === "kapanis") kapanisOynat().then(perdeKaldir);
+    else if (yer === "kart") document.querySelectorAll(".tema-sekme:not([hidden]) > .kart").forEach((k, i) => gir(k, "kart", i * 120));
+    else if (yer === "pencere") bilgi("Pencereler böyle açılıp kapanır.", "Örnek pencere");
+    else if (yer === "menu") menuAc(...sonNokta, ["Örnek menü", ["Birinci", () => {}], ["İkinci", () => {}], ["Üçüncü", () => {}]]);
+    else if (yer === "panel") gir(document.querySelector(".anim-tablo"), "panel");
+    else bildir("Örnek bildirim", "", 2);
+    setTimeout(() => hareketYaz(...onceki), 50);      // pencere ve menü eklendikten sonra
+  }
+  const acilir = (isim, secenek, secili, sec) => {
+    const son = x => ["yok", "rastgele"].indexOf(x) + 1, s = el("select");
+    s.append(...Object.entries(secenek).sort(([a, x], [b, y]) => son(b) - son(a) || x.localeCompare(y, "tr")).map(([k, ad]) => new Option(ad, k, false, k === secili)));
+    s.setAttribute("aria-label", isim); s.addEventListener("change", () => sec(s.value));
+    return s;
+  };
+  // a: dörtlü; yaz(alan, değer); dugmeler: satırın sonundakiler
+  function animSatiri(isim, yer, a, yaz, ...dugmeler) {
+    const turler = Object.fromEntries(Object.entries(TUR).filter(([k]) => !(["kart", "panel", "bildirim", "acilis"].includes(yer) ? ["git", "ikisi"] : yer === "kapanis" ? ["gel", "ikisi"] : []).includes(k)));      // yalnızca gelişi ya da gidişi olanlar
+    const sure = kaydirici("", 100, 1500, a.ms, x => (x / 1000).toLocaleString("tr", { minimumFractionDigits: 2 }) + " sn", x => yaz("ms", x));
+    sure.giris.step = 20; sure.giris.value = a.ms; dolu(sure.giris); sure.giris.setAttribute("aria-label", isim + ": süre");
+    const s = el("div", "anim-satir");
+    s.append(el("span", "ad", isim), acilir(isim + ": hareket", HAREKET[yer], a.h, x => yaz("h", x)), acilir(isim + ": tür", turler, a.t in turler ? a.t : yer === "kapanis" ? "git" : "gel", x => yaz("t", x)), sure,
+      acilir(isim + ": hız eğrisi", Object.fromEntries(Object.entries(SEKIL).slice(1)), a.e, x => yaz("e", x)), ...dugmeler);
+    return s;
+  }
+  let animMobil = false;                      // PC ve mobil ayrıyken hangisi düzenleniyor
+  function animasyonlar() {
+    const ust = el("div", "ikili"), tablo = el("div", "anim-tablo"), ozel = el("div", "anim-tablo");
+    const cizAnim = () => {
+      const ayri = "anim" in t.mobil, h = ayri && animMobil ? t.mobil : t;
+      const kutucuk = onayKutusu("PC + mobil", !ayri, ortak => {
+        for (const k of ["anim", "anim_sayfa"]) if (ortak) delete t.mobil[k]; else t.mobil[k] = t[k];
+        kirlet(); cizAnim();
+      });
+      ust.replaceChildren(ayri ? secenekler([{ k: false, ad: "Bilgisayar" }, { k: true, ad: "Telefon" }], animMobil, x => { animMobil = x; cizAnim(); }) : el("span"), kutucuk);
+      const baslik = el("div", "anim-satir anim-bas");
+      baslik.append(...["", "Hareket", "Tür", "Süre", "Hız eğrisi", ""].map(x => el("span", null, x)));
+      tablo.replaceChildren(baslik, ...Object.entries(YERLER).map(([yer, isim]) => animSatiri(isim, yer, h.anim[yer],
+        (k, x) => degis("anim", { ...h.anim, [yer]: { ...h.anim[yer], [k]: x } }, h), dugme("▶  Oynat", "kucuk", () => oynat(h, yer, "")))));
+      const pc = ayri && animMobil ? {} : Object.fromEntries(durumu.sayfalar.map(p => [p.id, p.ad])), tel = ayri && !animMobil ? {} : TEK, adlar = { ...pc, ...tel };
+      const ek = acilir("Sayfa seç", {}, "", id => { degis("anim_sayfa", { ...h.anim_sayfa, [id]: { ...h.anim.sayfa } }, h); cizAnim(); });
+      ek.append(new Option("＋  Sayfa ekle…", ""), ...[["Bilgisayar", pc], ["Telefon", tel]].map(([ad, l]) => {
+        const g = el("optgroup"); g.label = ad;
+        g.append(...Object.entries(l).filter(([id]) => !(id in h.anim_sayfa)).map(([id, x]) => new Option(x, id)));
+        return g;
+      }).filter(g => g.children.length));
+      ek.value = "";
+      ozel.replaceChildren(...Object.entries(h.anim_sayfa).filter(([id]) => id in adlar).map(([id, a]) => {
+        const sil = dugme("✕", "kucuk", () => { const { [id]: _, ...kalan } = h.anim_sayfa; degis("anim_sayfa", kalan, h); cizAnim(); });
+        sil.title = "Genel geçişe dön"; sil.setAttribute("aria-label", adlar[id] + ": genel geçişe dön");
+        const oyna = dugme("▶", "kucuk", () => oynat(h, "sayfa", id)); oyna.title = "Oynat"; oyna.setAttribute("aria-label", adlar[id] + ": oynat");
+        return animSatiri((id in TEK ? "Telefon: " : "") + adlar[id], "sayfa", a, (k, x) => degis("anim_sayfa", { ...h.anim_sayfa, [id]: { ...h.anim_sayfa[id], [k]: x } }, h), oyna, sil);
+      }), ek);
+    };
+    cizAnim();
+    const p = kart("Animasyonlar", ipucu("Hareket sayfanın ya da kutunun nasıl geldiğini, tür bu sırada nasıl belirip kaybolduğunu, hız eğrisi nasıl hızlanıp yavaşladığını seçer; üçü birbirinden bağımsızdır. Program tepsiden dönerken açılış yarı sürede oynar."), ust, tablo);
+    if (azHareket.matches) p.insertBefore(aciklama("Windows'ta animasyon efektleri kapalı olduğu için hiçbiri oynamaz. Açmak için: Windows Ayarlar > Erişilebilirlik > Görsel efektler.", "uyari"), ust);
+    return [p, kart("Sayfaya özel geçişler", ipucu("Eklemediğin sayfalar yukarıdaki Sayfa geçişi ile açılır. Gidilen sayfanın geçişi oynar."), ozel)];
+  }
+
   function ciz() {
     const secili = v.temalar.find(x => x.ad === v.secili) || v.temalar.find(x => x.ad === "Mor");
     ad = secili.ad; benim = secili.benim; t = { ...secili.t, mobil: { ...secili.t.mobil } }; kirli = false;
-    for (const [f, adres] of Object.entries(v.font_dosyalari)) fontYukle(f, adres);
+    fontlariYukle(v.font_dosyalari);
+    fontListeleri.clear();
 
     liste = el("div", "tema-liste");
     const dugmeler = el("div", "tema-dugmeler");
@@ -408,49 +502,71 @@ sayfalar.tema = (() => {
     adGirisi.setAttribute("aria-label", "Temanın adı");
     adGirisi.addEventListener("input", () => kirlet());
     const adSatiri = el("div", "dizi tema-ad");
-    adSatiri.append(adGirisi);
+    not = aciklama("");
+    adSatiri.append(adGirisi, not);
     const silDugme = dugme("🗑  Sil", "tehlike", async () => {
       if (await onayla(`'${ad}' teması silinsin mi?`, "Sil", true)) sirala(async () => { gorunumYaz(await py("tema_sil", ad)); await tazele(); });
     });
     if (benim) adSatiri.append(silDugme);
-    not = aciklama("");
     kirlet(false);
 
-    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x, ms = x => x ? x + " ms" : "Kapalı";
-    const kendiBas = el("div");
-    kendiBas.append(el("div", "baslik-alt", "Kendi düğmelerim"),
-      ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."));
+    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, ms = x => x ? x + " ms" : "Kapalı";
     const dene = el("div", "dizi esit"), satir = el("div", "satir"), bos = () => {};
-    dene.style.setProperty("--n", 5);
-    dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
+    dene.style.setProperty("--n", 3);
+    dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
-    const duzen = el("div", "tema-sayfa");
-    duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), kart("Seçili tema", adSatiri, not,
-      ipucu("PC + mobil kutucuğu açıkken ayar hem bilgisayarda hem telefonda geçerlidir. Kapatınca altında telefonun kendi ayarı açılır; o ayar burada önizlenmez, Kaydet'e basınca telefonda görünür."),
-      el("div", "baslik-alt", "Renkler"), uyumNot, renkler(),
-      el("div", "baslik-alt", "Yazı tipi"), ikili("Yazı tipi", ["font"], yaziTipi),
-      el("div", "baslik-alt", "Köşeler"),
-      ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose),
-      ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
-      el("div", "baslik-alt", "Düğme animasyonları"),
-      ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
-      ikiliSecim("Üzerine gelince", USTUNE, "ustune"), ikiliSecim("Üzerine gelince: animasyon şekli", SEKIL, "ustune_sekil"),
-      ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms), ikiliAyar("En uzun süre", "ustune_enuzun", 0, 30, x => x ? x + " sn" : "Sınırsız"),
-      ikiliAyar("Parlama", "hover", 0, 100, yuzde),
-      ikiliSecim("Tıklayınca", BASINCA, "basinca"), ikiliSecim("Tıklayınca: animasyon şekli", SEKIL, "basinca_sekil"),
-      ikiliAyar("Animasyon süresi", "basinca_ms", 0, 400, ms), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde),
-      ikili("Kendi düğmelerim", ["kendi", "kendi_renk", "kendi_kose", "kendi_hareket"], (h, ciz) => kendiBolum("kendi", h, ciz), kendiBas),
-      el("div", "baslik-alt", "Kaydırıcılar"),
-      ikiliSecim("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"),
-      ikiliSecim("Yatay: yüzde kaydırıcıları", SURGU, "surgu"),
-      el("div", "baslik-alt", "Kendi kaydırıcılarım"),
-      ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: ekolayzırın bantları, listelerin ve sayfaların kaydırma çubukları, telefondaki yatay ızgaranın kaydırıcıları. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
-      ...[["kendi_yatay", "Yatay: yüzde kaydırıcıları"], ["kendi_dikey", "Dikey: ekolayzır, kaydırma çubukları ve telefondaki yatay ızgara"]].map(([tur, yazi]) =>
-        ikili(yazi, [tur], (h, ciz) => kendiBolum(tur, h, ciz), aciklama(yazi, "etiket"))),
-      el("div", "baslik-alt", "Arka plan"), arkaPlan(),
-      el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
+    const genis = k => { k.classList.add("genis"); return k; };
+    const kendi = (tur, ...ek) => ikili(TASARIM[tur].baslik, [tur, ...ek], (h, ciz) => kendiBolum(tur, h, ciz), ciz => dugme(`＋  ${TASARIM[tur].yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, t)));
+    const SEKMELER = {
+      "Renkler": [genis(kart("Renkler", uyumNot, renkler()))],
+      "Tasarım": [
+        kart("Kart tasarımı", ipucu("Panellerin ve pencerelerin yalnızca dış çizimi değişir, renkler temanınkidir. Minimal, Köşebent, Yan bant ve Teknik hep köşelidir; Fütüristik, Piksel ve Bilet'te kart köşesi ayarı kesiğin boyudur."),
+          ikiliSecim("Çizim", KART, "kart_tasarim")),
+        kart("Başlık tasarımı", ikiliSecim("Çizim", BASLIKTA, "baslik_tasarim"), ikiliSecim("Yeri", YER, "baslik_yer")),
+        genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
+      "Yazı tipi": [
+        yaziPaneli("Başlıklar", "baslik", "baslik_font", 160, ipucu("Sayfa, panel ve pencere başlıkları.")),
+        yaziPaneli("Yazılar", "yazi", "font", 130, ipucu("Başlık dışındaki bütün yazılar; Işıklar'daki oda çizimi de bunu kullanır. Düğmeler ve satır adları seçtiğin kalınlıktan bir kademe daha kalın yazılır.\n\nHer yazı tipinde bütün kalınlıklar yoktur: olmayanda 600'ün altı aynı görünür, 600 ve üstünü program kendisi kalınlaştırır.\n\nEklediğin yazı tipi Duvar kağıdı sayfasının listesinde de çıkar."))],
+      "Düğmeler": [
+        kart("Üzerine gelince", ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
+          ikiliSecim("Animasyon", USTUNE, "ustune"), ikiliListe("Animasyon şekli", SEKIL, "ustune_sekil"), ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms),
+          ikiliAyar("En uzun süre", "ustune_enuzun", 0, 30, x => x ? x + " sn" : "Sınırsız"), ikiliAyar("Parlama", "hover", 0, 100, yuzde)),
+        kart("Tıklayınca", ikiliSecim("Animasyon", BASINCA, "basinca"), ikiliListe("Animasyon şekli", SEKIL, "basinca_sekil"), ikiliAyar("Animasyon süresi", "basinca_ms", 0, 400, ms), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde)),
+        kart("Dene", dene, satir),
+        kart("Kendi düğmelerim", ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."),
+          kendi("kendi", "kendi_renk", "kendi_kose", "kendi_hareket"))],
+      "Kaydırıcılar": [
+        kart("Yatay kaydırıcılar", ipucu("Programdaki ve telefondaki yüzde kaydırıcıları. HTML ve CSS ile kendi kaydırıcını da ekleyebilirsin; ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
+          ikiliSecim("Görünüm", SURGU, "surgu"), kendi("kendi_yatay")),
+        kart("Dikey kaydırıcılar", ipucu("Listelerin ve sayfaların kaydırma çubukları. Kendi tasarımın bunlarla birlikte ekolayzırın bantlarında ve telefondaki yatay ızgaranın kaydırıcılarında da kullanılır."),
+          ikiliSecim("Görünüm" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"), kendi("kendi_dikey"))],
+      "Animasyonlar": animasyonlar().map(genis),
+      "Arka plan": [genis(kart("Arka plan", arkaPlan()))],
+    };
+    const duzen = el("div", "tema-sayfa"), sag = el("div", "tema-sag"), ust = el("section", "kart tema-ust"), sekmeler = el("div", "dizi esit tema-sekmeler"), icerik = {};
+    const sekmeAc = ad => {
+      acikSekme = ad;
+      for (const [k, d] of Object.entries(icerik)) {
+        d.hidden = k !== ad;
+        d.sekme.classList.toggle("secili", k === ad); d.sekme.setAttribute("aria-selected", k === ad);
+      }
+    };
+    sekmeler.setAttribute("role", "tablist"); sekmeler.style.setProperty("--n", Object.keys(SEKMELER).length);
+    for (const [k, paneller] of Object.entries(SEKMELER)) {
+      const d = icerik[k] = el("div", "tema-sekme"), b = d.sekme = dugme(k, "", () => sekmeAc(k));
+      b.setAttribute("role", "tab"); d.setAttribute("role", "tabpanel"); d.setAttribute("aria-label", k);
+      d.append(...paneller);
+      d.addEventListener("ac", () => sekmeAc(k));      // aramadan gelindi (ortak.js: panelAc)
+      sekmeler.append(b);
+    }
+    sekmeAc(acikSekme);
+    ust.append(el("h2", null, "Seçili tema"), adSatiri,
+      ipucu("PC + mobil kutucuğu açıkken ayar hem bilgisayarda hem telefonda geçerlidir. Kapatınca altında telefonun kendi ayarı açılır; o ayar burada önizlenmez, Kaydet'e basınca telefonda görünür."), sekmeler);
+    sag.append(ust, ...Object.values(icerik));
+    duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), sag);
     kok.replaceChildren(duzen);
     listeCiz();
+    liste.children[v.temalar.indexOf(secili)].scrollIntoView({ block: "nearest" });
   }
   const tazele = async () => { v = await py("temalar"); ciz(); };
 

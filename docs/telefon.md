@@ -3,7 +3,8 @@
 > Bütününü okuma. Konular: `grep -n '^## ' docs/telefon.md`. Tek konu: `awk '/^#/{p=/başlıktan bir söz/}p' docs/telefon.md`.
 
 ## Telefon kumandası (13.15)
-- `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`, `halka.js`; `kopru.js` yüklemez, `ortak.css`, `stil.css` ve `gorunum.js` ortaktır; elle denenir).
+- `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`, `halka.js`; `kopru.js` yüklemez, `ortak.css`, `stil.css`, `cizim.css`, `hareket.css` / `.js` ve `gorunum.js` ortaktır; elle denenir).
+- Animasyonlar (`docs/arayuz.md`): sayfa, PC sekmesi ve tuş ızgarası değişince bütün ekran geçer (`sayfaGecis(EKRAN, ad, değiştir)`), alt menü yerinde durur. Bilgisayarda "PC + mobil" kapatılırsa telefonunkiler ayrıdır.
 - Tema `GET /` yanıtında sayfaya yazılır (`/*GORUNUM*/`), sonra yoklamayla (`durum`) güncellenir.
 
 ## Yoklama (tek istek)
@@ -19,8 +20,11 @@
 ## Android uygulaması (13.21)
 - `android/` (tek Activity'li WebView kabuğu, Gradle yok: `derle.sh`; `MainActivity.java` pencere, izinler ve köprü; `Bul.java` arama, tünel notu ve davetle eşleşme; `Istek.java` HTTP istekleri; `Denetim.java` adres, davet ve not imzası denetimi; `Nv21.java` kamera karesinin çevrimi; `window.Kabuk`: `oku` / `yaz` / `bul` (son IP ile ağ aynı anda, sonra tünel) / `uyandir` / `evde(ip)` (telefon bilgisayarla aynı ağda mı) / `git` / `davet` / `davetYanit` / `basaDon` / `surum` / `guncelle` (2.7, `Guncelleme.java`: bilgisayardaki APK'yı indirir, Android'in kurulum onayını açar; soran `telefon.js` `surumDenetle`)).
 
+- Açılış ve kapanış animasyonu (3.00): `telefon.js` temanınkini `Kabuk.yaz("anim")` ile saklar; açılış ekranı `acilisOynat`, geri tuşu `MainActivity.onBackPressed` → `kapanisOynat`. Süreyi uygulama sayar (`Denetim.kapanisMs`), ikinci basış beklemez, geri dönülünce açılış yarı sürede oynar.
+- Sürüm adı numaradan türetilir (`surumDenetle`): 23 → 2.20, 24 → 3.00, 25 → 3.01.
+
 ## Bağlanma ekranı (2.12)
-- ışıklı fan halkası `arayuz/telefon/halka.js` (`halkaKur(kap, yer)` → `yaz(durum, hane)`); açılış ekranı (`assets/index.html` `goster`) ve kod ekranı (`telefon.js` `kodYaz`) ortak kullanır, `derle.sh` APK'ya kopyalar: değişince APK da yeniden derlenir.
+- ışıklı fan halkası `arayuz/telefon/halka.js` (`halkaKur(kap, yer)` → `yaz(durum, hane)`); açılış ekranı (`assets/index.html` `goster`) ve kod ekranı (`telefon.js` `kodYaz`) ortak kullanır, `derle.sh` APK'ya kopyalar (`hareket.js`, `hareket.css` ve `ikon.png` ile): değişince APK da yeniden derlenir.
 - Bilgisayar bulunamadıkça arama seyrekleşir (`bulundu`: ilk 1 dk 1 sn, sonraki 5 dk 5 sn, sonra 15 sn) ve halka yavaşlar (`yavasla`, yalnızca açılış ekranında); dokunmak ya da ekrana dönmek (`uyan`) sıfırlar.
 
 ## Android uygulamasını derleme ve yayınlama

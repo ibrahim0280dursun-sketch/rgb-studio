@@ -2,7 +2,7 @@
 Kopru.duvar olarak sayfaya açılır: editor.js py("kaydet", ...) -> pywebview.api.duvar.kaydet(...).
 
 Dosyalar: ekran.py (bağlı ekranlar), kutuphane.py (WE kütüphanesi, scene.pkg görseli), proje.py (kaydet / aç / uygula).
-Bağlı olduğu modüller: duvar (Steam klasörleri), ayarlar (APP_DIR), surec (Wallpaper Engine açık mı)
+Bağlı olduğu modüller: duvar (Steam klasörleri), ayarlar (APP_DIR), surec (Wallpaper Engine açık mı), yazitipi
 """
 
 import base64
@@ -18,6 +18,7 @@ from functools import cached_property
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import quote, unquote, urlsplit
 
+from .. import yazitipi
 from . import ekran, kutuphane, proje
 
 for _uz, _tur in ((".js", "text/javascript"), (".mjs", "text/javascript"), (".css", "text/css"), (".svg", "image/svg+xml")):
@@ -157,6 +158,12 @@ class Duvar:
     def ekranlar(self):
         return ekran.ekranlar()
 
+    def fontlar(self):
+        """Yazı tipi seçimi: Tema sayfasında eklenenler üstte, sonra bilgisayarda kurulu olanlar."""
+        ekli = yazitipi.dosyalar()
+        ust = [ad for ad, *_ in ekli]
+        return {"adlar": ust + [ad for ad in yazitipi.liste() if ad not in ust], "dosyalar": ekli}
+
     def degisti(self, kirli):
         self._kirli = bool(kirli)
 
@@ -270,7 +277,7 @@ class Duvar:
         sayi = len(tasarim["ekranlar"])
         ayri = bool(self._klasorler) and sayi not in self._klasorler
         try:
-            klasor = self._klasorler[sayi] = proje.kaydet(tasarim, self._dosyalar[kimlik], self._klasorler.get(sayi), ekler=self._dosyalar, kare=self._resim(kare))
+            klasor = self._klasorler[sayi] = proje.kaydet(tasarim, self._dosyalar[kimlik], self._klasorler.get(sayi), ekler=self._dosyalar, kare=self._resim(kare), fontlar=yazitipi.yollar())
             self._dosyalar[kimlik] = proje.oku(klasor)[1]               # sonraki kayıtta büyük video yeniden kopyalanmasın
         except (ValueError, OSError) as e:
             return {"hata": f"Kaydedilemedi: {e}"}

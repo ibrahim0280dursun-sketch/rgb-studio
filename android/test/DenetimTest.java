@@ -76,6 +76,9 @@ class DenetimTest {
         for (String ip : new String[] {"10.0.0.5", "127.0.0.1", "192.168.1.20", "172.16.0.1", "172.31.255.254"}) assert Denetim.ozelIp(ip) : ip;
         for (String ip : new String[] {null, "", "8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.1.1", "10.1.2", "192.168.1", "192.168.1.2.3", "10.1.2.3.4",
             "10.0.0.5.ornek.com", "10.0.0.5:80", "bilgisayar"}) assert !Denetim.ozelIp(ip) : ip;
+        String anim = "{\"acilis\":[\"isik\",\"yok\",1000,\"ease\"],\"kapanis\":[\"%s\",\"yok\",%s,\"steps(4)\"]}";
+        assert Denetim.kapanisMs(String.format(anim, "tv", "450")) == 450 && Denetim.kapanisMs(String.format(anim, "tv", "90000")) == 1500;
+        assert Denetim.kapanisMs(String.format(anim, "yok", "450")) == 0 && Denetim.kapanisMs("") == 0 && Denetim.kapanisMs("{\"kapanis\":[]}") == 0;
         String[] d = Denetim.davet("rgbstudio://ornek-deneme.trycloudflare.com/ABCDefgh_123-456");
         assert ADRES.equals(d[0]) && "ABCDefgh_123-456".equals(d[1]);
         for (String b : new String[] {"null", "", "https://ornek-deneme.trycloudflare.com/ABCDefgh_123-456", "rgbstudio://ornek.com/ABCDefgh_123-456",

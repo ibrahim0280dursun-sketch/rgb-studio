@@ -19,7 +19,7 @@ const sahneCizim = (() => {
     c.fillStyle = g; c.fillRect(x + 7, y + 7, w - 14, h - 14);
     c.strokeStyle = "#4a4e59"; c.lineWidth = 1 / k; c.strokeRect(x, y, w, h);
     c.save();
-    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#8d97ab"; c.font = `600 ${Math.min(w, h) * .12}px Segoe UI`;
+    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#8d97ab"; c.font = `600 ${Math.min(w, h) * .12}px ${yaziTipi()}`;
     c.fillText(boyut.replace("Laptop ", ""), x + w / 2, y + h / 2);
     c.restore();
   }

@@ -66,7 +66,7 @@ d = k.durum(); json.dumps(d)
 assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6"
 assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
-assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
+assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["tema"]["--yazi-tipi"] == '"Segoe UI", "Segoe UI", sans-serif' and d["font_dosyalari"] == []
 assert [(p["id"], p["ad"]) for p in d["sayfalar"]] == [("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"),
     ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"),
     ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem")]
@@ -127,12 +127,12 @@ k.tema_sil("Duvarlı"); assert app.s["theme"] == "Mor" and not app.user_themes
 
 # --- 4a2) Tema sayfası: kaydetme, doğrulama, eski ayarlardan geçiş, yazı tipi dosyası
 v = k.temalar(); json.dumps(v)
-assert len(v["anahtarlar"]) == 11 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Karanlık", "Mor"] and "Segoe UI" in v["fontlar"]
+assert len(v["anahtarlar"]) == 11 and [x["ad"] for x in v["temalar"]] == ["Aydınlık", "Cam", "Fütüristik", "Karanlık", "Minimal", "Mor"] and "Segoe UI" in v["fontlar"]
 assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(None, " ", _mor)
 g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
 c = g["tema"]; assert app.s["theme"] == "Deneme" and c["--vurgu"] == "#11223380" and c["--ustune"] == "2.0" and c["--basinca"] == "0.0"
-assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["font"] == "Segoe UI"
+assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["tema"]["--yazi-tipi"] == '"Segoe UI", "Segoe UI", sans-serif'
 assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px"
 o = k.tema_onizle({**_mor, "kart_kose": 0, "cubuk": "neon", "surgu": "<x>"}); assert o["cubuk"] == "neon" and o["surgu"] == "klasik"
 assert o["tema"]["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
@@ -148,11 +148,34 @@ son = json.dumps(s); r.upgrade_settings(s); assert json.dumps(s) == son and r.th
 s = {"theme": "Mor", "ui_shape": "hafif", "ui_bg": "duz", "ui_bg_alpha": 40, "ui_blur": 14}
 r.upgrade_settings(s); assert s["theme"] == "Mor" and s["user_themes"] == []                     # hiç değiştirilmemiş: kopya yok
 _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
-_css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css"))
+_css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css", "cizim.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz") or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
-assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu")] == [15, 15, 12, 12]
+    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith(("_sekil", "_italik")) or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu", "kart_tasarim", "baslik_tasarim", "baslik_yer")] == [15, 15, 12, 12, 15, 15, 3]
+# kart ve başlık çizimi: yeni temada bugünkü hâl, bilinmeyen değer oraya döner, kodla taşınır; hazır temalar ayarlarıyla gelir ve eksiksizdir
+_ciz = lambda t: (t["kart_tasarim"], t["baslik_tasarim"], t["baslik_yer"])
+assert _ciz(_mor) == _ciz(r.theme_full({**_mor, "kart_tasarim": "<x>", "baslik_tasarim": ["neon"], "baslik_yer": 5})) == ("klasik", "sade", "sol")
+x = {**_mor, "kart_tasarim": "bilet", "baslik_tasarim": "kesik", "baslik_yer": "sag", "mobil": {"kart_tasarim": "neon", "baslik_yer": "x"}}
+x = r.theme_from_text(r.theme_to_code("Çizim", x))[1]; assert _ciz(x) == ("bilet", "kesik", "sag") and x["mobil"] == {"kart_tasarim": "neon", "baslik_yer": "sol"}
+assert _ciz(k.tema_onizle(x)) == ("bilet", "kesik", "sag") and "#" not in _css.split("kart ve başlık çizimleri")[1].split("---- Başlık ----")[0].replace("#fff", "").replace("#000", "").replace("#pencere", "").replace("#sayfa", "")      # renk temadan gelir
+# animasyonlar: yeni temada varsayılan; bozuk ya da paylaşılan temadan gelen bilinmeyen değer varsayılana döner, süre sınıra çekilir; Python, hareket.js ve hareket.css aynı listeyi bilir
+from studio import tema as _tm, uygulama as _uyg
+_ilk = {y: d for y, (_, d) in _tm.ANIM.items()}
+assert _mor["anim"] == _ilk and _mor["anim_sayfa"] == {} and all(_tm.anim_temizle(d, y) == d for y, d in _ilk.items())
+for _b in ([], "x", 5, {"sayfa": 5, "yer": {}}, {"sayfa": {"h": ["kup"], "t": {}, "ms": "NaN x", "e": "kendi"}}): assert r.theme_full({**_mor, "anim": _b, "anim_sayfa": _b})["anim"] == _ilk, _b
+x = r.theme_full({**_mor, "anim": {"sayfa": {"h": "kup", "t": "film", "ms": 1e9, "e": "sekerek"}, "kart": {"h": "kup", "ms": -5}, "menu": {"ms": 10 ** 400}}, "anim_sayfa": {"ses": {"h": "saat"}, "yok": {"h": "saat"}, "pc": 7}, "mobil": {"anim_sayfa": {"kip": {"h": "daire"}}}})
+assert x["anim"]["sayfa"] == {"h": "kup", "t": "film", "ms": 1500, "e": "sekerek"} and x["anim"]["kart"] == {**_ilk["kart"], "ms": 100} and x["anim"]["menu"] == _ilk["menu"]
+assert x["anim_sayfa"] == {"ses": {**_ilk["sayfa"], "h": "saat"}, "pc": _ilk["sayfa"]} and x["mobil"] == {"anim_sayfa": {"kip": {**_ilk["sayfa"], "h": "daire"}}}
+assert r.theme_from_text(r.theme_to_code("A", x))[1] == x and k._gorunum(x)["anim"]["sayfa"] == ["kup", "film", 1500, r.EGRILER["sekerek"]] and k._gorunum(x, telefondan=True)["anim_sayfa"] == {"kip": ["daire", "ikisi", 380, r.EGRILER["inis"]]}
+assert _tm.SAYFALAR[:12] == tuple(i for i, _ in _uyg.PAGES) and all(f"{i}: " in _js for i in _tm.SAYFALAR[12:])
+_hjs, _hcss = (open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("hareket.js", "hareket.css"))
+_adlar = lambda ad: set(__import__("re").findall(r"(\w+): \"", _hjs.split(f"{ad} = {{")[1].split("};")[0].split("acilis: PERDE")[0]))
+assert _adlar("GELIS") == set(_tm.ANIM["kart"][0]) and _adlar("PERDE") == set(_tm.ANIM["acilis"][0]) and _adlar("HAREKET") == set(_tm.ANIM["sayfa"][0]) and _adlar("TUR") == set(_tm.TURLER)
+for _h in _tm.ANIM["sayfa"][0][:-2]: assert f"html[data-gecis={_h}] {{" in _hcss, _h
+for _o, _y in (("gi", "kart"), ("ga", "acilis")): assert all(f"@keyframes {_o}-{_h} {{" in _hcss for _h in _tm.ANIM[_y][0] if _h not in ("rastgele", "yok")), _o
+assert all(f"html[data-gecis-tur={t}]" in _hcss and (f"@keyframes gt-{t} {{" in _hcss or t in ("gel", "git", "ikisi")) for t in _tm.TURLER[1:])
+for ad, t in r.BUILTIN_THEMES.items(): assert {a: r.theme_full(t)[a] for a in t} == t and "heading" in t, ad
 # animasyon süresi, şekli ve en uzun süresi: üzerine gelme ile tıklamanınki ayrı; tekrarlayan animasyon süre dolunca tam turda durur
 _anim = lambda **x: [k.tema_onizle({**_mor, "ustune": "nabiz", "anim_ms": 100, **x})["tema"][a] for a in ("--ustune-tur", "--ustune-tekrar")]
 assert _anim() == ["600ms", "5"] and _anim(ustune_enuzun=0) == ["600ms", "infinite"] and _anim(anim_ms=0) == ["0ms", "infinite"]
@@ -283,7 +306,16 @@ yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
 _f = _os.path.join(_we, "Güzel 'Yazı'.ttf"); open(_f, "wb").write(b"\x00\x01\x00\x00veri")
 k._dosya = lambda **a: _f
 assert k.font_ekle() == {"ad": "Güzel Yazı"} and "Güzel Yazı" in k.temalar()["fontlar"]
-assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosya"] == "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf"; k.tema_sil("Yazılı")
+assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosyalari"] == [["Güzel Yazı", "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf", False]]; k.tema_sil("Yazılı")
+_tablo = lambda *adlar: b"\0\1\0\0" + len(adlar).to_bytes(2, "big") + bytes(6) + b"".join(a + bytes(12) for a in adlar)      # .ttf'nin başı: tablo listesi
+for _d, _b in (("Tek.ttf", _tablo(b"glyf", b"head")), ("Çok.ttf", _tablo(b"fvar", b"glyf")), ("Kısa.ttf", b"\0\1\0\0"), ("Sıkışık.woff2", b"wOF2" + bytes(40))):
+    open(_os.path.join(yazitipi.KLASOR, _d), "wb").write(_b)
+assert {ad: d for ad, _, d in yazitipi.dosyalar()} == {"Güzel Yazı": False, "Tek": False, "Çok": True, "Kısa": False, "Sıkışık": False} and not yazitipi.degisken("yok.ttf")
+g = k._gorunum({**_mor, "font": "Tek", "baslik_font": "Çok", "yazi_boy": 9e9, "yazi_kalin": "x", "baslik_boy": 120, "baslik_kalin": 900, "baslik_italik": "italic", "yazi_italik": "a;b"})      # başlıklar ve yazılar ayrı
+assert [f[0] for f in g["font_dosyalari"]] == ["Tek", "Çok"] or [f[0] for f in g["font_dosyalari"]] == ["Çok", "Tek"]
+assert [g["tema"][f"--{y}-{x}"] for y in ("yazi", "baslik") for x in ("tipi", "oran", "kalin", "bicim")] == ['"Tek", "Segoe UI", sans-serif', "1.3", "400", "normal", '"Çok", "Segoe UI", sans-serif', "1.2", "900", "italic"]
+assert r.theme_full({**_mor, "baslik_font": 'a";}'})["baslik_font"] == "" and k._gorunum(_mor)["tema"]["--baslik-tipi"] == k._gorunum(_mor)["tema"]["--yazi-tipi"]
+_g = k._gorunum({**_mor, "mobil": {"baslik_font": "Çok", "baslik_boy": 150}}, telefondan=True); assert _g["tema"]["--baslik-oran"] == "1.5" and _g["font_dosyalari"][0][0] == "Çok"      # telefona ayrı
 open(_f, "wb").write(b"<html>"); assert "hata" in k.font_ekle()                                     # yazı tipi değil
 k._dosya = lambda **a: None; assert k.font_ekle() is None
 del k._dosya
@@ -742,7 +774,7 @@ const py = async (ad, a, elde) => {
 const esit = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b)); };
 const hepsi = ["durum", "isiklar", "ses_durum", "calan", "tel_tuslar", "tel_anahtarlar"], sil = () => { for (const k in say) delete say[k]; }, turla = async () => { sil(); tur++; await yokla(); await bekle(); await bekle(); };
 (async () => {
-  await turla(); esit(say, { tel_yokla: 1, tema: 1, uzak: 1 }); esit(istenen, hepsi); esit(cizim, 1);
+  await turla(); esit(say, { tel_yokla: 1, tema: 1, anim: 1, uzak: 1 }); esit(istenen, hepsi); esit(cizim, 1);
   esit([gucAcik, isik.n, ses.n, klavye.n, anahtarlar.n, calan.kapak], [true, 1, 1, 1, 1, "resim"]);
   // değişmeyen parça eldekiyle yeniden yazılır (sayfa kendi kopyasını değiştirmiş olabilir), boş kalmaz; resim yeniden gelmez
   for (let i = 0; i < 2; i++) { gucAcik = false; isik.n = 9; ses = null; await turla(); esit(say, { tel_yokla: 1 }); esit([gucAcik, isik.n, ses.n, calan.kapak], [true, 1, 1, "resim"]); }
@@ -954,7 +986,7 @@ assert json.loads(r.olay_js(*_b[0])[len('olay("bildiri", '):-1]) == {"metin": "'
 app.layout_presets.pop()
 if shutil.which("node"):
     _js = open(_os.path.join(r.UI_DIR, "kopru.js"), encoding="utf-8").read()
-    _js = "let yazan, kur = null; const setTimeout = (f) => (kur = f, 1), clearTimeout = () => { kur = null; };\n" + _js[_js.index("let asilDurum"):_js.index("function durumCiz")] + """
+    _js = "const gir = () => {}, document = { getElementById() {} }; let yazan, kur = null; const setTimeout = (f) => (kur = f, 1), clearTimeout = () => { kur = null; };\n" + _js[_js.index("let asilDurum"):_js.index("function durumCiz")] + """
 const durumCiz = (m) => { yazan = m; }, esit = (a) => { if (yazan !== a) throw new Error(yazan + " != " + a); };
 bildir("şema", "ok", 6); durumYaz("Bağlı 5", "ok"); esit("Bağlı 5");
 bildir("şema", "ok", 6); esit("şema"); kur(); esit("Bağlı 5");
@@ -966,17 +998,18 @@ assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run(
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
 # olay döngüsünün bir turu sahte pencereyle: gizliyken gelen olay birikir (türün sonuncusu), gösterilince sırayla gider; gizli sayfa bir kez uyutulur
 from studio import pencere as _p
+_p.animasyon_acik = lambda: True      # GitHub'ın Windows'unda animasyon efektleri kapalı
 _js, _uyku = [], []
 _w = _ty.SimpleNamespace(evaluate_js=_js.append, show=lambda: None, restore=lambda: None, hide=lambda: None)
 _api = _ty.SimpleNamespace(_loaded=True, _sahne_acik=False, _telefon=None)
-app.uiq.queue.clear(); _pen = _p.Pencere(app, _api, _w); _pen._sayfa_gorunsun = lambda acik: None
+app.uiq.queue.clear(); _pen = _p.Pencere(app, _api, _w); _pen._sayfa_gorunsun = lambda acik: None; _saydam = []; _pen._saydam = _saydam.append; _pen._solma = lambda sn, gidis: None
 _pen.uyut = lambda: (_uyku.append(1), setattr(_pen, "gizlendi", None))
 def _tur(*olaylar):
     for o in olaylar: app.uiq.put(o); _pen.adim()
 _tur(("status", ("görünürken", "ok"))); assert len(_js) == 1 and "görünürken" in _js[0]; _js.clear()
 _pen.gizle(); _tur(("status", ("bir", "ok")), ("error", "iki"), ("status", ("üç", "ok"))); assert not _js and not _uyku
 _pen.gizlendi -= _p.UYKU + 1; _tur(("colors", None), ("colors", None)); assert _uyku == [1] and not _js
-_tur(("tray", "page:ses")); assert _js[0].count("window.olay&&") == 3 and "bir" not in _js[0] and _js[0].index("iki") < _js[0].index("üç") < _js[0].index("yenile") and _js[1:] == ['sayfaAc("ses")'], _js
+_tur(("tray", "page:ses")); assert "acilisOynat(.5)" in _js.pop(0) and _js[0].count("window.olay&&") == 3 and "bir" not in _js[0] and _js[0].index("iki") < _js[0].index("üç") < _js[0].index("yenile") and _js[1:] == ['sayfaAc("ses")'], _js
 # canlı kare: aynısı yeniden yollanmaz; sahne değiştiyse sayfa alana kadar, sayfa yenilenince ve pencere dönünce mutlaka yollanır; olay kare beklenirken gecikmez
 _kare, _hata = {"k": {"a": "ff0000"}, "y": False}, []
 def _yolla(js):
@@ -993,6 +1026,24 @@ _kare["y"] = True; assert _kareler() == 3; _kare["y"] = False; assert _kareler()
 r.Kopru.sahne_ac(_api, True); assert _kareler() == 1
 _pen.gizle(); assert _kareler(1) == 0; _pen.goster(); assert _kareler() == 1
 _kare["k"] = {}; _hata.append(1); _kareler(1); _hata.clear(); assert _kareler() == 1
+# kapanış animasyonu: çarpı hemen döner, pencere süre dolunca gizlenir; arada açılırsa gizlenmez; sayfa takılsa da kapanır; Windows kapanırken, kapalıyken ve program kendi kapanırken beklenmez
+del _pen._solma; _gizli = []; _pen.gizle = lambda: (_gizli.append(1), setattr(_pen, "gorunur", False)); _asil = app._theme_colors, app.tray, app.running, app._quit, _p.animasyon_acik, _p.relaunch
+_ms = [300, "tv"]; app._theme_colors = lambda ad: {**_mor, "anim": {y: {"h": _ms[1], "ms": _ms[0]} for y in ("acilis", "kapanis")}}
+app.tray = _ty.SimpleNamespace(notify=lambda *a: None); _pen.gorunur = True; _dur = _th.Event(); _w.evaluate_js = lambda js: _dur.wait(5)
+_api._sahne_acik = False; _bek = lambda f, sn: any(f() or _t.sleep(.01) for _ in range(int(sn * 80)))
+_say = lambda f: (_t0 := _t.perf_counter(), f(), _t.perf_counter() - _t0)[2]
+_saydam.clear(); assert _say(lambda: (_pen.on_closing(), _pen.on_closing())) < .15 and not _gizli and _bek(lambda: _gizli == [1], 2) and _saydam[0] == 1 and _saydam[-1] == 0 and not _pen.gidiyor, _saydam
+_w.evaluate_js = _js.append; _gizli.clear(); _js.clear(); _pen.goster(); assert "acilisOynat(.5)" in _js[-1] and _bek(lambda: _saydam[-1] == 1, 2)
+_pen.on_closing(); _t.sleep(.1); _pen.goster(); _t.sleep(.45); assert not _gizli and _saydam[-1] == 1 and not _pen.gidiyor
+_js.clear(); _pen.goster(); assert "perdeKaldir" in _js[-1]             # zaten açık pencere: animasyon yok
+_ms[1] = "yok"; _pen.on_closing(); assert _bek(lambda: _gizli == [1], .25); _pen.gorunur = True; _ms[1] = "tv"
+_pen.on_closing(); _e = _ty.SimpleNamespace(CloseReason="WindowsShutDown", Cancel=True); _pen._form_kapaniyor(None, _e); _t.sleep(.4); assert not _e.Cancel and _gizli == [1]; _pen.windows_kapaniyor = False
+_yok = []; _w.destroy = lambda: _yok.append(1); app._quit = lambda: None; _p.relaunch = lambda a: None; _api.duvar = _ty.SimpleNamespace(_kirli=False)
+for _a, _sn in (("quit", 0), ("restart", 0), ("quit?", .3)):
+    _pen.gorunur, _pen.kapaniyor, _pen.gidiyor = True, False, False
+    x = _say(lambda: _pen._tepsi(_a)); assert _sn <= x < _sn + .25, (_a, x)
+assert _yok == [1, 1, 1] and _pen.on_closing() is True
+_pen.kapaniyor = _pen.gidiyor = False; _pen.gorunur = True; app._theme_colors, app.tray, app.running, app._quit, _p.animasyon_acik, _p.relaunch = _asil; _w.evaluate_js = _yolla; _api._sahne_acik = True; _kareler()
 _js.clear(); _pen.son_kare = _t.perf_counter() + 5; _th.Timer(0.05, app.uiq.put, [("colors", None)]).start(); _t0 = _t.perf_counter(); _pen.adim(); assert len(_js) == 1 and _t.perf_counter() - _t0 < 2
 
 # --- 6) açılış: pywebview eksikse (güncelleme zip'i paket kurmaz) sorup kurar, pencere açılamazsa nedenini gösterir

@@ -6,10 +6,11 @@
 function gorunumYaz(g) {
   temaYaz(g.tema);
   const kendi = kendiYaz(document.body, "kendi", g.kendi, g) && g.kendi_hareket === "tasarim";
-  for (const k of ["ustune", "basinca", "cubuk", "surgu"]) document.body.dataset[k] = kendi && k.endsWith("a") ? "yok" : g[k];      // görünümleri ortak.css sonunda: body[data-ustune=...] ...
+  for (const k of ["ustune", "basinca", "cubuk", "surgu", "kart_tasarim", "baslik_tasarim", "baslik_yer"]) document.body.dataset[k] = kendi && k.endsWith("a") ? "yok" : g[k];      // görünümleri ortak.css sonunda: body[data-ustune=...] ...
   surguYaz("yatay", g.kendi_yatay);
   if (document.body.classList.toggle("kendi-dikey", surguYaz("dikey", g.kendi_dikey))) document.body.dataset.cubuk = "yok";
-  if (g.font_dosya) fontYukle(g.font, g.font_dosya);
+  fontlariYukle(g.font_dosyalari);
+  hareketYaz(g.anim, g.anim_sayfa);
   arkaplanYaz(g.arkaplan, g.duvar);
 }
 
@@ -18,15 +19,33 @@ function temaYaz(tema) {
   document.querySelector("meta[name=theme-color]")?.setAttribute("content", tema["--zemin"].slice(0, 7));      // telefon tarayıcısının çubuğu
 }
 
+// Panel ve pencere başlığının yazısı kendi öğesine alınır: yeri ve çizimi (cizim.css) yanındaki "?" ve düğmelerden ayrı ayarlanır.
+function basliklariSar() {
+  for (const h of document.querySelectorAll(".kart:not(.tema-ust) > :is(h2, summary):not(.basli), dialog.pencere > h3:not(.basli)")) {
+    const n = [...h.childNodes].find(x => x.nodeType === Node.TEXT_NODE && x.data.trim());
+    if (!n) continue;
+    const yer = document.createElement("span"), yazi = document.createElement("span");
+    yer.className = "bas-yer"; yazi.className = "bas-yazi"; h.classList.add("basli");
+    n.replaceWith(yer); yer.append(yazi); yazi.append(n);
+  }
+}
+document.addEventListener("DOMContentLoaded", () => {
+  basliklariSar();
+  new MutationObserver(basliklariSar).observe(document.body, { childList: true, subtree: true });
+});
+
 // Programa eklenmiş yazı tipi dosyasını sayfaya tanıtır (arayuz/fontlar/; bozuk dosyada Segoe UI kalır).
 const yukluFontlar = new Set();
-function fontYukle(ad, adres) {
-  if (yukluFontlar.has(ad)) return;
-  yukluFontlar.add(ad);
-  const f = new FontFace(ad, `url("${adres}")`);
-  document.fonts.add(f);
-  f.load().catch(() => {});
+function fontlariYukle(liste, kok = "") {
+  for (const [ad, adres, degisken] of liste) {
+    if (yukluFontlar.has(ad)) continue;
+    yukluFontlar.add(ad);
+    const f = new FontFace(ad, `url("${kok + adres}")`, degisken ? { weight: "100 900" } : {});      // tek kalınlıklıyı tarayıcı kendisi kalınlaştırır
+    document.fonts.add(f);
+    f.load().catch(() => {});
+  }
 }
+const yaziTipi = () => getComputedStyle(document.documentElement).getPropertyValue("--yazi-tipi");      // tuvale (canvas) yazılanlar için
 
 // Hareketli arka plan (Tema sayfası): görünümü ortak.css sonunda, body[data-arkaplan=...]
 // "we": Wallpaper Engine'den seçilen duvar kağıdı (Python: _duvar); video oynar; scene'in ana görseli gelene kadar

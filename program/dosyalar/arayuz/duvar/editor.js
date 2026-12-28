@@ -3,9 +3,7 @@
 
 const $ = id => document.getElementById(id), py = (ad, ...a) => parent.pywebview.api.duvar[ad](...a);
 const OGE = { saat: "Saat", tarih: "Tarih", muzik: "Müzik kartı", cubuk: "Ses çubukları", hava: "Hava durumu", metin: "Yazı", resim: "Resim" };
-const FONT = ["Segoe UI", "Segoe UI Light", "Segoe UI Black", "Bahnschrift", "Bahnschrift Condensed", "Arial", "Arial Black", "Calibri", "Cambria", "Candara", "Comic Sans MS",
-  "Consolas", "Constantia", "Courier New", "Franklin Gothic Medium", "Gabriola", "Georgia", "Impact", "Ink Free", "Lucida Console", "Palatino Linotype", "Segoe Print",
-  "Segoe Script", "Sylfaen", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"];
+let fontlar = ["Segoe UI"];      // Python: Duvar.fontlar (Tema sayfasında eklenenler ve bilgisayarda kurulu olanlar)
 const TUR = { scene: "İndirilen: ana görseli açılır", video: "İndirilen: video", web: "İndirilen: web" };
 const VARSAYILAN_AD = "Duvar kağıdım";
 
@@ -219,7 +217,7 @@ function ogeAyar(o) {
     ...(oto ? [] : ciftRenk && (o.ikirenk || o.canli === "akis") || m.iki && !ses ? [renkSec("İkinci renk", o, "renk2")] : []),
     ...(m.kart || o.zemin ? [renkSec("Kart rengi", o, "kart")] : []),
     kaydirici("Görünürlük", o, "gorunurluk", 5, 100, 1, "%"),
-    ...(m.yazi ? [baslik("Yazı"), secim("Yazı tipi", o, "font", FONT.map(f => [f, f])), kaydirici("Harf aralığı", o, "aralik", -10, 60, 1, ""), ...(o.tur === "metin" ? yaziAyar(o) : [kutucuk("Kalın", o, "kalin")])] : []),
+    ...(m.yazi ? [baslik("Yazı"), secim("Yazı tipi", o, "font", (fontlar.includes(o.font) ? fontlar : [o.font, ...fontlar]).map(f => [f, f])), kaydirici("Harf aralığı", o, "aralik", -10, 60, 1, ""), ...(o.tur === "metin" ? yaziAyar(o) : [kutucuk("Kalın", o, "kalin")])] : []),
     ...(o.tur === "metin" ? yaziGruplari(o, yaz2) : []),
     baslik("Efekt"), secim("Efekt", o, "efekt", Object.entries(EFEKT).filter(([k, v]) => resim ? k !== "gokkusagi" : !v.resim).map(([k, v]) => [k, v.ad]), yaz2),
     ...(ef.renk && !oto ? [renkSec("Efekt rengi", o, "efektRenk")] : []),
@@ -614,6 +612,9 @@ window.sayfaGorunur = acik => {
   if (!acik) sahne.kaynak?.pause?.(); else if (!cevirme || $("cevirme").hidden) sahne.kaynak?.play?.();
   sahne.hava.dur(gizli); goster();
 };
-window.temaAl = g => { temaYaz(g.tema); surguYaz("dikey", g.kendi_dikey); if (g.font_dosya) fontYukle(g.font, "../" + g.font_dosya); };
+window.temaAl = g => {
+  temaYaz(g.tema); surguYaz("dikey", g.kendi_dikey);
+  dene(async () => { const f = await py("fontlar"); fontlar = f.adlar; fontlariYukle(f.dosyalar, "../"); });
+};
 
 window.kaydedilmemis = () => kirli;

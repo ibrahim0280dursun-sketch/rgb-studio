@@ -328,7 +328,7 @@ $("deste-sayfa-is").onclick = async () => {
   const ad = el("input", { type: "text", maxLength: 40, ariaLabel: "Yeni şemanın adı", autocomplete: "off" }), govde = el("div", { className: "deste-ayarlar" });
   ad.onkeydown = (o) => { if (o.key === "Enter" && !o.repeat) { o.preventDefault(); $("pencere-evet").click(); } };
   let is = null;                          // seçilen iş, pencere kapanınca yapılır
-  const sec = (f) => { is = f; $("pencere").close(""); };
+  const sec = (f) => { is = f; pencereGitsin($("pencere"), ""); };
   const bizim = () => semalar.filter((x) => x.tum === tum);
   const temizle = async () => {
     if (!await pencere(tum ? "Bütün sayfalardaki tuşlar silinsin mi?" + (deste.yan ? " Sağdaki sabit kaydırıcılar kalır." : "") : `${no + 1}. sayfadaki tuşlar silinsin mi?`, "Temizle")) return;

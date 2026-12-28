@@ -513,7 +513,7 @@ sayfalar.isiklar = (() => {
       c.lineWidth = 1; c.setLineDash([4, 4]);
       cizgi(X0 + cw / 2, Y0, X0 + cw / 2, Y0 + ch); cizgi(X0, Y0 + ch / 2, X0 + cw, Y0 + ch / 2);
       c.setLineDash([]);
-      c.font = "600 10px Segoe UI"; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = "600 10px " + renk.tip; c.textAlign = "center"; c.textBaseline = "middle";
       frac.forEach(([fx, fy], i) => {
         const x = X0 + fx * cw, y = Y0 + fy * ch, r = frac.length > 40 ? 8 : 11;
         c.beginPath(); c.arc(x, y, r, 0, 7);
@@ -1026,11 +1026,11 @@ sayfalar.isiklar = (() => {
     const tk = 5 / o.s, tu = 22 / o.s;
     c.fillRect(geo.en - tk / 2, geo.boy / 2 - tu, tk, 2 * tu); c.fillRect(geo.en / 2 - tu, geo.boy - tk / 2, 2 * tu, tk);
     c.fillRect(geo.en - 1.5 * tk, geo.boy - 1.5 * tk, 3 * tk, 3 * tk);
-    if (alan) { c.font = `600 ${12 / o.s}px Segoe UI`; c.textBaseline = "top"; c.fillStyle = renk.yazi; c.fillText(`${Math.round(geo.en)} × ${Math.round(geo.boy)}`, geo.en + 8 / o.s, geo.boy + 8 / o.s); }
+    if (alan) { c.font = `600 ${12 / o.s}px ${renk.tip}`; c.textBaseline = "top"; c.fillStyle = renk.yazi; c.fillText(`${Math.round(geo.en)} × ${Math.round(geo.boy)}`, geo.en + 8 / o.s, geo.boy + 8 / o.s); }
     const kayan = surukle && surukle.tur === "kutu" ? surukle : bekleyen;
     const kutular = gorunenler(), yer = {};
     let tamAd = null;
-    c.font = `600 ${11 / o.s}px Segoe UI`; c.textBaseline = "bottom";
+    c.font = `600 ${11 / o.s}px ${renk.tip}`; c.textBaseline = "bottom";
     geo.esyalar.forEach((e, i) => {       // ekranlar ve kasalar cihazların arkasında
       const kay = kayan && kayan.esya === i, [, , w, h] = e.kutu, x = e.kutu[0] + (kay ? kayan.dx : 0), y = e.kutu[1] + (kay ? kayan.dy : 0), p = 1 / o.s;
       sahneCizim[e.tur](c, o.s, [x, y, w, h], e.boyut);
@@ -1086,7 +1086,7 @@ sayfalar.isiklar = (() => {
     // cihazın tepki verdiği modlar: sığarsa adıyla, sığmazsa yalnızca rengiyle (tamamı üstüne gelince yazar)
     const px = 1 / o.s;
     let seritYazisi = null;
-    c.font = `600 ${10 * px}px Segoe UI`; c.textBaseline = "middle";
+    c.font = `600 ${10 * px}px ${renk.tip}`; c.textBaseline = "middle";
     for (const k of kutular) {
       const [x, y, w, h] = seritYeri(k, yer[k.id], kutular, px), l = cihazinModlari(k.id), orta = y + h / 2;
       const uzeri = fare && !surukle && fare[0] >= x && fare[0] <= x + w && fare[1] >= y && fare[1] < y + h;
@@ -1106,7 +1106,7 @@ sayfalar.isiklar = (() => {
         sx += adli ? enler[i] : Math.min(9 * px, (w - 12 * px) / l.length);
       });
     }
-    c.font = `600 ${11 * px}px Segoe UI`; c.textBaseline = "bottom";
+    c.font = `600 ${11 * px}px ${renk.tip}`; c.textBaseline = "bottom";
     c.setLineDash([6 / o.s, 4 / o.s]); c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 1 / o.s; c.fillStyle = "rgba(255,255,255,.5)";
     for (const g of v.gruplar) {          // grup çerçevesi
       const l = g.uyeler.map(z => yer[z]).filter(Boolean);
@@ -1149,7 +1149,7 @@ sayfalar.isiklar = (() => {
 
   function renkAl() {
     const st = getComputedStyle(document.documentElement);
-    renk = { vurgu: st.getPropertyValue("--vurgu").trim(), yazi: st.getPropertyValue("--yazi").trim() };
+    renk = { vurgu: st.getPropertyValue("--vurgu").trim(), yazi: st.getPropertyValue("--yazi").trim(), tip: yaziTipi() };
     kirli = true;
   }
 

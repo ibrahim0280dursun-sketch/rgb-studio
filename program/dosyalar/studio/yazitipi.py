@@ -16,13 +16,35 @@ KLASOR = os.path.join(APP_DIR, "arayuz", "fontlar")
 IMZA = {".ttf": (b"\x00\x01\x00\x00", b"true"), ".otf": (b"OTTO",), ".woff": (b"wOFF",), ".woff2": (b"wOF2",)}
 
 
-def eklenenler():
-    """{ad: sayfanın yükleyeceği adres}"""
+def yollar():
+    """Eklenenler: {ad: dosyanın yolu}"""
     try:
-        dosyalar = os.listdir(KLASOR)
+        adlar = os.listdir(KLASOR)
     except OSError:
         return {}
-    return {os.path.splitext(d)[0]: "fontlar/" + quote(d) for d in dosyalar if os.path.splitext(d)[1].lower() in IMZA}
+    return {os.path.splitext(d)[0]: os.path.join(KLASOR, d) for d in adlar if os.path.splitext(d)[1].lower() in IMZA}
+
+
+def eklenenler():
+    """{ad: sayfanın yükleyeceği adres}"""
+    return {ad: "fontlar/" + quote(os.path.basename(yol)) for ad, yol in yollar().items()}
+
+
+def degisken(yol):
+    """Dosyada bütün kalınlıklar var mı ("fvar" tablosu). shortcut: sıkıştırılmış .woff / .woff2 okunmaz, tek kalınlıklı sayılır."""
+    try:
+        with open(yol, "rb") as f:
+            n = int.from_bytes(f.read(12)[4:6], "big")
+            tablo = f.read(16 * n)
+    except OSError:
+        return False
+    return os.path.splitext(yol)[1].lower() in (".ttf", ".otf") and b"fvar" in {tablo[i:i + 4] for i in range(0, len(tablo), 16)}
+
+
+def dosyalar(adlar=None):
+    """Eklenen yazı tiplerinin sayfaya (gorunum.js: fontlariYukle) gidecek listesi: [[ad, adres, değişken mi]]; adlar: yalnızca bunlar."""
+    yol = yollar()
+    return [[ad, adres, degisken(yol[ad])] for ad, adres in eklenenler().items() if adlar is None or ad in adlar]
 
 
 def ekle(yol):

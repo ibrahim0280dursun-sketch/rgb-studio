@@ -567,8 +567,12 @@ const DOKUNMATIK = matchMedia("(pointer: coarse)"), YATAY = matchMedia("(orienta
 // görünür alana bakılmaz: dikeyde telefonun klavyesi açılınca o da "yatay" olur
 const yatayMi = () => screen.orientation ? screen.orientation.type.startsWith("landscape") : YATAY.matches;
 function desteYon() {
-  const bagli = $("kod-ekran").hidden && !!anahtar;
+  const bagli = $("kod-ekran").hidden && !!anahtar, onceki = desteAcik;
   desteAcik = !!deste && deste.yatay && bagli && !ekEkranAcik && DOKUNMATIK.matches && yatayMi();
+  if (desteAcik !== onceki) return void sayfaGecis(EKRAN, "", () => desteYerles(bagli));
+  desteYerles(bagli);
+}
+function desteYerles(bagli) {
   $("deste").hidden = !desteAcik;
   document.body.classList.toggle("deste-acik", desteAcik);
   if (bagli) $("ana").hidden = $("alt-menu").hidden = desteAcik;

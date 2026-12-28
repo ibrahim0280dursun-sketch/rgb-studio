@@ -10,8 +10,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from sahte import kur, pompala
 
 UI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "program", "dosyalar", "arayuz")
-KOPRU = b"""<script>window.pywebview = { api: new Proxy({}, { get: (_, ad) => async (...a) =>
-  (await fetch("/api/" + ad, { method: "POST", body: JSON.stringify(a) })).json() }) };
+KOPRU = b"""<script>{ const kopru = on => new Proxy({}, { get: (_, ad) => ad === "duvar" ? kopru("duvar/") : async (...a) =>
+  (await fetch("/api/" + on + ad, { method: "POST", body: JSON.stringify(a) })).json() }); window.pywebview = { api: kopru("") }; }
 addEventListener("load", () => dispatchEvent(new Event("pywebviewready")));</script></body>"""
 
 
@@ -55,7 +55,9 @@ class Istek(SimpleHTTPRequestHandler):
         ad, arg = self.path.removeprefix("/api/"), json.loads(self.rfile.read(int(self.headers["Content-Length"])) or "[]")
         sonuc = None
         try:
-            if not ad.startswith("_"):
+            if ad in ("duvar/fontlar", "duvar/ekranlar", "duvar/kutuphane"):       # yalnızca okuyanlar: kaydet gerçek Wallpaper Engine klasörüne yazar
+                sonuc = getattr(self.kopru.duvar, ad[6:])(*arg)
+            elif not ad.startswith(("_", "duvar/")):
                 sonuc = getattr(self.kopru, ad)(*arg)
         except Exception as e:
             print("HATA", ad, repr(e), flush=True)
