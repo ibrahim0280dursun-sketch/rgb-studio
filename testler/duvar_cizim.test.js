@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.HAVA_ILK = HAVA_ILK; globalThis.Hava = Hava; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
+vm.runInContext(["../gercek-hava", "ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.HAVA_KODU = HAVA_KODU; globalThis.SEHIR = SEHIR; globalThis.havaKayit = havaKayit; globalThis.HAVA_ILK = HAVA_ILK; globalThis.Hava = Hava; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -125,6 +125,64 @@ test("harf canlandırması: en uzun yazıda da süreler sıralı", () => {
     const o = v.kare(i, n).map(k => k.offset).filter(x => x !== undefined);
     assert.ok(o.every((x, j) => x >= 0 && x <= 1 && (!j || x >= o[j - 1])) && v.sure(n) > 0);
   }
+});
+// ---- gerçek hava ----
+// sahte saat, depo ve internet; yanit: gelen hava ya da null (internet yok)
+function havaKur() {
+  const d = { an: 1e12, yanit: { temperature_2m: 6.6, weather_code: 61, is_day: 1 }, istekler: [], depo: {} };
+  c.Date = class extends Date { static now() { return d.an; } };
+  c.localStorage = { getItem: k => d.depo[k] ?? null, setItem(k, v) { d.depo[k] = v; } };
+  c.fetch = async adres => { d.istekler.push(adres); if (!d.yanit) throw new TypeError("internet yok"); return { ok: true, json: async () => ({ current: d.yanit }) }; };
+  c.havaKayit.clear();
+  d.efekt = (ek = {}) => c.gercekHava({ ...c.HAVA_ILK, tur: "gercek", sehir: "Ankara", ...ek });
+  return d;
+}
+const DK = 60e3;
+test("gerçek hava: hava kodu -> efekt", async () => {
+  const beklenen = { yok: [0, 1, 2, 3], sis: [45, 48], yagmur: [51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82], kar: [71, 73, 75, 77, 85, 86], firtina: [95, 96, 97, 99] };
+  assert.deepEqual(Object.keys(c.HAVA_KODU).map(Number), Object.values(beklenen).flat().sort((a, b) => a - b));
+  for (const [tur, kodlar] of Object.entries(beklenen)) for (const kod of kodlar) {
+    const d = havaKur(); d.yanit.weather_code = kod; await c.havaTazele("Ankara");
+    assert.equal(d.efekt().tur, tur, "kod " + kod); assert.equal(d.efekt().renk, c.HAVA[tur].renk); assert.equal(d.efekt({ renk: "#123456" }).renk, "#123456");
+  }
+  const d = havaKur(); d.yanit.weather_code = 42; await c.havaTazele("Ankara"); assert.equal(d.efekt().tur, "yok");       // tanınmayan kod
+});
+test("gerçek hava: elle seçilen efekt ve kayıtlı tasarım değişmez, internete çıkılmaz", () => {
+  const h = { ...c.HAVA_ILK, tur: "kar" };
+  assert.equal(c.gercekHava(h), h); assert.equal(c.HAVA_ILK.tur, "yok"); assert.equal(c.HAVA_ILK.sehir, "");
+  const d = havaKur(), s = Object.create(c.Sahne.prototype);
+  Object.assign(s, { t: { hava: h, ogeler: [{ tur: "saat" }] }, hava: { ayar: h, kur: () => assert.fail() } }); s._havaBak();
+  assert.equal(d.istekler.length, 0);
+});
+test("gerçek hava: siteye yalnızca yuvarlanmış konum gider, 20 dakikada bir sorulur", async () => {
+  assert.equal(Object.keys(c.SEHIR).length, 81);
+  for (const [ad, [e, b]] of Object.entries(c.SEHIR)) assert.ok(e >= 35.8 && e <= 42.1 && b >= 25.6 && b <= 44.8 && [e, b].every(x => +x.toFixed(1) === x), ad);
+  const d = havaKur();
+  for (let i = 0; i < 60; i++) { await c.havaTazele("Ankara"); d.an += DK; }
+  assert.equal(d.istekler.length, 3);
+  assert.equal(d.istekler[0], "https://api.open-meteo.com/v1/forecast?latitude=39.9&longitude=32.9&current=temperature_2m,weather_code,is_day");
+  for (const sehir of ["", undefined, "constructor", "Atlantis"]) { await c.havaTazele(sehir); assert.equal(c.havaSimdi(sehir) || null, null); assert.equal(c.havaYazi(sehir).ad, "Şehir seç"); }
+  assert.equal(d.istekler.length, 3);
+});
+test("gerçek hava: internet yokken son bilinen havayla sürer, çok eskiyince efekt kapanır, gelince döner", async () => {
+  const d = havaKur(); await c.havaTazele("Ankara"); d.yanit = null;
+  for (let dk = 0; dk < 175; dk++) { d.an += DK; await c.havaTazele("Ankara"); assert.equal(d.efekt().tur, "yagmur", dk + ". dakika"); }
+  assert.ok(d.istekler.length <= 33, d.istekler.length);     // olmayan istek 5 dakikada bir yinelenir
+  c.havaKayit.clear(); assert.equal(d.efekt().tur, "yagmur");       // bilgisayar internetsiz yeniden açıldı: depodan okunur
+  d.an += 6 * DK; await c.havaTazele("Ankara"); assert.equal(d.efekt().tur, "yok"); assert.deepEqual({ ...c.havaYazi("Ankara") }, { derece: "–", ad: "Hava bilgisi yok", simge: "" });
+  d.yanit = { temperature_2m: -3.4, weather_code: 73, is_day: 0 }; d.an += 6 * DK; await c.havaTazele("Ankara");
+  assert.equal(d.efekt().tur, "kar"); assert.equal(c.havaYazi("Ankara").derece, "-3°");
+  d.yanit = { temperature_2m: null }; d.an += 21 * DK; await c.havaTazele("Ankara"); assert.equal(d.efekt().tur, "kar");       // bozuk yanıt eldekini silmez
+  const bos = havaKur(); bos.yanit = null; await c.havaTazele("Ankara"); assert.equal(bos.efekt().tur, "yok");       // hiç okunmadı
+  bos.depo["hava-Ankara"] = "{bozuk"; c.havaKayit.clear(); assert.equal(bos.efekt().tur, "yok");
+  c.localStorage = { getItem() { throw new Error(); }, setItem() { throw new Error(); } }; bos.yanit = { temperature_2m: 1, weather_code: 95 }; c.havaKayit.clear(); await c.havaTazele("Ankara"); assert.equal(bos.efekt().tur, "firtina");
+});
+test("gerçek hava: dışarıdaki hava değişince efekt kendiliğinden değişir", async () => {
+  const d = havaKur(), kurulan = [], s = Object.create(c.Sahne.prototype), h = { ...c.HAVA_ILK, tur: "gercek", sehir: "Ankara" };
+  Object.assign(s, { t: { hava: h, ogeler: [] }, hava: { ayar: { tur: "yok" }, kur(a) { this.ayar = a; kurulan.push(a.tur); } } });
+  const tur = async () => { s._havaBak(); await new Promise(setImmediate); s._havaBak(); };
+  await tur(); d.an += 21 * DK; d.yanit = { temperature_2m: 20, weather_code: 0, is_day: 1 }; await tur(); await tur();
+  assert.deepEqual(kurulan, ["yagmur", "yok"]);
 });
 test("şimşek saniyede en çok birkaç kez parlar", () => {
   let gecis = 0, onceki = 0;

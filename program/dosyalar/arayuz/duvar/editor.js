@@ -2,7 +2,7 @@
 // RGB Studio'nun içinde kendi çerçevesinde çalışır (sayfalar/duvar.js); adları ve biçimleri kabuğunkilerle karışmaz.
 
 const $ = id => document.getElementById(id), py = (ad, ...a) => parent.pywebview.api.duvar[ad](...a);
-const OGE = { saat: "Saat", tarih: "Tarih", muzik: "Müzik kartı", cubuk: "Ses çubukları", metin: "Yazı", resim: "Resim" };
+const OGE = { saat: "Saat", tarih: "Tarih", muzik: "Müzik kartı", cubuk: "Ses çubukları", hava: "Hava durumu", metin: "Yazı", resim: "Resim" };
 const FONT = ["Segoe UI", "Segoe UI Light", "Segoe UI Black", "Bahnschrift", "Bahnschrift Condensed", "Arial", "Arial Black", "Calibri", "Cambria", "Candara", "Comic Sans MS",
   "Consolas", "Constantia", "Courier New", "Franklin Gothic Medium", "Gabriola", "Georgia", "Impact", "Ink Free", "Lucida Console", "Palatino Linotype", "Segoe Print",
   "Segoe Script", "Sylfaen", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana"];
@@ -181,6 +181,14 @@ function modelSec(o) {
   return k;
 }
 
+// Şehir tasarımda bir kez durur: efekt ve hava öğesi aynı şehri kullanır.
+function sehirAyar() {
+  const d = yeniEl("p", "soluk"), yaz = () => { const h = havaYazi(t.hava?.sehir); yaziKoy(d, h.an ? `Şu an: ${h.derece}, ${h.ad}` : h.ad); };
+  yaz(); const z = setInterval(() => d.isConnected ? yaz() : clearInterval(z), 1000);
+  return [secim("Şehir", t.hava, "sehir", [["", "Seç…"], ...sehirler().map(s => [s, s])], () => { yenile(); yaz(); }), d,
+    yeniEl("p", "soluk", `Hava ${HAVA_KAYNAK} sitesinden gelir (CC BY 4.0), 20 dakikada bir sorulur. Siteye yalnızca ilin yaklaşık konumu gider.`)];
+}
+
 function ogeAyar(o) {
   const m = modeli(o), ef = EFEKT[o.efekt] || EFEKT.yok, yaz2 = () => { yenile(); panel(); }, ses = o.tur === "cubuk", resim = o.tur === "resim", oto = o.otoRenk !== "yok", kartIki = m.kart && m.iki, ciftRenk = m.yazi && !m.kart && !m.gecissiz && o.tur !== "muzik" || ses;
   return [
@@ -189,6 +197,7 @@ function ogeAyar(o) {
       : [yaziGir("Yazı", o, "metin", true), secim("Satırları hizala", o, "hiza", [["left", "Sola"], ["center", "Ortaya"], ["right", "Sağa"]]),
         yeniEl("p", "soluk", "Canlı bilgi: {saat} {tarih} {gün} {ay} {yıl} {hafta} {selam} {şarkı} {sanatçı}\nGeri sayım (gün): {kalan:2027-06-01}")])] : []),
     ...(resim ? resimAyar(o, yaz2) : []),
+    ...(o.tur === "hava" ? [baslik("Şehir"), ...sehirAyar()] : []),
     ...(o.tur === "saat" ? [...(m.snsiz ? [] : [kutucuk("Saniyeyi göster", o, "saniye")]), ...(m.on2siz ? [] : [kutucuk("12 saatlik", o, "saat12")]),
       ...(m.yanar ? [kutucuk("Ayraç yanıp sönsün", o, "yanson")] : [])] : []),
     ...(o.tur === "tarih" && o.model === "duz" ? [secim("Biçim", o, "bicim", Object.entries(TARIH_BICIM).map(([k, v]) => [k, v[0]])), kutucuk("Büyük harf", o, "buyuk")] : []),
@@ -286,7 +295,8 @@ function havaAyar(yaz2) {
   return [baslik("Hava efekti"), secim("Efekt", tur, "v", Object.entries(HAVA).map(([k, v]) => [k, v.ad]), () => {
     if (h.renk === HAVA[h.tur].renk) h.renk = HAVA[tur.v].renk;           // renk elle seçilmediyse efekte yakışanı gelir
     h.tur = tur.v; kirlet(); yaz2();
-  }), ...(h.tur === "yok" ? [] : [kaydirici("Yoğunluk", h, "yogunluk", 5, 200, 5, "%"), kaydirici("Hız", h, "hiz", 5, 200, 5, "%"), kaydirici("Büyüklük", h, "boyut", 10, 200, 5, "%"),
+  }), ...(h.tur === "gercek" ? [...sehirAyar(), yeniEl("p", "soluk", "Yağmurda yağmur, karda kar, fırtınada fırtına, siste sis görünür. Hava açık ya da bulutluysa efekt olmaz.")] : []),
+    ...(h.tur === "yok" ? [] : [kaydirici("Yoğunluk", h, "yogunluk", 5, 200, 5, "%"), kaydirici("Hız", h, "hiz", 5, 200, 5, "%"), kaydirici("Büyüklük", h, "boyut", 10, 200, 5, "%"),
     renkSec("Renk", h, "renk"), secim("Kare hızı", h, "kare", [[60, "60 kare/sn (daha akıcı)"], [30, "30 kare/sn (daha az yük)"]]), kutucuk("Saatin ve yazıların önünde olsun", h, "onde")])];
 }
 // Derinlik: arka plandan kesilmiş şeffaf resim, öğelerin önünde durur.

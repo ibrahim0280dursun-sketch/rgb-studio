@@ -24,7 +24,7 @@ SAYFA = """<!doctype html>
 <html lang="tr"><meta charset="utf-8"><title>RGB Studio</title>
 <style>html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }</style>
 <body><div id="sahne"></div>
-<script src="tasarim.js"></script><script src="ogeler.js"></script><script src="hava.js"></script><script src="net.js"></script><script src="cizim.js"></script><script>duvarKagidi();</script>
+<script src="tasarim.js"></script><script src="gercek-hava.js"></script><script src="ogeler.js"></script><script src="hava.js"></script><script src="net.js"></script><script src="cizim.js"></script><script>duvarKagidi();</script>
 """
 
 
@@ -119,8 +119,8 @@ def kaydet(tasarim, arka, klasor=None, kok=None, ekler=None, kare=None):
         gorsel = _icindeki(os.path.join(klasor, ad), _proje(os.path.join(klasor, ad)).get("preview"))
     if any(k and onizleme_yaz(klasor, k) for k in (kare, gorsel)):
         p["preview"] = "preview.jpg"
-    for js in ("cizim.js", "hava.js", "net.js", "ogeler.js"):
-        shutil.copyfile(os.path.join(ARAYUZ, js), os.path.join(klasor, js))
+    for js in ("cizim.js", "hava.js", "net.js", "ogeler.js", "../gercek-hava.js"):
+        shutil.copyfile(os.path.join(ARAYUZ, js), os.path.join(klasor, os.path.basename(js)))
     if web:                                                 # Wallpaper Engine çerçevede yerel sayfa açtırmaz: metni cizim.js yazar
         with open(os.path.join(klasor, t["arka"]["dosya"]), encoding="utf-8", errors="replace") as f:
             _yaz(os.path.join(klasor, "web.js"), "window.WEB_SAYFA = " + json.dumps(f.read(), ensure_ascii=False) + ";\n")
