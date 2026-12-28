@@ -1001,8 +1001,7 @@ sayfalar.isiklar = (() => {
       raf = requestAnimationFrame(sahneCiz);
       zaman = setInterval(async () => {         // ses ipucu, sahnenin ilk gelişi
         if (document.querySelector("dialog[open]")) return;
-        const y = await py("isiklar");
-        v.ipucu = y.ipucu; v.ses_hata = y.ses_hata;
+        Object.assign(v, await py("isik_ipucu"));
         ipucuYaz();
         if (!geo || !geo.kutular.length) sahneAl();
       }, 2000);
