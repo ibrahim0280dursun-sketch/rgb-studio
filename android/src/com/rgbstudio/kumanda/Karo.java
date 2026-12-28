@@ -118,19 +118,19 @@ public abstract class Karo extends TileService {
         String pc = kayit().getString("pc", "");
         if (pc.isEmpty()) throw new Exception("Önce uygulamayı açıp bilgisayara bağlan");
         JSONObject b = new JSONObject(pc);
-        JSONObject o = MainActivity.ozelIp(b.optString("ip")) ? MainActivity.sor(b.optString("ip")) : null;
+        JSONObject o = MainActivity.ozelIp(b.optString("ip")) ? Bul.sor(b.optString("ip")) : null;
         if (o != null && o.optString("ad").equals(b.optString("ad"))) return evde(o.getString("ip"));
-        for (String ip : MainActivity.ara()) {
-            o = MainActivity.sor(ip);
+        for (String ip : Bul.ara()) {
+            o = Bul.sor(ip);
             if (o != null && o.optString("ad").equals(b.optString("ad"))) return evde(ip);
         }
-        o = MainActivity.uzakSor(kayit());
+        o = Bul.uzakSor(kayit());
         if (o != null) return o.getString("ip");
         throw new java.io.IOException();
     }
 
     private static String evde(String ip) {
-        return "http://" + ip + ":" + MainActivity.PORT;
+        return "http://" + ip + ":" + Bul.PORT;
     }
 
     private JSONObject durum(String pc) throws Exception {
@@ -149,7 +149,7 @@ public abstract class Karo extends TileService {
                 o.write(args.toString().getBytes("UTF-8"));
             }
             int kod = c.getResponseCode();
-            String yanit = MainActivity.metin(kod < 400 ? c.getInputStream() : c.getErrorStream(), 1 << 20);
+            String yanit = Bul.metin(kod < 400 ? c.getInputStream() : c.getErrorStream(), 1 << 20);
             if (kod >= 400) throw new Exception(new JSONObject(yanit).optString("hata", "İşlem başarısız"));
             return yanit;
         } finally {
