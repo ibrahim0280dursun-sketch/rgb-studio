@@ -451,7 +451,7 @@ class KopruTelefon:
     def kipler(self):
         a = self._app
         return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
-                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)],
+                "oto": [k for k in ozellikler.OTOMATIK if self._acik(k)],
                 "eqler": [*HAZIR, *(k["ad"] for k in a.s["eq"]["benim"])] if self._acik("ses") and ses_eklenti.kurulu() else []}
 
     def _kip(self, is_, *args):

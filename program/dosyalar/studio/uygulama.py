@@ -3,7 +3,7 @@ tepsiyi, OpenRGB bekçisini, çakışma izleyiciyi, cihaz listesini, temaları v
 sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gider, motor ve arka plan iş parçacıkları
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
-Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
+Bağlı olduğu modüller: ayarlar, bildirim, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
 sarki_modlari, ses, ses_cikis, coklu_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
 """
 
@@ -24,13 +24,13 @@ from .tuslar import KEYS, set_layout
 from .dpi import clean_dpi, next_level, restore_buttons
 from .ayarlar import APP_VERSION, load_settings, save_settings
 from .sahne import bright_from_pct, pct_from_speed, set_slider_max, SLIDER_MAX
-from .tema import BUILTIN_THEMES, theme_full, upgrade_settings
+from .tema import BUILTIN_THEMES, hex_to_rgb, theme_full, upgrade_settings
 from .fan import FAN
 from .kayit import bir_kez, gunluk, write_log
 from .ekolayzir import eq_temizle
 from .coklu_cikis import COKLU
 from .ses_cikis import OUTPUTS
-from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti, surec
+from . import bildirim, gorev_cubugu, guncelleme, ozellikler, ses_eklenti, surec
 from .duvar_studio import kutuphane
 from .sistem import (find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
     pip_install, raise_priority, server_up, stop_openrgb, startup_setup)
@@ -73,6 +73,9 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self.s = load_settings()
         upgrade_settings(self.s)
         self.s["eq"] = eq_temizle(self.s.get("eq"))
+        self.s["bildirim_isik"] = bildirim.temizle(self.s.get("bildirim_isik"))
+        self.bildirimler = bildirim.Bildirimler()
+        self.bildirim_isigi = None             # yanan bildirim ışığı: (başladığı an, renk, bölgeler); motor okur
         self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
         self.layout_presets = [dict(p) for p in (self.s.get("layout_presets") or [])]
 
@@ -186,6 +189,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         self._start_tray()
         threading.Thread(target=self._launcher, daemon=True).start()
         threading.Thread(target=self._conflict_watch, daemon=True).start()
+        threading.Thread(target=self._bildirim_izle, daemon=True).start()
         FAN.follow(self.s.get("fan_cfg") or {}, lambda: self.running)      # Fan sayfası açılmasa da ayar uygulanır
         OUTPUTS.start(lambda: self.s, lambda: self.uiq.put(("audio", None)), self._autosave)
         COKLU.start(lambda: self.s, lambda: self.uiq.put(("audio", None)))
@@ -446,6 +450,43 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
                 if not self.running:
                     return
                 time.sleep(0.5)
+
+    def _bildirim_ayarla(self, degis):
+        """Bildirim ışığı ayarını değiştirir: degis(kopya) kopyayı düzenler (izleyici ile sayfa aynı anda yazabilir)."""
+        with self.lock:
+            v = copy.deepcopy(self.s["bildirim_isik"])
+            degis(v)
+            self.s["bildirim_isik"] = v
+
+    def _bildirim_bolgeleri(self):
+        """Bildirimde yanacak bölgeler; seçilmediyse klavyeler."""
+        c = self.s["bildirim_isik"]["cihazlar"]
+        return frozenset(c if c is not None else (z["zid"] for z in self.zone_info if z["dtype"] in ("KEYBOARD", "KEYPAD")))
+
+    def _bildirim_bak(self, simdi):
+        """Bildirim ışığının tek adımı (bildirim.py). simdi: time.perf_counter()."""
+        if not ozellikler.acik(self.s, "bildirim"):
+            self.bildirimler.sifirla()
+            return
+        hata, liste = self.bildirimler.hata, self.s["bildirim_isik"]["uygulamalar"]
+        renk, gelen = self.bildirimler.bak(liste, simdi)
+        yeni = {k for k, _ in gelen} - {u["k"] for u in liste}
+        if yeni:
+            self._bildirim_ayarla(lambda v: v.update(uygulamalar=bildirim.ekle(v["uygulamalar"], gelen)))
+            self._autosave()
+        if yeni or hata != self.bildirimler.hata:
+            self.uiq.put(("telefon", self.power))      # açık sayfa yenilensin
+        if renk:
+            self.bildirim_isigi = simdi, hex_to_rgb(renk), self._bildirim_bolgeleri()
+            self.wake.set()
+
+    def _bildirim_izle(self):
+        while self.running:
+            try:
+                self._bildirim_bak(time.perf_counter())
+            except Exception as e:
+                bir_kez(("_bildirim_izle", type(e).__name__), "bildirim ışığı")
+            time.sleep(1)
 
     def _start_openrgb(self, exe):
         try:

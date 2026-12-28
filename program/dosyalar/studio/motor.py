@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, _hedef: LED konumları, _akis_sirasi: akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _kaynaklar, _read_inputs, _shared_frames, _kilitler, _hedef_rengi (_render, _draw_reactions, _draw_locks), Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, kanal, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, bildirim, efektler, ekran_rengi, ham_girdi, kanal, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -11,7 +11,7 @@ import random
 import sys
 import time
 
-from . import ozellikler
+from . import bildirim, ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
 from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
@@ -273,6 +273,7 @@ class Motor:
                 c.zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
                 c.layout = {k: dict(v) for k, v in self.layout.items()}
                 c.zone_key = json.dumps(c.zone_cfg, sort_keys=True)
+        c.bildirim = self.bildirim_isigi if ozellikler.acik(self.s, "bildirim") else None
         # kapatılan özellikler: yalnızca bu karenin kopyası değişir, kullanıcının seçimi durur
         if not ozellikler.acik(self.s, "tepki"):
             c.react_kb = c.react_ms = "Kapalı"
@@ -635,8 +636,11 @@ class Motor:
             k = SimpleNamespace(now=now, t=t, dt=dt, modes=modes, katmanli=katmanli, vframes=vframes, gframes=gframes, general=general,
                                 own_look=own_look, ri=ri, ripple_col=ripple_col,
                                 hue_sh=self.hue_shift)       # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
+            parla = bildirim.guc(now - c.bildirim[0]) if c.bildirim and c.bright > 0 else 0.0
             for tg in targets:
                 cols = self._hedef_rengi(tg, c, fx, k)
+                if parla and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste: efektin kendi durumu değişmez
+                    cols = kirp([mix(x, c.bildirim[1], parla) for x in cols])
                 preview[tg["id"]] = cols
                 if tg["zone"] is not None and link.client is not None:
                     link.load(tg, cols)

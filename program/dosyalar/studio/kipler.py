@@ -83,7 +83,7 @@ class Kipler:
         """Koşullara göre kip açar / kapatır; bir şey değiştiyse True."""
         with self._kilit:
             liste = [(k["id"], k["oto"]) for k in self._app.s["kipler"] if k.get("oto")]
-            program, saat = (ozellikler.acik(self._app.s, x) for x in ozellikler.ISTEGE_BAGLI)
+            program, saat = (ozellikler.acik(self._app.s, x) for x in ozellikler.OTOMATIK)
             adlar = calisanlar() if program and any(o["exe"] for _, o in liste) else set()
             simdi = simdi or time.strftime("%H:%M")
             uyan = [i for i, o in liste if adlar.intersection(o["exe"])]

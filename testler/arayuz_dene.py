@@ -127,6 +127,7 @@ if __name__ == "__main__":
     r, app, _ = kur("dene")
     app.s["seen_version"] = r.APP_VERSION          # sürüm notu penceresi açılmasın
     sahte_ses(r, app)
+    app.s["bildirim"], app.s["bildirim_isik"]["uygulamalar"] = True, [{"k": x, "ad": x, "acik": x == "Discord", "renk": c} for x, c in (("Discord", "#5865f2"), ("WhatsApp", "#25d366"))]
     r.FAN.fans = [{"name": f"Fan {i}", "rpm": 900 + i * 130, "pct": 45 + i * 5, "can_control": True, "error": None} for i in range(1, 5)]
     r.FAN.loads = {"CPU": 37.2, "Ekran kartı": 100.0}
     r.FAN.temps = {"CPU": 54.0, "GPU": 47.0}
