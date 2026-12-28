@@ -1,3 +1,0 @@
-- Sistem > Özellikler'e altı anahtar eklendi: Isı uyarısı, Oyun ışığı (CS2), Efekt Atölyesi, Ekran parlaklığı, WLED şeritleri ve Telefondaki tuş ızgarası.
-- Kapatılan özelliğin kartı ya da sekmesi bilgisayardan ve telefondan kalkar, ayarları silinmez. Efekt Atölyesi kapanınca kayıtlı efektlerin, WLED şeritleri kapanınca eklediğin şeritler çalışmayı sürdürür.
-- Isı uyarısı ve Oyun ışığı Işıklar > Tepkiler'deki anahtarın aynısıdır: birinden açınca ötekinde de açılır.

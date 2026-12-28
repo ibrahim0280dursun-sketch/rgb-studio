@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 14.126
+- Sistem > Özellikler'e altı anahtar eklendi: Isı uyarısı, Oyun ışığı (CS2), Efekt Atölyesi, Ekran parlaklığı, WLED şeritleri ve Telefondaki tuş ızgarası.
+- Kapatılan özelliğin kartı ya da sekmesi bilgisayardan ve telefondan kalkar, ayarları silinmez. Efekt Atölyesi kapanınca kayıtlı efektlerin, WLED şeritleri kapanınca eklediğin şeritler çalışmayı sürdürür.
+- Isı uyarısı ve Oyun ışığı Işıklar > Tepkiler'deki anahtarın aynısıdır: birinden açınca ötekinde de açılır.
+
 ## 14.125
 - Monitörlerin parlaklığı artık RGB Studio'dan ayarlanıyor: bilgisayarda Cihazlar sayfasında, telefonda Ekran sayfasında her monitörün kendi kaydırıcısı var. Parlaklığı bilgisayardan değiştirilemeyen ekranda kaydırıcı yerine kısa bir açıklama yazar.
 - Telefondaki tuş ızgarasına "Ekran parlaklığı" kaydırıcısı eklenebilir; hangi ekranları ayarlayacağı seçilir.
