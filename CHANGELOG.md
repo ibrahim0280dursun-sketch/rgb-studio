@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 15.00
+- Her yere animasyon geldi: sayfa geçişleri, programın açılışı ve kapanışı, kartlar, pencereler, menüler, paneller ve bildirimler. Hepsi Tema > Animasyonlar'dan ayarlanır; her birinin yanındaki "Oynat" düğmesi hemen gösterir.
+- Sayfa geçişi için 25 hareket (Kay, Küp, Yaprak, Yıldız, Saat, Girdap…), 13 tür (Belirerek gel, Solarak git, Belir ve sol, Bulanıklaş, Vurgu renginden, Eski film…) ve 16 hız eğrisi var; süre 0,1 ile 1,5 saniye arasında. İstersen "Rastgele" seç.
+- Her sayfaya ayrı geçiş verilebilir (Tema > Animasyonlar > Sayfaya özel geçişler), telefonun sayfalarına da.
+- Programın açılışı ve kapanışı için 12 tasarım: Eski televizyon, Büyüyerek, Alttan yüksel, Perde, Daire, Çapraz kesik, Tarama, Bozulma, Netleşerek, Kapı, Logo çizimi, Işık dalgası. Açılış ile kapanış ayrı seçilir.
+- Tema sayfası sekmelere bölündü: Renkler, Tasarım, Yazı tipi, Düğmeler, Kaydırıcılar, Animasyonlar, Arka plan. Artık aşağı doğru uzun uzun kaydırılmıyor.
+- 15 kart ve 15 başlık tasarımı: Cam, Minimal, Fütüristik, Neon, Piksel, Bilet, Teknik ve ötekiler. Yalnızca çizim değişir, renkler seninkiler kalır. Başlıklar bütün tasarımlarda solda, ortada ya da sağda durabilir.
+- Üç yeni hazır tema: Cam, Fütüristik, Minimal. Her biri kendi renkleri, çizimi ve animasyonlarıyla gelir.
+- Başlıklar ve yazılar için ayrı yazı tipi seçilir; ikisinin de büyüklüğü, kalınlığı ve italiği ayarlanır. Eklediğin yazı tipi Duvar kağıdı sayfasında da çıkar.
+- Telefon uygulaması 3.00: sayfa geçişleri, açılış ve kapanış animasyonu telefonda da oynar; bilgisayarla aynı ya da ayrı ayarlanabilir. Açılış ve kapanış için telefondaki uygulamayı bir kez güncellemek gerekir.
+- Windows'ta ya da telefonda animasyonlar kapatılmışsa program da oynatmaz.
+
 ## 14.131
 - Tema > Düğme animasyonları: üzerine gelince ve tıklayınca için ayrı animasyon süresi ve on animasyon şekli (Düz, Yumuşak, Yaylı, Adımlı…). Nabız, Zıpla ve Gökkuşağı artık sonsuza kadar sürmez: "En uzun süre" dolunca durur (başlangıçta 3 sn, 0 = sınırsız).
 - Bütün renk seçicilerde "Görünürlük" kaydırıcısı var; hex koduna 8 hane yazınca da ayarlanır (`#0000ff80` = yarı saydam mavi). Duvar kağıdı öğeleri, hava efektleri, Modlar'daki ekran rengi ve telefondaki tuş renkleri artık saydam olabilir
