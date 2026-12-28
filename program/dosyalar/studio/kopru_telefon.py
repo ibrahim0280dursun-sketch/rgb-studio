@@ -9,6 +9,7 @@ import os
 import subprocess
 import threading
 import time
+import urllib.request
 
 from . import anahtarlar, deste as deste_mod, duvar, ozellikler
 from .ayarlar import tr_key
@@ -28,6 +29,7 @@ from .tuslar import combo_codes, combo_keys, foreground_exe, KEYS
 
 DESTE_ESKI = "Izgara başka bir telefonda değişti. Yeni hâli yüklendi, değişikliğini yeniden yap."
 GEC_SN = .3                                  # yoklamada parça bu kadar beklenir (olağanı 1-15 ms)
+HAVA_ADRES = "https://api.open-meteo.com/v1/forecast?latitude={:.1f}&longitude={:.1f}&current=temperature_2m,weather_code,is_day"
 KURAL_YOK = "Güvenlik duvarı kuralı eklenemedi; telefon bağlanamayabilir"
 
 
@@ -46,7 +48,7 @@ class KopruTelefon:
             return None
         if self._telefon is None:
             self._telefon = Telefon(self, a.s, self._kaydet, lambda: a.uiq.put(("telefon", bool(a.power))),
-                                    port=tel_mod.PORT)
+                                    port=tel_mod.PORT, basinda=a.yokluk.basinda)
         self._telefon_hata = (None if self._telefon.acik else self._telefon.baslat()) or ""     # açılışta sessiz kalmasın: kart gösterir
         if self._telefon.acik:
             self._kamera.baslat()                # kurulu değilse bir şey yapmaz
@@ -210,6 +212,8 @@ class KopruTelefon:
     def girdi(self, olaylar):
         """Telefondan fare / klavye olayları (fare.py). Yalnızca Sistem kartında izin verildiyse."""
         self._fare_izni()
+        if olaylar:
+            self._app.yokluk.basinda()
         if not izin_ekrani.acik():
             self._fare.isle(olaylar)
         elif self._app.s.get("phone_uac"):
@@ -345,6 +349,14 @@ class KopruTelefon:
         """Öndeki programın adı; ızgarada hiçbir sayfa programa bağlı değilse None (telefona boşuna gitmesin)."""
         return foreground_exe().lower() if self._deste_al().get("programlar") else None
 
+    def hava(self, enlem, boylam):
+        """Telefondaki hava widget'ı (gercek-hava.js seyrek sorar). Buradan sorulur: tarayıcı siteye sayfanın adresini, yani tüneli de yollardı."""
+        if not (-90 <= enlem <= 90 and -180 <= boylam <= 180):
+            raise ValueError("Konum geçersiz.")
+        istek = urllib.request.Request(HAVA_ADRES.format(enlem, boylam), headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(istek, timeout=5) as y:
+            return json.loads(y.read(1 << 16))["current"]
+
     def tel_programlar(self):
         """Izgara sayfasına bağlanabilecek, şu an açık programlar."""
         self._fare_izni()
@@ -423,6 +435,7 @@ class KopruTelefon:
 
     def _klavye_izni(self):
         self._fare_izni()
+        self._app.yokluk.basinda()
         if izin_ekrani.acik():               # Windows bu ekrana tuş geçirmez
             raise PermissionError("Bilgisayar yönetici izni soruyor; tuş gönderilemedi")
 
@@ -468,7 +481,7 @@ class KopruTelefon:
     def kipler(self):
         a = self._app
         return {**self._kipler.durum(), "ekranlar": self.ekranlar(), "semalar": [p["name"] for p in a.layout_presets], "guc": bool(a.power),
-                "oto": [k for k in ozellikler.ISTEGE_BAGLI if self._acik(k)],
+                "oto": [k for k in ozellikler.OTOMATIK if self._acik(k)],
                 "eqler": [*HAZIR, *(k["ad"] for k in a.s["eq"]["benim"])] if self._acik("ses") and ses_eklenti.kurulu() else []}
 
     def _kip(self, is_, *args):

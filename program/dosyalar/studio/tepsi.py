@@ -33,10 +33,10 @@ class _Simge(ctypes.Structure):      # NOTIFYICONDATAW
 
 class Tepsi:
     """menu(): öğe listesi: (yazı, eylem), alt menü için (yazı, [öğeler]), çizgi için None; ilk öğe sol tıkta da çalışır.
-    sec(eylem) tepsinin iş parçacığında çağrılır. ara: simge eklenemezse kaç sn sonra yeniden denenir."""
+    sec(eylem) tepsinin iş parçacığında çağrılır, kilit(kilitli mi) Windows kilitlenince / açılınca. ara: simge eklenemezse kaç sn sonra yeniden denenir."""
 
-    def __init__(self, ad, menu, sec, ara=2.0):
-        self.ad, self.menu, self.sec, self.ara = ad, menu, sec, ara
+    def __init__(self, ad, menu, sec, ara=2.0, kilit=lambda kilitli: None):
+        self.ad, self.menu, self.sec, self.ara, self.kilit = ad, menu, sec, ara, kilit
         self.hwnd, self.deneme, self._hata, self._ikon = None, 0, None, None
         self._u, self._s = ctypes.WinDLL("user32", use_last_error=True), ctypes.WinDLL("shell32")
         self._tanimla()
@@ -88,6 +88,11 @@ class Tepsi:
             if not hwnd:
                 raise ctypes.WinError(ctypes.get_last_error())
             self._u.ChangeWindowMessageFilterEx(hwnd, self._cubuk, 1, None)
+            self._oturum = ctypes.WinDLL("wtsapi32", use_last_error=True)
+            self._oturum.WTSRegisterSessionNotification.argtypes = [W.HWND, W.DWORD]
+            self._oturum.WTSUnRegisterSessionNotification.argtypes = [W.HWND]
+            if not self._oturum.WTSRegisterSessionNotification(hwnd, 0):
+                gunluk(f"kilit bildirimi alınamıyor: {ctypes.get_last_error()}")
             self.hwnd = hwnd
         except Exception as e:
             self._hata = e
@@ -108,8 +113,11 @@ class Tepsi:
                     self._menu_ac()
             elif ileti in (self._cubuk, 0x007E, 0x0113):    # Gezgin yeniden başladı, çözünürlük değişti, yeniden deneme zamanı
                 self._ekle()
+            elif ileti == 0x02B1 and w in (7, 8):           # WM_WTSSESSION_CHANGE: kilitlendi, kilit açıldı
+                self.kilit(w == 7)
             elif ileti == KAPAT:
                 self._bildir(SIL, 0)
+                self._oturum.WTSUnRegisterSessionNotification(hwnd)
                 self._u.DestroyWindow(hwnd)
             elif ileti == 0x0002:                           # WM_DESTROY
                 self._u.PostQuitMessage(0)

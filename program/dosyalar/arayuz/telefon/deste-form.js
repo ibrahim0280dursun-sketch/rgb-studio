@@ -107,12 +107,16 @@ function secimSekmesi(f) {
   };
   const boyutCiz = () => {
     const degerler = t.is === "widget" && t.d ? WIDGETLAR[t.d].degerler?.() : null, g = t.goster || [];
-    gorunen.hidden = !degerler && t.d !== "muzik";
+    gorunen.hidden = !degerler && t.d !== "muzik" && t.d !== "hava";
     if (degerler) {
       const l = [...degerler, ...g.filter((d) => !degerler.some((x) => x.d === d)).map((d) => ({ d, ad: d }))];
       gorunen.replaceChildren(el("b", { textContent: "Gösterilecekler" }), desteSira([["", "Hepsi"]], g.length ? null : "", () => { t.goster = []; boyutCiz(); }),
         desteCoklu(l.map((x) => [x.d, x.ad, g.includes(x.d) ? `${g.indexOf(x.d) + 1}. sırada` : "–"]), g, (d) => { t.goster = cevrik(g, d); boyutCiz(); }),
         el("p", { className: "ipucu", textContent: "Dokunduğun sırayla dizilir. Sırayı değiştirmek için çıkarıp yeniden dokun." }));
+    } else if (t.d === "hava") {
+      const s = el("select", { ariaLabel: "Şehir" }, ...["", ...sehirler()].map((x) => el("option", { value: x, textContent: x || "Şehir seç" })));
+      s.value = t.sehir || ""; s.onchange = () => { t.sehir = s.value; };
+      gorunen.replaceChildren(el("b", { textContent: "Şehir" }), s, el("p", { className: "ipucu", textContent: `Hava ${HAVA_KAYNAK} sitesinden gelir (CC BY 4.0). Siteye yalnızca ilin yaklaşık konumu gider.` }));
     } else if (t.d === "muzik") {
       const l = desteIzgara(desteAnahtar("Şarkının resmi", t.kapak !== false, () => { t.kapak = t.kapak === false; boyutCiz(); }), ...[["Şarkı sözleri", "soz"], ["Uygulama teması", "tema"], ["Şarkı rengi", "sarki_renk"], ["Video kapağı", "video"], ["Son kapak kalsın", "son_kapak"]].map(([yazi, k]) => desteAnahtar(yazi, !!t[k], () => { t[k] = !t[k]; boyutCiz(); })));
       l.style.setProperty("--n", 3); l.lastChild.style.gridColumn = "";      // altı eşit düğme: 3 x 2

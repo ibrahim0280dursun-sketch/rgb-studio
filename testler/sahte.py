@@ -61,6 +61,7 @@ def kur(ad, delays=None):
     r.App._launcher=lambda self: None
     r.App._startup_setup=lambda self: None       # gerçek Başlangıç kaydına / göreve / exe'ye dokunulmasın
     r.App._start_tray=lambda self: None          # gerçek tepsi simgesi çıkmasın
+    r.App._bildirim_izle=lambda self: None       # gerçek Windows bildirimlerine bakılmasın
     r.FAN.start=lambda: None                     # fan süreci test dosyasını yeniden çalıştırmasın
     r.OUTPUTS.start=lambda *a, **k: None
     try:

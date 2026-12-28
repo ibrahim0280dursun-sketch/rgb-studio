@@ -75,10 +75,11 @@ MODEL_DENE = r"""
 const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEventListener("unhandledrejection", e => sorun.push(String(e.reason)));
 (async () => { try {
   const R = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><path fill="#38bdf8" d="M0 0h64v36H0z"/></svg>');
+  havaKayit.set("Ankara", { an: Date.now(), deneme: 0, derece: 7, kod: 61, gunduz: true });
   const kok = document.body.appendChild(document.createElement("div")), s = new Sahne(kok, false), ses = Array.from({ length: 128 }, (_, i) => i % 7 / 7);
   const ogeler = Object.entries(MODEL).flatMap(([tur, m]) => Object.keys(m).map(model => ({ tur, model, ekran: 0, ...(tur === "resim" ? { dosya: R } : {}) })));
   ogeler.push({ tur: "metin", metin: "a b\nc", ekran: 0, egri: 40, canli: "dalga", ikirenk: true }, { tur: "resim", dosya: R, ekran: 0, maske: "kalp", cer: 5, erime: 20, sepya: 40 });
-  await s.yukle({ ekranlar: [{ x: 0, y: 0, w: 1280, h: 720, yogunluk: 4 }], arka: { tur: "resim" }, parallax: 0, net: false, ogeler }, R);
+  await s.yukle({ ekranlar: [{ x: 0, y: 0, w: 1280, h: 720, yogunluk: 4 }], arka: { tur: "resim" }, parallax: 0, net: false, ogeler, hava: { sehir: "Ankara" } }, R);
   s.olay("MediaProperties", { title: "Şarkı", artist: "Kişi" }); s.olay("MediaThumbnail", { thumbnail: R }); s.olay("MediaPlayback", { state: 1 }); s.olay("MediaTimeline", { position: 30, duration: 120 }); s.olay("Audio", ses);
   s.olay("MediaPlayback", { state: 2 });
   await Promise.all([...kok.querySelectorAll("img")].map(i => i.decode().catch(() => 0)));
@@ -102,7 +103,8 @@ const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEven
   if (!yesil) sorun.push("ses çubuğu boş");
   if (golge_(OGE_ILK.metin) !== "drop-shadow(0em 0.03em 0.09em #000000bb)") sorun.push("eski gölge değişti");
   if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
-  for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
+  if (bul("hava", "kart").innerText.replace(/\s+/g, " ") !== "7° Yağmurlu Ankara Open-Meteo.com") sorun.push("hava öğesi: " + bul("hava", "kart").innerText);
+  for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, sehir: "Ankara", yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
     const c = s.hava.tuval[0]; if (!c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(v => v)) sorun.push("hava boş: " + tur); }
 } catch (e) { sorun.push(e.stack); }
 document.body.innerHTML = "<pre>" + JSON.stringify(sorun).replace(/</g, "&lt;") + "</pre>"; })();
@@ -436,7 +438,7 @@ class Testler(unittest.TestCase):
 
     @unittest.skipUnless(EDGE, "Edge yok")
     def test_modeller_gercek(self):
-        self.assertEqual(edge_calistir(["ogeler.js", "hava.js", "net.js", "cizim.js"], MODEL_DENE, "--virtual-time-budget=8000"), "[]")
+        self.assertEqual(edge_calistir(["../gercek-hava.js", "ogeler.js", "hava.js", "net.js", "cizim.js"], MODEL_DENE, "--virtual-time-budget=8000"), "[]")
 
     @unittest.skipUnless(shutil.which("node"), "Node yok")
     def test_js(self):

@@ -37,10 +37,10 @@ r.APP_HOLDER.clear()
 if sys.platform == "win32":
     import ctypes as _ct
     from studio.tepsi import Tepsi as _T
-    _bil, _secilen = [], []
+    _bil, _secilen, _kilit = [], [], []
     class _Tepsi(_T):                       # gerçek pencere ve ileti döngüsü; yalnızca görev çubuğu sahte
         def _bildir(self, is_, alanlar, **d): _bil.append((is_, d)); return is_ != 0 or sum(b[0] == 0 for b in _bil) >= 3
-    _te = _Tepsi("Deneme", lambda: [("Aç", "show"), ("A & B", [("%50", "bright:50"), ("%25", "bright:25")]), None, ("Çıkış", "quit?")], _secilen.append, .02)
+    _te = _Tepsi("Deneme", lambda: [("Aç", "show"), ("A & B", [("%50", "bright:50"), ("%25", "bright:25")]), None, ("Çıkış", "quit?")], _secilen.append, .02, kilit=_kilit.append)
     _son = _t.time() + 5
     while (_te.deneme or sum(b[0] == 0 for b in _bil) < 3) and _t.time() < _son: _t.sleep(.01)
     assert [b[0] for b in _bil] == [2, 0] * 3 and all(b[1]["ikon"] for b in _bil if b[0] == 0), _bil
@@ -48,6 +48,8 @@ if sys.platform == "win32":
     assert _u.SendMessageW(_te.hwnd, 0x0011, 0, 0) == 1                             # WM_QUERYENDSESSION
     _u.SendMessageW(_te.hwnd, 0x0010, 0, 0); assert _te._is.is_alive()             # WM_CLOSE simgeyi götürmez
     _u.SendMessageW(_te.hwnd, 0x8001, 0, 0x0202); assert _secilen == ["show"]      # sol tık
+    for _w in (7, 5, 8): _u.SendMessageW(_te.hwnd, 0x02B1, _w, 0)                    # WM_WTSSESSION_CHANGE: kilitlendi, oturum açıldı, kilit açıldı
+    assert _kilit == [True, False]
     _ey = []; _h = _te._menu_kur(_te.menu(), _ey); _u.GetMenuItemCount.argtypes = [_ct.c_void_p]
     assert _ey == ["show", "bright:50", "bright:25", "quit?"] and _u.GetMenuItemCount(_h) == 4
     _te._u.DestroyMenu(_h)
@@ -522,6 +524,16 @@ _hd = lambda t: k.deste_kaydet({"tuslar": [{"ad": "A", **t}]})["tuslar"][0]
 assert _hd({"is": "efekt", "d": "b:X", "hedef": ["z:1", 5, "yok", "z:1", "g:2"]})["hedef"] == ["z:1", "g:2"] and "hedef" not in _hd({"is": "parlaklik", "d": 30, "hedef": []})
 assert _hd(_ky("ses"))["hedef"] == ["ana"] and _hd({**_ky("ses"), "hedef": ["a.exe", "", "b.exe"]})["hedef"] == ["a.exe", "", "b.exe"] and "hedef" not in _hd({**_ky(), "hedef": ["z:1"]})
 assert _hd({**_ky("ekran"), "hedef": ["SAM1#5", 3]})["hedef"] == ["SAM1#5"] and "hedef" not in _hd(_ky("ekran"))
+assert _hd({"is": "widget", "d": "hava", "sehir": "Ankara"})["sehir"] == "Ankara" and "sehir" not in _hd({"is": "widget", "d": "hava", "sehir": None}) and "sehir" not in _hd({"is": "widget", "d": "saat", "sehir": "Ankara"})
+# telefondaki hava: siteye yalnızca yuvarlanmış konum gider, bozuk konum hiç gitmez (ağa çıkılmaz)
+import io as _io, studio.kopru_telefon as _kt
+_ac, _giden = _kt.urllib.request.urlopen, []
+_kt.urllib.request.urlopen = lambda istek, timeout: _giden.append(istek.full_url) or _io.BytesIO(b'{"current": {"weather_code": 61}}')
+assert k.hava(39.94321, 32.87) == {"weather_code": 61} and "latitude=39.9&longitude=32.9&" in _giden[0]
+for _e, _b in ((91, 0), (0, 181), (float("nan"), 0), ("39", 32)):
+    try: k.hava(_e, _b); assert False
+    except (ValueError, TypeError): pass
+assert len(_giden) == 1; _kt.urllib.request.urlopen = _ac
 assert _hd({"is": "widget", "d": "isi", "goster": ["GPU", "CPU", "GPU"]})["goster"] == ["GPU", "CPU"] and _hd({"is": "bilgisayar", "d": "uyut", "dk": 9999})["dk"] == 720
 _hd({"is": "parlaklik", "d": 5, "hedef": ["s:Eski"]}); r.ad_degisti(app.s, "sema", "Eski", "Yeni"); assert app.s["deste"]["tuslar"][0]["hedef"] == ["s:Yeni"]
 assert (lambda v: (v["dongu"], v["onay"]))(k.deste_kaydet({"dongu": False, "onay": "x"})) == (False, True)

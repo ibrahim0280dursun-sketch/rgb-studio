@@ -1,0 +1,2 @@
+- Bilgisayar başında yokken: seçtiğin süre boyunca klavyeye, fareye ya da oyun koluna dokunulmazsa veya Windows kilitlenirse ışıklar kısılır ya da söner, dönünce hemen eski hâline gelir. Sistem > Özellikler'den açılır (kapalı gelir); süresi ve kısılsın mı sönsün mü aynı sayfada seçilir.
+- Film izlerken, tam ekran oyunda, oyun koluyla oynarken ve telefondan kullanırken devreye girmez. Seçili modun, parlaklığın ve açık olan mod değişmez.

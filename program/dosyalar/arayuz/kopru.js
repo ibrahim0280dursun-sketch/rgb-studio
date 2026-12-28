@@ -24,7 +24,7 @@ const IKONLAR = {
 // Aramada (Ctrl+K) çıkanlar: [sayfa, panel, eş anlamlılar, kapatılınca aramadan da çıkan özellik]. Panel "": sayfanın kendisi. Denetleyen: testler/ortak_test.py
 const ARAMA = [
   ["modlar", "", "oyun sinema kip uygulama aç duvar kağıdı otomatik saat zamanlama gece kısık"],
-  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik"],
+  ["isiklar", "", "renk palet efekt parlaklık hız yoğunluk oluştur katman efekt atölyesi paylaşım kodu şablon yerleşim grup şema tepki kısayol caps lock kilit tuşu şarkı müzik bildirim discord whatsapp"],
   ["ses", "Otomatik geçiş", "kulaklık hoparlör çıkış"],
   ["ses", "Ses çıkışları (öncelik sırası)", "kulaklık hoparlör varsayılan cihaz"],
   ["ses", "Kulaklık pili uyarısı", "arctis nova şarj batarya düşük"],
@@ -68,7 +68,8 @@ const ARAMA = [
   ["telefon", "Telefon kamerası", "webcam discord görüntü yayın"],
   ["telefon", "Ek ekran", "ikinci monitör telefon tablet sanal"],
   ["sistem", "", "ayarlar"],
-  ["sistem", "Özellikler", "kapat aç menü pawnio sürücü ram"],
+  ["sistem", "Özellikler", "kapat aç menü pawnio sürücü ram bilgisayar başında yokken"],
+  ["sistem", "Bilgisayar başında yokken", "ışık kıs söndür kilit boşta süre uzakta", "yokluk"],
   ["sistem", "Görünüm: açıklamalar", "soru işareti yardım yazı ipucu"],
   ["sistem", "Başlangıç", "otomatik başlat windows tepsi güncelleme sürüm notları"],
   ["sistem", "Kısayol", "ikon simge masaüstü"],
