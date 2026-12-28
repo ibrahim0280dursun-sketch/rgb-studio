@@ -145,7 +145,7 @@ class Hava {
 
   // ayar: tasarımdaki hava. ekranlar: ekran kutuları, yerler: şablondaki yerleri, olculer: pikselleri.
   kur(ayar, ekranlar, yerler, olculer) {
-    this.ayar = ayar; this.yerler = yerler;
+    this.ayar = { ...ayar, renk: ayar.renk.slice(0, 7) }; this.yerler = yerler;      // rengin görünürlüğü çizime değil tuvalin bütününe uygulanır
     const acik = HAVA[ayar.tur]?.adet ? ekranlar : [];
     for (const c of this.tuval.splice(acik.length)) c.remove();
     acik.forEach((d, n) => {
@@ -153,7 +153,7 @@ class Hava {
       if (c?.parentNode !== d) { c?.remove(); c = this.tuval[n] = yeniEl("canvas", "ds-hava"); d.append(c); }
       const { w, h } = olculer[n], q = Math.min(1, 1920 / Math.max(w, h)), W = Math.round(w * q), H = Math.round(h * q);    // 4K'da ekran kartı boşa yorulmasın
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
-      c.style.zIndex = ayar.onde ? 5 : 1; c._q = W / w;
+      c.style.zIndex = ayar.onde ? 5 : 1; c.style.opacity = parseInt(ayar.renk.slice(7) || "ff", 16) / 255; c._q = W / w;
     });
     this._basla();
   }

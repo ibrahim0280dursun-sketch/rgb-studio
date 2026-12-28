@@ -1,7 +1,7 @@
 """Modlar sayfası (bilgisayarda ve telefonda tek liste): ışıklar + masaüstü rengi + açılacaklar, tek dokunuşla.
 Kodda "kip" denir: "mod" ışık efektinin anahtarıdır (modlar.py). Aynı kipe yeniden dokununca önceki ışık ve duvar kağıdı döner.
 
-Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | None], "ac": [{"ad", "ac", "ekran"}],
+Ayar "kipler": [{"id", "ad", "isik": "ayni" | "kisik" | "kapali" | "sema:<ad>", "duvar": [ekran sırasıyla "#rrggbb" | "#rrggbbaa" | None], "ac": [{"ad", "ac", "ekran"}],
   "parlak": {monitörün anahtarı: %} (monitor.py; eski kiplerde yok), "eq": "" | ekolayzır ayarının adı (eski kiplerde yok), "oto": {"exe": ["oyun.exe"], "bas": "23:00", "bit": "07:00"}}]   (oto: kendiliğinden açılma; eski kiplerde yok)
 Ayar "kip_onceki": şemalı / kısık kip açıkken önceki ışıklar; program kip açıkken kapanırsa sonraki açılışta geri yüklenir ("kip_eq": ekolayzırınki, Kopru._kip_eq; "kip_parlak": ekranların önceki parlaklığı).
 
@@ -217,7 +217,7 @@ class Kipler:
             raise ValueError("Işık seçimi geçersiz")
         if len(duvar) > EN_COK or len(ac) > EN_COK:
             raise ValueError(f"Bir modda en çok {EN_COK} açılacak olabilir")
-        if any(r is not None and not re.fullmatch(r"#[0-9a-f]{6}", str(r)) for r in duvar):
+        if any(r is not None and not re.fullmatch(r"#[0-9a-f]{6}([0-9a-f]{2})?", str(r)) for r in duvar):
             raise ValueError("Duvar kağıdı rengi geçersiz")
         parlak = kip.get("parlak") or {}
         if not isinstance(parlak, dict) or len(parlak) > EN_COK or any(not isinstance(v, int) or not 0 <= v <= 100 or len(i) > 200 for i, v in parlak.items()):

@@ -1,0 +1,2 @@
+- Bütün renk seçicilerde "Görünürlük" kaydırıcısı var; hex koduna 8 hane yazınca da ayarlanır (`#0000ff80` = yarı saydam mavi). Duvar kağıdı öğeleri, hava efektleri, Modlar'daki ekran rengi ve telefondaki tuş renkleri artık saydam olabilir
+- Işık renklerinde görünürlük parlaklık demektir: %50 mavi, yarı parlak mavi yanar; %0 seçilen renk söner

@@ -797,6 +797,8 @@ dugmeler = []; esit(bas("input"), "");
 const esit = (a, b) => { if (String(a) !== String(b)) throw new Error(a + " != " + b); };
 esit(hexOku("#0e1014"), "#0e1014"); esit(hexOku(" 0E1014 "), "#0e1014"); esit(hexOku("f80"), "#ff8800"); esit(hexOku("#0e101480"), "#0e101480"); esit(hexOku("f808"), "#ff880088");
 for (const y of ["", "#", "#0e", "#0e101", "#0e10141", "zzzzzz"]) esit(hexOku(y), null);
+// ışıkta görünürlük parlaklıktır
+esit(isikRengi("#0000ff"), "#0000ff"); esit(isikRengi("#0000ff80"), "#000080"); esit(isikRengi("#ffffff00"), "#000000"); esit(isikRengi(null), null);
 """
     _n = subprocess.run(["node", "-"], input=_js, capture_output=True, text=True, encoding="utf-8"); assert _n.returncode == 0, _n.stderr
 # Windows anahtarları: bağlantıyı koparabilen (Wi-Fi kapat, uçak modu aç) yanıttan sonra yapılır; fare izni ister

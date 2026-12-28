@@ -86,7 +86,7 @@ def _tus(t, uygulama_mi):
         return None
     renk = str(t.get("renk") or "")
     return {"is": is_, "d": d, "ad": str(t.get("ad") or "").strip()[:40], "simge": str(t.get("simge") or "").strip()[:8],
-            "renk": renk if re.fullmatch(r"#[0-9a-fA-F]{6}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {}),
+            "renk": renk if re.fullmatch(r"#([0-9a-fA-F]{2}){3,4}", renk) else "", **({"ekran": _sayi(t.get("ekran"), 9)} if is_ == "ac" else {}),
             **({"en": max(WIDGET[d], _sayi(t.get("en"), 6)), "boy": max(1, _sayi(t.get("boy"), 4))} if is_ == "widget" else {}),
             **({"kapak": t.get("kapak") is not False, "soz": t.get("soz") is True} if is_ == "widget" and d == "muzik" else {}), **_ek(t, is_, d)}
 
