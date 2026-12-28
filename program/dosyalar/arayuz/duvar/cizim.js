@@ -338,6 +338,11 @@ async function duvarKagidi() {
     kok.style.cssText = `position:absolute;transform-origin:0 0;transform:translate(${(innerWidth - B.w * o) / 2}px,${(innerHeight - B.h * o) / 2}px) scale(${o})`;
   };
   sigdir(); addEventListener("resize", sigdir);
+  await Promise.allSettled((t.fontlar || []).map(([ad, dosya, degisken]) => {      // yazılar ölçülmeden önce
+    const f = new FontFace(ad, `url("${dosya}")`, degisken ? { weight: "100 900" } : {});
+    document.fonts.add(f);
+    return f.load();
+  }));
   await s.yukle(t, t.arka.dosya);
   addEventListener("mousemove", e => { s.fare(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1); s.webFare("mousemove", e.clientX, e.clientY); });
   for (const tur of ["mousedown", "mouseup", "click"]) addEventListener(tur, e => s.webFare(tur, e.clientX, e.clientY));

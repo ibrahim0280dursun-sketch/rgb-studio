@@ -255,6 +255,19 @@ class Testler(unittest.TestCase):
         with self.assertRaises(ValueError):
             k._ek(__file__)
 
+    def test_fontlar(self):
+        a, f, g = (os.path.join(self.k, x) for x in ("a.png", "Güzel.ttf", "gizli.txt"))
+        Image.new("RGB", (8, 8), "red").save(a)
+        for yol in (f, g):
+            with open(yol, "wb") as d:
+                d.write(b"\0\1\0\0" + yol.encode())
+        t = {"ekranlar": [], "arka": {}, "ogeler": [{"tur": "saat", "font": x} for x in ("Güzel", "Güzel", "../gizli.txt", g, "Silinmiş", "Arial", None)]}
+        p = proje.kaydet(t, a, kok=self.k, fontlar={"Güzel": f, "Silinmiş": f + ".yok", "Kullanılmayan": g})
+        yazili, klasorde = lambda: proje.oku(p)[0]["fontlar"], lambda: [d for d in os.listdir(p) if d.startswith("font-")]
+        self.assertEqual(([x[::2] for x in yazili()], klasorde()), ([["Güzel", False]], [yazili()[0][1]]))      # yalnızca eklenmiş ve kullanılan; yol gibi ad dosya kopyalatmaz
+        proje.kaydet({**t, "ogeler": []}, a, p, fontlar={"Güzel": f})
+        self.assertEqual((yazili(), klasorde()), ([], []))
+
     def test_web(self):
         w = os.path.join(self.k, "indirilen")
         os.makedirs(os.path.join(w, "alt"))

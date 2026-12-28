@@ -66,7 +66,7 @@ d = k.durum(); json.dumps(d)
 assert d["surum"] == r.APP_VERSION and d["guc"] is True and d["tema"]["--vurgu"] == "#8b5cf6"
 assert d["menu_dar"] is False and d["ikon"].startswith("data:image/png;base64,iVBOR")
 k.ayar("menu_dar", 1); k.ayar("theme", "x"); assert k.durum()["menu_dar"] is True and app.s["theme"] == "Mor"; k.ayar("menu_dar", False)
-assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["font"] == "Segoe UI" and d["font_dosya"] is None
+assert d["arkaplan"] == "duz" and d["ustune"] == "yuksel" and d["basinca"] == "kucul" and d["tema"]["--yazi-tipi"] == '"Segoe UI", "Segoe UI", sans-serif' and d["font_dosyalari"] == []
 assert [(p["id"], p["ad"]) for p in d["sayfalar"]] == [("modlar", "Modlar"), ("isiklar", "Işıklar"), ("ses", "Ses"), ("fan", "Fanlar"),
     ("cihazlar", "Cihazlar"), ("tuslar", "Tuşlar"), ("sunucu", "Sunucu"), ("duvar", "Duvar kağıdı"), ("gorev", "Görev çubuğu"),
     ("tema", "Tema"), ("telefon", "Telefon"), ("sistem", "Sistem")]
@@ -132,7 +132,7 @@ assert "hata" in k.tema_kaydet(None, "Mor", _mor) and "hata" in k.tema_kaydet(No
 g = k.tema_kaydet(None, "Deneme", {**_mor, "accent": "#11223380", "hover": 100, "press": 250, "dugme_kose": 100, "ustune": "salla",
                                    "basinca": "<x>", "font": 'a";}', "text": "red;}", "bulaniklik": None})
 c = g["tema"]; assert app.s["theme"] == "Deneme" and c["--vurgu"] == "#11223380" and c["--ustune"] == "2.0" and c["--basinca"] == "0.0"
-assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["font"] == "Segoe UI"
+assert c["--kose-kucuk"] == "22px" and g["ustune"] == "salla" and g["basinca"] == "kucul" and g["tema"]["--yazi-tipi"] == '"Segoe UI", "Segoe UI", sans-serif'
 assert c["--yazi"] == _mor["text"] and c["--bulaniklik"] == "14px"
 o = k.tema_onizle({**_mor, "kart_kose": 0, "cubuk": "neon", "surgu": "<x>"}); assert o["cubuk"] == "neon" and o["surgu"] == "klasik"
 assert o["tema"]["--kose"] == "0px" and k.durum()["tema"]["--kose"] != "0px"     # önizleme kaydetmez
@@ -151,14 +151,14 @@ _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
 _css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css", "cizim.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith(("_sekil", "_italik")) or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
 assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu", "kart_tasarim", "baslik_tasarim", "baslik_yer")] == [15, 15, 12, 12, 15, 15, 3]
 # kart ve başlık çizimi: yeni temada bugünkü hâl, bilinmeyen değer oraya döner, kodla taşınır; hazır temalar ayarlarıyla gelir ve eksiksizdir
 _ciz = lambda t: (t["kart_tasarim"], t["baslik_tasarim"], t["baslik_yer"])
 assert _ciz(_mor) == _ciz(r.theme_full({**_mor, "kart_tasarim": "<x>", "baslik_tasarim": ["neon"], "baslik_yer": 5})) == ("klasik", "sade", "sol")
 x = {**_mor, "kart_tasarim": "bilet", "baslik_tasarim": "kesik", "baslik_yer": "sag", "mobil": {"kart_tasarim": "neon", "baslik_yer": "x"}}
 x = r.theme_from_text(r.theme_to_code("Çizim", x))[1]; assert _ciz(x) == ("bilet", "kesik", "sag") and x["mobil"] == {"kart_tasarim": "neon", "baslik_yer": "sol"}
-assert _ciz(k.tema_onizle(x)) == ("bilet", "kesik", "sag") and "#" not in _css.split("Kart ve başlık çizimleri")[1].split("---- Başlık ----")[0].replace("#fff", "").replace("#000", "").replace("#pencere", "")      # renk temadan gelir
+assert _ciz(k.tema_onizle(x)) == ("bilet", "kesik", "sag") and "#" not in _css.split("kart ve başlık çizimleri")[1].split("---- Başlık ----")[0].replace("#fff", "").replace("#000", "").replace("#pencere", "").replace("#sayfa", "")      # renk temadan gelir
 for ad, t in r.BUILTIN_THEMES.items(): assert {a: r.theme_full(t)[a] for a in t} == t and "heading" in t, ad
 # animasyon süresi, şekli ve en uzun süresi: üzerine gelme ile tıklamanınki ayrı; tekrarlayan animasyon süre dolunca tam turda durur
 _anim = lambda **x: [k.tema_onizle({**_mor, "ustune": "nabiz", "anim_ms": 100, **x})["tema"][a] for a in ("--ustune-tur", "--ustune-tekrar")]
@@ -290,7 +290,16 @@ yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
 _f = _os.path.join(_we, "Güzel 'Yazı'.ttf"); open(_f, "wb").write(b"\x00\x01\x00\x00veri")
 k._dosya = lambda **a: _f
 assert k.font_ekle() == {"ad": "Güzel Yazı"} and "Güzel Yazı" in k.temalar()["fontlar"]
-assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosya"] == "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf"; k.tema_sil("Yazılı")
+assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosyalari"] == [["Güzel Yazı", "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf", False]]; k.tema_sil("Yazılı")
+_tablo = lambda *adlar: b"\0\1\0\0" + len(adlar).to_bytes(2, "big") + bytes(6) + b"".join(a + bytes(12) for a in adlar)      # .ttf'nin başı: tablo listesi
+for _d, _b in (("Tek.ttf", _tablo(b"glyf", b"head")), ("Çok.ttf", _tablo(b"fvar", b"glyf")), ("Kısa.ttf", b"\0\1\0\0"), ("Sıkışık.woff2", b"wOF2" + bytes(40))):
+    open(_os.path.join(yazitipi.KLASOR, _d), "wb").write(_b)
+assert {ad: d for ad, _, d in yazitipi.dosyalar()} == {"Güzel Yazı": False, "Tek": False, "Çok": True, "Kısa": False, "Sıkışık": False} and not yazitipi.degisken("yok.ttf")
+g = k._gorunum({**_mor, "font": "Tek", "baslik_font": "Çok", "yazi_boy": 9e9, "yazi_kalin": "x", "baslik_boy": 120, "baslik_kalin": 900, "baslik_italik": "italic", "yazi_italik": "a;b"})      # başlıklar ve yazılar ayrı
+assert [f[0] for f in g["font_dosyalari"]] == ["Tek", "Çok"] or [f[0] for f in g["font_dosyalari"]] == ["Çok", "Tek"]
+assert [g["tema"][f"--{y}-{x}"] for y in ("yazi", "baslik") for x in ("tipi", "oran", "kalin", "bicim")] == ['"Tek", "Segoe UI", sans-serif', "1.3", "400", "normal", '"Çok", "Segoe UI", sans-serif', "1.2", "900", "italic"]
+assert r.theme_full({**_mor, "baslik_font": 'a";}'})["baslik_font"] == "" and k._gorunum(_mor)["tema"]["--baslik-tipi"] == k._gorunum(_mor)["tema"]["--yazi-tipi"]
+_g = k._gorunum({**_mor, "mobil": {"baslik_font": "Çok", "baslik_boy": 150}}, telefondan=True); assert _g["tema"]["--baslik-oran"] == "1.5" and _g["font_dosyalari"][0][0] == "Çok"      # telefona ayrı
 open(_f, "wb").write(b"<html>"); assert "hata" in k.font_ekle()                                     # yazı tipi değil
 k._dosya = lambda **a: None; assert k.font_ekle() is None
 del k._dosya

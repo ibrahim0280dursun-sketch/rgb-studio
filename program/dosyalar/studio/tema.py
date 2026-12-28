@@ -39,7 +39,8 @@ THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
               ("outline", "Düğme çerçevesi (px)", 0, 6, 1))
 # Öteki görünüm ayarları: (anahtar, en az, en çok, varsayılan) ve (anahtar, seçenekler; ilki varsayılan)
 # basinca_ms: tıklama animasyonunun süresi (anim_ms üzerine gelmeninki); ustune_enuzun: tekrarlayan animasyon kaç saniye sürer, 0 = sınırsız
-UI_NUMS = (("basinca_ms", 0, 400, 140), ("ustune_enuzun", 0, 30, 3), ("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14))
+UI_NUMS = (("basinca_ms", 0, 400, 140), ("ustune_enuzun", 0, 30, 3), ("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14),
+           ("yazi_boy", 80, 130, 100), ("yazi_kalin", 100, 900, 400), ("baslik_boy", 80, 160, 100), ("baslik_kalin", 100, 900, 700))
 # animasyon şekli -> CSS zamanlama eğrisi; "initial": değişken boş sayılır, ortak.css'teki animasyonun kendi eğrisi kullanılır
 EGRILER = {"kendi": "initial", "duz": "linear", "yumusak": "ease-in-out", "hizlanan": "ease-in", "yavaslayan": "ease-out", "keskin": "cubic-bezier(.9, 0, .1, 1)",
            "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)"}
@@ -54,12 +55,13 @@ UI_CHOICES = (("ustune", ("yuksel", "buyu", "isilda", "supur", "dol", "cerceve",
               ("cubuk", CUBUKLAR),       # dikey: sayfaların kaydırma çubuğu
               ("surgu", CUBUKLAR),       # yatay: yüzde kaydırıcıları
               ("kart_tasarim", KARTLAR), ("baslik_tasarim", BASLIKLAR), ("baslik_yer", ("sol", "orta", "sag")),
+              ("yazi_italik", ("normal", "italic")), ("baslik_italik", ("normal", "italic")),
               # kullanıcının kendi düğmesi ("kendi") seçiliyken bu özellikler ondan mı gelir, temadan mı
               ("kendi_renk", ("tasarim", "tema")), ("kendi_kose", ("tasarim", "tema")), ("kendi_hareket", ("tasarim", "tema")))
 # kullanıcının HTML ve CSS ile eklediği tasarımlar: temadaki anahtar -> eklenenlerin listesinin ayarı
 TASARIMLAR = {"kendi": "kendi_dugmeler", "kendi_yatay": "kendi_yataylar", "kendi_dikey": "kendi_dikeyler"}
 # telefonda ayrı değer alabilen ayarlar (Tema sayfası > "PC + mobil"): temadaki "mobil" yalnızca ayrılanları tutar
-MOBIL = ("font", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "ustune_sekil", "ustune_enuzun", "basinca_ms", "basinca_sekil", "cubuk", "surgu",
+MOBIL = ("font", "yazi_boy", "yazi_kalin", "yazi_italik", "baslik_font", "baslik_boy", "baslik_kalin", "baslik_italik", "dugme_kose", "kart_kose", "outline", "ustune", "hover", "basinca", "press", "anim_ms", "ustune_sekil", "ustune_enuzun", "basinca_ms", "basinca_sekil", "cubuk", "surgu",
          "kart_tasarim", "baslik_tasarim", "baslik_yer", *TASARIMLAR, "kendi_renk", "kendi_kose", "kendi_hareket")
 DUGME_SINIR = {"ad": 40, "html": 4000, "css": 20000}
 DEFAULT_FONT = "Segoe UI"
@@ -112,8 +114,9 @@ def theme_full(colors):
             out[k] = d
     for k, choices in UI_CHOICES:
         out[k] = c[k] if c.get(k) in choices else choices[0]
-    font, duvar = str(c.get("font") or ""), str(c.get("duvar") or "")
+    font, baslik, duvar = (str(c.get(k) or "") for k in ("font", "baslik_font", "duvar"))
     out["font"] = font if FONT_RE.fullmatch(font) else DEFAULT_FONT
+    out["baslik_font"] = baslik if FONT_RE.fullmatch(baslik) else ""      # boş: yazılarla aynı
     out.update({k: dugme_temizle(c.get(k)) for k in TASARIMLAR})
     out["duvar"] = duvar if re.fullmatch(r"[0-9]{1,20}", duvar) else ""       # Wallpaper Engine atölye kimliği
     ayri = {k: mobil[k] for k in MOBIL if k in mobil}

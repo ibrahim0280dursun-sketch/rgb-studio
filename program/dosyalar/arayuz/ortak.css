@@ -110,7 +110,7 @@ body.dar #menu .dugme .ad { width: 0; }
 
 /* ---- Düğmeler ---- */
 .dugme {
-  all: unset; cursor: pointer; padding: 9px 14px; border-radius: var(--kose-kucuk); font-weight: 600; box-sizing: border-box;
+  all: unset; cursor: pointer; padding: 9px 14px; border-radius: var(--kose-kucuk); font-weight: var(--yazi-vurgulu, 600); box-sizing: border-box;
   background: var(--cam); border: var(--dugme-cerceve) solid var(--cam-cizgi); text-align: center;
   transition: var(--gecis) var(--ustune-egri, ease); transition-property: filter, transform, border-color, box-shadow, background-color, opacity;
 }
@@ -139,10 +139,10 @@ label.onay { display: flex; align-items: center; gap: 10px; cursor: pointer; }
   display: flex; align-items: center; gap: 8px; padding: 9px 14px; margin: 6px 0;
   border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 55%, transparent);
 }
-.satir .sira { width: 2.2em; opacity: .55; font-weight: 600; }
-.satir .ad { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.satir .sira { width: 2.2em; opacity: .55; font-weight: var(--yazi-vurgulu, 600); }
+.satir .ad { flex: 1; font-weight: var(--yazi-vurgulu, 600); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dizi { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.buyuk { font-size: 1.3em; font-weight: 600; }
+.buyuk { font-size: 1.3em; font-weight: var(--yazi-vurgulu, 600); }
 .iyi { color: var(--onay); } .kotu { color: var(--tehlike); }
 
 /* ---- Girişler ---- */
@@ -171,7 +171,7 @@ input[type=range].rs-ton { display: block; width: 100%; margin: 16px 0; backgrou
 .kaydirici { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .kaydirici[hidden] { display: none; }
 .kaydirici > label { width: 6.5em; opacity: .7; flex: none; }
-.kaydirici > .deger { width: 5.5em; text-align: right; font-weight: 600; color: var(--vurgu); flex: none; }
+.kaydirici > .deger { width: 5.5em; text-align: right; font-weight: var(--yazi-vurgulu, 600); color: var(--vurgu); flex: none; }
 
 /* ---- Pencereler (<dialog>) ---- */
 dialog.pencere {
@@ -185,7 +185,7 @@ dialog.pencere .alt { display: flex; gap: 8px; justify-content: flex-end; align-
 dialog.pencere .alt .sol { margin-right: auto; }
 
 /* ---- Başlıklar ---- */
-#sayfa > h1 { margin: 0 0 var(--bosluk); font-size: 1.5em; font-weight: 600; }      /* sayfanın menüdeki adı */
+#sayfa > h1 { margin: 0 0 var(--bosluk); font-size: 1.5em; font-weight: var(--yazi-vurgulu, 600); }      /* sayfanın menüdeki adı */
 .kart > h2, .baslik-alt {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: none; margin: 0 0 14px; font-size: 1.12em; font-weight: 700;
 }
@@ -301,7 +301,7 @@ body[data-arkaplan=spektrum]::before {
 .tema-dugmeler .dugme { padding: 9px 6px; }
 .tema-dugmeler .baslik-alt { margin: 6px 0 0; }
 .yol { font-size: .85em; opacity: .75; }
-.tema-ad input { flex: 1; font-weight: 600; font-size: 1.1em; }
+.tema-ad input { flex: 1; font-weight: var(--yazi-vurgulu, 600); font-size: 1.1em; }
 .tema-ad input:disabled { opacity: .6; }
 .tema-renkler { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 .tema-renk { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 6px 8px; cursor: pointer;

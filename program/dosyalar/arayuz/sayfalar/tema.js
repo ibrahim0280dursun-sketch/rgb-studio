@@ -16,6 +16,7 @@ sayfalar.tema = (() => {
   const BASLIKTA = { sade: "Sade", altcizgi: "Alt çizgi", serit: "Şerit", cubuk: "Çubuk", etiket: "Etiket", parantez: "Parantez", neon: "Neon", gecisli: "Geçişli", gosterge: "Gösterge", kanatli: "Kanatlı", kesik: "Kesik", noktali: "Noktalı", cerceveli: "Çerçeveli", fosforlu: "Fosforlu", golgeli: "Gölgeli" };
   const YER = { sol: "Solda", orta: "Ortada", sag: "Sağda" };
   const KIMDEN = { tasarim: "Tasarımınki", tema: "Temanınki" };        // kendi düğmesinin rengi, köşesi, hareketi
+  const yuzde = x => "%" + x;
   let acikSekme = "Renkler";                  // sayfa yeniden çizilince ve sonraki gelişte aynı sekme açılır
   let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
@@ -82,8 +83,11 @@ sayfalar.tema = (() => {
     do { bekleyen = false; gorunumYaz(await py("tema_onizle", t)); } while (bekleyen);
     soruluyor = false;
   }
-  const ayar = (etiket, k, enAz, enCok, goster, h = t) =>
-    kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
+  const ayar = (etiket, k, enAz, enCok, goster, h = t) => {
+    const s = kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
+    if (k.endsWith("_kalin")) { s.giris.step = 100; s.giris.value = h[k]; dolu(s.giris); }
+    return s;
+  };
 
   // "PC + mobil" kutucuğu: açıkken ayar ikisine de uygulanır, kapanınca altında telefonun kendi ayarı açılır.
   // kur(h, ciz): h'nin denetimi; bas (öğe ya da bas(ciz)) verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
@@ -233,30 +237,37 @@ sayfalar.tema = (() => {
     }
     return d;
   }
-  function yaziTipi(h) {
+  // Yazı tipi listesi ve "Font ekle"; k: "font" ya da "baslik_font" (onda boş değer: yazılarla aynı)
+  const fontListeleri = new Set();
+  function fontSec(k, isim, h) {
     const d = el("div", "dizi tema-font"), s = el("select");
-    s.setAttribute("aria-label", h === t ? "Yazı tipi" : "Mobil yazı tipi");
+    s.setAttribute("aria-label", h === t ? isim : "Mobil: " + isim);
     const doldur = () => {
-      const adlar = v.fontlar.includes(h.font) ? v.fontlar : [h.font, ...v.fontlar];
-      s.replaceChildren(...adlar.map(f => {
+      const adlar = !h[k] || v.fontlar.includes(h[k]) ? v.fontlar : [h[k], ...v.fontlar];
+      s.replaceChildren(...(k === "baslik_font" ? [new Option("Yazılarla aynı", "")] : []), ...adlar.map(f => {
         const o = el("option", null, v.fontlar.includes(f) ? f : f + " (bu bilgisayarda yok)");
         o.value = f; o.style.fontFamily = `"${f}"`;
         return o;
       }));
-      s.value = h.font;
+      s.value = h[k];
     };
     doldur();
-    s.addEventListener("change", () => degis("font", s.value, h));
+    fontListeleri.add(doldur);
+    s.addEventListener("change", () => degis(k, s.value, h));
     d.append(s, dugme("＋  Font ekle…", "", async () => {
       const r = await py("font_ekle");
       if (!r || hataVarsa(r)) return;
       yukluFontlar.delete(r.ad);                // aynı adla yeni dosya eklendiyse yeniden yüklensin
-      await degis("font", r.ad, h);
-      doldur();
+      if (!v.fontlar.includes(r.ad)) v.fontlar.push(r.ad);
+      await degis(k, r.ad, h);
+      fontListeleri.forEach(f => f());          // iki panelin ve mobilin listesine de gelir
     }));
-    if (h !== t) d.prepend(aciklama("↳ Mobil: telefon, Font ekle ile eklediklerini ve kendisinde kurulu olanları gösterebilir."));
+    if (h !== t && k === "font") d.prepend(aciklama("↳ Mobil: telefon, Font ekle ile eklediklerini ve kendisinde kurulu olanları gösterebilir."));
     return d;
   }
+  const yaziPaneli = (baslik, on, fontK, enCok, ...ek) => kart(baslik, ...ek,
+    ikili(baslik + ": yazı tipi", [fontK], h => fontSec(fontK, baslik + ": yazı tipi", h)), ikiliAyar("Büyüklük", on + "_boy", 80, enCok, yuzde),
+    ikiliAyar("Kalınlık", on + "_kalin", 100, 900, String), ikiliSecim("Biçim", { normal: "Düz", italic: "İtalik" }, on + "_italik"));
   // ---- kendi düğmelerim ve kaydırıcılarım (Python: dugme_kaydet, dugme_sil; ayıklayan ve giydiren: gorunum.js kendiKur, surguKur) ----
   // ornek: kullanıcının üstünde oynayacağı çalışan tasarım; rehber: pencerede hep görünen "ne neyi değiştirir" listesi
   const surguOrnek = (yon, kalin, uzun, gecis) => `.ornek {
@@ -398,7 +409,8 @@ sayfalar.tema = (() => {
   function ciz() {
     const secili = v.temalar.find(x => x.ad === v.secili) || v.temalar.find(x => x.ad === "Mor");
     ad = secili.ad; benim = secili.benim; t = { ...secili.t, mobil: { ...secili.t.mobil } }; kirli = false;
-    for (const [f, adres] of Object.entries(v.font_dosyalari)) fontYukle(f, adres);
+    fontlariYukle(v.font_dosyalari);
+    fontListeleri.clear();
 
     liste = el("div", "tema-liste");
     const dugmeler = el("div", "tema-dugmeler");
@@ -428,7 +440,7 @@ sayfalar.tema = (() => {
     if (benim) adSatiri.append(silDugme);
     kirlet(false);
 
-    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x, ms = x => x ? x + " ms" : "Kapalı";
+    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, ms = x => x ? x + " ms" : "Kapalı";
     const dene = el("div", "dizi esit"), satir = el("div", "satir"), bos = () => {};
     dene.style.setProperty("--n", 3);
     dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
@@ -442,7 +454,9 @@ sayfalar.tema = (() => {
           ikiliSecim("Çizim", KART, "kart_tasarim")),
         kart("Başlık tasarımı", ikiliSecim("Çizim", BASLIKTA, "baslik_tasarim"), ikiliSecim("Yeri", YER, "baslik_yer")),
         genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
-      "Yazı tipi": [genis(kart("Yazı tipi", ikili("Yazı tipi", ["font"], yaziTipi)))],
+      "Yazı tipi": [
+        yaziPaneli("Başlıklar", "baslik", "baslik_font", 160, ipucu("Sayfa, panel ve pencere başlıkları.")),
+        yaziPaneli("Yazılar", "yazi", "font", 130, ipucu("Başlık dışındaki bütün yazılar; Işıklar'daki oda çizimi de bunu kullanır. Düğmeler ve satır adları seçtiğin kalınlıktan bir kademe daha kalın yazılır.\n\nHer yazı tipinde bütün kalınlıklar yoktur: olmayanda 600'ün altı aynı görünür, 600 ve üstünü program kendisi kalınlaştırır.\n\nEklediğin yazı tipi Duvar kağıdı sayfasının listesinde de çıkar."))],
       "Düğmeler": [
         kart("Üzerine gelince", ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
           ikiliSecim("Animasyon", USTUNE, "ustune"), ikiliListe("Animasyon şekli", SEKIL, "ustune_sekil"), ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms),

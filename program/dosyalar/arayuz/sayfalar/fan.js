@@ -15,7 +15,7 @@ sayfalar.fan = (() => {
     const vmax = Math.max(1000, Math.max(...veri.map(p => p[1])) * 1.1);
     const X = t => P + (W - P - 8) * (Math.max(20, Math.min(100, t)) - 20) / 80, Y = v => H - 16 - (H - 26) * v / vmax;
     c.clearRect(0, 0, W, H);
-    c.font = "10px Segoe UI"; c.fillStyle = yazi; c.globalAlpha = .5; c.strokeStyle = yazi; c.lineWidth = 1;
+    c.font = "10px " + yaziTipi(); c.fillStyle = yazi; c.globalAlpha = .5; c.strokeStyle = yazi; c.lineWidth = 1;
     for (let t = 20; t <= 100; t += 20) {
       c.globalAlpha = .12; c.beginPath(); c.moveTo(X(t), 8); c.lineTo(X(t), H - 16); c.stroke();
       c.globalAlpha = .5; c.fillText(t + "°", X(t) - 8, H - 4);

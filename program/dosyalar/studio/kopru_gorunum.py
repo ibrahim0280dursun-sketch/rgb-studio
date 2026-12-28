@@ -214,7 +214,7 @@ class KopruGorunum:
         return {"secili": a.s.get("theme", "Mor"), "anahtarlar": [list(k) for k in THEME_KEYS if k[0] != "heading"],
                 "temalar": [tile(n, BUILTIN_THEMES[n], False) for n in sorted(BUILTIN_THEMES, key=tr_key)] +
                            [tile(t["name"], t["colors"], True) for t in sorted(a.user_themes, key=lambda t: tr_key(t["name"]))],
-                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.eklenenler(), "tasarimlar": {tur: self._dugmeler(tur) for tur in TASARIMLAR}}
+                "fontlar": yazitipi.liste(), "font_dosyalari": yazitipi.dosyalar(), "tasarimlar": {tur: self._dugmeler(tur) for tur in TASARIMLAR}}
 
     def _dugmeler(self, tur="kendi"):
         """Kullanıcının eklediği tasarımlar; tur: tema.TASARIMLAR (düğme, yatay ya da dikey kaydırıcı)."""

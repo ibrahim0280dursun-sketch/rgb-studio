@@ -266,7 +266,9 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         css["--kose"] = f"{t['kart_kose'] * KOSE_PX / 100:g}px"
         css["--we-gorunurluk"] = str(t["gorunurluk"] / 100)
         css["--bulaniklik"] = f"{t['bulaniklik']}px"
-        css["--yazi-tipi"] = f'"{t["font"]}", "Segoe UI", sans-serif'
+        for ad, font in (("yazi", t["font"]), ("baslik", t["baslik_font"] or t["font"])):       # kullanan kurallar: cizim.css
+            css.update({f"--{ad}-tipi": f'"{font}", "Segoe UI", sans-serif', f"--{ad}-oran": f"{t[ad + '_boy'] / 100:g}",
+                        f"--{ad}-kalin": str(t[ad + "_kalin"]), f"--{ad}-bicim": t[ad + "_italik"]})
         return css
 
     def _gorunum(self, taslak=None, telefondan=False):
@@ -278,7 +280,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         if telefondan:
             t = {**t, **t["mobil"]}
         d = {"tema": self._css(t), **{k: t[k] for k, _ in UI_CHOICES},
-             "font": t["font"], "font_dosya": yazitipi.eklenenler().get(t["font"]), **{k: t[k] for k in TASARIMLAR}}
+             "font_dosyalari": yazitipi.dosyalar({t["font"], t["baslik_font"]}), **{k: t[k] for k in TASARIMLAR}}
         if any(t[k] for k in TASARIMLAR):                           # telefon yalnızca değişen temayı yeniden yazar: tasarım değişince bu değer de değişir
             d["tema"]["--kendi"] = str(zlib.crc32(json.dumps([*(t[k] for k in TASARIMLAR), t["kendi_renk"], t["kendi_kose"], t["kendi_hareket"]]).encode()))
         if t["arkaplan"] == "we":
