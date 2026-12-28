@@ -97,7 +97,7 @@ class KopruTelefon:
     def _ek_ekran_girdi(self, olaylar):
         """Ek ekrana dokunuş: ["p", x, y] (0..65535, ekranın kesri) masaüstündeki noktaya çevrilir, gerisi `girdi`nin olaylarıdır."""
         self._fare_izni()
-        kutu = ek_mod.yer()
+        kutu = self._ek_ekran.kutu()
         if not kutu:
             return
         sol, ust, sag, alt = kutu

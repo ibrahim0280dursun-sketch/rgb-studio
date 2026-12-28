@@ -1,1 +1,0 @@
-- Telefon tuş ızgarası: müzik, makro ve Wi-Fi / Bluetooth bilgisi artık her turda iki kez değil bir kez soruluyor; telefonun pili ve Wi-Fi'ı daha az çalışır
