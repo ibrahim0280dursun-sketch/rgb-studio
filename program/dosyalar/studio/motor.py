@@ -29,6 +29,8 @@ from .sahne import bright_from_pct, intensity_tau
 
 BOS_ARALIK = 0.05         # sn; kare değişmiyorken döngü (çakışan programa karşı 10 kez/sn yazma buna sığar)
 
+UYARI_SURE = 2.4          # sn; klavyedeki pil uyarısı: üç kez kırmızı yanıp söner
+
 
 class Motor:
     # ================= Motor =================
@@ -551,7 +553,8 @@ class Motor:
         tepki = c.bright > 0 and (fx.wave or fx.row or fx.spot)
         kilit = c.bright > 0 and tg["keys"] and (fx.locks or INPUT.lock_flash)
         sonda = c.probe and c.probe[0] == tg["id"]       # LED yerleşimi: seçilen LED'i göster
-        if not (iz or tepki or kilit or sonda):
+        uyari = c.bright > 0 and tg["dtype"] in ("KEYBOARD", "KEYPAD") and 0 <= k.now - self.uyari_an < UYARI_SURE
+        if not (iz or tepki or kilit or sonda or uyari):
             return isikla(raw, b)
         cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
         if iz:
@@ -567,6 +570,8 @@ class Motor:
             cols = self._draw_reactions(tg, cols, k.now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
         if kilit:
             cols = self._draw_locks(tg, cols, c, fx.locks, raw)
+        if uyari:                                # efektin üstüne karışmaz: kırmızı modda da fark edilsin
+            cols = [(255 * math.sin(3 * math.pi * (k.now - self.uyari_an) / UYARI_SURE) ** 2, 0, 0)] * n
         if sonda:
             cols = [WHITE if i == c.probe[1] else (18, 18, 18) for i in range(n)]
         return kirp(cols)

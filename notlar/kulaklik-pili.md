@@ -1,0 +1,2 @@
+- Arctis Nova 3P ve Nova 4'ün pili Ses sayfasında ve telefonda görünür; tuş ızgarası için "Kulaklık pili" widget'ı var. SteelSeries GG'nin açık olması gerekmez. Nova 4 pilini %25'lik adımlarla bildirir. Kulaklık kapalıyken eski değer gösterilmez.
+- Kulaklığın pili seçilen düzeye inince klavye üç kez kırmızı yanıp söner (Ses > Kulaklık pili uyarısı: Kapalı, %10, %25, %50). Aynı düşüşte bir kez uyarır.

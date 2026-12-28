@@ -24,6 +24,7 @@ ARALIK = 1 / 60             # sn; iki okuma arası
 GDI_BEKLE = 0.04            # ekran_kopya çalışmıyorsa: GDI okuması pahalı (~35 ms), her birinden önce bu kadar beklenir
 DUVAR_ARALIK = 0.15         # duvar kağıdını okumak daha pahalı (~45 ms)
 DOSYA_FPS = 15              # GIF / videonun saklanan kare hızı (isiklar.js animasyonCoz ile aynı)
+EN_COK_SN = 30              # seçilen GIF / videonun ışıklarda dönen en uzun bölümü
 SIYAH_SN = 1.5              # bu kadar süre tam siyahsa görüntü korumalı sayılır, sese geçilir
 
 
