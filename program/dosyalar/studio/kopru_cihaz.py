@@ -1,14 +1,14 @@
 """Kopru'nun Sunucu, Fan ve Cihazlar sayfaları.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, fan, ozellikler, pawnio, sistem, surec, yerlesim
+Bağlı olduğu modüller: ayarlar, fan, ozellikler, pawnio, sistem, surec, wled, yerlesim
 """
 
 import json
 import os
 import threading
 
-from . import pawnio, surec
+from . import pawnio, surec, wled
 from .ayarlar import AUTO_FAN_LEDS, ORDERS, TEST_LEDS, tr_key
 from .fan import CUSTOM_CURVE, FAN, FAN_MODES, FAN_PRESETS, PANIC_TEMP, temp_icon
 from .sistem import find_conflicts, find_openrgb, openrgb_processes, ORGB_MODES, restart_as_admin, server_up
@@ -222,6 +222,29 @@ class KopruCihaz:
         self._app._hide_zone(zid, bool(gizle))
         self._kaydet()
         return self.cihazlar()
+
+    def wled(self):
+        return wled.ekli()
+
+    def wled_bul(self):
+        return wled.bul()
+
+    def wled_ekle(self, ip):
+        """IP'deki WLED'i OpenRGB'ye ekler; OpenRGB yeniden başlar."""
+        w = wled.bilgi(ip)
+        if w is None:
+            return {"hata": "Bu adreste WLED bulunamadı. Adresi ve şeridin aynı ağda açık olduğunu denetle."}
+        return self._wled_yaz(w["ip"], w)
+
+    def wled_sil(self, ip):
+        return self._wled_yaz(ip)
+
+    def _wled_yaz(self, ip, w=None):
+        a = self._app
+        if a.s["host"] not in ("127.0.0.1", "localhost"):
+            return {"hata": "OpenRGB başka bilgisayarda çalışıyor; WLED'i o bilgisayarda ekle."}
+        a._restart_openrgb(wait=True, arada=lambda: wled.yaz(ip, w))
+        return wled.ekli()
 
     def _bolge_bul(self, zid):
         return next((z for z in self._app.zone_info if z["zid"] == zid), None)

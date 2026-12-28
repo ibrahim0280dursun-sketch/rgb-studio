@@ -504,7 +504,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         except Exception as e:
             self.uiq.put(("error", f"OpenRGB başlatılamadı:\n{e}"))
 
-    def _restart_openrgb(self, wait=False):
+    def _restart_openrgb(self, wait=False, arada=None):
+        """arada(): OpenRGB kapalıyken yapılacak iş (ayar dosyasını yazma)."""
         self.orgb_user_stopped = False
 
         def work():
@@ -513,6 +514,11 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
             exe = exe or (self.s.get("openrgb_path") if os.path.isfile(self.s.get("openrgb_path") or "") else None) \
                 or find_openrgb(self.s.get("openrgb_path", ""))
             stop_openrgb()
+            if arada:
+                try:
+                    arada()
+                except (OSError, ValueError) as e:
+                    self.uiq.put(("error", f"OpenRGB ayarı yazılamadı:\n{e}"))
             if exe:
                 self.s["openrgb_path"] = exe
                 self._start_openrgb(exe)

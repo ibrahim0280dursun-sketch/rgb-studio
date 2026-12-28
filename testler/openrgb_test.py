@@ -85,6 +85,51 @@ b.moded.clear(); b.send(40.0,[agir,hafif],False); assert not YAZILAN
 for sn in (44.0,44.1,48.0,48.1): b.send(sn,[agir,hafif],True)
 assert len(YAZILAN)==1 and "Yavaş" in YAZILAN[0], YAZILAN
 
+# --- WLED: ağda bulma, OpenRGB ayarına ekleme / silme; kopunca öteki cihaz akar, geri gelince sürer, kapanınca kendi efektine döner
+import json
+from studio import wled
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fake_server import FakeOpenRGB
+from sahte_wled import SahteWLED, e131
+W=SahteWLED(); wled.KAPI=W.http_kapi; wled.MDNS=("127.0.0.1", W.mdns_kapi); wled.adresler=lambda: ["127.0.0.1"]
+BU={"ip":"127.0.0.1","ad":"Masa şeridi","led":200}
+assert wled.bul(0.5)==[BU] and wled.bilgi(" 127.0.0.1 ")==BU
+W.led=5000; assert wled.bilgi("127.0.0.1")["led"]==1530; W.led=200
+assert not any(map(wled.bilgi, ("8.8.8.8", "127.0.0.1/x", "evdeki", "", None)))                    # yalnızca yerel ağdaki düz adres
+wled.AYAR=os.path.join(tempfile.mkdtemp(prefix="rgb_wled_"), "OpenRGB", "OpenRGB.json"); oku=lambda: json.load(open(wled.AYAR, encoding="utf-8"))
+wled.yaz("127.0.0.1", BU); assert wled.ekli()==[BU]                                                  # dosya hiç yoktu
+once={"Server":{"x":"ı"},"E131Devices":None,"Detectors":{"detectors":{"E1.31":False,"DDP":False}}}
+json.dump(once, open(wled.AYAR, "w", encoding="utf-8")); wled.yaz("127.0.0.1", BU); wled.yaz("127.0.0.1", BU)
+v=oku(); assert v["Server"]==once["Server"] and v["Detectors"]["detectors"]=={"E1.31":True,"DDP":False} and len(v["E131Devices"]["devices"])==1
+assert v["E131Devices"]["devices"][0]=={"name":"Masa şeridi","ip":"127.0.0.1","num_leds":200,"start_universe":1,"start_channel":1,"universe_size":510}
+wled.yaz("127.0.0.1"); assert wled.ekli()==[] and oku()["Server"]==once["Server"]
+open(wled.AYAR, "w").write("{bozuk")
+try: wled.yaz("127.0.0.1", BU); assert 0, "bozuk ayarın üstüne yazıldı"
+except ValueError: assert open(wled.AYAR).read()=="{bozuk" and wled.ekli()==[]
+srv=FakeOpenRGB(); ag=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); oteki=lambda: sum(k[1]==8 for k in srv.log)
+class Kayit(list):              # OpenRGB'nin E1.31 sürücüsü gibi: 7. cihazın karesini ağa yollar, cevap beklemez
+    def append(s, k):
+        list.append(s, k)
+        if k[1]==7:
+            veri=b"".join(map(bytes, k[2]))
+            for e in range(0, len(veri), 510): ag.sendto(e131(e//510+1, veri[e:e+510]), ("127.0.0.1", W.kapi))
+srv.log=Kayit()
+b=baglanti.Baglanti(types.SimpleNamespace(s={"host":"127.0.0.1","port":srv.port})); b.agda={7}
+def sur(sn, kare):              # motor gibi: ~200 kare/sn; 7 WLED, 8 başka bir cihaz
+    son=time.perf_counter()+sn; i=0
+    while time.perf_counter()<son:
+        b.bufs[7], b.bufs[8]=[kare(i)]*200, [(i%256,0,0)]*4; b.send(time.perf_counter(), [], False); i+=1; time.sleep(0.005)
+assert not W.canli
+sur(1.5, lambda i: (i%256,1,2)); hiz=len(W.zaman)/1.5
+assert W.canli and 20<hiz<=41 and None not in W.renk, hiz                                            # en çok 40 kare/sn, 200 LED iki evrende
+W.zaman.clear(); sur(3.2, lambda i: (9,8,7)); ara=[y-x for x,y in zip(W.zaman, W.zaman[1:])]
+assert W.canli and set(W.renk)=={(9,8,7)} and max(ara)<1.3, ara                                      # sabit renk: WLED'in 2,5 sn sınırına yaklaşılmaz
+n=oteki(); W.kop(); sur(3, lambda i: (i%256,0,0)); m=oteki()-n
+assert not W.canli and m>120 and not any(l.error for l in b.lanes.values()), m                       # koptu: öteki cihaz akmayı sürdürür
+W.ac(); sur(0.5, lambda i: (5,5,5)); assert W.canli and set(W.renk)=={(5,5,5)}                       # geri geldi: kendiliğinden sürer
+b.stop_lanes(); time.sleep(2.7); assert not W.canli                                                  # RGB Studio kapandı, OpenRGB açık: kendi efekti
+W.kop(); print("WLED OK")
+
 # --- OpenRGB.exe bulma (Downloads altında 3 seviye derin)
 home=tempfile.mkdtemp(prefix="rgb_ev_"); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
 p=os.path.join(home,"Downloads","OpenRGB_1.0rc2_Windows_64","OpenRGB Windows 64-bit"); os.makedirs(p)

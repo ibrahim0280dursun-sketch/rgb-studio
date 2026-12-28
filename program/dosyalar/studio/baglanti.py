@@ -22,6 +22,7 @@ class Baglanti:
         self.next_try = self.next_scan = self.next_reassert = 0.0
         self.moded, self.auto_sized, self.yavas_mod = set(), set(), set()
         self.lanes, self.bufs, self.pushed, self.push_time = {}, {}, {}, {}
+        self.agda = set()                              # E1.31 cihazları (WLED, studio/wled.py)
 
     def say(self, text, state):
         self.app.uiq.put(("status", (text, state)))
@@ -49,6 +50,7 @@ class Baglanti:
 
     def scan(self):
         self.zones, self.info = scan_devices(self.client)
+        self.agda = {d.id for d in self.client.devices if d.metadata.location.startswith("E1.31")}
         if not ozellikler.acik(self.app.s, "ram"):         # RAM ışıkları kapalı: RAM hiç yokmuş gibi, yazılmaz
             self.info = [z for z in self.info if z["dtype"] != "DRAM"]
 
@@ -146,13 +148,15 @@ class Baglanti:
             self.moded.clear()
         for di, buf in self.bufs.items():
             frame = tuple(buf)
-            if frame == self.pushed.get(di) and now - self.push_time.get(di, 0.0) < (0.1 if fight else 2.0):
+            # WLED 2,5 sn veri almazsa kendi efektine döner: tek kayıp paket yetmesin diye 1 sn'de bir yinelenir
+            if frame == self.pushed.get(di) and now - self.push_time.get(di, 0.0) < (0.1 if fight else 1.0 if di in self.agda else 2.0):
                 continue
             if di not in self.lanes:
                 if di in rival:
                     self.lanes[di] = RivalLane(rival[di]["rival"], [l.deger for l in rival[di]["dev"].leds])
                 else:
-                    self.lanes[di] = Lane(self.host, self.port, di, 0.05 if any(tg["slow"] for tg in targets if tg["dev_index"] == di) else 0.0)
+                    yavas = any(tg["slow"] for tg in targets if tg["dev_index"] == di)
+                    self.lanes[di] = Lane(self.host, self.port, di, 0.05 if yavas else 0.025 if di in self.agda else 0.0)      # WLED: en çok 40 kare/sn
                 self.lanes[di].start()
             self.lanes[di].push(frame)
             self.pushed[di], self.push_time[di] = frame, now

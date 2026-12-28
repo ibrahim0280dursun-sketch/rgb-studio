@@ -26,7 +26,7 @@ TESTS = [
     ("ses_cikis_test", "ses çıkışı önceliği: sıra, gizleme, kulaklık açık / kapalı, onunla değişen ses girişi; kulaklığın pili ve uyarısı; telefondaki ses satırları; aynı anda birden fazla çıkış", "ses_cikis ses_duzey coklu_cikis"),
     ("ekolayzir_test", "ekolayzır: ayar doğrulama ve sayfanın köprüsü", "ekolayzir kopru_ses"),
     ("ses_eklenti_test", "ses eklentisi: kurma, takma, geri alma (sahte kayıt defteri), ayar dosyası, bekçi", "ses_eklenti"),
-    ("openrgb_test", "OpenRGB: cihazları okuyan istemci, programı bulma ve bekçisi; doğrudan sürülen Rival 3", "baglanti kanal"),
+    ("openrgb_test", "OpenRGB: cihazları okuyan istemci, programı bulma ve bekçisi; doğrudan sürülen Rival 3; WLED'i ağda bulma, ekleme, kopup geri gelme", "baglanti kanal wled"),
     ("fan_test", "fan süreci: hız hedefi, yeniden yazma, ölünce geri gelme, disk okuma aralığı, boştayken kapanma, kapanınca BIOS'a verme", "fan"),
     ("telefon_test", "telefon kumandası sunucusu: anahtar, beyaz liste, yol, eşleşme kodu, ev dışı bağlantı; telefon kamerası: kare çevirme, tek yayın; ek ekran: kareler, geride kalma, dokunma", "telefon qr uzak kamera ek_ekran ekran_yayin"),
     ("kip_test", "Modlar sayfası: ışık, duvar kağıdı, açılacaklar, geri alma, kendiliğinden açılma, telefon izni", "kipler"),
