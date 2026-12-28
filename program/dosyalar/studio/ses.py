@@ -173,24 +173,23 @@ class Cozumleyici:
         self.np, self.hiz = np, hiz
         freqs = np.fft.rfftfreq(WINDOW, 1 / hiz)
         edges = np.geomspace(40, 12000, BANDS + 1)
-        self.band_idx = []
-        for i in range(BANDS):
-            a = int(np.searchsorted(freqs, edges[i]))
-            b = max(int(np.searchsorted(freqs, edges[i + 1])), a + 1)
-            self.band_idx.append((a, b))
-        self.masks = {"bass": (freqs >= 30) & (freqs < 150), "mid": (freqs >= 150) & (freqs < 2000),
-                      "treble": (freqs >= 2000) & (freqs < 10000)}
+        self.kenar = np.searchsorted(freqs, edges)
+        self.genislik = np.maximum(np.diff(self.kenar), 1)      # boş aralıkta reduceat o noktanın kendisini verir: genişlik 1
+        self.spec = np.zeros(len(freqs) + 1)                    # sondaki 0: 24 kHz'in altındaki cihazda üst bantlar aralığın dışında kalır
+
+        def dilim(f, alt, ust):
+            return slice(*np.searchsorted(f, (alt, ust)).tolist())
+        self.araliklar = {"bass": dilim(freqs, 30, 150), "mid": dilim(freqs, 150, 2000), "treble": dilim(freqs, 2000, 10000)}
         sf = np.fft.rfftfreq(ONSET, 1 / hiz)
-        self.smask, self.tmask = (sf >= 30) & (sf < 160), (sf >= 3000) & (sf < 12000)
+        self.kisa = {"bass": dilim(sf, 30, 160), "treble": dilim(sf, 3000, 12000)}
         self.uzun = np.hanning(CANLI).astype(np.float32)
         self.window = np.hanning(WINDOW).astype(np.float32)
         self.swin = np.hanning(ONSET).astype(np.float32)
         self.ring = np.zeros(CANLI, dtype=np.float32)
         self.peaks = {"level": 1e-6, "bass": 1e-6, "mid": 1e-6, "treble": 1e-6}
         self.band_peak = np.full(BANDS, 1e-6)
-        self.ehist = deque(maxlen=90)                # ~1 sn bas enerjisi geçmişi
-        self.onset = {b: {"hist": deque(maxlen=90), "prev": 0.0, "last": 0.0} for b in ("bass", "treble")}
-        self.prev_e, self.last_beat = 0.0, 0.0
+        self.onset = {b: {"hist": deque(maxlen=90), "prev": 0.0, "last": 0.0} for b in ("bass", "treble")}      # hist: ~1 sn enerji geçmişi
+        self.last_beat = 0.0
 
     def _bant_db(self, izlenen):
         np = self.np
@@ -209,14 +208,15 @@ class Cozumleyici:
             data = data.mean(axis=1)
         data = np.asarray(data, dtype=np.float32)[:BLOCK]
         k = len(data)
-        self.ring = np.roll(self.ring, -k)
+        self.ring[:-k] = self.ring[k:]
         self.ring[-k:] = data
-        spec = np.abs(np.fft.rfft(self.ring[-WINDOW:] * self.window))
+        spec = self.spec
+        np.abs(np.fft.rfft(self.ring[-WINDOW:] * self.window), out=spec[:-1])
         duzey = self._bant_db(izlenen) if izlenen else []
         raw = {"level": float(np.sqrt(np.mean(data ** 2)))}
-        for name, m in self.masks.items():
+        for name, m in self.araliklar.items():
             raw[name] = float(spec[m].mean())
-        bands = np.array([spec[a:b].mean() for a, b in self.band_idx])
+        bands = np.add.reduceat(spec, self.kenar)[:-1] / self.genislik
         if raw["level"] < 1e-4:          # sessizlik
             out = _sessiz()
         else:
@@ -227,25 +227,19 @@ class Cozumleyici:
             self.band_peak = np.maximum(np.maximum(self.band_peak * 0.997, bands), 1e-6)
             out["bands"] = [float(x) for x in np.clip(bands / self.band_peak, 0, 1) ** 0.8]
         # vuruş: son ~21 ms'deki bas enerjisi, son 1 sn ortalamasının belirgin üstüne ani çıkarsa
-        short = np.abs(np.fft.rfft(self.ring[-ONSET:] * self.swin))
-        e = float((short[self.smask] ** 2).sum())
-        avg = (sum(self.ehist) / len(self.ehist)) if self.ehist else e
-        beat = (len(self.ehist) > 20 and raw["level"] > 1e-3 and e > 1.5 * avg and e > self.prev_e * 1.05
-                and now - self.last_beat > 0.16)
-        self.ehist.append(e)
-        self.prev_e = e
-        if beat:
-            self.last_beat = now
+        short = np.fft.rfft(self.ring[-ONSET:] * self.swin)
+        beat, events = False, []
         # bas ve tiz için ani yükselişin gücü (oran); her eşik kovasına ayrı sayılır
-        events = []
-        for band, en in (("bass", e), ("treble", float((short[self.tmask] ** 2).sum()))):
-            o = self.onset[band]
+        for band, m in self.kisa.items():
+            en, o = float((np.abs(short[m]) ** 2).sum()), self.onset[band]
             av = (sum(o["hist"]) / len(o["hist"])) if o["hist"] else en
-            ratio = en / av if av > 1e-12 else 0.0
-            if (len(o["hist"]) > 20 and raw["level"] > 1e-3 and ratio >= THR_STEPS[0]
-                    and en > o["prev"] * 1.05 and now - o["last"] > 0.16):
-                o["last"] = now
-                events.append((band, ratio))
+            if len(o["hist"]) > 20 and raw["level"] > 1e-3 and en > o["prev"] * 1.05:
+                if band == "bass" and en > 1.5 * av and now - self.last_beat > 0.16:
+                    beat, self.last_beat = True, now
+                ratio = en / av if av > 1e-12 else 0.0
+                if ratio >= THR_STEPS[0] and now - o["last"] > 0.16:
+                    o["last"] = now
+                    events.append((band, ratio))
             o["hist"].append(en)
             o["prev"] = en
         return out, duzey, beat, events

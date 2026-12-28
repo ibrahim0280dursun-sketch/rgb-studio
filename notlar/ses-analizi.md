@@ -1,0 +1,2 @@
+- Şarkı modu çalan sesi yaklaşık yarı işlemci yüküyle çözümlüyor; ışıkların müziğe tepkisi değişmedi.
+- Telefon görüşmesi kipindeki Bluetooth kulaklık gibi düşük hızlı ses çıkışlarında en tiz bantların değeri bozuk hesaplanıyordu, düzeltildi.

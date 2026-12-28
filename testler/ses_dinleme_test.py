@@ -50,7 +50,7 @@ for hiz in (RATE,16000):
     for i in range(5*hiz//512):
         tt=(np.arange(512)+i*512)/hiz; ph=(tt*2)%1
         x=(0.05*np.sin(2*np.pi*1000*tt)+(ph<0.1)*np.exp(-ph*30)*0.9*np.sin(2*np.pi*55*tt)).astype(np.float32)
-        vurus+=coz.isle(np.stack([x,x],1),(i+1)*512/hiz)[2]
+        durum,_,var,_=coz.isle(np.stack([x,x],1),(i+1)*512/hiz); vurus+=var; assert np.isfinite(durum["bands"]).all()
     print(f"doğrudan hesap, {hiz} Hz: {vurus} vuruş"); assert abs(vurus-(b if hiz==RATE else 9))<=1
 Synth.mode="drone"; time.sleep(0.6); b0=r.AUDIO.snapshot()["beats"]; time.sleep(3.0); b1=r.AUDIO.snapshot()["beats"]
 print("sürekli basta yanlış vuruş:", b1-b0); assert b1-b0<=1
