@@ -11,7 +11,8 @@ r.OUTPUTS.step=lambda forced=False: None       # ses izleyicisi testte açılmaz
 import webview
 from studio.duvar_studio import ekran, kutuphane
 kutuphane.we_klasoru=lambda: "C:\\we"      # Wallpaper Engine'siz bilgisayarda da editör denensin
-from studio import pawnio
+from studio import pawnio, pencere
+pencere.animasyon_acik=lambda: True       # GitHub'ın Windows'unda animasyon efektleri kapalı: kapanış orada da denensin
 pawnio_var=[False]; kurulan=[]
 pawnio.kurulu=lambda: pawnio_var[0]            # sürücü yok: açılışta sorulur
 def _kur(): kurulan.append(1); return {"kuruldu":False,"yeniden":False,"hata":"deneme hatası"}

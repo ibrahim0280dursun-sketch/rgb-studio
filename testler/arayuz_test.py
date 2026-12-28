@@ -998,6 +998,7 @@ assert r.olay_js("update_found", ("12.99", "url", "notlar")) is None      # run(
 assert json.loads(r.olay_js("whats_new", ("13.0", "- a"))[len('olay("surum_notu", '):-1]) == {"surum": "13.0", "notlar": "- a", "yeni": False}
 # olay döngüsünün bir turu sahte pencereyle: gizliyken gelen olay birikir (türün sonuncusu), gösterilince sırayla gider; gizli sayfa bir kez uyutulur
 from studio import pencere as _p
+_p.animasyon_acik = lambda: True      # GitHub'ın Windows'unda animasyon efektleri kapalı
 _js, _uyku = [], []
 _w = _ty.SimpleNamespace(evaluate_js=_js.append, show=lambda: None, restore=lambda: None, hide=lambda: None)
 _api = _ty.SimpleNamespace(_loaded=True, _sahne_acik=False, _telefon=None)
@@ -1027,7 +1028,7 @@ _pen.gizle(); assert _kareler(1) == 0; _pen.goster(); assert _kareler() == 1
 _kare["k"] = {}; _hata.append(1); _kareler(1); _hata.clear(); assert _kareler() == 1
 # kapanış animasyonu: çarpı hemen döner, pencere süre dolunca gizlenir; arada açılırsa gizlenmez; sayfa takılsa da kapanır; Windows kapanırken, kapalıyken ve program kendi kapanırken beklenmez
 del _pen._solma; _gizli = []; _pen.gizle = lambda: (_gizli.append(1), setattr(_pen, "gorunur", False)); _asil = app._theme_colors, app.tray, app.running, app._quit, _p.animasyon_acik, _p.relaunch
-_ms = [300, "tv"]; app._theme_colors = lambda ad: {**_mor, "anim": {y: {"h": _ms[1], "ms": _ms[0]} for y in ("acilis", "kapanis")}}; _p.animasyon_acik = lambda: True
+_ms = [300, "tv"]; app._theme_colors = lambda ad: {**_mor, "anim": {y: {"h": _ms[1], "ms": _ms[0]} for y in ("acilis", "kapanis")}}
 app.tray = _ty.SimpleNamespace(notify=lambda *a: None); _pen.gorunur = True; _dur = _th.Event(); _w.evaluate_js = lambda js: _dur.wait(5)
 _api._sahne_acik = False; _bek = lambda f, sn: any(f() or _t.sleep(.01) for _ in range(int(sn * 80)))
 _say = lambda f: (_t0 := _t.perf_counter(), f(), _t.perf_counter() - _t0)[2]
