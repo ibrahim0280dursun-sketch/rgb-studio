@@ -216,7 +216,7 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .uzun .w-dugmeler { flex-basis: 52px; }
 .w-ikon { display: block; width: 1.3em; height: 1.3em; margin: auto; fill: currentColor; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .uzun .w-ikon { width: 1.7em; height: 1.7em; }
-/* 4 satırlı sayfada tek satırlık düğmeli widget çok basık kalır: yazı solda, düğmeler sağda */
+/* 4 satırlı sayfada tek satırlık düğmeli widget çok basık kalır: yazı solda, düğmeler sağda; düğmesiz "pil" bu düzene girmez (deste.js) */
 .deste-widget.basik { flex-direction: row; align-items: center; gap: 8px; }
 .basik .w-parca { align-self: stretch; }
 .basik .w-dugmeler { flex: 0 0 50%; height: 100%; gap: 4px; }
@@ -274,7 +274,7 @@ body.kendi-dikey .deste-kay.kisik input { opacity: .35; }
 .w-saat { container-type: size; align-items: center; justify-content: center; gap: 0; }
 .w-saat b { font-size: min(52cqh, 32cqw); line-height: 1.1; font-variant-numeric: tabular-nums; }
 .w-saat span { max-width: 100%; font-size: clamp(11px, min(15cqh, 10cqw), 20px); line-height: 1.25; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-birlikte .w-baslik, .w-liste p { text-align: center; }
+.w-isi .w-baslik, .w-fanlar .w-baslik, .w-yuk .w-baslik, .w-pil .w-baslik, .w-cikislar .w-baslik, .w-girisler .w-baslik, .w-birlikte .w-baslik, .w-liste p { text-align: center; }
 /* yer varken: eşit kareler alanı doldurur, değer büyük ve ortada, ikişerli iner, tek kalan ortada durur (sütun ve yazı boyu deste-widget.js wYay'dan) */
 .w-liste.yay { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-content: stretch; overflow: hidden; }
 .w-liste.yay div { flex: 0 0 calc((100% - (var(--c) - 1) * 6px) / var(--c) - 1px); max-width: 100%; box-sizing: border-box; flex-direction: column-reverse; align-items: center; justify-content: center; gap: 0; border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yazi) 6%, transparent); }

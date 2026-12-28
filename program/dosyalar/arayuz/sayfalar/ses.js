@@ -16,6 +16,7 @@ sayfalar.ses = (() => {
     const mik = document.getElementById("ses-mikrofon");
     mik.checked = v.mikrofon; mik.disabled = !v.otomatik;      // yalnızca otomatik geçişle çalışır
     eqIs("eq");
+    document.getElementById("ses-pil").replaceChildren(secenekler([{ k: 0, ad: "Kapalı" }, ...[10, 25, 50].map(k => ({ k, ad: "%" + k }))], v.pil_uyari, async k => ciz(await py("pil_uyari", k))));
     v.shown.forEach((d, i) => {
       const s = el("div", "satir"), cal = dugme("Çal", "kucuk" + (d.birlikte ? " secili" : ""), async () => {
         const y = await py("ses_birlikte", d.id, !d.birlikte);
@@ -26,6 +27,7 @@ sayfalar.ses = (() => {
       s.append(el("span", "sira", (i + 1) + "."),
                el("span", "ad" + (d.active ? "" : " soluk"), d.name),
                el("span", "hal" + (["current", "together"].includes(d.state) ? " kullanilan" : d.state === "ready" ? "" : " soluk"), HAL[d.state]),
+               ...(d.pil ? [el("span", "bilgi", "🔋 " + d.pil)] : []),
                cal,
                dugme("▲", "kucuk", async () => ciz(await py("ses_tasi", d.id, -1))),
                dugme("▼", "kucuk", async () => ciz(await py("ses_tasi", d.id, 1))),
