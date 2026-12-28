@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.123
+- Bilgisayar başında yokken: seçtiğin süre boyunca klavyeye, fareye ya da oyun koluna dokunulmazsa veya Windows kilitlenirse ışıklar kısılır ya da söner, dönünce hemen eski hâline gelir. Sistem > Özellikler'den açılır (kapalı gelir); süresi ve kısılsın mı sönsün mü aynı sayfada seçilir.
+- Film izlerken, tam ekran oyunda, oyun koluyla oynarken ve telefondan kullanırken devreye girmez. Seçili modun, parlaklığın ve açık olan mod değişmez.
+
 ## 14.122
 - Yeni: Bildirim ışığı (Işıklar > Tepkiler). Discord, WhatsApp gibi seçtiğin uygulamadan bildirim gelince seçtiğin cihazlar üç saniye yanıp söner, sonra önceki görünüm sürer. Kapalı gelir; rahatsız etme açıkken yanmaz, bildirimin içeriği okunmaz.
 - Duvar kağıdında "Gerçek hava" efekti: seçtiğin ilde yağmur varsa yağmur, karda kar, fırtınada fırtına, siste sis görünür; hava açık ya da bulutluysa efekt olmaz.

@@ -105,7 +105,9 @@ def sahte_monitor():
 def sahte_telefon(kopru):
     """Telefondan gelen işler bilgisayarda hiçbir şey yapmaz; ızgarada her tuş boyundan bir sayfa durur."""
     s, bos = kopru._app.s, [None]
-    s["phone_mouse"] = s["phone_power"] = True
+    s["phone_mouse"] = s["phone_power"] = s["phone_files"] = True
+    kopru._aktarim.ver(__file__)            # telefona verilmiş dosya; panoya dokunulmaz
+    kopru.tel_pano_al, kopru.tel_pano_yolla = lambda: "Bilgisayarın panosu", lambda yazi: True
     for ad in ("bilgisayar", "girdi", "tel_kisayol", "tel_makro", "medya", "ekranda_ac", "ekranda_kapat", "ses_ayar", "oyuna_don"):
         setattr(kopru, ad, lambda *a: time.sleep(.6) or True)      # gecikme: bekleyen tuş görünsün
     anahtar = {"bluetooth": True, "rahatsiz": False, "ucak": False, "wifi": True}
