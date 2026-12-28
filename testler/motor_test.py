@@ -321,6 +321,16 @@ K,M=(200,0,0),(0,0,200); yari=lambda x,y: K if x<E.EN//2 else M
 b=E.bolgeler(resim(yari)); assert len(b)==E.SUTUN*E.SATIR and b[0]==K and b[-1]==M       # renk değişmeden gelir
 assert E.bolgeler(resim(lambda x,y: (0,0,0) if y<5 or y>30 else yari(x,y)))==b                      # sinema şeridi
 assert E.bolgeler(resim(lambda x,y: (255,255,255) if (x,y)==(9,9) else (0,0,0))) is None             # siyahın üstündeki imleç görüntü değildir
+import random; rs=random.Random(3)
+for ust,alt,sol,sag in ((0,0,0,0),(5,0,0,0),(0,8,0,0),(0,0,7,15),(3,4,0,1)):      # rastgele resim ve siyah şeritler: her bölge kendi piksellerinin düz ortalaması
+    w,h=E.EN-sol-sag,E.BOY-ust-alt; nokta={(x,y):tuple(rs.randrange(7,256) for _ in "rgb") for y in range(ust,ust+h) for x in range(sol,sol+w)}
+    kutu=lambda i,j: [nokta[x,y] for y in range(ust+j*h//E.SATIR,ust+(j+1)*h//E.SATIR) for x in range(sol+i*w//E.SUTUN,sol+(i+1)*w//E.SUTUN)]
+    beklenen=[tuple(sum(k)/len(k) for k in zip(*kutu(i,j))) for j in range(E.SATIR) for i in range(E.SUTUN)]
+    out=E.bolgeler(resim(lambda x,y: nokta.get((x,y),(0,0,0)))); assert out==beklenen and type(out[0][0]) is float, (ust,alt,sol,sag)      # float: köprü JSON'a çevirebilsin
+az=lambda n: E.bolgeler(resim(lambda x,y: (3,0,0) if y*E.EN+x<n else (0,0,0))); assert az(0) is None and az(46) is None and az(47)      # görüntü sayılma sınırı %2
+assert set(E.bolgeler(resim(lambda x,y:(1,2,250))))=={(1,2,250)}
+o=E.EkranOkuyucu(None,0); np_eski=sys.modules.get("numpy"); sys.modules["numpy"]=None; o._run(); assert "numpy" in o.error and not o._basladi      # numpy yok: okuma başlamaz, sayfa nedenini yazar
+sys.modules.pop("numpy"); sys.modules.update({"numpy":np_eski} if np_eski else {})
 o=E.EkranOkuyucu(None,0); o.isle(resim(yari),0); o.isle(resim(lambda x,y:(0,0,0)),1); assert not o.siyah; o.isle(resim(lambda x,y:(0,0,0)),1.6); assert o.siyah and o.izgara==b
 o.isle(None,2); o.isle(resim(yari),2.1); assert not o.siyah
 e=E.EkranRengi(); e.kaynak=NS(izgara=b,siyah=False); p=NS(c1=(9,9,9),c2=(9,9,9),speed=1.0)
