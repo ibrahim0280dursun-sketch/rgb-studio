@@ -1,5 +1,5 @@
 """Ekranı düşük gecikmeyle okur: ekran kartı görüntüyü kendi içinde küçültür (DXGI Desktop Duplication + mip), yalnızca küçük resim
-belleğe iner. Yeni görüntü gelince hemen döner. GDI'da tek okuma ~35 ms sürüyordu. Yalnızca ctypes.
+belleğe iner. Yeni görüntü gelince hemen döner. GDI'da tek okuma ~35 ms sürüyordu. ctypes; numpy yalnızca okurken yüklenir.
 
 Bağlı olduğu modüller: ses_cikis (_com_call; yalnızca okurken)
 """
@@ -104,6 +104,7 @@ class EkranKopya:
 
     def _kare(self, en, boy):
         """Yeni görüntü varsa self.resim'i yeniler."""
+        import numpy as np
         bilgi, kaynak, doku = _Kare(), P(), P()
         try:
             self._com(self.kopya, 8, U(BEKLE_MS), ctypes.pointer(bilgi), ctypes.pointer(kaynak))      # AcquireNextFrame
@@ -129,8 +130,8 @@ class EkranKopya:
             veri = ctypes.string_at(e.veri, e.satir * self.boy)
         finally:
             ctypes.WINFUNCTYPE(None, P, P, U)(self._yontem(15))(self.baglam, self.kucuk, 0)
-        sutunlar = [x * self.en // en * 4 for x in range(en)]
-        self.resim = b"".join(veri[s + x:s + x + 4] for y in range(boy) for s in (y * self.boy // boy * e.satir,) for x in sutunlar)
+        pikseller = np.frombuffer(veri, np.uint32).reshape(self.boy, e.satir // 4)
+        self.resim = pikseller[np.arange(boy) * self.boy // boy][:, np.arange(en) * self.en // en].tobytes()
 
     def _yontem(self, sira):
         return ctypes.cast(self.baglam, ctypes.POINTER(ctypes.POINTER(P))).contents[sira]

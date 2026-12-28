@@ -127,6 +127,10 @@
 
 ## Test durumu (2026-12-25: Windows'ta 22 testin hepsi geçiyor, ~90 sn)
 
+## Ölçüm (önce / sonra)
+- `python testler/olc.py motor|satir|kopru`: motorun yükü, bir karenin en pahalı satırları, `Kopru` yöntemleri ve ayar yazma; sahte cihaz ve ayarla. Başka klasörün kodu: `RGB_DIR=<...>/program/dosyalar`.
+- `arayuz_dene.py` açıkken `node testler/sayfa_yuku.mjs telefon|masaustu <tarayıcı portu> <sayfa portu>`: sayfaların boştaki yükü ve istek sayısı.
+
 ## `motor_test`
 - `motor_test` içinde basışları art arda doğrudan `INPUT.key_down` ile veriyorsan motorun işlemesini bekle (yoksa sayaçlar bir adım kayar).
 

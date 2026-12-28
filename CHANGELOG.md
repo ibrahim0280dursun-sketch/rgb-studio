@@ -1,5 +1,29 @@
 # Sürüm geçmişi
 
+## 14.112
+- Işıkların hesabı hafifledi: gökkuşağı gibi hareketli modlarda bilgisayar bir kareyi yaklaşık %13 daha kısa sürede hazırlıyor. Renkler ve davranış aynı.
+- Telefon sayfası bilgisayara her turda beş ayrı soru yerine tek soru yolluyor: telefonun pili ve Wi-Fi'ı daha az çalışır
+
+## 14.111
+- Telefon ek ekran olarak kullanılırken görüntü değişmiyorsa artık saniyede 60 yerine 4 kare gidiyor: telefonun pili, Wi-Fi ve ekran kartı boşuna çalışmıyor. Görüntü değişince yeni kare beklemeden yollanıyor.
+- Ekran rengi ve duvar kağıdından ışıklar daha az işlemci kullanır; renkler aynı kalır. Bu iki mod artık numpy paketini ister: paket eksikse Işıklar sayfası bunu yazar, Sistem sayfasından kurulur.
+- Aynı anda çıkan iki hata artık günlükte birbirinin yerine yazılmaz.
+- Bir ayarı değiştirince ayar dosyası daha çabuk yazılıyor.
+- Duvar kağıdındaki yazılar yalnızca değişince yenileniyor ve ses çubukları daha az işlemci kullanıyor. Kayıtlı tasarımına geçmesi için onu Duvar kağıdı sayfasında yeniden uygula.
+- Ev dışı bağlantı sorunsuzken daha seyrek denetleniyor (20 yerine 60 saniyede bir). Kopan bağlantının fark edilmesi biraz daha uzun sürebilir.
+- Şarkı modu çalan sesi yaklaşık yarı işlemci yüküyle çözümlüyor; ışıkların müziğe tepkisi değişmedi.
+- Telefon görüşmesi kipindeki Bluetooth kulaklık gibi düşük hızlı ses çıkışlarında en tiz bantların değeri bozuk hesaplanıyordu, düzeltildi.
+
+## 14.110
+- Telefon tuş ızgarası: müzik, makro ve Wi-Fi / Bluetooth bilgisi artık her turda iki kez değil bir kez soruluyor; telefonun pili ve Wi-Fi'ı daha az çalışır
+
+## 14.109
+- Fan kontrolü daha az işlemci kullanır: disk sıcaklıkları artık her saniye değil 30 saniyede bir okunur. İşlemci, ekran kartı ve anakart yine her saniye okunur; bir fan eğrisi disk sıcaklığına bakıyorsa o disk de.
+- Bütün fanlar BIOS'tayken fan bilgisine bir dakika bakan olmazsa arka plandaki fan süreci kapanır, bakılınca kendiliğinden açılır. Kayıtlı fan ayarı varken hep açık kalır.
+- Telefondaki ses düzeyleri ve çalan parça bilgisi daha çabuk gelir, bilgisayarı daha az yorar. Bilgisayardan değiştirilen uygulama sesi telefonda en geç birkaç saniyede görünür.
+- Bir ışık efekti hata verirse nedeni artık `loglar` klasörüne yazılıyor (aynı hata bir kez). Eskiden cihaz yalnızca siyah kalıyordu.
+- OpenRGB'yi ve çakışan programları izleyen bölümler, tuş atamaları, klavye / fare listesi, canlı önizleme ve otomatik başlatma da karşılaştıkları hatayı günlüğe yazıyor.
+
 ## 14.108
 - Programda değişiklik yok: yalnızca geliştirme belgeleri düzenlendi.
 

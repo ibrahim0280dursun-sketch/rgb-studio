@@ -11,7 +11,7 @@ const SIMGELER = [..."💡🌙☀🔥❄🌈✨🎨🎮🕹🎬📺🎵🎧🎤�
 let klavye = null;
 async function klavyeOku() {
   if (!fareAcik) return;
-  try { klavye = await py("tel_tuslar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
+  try { PARCALAR.tel_tuslar.yaz(await py("tel_tuslar")); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
 }
 const kisayolAd = (d) => d && klavye ? d.split("+").map((k) => klavye.tuslar.find((t) => t[0] === k)?.[1] || k).join(" + ") : "";
 const KLAVYELI = ["ac", "tus", "makro", "anahtar"];      // bilgisayarda fare ve klavye izni isteyenler
@@ -22,7 +22,7 @@ let anahtarlar = null;
 const ANAHTARLAR = { bluetooth: ["Bluetooth", "🔵"], rahatsiz: ["Rahatsız etme", "🔕"], ucak: ["Uçak modu", "✈"], wifi: ["Wi-Fi", "📶"] };
 async function anahtarOku() {
   if (!fareAcik) return;
-  try { anahtarlar = await py("tel_anahtarlar"); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
+  try { PARCALAR.tel_anahtarlar.yaz(await py("tel_anahtarlar")); } catch (e) { /* sonraki yoklamada yeniden denenir */ }
 }
 async function anahtarBas(d) {
   const acik = !anahtarlar?.[d];
@@ -98,14 +98,20 @@ const kayan = (d, hedef = []) => KAYANLAR[d].kur(hedef);
 const sesAd = (k) => k === "ana" ? "Bilgisayar sesi" : sesDurum?.uygulamalar.find((u) => u.k === k)?.ad || k.replace(/\.exe$/, "") || "Sistem sesleri";
 // widget: {ad, en: en az kaç sütun, ilk: ilk boyutu, ses: ses izni ister ve ev dışında çalışmaz, kur(t) -> {ic: [düğüm], yenile()}}
 let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da "", kapak_no, kaynak: "spotify" | "ytmusic" | "youtube" | "", renk: resmin rengi ya da "", sure, konum: sn, an: konumun okunduğu an}; null: yok, undefined: henüz okunmadı
-async function calanOku() {
+let calanIstek = null;                   // süren istek: yavaş ağda birikmesin, ikinci çağrı aynısını beklesin
+function calanOku() { return calanIstek ??= calanIste().finally(() => { calanIstek = null; }); }
+async function calanIste() {
   if ($("medya").hidden) return;
-  const eski = calan;
-  try {
-    const y = await py("calan", eski?.kapak_no || "");
-    if (y?.kapak === null) y.kapak = eski.kapak;      // aynı resim yeniden gelmez
-    calanYaz(y && { ...y, an: performance.now() });
-  } catch (e) { /* sonraki yoklamada yeniden denenir */ }
+  let y;
+  try { y = await py("calan", calan?.kapak_no || ""); } catch (e) { return; }      // sonraki yoklamada yeniden denenir
+  calanGeldi(y);
+}
+function calanGeldi(y) {
+  if (y?.kapak === null) {               // aynı resim yeniden gelmez
+    if (calan?.kapak_no !== y.kapak_no) return;      // eldeki parça bu arada değişti: sonraki yoklama resmiyle getirir
+    y.kapak = calan.kapak;
+  }
+  calanYaz(y && { ...y, an: performance.now() });
   sozOku();
 }
 const calanYer = (c) => c.konum + (c.caliyor ? (performance.now() - c.an) / 1000 : 0);
@@ -1141,13 +1147,16 @@ function desteYokla(imza) {
   if (!deste) return desteOku();
   if (imza && imza !== desteImza && !desteYarim()) desteYenile();
   desteCiz();
-  desteVeri();
 }
-// ana yoklamada gelmeyen veri: yalnızca görünen sayfada onu kullanan tuş varken okunur
+// yalnızca görünen sayfada onu kullanan tuş varken okunanlar
+Object.assign(PARCALAR, {
+  calan: { gerek: () => !$("medya").hidden && desteGorunen("muzik"), yaz: calanGeldi, iste: calanOku },
+  tel_tuslar: { gerek: () => !!fareAcik && desteGorunur((t) => t.is === "makro"), yaz: (k) => { klavye = k; }, iste: klavyeOku },
+  tel_anahtarlar: { gerek: () => !!fareAcik && desteGorunur((t) => t.is === "anahtar"), yaz: (a) => { anahtarlar = a; }, iste: anahtarOku },
+});
+// beklemeden okur (açılışta, sayfa değişince)
 function desteVeri() {
-  if (desteGorunur((t) => t.is === "makro")) klavyeOku().then(desteCiz);
-  if (desteGorunur((t) => t.is === "anahtar")) anahtarOku().then(desteCiz);
-  if (desteGorunen("muzik")) calanOku().then(desteCiz);
+  for (const ad of ["calan", "tel_tuslar", "tel_anahtarlar"]) if (PARCALAR[ad].gerek()) PARCALAR[ad].iste().then(desteCiz);
 }
 function desteTazele() {
   desteVeri(); sesYokla();
@@ -1209,5 +1218,3 @@ $("deste-karanlik").onpointerup = $("deste-karanlik").onpointercancel = () => se
   $("deste-karanlik").hidden = true;
   yokla(); if (deste) desteTazele();      // karanlıkta seyrek okunuyordu
 }, 350);
-
-desteOku();

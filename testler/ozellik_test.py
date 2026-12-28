@@ -176,6 +176,7 @@ for is_ in (k.ses_durum, k.calan, lambda: k.sozler("a", "b"), lambda: k.ses_ayar
         is_(); assert False
     except PermissionError:
         pass
+_y = k.tel_yokla({"durum": "", "ses_durum": "", "calan": ""}); assert not _y["durum"][1]["ses"] and set(_y["ses_durum"]) == set(_y["calan"]) == {"hata"}      # tek istekte de
 assert secili == ["mon"] and giris == ["m1"] and len(SahteDuzey.yazilan) == 1; k.ozellik("ses", True); app.s["audio_hidden"] = []
 
 # Fan: süreç durur; cevap vermediyse uyarılır; kapalıyken telefon da yeniden açamaz

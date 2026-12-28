@@ -63,7 +63,7 @@ def bekle(kosul, sn=5):
     while not kosul() and time.time()<son: time.sleep(0.01)
     assert kosul(), P[-6:]
 b=baglanti.Baglanti(types.SimpleNamespace(s={"host":"127.0.0.1","port":1}))
-tg={"dev":fare("HID: "+YOL),"dev_index":0,"slow":False}; K=(255,0,0); A=[(1,2,3),(4,5,6),(7,8,9),(10,11,12)]
+tg={"dev":fare("HID: "+YOL),"dev_index":0,"slow":False,"rival":YOL}; K=(255,0,0); A=[(1,2,3),(4,5,6),(7,8,9),(10,11,12)]
 b.bufs[0]=[K]*4; b.send(10.0,[tg],True)
 bekle(lambda: renkler()==[K]*4)
 assert [p for _,_,p in P]==[(0,6,0,4),(0,5,0,0,255,0,0,100)] and P[0][1]==YOL and not OPENRGB      # tek renk tek paket
@@ -146,6 +146,8 @@ r.server_up=r.find_conflicts=bozuk
 threading.Thread(target=A._conflict_watch, args=(app,), daemon=True).start(); real_sleep(0.6)
 g="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR))
 print("5) hata ->", len(DENEME), "deneme"); assert len(DENEME)>4 and g.count("(OpenRGB bekçisi)")==g.count("(çakışma izleyici)")==1 and g.count("PermissionError: yol okunamadı")==2, g
+ts=[threading.Thread(target=lambda i=i: [r.write_log(f"yarış {i}-{k}.") for k in range(50)]) for i in range(8)]; [x.start() for x in ts]; [x.join() for x in ts]
+g="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR)); assert g.count("yarış ")==400, g.count("yarış ")      # aynı anda yazan bekçiler birbirinin satırını ezmez
 # 6) exe hiç yok: bir kez aranır, yeri bir kez sorulur; süre dolunca yeniden aranır
 ARA=[]; LOG.clear(); r.find_openrgb=lambda saved="": ARA.append(CLOCK[0]); app.s["openrgb_path"]=""
 r.server_up=lambda h,p,timeout=0.4: False; app.orgb_user_stopped=False; CLOCK[0]+=400; real_sleep(0.6)

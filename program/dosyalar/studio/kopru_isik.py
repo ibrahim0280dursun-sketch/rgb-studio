@@ -71,6 +71,8 @@ class KopruIsik:
         a, ipucu = self._app, ""
         if (a._ses_ister(a.mode_key) or a._ses_ister(DENEME)) and self._acik("sarki"):
             ipucu = AUDIO.error or "♪  Bilgisayarda çalan sesi dinliyor. Bir şarkı aç."
+        elif EKRAN.active.is_set() and EKRAN.error or DUVAR.active.is_set() and DUVAR.error:
+            ipucu = EKRAN.error or DUVAR.error
         elif EKRAN.active.is_set():
             ipucu = "Ekranda görüntü okunamıyor (korumalı video ya da siyah ekran): son renkler " + \
                 ("sesle dalgalanıyor." if self._acik("sarki") else "kısık duruyor.") if EKRAN.siyah else "Ekranın renklerini izliyor."
