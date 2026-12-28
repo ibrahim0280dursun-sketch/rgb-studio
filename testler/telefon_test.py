@@ -25,6 +25,9 @@ except ValueError:
 
 
 
+import threading
+from studio.kopru_telefon import KopruTelefon
+_dur_fan = threading.Event()
 class K:
     guc = lambda s, a: bool(a)
     durum = lambda s, tel=False: {"guc": True}
@@ -32,6 +35,12 @@ class K:
     sistem = lambda s: "gizli"
     girdi = lambda s, o: o
     _cik = lambda s: "gizli"
+    tel_yokla, _PARCALAR = KopruTelefon.tel_yokla, KopruTelefon._PARCALAR
+    isiklar = lambda s: {"mod": 1}
+    ses_durum = lambda s: exec("raise PermissionError('ses kapalı')")
+    fan = lambda s: _dur_fan.wait(5) and {}
+    calan = lambda s, elde="": {"elde": elde}
+    tel_tuslar = lambda s: 1 / 0
     _gorunum = lambda s, telefondan=False: {"tema": {"--zemin": "#123456"}, "font": "</script>", "duvar": {"dosya": "/duvar/gizli"}}
 
 
@@ -190,6 +199,18 @@ def _bas(yol, govde=None, **b):
 _c, _h, _v = _bas("/api/durum", b"[]", X_Anahtar=A); assert _c == 200 and json.loads(_v) == {"guc": True}
 assert _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza=_h["X-Imza"])[::2] == (204, b"") and _bas("/api/durum", b"[]", X_Anahtar=A, X_Imza="eski")[0] == 200
 assert _bas("/api/durum", b"[]", X_Imza=_h["X-Imza"])[0] == 401
+# --- bir yoklama turu tek istekte: parçalar kendi yöntemlerinden, biri hata verir ya da gecikirse ötekiler yine gelir
+assert set(K._PARCALAR) | {"tel_yokla"} <= _tm.IZINLI - _tm.DEGISTIREN
+_ty = lambda *a: ist("/api/tel_yokla", list(a), A)
+_b = _zaman.time(); _c, _v = _ty(dict.fromkeys(K._PARCALAR, ""), "k7"); assert _c == 200 and _zaman.time() - _b < 3 and list(_v) == list(K._PARCALAR)      # fan 5 sn sürer
+assert _v["durum"][1] == {"guc": True} and _v["isiklar"][1] == {"mod": 1} and _v["calan"][1] == {"elde": "k7"} and _v["fan"] == {"gec": True}
+assert _v["ses_durum"] == {"hata": "ses kapalı"} and "zero" in _v["tel_tuslar"]["hata"] and "hata" in _v["tel_anahtarlar"]
+_dur_fan.set(); _im = {"durum": _v["durum"][0], "isiklar": "eski"}; assert _ty(_im)[1] == {"durum": None, "isiklar": _v["isiklar"]} and _ty({"fan": ""})[1]["fan"][1] == {}
+# yalnızca sabit listedekiler: bilinmeyen ad, yanlış tür ve uzun liste atlanır, hiçbir yöntem çağrılmaz
+_cagri = []; K.sistem = lambda s: _cagri.append(1)
+for _x in ({"sistem": "", "_cik": "", "guc": "", "tel_yokla": "", "__class__": ""}, ["durum"], "durum", None, 5, {str(i): "" for i in range(5000)}): assert _ty(_x) == (200, {}), str(_x)[:50]
+assert not _cagri and _ty({"durum": ["x"]}, {"a": 1})[1]["durum"][1] == {"guc": True} and ist("/api/tel_yokla", [{"durum": ""}])[0] == 401
+_g = json.dumps([_im]).encode(); _h = _bas("/api/tel_yokla", _g, X_Anahtar=A)[1]; assert _bas("/api/tel_yokla", _g, X_Anahtar=A, X_Imza=_h["X-Imza"])[::2] == (204, b"")
 for yol in ("/telefon.js", "/", "/stil.css"):
     _c, _h, _duz = _bas(yol); _c2, _h2, _sik = _bas(yol, Accept_Encoding="gzip")
     assert "Content-Encoding" not in _h and _h2["Content-Encoding"] == "gzip" and gzip.decompress(_sik) == _duz and len(_sik) < len(_duz)
@@ -545,7 +566,7 @@ const vm = require("vm"), esit = require("assert").deepStrictEqual;
 const js = require("fs").readFileSync(process.argv[1], "utf8"), kod = js.slice(js.indexOf("// ---- eşleşme: 6 haneli kod"), js.indexOf("// ---- çizim ----"));
 const og = {}, giden = [], uzak = process.argv[2] === "uzak"; let dogru = false, halka, anahtar = null, acildi = 0;
 const oge = (o = {}) => Object.assign({ append() {}, setAttribute() {}, replaceChildren() {} }, o);
-const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, window: {}, ULASILMIYOR: "yok",
+const c = vm.createContext({ $: k => og[k] ??= oge(), el: (e, o) => oge(o), document: { addEventListener(ad, f) { c.tusla = f; } }, ULASILMIYOR: "yok", desteYon() {},
   UZAK: uzak, android: true, location: { host: "x.trycloudflare.com" }, PC_DEGISIR: false, pcDegistir() {}, halkaKur: () => ({ yaz(d, n) { halka = [d, n]; } }), anahtarYaz: a => { anahtar = a; }, baslat: () => acildi++, setTimeout: f => f(),
   fetch: async (y, i) => { giden.push(JSON.parse(i.body).kod); return { ok: dogru, json: async () => dogru ? { anahtar: "k" } : { hata: "Kod yanlış" } }; } });
 vm.runInContext(kod, c);

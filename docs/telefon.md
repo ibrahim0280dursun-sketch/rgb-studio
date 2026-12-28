@@ -6,6 +6,12 @@
 - `studio/telefon.py` + `arayuz/telefon/` (`index.html`, `telefon.js`, `telefon.css`, `halka.js`; `kopru.js` yüklemez, `ortak.css`, `stil.css` ve `gorunum.js` ortaktır; elle denenir).
 - Tema `GET /` yanıtında sayfaya yazılır (`/*GORUNUM*/`), sonra yoklamayla (`durum`) güncellenir.
 
+## Yoklama (tek istek)
+- Her turda tek istek: `telefon.js` `yokla` → `Kopru.tel_yokla(imzalar, elde)`. Parçalar bilgisayarda sabit liste (`KopruTelefon._PARCALAR`, hepsi `IZINLI`de), telefonda `PARCALAR` (`gerek` / `yaz` / `iste`; ızgaranınkileri `deste.js` ekler). Yeni parça ikisine de yazılır.
+- Parça yanıtı: `[imza, veri]`, `null` (değişmedi: telefon `eldeki` kopyayı yeniden yazar), `{hata}` (kendi izin denetiminden) ya da `{gec}` (`GEC_SN` içinde yetişmedi: telefon onu `AYRI_TUR` tur boyunca ayrı ister).
+- Turun sonunda bir kez `yoklamaBitti`. `telefon.js` ızgaranın işlevlerini doğrudan çağırır; açılış bu yüzden `DOMContentLoaded`'dadır.
+- `durum`, `isiklar`, `ses_durum`… tek başına da `IZINLI`de kalır: eski sayfası açık telefon ve dokunuştan sonraki okumalar kullanır.
+
 ## Evdeki HTTP bağlantısı
 - Evde HTTP bağlantısı açık kalır (14.61, `_Istek.setup`; tünel kapısında kalmaz): gövdesi okunmadan verilen yanıt bağlantıyı kapatmalı (`_yanit` 400 ve üstünde kapatır), yoksa artan gövde sonraki istek sanılır.
 
