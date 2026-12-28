@@ -83,4 +83,4 @@ body[data-baslik_tasarim=kanatli][data-baslik_yer=sol] .bas-yer::before, body[da
 body[data-baslik_tasarim=kesik] .bas-yazi { padding: 4px 18px; background: var(--vurgu); color: #fff; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
 body[data-baslik_tasarim=cerceveli] .bas-yazi { padding: 3px 12px; border: 1px solid var(--vurgu); }
 body[data-baslik_tasarim=fosforlu] .bas-yazi { padding: 0 6px; background: linear-gradient(transparent 55%, color-mix(in srgb, var(--vurgu) 75%, transparent) 0); }
-body[data-baslik_tasarim=golgeli] .bas-yazi { text-shadow: 2px 2px 0 var(--vurgu); }
+body[data-baslik_tasarim=golgeli] .bas-yazi { text-shadow: 2px 2px 0 color-mix(in srgb, var(--vurgu) 55%, transparent); }

@@ -15,7 +15,7 @@ input:not([type=range]):not([type=color]) {
 }
 .tus {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 60px; padding: 4px 10px; font-weight: var(--yazi-kalin); line-height: 1.2; text-align: center; overflow: hidden;
+  height: 60px; padding: 4px 10px; font-weight: var(--yazi-kalin); line-height: 1.2; text-align: center; overflow: hidden; overflow-wrap: anywhere;
 }
 /* dokunmatik ekranda "üzerine gelme" dokunuştan sonra takılı kalır: temanın o animasyonu yalnızca fareyle */
 @media (hover: none), (pointer: coarse) {

@@ -367,7 +367,12 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .tema-ust { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; }
 .tema-ust > h2 { margin: 0; gap: 10px; }
 .tema-sekmeler { grid-column: 1 / -1; }
-@media (max-width: 1250px) { .tema-sekmeler { --n: 4 !important; } .tema-sekme { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1250px) {      /* yedi sekme: üstte dört, altta üç; iki satır da dolu */
+  .tema-sekmeler { --n: 12 !important; grid-auto-rows: 1fr; }
+  .tema-sekmeler > .dugme { grid-column: span 3; }
+  .tema-sekmeler > .dugme:nth-child(n + 5) { grid-column: span 4; }
+  .tema-sekme { grid-template-columns: minmax(0, 1fr); }
+}
 .ikili { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }      /* Tema: ayar ve "PC + mobil" kutucuğu (tema.js ikili) */
 .ikili > :nth-child(n+3) { grid-column: 1; }
 .ikili.genis > :nth-child(n+3) { grid-column: 1 / -1; }
@@ -387,6 +392,15 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .anim-satir > .kaydirici { margin: 0; min-width: 0; } .anim-satir .kaydirici input { min-width: 0; } .anim-satir .kaydirici > .deger { width: 4.4em; }
 .anim-bas { margin-top: 4px; opacity: .7; } .anim-bas > span { font-size: .85em; }
 .anim-tablo > select { margin-top: 10px; width: 100%; height: 34px; }
+.anim-tablo { container-type: inline-size; }
+@container (max-width: 640px) {      /* dar pencere: ad ve düğme üstte, seçimler altında ikişer ikişer */
+  .anim-satir, .anim-satir:has(> .dugme + .dugme) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; margin-top: 16px; }
+  .anim-satir.anim-bas { display: none; }
+  .anim-satir > * { grid-column: span 2; order: 2; }
+  .anim-satir > .ad { order: 0; font-weight: 600; }
+  .anim-satir > .dugme { order: 1; }
+  .anim-satir:has(> .dugme + .dugme) > .dugme { grid-column: span 1; }
+}
 .tema-sekme .kaydirici > select { flex: 1; min-width: 0; }
 .tema-ad > .aciklama { margin: 0; }
 .ikili .baslik-alt { margin: 14px 0; }      /* kutucukla aynı hizada */

@@ -105,7 +105,7 @@ def anim_temizle(d, yer):
     out = {k: d[k] if d.get(k) in izinli else ilk[k] for k, izinli in (("h", hareketler), ("t", TURLER), ("e", tuple(EGRILER)[1:]))}      # "kendi" yalnızca düğmeler için
     try:
         out["ms"] = int(max(ANIM_MS[0], min(ANIM_MS[1], float(d["ms"]))))
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         out["ms"] = ilk["ms"]
     return out
 
@@ -138,7 +138,7 @@ def theme_full(colors):
     for k, lo, hi, d in [(k, lo, hi, d) for k, _, lo, hi, d in THEME_OPTS] + list(UI_NUMS):
         try:
             out[k] = int(max(lo, min(hi, float(c.get(k, d)))))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             out[k] = d
     for k, choices in UI_CHOICES:
         out[k] = c[k] if c.get(k) in choices else choices[0]

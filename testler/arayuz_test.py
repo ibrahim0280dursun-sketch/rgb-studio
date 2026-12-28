@@ -164,8 +164,8 @@ from studio import tema as _tm, uygulama as _uyg
 _ilk = {y: d for y, (_, d) in _tm.ANIM.items()}
 assert _mor["anim"] == _ilk and _mor["anim_sayfa"] == {} and all(_tm.anim_temizle(d, y) == d for y, d in _ilk.items())
 for _b in ([], "x", 5, {"sayfa": 5, "yer": {}}, {"sayfa": {"h": ["kup"], "t": {}, "ms": "NaN x", "e": "kendi"}}): assert r.theme_full({**_mor, "anim": _b, "anim_sayfa": _b})["anim"] == _ilk, _b
-x = r.theme_full({**_mor, "anim": {"sayfa": {"h": "kup", "t": "film", "ms": 1e9, "e": "sekerek"}, "kart": {"h": "kup", "ms": -5}}, "anim_sayfa": {"ses": {"h": "saat"}, "yok": {"h": "saat"}, "pc": 7}, "mobil": {"anim_sayfa": {"kip": {"h": "daire"}}}})
-assert x["anim"]["sayfa"] == {"h": "kup", "t": "film", "ms": 1500, "e": "sekerek"} and x["anim"]["kart"] == {**_ilk["kart"], "ms": 100}
+x = r.theme_full({**_mor, "anim": {"sayfa": {"h": "kup", "t": "film", "ms": 1e9, "e": "sekerek"}, "kart": {"h": "kup", "ms": -5}, "menu": {"ms": 10 ** 400}}, "anim_sayfa": {"ses": {"h": "saat"}, "yok": {"h": "saat"}, "pc": 7}, "mobil": {"anim_sayfa": {"kip": {"h": "daire"}}}})
+assert x["anim"]["sayfa"] == {"h": "kup", "t": "film", "ms": 1500, "e": "sekerek"} and x["anim"]["kart"] == {**_ilk["kart"], "ms": 100} and x["anim"]["menu"] == _ilk["menu"]
 assert x["anim_sayfa"] == {"ses": {**_ilk["sayfa"], "h": "saat"}, "pc": _ilk["sayfa"]} and x["mobil"] == {"anim_sayfa": {"kip": {**_ilk["sayfa"], "h": "daire"}}}
 assert r.theme_from_text(r.theme_to_code("A", x))[1] == x and k._gorunum(x)["anim"]["sayfa"] == ["kup", "film", 1500, r.EGRILER["sekerek"]] and k._gorunum(x, telefondan=True)["anim_sayfa"] == {"kip": ["daire", "ikisi", 380, r.EGRILER["inis"]]}
 assert _tm.SAYFALAR[:12] == tuple(i for i, _ in _uyg.PAGES) and all(f"{i}: " in _js for i in _tm.SAYFALAR[12:])

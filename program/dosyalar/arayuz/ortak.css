@@ -26,8 +26,8 @@
   --kose-kucuk: 3px;     /* düğme ve satır köşesi */
   --bulaniklik: 14px;    /* kartların arkasını bulandırma */
   --gecis: 140ms;        /* üzerine gelme / tıklama animasyonu (0ms = kapalı) */
-  --ustune-tur: 840ms; --ustune-tekrar: 3;      /* üzerine gelince tekrarlayan animasyonun bir turu ve kaç tur döneceği */
-  --basinca-sure: 140ms; /* tıklama animasyonu; --ustune-egri / --basinca-egri: seçilen şekil, yoksa animasyonunki */
+  --ustune-tur: calc(var(--gecis) * 6); --ustune-tekrar: 3;      /* üzerine gelince tekrarlayan animasyonun bir turu ve kaç tur döneceği */
+  --basinca-sure: var(--gecis); /* tıklama animasyonu; --ustune-egri / --basinca-egri: seçilen şekil, yoksa animasyonunki */
   --ustune: 1.18;        /* üzerine gelince parlaklık çarpanı */
   --basinca: .78;        /* tıklayınca parlaklık çarpanı */
   --dugme-cerceve: 1px;
