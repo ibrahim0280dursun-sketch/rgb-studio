@@ -1,3 +1,0 @@
-- Monitörlerin parlaklığı artık RGB Studio'dan ayarlanıyor: bilgisayarda Cihazlar sayfasında, telefonda Ekran sayfasında her monitörün kendi kaydırıcısı var. Parlaklığı bilgisayardan değiştirilemeyen ekranda kaydırıcı yerine kısa bir açıklama yazar.
-- Telefondaki tuş ızgarasına "Ekran parlaklığı" kaydırıcısı eklenebilir; hangi ekranları ayarlayacağı seçilir.
-- Modlar'da her ekran için isteğe bağlı parlaklık seçilir; mod kapanınca ekran önceki parlaklığına döner.

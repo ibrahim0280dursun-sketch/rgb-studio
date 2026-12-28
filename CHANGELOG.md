@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 14.125
+- Monitörlerin parlaklığı artık RGB Studio'dan ayarlanıyor: bilgisayarda Cihazlar sayfasında, telefonda Ekran sayfasında her monitörün kendi kaydırıcısı var. Parlaklığı bilgisayardan değiştirilemeyen ekranda kaydırıcı yerine kısa bir açıklama yazar.
+- Telefondaki tuş ızgarasına "Ekran parlaklığı" kaydırıcısı eklenebilir; hangi ekranları ayarlayacağı seçilir.
+- Modlar'da her ekran için isteğe bağlı parlaklık seçilir; mod kapanınca ekran önceki parlaklığına döner.
+- Işıklar artık CS2'ye tepki verebiliyor: can azaldıkça kırmızıya döner; ölünce, öldürünce, bombada ve raunt bitince kısa bir ışık yanar. Oyun kapanınca önceki ışıklar geri gelir. Işıklar > Tepkiler > Oyun (CS2) bölümünden açılır, tepkiler tek tek kapatılabilir.
+- Yeni "Sıcaklık" efekti (Işıklar > Efektler > Bilgisayar): işlemci ya da ekran kartı ısındıkça ışıklar maviden kırmızıya yumuşakça geçer. Kaynağı, mavi ve kırmızı dereceyi sen seçersin.
+- Isı uyarısı (Işıklar > Tepkiler): seçtiğin derece aşılınca hangi mod açık olursa olsun, ışıklar kapalıyken de bütün ışıklar kırmızı yanıp söner; 5 derece soğuyunca biter. Telefon sayfası açıksa orada da görünür.
+- Sıcaklık okunamazsa nedeni Işıklar sayfasında yazar; Sıcaklık efektinde ışıklar sönmez, beyaz yanar.
+- Yeni sürüm yalnızca testlerden geçmiş kodla yayınlanır: iki yenilik art arda eklenince, birlikte denenmemiş hâlleri sürüme girmez.
+- WLED desteği: Cihazlar sayfasındaki "WLED şeritleri" kartı ağdaki WLED'leri bulur, tek tıkla ekler (istersen IP adresini yaz). Eklenen şerit öteki cihazlar gibi sahneye yerleşir; efektler, şarkı modları ve ekran rengi onda da çalışır.
+- WLED ağdan düşünce öteki ışıklar sürer, geri gelince kendiliğinden devam eder; RGB Studio kapanınca WLED kendi ayarına döner. Şimdilik yalnızca sahte bir WLED ile denendi, gerçek cihazda denenmedi.
+
 ## 14.124
 - Telefon ile bilgisayar arasında pano ve dosya: telefonda PC > Telefon > "Pano ve dosya". Yazıyı bilgisayarın panosuna yolla, bilgisayarın panosundakini al, fotoğraf ve dosya yolla (İndirilenler > RGB Studio), bilgisayarda seçtiğin dosyayı indir.
 - Kapalı gelir: Telefon sayfasında "Telefon pano ve dosya aktarabilsin"i aç. Pano yalnızca telefonda düğmeye basınca okunur, gelen dosya açılmaz. Bir dosya evde en çok 2 GB, ev dışında 90 MB.

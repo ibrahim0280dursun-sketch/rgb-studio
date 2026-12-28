@@ -1,2 +1,0 @@
-- WLED desteği: Cihazlar sayfasındaki "WLED şeritleri" kartı ağdaki WLED'leri bulur, tek tıkla ekler (istersen IP adresini yaz). Eklenen şerit öteki cihazlar gibi sahneye yerleşir; efektler, şarkı modları ve ekran rengi onda da çalışır.
-- WLED ağdan düşünce öteki ışıklar sürer, geri gelince kendiliğinden devam eder; RGB Studio kapanınca WLED kendi ayarına döner. Şimdilik yalnızca sahte bir WLED ile denendi, gerçek cihazda denenmedi.
