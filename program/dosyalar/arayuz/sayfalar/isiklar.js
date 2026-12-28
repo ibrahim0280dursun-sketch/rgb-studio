@@ -5,6 +5,7 @@
 
 sayfalar.isiklar = (() => {
   const SEKMELER = [["mod", "Efektler"], ["olustur", "Oluştur"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
+  const atolyeAcik = () => !durumu.kapali.includes("atolye");      // Sistem > Özellikler
   let v = null;                 // py("isiklar") cevabı
   let sekme = "mod", arac = "sec", arama = "";
   let geo = null, renk = {};    // sahne ve çizim renkleri
@@ -116,7 +117,7 @@ sayfalar.isiklar = (() => {
     const govde = document.getElementById("is-govde");
     if (!govde || !v) return;
     const liste = govde.querySelector(".modlar"), kayma = liste ? liste.scrollTop : null, ust = govde.scrollTop;
-    document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.map(([k, ad]) => {
+    document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.filter(([k]) => k !== "olustur" || atolyeAcik()).map(([k, ad]) => {
       const say = { grup: v.gruplar.length, tepki: v.kisayollar.length }[k];
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { if (k !== sekme) sekmeSec(k); });
     }));
@@ -196,7 +197,7 @@ sayfalar.isiklar = (() => {
     const fav = v.bolumler.some(b => b.modlar.some(m => m.k === v.hedef && m.fav));
     const araclar = el("div", "dizi iki ust-bosluk");
     araclar.append(dugme(fav ? "★  Favori" : "☆  Favori", "kucuk" + (fav ? " secili" : ""), () => uygula("mod_favori")),
-      dugme("✎  Düzenle", "kucuk" + (v.hedef_benim ? "" : " soluk"), async () => { if (v.hedef_atolye && await atolye.duzenle()) sekmeSec("olustur"); else modPenceresi(true); }),
+      dugme("✎  Düzenle", "kucuk" + (v.hedef_benim ? "" : " soluk"), async () => { if (v.hedef_atolye && !atolyeAcik()) bilgi("Bu efekti düzenlemek için Sistem > Özellikler'den Efekt Atölyesi'ni aç."); else if (v.hedef_atolye && await atolye.duzenle()) sekmeSec("olustur"); else modPenceresi(true); }),
       dugme("🗑  Sil", "kucuk" + (v.hedef_benim ? " tehlike" : " soluk"), async () => {
         if (!v.hedef_benim) return bilgi("Sadece kendi oluşturduğun modlar silinebilir.");
         if (await onayla("Bu mod silinsin mi?", "Sil", true)) { await uygula("mod_sil"); atolye.silindi(); }
@@ -1014,6 +1015,7 @@ sayfalar.isiklar = (() => {
 
   return {
     async ac() {
+      if (sekme === "olustur" && !atolyeAcik()) sekme = "mod";
       renkAl();
       tuval = document.getElementById("is-sahne");
       tuval.addEventListener("contextrestored", () => { kirli = true; });      // ekran kartı sürücüsü sıfırlanınca tuval boşalır

@@ -114,12 +114,13 @@ sayfalar.telefon = (() => {
               ciz(r);
             })));
         }
+        const izgaraAcik = !durumu.kapali.includes("izgara");
         parca.push(el("div", "baslik-alt", "Telefonlar"));
         if (!v.telefonlar.length) parca.push(aciklama("Henüz eşleşmiş telefon yok."));
-        else parca.push(ipucu("Yatay ızgarası senkronize edilen telefonlar aynı tuşları gösterir; birinde yapılan değişiklik hepsine geçer. İşareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder."));
+        else if (izgaraAcik) parca.push(ipucu("Yatay ızgarası senkronize edilen telefonlar aynı tuşları gösterir; birinde yapılan değişiklik hepsine geçer. İşareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder."));
         for (const { ad, ortak } of v.telefonlar) {
           const satir = el("div", "satir");
-          satir.append(el("span", "ad", ad), onayKutusu("Yatay ızgara senkronize edilsin", ortak, a => izgaraSec(ad, a)), dugme("✎  Ad değiştir", "", async () => {
+          satir.append(el("span", "ad", ad), ...(izgaraAcik ? [onayKutusu("Yatay ızgara senkronize edilsin", ortak, a => izgaraSec(ad, a))] : []), dugme("✎  Ad değiştir", "", async () => {
             const yeni = await sor("Telefonun adı", ad);
             if (yeni === null) return;
             const r = await py("telefon_ad", ad, yeni);

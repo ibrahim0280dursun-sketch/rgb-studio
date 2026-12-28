@@ -69,12 +69,20 @@ def gez():
         js("ozellikYenile().then(()=>0)")
         bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
-        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==15", "Özellikler kartı yok")
+        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==21", "Özellikler kartı yok")
         for n in (1, 0):
             js("document.querySelector('#ozellikler [data-k=ses] input').click()")
             bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
-            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==15", "kart yenilenmedi")
+            bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "kart yenilenmedi")
+        # sayfası olmayan özellikler: kartı / sekmesi kalkar, açılınca döner
+        for k, sayfa, secici, kac in (("parlaklik", "cihazlar", "#ch-ekran-kart:not([hidden])", 1), ("wled", "cihazlar", "#ch-wled-kart:not([hidden])", 1), ("atolye", "isiklar", "#is-sekmeler .dugme", 5)):
+            for acik in (False, True):
+                (app.s["kapali"].remove if acik else app.s["kapali"].append)(k)
+                js("ozellikYenile().then(()=>sayfaAc(%r)).then(()=>0)" % sayfa)
+                bekle("acikSayfa==%r&&document.querySelectorAll(%r).length==%d" % (sayfa, secici, kac-(not acik)), k+(" dönmedi" if acik else " gizlenmedi"))
+        js("sayfaAc('sistem').then(()=>0)")
+        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "Sistem açılmadı")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası
         assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==1
         js("document.querySelector('#ozellikler [data-pawnio]').click()")
@@ -83,7 +91,7 @@ def gez():
         js("document.querySelector('dialog .dugme').click()")
         pawnio_var[0]=True
         js("sayfaAc('sistem').then(()=>0)")
-        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==15&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
+        bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21&&!document.querySelector('[data-pawnio]')&&!document.querySelector('dialog')", "sürücü varken de kur düğmesi var")
         # açıklamalar: gizli / soru işareti (üzerine gelince açılır, Esc kapatır) / yazı
         GOR="[...document.querySelectorAll('#ss-govde %s')].filter(e=>e.getClientRects().length).length"
         bekle("document.body.dataset.ipucu=='soru'&&"+GOR%".soru"+">3", "soru işaretleri yok")

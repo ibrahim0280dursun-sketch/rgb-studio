@@ -77,15 +77,18 @@ class KopruTepki:
     def kisayol_tani(self):
         return self._app._save_key_diag()
 
+    def _oyun_yaz(self, **degis):
+        """Oyun ışığı ayarını tamamlayıp saklar ve uygular (`_ozellik_kilit` içinde çağrılır). Dönüş: hata metni ya da ""."""
+        s, ayar = self._app.s, {**oyun_ayari(self._app.s), **degis}
+        s["oyun_isik"] = {k: ayar[k] for k in ("acik", "anahtar")}
+        s["oyun_tepki"] = {k: ayar[k] for k, _ in OYUN_TEPKILERI}
+        return OYUN.uygula(ayar, self._app.wake)
+
     def oyun_isik(self, anahtar, acik):
         """Oyun ışıklarını ("acik") ya da tepkilerinden birini açar / kapatır."""
-        a = self._app
         if anahtar == "acik" or anahtar in dict(OYUN_TEPKILERI):
             with self._ozellik_kilit:
-                ayar = {**oyun_ayari(a.s), anahtar: bool(acik)}
-                a.s["oyun_isik"] = {k: ayar[k] for k in ("acik", "anahtar")}
-                a.s["oyun_tepki"] = {k: ayar[k] for k, _ in OYUN_TEPKILERI}
-                OYUN.uygula(ayar, a.wake)
+                self._oyun_yaz(**{anahtar: bool(acik)})
             self._kaydet()
         return self._isik()
 

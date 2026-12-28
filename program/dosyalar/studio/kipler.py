@@ -153,12 +153,17 @@ class Kipler:
             self._guc = None
 
     def _parlak_ver(self, parlak):
-        if not parlak:
+        if not parlak or not ozellikler.acik(self._app.s, "parlaklik"):
             return
         MONITOR.oku()                      # monitörün kendi düğmesiyle değişmiş olabilir: döneceği değer taze olsun
         onceki = {m["k"]: m["v"] for m in MONITOR.durum() if m["k"] in parlak and m["v"] is not None}      # okunamayana dokunulmaz: geri alınamazdı
         self._app.s["kip_parlak"] = onceki
         MONITOR.ayarla({i: parlak[i] for i in onceki})
+
+    def parlak_don(self):
+        """Açık kip sürerken ekranları önceki parlaklığına döndürür (Ekran parlaklığı özelliği kapatılıyor)."""
+        with self._kilit:
+            self._parlak_don()
 
     def _parlak_don(self):
         onceki, self._app.s["kip_parlak"] = self._app.s.get("kip_parlak"), None

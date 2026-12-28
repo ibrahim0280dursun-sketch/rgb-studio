@@ -200,10 +200,13 @@ sayfalar.cihazlar = (() => {
   return {
     async ac() {
       imza = ekranlar = "";
-      ekranOku();
-      wledCiz(); wledAra();
+      const parlak = !durumu.kapali.includes("parlaklik"), wled = !durumu.kapali.includes("wled");      // Sistem > Özellikler
+      document.getElementById("ch-ekran-kart").hidden = !parlak;
+      document.getElementById("ch-wled-kart").hidden = !wled;
+      if (parlak) ekranOku();
+      if (wled) { wledCiz(); wledAra(); }
       await yenile();
-      zaman = setInterval(() => { yenile(); ekranOku(); }, 1000);       // kare/sn yazıları
+      zaman = setInterval(() => { yenile(); if (parlak) ekranOku(); }, 1000);       // kare/sn yazıları
     },
     kapat() { clearInterval(zaman); },
     olay(ad) { if (ad === "cihazlar") yenile(); },

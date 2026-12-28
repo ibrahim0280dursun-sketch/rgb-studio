@@ -11,13 +11,17 @@ kutuphane.we_klasoru = lambda: "C:\\we"
 D = r.DEFAULTS
 assert D["kapali"] == [] and D["ipucu"] == "soru" and D["we_var"] is None
 s = {"kapali": []}
-assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 15
+assert all(o.acik(s, k) != (k in o.ISTEGE_BAGLI) for _, l in o.OZELLIKLER for k, _ in l) and sum(len(l) for _, l in o.OZELLIKLER) == 21
 o.ayarla(s, "fan", False); o.ayarla(s, "fan", False)
 assert s["kapali"] == ["fan"] and not o.acik(s, "fan") and o.acik(s, "ses")
 o.ayarla(s, "fan", True); assert s["kapali"] == []
 # isteğe bağlı: eski kullanıcıda da kapalı gelir, ötekilerin listesine karışmaz
 assert not D["bildirim"] and not o.acik({}, "bildirim") and not D["oto_saat"] and not o.acik({}, "oto_saat"); o.ayarla(s, "oto_saat", True)
 assert o.acik(s, "oto_saat") and not o.acik(s, "oto_program") and s["kapali"] == []; o.ayarla(s, "oto_saat", False); assert not o.acik(s, "oto_saat")
+# kaydı başka ayarın içinde olanlar: öteki alanlar kalır, bozuk kayıt kapalı sayılır, varsayılan değişmez
+for k_, (kayit, alan) in {"isi_uyari": ("isi", "uyari"), "oyun": ("oyun_isik", "acik")}.items():
+    ic = {**D, kayit: {**D[kayit], "x": 7}}; assert not o.acik(ic, k_) and not o.acik({kayit: "bozuk"}, k_); o.ayarla(ic, k_, True)
+    assert o.acik(ic, k_) and ic[kayit][alan] is True and ic[kayit]["x"] == 7 and ic["kapali"] == [] and not D[kayit].get(alan); o.ayarla(ic, k_, False); assert not o.acik(ic, k_)
 ortak = dict(D); o.ayarla(ortak, "fan", False); assert D["kapali"] == []       # ortak varsayılan liste değişmedi
 for bozuk in ({}, {"kapali": None}, {"kapali": "fan"}, {"kapali": ["eski", 3, ["fan"]]}):
     assert o.acik(bozuk, "fan"), bozuk
@@ -134,6 +138,31 @@ for is_ in (lambda: k.girdi([["m", 1, 1]]), k._klavye_izni):
     oyna(); gec(301); Y.adim(); assert Y.yok; is_(); Y.adim(); assert not Y.yok
 oyna(); gec(301); Y.adim(); k.girdi([]); Y.adim(); assert Y.yok; k.ozellik("yokluk", False); app.s["phone_mouse"] = False
 assert k.kipler()["oto"] == []
+
+# ısı uyarısı ve oyun ışığı: kart ile Tepkiler sekmesi aynı ayarı değiştirir, kapatınca hemen durur
+from studio import isi, oyun_isik as oi, wled
+k.ozellik("isi_uyari", True); assert isi.ISI.ayar["uyari"] and k.isiklar()["isi"]["uyari"]
+k.isi_ayar("uyari", False); assert "isi_uyari" in k.durum()["kapali"]
+k.ozellik("isi_uyari", True); k.ozellik("isi_uyari", False); assert not isi.ISI.ayar["uyari"]
+assert "bulunamadı" in k.ozellik("oyun", True)["uyari"] and oi.OYUN._ayar["acik"]; _gizli = app.s["oyun_isik"]["anahtar"]      # sahte: CS2 kurulu değil
+assert k.isiklar()["oyun"]["acik"] and k.ozellik("oyun", False)["uyari"] == "" and not oi.OYUN._ayar["acik"] and app.s["oyun_isik"]["anahtar"] == _gizli
+k.oyun_isik("acik", True); assert "oyun" not in k.durum()["kapali"]; k.oyun_isik("acik", False)
+
+def izinsiz(*isler):
+    for is_ in isler:
+        try:
+            is_(); assert False
+        except PermissionError:
+            pass
+# tuş ızgarası: telefona verilmez, düzen silinmez
+_duzen = k.deste(); assert k.durum(True)["deste"] == _duzen["imza"]
+k.ozellik("izgara", False); d = k.durum(True); assert d["deste"] is None and d["ondeki"] is None and "izgara" in d["kapali"]
+izinsiz(k.deste, lambda: k.deste_kaydet({"tuslar": []})); k.ozellik("izgara", True); assert k.deste() == _duzen
+# WLED: ağda aranmaz, eklenmez. Efekt Atölyesi: düzenleyici kapanır
+_ag = []; wled.bul = lambda: _ag.append(1) or []; wled.bilgi = lambda ip: _ag.append(ip)
+k.ozellik("wled", False); assert k.wled_bul() == [] and "kapalı" in k.wled_ekle("192.168.1.5")["hata"] and not _ag
+k.ozellik("wled", True); assert k.wled_bul() == [] and _ag == [1]
+k.ozellik("atolye", False); assert "kapalı" in k.atolye_bilgi()["hata"]; k.ozellik("atolye", True); assert k.atolye_bilgi()["desenler"]
 
 # Wallpaper Engine: ilk açılışta varsa soru yok; yokken gizli; sonradan kurulunca cevap verilene kadar sorulur
 menu = lambda d: [p["id"] for p in d["sayfalar"]]
