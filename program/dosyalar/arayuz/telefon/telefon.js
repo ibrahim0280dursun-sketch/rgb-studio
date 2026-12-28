@@ -566,7 +566,7 @@ function dosyaYolla(d, bas) {
     x.onerror = x.onabort = () => bitti(`${d.name}: bağlantı koptu.`);
     x.open("POST", "/dosya");
     x.setRequestHeader("X-Anahtar", anahtar || "");
-    x.setRequestHeader("X-Dosya-Adi", encodeURIComponent(d.name.toWellFormed?.() ?? d.name));
+    x.setRequestHeader("X-Dosya-Adi", encodeURIComponent(d.name.replace(/[\ud800-\udfff]/gu, "_")));
     x.send(d);
   });
 }
