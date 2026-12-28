@@ -78,6 +78,12 @@ bekle(lambda: renkler()==[K]*4); assert P[n][2]==(0,6,0,4) and not b.lanes[0].er
 b.host="192.168.1.5"; b.stop_lanes(); b.bufs[0]=[K]*4; b.send(30.0,[tg],False)
 assert type(b.lanes[0]) is kanal.Lane and OPENRGB; b.stop_lanes()                                  # başka bilgisayarın OpenRGB'si: eski yol
 print("Rival 3 OK")
+# çakışan program açıkken cihazın modu yenilenir: motoru uzun bekleten cihaz günlüğe bir kez yazılır, çabuk olan ve çakışmasızken bekleten yazılmaz
+YAZILAN=[]; baglanti.write_log=lambda *a: YAZILAN.append(a[0]); b.bufs.clear()
+agir,hafif=({"dev":types.SimpleNamespace(name=ad,set_custom_mode=lambda sn=sn: time.sleep(sn)),"dev_index":no,"slow":False,"rival":None} for no,(ad,sn) in enumerate((("Yavaş",.03),("Çabuk",0)),5))
+b.moded.clear(); b.send(40.0,[agir,hafif],False); assert not YAZILAN
+for sn in (44.0,44.1,48.0,48.1): b.send(sn,[agir,hafif],True)
+assert len(YAZILAN)==1 and "Yavaş" in YAZILAN[0], YAZILAN
 
 # --- OpenRGB.exe bulma (Downloads altında 3 seviye derin)
 home=tempfile.mkdtemp(prefix="rgb_ev_"); os.environ["HOME"]=os.environ["USERPROFILE"]=home   # Windows USERPROFILE'a bakar
