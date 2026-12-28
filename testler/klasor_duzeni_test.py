@@ -130,6 +130,27 @@ try:
     assert r.tum_notlar() == [{"surum": "1.1", "notlar": ["bir iki üç", "dört"]}, {"surum": "1.0 ve öncesi", "notlar": ["eski"]}]
     yaz(r.APP_DIR, "CHANGELOG.md", metin="## 1.2\n- yeni\n"); os.utime(os.path.join(dp, "CHANGELOG.md"), (1, 1)); assert r.tum_notlar()[0]["surum"] == "1.2"
     os.remove(os.path.join(r.APP_DIR, "CHANGELOG.md")); r.ROOT_DIR = os.path.join(dp, "RGB Studio"); assert r.tum_notlar() == []
+    # sürüm denetimi GitHub API'sine gitmez (anahtarsız istek IP başına saatte 60: 403 rate limit exceeded); güncelleme sonrası notlar bilgisayardan okunur
+    import io, urllib.response
+    istek = []; ag = {"surum": "99.1", "notlar": "# Sürüm geçmişi\n\n## 99.1\n- yeni ş\n- iki\n\n## 99.0\n- eski\n"}
+    def sahte_get(url, timeout=6):
+        istek.append(url)
+        if url.startswith("https://raw."):
+            if ag["notlar"] is None: raise OSError("HTTP Error 429")
+            return io.BytesIO(ag["notlar"].encode())
+        return urllib.response.addinfourl(io.BytesIO(), {}, f"https://github.com/{r.REPO}/releases" + (f"/tag/v{ag['surum']}" if ag["surum"] else ""))
+    _get, r._get = r._get, sahte_get
+    zip_adresi = f"https://github.com/{r.REPO}/releases/download/v99.1/RGB-Studio-v99.1.zip"
+    assert r.check_latest() == ("99.1", zip_adresi, "- yeni ş\n- iki")
+    assert '"RGB-Studio-v${{ steps.ver.outputs.v }}.zip"' in yml                  # zip'in adı akışla aynı
+    ag["notlar"] = None; assert r.check_latest() == ("99.1", zip_adresi, "")      # notlar okunamasa da güncelleme sunulur
+    for ag["surum"] in (r.APP_VERSION, "1.0", ""): assert r.check_latest() is None, ag["surum"]
+    assert istek and not [u for u in istek if "api.github.com" in u], istek
+    istek.clear(); gelen = []
+    yaz(r.APP_DIR, "CHANGELOG.md", metin=f"## {r.APP_VERSION}\n- **bu** sürüm\n\n## 1.0\n- eski\n"); r.whats_new(lambda *n: gelen.append(n))
+    yaz(r.APP_DIR, "CHANGELOG.md", metin="## 1.0\n- eski\n"); r.whats_new(lambda *n: gelen.append(n))      # bu sürümün notu yok: pencere açılmaz
+    assert gelen == [(r.APP_VERSION, "- **bu** sürüm")] and not istek, (gelen, istek)
+    r._get = _get
     r.APP_DIR, r.ROOT_DIR = _yer
     assert "eski_duzen" in oku(_PROG, "eski_duzen.py") and r.STUBS["rgb_studio.py"] == "eski_duzen"
 finally:
