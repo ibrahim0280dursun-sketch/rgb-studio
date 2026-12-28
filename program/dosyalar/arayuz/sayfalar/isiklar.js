@@ -79,8 +79,8 @@ sayfalar.isiklar = (() => {
     vitrinCiz(performance.now());       // eldeki döngüler hemen çizilir: yeniden kurulan liste bir an boş görünmesin
   }
   const vitrinTazele = () => { const l = document.querySelector("#is-govde .modlar"); if (l && sekme === "mod") vitrinKur(l); };      // palet / hız değişti
-  function vitrinCiz(simdi) {            // saniyede 30: tuval LED başına bir piksel, aradaki geçişi tarayıcı yumuşatır
-    if (simdi - vitSon < 33) return;
+  function vitrinCiz(simdi) {            // saniyede 15, fare listedeyken 30: tuval LED başına bir piksel, aradaki geçişi tarayıcı yumuşatır
+    if (simdi - vitSon < 33 || simdi - vitSon < 66 && !document.querySelector("#is-govde .modlar:hover")) return;
     vitSon = simdi;
     const n = vit.led * 3, f = DURGUN.matches ? 0 : simdi / 1000 * vit.fps, o = f % 1;
     for (const t of gorunen) {
