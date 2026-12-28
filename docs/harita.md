@@ -8,7 +8,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 
 | Dosya | İçerik | Önemli adlar |
 |---|---|---|
-| `temel.py` | Renk yardımcıları (LED x kare kadar çağrılır: döngüsüz yazılır) | `clamp`, `kirp`, `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
+| `temel.py` | Renk yardımcıları (LED x kare kadar çağrılır: döngüsüz yazılır) | `clamp`, `kirp`, `isikla` (parlaklık + `kirp`, tek geçiş), `hsv`, `mix`, `scale`, `add`, `BLACK`, `WHITE` |
 | `surec.py` | Çalışan programlar (bağımlılığı yok, yalnızca ctypes) | `surecler(ad)` → `Surec(pid, ad)`, `exe_adi(pid)`, `yol(pid)`, `kapat(pidler, sure, once)`, `one_al` (öncelik), `dinleyen(port)`, `islemci_suresi`, `mac(ip)` |
 | `ozellikler.py` | Kapatılabilen özellikler (14.7; bağımlılığı yok): ayar `kapali` | `OZELLIKLER` (Sistem kartının listesi), `acik(s, k)` (özelliğin çalıştığı her yerde sorulur), `kapalilar`, `ayarla`; `ISTEGE_BAGLI` olanlar kapalı gelir (kendi ayarı: `oto_program`, `oto_saat`); açıp kapatma işi `Kopru.ozellik` → `_ozellik_<ad>(acik)`; `FAN.izin` / `KEYS.izin`; menü `App.sayfalar()` (Wallpaper Engine yoksa Duvar kağıdı da çıkar; ayar `we_var`: sonradan kurulunca bir kez sorulur) |
 | `efektler.py` | Işık efektleri | `Effect` (`setup(n)`, `frame(t, dt, p)` → n adet (r,g,b); `colors` = kaç renk: 0 / 1 / 2 / `PALET`), `palette`, `pal`, `EFFECTS`, `color_badge` (Modlar listesindeki işaret) |

@@ -1,7 +1,7 @@
 """App'in motoru: _build_targets (aktif bölgeler, _hedef: LED konumları, _akis_sirasi: akış sırası) ve _engine (144 FPS döngü). Döngünün adımları:
 Baglanti.step, _frame_settings, _kaynaklar, _read_inputs, _shared_frames, _kilitler, _hedef_rengi (_render, _draw_reactions, _draw_locks), Baglanti.send.
 
-Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, baglanti, efektler, ekran_rengi, ham_girdi, kanal, kayit, ozellikler, sahne, ses, temel, tepkiler, yerlesim
 """
 
 from types import SimpleNamespace
@@ -15,11 +15,12 @@ from . import ozellikler
 from .atolye import cevre, KatmanliEfekt
 from .efektler import RainbowWave, Static
 from .ekran_rengi import AnimasyonIsik, DUVAR, EKRAN, EkranRengi, SECIM
-from .temel import BLACK, hsv, hue_rotate, kirp, mix, WHITE
+from .temel import BLACK, hsv, hue_rotate, isikla, kirp, mix, WHITE
 from .ses import AUDIO
 from .tepkiler import column_overlay, hex_neighbors, INPUT, KB_HEX, KB_KEY, KB_ROW, KB_WAVE, mouse_hex, mouse_led_for, MS_ALL, MS_COL, MS_KEY, lock_led_index, react_color, read_lock_keys, ripple_overlay, RIPPLE_TIME, react_life, row_overlay, ROW_TIME, lock_flash_power, lock_flash_start, LOCK_FLASH_TIME, LOCK_LIGHTS
 from .ham_girdi import path_id
 from .ayarlar import PREVIEW_LEDS
+from .kanal import rival3_yolu
 from .kayit import bir_kez
 from .baglanti import Baglanti
 from .yerlesim import (box4, CENTER_DIRS, custom_positions, default_layout, DIRECTIONS, fan_layout,
@@ -99,7 +100,8 @@ class Motor:
             "slow": inf["slow"], "order": orders.get(zid, "RGB"), "test": testing, "dtype": inf["dtype"],
             "keys": inf.get("keys", {}), "lock_leds": inf.get("lock_leds"), "label": label,
             "pos": pos, "seq": seq, "radial": radial, "circles": circles or [], "fan_on": fan_on,
-            "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100}
+            "box4": shape, "rev": box.get("rev", False), "mul": cfg.get("bright", 100) / 100,
+            "rival": rival3_yolu(d), "did": path_id(str(getattr(getattr(d, "metadata", None), "location", "") or ""))}
 
     def _build_targets(self, client, zones, info, sel, fans, orders, test, flow, direction, layout, zone_cfg):
         """Aktif bölgeler + her LED'in yerleşimdeki konumu ve akış sırası. Sadece ayar değişince çalışır."""
@@ -132,7 +134,8 @@ class Motor:
                         "slow": False, "order": "RGB", "test": False, "dtype": "", "keys": {},
                         "label": "Önizleme (OpenRGB bağlı değil)", "pos": led_positions(PREVIEW_LEDS, None, box),
                         "seq": None, "radial": None, "circles": [], "fan_on": False, "box4": box4(box),
-                        "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False}]
+                        "rev": False, "mul": 1.0, "dir": direction, "gid": None, "custom": False,
+                        "rival": None, "did": path_id("")}]
         self._akis_sirasi(targets, flow, direction)
         return targets
 
@@ -507,7 +510,7 @@ class Motor:
         own_leds = {}                      # klavyenin kendi göstergesi bizim rengimizi ezmesin
         if bagli and c.bright > 0 and any(c.lock_cfg.values()):
             for tg in targets:
-                did = path_id(str(getattr(getattr(tg["dev"], "metadata", None), "location", "") or ""))
+                did = tg["did"]
                 names = frozenset(n for n in tg.get("lock_leds") or () if c.lock_cfg.get(n))
                 if names and did != "0000:0000":
                     own_leds[did] = own_leds.get(did, frozenset()) | names
@@ -536,22 +539,27 @@ class Motor:
         if tg["id"] in c.zone_bright:
             b = bright_from_pct(c.zone_bright[tg["id"]]) if c.power else 0.0
         b *= tg["mul"]
+        iz = a_dn < 1.0 and mcls is not EkranRengi     # ekranın rengi gecikmesin
+        tepki = c.bright > 0 and (fx.wave or fx.row or fx.spot)
+        kilit = c.bright > 0 and tg["keys"] and (fx.locks or INPUT.lock_flash)
+        sonda = c.probe and c.probe[0] == tg["id"]       # LED yerleşimi: seçilen LED'i göster
+        if not (iz or tepki or kilit or sonda):
+            return isikla(raw, b)
         cols = [(r * b, g * b, bl * b) for r, g, bl in raw]
-        if a_dn < 1.0 and mcls is not EkranRengi:     # ekranın rengi gecikmesin
+        if iz:
             prev = fx.trails.get(tg["id"])
             if prev is not None and len(prev) == n:
                 cols = [(r0 + (r - r0) * (a_up if r > r0 else a_dn), g0 + (g - g0) * (a_up if g > g0 else a_dn),
                          b0 + (bl - b0) * (a_up if bl > b0 else a_dn)) for (r0, g0, b0), (r, g, bl) in zip(prev, cols)]
             fx.trails[tg["id"]] = cols
-        if c.bright > 0:
-            raw = cols
-            if fx.wave or fx.row or fx.spot:
-                rc = react_color(c.react_cols, k.ri, mp.colors) if c.react_cols and mcls.colors else k.ripple_col     # modun renginden ayrışsın
-                kc = c.light["kb"] or rc                # klavye tepkisinin rengi: seçildiyse o
-                cols = self._draw_reactions(tg, cols, k.now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
-            if tg["keys"] and (fx.locks or INPUT.lock_flash):
-                cols = self._draw_locks(tg, cols, c, fx.locks, raw)
-        if c.probe and c.probe[0] == tg["id"]:       # LED yerleşimi: seçilen LED'i göster
+        raw = cols
+        if tepki:
+            rc = react_color(c.react_cols, k.ri, mp.colors) if c.react_cols and mcls.colors else k.ripple_col     # modun renginden ayrışsın
+            kc = c.light["kb"] or rc                # klavye tepkisinin rengi: seçildiyse o
+            cols = self._draw_reactions(tg, cols, k.now, c, fx, kc, (c.light["ms"] or rc) if tg["dtype"] == "MOUSE" else kc)
+        if kilit:
+            cols = self._draw_locks(tg, cols, c, fx.locks, raw)
+        if sonda:
             cols = [WHITE if i == c.probe[1] else (18, 18, 18) for i in range(n)]
         return kirp(cols)
 
