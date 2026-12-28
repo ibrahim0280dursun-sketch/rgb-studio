@@ -1,7 +1,7 @@
 """Kopru'nun telefon kumandası, seçilen ekranda aç ve Modlar sayfası.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, ses_eklenti, sistem, telefon, tuslar, uzak
+Bağlı olduğu modüller: anahtarlar, ayarlar, deste, duvar, ek_ekran, ekolayzir, ekranda, fare, izin_ekrani, kamera, kayit, ozellikler, qr, ses_eklenti, sistem, telefon, tuslar, uzak
 """
 
 import os
@@ -19,7 +19,8 @@ from .kayit import gunluk, write_log
 from . import ses_eklenti
 from .sistem import bilgisayari_uyut
 from . import telefon as tel_mod, uzak
-from .telefon import guvenlik_duvari, qr, Telefon, yerel_ip
+from .qr import qr
+from .telefon import guvenlik_duvari, Telefon, yerel_ip
 from .ozellikler import KAPALI
 from .tuslar import combo_codes, combo_keys, foreground_exe, KEYS
 
