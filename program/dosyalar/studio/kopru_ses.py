@@ -266,7 +266,9 @@ class KopruSes:
         """Ses çıkışları (Ses sayfasında gizlenenler hariç), ses girişleri, ana ses ve uygulamaların sesi."""
         self._ses_izni()
         gizli, simdiki, giris = self._app.s.get("audio_hidden") or [], default_speaker_id(), default_mic_id()
-        cikislar = list_speakers()
+        cikislar = OUTPUTS.view["active"] if OUTPUTS.view and not OUTPUTS.error else {}      # izleyici 3 sn'de bir zaten okuyor
+        if simdiki not in cikislar:                 # izleyici çalışmıyor ya da ses yeni takılan cihaza geçti
+            cikislar = list_speakers()
         calan = [simdiki, *ek_cikislar(self._app.s, {"active": cikislar, "cur": simdiki})]
         return {"cihazlar": [{"id": i, "ad": ad, "secili": i == simdiki, "birlikte": i in calan, "eklenir": i == simdiki or not sanal(i)}
                              for i, ad in cikislar.items() if i not in gizli or i == simdiki], "eq": self._tel_eq(),

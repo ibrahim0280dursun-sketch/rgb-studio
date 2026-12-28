@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 14.110
+- Telefon tuş ızgarası: müzik, makro ve Wi-Fi / Bluetooth bilgisi artık her turda iki kez değil bir kez soruluyor; telefonun pili ve Wi-Fi'ı daha az çalışır
+
+## 14.109
+- Fan kontrolü daha az işlemci kullanır: disk sıcaklıkları artık her saniye değil 30 saniyede bir okunur. İşlemci, ekran kartı ve anakart yine her saniye okunur; bir fan eğrisi disk sıcaklığına bakıyorsa o disk de.
+- Bütün fanlar BIOS'tayken fan bilgisine bir dakika bakan olmazsa arka plandaki fan süreci kapanır, bakılınca kendiliğinden açılır. Kayıtlı fan ayarı varken hep açık kalır.
+- Telefondaki ses düzeyleri ve çalan parça bilgisi daha çabuk gelir, bilgisayarı daha az yorar. Bilgisayardan değiştirilen uygulama sesi telefonda en geç birkaç saniyede görünür.
+- Bir ışık efekti hata verirse nedeni artık `loglar` klasörüne yazılıyor (aynı hata bir kez). Eskiden cihaz yalnızca siyah kalıyordu.
+- OpenRGB'yi ve çakışan programları izleyen bölümler, tuş atamaları, klavye / fare listesi, canlı önizleme ve otomatik başlatma da karşılaştıkları hatayı günlüğe yazıyor.
+
 ## 14.108
 - Programda değişiklik yok: yalnızca geliştirme belgeleri düzenlendi.
 

@@ -98,7 +98,9 @@ const kayan = (d, hedef = []) => KAYANLAR[d].kur(hedef);
 const sesAd = (k) => k === "ana" ? "Bilgisayar sesi" : sesDurum?.uygulamalar.find((u) => u.k === k)?.ad || k.replace(/\.exe$/, "") || "Sistem sesleri";
 // widget: {ad, en: en az kaç sütun, ilk: ilk boyutu, ses: ses izni ister ve ev dışında çalışmaz, kur(t) -> {ic: [düğüm], yenile()}}
 let calan;                                // çalan parça {ad, sanatci, caliyor, kapak: veri adresi ya da "", kapak_no, kaynak: "spotify" | "ytmusic" | "youtube" | "", renk: resmin rengi ya da "", sure, konum: sn, an: konumun okunduğu an}; null: yok, undefined: henüz okunmadı
-async function calanOku() {
+let calanIstek = null;                   // süren istek: yavaş ağda birikmesin, ikinci çağrı aynısını beklesin
+function calanOku() { return calanIstek ??= calanIste().finally(() => { calanIstek = null; }); }
+async function calanIste() {
   if ($("medya").hidden) return;
   const eski = calan;
   try {

@@ -675,6 +675,20 @@ _k.close(); _f.close(); _bekle(lambda: not _ek.yayin); K.girdi = _eski_girdi
 assert ek._komut(1, 2, True)[-5:] == ["1", "2", "30", "4000000", "300"] and ek._komut(1, 2)[-3:] == ["60", "12000000", "600"]      # evin yükleme hızı dar
 URL = _ev; t.uzak_kapat(); assert not _tun.acik and t.tunel is None and ist("/api/guc", [True], A)[0] == 200
 _tm.Tunel = _gercek
+import types
+# tünelin sınanma aralığı: adres çıkana kadar 4, yolundayken 60, ulaşılamayınca (internet yokken de) 20 saniye
+_yanit, _net, _bekleme = iter([False, True, True, False, False, True]), iter([True, True, False]), []
+class _Dur:
+    bitti = False
+    def is_set(self): return self.bitti
+    def wait(self, sn): _bekleme.append(sn); self.bitti = len(_bekleme) == 7       # ilki DNS beklemesi, sonra altı sınama
+_tn = _uz.Tunel.__new__(_uz.Tunel); _tn.port, _tn._dur = 1, _Dur()
+_tn._ulasiliyor, _tn._internet, _tn._yaz = lambda a: next(_yanit), lambda: next(_net), lambda a: True
+_asil = _uz.subprocess
+_uz.subprocess = types.SimpleNamespace(DEVNULL=0, PIPE=0, Popen=lambda *a, **k: types.SimpleNamespace(
+    stderr=["https://a-b.trycloudflare.com", "Registered tunnel connection"], poll=lambda: None, kill=lambda: None))
+try: assert _tn._bir("x") and _bekleme == [8, 4, 60, 60, 20, 20, 60], _bekleme
+finally: _uz.subprocess = _asil
 # telefonun doğruladığı not: biçim ve imza MainActivity.notuCoz ile aynı
 _n = _uz.imzala("https://a-b.trycloudflare.com", 1700000000.9, "gizli").split("|")
 assert _n[:2] == ["https://a-b.trycloudflare.com", "1700000000"] and _n[2] == _hm.new(b"gizli", "|".join(_n[:2]).encode(), hashlib.sha256).hexdigest()
