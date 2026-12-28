@@ -1,2 +1,0 @@
-- Işıklar sayfası açık dururken bilgisayarı daha az yorar: sahne yalnızca renkler ya da sen bir şey değiştirince yeniden çizilir.
-- Tema rengi duvar kağıdına uyarken değişirse Işıklar sahnesindeki seçim çerçevesi de hemen yeni renge geçer.
