@@ -117,17 +117,21 @@ LOG_DIR = os.path.join(APP_DIR, "loglar")
 _LOG_FILE = {}
 
 
+_YAZ_KILIT = threading.Lock()
+
+
 def write_log(text, where=""):
     """Hataları 'loglar' klasörüne yazar. Her çalıştırmanın ilk hatası yeni bir dosya açar:
     loglar/hata_2026-12-05_22-16-35.log  (aynı çalıştırmadaki sonraki hatalar aynı dosyaya eklenir)."""
-    os.makedirs(LOG_DIR, exist_ok=True)
-    path = _LOG_FILE.get("path")
-    if not path:
-        path = os.path.join(LOG_DIR, time.strftime("hata_%Y-%m-%d_%H-%M-%S.log"))
-        _LOG_FILE["path"] = path
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION}"
-                f"{'  (' + where + ')' if where else ''} =====\n{text}\n")
+    with _YAZ_KILIT:            # Windows'ta "a" önce sona gider, sonra yazar: aynı anda yazan iki iş parçacığı birbirini eziyordu
+        os.makedirs(LOG_DIR, exist_ok=True)
+        path = _LOG_FILE.get("path")
+        if not path:
+            path = os.path.join(LOG_DIR, time.strftime("hata_%Y-%m-%d_%H-%M-%S.log"))
+            _LOG_FILE["path"] = path
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION}"
+                    f"{'  (' + where + ')' if where else ''} =====\n{text}\n")
     return path
 
 
