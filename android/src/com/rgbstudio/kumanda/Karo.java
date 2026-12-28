@@ -23,8 +23,8 @@ public abstract class Karo extends TileService {
         }
 
         @Override
-        void degistir(String pc, JSONObject durum) throws Exception {
-            cagir(pc, "guc", new JSONArray().put(!acikMi(durum)));
+        boolean degistir(String pc, JSONObject durum) throws Exception {
+            return "true".equals(cagir(pc, "guc", new JSONArray().put(!acikMi(durum))));
         }
     }
 
@@ -45,20 +45,26 @@ public abstract class Karo extends TileService {
 
         @Override
         boolean acikMi(JSONObject durum) {
-            JSONObject k = son(), d = durum.optJSONObject("kipler");
-            return k != null && d != null && k.optString("id").equals(d.optString("acik"));
+            JSONObject d = durum.optJSONObject("kipler");
+            return d != null && seciliMi(d);
+        }
+
+        private boolean seciliMi(JSONObject kipler) {
+            JSONObject k = son();
+            return k != null && k.optString("id").equals(kipler.optString("acik"));
         }
 
         @Override
-        void degistir(String pc, JSONObject durum) throws Exception {
+        boolean degistir(String pc, JSONObject durum) throws Exception {
             if (son() == null) throw new Exception("Önce uygulamada Modlar sayfasından bir mod aç");
-            cagir(pc, "tel_kip_ac", new JSONArray().put(son().getString("id")));      // açıksa kapatır
+            return seciliMi(new JSONObject(cagir(pc, "tel_kip_ac", new JSONArray().put(son().getString("id")))));      // açıksa kapatır
         }
     }
 
     abstract String ad();
     abstract boolean acikMi(JSONObject durum);
-    abstract void degistir(String pc, JSONObject durum) throws Exception;
+    /** İşi yapar; bilgisayarın yanıtına göre düğmenin yeni durumunu verir. */
+    abstract boolean degistir(String pc, JSONObject durum) throws Exception;
 
     SharedPreferences kayit() {
         return getSharedPreferences("kumanda", MODE_PRIVATE);
@@ -66,10 +72,10 @@ public abstract class Karo extends TileService {
 
     @Override
     public void onStartListening() {
-        ciz(null);
+        ciz(false);
         new Thread(() -> {
             try {
-                ciz(durum(adres()));
+                ciz(acikMi(durum(adres())));
             } catch (Exception e) {
                 // bilgisayara ulaşılamıyor: düğme kapalı görünür
             }
@@ -86,8 +92,7 @@ public abstract class Karo extends TileService {
         new Thread(() -> {
             try {
                 String pc = adres();
-                degistir(pc, durum(pc));
-                ciz(durum(pc));
+                ciz(degistir(pc, durum(pc)));
             } catch (java.io.IOException e) {
                 soyle("Bilgisayara ulaşılamadı");
             } catch (Exception e) {
@@ -100,12 +105,12 @@ public abstract class Karo extends TileService {
         new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(this, yazi, Toast.LENGTH_LONG).show());
     }
 
-    private void ciz(JSONObject durum) {
+    private void ciz(boolean acik) {
         new Handler(Looper.getMainLooper()).post(() -> {
             Tile t = getQsTile();
             if (t == null) return;                         // panel kapandı
             t.setLabel(ad());
-            t.setState(durum != null && acikMi(durum) ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
+            t.setState(acik ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
             t.updateTile();
         });
     }
