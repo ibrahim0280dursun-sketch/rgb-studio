@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.110
+- Telefon tuş ızgarası: müzik, makro ve Wi-Fi / Bluetooth bilgisi artık her turda iki kez değil bir kez soruluyor; telefonun pili ve Wi-Fi'ı daha az çalışır
+
 ## 14.109
 - Fan kontrolü daha az işlemci kullanır: disk sıcaklıkları artık her saniye değil 30 saniyede bir okunur. İşlemci, ekran kartı ve anakart yine her saniye okunur; bir fan eğrisi disk sıcaklığına bakıyorsa o disk de.
 - Bütün fanlar BIOS'tayken fan bilgisine bir dakika bakan olmazsa arka plandaki fan süreci kapanır, bakılınca kendiliğinden açılır. Kayıtlı fan ayarı varken hep açık kalır.
