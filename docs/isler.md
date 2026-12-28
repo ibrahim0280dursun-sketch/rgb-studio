@@ -81,6 +81,12 @@
 ## Sağ tuş menüsü (sahnede)
 - `sayfalar/isiklar.js`, `menuAc`.
 
+## Mod sekmesi ve cihazların altındaki şerit (ısı uyarısı, oyun, bildirim)
+- Üçü de `isiklar.js` `MODLAR`'da: yeni mod oraya, `kipler`e, `KopruTepki._mod_cihazlari` ile `mod_cihaz`a ve motorun hedef döngüsüne yazılır; şerit ile sağ tuş menüsü (`modMenusu`) listeden kendiliğinden çizilir.
+- Isı ve oyunda **çıkarılanlar** saklanır (`haric`): yeni takılan cihaz da yanar. Bildirimde seçilenler saklanır (seçilmediyse klavyeler).
+- Sekmenin iç adı `kip`; `mod` Efektler sekmesidir.
+- Panel genişliği `isik_panel` (normali 800); sınırları `stil.css` `.isiklar` koyar, sahneye en az 420 piksel kalır. İçerik pencereye değil panele göre dizilir: `@media` yerine `@container` yaz.
+
 # Konuya özel tuzaklar
 
 ## Zamanlı döngü (motor hızı)

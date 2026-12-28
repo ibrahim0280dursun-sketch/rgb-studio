@@ -176,12 +176,12 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
         "react_kb": ad, "react_ms": ad, "react_colors": liste(renk), "react_light": kayit({}, {"kb": bos(renk), "ms": bos(renk)}),
         "react_time": temizleyen(dict, clean_react_time), "lock_keys": kayit({}, {"caps": acma, "num": acma, "scroll": acma}),
         "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk,
-        "oyun_tepki": kayit({}, {k: acma for k, _ in OYUN_TEPKILERI}),
+        "oyun_tepki": kayit({}, {**{k: acma for k, _ in OYUN_TEPKILERI}, "haric": adlar}),
         "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle)}),
     ("Temalar ve görünüm", {
         "theme": ad, "user_themes": liste(kayit({"name": ad, "colors": temizleyen(dict, theme_full)})), "kendi_dugmeler": tasarimlar,
         "kendi_yataylar": tasarimlar, "kendi_dikeyler": tasarimlar, "renk_kaynak": yazi(10, ("", "duvar", "tema")), "ipucu": ad,
-        "menu_dar": acma, "katli_paneller": adlar, "duvar_oto": acma}),
+        "menu_dar": acma, "isik_panel": sayi(320, 4000, True), "katli_paneller": adlar, "duvar_oto": acma}),
     ("Tuş atamaları, makrolar ve fare DPI", {
         "keys": temizleyen(dict, clean_keys), "dpi": temizleyen(dict, clean_dpi), "kb_layout": ad,
         "hotkeys": liste(kayit({"keys": adlar, "action": yazi(20, dict(HOTKEY_ACTIONS))}))}),

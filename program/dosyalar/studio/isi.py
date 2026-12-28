@@ -30,6 +30,7 @@ def temizle(v):
             out[k] = max(en_az, min(en_cok, int(v[k])))
     out["ust"] = max(out["ust"], out["alt"] + ARA)
     out["uyari"] = v.get("uyari") is True
+    out["haric"] = [z for z in v["haric"] if isinstance(z, str)] if isinstance(v.get("haric"), list) else []
     return out
 
 
@@ -60,7 +61,7 @@ class Isi:
         self.uyari = a["uyari"] and uyari_surer(self.uyari, FAN.sicaklik(a["uyari_kaynak"]), a["uyari_derece"])
 
     def uyari_rengi(self, now):
-        """Uyarı sürüyorsa bütün ışıkların o andaki rengi, sürmüyorsa None."""
+        """Uyarı sürüyorsa ışıkların o andaki rengi (ayar["haric"] dışındaki bölgelerde), sürmüyorsa None."""
         return (BLACK if now % (2 * YANIP) >= YANIP else UYARI_RENGI) if self.uyari else None
 
 

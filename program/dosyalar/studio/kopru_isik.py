@@ -1,5 +1,5 @@
 """Kopru'nun Işıklar sayfası: sahne, seçim, modlar, Efekt Atölyesi, palet, yerleşim, gruplar, şemalar, LED yerleşimi.
-Tepkiler, kısayollar ve kilit tuşları kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
+Tepkiler, kısayollar, kilit tuşları ve Mod sekmesi kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
 Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, fan, isi, modlar, oyun_isik, oyunlar, ozellikler, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
@@ -155,6 +155,7 @@ class KopruIsik:
                                "sinir": [REACT_MIN, REACT_MAX]},
                       "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
                       "hata": INPUT.error or ""},
+            "mod_cihaz": self._mod_cihazlari(), "panel": a.s["isik_panel"],
             "oyun": {"acik": oyun["acik"], "hata": OYUN.hata, "tepkiler": [[t, ad, oyun[t]] for t, ad in OYUN_TEPKILERI]},
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
                             "k": h.get("action")} for h in a.hotkeys],
@@ -207,6 +208,11 @@ class KopruIsik:
         self._app.s["animasyon"] = {"secim": "dosya", "dosya": str(ad)[:120]}
         self._app._animasyon_yukle()
         return self._isik()
+
+    def panel_genisligi(self, px):
+        """Sol panelin kenarı sürüklenip bırakıldı."""
+        self._app.s["isik_panel"] = max(320, min(4000, int(px)))
+        self._kaydet()
 
     def _isik(self):
         self._kaydet()

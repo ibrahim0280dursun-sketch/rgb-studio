@@ -655,10 +655,13 @@ class Motor:
                         for k, o in ov_own.items()}             # kendi modunun parlaklığı ve yoğunluğu
             preview = {}
             k = SimpleNamespace(now=now, t=t, dt=dt, modes=modes, katmanli=katmanli, vframes=vframes, gframes=gframes, general=general,
-                                own_look=own_look, ri=ri, uyari=ISI.uyari_rengi(now), oyun=OYUN.katman(now), ripple_col=ripple_col,
+                                own_look=own_look, ri=ri, ripple_col=ripple_col,
                                 hue_sh=self.hue_shift)       # Renk değiştir'in ton kayması (sözlük her seferinde yenisiyle değişir)
             parla = bildirim.guc(now - c.bildirim[0]) if c.bildirim and c.bright > 0 else 0.0
+            uyari, oyun = ISI.uyari_rengi(now), OYUN.katman(now)
             for tg in targets:
+                k.uyari = None if tg["id"] in ISI.ayar["haric"] else uyari
+                k.oyun = () if tg["id"] in OYUN.haric else oyun
                 cols = self._hedef_rengi(tg, c, fx, k)
                 if parla and not k.uyari and tg["id"] in c.bildirim[2] and not tg["test"]:      # en üste (ısı uyarısı dışında): efektin kendi durumu değişmez
                     cols = kirp([mix(x, c.bildirim[1], parla) for x in cols])

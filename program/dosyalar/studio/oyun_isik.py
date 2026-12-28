@@ -145,6 +145,11 @@ class OyunIsigi:
             self._bomba, self._kazanan = bomba, kazanan
         return True
 
+    @property
+    def haric(self):
+        """Oyuna tepki vermeyen bölgeler."""
+        return self._ayar.get("haric", ())
+
     def katman(self, now):
         """Motor: modun üstüne sırayla karışacak [(renk, oran 0-1)]; oyun kapalıysa boş. Ölüyken can kırmızısı yoktur."""
         if now - self._son > OYUN_SUS:
@@ -190,10 +195,11 @@ class _Istek(BaseHTTPRequestHandler):
 
 
 def oyun_ayari(s):
-    """İki ayarın eksikleri tamamlanmış birleşimi; bütün tepkiler açık, özellik kapalı gelir."""
+    """İki ayarın eksikleri tamamlanmış birleşimi; bütün tepkiler ve cihazlar açık, özellik kapalı gelir."""
     v, t = (x if isinstance(x, dict) else {} for x in (s.get("oyun_isik"), s.get("oyun_tepki")))
-    anahtar = v.get("anahtar")
+    anahtar, haric = v.get("anahtar"), t.get("haric")
     return {"acik": v.get("acik") is True, **{k: t.get(k) is not False for k, _ in OYUN_TEPKILERI},
+            "haric": [z for z in haric if isinstance(z, str)] if isinstance(haric, list) else [],
             "anahtar": anahtar if isinstance(anahtar, str) and anahtar.isalnum() else secrets.token_hex(16)}
 
 

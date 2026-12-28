@@ -1,10 +1,10 @@
-// Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, efekt oluşturma (olustur.js), palet, yerleşim, gruplar, şemalar, tepkiler ve canlı sahne.
+// Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, efekt oluşturma (olustur.js), palet, yerleşim, gruplar, şemalar, tepkiler, modlar (ısı uyarısı, oyun, bildirim) ve canlı sahne.
 // Ekran, kasa, ampul ve LED şekli çizimleri sahne_cizim.js'te.
 // Python: Kopru.isiklar (durum), Kopru.sahne (kutular ve LED konumları), pencere.py renkler değiştikçe (saniyede en çok 60) kare({k, y}) çağırır.
 "use strict";
 
 sayfalar.isiklar = (() => {
-  const SEKMELER = [["mod", "Efektler"], ["olustur", "Oluştur"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"]];
+  const SEKMELER = [["mod", "Efektler"], ["olustur", "Oluştur"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"], ["kip", "Mod"]];
   const atolyeAcik = () => !durumu.kapali.includes("atolye");      // Sistem > Özellikler
   let v = null;                 // py("isiklar") cevabı
   let sekme = "mod", arac = "sec", arama = "";
@@ -16,6 +16,8 @@ sayfalar.isiklar = (() => {
   let kirli = true, sonCizim = 0, sonKare = "";       // kirli: sahnede bir şey değişti, yeniden çizilecek. Çizimi etkileyen her yer bunu yazmalı, yoksa görüntü donar
   let gor = { z: 1, x: 0, y: 0 };       // sahne görünümü: yakınlaştırma ve kaydırma (ekran pikseli)
   const BAS = 20;                       // cihaz başlık şeridinin yüksekliği (ekran pikseli)
+  const SERIT = 16;                     // altındaki mod şeridinin yüksekliği: cihaz hangi modlara tepki veriyor, tıklayınca değişir
+  let oto = true, sigan = "";           // elle yakınlaştırılıp kaydırılana kadar cihazlar sahneye kendiliğinden sığdırılır; sigan: son sığdırılan boy
   const ikili = d => (d.classList.add("iki"), d);
   let fare = null;              // imlecin sahnedeki yeri (kısalmış başlığın tamamını göstermek için)
   const kisaltma = new Map();
@@ -118,7 +120,7 @@ sayfalar.isiklar = (() => {
     if (!govde || !v) return;
     const liste = govde.querySelector(".modlar"), kayma = liste ? liste.scrollTop : null, ust = govde.scrollTop;
     document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.filter(([k]) => k !== "olustur" || atolyeAcik()).map(([k, ad]) => {
-      const say = { grup: v.gruplar.length, tepki: v.kisayollar.length }[k];
+      const say = k === "grup" && v.gruplar.length;
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { if (k !== sekme) sekmeSec(k); });
     }));
     const araclar = secenekler([{ k: "sec", ad: "Seç" }, { k: "tasi", ad: "Taşı" }], arac, k => { arac = k; ciz(); }, "kucuk");
@@ -134,7 +136,7 @@ sayfalar.isiklar = (() => {
       : "Sürükle: taşı  ·  ekranın / kasanın köşesi: boyut  ·  çerçevenin sağ / alt kenarı: alan  ·  orta tuş: kaydır" + (v.akis === "Birleşik" ? "  ·  MERKEZ de sürüklenir" : "");
     ipucuYaz();
     const odak = govde.contains(document.activeElement) && document.activeElement.id;       // yeniden çizince odak kaybolmasın
-    govde.replaceChildren(...{ mod: modlar, olustur: atolye.ciz, yer: yerlesim, grup: gruplar, tepki: tepkiler }[sekme]());
+    govde.replaceChildren(...{ mod: modlar, olustur: atolye.ciz, yer: yerlesim, grup: gruplar, tepki: tepkiler, kip: kipler }[sekme]());
     govde.scrollTop = ust;
     if (odak) document.getElementById(odak)?.focus({ preventScroll: true });
     const yeniListe = govde.querySelector(".modlar");
@@ -202,7 +204,7 @@ sayfalar.isiklar = (() => {
         if (!v.hedef_benim) return bilgi("Sadece kendi oluşturduğun modlar silinebilir.");
         if (await onayla("Bu mod silinsin mi?", "Sil", true)) { await uygula("mod_sil"); atolye.silindi(); }
       }));
-    if (n) araclar.append(dugme("⟲  Genel moda dönsün", "kucuk", () => uygula("genel_moda")));
+    if (n) araclar.append(dugme("⟲  Genel efekte dönsün", "kucuk", () => uygula("genel_moda")));
     const yeni = dugme("＋  Yeni mod olarak kaydet", "onay tam ust-bosluk", () => modPenceresi(false));
     const bilgiYazi = ipucu(v.kaydirici_bilgi.speed);      // yazıyken üzerine gelinen kaydırıcıyı, "?"de üçünü anlatır
     bilgiYazi.classList.add("sabit");
@@ -251,16 +253,12 @@ sayfalar.isiklar = (() => {
       ...(g.dosya && g.secim !== "dosya" ? [dugme(`▶  ${g.dosya}`, "kucuk tam", () => uygula("isik_animasyon", "dosya"))] : []), ...ekranSec];
   }
 
-  // ---- Sıcaklık efekti ve ısı uyarısı (isi.py); o anki derece ya da neden okunamadığı sahnenin altında yazar (ipucuYaz) ----
+  // ---- Sıcaklık efekti (isi.py); o anki derece ya da neden okunamadığı sahnenin altında yazar (ipucuYaz) ----
   const isiDerece = (etiket, ad) => kaydirici(etiket, ...v.isi_sinir[ad], v.isi[ad], x => x + "°C", null, x => uygula("isi_ayar", ad, x));
   const isiKaynak = ad => secenekler(v.isi_kaynaklar, v.isi[ad], k => uygula("isi_ayar", ad, k), "kucuk ust-bosluk");
   const isiEfekti = () => [baslik("Hangi sıcaklık?"),
     ipucu("Alt derecede ve altında mavi, üst derecede ve üstünde kırmızı; arası yumuşak geçer. Sıcaklık okunamazsa ışıklar beyaz yanar."),
     isiKaynak("kaynak"), isiDerece("Mavi (alt)", "alt"), isiDerece("Kırmızı (üst)", "ust")];
-  const isiUyarisi = () => [baslik("Isı uyarısı"),
-    ipucu("Seçilen derece aşılınca bütün ışıklar kırmızı yanıp söner: hangi mod açık olursa olsun, ışıklar kapalıyken de. 5 derece soğuyunca biter. Telefon sayfası açıksa orada da yazar."),
-    onayKutusu("Çok ısınınca ışıklar yanıp sönsün", v.isi.uyari, x => uygula("isi_ayar", "uyari", x)),
-    ...(v.isi.uyari ? [isiKaynak("uyari_kaynak"), isiDerece("Uyarı derecesi", "uyari_derece")] : [])];
 
   // GIF / video -> g.en x g.boy'luk r g b kareler (base64), saniyede g.fps kare, en çok g.sn saniye. Çözme tarayıcınındır.
   async function animasyonCoz(dosya, g, ilerle) {
@@ -588,67 +586,137 @@ sayfalar.isiklar = (() => {
     return cikti;
   }
 
-  // ---- Tepkiler, kısayollar, kilit tuşları ----
+  // ---- Akordiyon (Tepkiler ve Mod): aynı anda tek bölüm açık, başlığında seçilenlerin özeti ----
+  const acikBolum = { tepki: "klavye", kip: "isi" };
+  // m: {k, ad, renk (başlıktaki nokta), acik, ac: verilirse başlıkta "Açık" kutusu}
+  function bolme(m, ozet, ...ic) {
+    const kok = el("div", "bolme"), d = el("details"), s = el("summary"), govde = el("div", "ic"), yer = sekme;
+    d.name = "is-bolme"; d.open = acikBolum[yer] === m.k;
+    d.addEventListener("toggle", () => { if (d.open) acikBolum[yer] = m.k; else if (acikBolum[yer] === m.k) acikBolum[yer] = null; });
+    if (m.renk) s.append(modNoktasi(m.renk));
+    const yazi = el("span", "ozet");
+    yazi.append(...[ozet].flat());
+    s.append(el("b", null, m.ad), yazi);
+    govde.append(...ic);
+    d.append(s, govde);
+    kok.append(d);
+    if (m.ac) kok.append(onayKutusu("Açık", m.acik, a => { if (a) acikBolum[yer] = m.k; m.ac(a); }));
+    return kok;
+  }
+  const modNoktasi = r => { const n = el("i", "mod-nokta"); n.style.background = r; return n; };
+  const blok = (yazi, ...ic) => { const b = el("div", "blok"); b.append(baslik(yazi), ...ic); return b; };
+  const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };
+  const satirKutusu = (yazi, acik, degis) => Object.assign(onayKutusu(yazi, acik, degis), { className: "onay ad", title: yazi });
+
+  // ---- Tepkiler: klavye, fare, ortak renkler, kısayollar ----
+  // seçeneğin küçük çizimi: tuşların hangisi yanar (0-1); x: ortadaki tuşa uzaklık, y: satır
+  const DESENLER = { "Mod değiştir": (x, y) => (Math.ceil(x) + y) % 2 ? 0 : 1, "Renk değiştir": () => 1, "Sadece tuş": (x, y) => !x && !y, "Altıgen": (x, y) => Math.abs(x) + Math.abs(y) / 2 <= 1,
+    "Dalga": (x, y) => 1 - Math.hypot(x, y) / 4, "Yatay satır": (x, y) => !y, "Dikey satır": x => Math.abs(x) < 1 && x >= 0, "Tüm fare": () => 1 };
+  const tepkiAdi = s => { const a = s.replace(/^Tuş ışığı \((.+)\)$/, "$1"); return a[0].toLocaleUpperCase("tr") + a.slice(1); };
+  function tepkiSecimi(tur, liste, secili, isik) {
+    const d = secenekler(liste.map(k => ({ k, ad: tepkiAdi(k) })), secili, o => uygula("tepki", tur, o));
+    d.classList.add("desenler");
+    liste.forEach((k, i) => {
+      const ad = tepkiAdi(k), yanar = DESENLER[ad] || (() => 0), c = el("span");
+      c.innerHTML = `<svg viewBox="0 0 56 24" aria-hidden="true">${[-1, 0, 1].flatMap(y => [-3, -2, -1, 0, 1, 2, 3].map(x => {
+        const px = x + (y ? .5 : 0), g = Math.max(0, +yanar(px, y));
+        return `<circle cx="${26 + px * 8}" cy="${12 + y * 8}" r="2.8" fill="${!g ? "currentColor" : ad === "Renk değiştir" ? `hsl(${(x + 3) * 48} 90% 62%)` : isik}" opacity="${g ? .15 + .85 * g : .18}"/>`;
+      })).join("")}</svg>`;
+      d.children[i].prepend(c.firstChild);
+    });
+    return d;
+  }
   function tepkiler() {
-    const t = v.tepki, k = v.kilit;
+    const t = v.tepki, k = v.kilit, kapali = durumu.kapali.includes("tepki"), cikti = [];
     // tuş ışığının rengi: seçilmediyse program tepki renklerinden modun renginden ayrışanı kullanır
     const isik = tur => {
-      const s = el("div", "satir"), r = t.isik[tur];
-      s.append(el("span", "ad", "Tuş ışığının rengi" + (r ? "" : "  (kendisi seçer)")), renkGirisi(r || t.renkler[0].rgb, x => uygula("tepki_isik", tur, x)));
+      const r = t.isik[tur], s = satir(el("span", "ad", "Renk" + (r ? "" : "  (kendisi seçer)")), renkGirisi(r || t.renkler[0].rgb, x => uygula("tepki_isik", tur, x)));
       if (r) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_isik", tur, "")), { title: "Rengi program seçsin" }));
       return s;
     };
     // süre saniyenin onda biri adımlarla; dalgalarda aynı yol o sürede alınır
     const sure = tur => {
       const [sn, ozel] = t.sure[tur], yaz = x => (x / 10).toLocaleString("tr") + " sn";
-      const s = kaydirici("Işık süresi", t.sure.sinir[0] * 10, t.sure.sinir[1] * 10, Math.round(sn * 10), yaz, null, x => uygula("tepki_sure", tur, x / 10));
+      const s = kaydirici("Süre", t.sure.sinir[0] * 10, t.sure.sinir[1] * 10, Math.round(sn * 10), yaz, null, x => uygula("tepki_sure", tur, x / 10));
       s.classList.add("satir");
       if (ozel) s.append(Object.assign(dugme("⟲", "kucuk", () => uygula("tepki_sure", tur, 0)), { title: "Varsayılan süre" }));
       return s;
     };
-    const cikti = durumu.kapali.includes("tepki") ? [] : [baslik("Klavyede tuşa basınca"), ikili(secenekler(t.kb_sec, t.kb, o => uygula("tepki", "kb", o))), isik("kb"), sure("kb"),
-      baslik("Fareyle tıklayınca"), ikili(secenekler(t.ms_sec, t.ms, o => uygula("tepki", "ms", o))), isik("ms"), sure("ms")];
+    const secim = (tur, yazi, liste, not_) => {
+      const b = blok(yazi, ipucu(not_), tepkiSecimi(tur, liste, t[tur], t.isik[tur] || t.renkler[0].rgb));
+      b.classList.add("genis");
+      return b;
+    };
     if (t.hata) cikti.push(el("p", "kotu", t.hata));
-    cikti.push(baslik("Kısayol tuşları"), ipucu("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."));
-    if (!v.kisayollar.length) cikti.push(not("Henüz kısayol yok."));
-    v.kisayollar.forEach((h, i) => {
-      const s = el("div", "satir"), ad = el("span", "ad");
-      ad.append(el("span", null, h.tuslar), el("span", "alt-yazi", "  →  " + h.eylem));
-      s.append(ad, dugme("✎", "kucuk", () => kisayolPenceresi(i)), dugme("Sil", "kucuk tehlike", () => uygula("kisayol_sil", i)));
-      cikti.push(s);
-    });
-    cikti.push(dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)),
-      baslik("'Renk değiştir' şu renklere geçsin"),
-      ikili(secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
-      baslik("Tepki renkleri"), renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
-      ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur.\nTuş ışığı (sadece tuş): yalnızca basılan tuş / tıklanan fare düğmesi yanıp söner.  Tuş ışığı (altıgen): basılan tuşla birlikte çevresindeki altı tuş da yanıp söner; farede tıklanan düğmenin ışığıyla birlikte yakınındaki ışıklar (en çok altı).  Tuş ışığı (dalga): basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.  Tuş ışığı (yatay satır): ışık yalnızca basılan tuşun satırında iki yana yayılır.  Tuş ışığı (dikey satır): ışık farede yalnızca tıklanan düğmenin sütununda öne ve arkaya yayılır.  Tuş ışığı (tüm fare): tıklayınca farenin bütün ışıkları yanıp söner."));
-    const tuslar = el("div", "dizi uc kilit-tuslar"), renkler = el("div", "kilit-renkler");
-    for (const [a, ad] of [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]]) tuslar.append(onayKutusu(ad, k[a], x => uygula("kilit", a, x)));
-    const satir = (...o) => { const s = el("div", "satir"); s.append(...o); return s; };
-    renkler.append(satir(el("span", "ad", "Açıkken yanacağı renk"), renkGirisi(k.renk, x => uygula("kilit_renk", x, false))),
-      satir(Object.assign(onayKutusu("Açılıp kapanınca yanıp sönsün", k.yanip, x => uygula("kilit", "yanip", x)), { className: "onay ad" }),
-        renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true))));
-    cikti.push(baslik("Kilit tuşları (klavye)"), ipucu("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
+
+    const tuslar = el("div", "dizi uc kilit-tuslar"), kilitli = [["caps", "Caps Lock"], ["num", "Num Lock"], ["scroll", "Scroll Lock"]];
+    for (const [a, ad] of kilitli) tuslar.append(Object.assign(onayKutusu(ad.split(" ")[0], k[a], x => uygula("kilit", a, x)), { title: ad }));
+    const kilit = blok("Kilit tuşları", ipucu("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar,
+      satir(el("span", "ad", "Açıkken yanacağı renk"), renkGirisi(k.renk, x => uygula("kilit_renk", x, false))),
+      satir(satirKutusu("Açılıp kapanınca yanıp sönsün", k.yanip, x => uygula("kilit", "yanip", x)), renkGirisi(k.yanip_renk, x => uygula("kilit_renk", x, true))),
       el("p", "aciklama metin", k.bilgi),
-      dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }), ...isiUyarisi());
-    const o = v.oyun, oyunlar = el("div", "dizi uc kilit-tuslar");
-    for (const [a, ad, acik] of o.tepkiler) oyunlar.append(onayKutusu(ad, acik, x => uygula("oyun_isik", a, x)));
-    cikti.push(baslik("Oyun (CS2)"), onayKutusu("Işıklar oyuna tepki versin", o.acik, x => uygula("oyun_isik", "acik", x)),
-      ipucu("Can azaldıkça bütün ışıklar kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir."));
-    if (o.hata) cikti.push(el("p", "kotu", o.hata));
-    else if (o.acik) cikti.push(not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur."));
-    if (o.acik) cikti.push(oyunlar);
-    const b = v.bildirim, liste = el("div", "kilit-renkler");
-    cikti.push(baslik("Bildirim ışığı"), ipucu("Seçtiğin uygulamadan Windows bildirimi gelince cihazların üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz."),
-      onayKutusu("Bildirim gelince ışık yanıp sönsün", b.acik, async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); }));
-    if (!b.acik) return cikti;
-    if (b.hata) cikti.push(el("p", "kotu", b.hata));
-    for (const u of b.uygulamalar) liste.append(satir(Object.assign(onayKutusu(u.ad, u.acik, x => uygula("bildirim_uygulama", u.k, x, u.renk)), { className: "onay ad" }),
-      renkGirisi(u.renk, x => uygula("bildirim_uygulama", u.k, u.acik, x))));
-    const cihazlar = el("div", "kilit-renkler");
-    for (const c of b.cihazlar) cihazlar.append(satir(Object.assign(onayKutusu(c.ad, c.acik, x => uygula("bildirim_cihaz", c.id, x)), { className: "onay ad" })));
-    cikti.push(baslik("Hangi uygulamalar"), el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir."), liste, baslik("Hangi cihazlar yansın"), cihazlar);
+      dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
+    const acikKilit = kilitli.filter(([a]) => k[a]).map(x => x[1]).join(", ");
+    cikti.push(bolme({ k: "klavye", ad: "Klavye" }, [!kapali && t.kb !== "Kapalı" && tepkiAdi(t.kb), acikKilit].filter(Boolean).join("  ·  ") || "Kapalı",
+      ...(kapali ? [] : [secim("kb", "Tuşa basınca", t.kb_sec, "Sadece tuş: yalnızca basılan tuş yanıp söner.\nAltıgen: basılan tuşla birlikte çevresindeki altı tuş da yanıp söner.\nDalga: basılan tuştan bir ışık dalgası çıkar ve sahnedeki gerçek mesafelere göre kasa fanlarına, fareye, bütün cihazlara yayılır.\nYatay satır: ışık yalnızca basılan tuşun satırında iki yana yayılır."),
+        blok("Tuş ışığı", isik("kb"), sure("kb"))]), kilit));
+    if (!kapali) cikti.push(bolme({ k: "fare", ad: "Fare" }, tepkiAdi(t.ms),
+      secim("ms", "Tıklayınca", t.ms_sec, "Sadece tuş: yalnızca tıklanan düğme yanıp söner.\nAltıgen: tıklanan düğmenin ışığıyla birlikte yakınındaki ışıklar (en çok altı).\nDikey satır: ışık yalnızca tıklanan düğmenin sütununda öne ve arkaya yayılır.\nTüm fare: farenin bütün ışıkları yanıp söner."),
+      blok("Tıklama ışığı", isik("ms"), sure("ms"))));
+
+    cikti.push(bolme({ k: "renk", ad: "Tepki renkleri" }, t.gecis === "random" ? "Rastgele" : t.renkler.map(r => modNoktasi(r.rgb)),
+      blok("'Renk değiştir' neye geçsin", secenekler([{ k: "list", ad: "Atadığım renkler" }, { k: "random", ad: "Rastgele renk" }], t.gecis, o => uygula("renk_gecis", o))),
+      blok("Atadığım renkler", renkListesi(t.renkler, l => py("tepki_renkleri", l), { tik: false, ekle: "＋  Renk" }),
+        ipucu("'Atadığım renkler' seçiliyse 'Renk değiştir' sırayla bunlara geçer. Tuş ışığının rengi seçilmediyse o da bunlardan, modun renginden en çok ayrışanı olur."))));
+
+    const kisayollar = v.kisayollar.map((h, i) => {
+      const ad = el("span", "ad");
+      ad.append(el("span", null, h.tuslar), el("span", "alt-yazi", "  →  " + h.eylem));
+      return satir(ad, dugme("✎", "kucuk", () => kisayolPenceresi(i)), dugme("Sil", "kucuk tehlike", () => uygula("kisayol_sil", i)));
+    });
+    const kisa = blok("Kısayollar", ipucu("Bir ya da aynı anda birkaç klavye tuşu / fare düğmesi; program arka plandayken de çalışır."),
+      ...(kisayollar.length ? kisayollar : [not("Henüz kısayol yok.")]), dugme("＋  Kısayol ekle", "onay tam ust-bosluk", () => kisayolPenceresi(null)));
+    kisa.classList.add("genis");
+    cikti.push(bolme({ k: "kisayol", ad: "Kısayol tuşları" }, kisayollar.length ? `${kisayollar.length} kısayol` : "Yok", kisa));
     return cikti;
+  }
+
+  // ---- Mod sekmesi: bir olay olunca efektin üstüne çıkan ışıklar; hangi cihazlarda yanacakları burada ve sahnede cihazın altındaki şeritten seçilir ----
+  const MODLAR = [{ k: "isi", ad: "Isı uyarısı", kisa: "Isı", renk: "#ff6b4a" }, { k: "oyun", ad: "Oyun (CS2)", kisa: "Oyun", renk: "#ffc233" }, { k: "bildirim", ad: "Bildirim ışığı", kisa: "Bildirim", renk: "#35c3ff" }];
+  const modAcik = k => k === "isi" ? v.isi.uyari : v[k].acik;
+  const cihazinModlari = id => MODLAR.filter(m => modAcik(m.k) && v.mod_cihaz[m.k].includes(id));
+  function modAyari(k) { acikBolum.kip = k; if (sekme === "kip") ciz(); else sekmeSec("kip"); }
+  // sağ tuş menüsünde ve şeride tıklayınca: cihazları moda ekle / moddan çıkar
+  const modMenusu = idler => MODLAR.map(m => !modAcik(m.k) ? [`○  ${m.ad} kapalı, ayarını aç`, () => modAyari(m.k)]
+    : idler.every(z => v.mod_cihaz[m.k].includes(z)) ? [`－  ${m.ad} modundan çıkar`, () => uygula("mod_cihaz", m.k, idler, false)]
+      : [`＋  ${m.ad} moduna ekle`, () => uygula("mod_cihaz", m.k, idler, true)]);
+  function kipler() {
+    const hepsi = v.bolgeler.map(c => c.id), b = v.bildirim, o = v.oyun;
+    const cihazlar = m => {
+      const l = el("div", "kutular");
+      for (const c of v.bolgeler) l.append(Object.assign(onayKutusu(c.ad, v.mod_cihaz[m].includes(c.id), a => uygula("mod_cihaz", m, [c.id], a)), { title: c.ad }));
+      return blok("Hangi cihazlar yansın", l, esit(dugme("Tümünü ekle", "kucuk", () => uygula("mod_cihaz", m, hepsi, true)), dugme("Tümünü çıkar", "kucuk", () => uygula("mod_cihaz", m, hepsi, false))));
+    };
+    const ozet = (m, yazi) => {
+      const n = hepsi.filter(z => v.mod_cihaz[m].includes(z)).length;
+      return !modAcik(m) ? "" : (yazi ? yazi + "  ·  " : "") + (n ? n === hepsi.length ? "bütün cihazlar" : `${n} cihaz` : "cihaz seçilmedi");
+    };
+    const kaynak = v.isi_kaynaklar.find(x => x.k === v.isi.uyari_kaynak).ad, oyunlar = el("div", "kutular"), liste = el("div");
+    for (const [a, ad, acik] of o.tepkiler) oyunlar.append(onayKutusu(ad, acik, x => uygula("oyun_isik", a, x)));
+    for (const u of b.uygulamalar) liste.append(satir(satirKutusu(u.ad, u.acik, x => uygula("bildirim_uygulama", u.k, x, u.renk)), renkGirisi(u.renk, x => uygula("bildirim_uygulama", u.k, u.acik, x))));
+    const [isi, oyun, bildirim] = MODLAR, derece = isiDerece("Derece", "uyari_derece");
+    derece.classList.add("satir");
+    return [
+      bolme({ ...isi, acik: v.isi.uyari, ac: x => uygula("isi_ayar", "uyari", x) }, ozet("isi", `${kaynak} ${v.isi.uyari_derece}°C`),
+        blok("Ne zaman yansın", ipucu("Seçilen derece aşılınca seçtiğin cihazlar kırmızı yanıp söner: hangi efekt açık olursa olsun, ışıklar kapalıyken de. 5 derece soğuyunca biter. Telefon sayfası açıksa orada da yazar."),
+          isiKaynak("uyari_kaynak"), derece), cihazlar("isi")),
+      bolme({ ...oyun, acik: o.acik, ac: x => uygula("oyun_isik", "acik", x) }, ozet("oyun", ""),
+        blok("Neye tepki versin", ipucu("Can azaldıkça seçtiğin cihazlar kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir."), oyunlar,
+          ...(o.hata ? [el("p", "kotu", o.hata)] : o.acik ? [not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur.")] : [])), cihazlar("oyun")),
+      bolme({ ...bildirim, acik: b.acik, ac: async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); } }, ozet("bildirim", b.uygulamalar.filter(u => u.acik).map(u => u.ad).join(", ")),
+        blok("Hangi uygulamalar", ipucu("Seçtiğin uygulamadan Windows bildirimi gelince cihazların üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz."),
+          ...(b.acik && b.hata ? [el("p", "kotu", b.hata)] : []), liste, el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir.")), cihazlar("bildirim")),
+    ];
   }
 
   async function kisayolPenceresi(index) {
@@ -686,6 +754,7 @@ sayfalar.isiklar = (() => {
     geo = g;
     bekleyen = null;
     kirli = true;
+    if (v && g.kutular.some(k => !(k.id in v.hal))) ciz(await py("isiklar"));      // sonradan takılan cihaz: modları ve adı gelsin
   }
 
   const gorunenler = () => !geo ? [] : geo.kutular.filter(k => !geo.gizli.includes(k.id));     // Cihazlar'da gizlenen hiçbir sekmede çizilmez
@@ -709,6 +778,14 @@ sayfalar.isiklar = (() => {
     }
     return null;
   }
+  function seritYeri(k, [x, y, w, h], hepsi, p) {      // mod şeridi: kutunun altında; orada başka bir cihaz varsa kutunun içinde, onun başlığının üstünde. p: bir ekran pikseli
+    const alt = y + h, ustler = hepsi.filter(({ id, kutu: [a, b, c, e] }) => id !== k.id && a < x + w && a + c > x && b - BAS * p < alt + SERIT * p && b + e > alt).map(z => z.kutu[1] - BAS * p);
+    return [x, ustler.length ? Math.max(y, Math.min(alt, ...ustler) - SERIT * p) : alt, w, SERIT * p];
+  }
+  function seritteki(x, y) {
+    const l = gorunenler(), p = 1 / olcu().s;
+    return l.findLast(k => { const [a, b, w, h] = seritYeri(k, k.kutu, l, p); return x >= a && x <= a + w && y >= b && y < b + h; }) || null;
+  }
   function degistir(k) {                // seçimi (grubuyla birlikte) açar / kapatır
     const g = grubu(k.id), kume = new Set(v.secili);
     if (kume.has(k.id)) g.forEach(z => kume.delete(z)); else g.forEach(z => kume.add(z));
@@ -719,6 +796,7 @@ sayfalar.isiklar = (() => {
     e.preventDefault();
     const k = tuval.getBoundingClientRect(), [wx, wy] = dunya(e);
     gor.z = Math.max(.4, Math.min(6, gor.z * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    oto = false;
     const o = olcu();
     gor.x += e.clientX - k.left - (o.ox + wx * o.s);
     gor.y += e.clientY - k.top - (o.oy + wy * o.s);
@@ -727,7 +805,7 @@ sayfalar.isiklar = (() => {
   function sigdir() {                   // görünen cihazlar ve eşyalar tuvali doldursun (eskiden bütün alan sığardı: üstte / altta boşluk kalırdı)
     const l = [...gorunenler(), ...geo.esyalar].map(k => k.kutu), W = tuval.clientWidth, H = tuval.clientHeight, pay = 26;
     gor = { z: 1, x: 0, y: 0 };
-    kirli = true;
+    kirli = oto = true;
     if (!l.length || !W || !H) return;
     const x0 = Math.min(...l.map(b => b[0])) - pay, y0 = Math.min(...l.map(b => b[1])) - pay * 2,      // üstte başlık şeridi var
       x1 = Math.max(...l.map(b => b[0] + b[2])) + pay, y1 = Math.max(...l.map(b => b[1] + b[3])) + pay;
@@ -738,7 +816,7 @@ sayfalar.isiklar = (() => {
   function yakin(k) {                   // ＋ / － düğmeleri: sahnenin ortası yerinde kalır
     const z = Math.max(.4, Math.min(6, gor.z * k)), r = z / gor.z;
     gor = { z, x: gor.x * r, y: gor.y * r };
-    kirli = true;
+    kirli = true; oto = false;
   }
   function kenar(x, y) {                // çerçevenin sürüklenebilen sağ / alt kenarı: {x, y} ya da null
     const t = 7 / olcu().s;
@@ -767,7 +845,13 @@ sayfalar.isiklar = (() => {
     kirli = true;
     if (e.button === 1) { e.preventDefault(); surukle = { tur: "kay", sx: e.clientX, sy: e.clientY, gx: gor.x, gy: gor.y }; return; }
     if (e.button !== 0) return;
-    const [x, y] = dunya(e), bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
+    const [x, y] = dunya(e), serit = seritteki(x, y);
+    if (serit) {
+      const idler = v.secili.includes(serit.id) ? v.secili : [serit.id];
+      menuAc(e.clientX, e.clientY, [idler.length > 1 ? `${idler.length} cihaz seçili` : serit.ad, ...modMenusu(idler)]);
+      return;
+    }
+    const bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
     const es = !k && esyadaki(x, y), kn = !k && es?.yer !== "kose" && kenar(x, y);
     if (kn) {                           // alan, cihazların ve MERKEZ'in kapladığı yerden küçülemez
       const l = [...geo.kutular, ...geo.esyalar].map(b => b.kutu);
@@ -801,10 +885,10 @@ sayfalar.isiklar = (() => {
     if (fare || eski || surukle) kirli = true;
     if (fare && !surukle) {
       const kn = kenar(fare[0], fare[1]), kose = !altindaki(fare[0], fare[1]) && esyadaki(fare[0], fare[1])?.yer === "kose";
-      tuval.style.cursor = kose ? "nwse-resize" : !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
+      tuval.style.cursor = seritteki(fare[0], fare[1]) ? "pointer" : kose ? "nwse-resize" : !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
     }
     if (!surukle || !geo) return;
-    if (surukle.tur === "kay") { gor.x = surukle.gx + e.clientX - surukle.sx; gor.y = surukle.gy + e.clientY - surukle.sy; return; }
+    if (surukle.tur === "kay") { oto = false; gor.x = surukle.gx + e.clientX - surukle.sx; gor.y = surukle.gy + e.clientY - surukle.sy; return; }
     const [x, y] = dunya(e);
     if (surukle.tur === "alan") {
       if (surukle.kn.x) geo.en = Math.max(surukle.enAz, Math.min(8000, Math.round(x / 10) * 10));
@@ -840,27 +924,27 @@ sayfalar.isiklar = (() => {
       py("tasi", s.idler, s.dx, s.dy, s.esya).then(sahneAl);
     }
   }
-  // Sağ tuş: Seç'te mod / grup işleri, Taşı'da yön / akış / yerleşim işleri (eski arayüzdeki menüler).
+  // Sağ tuş: Seç'te efekt / grup işleri, Taşı'da yön / akış / yerleşim işleri; ikisinde de moda ekle / moddan çıkar.
   async function sagTik(e) {
     e.preventDefault();
     if (!geo || !v) return;
-    const [wx, wy] = dunya(e), bas = basliktaki(wx, wy), k = bas ? bas.k : altindaki(wx, wy);
+    const [wx, wy] = dunya(e), bas = basliktaki(wx, wy), k = seritteki(wx, wy) || (bas ? bas.k : altindaki(wx, wy));
     if (k && !v.secili.includes(k.id)) await sec(grubu(k.id));
     const n = v.secili.length, varsa = f => n ? f : null, tik = (a, yazi) => (a ? "✓  " : "      ") + yazi;
     const gruplu = v.secili.some(z => v.gruplar.some(g => g.uyeler.includes(z)));
     const grup = [null, ["▣  Grupla", n >= 2 ? () => uygula("grupla") : null], ["Gruptan çıkar", gruplu ? () => uygula("gruptan_cikar") : null]];
-    const temizle = ["Seçimi temizle", varsa(() => sec([]))];
+    const temizle = ["Seçimi temizle", varsa(() => sec([]))], modIsleri = [null, ...modMenusu(n ? v.secili : gorunenler().map(z => z.id)), null];
     const ogeler = arac === "sec" ? [
       [n ? `${n} cihaz seçili` : "Cihaz seçili değil (bütün cihazlar)", null], null,
-      ["Mod ata", v.bolumler.flatMap(b => [b.ad, ...b.modlar.map(m => [tik(m.k === v.hedef, m.ad), () => uygula("mod_uygula", m.k)])])],
-      ["⟲  Genel moda dönsün", varsa(() => uygula("genel_moda"))], ...grup, null, temizle,
+      ["Efekt ata", v.bolumler.flatMap(b => [b.ad, ...b.modlar.map(m => [tik(m.k === v.hedef, m.ad), () => uygula("mod_uygula", m.k)])])],
+      ["⟲  Genel efekte dönsün", varsa(() => uygula("genel_moda"))], ...grup, ...modIsleri, temizle,
     ] : [
       [n ? `${n} cihaz seçili` : "Cihaz seçili değil (genel ayar)", null], null,
       ["Başlangıç ve yön", v.yonler.map(d => [tik((d.k ?? d) === v.yon, d.ad ?? d), () => uygula("yon", d.k ?? d)])],
       ["⟲  Genel yöne dönsün", v.yon_ozel ? () => uygula("yon_sifirla") : null],
       ["Efekt akışı", v.akislar.map(f => [tik((f.k ?? f) === v.akis, f.ad ?? f), () => uygula("akis", f.k ?? f)])], null,
       ...[["↕  Döndür", "rotate"], ["⇄  Ters çevir", "reverse"], ["＋  Büyüt", "grow"], ["－  Küçült", "shrink"]].map(([yazi, is]) => [yazi, varsa(() => uygula("arac", is))]),
-      ...grup, ["◼  Şekil", varsa(() => sekilPenceresi(v.secili[0]))], ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], temizle,
+      ...grup, ["◼  Şekil", varsa(() => sekilPenceresi(v.secili[0]))], ["⚙  LED yerleşimi", n === 1 ? () => ledPenceresi(v.secili[0]) : null], ...modIsleri, temizle,
     ];
     menuAc(e.clientX, e.clientY, ogeler);
   }
@@ -887,6 +971,8 @@ sayfalar.isiklar = (() => {
     const simdi = performance.now();
     if (sekme === "mod") vitrinCiz(simdi);
     if (!geo || !tuval.isConnected || !v) return;
+    const boyut = `${tuval.clientWidth}x${tuval.clientHeight}x${geo.kutular.length}`;
+    if (oto && !surukle && boyut !== sigan) { sigan = boyut; sigdir(); }
     const dpr = window.devicePixelRatio || 1, o = olcu(), c = tuval.getContext("2d"), en = Math.round(o.W * dpr), boy = Math.round(o.H * dpr);
     if (!kirli && tuval.width === en && tuval.height === boy) return;
     if (simdi - sonCizim < 100 && document.querySelector("dialog[open]:not(.yanda)")) return;      // pencerenin arkasında 10 kare yeter; Şekil penceresi (yanda) sahneyle birlikte kullanılır
@@ -942,6 +1028,9 @@ sayfalar.isiklar = (() => {
       c.fillText(kisa, bx + dx + kt + 2 * bo, hy + sh - 5 / o.s);
       if (disli) c.fillText("⚙", bx + dx + bw - 16 / o.s, hy + sh - 5 / o.s);
       if (kisa !== k.ad && fare && !surukle && fare[0] >= bx && fare[0] <= bx + bw && fare[1] >= by - sh && fare[1] <= by + bh) tamAd = k;
+      const sy = seritYeri(k, yer[k.id], kutular, 1 / o.s), kucuk = Math.max(.2, Math.min(1, (sy[1] - by - dy) / bh));      // şerit kutunun içindeyse LED'ler onun üstünde kalacak kadar küçülür
+      c.save();
+      c.translate(bx + dx + bw / 2, by + dy); c.scale(kucuk, kucuk); c.translate(-bx - dx - bw / 2, -by - dy);
       c.strokeStyle = "rgba(255,255,255,.12)"; c.lineWidth = 1 / o.s;
       if (sekil.tur !== "ampul") for (const [cx, cy, r] of k.daire) { c.beginPath(); c.arc(cx + dx, cy + dy, r * 1.12, 0, 7); c.stroke(); }
       const a = onceki && onceki[k.id], b = sonraki && sonraki[k.id];
@@ -960,12 +1049,37 @@ sayfalar.isiklar = (() => {
         }
         c.beginPath(); c.arc(k.pos[i][0] + dx, k.pos[i][1] + dy, k.r, 0, 7); c.fill();
       }
+      c.restore();
     }
+    // cihazın tepki verdiği modlar: sığarsa adıyla, sığmazsa yalnızca rengiyle (tamamı üstüne gelince yazar)
+    const px = 1 / o.s;
+    let seritYazisi = null;
+    c.font = `600 ${10 * px}px Segoe UI`; c.textBaseline = "middle";
+    for (const k of kutular) {
+      const [x, y, w, h] = seritYeri(k, yer[k.id], kutular, px), l = cihazinModlari(k.id), orta = y + h / 2;
+      const uzeri = fare && !surukle && fare[0] >= x && fare[0] <= x + w && fare[1] >= y && fare[1] < y + h;
+      c.fillStyle = "rgba(24,26,31,.88)"; c.fillRect(x, y, w, h);
+      c.fillStyle = uzeri ? "rgba(255,255,255,.2)" : "rgba(255,255,255,.07)"; c.fillRect(x, y, w, h);
+      if (uzeri) seritYazisi = [l.map(m => m.ad).join(", ") || "Hiçbir moda tepki vermiyor", x, y + h + 3 * px];
+      if (!l.length) {
+        c.fillStyle = `rgba(255,255,255,${uzeri ? .9 : .45})`;
+        c.fillText(w > 44 * px ? "＋ Mod" : "＋", x + 5 * px, orta);
+        continue;
+      }
+      const enler = l.map(m => c.measureText(m.kisa).width + 19 * px), adli = enler.reduce((a, b) => a + b, 0) <= w;
+      let sx = x + 8 * px;
+      l.forEach((m, i) => {
+        c.fillStyle = m.renk; c.beginPath(); c.arc(sx, orta, 3 * px, 0, 7); c.fill();
+        if (adli) { c.fillStyle = "rgba(255,255,255,.85)"; c.fillText(m.kisa, sx + 6 * px, orta); }
+        sx += adli ? enler[i] : Math.min(9 * px, (w - 12 * px) / l.length);
+      });
+    }
+    c.font = `600 ${11 * px}px Segoe UI`; c.textBaseline = "bottom";
     c.setLineDash([6 / o.s, 4 / o.s]); c.strokeStyle = "rgba(255,255,255,.3)"; c.lineWidth = 1 / o.s; c.fillStyle = "rgba(255,255,255,.5)";
     for (const g of v.gruplar) {          // grup çerçevesi
       const l = g.uyeler.map(z => yer[z]).filter(Boolean);
       if (l.length < 2) continue;
-      const x0 = Math.min(...l.map(b => b[0])) - 8, y0 = Math.min(...l.map(b => b[1])) - (BAS + 6) / o.s, x1 = Math.max(...l.map(b => b[0] + b[2])) + 8, y1 = Math.max(...l.map(b => b[1] + b[3])) + 8;
+      const x0 = Math.min(...l.map(b => b[0])) - 8, y0 = Math.min(...l.map(b => b[1])) - (BAS + 6) / o.s, x1 = Math.max(...l.map(b => b[0] + b[2])) + 8, y1 = Math.max(...l.map(b => b[1] + b[3])) + (SERIT + 6) / o.s;
       c.strokeRect(x0, y0, x1 - x0, y1 - y0);
       c.fillText("▣ " + g.ad, x0 + 4, y0 - 2);
     }
@@ -976,12 +1090,12 @@ sayfalar.isiklar = (() => {
       c.beginPath(); c.arc(mx, my, 9, 0, 7); c.moveTo(mx - 15, my); c.lineTo(mx + 15, my); c.moveTo(mx, my - 15); c.lineTo(mx, my + 15); c.stroke();
       c.fillStyle = renk.yazi; c.fillText("MERKEZ", mx + 12, my - 10);
     }
-    if (tamAd) {                          // üstüne gelinen kısalmış başlığın tamamı
-      const b = yer[tamAd.id], w = c.measureText(tamAd.ad).width + 12 / o.s, h = 20 / o.s;
-      const x = b[0], y = b[1] - (BAS + 2) / o.s - h;
+    const kutucuk = seritYazisi || tamAd && [tamAd.ad, yer[tamAd.id][0], yer[tamAd.id][1] - (BAS + 22) / o.s];      // üstüne gelinen şeridin modları ya da kısalmış başlığın tamamı
+    if (kutucuk) {
+      const [yazi, x, y] = kutucuk, w = c.measureText(yazi).width + 12 / o.s, h = 20 / o.s;
       c.fillStyle = "rgba(12, 9, 24, .96)"; c.strokeStyle = renk.vurgu; c.lineWidth = 1 / o.s;
       c.fillRect(x, y, w, h); c.strokeRect(x, y, w, h);
-      c.fillStyle = renk.yazi; c.fillText(tamAd.ad, x + 6 / o.s, y + h - 5 / o.s);
+      c.fillStyle = renk.yazi; c.fillText(yazi, x + 6 / o.s, y + h - 5 / o.s);
     }
     if (surukle && surukle.tur === "bant") {
       c.strokeStyle = renk.vurgu; c.lineWidth = 1 / o.s; c.fillStyle = "rgba(255,255,255,.06)";
@@ -1007,9 +1121,29 @@ sayfalar.isiklar = (() => {
     kirli = true;
   }
 
+  // ---- panelin genişliği: arasındaki kenar sürüklenir (stil.css: .isiklar sınırları koyar) ----
+  const PANEL = 800;                    // normal genişlik (ayarlar.py: isik_panel)
+  const panelVer = px => document.querySelector("#sayfa .isiklar").style.setProperty("--panel-genislik", px + "px");
+  function panelKur() {
+    const tut = document.getElementById("is-tut"), panel = tut.previousElementSibling, en = () => Math.round(panel.offsetWidth);
+    const kaydet = px => { v.panel = px; tut.setAttribute("aria-valuenow", px); py("panel_genisligi", px); };
+    let fark = null;
+    tut.addEventListener("pointerdown", e => { if (e.button) return; fark = en() - e.clientX; tut.setPointerCapture(e.pointerId); });
+    tut.addEventListener("pointermove", e => { if (fark !== null) panelVer(e.clientX + fark); });
+    tut.addEventListener("lostpointercapture", () => { fark = null; if (en() !== v.panel) kaydet(en()); });
+    tut.addEventListener("dblclick", () => { panelVer(PANEL); kaydet(PANEL); });
+    tut.addEventListener("keydown", e => {
+      const yon = { ArrowLeft: -40, ArrowRight: 40 }[e.key];
+      if (yon) { e.preventDefault(); panelVer(en() + yon); kaydet(en()); }
+    });
+    if (v) panelVer(v.panel);
+  }
+
   async function yenile() {
     if (acikSayfa !== "isiklar") return;
-    ciz(await py("isiklar"));
+    const y = await py("isiklar");
+    if (!v) panelVer(y.panel);
+    ciz(y);
     sahneAl();
   }
 
@@ -1025,6 +1159,7 @@ sayfalar.isiklar = (() => {
       window.addEventListener("mousemove", fareOyna);
       window.addEventListener("mouseup", fareBirak);
       window.addEventListener("keydown", tus);
+      panelKur();
       await yenile();
       if (sekme === "olustur") atolye.gir();
       py("sahne_ac", true);
