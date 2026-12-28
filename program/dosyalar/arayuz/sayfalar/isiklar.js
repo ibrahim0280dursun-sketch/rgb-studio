@@ -1,6 +1,6 @@
 // Işıklar sayfası (eski Önizleme + Yerleşim + Ayarlar): modlar, efekt oluşturma (olustur.js), palet, yerleşim, gruplar, şemalar, tepkiler ve canlı sahne.
 // Ekran, kasa, ampul ve LED şekli çizimleri sahne_cizim.js'te.
-// Python: Kopru.isiklar (durum), Kopru.sahne (kutular ve LED konumları), pencere.py saniyede 60 kez kare({k, y}) çağırır.
+// Python: Kopru.isiklar (durum), Kopru.sahne (kutular ve LED konumları), pencere.py renkler değiştikçe (saniyede en çok 60) kare({k, y}) çağırır.
 "use strict";
 
 sayfalar.isiklar = (() => {
@@ -12,6 +12,7 @@ sayfalar.isiklar = (() => {
   let surukle = null;           // {tur: "kutu" | "bant" | "merkez", ...}
   let bekleyen = null;          // bırakılan taşıma: motor yeni konumları verene kadar kutular kaydırılmış çizilir
   let raf = 0, zaman = null, tuval = null;
+  let kirli = true, sonCizim = 0, sonKare = "";       // kirli: sahnede bir şey değişti, yeniden çizilecek. Çizimi etkileyen her yer bunu yazmalı, yoksa görüntü donar
   let gor = { z: 1, x: 0, y: 0 };       // sahne görünümü: yakınlaştırma ve kaydırma (ekran pikseli)
   const BAS = 20;                       // cihaz başlık şeridinin yüksekliği (ekran pikseli)
   const ikili = d => (d.classList.add("iki"), d);
@@ -111,6 +112,7 @@ sayfalar.isiklar = (() => {
   // ================= sol panel =================
   function ciz(yeni) {
     if (yeni) v = yeni;
+    kirli = true;
     const govde = document.getElementById("is-govde");
     if (!govde || !v) return;
     const liste = govde.querySelector(".modlar"), kayma = liste ? liste.scrollTop : null, ust = govde.scrollTop;
@@ -396,8 +398,8 @@ sayfalar.isiklar = (() => {
     const yatay = ilk.pos.length > 1 && ilk.pos.every(q => q[1] === ilk.pos[0][1]), dikey = ilk.pos.length > 1 && ilk.pos.every(q => q[0] === ilk.pos[0][0]);
     const [en0, boy0] = yatay ? [120, 60] : dikey ? [60, 120] : [110, 70];
     let s = { tur: "daire", en: en0, boy: boy0, yon: 180, ...ilk.sekil };
-    const goster = () => { for (const k of bul()) k.sekil = { ...s }; };
-    const kaydet = async () => { goster(); const b = await py("sekil", idler, s); for (const k of kutular()) if (b[k.id]) k.kutu = b[k.id]; };
+    const goster = () => { for (const k of bul()) k.sekil = { ...s }; kirli = true; };
+    const kaydet = async () => { goster(); const b = await py("sekil", idler, s); for (const k of kutular()) if (b[k.id]) k.kutu = b[k.id]; kirli = true; };
     const yaz = async yeni => { s = { ...s, ...yeni }; await kaydet(); ciz(); };
     const olcu = (alan, etiket) => kaydirici(etiket, 20, 600, s[alan], x => "%" + x, x => { s[alan] = x; goster(); }, kaydet);
     const kutular = () => bul().filter(k => !k.daire.length);                   // fan kutusu halkaları sarar
@@ -406,6 +408,7 @@ sayfalar.isiklar = (() => {
       const [x, y, w0, h0] = k.kutu, x1 = x + (w0 - w) / 2, y1 = y + (h0 - h) / 2;
       k.pos = k.pos.map(([a, b]) => [x1 + (a - x) / w0 * w, y1 + (b - y) / h0 * h]);
       k.kutu = [x1, y1, w, h];
+      kirli = true;
     };
     const kutuKaydet = () => { ciz(); return py("kutu_boyu", Object.fromEntries(kutular().map(k => [k.id, k.kutu.slice(2)]))); };
     const kutuKenari = (i, etiket) => kaydirici(etiket, 20, i === 2 ? geo.en : geo.boy, Math.round(kutular()[0].kutu[i]), x => x, x => {
@@ -466,6 +469,7 @@ sayfalar.isiklar = (() => {
       if (e) liste[i] = yeni; else liste.push(yeni);
     }
     geo = await py("esyalar", liste);
+    kirli = true;
     if (!e) { arac = "tasi"; ciz(); sigdir(); }
   }
 
@@ -652,6 +656,7 @@ sayfalar.isiklar = (() => {
     const g = await py("sahne");
     geo = g;
     bekleyen = null;
+    kirli = true;
   }
 
   const gorunenler = () => !geo ? [] : geo.kutular.filter(k => !geo.gizli.includes(k.id));     // Cihazlar'da gizlenen hiçbir sekmede çizilmez
@@ -688,10 +693,12 @@ sayfalar.isiklar = (() => {
     const o = olcu();
     gor.x += e.clientX - k.left - (o.ox + wx * o.s);
     gor.y += e.clientY - k.top - (o.oy + wy * o.s);
+    kirli = true;
   }
   function sigdir() {                   // görünen cihazlar ve eşyalar tuvali doldursun (eskiden bütün alan sığardı: üstte / altta boşluk kalırdı)
     const l = [...gorunenler(), ...geo.esyalar].map(k => k.kutu), W = tuval.clientWidth, H = tuval.clientHeight, pay = 26;
     gor = { z: 1, x: 0, y: 0 };
+    kirli = true;
     if (!l.length || !W || !H) return;
     const x0 = Math.min(...l.map(b => b[0])) - pay, y0 = Math.min(...l.map(b => b[1])) - pay * 2,      // üstte başlık şeridi var
       x1 = Math.max(...l.map(b => b[0] + b[2])) + pay, y1 = Math.max(...l.map(b => b[1] + b[3])) + pay;
@@ -702,6 +709,7 @@ sayfalar.isiklar = (() => {
   function yakin(k) {                   // ＋ / － düğmeleri: sahnenin ortası yerinde kalır
     const z = Math.max(.4, Math.min(6, gor.z * k)), r = z / gor.z;
     gor = { z, x: gor.x * r, y: gor.y * r };
+    kirli = true;
   }
   function kenar(x, y) {                // çerçevenin sürüklenebilen sağ / alt kenarı: {x, y} ya da null
     const t = 7 / olcu().s;
@@ -727,6 +735,7 @@ sayfalar.isiklar = (() => {
 
   function fareBas(e) {
     if (!geo || !v) return;
+    kirli = true;
     if (e.button === 1) { e.preventDefault(); surukle = { tur: "kay", sx: e.clientX, sy: e.clientY, gx: gor.x, gy: gor.y }; return; }
     if (e.button !== 0) return;
     const [x, y] = dunya(e), bas = basliktaki(x, y), k = bas ? bas.k : altindaki(x, y);
@@ -758,7 +767,9 @@ sayfalar.isiklar = (() => {
     surukle = { tur: "kutu", idler, x0: x, y0: y, dx: 0, dy: 0 };
   }
   function fareOyna(e) {
+    const eski = fare;
     fare = geo && e.target === tuval ? dunya(e) : null;
+    if (fare || eski || surukle) kirli = true;
     if (fare && !surukle) {
       const kn = kenar(fare[0], fare[1]), kose = !altindaki(fare[0], fare[1]) && esyadaki(fare[0], fare[1])?.yer === "kose";
       tuval.style.cursor = kose ? "nwse-resize" : !kn ? "" : kn.x && kn.y ? "nwse-resize" : kn.x ? "ew-resize" : "ns-resize";
@@ -786,8 +797,9 @@ sayfalar.isiklar = (() => {
     const s = surukle;
     surukle = null;
     if (!s || !geo) return;
-    if (s.tur === "alan") py("alan", geo.en, geo.boy).then(g => { geo = g; });
-    else if (s.tur === "boyut") py("esyalar", geo.esyalar).then(g => { geo = g; });
+    kirli = true;
+    if (s.tur === "alan") py("alan", geo.en, geo.boy).then(g => { geo = g; kirli = true; });
+    else if (s.tur === "boyut") py("esyalar", geo.esyalar).then(g => { geo = g; kirli = true; });
     else if (s.tur === "merkez") py("merkez", geo.merkez[0], geo.merkez[1]);
     else if (s.tur === "bant") {
       const x0 = Math.min(s.x0, s.x1), x1 = Math.max(s.x0, s.x1), y0 = Math.min(s.y0, s.y1), y1 = Math.max(s.y0, s.y1);
@@ -840,13 +852,18 @@ sayfalar.isiklar = (() => {
     return c;
   }
 
-  // Pencerenin yenileme hızında çizer (144 Hz ekranda 144 kez); motor kareleri arasını yumuşatır.
+  // Bir şey değiştikçe pencerenin yenileme hızında çizer (144 Hz ekranda 144 kez); motor kareleri arasını yumuşatır.
   function sahneCiz() {
     raf = requestAnimationFrame(sahneCiz);
-    if (sekme === "mod") vitrinCiz(performance.now());
+    const simdi = performance.now();
+    if (sekme === "mod") vitrinCiz(simdi);
     if (!geo || !tuval.isConnected || !v) return;
-    const dpr = window.devicePixelRatio || 1, o = olcu(), c = tuval.getContext("2d");
-    if (tuval.width !== Math.round(o.W * dpr) || tuval.height !== Math.round(o.H * dpr)) { tuval.width = Math.round(o.W * dpr); tuval.height = Math.round(o.H * dpr); }
+    const dpr = window.devicePixelRatio || 1, o = olcu(), c = tuval.getContext("2d"), en = Math.round(o.W * dpr), boy = Math.round(o.H * dpr);
+    if (!kirli && tuval.width === en && tuval.height === boy) return;
+    if (simdi - sonCizim < 100 && document.querySelector("dialog[open]:not(.yanda)")) return;      // pencerenin arkasında 10 kare yeter; Şekil penceresi (yanda) sahneyle birlikte kullanılır
+    const t = Math.max(0, Math.min(1, (simdi - tSon) / aralik));
+    kirli = t < 1; sonCizim = simdi;      // renk geçişi sürüyorsa sıradaki karede yine çizilir
+    if (tuval.width !== en || tuval.height !== boy) { tuval.width = en; tuval.height = boy; }
     c.setTransform(dpr * o.s, 0, 0, dpr * o.s, dpr * o.ox, dpr * o.oy);
     c.clearRect(-o.ox / o.s, -o.oy / o.s, o.W / o.s, o.H / o.s);
     c.lineWidth = 1 / o.s; c.strokeStyle = "rgba(255,255,255,.05)";
@@ -863,7 +880,6 @@ sayfalar.isiklar = (() => {
     c.fillRect(geo.en - tk / 2, geo.boy / 2 - tu, tk, 2 * tu); c.fillRect(geo.en / 2 - tu, geo.boy - tk / 2, 2 * tu, tk);
     c.fillRect(geo.en - 1.5 * tk, geo.boy - 1.5 * tk, 3 * tk, 3 * tk);
     if (alan) { c.font = `600 ${12 / o.s}px Segoe UI`; c.textBaseline = "top"; c.fillStyle = renk.yazi; c.fillText(`${Math.round(geo.en)} × ${Math.round(geo.boy)}`, geo.en + 8 / o.s, geo.boy + 8 / o.s); }
-    const t = Math.max(0, Math.min(1, (performance.now() - tSon) / aralik));
     const kayan = surukle && surukle.tur === "kutu" ? surukle : bekleyen;
     const kutular = gorunenler(), yer = {};
     let tamAd = null;
@@ -947,10 +963,20 @@ sayfalar.isiklar = (() => {
 
   window.kare = d => {                  // pencere.py çağırır
     if (d.y && !surukle) sahneAl();
+    const yazi = JSON.stringify(d.k);
+    if (yazi === sonKare) return;
+    sonKare = yazi; kirli = true;
     onceki = sonraki; sonraki = coz(d.k);
     const simdi = performance.now();
-    aralik = Math.max(6, Math.min(100, simdi - tSon)); tSon = simdi;
+    if (simdi - tSon < 100) aralik = Math.max(6, simdi - tSon);      // daha uzunu kare aralığı değil, renklerin durduğu süredir
+    tSon = simdi;
   };
+
+  function renkAl() {
+    const st = getComputedStyle(document.documentElement);
+    renk = { vurgu: st.getPropertyValue("--vurgu").trim(), yazi: st.getPropertyValue("--yazi").trim() };
+    kirli = true;
+  }
 
   async function yenile() {
     if (acikSayfa !== "isiklar") return;
@@ -960,9 +986,9 @@ sayfalar.isiklar = (() => {
 
   return {
     async ac() {
-      const st = getComputedStyle(document.documentElement);
-      renk = { vurgu: st.getPropertyValue("--vurgu").trim(), yazi: st.getPropertyValue("--yazi").trim() };
+      renkAl();
       tuval = document.getElementById("is-sahne");
+      tuval.addEventListener("contextrestored", () => { kirli = true; });      // ekran kartı sürücüsü sıfırlanınca tuval boşalır
       tuval.addEventListener("mousedown", fareBas);
       tuval.addEventListener("contextmenu", sagTik);
       tuval.addEventListener("wheel", tekerlek, { passive: false });
@@ -991,7 +1017,10 @@ sayfalar.isiklar = (() => {
       window.removeEventListener("mouseup", fareBirak);
       window.removeEventListener("keydown", tus);
     },
-    olay(ad) { if (ad === "yenile" || ad === "cihazlar") yenile(); },
+    olay(ad) {
+      if (ad === "yenile" || ad === "cihazlar") yenile();
+      else if (ad === "gorunum") renkAl();
+    },
     hazir: () => taze.size,             // önizlemesi yüklenen kart sayısı (gercek_pencere testi)
   };
 })();

@@ -76,7 +76,7 @@ Bağımlılık sırası yukarıdan aşağıya: bir dosya yalnızca tabloda kendi
 | `kopru_cihaz.py` | Sunucu, Fan, Cihazlar (Kopru mixin'i) | `KopruCihaz`: `sunucu*`, `fan*`, `cihaz*`, `bolge_*` |
 | `kopru_telefon.py` | Telefon kumandası, seçilen ekranda aç, Modlar sayfası (Kopru mixin'i) | `KopruTelefon`: `telefon*`, `ekran_*`, `kip*`, `tel_kip_*` |
 | `kopru_ses.py` | Ses sayfası, ekolayzır, ses düzeyleri (Kopru mixin'i) | `KopruSes`: `ses*`, `eq*`, `tel_eq`, `medya`, `calan`, `sozler` |
-| `pencere.py` | Programın penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı: pencereyi kurar), `Pencere` (`dongu` / `adim`: olay döngüsü ve bir turu, `gizle`, `uyut`, `_tepsi`, `_olay`; `uiq`'yu boşaltır: cihazlar, güncelleme, tepsi; Işıklar açıkken saniyede en çok 60 kez `kare(...)` yollar; `LOAD_TIMEOUT`; tepsideyken `UYKU` sn sonra sayfayı uyutur, olaylar `yolla` ile birikip `goster`'de gider), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
+| `pencere.py` | Programın penceresi (pywebview / WebView2) | `run(app)` (ana iş parçacığı: pencereyi kurar), `Pencere` (`dongu` / `adim`: olay döngüsü ve bir turu, `gizle`, `uyut`, `_tepsi`, `_olay`; `uiq`'yu boşaltır: cihazlar, güncelleme, tepsi; Işıklar açıkken renkler değiştikçe saniyede en çok 60 kez `kare(...)` yollar; `LOAD_TIMEOUT`; tepsideyken `UYKU` sn sonra sayfayı uyutur, olaylar `yolla` ile birikip `goster`'de gider), `olay_js(kind, data)` (uiq olayı → sayfadaki `olay(ad, veri)`) |
 
 ## `App` mixin'leri
 `App` mixin'lerden oluşur: bir yöntem `self` üzerinden ötekinin yöntemini çağırır; bu içe aktarmada görünmez, `grep -n "def _yöntem" program/dosyalar/studio/*.py`.
