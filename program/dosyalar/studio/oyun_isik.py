@@ -1,5 +1,5 @@
 """Oyuna tepki veren ışıklar: CS2'nin resmî Game State Integration verisi. Oyun, cfg klasöründeki dosyada yazan adrese kendi
-durumunu gönderir; oyunun belleği, süreci ya da ekranı okunmaz. Ayar "oyun_isik"; açılınca dosya yazılır ve sunucu
+durumunu gönderir; oyunun belleği, süreci ya da ekranı okunmaz. Ayarlar "oyun_isik" ve "oyun_tepki"; açılınca dosya yazılır ve sunucu
 (yalnızca 127.0.0.1) başlar, kapatılınca ikisi de kalkar. Motor her karede OYUN.katman'ı modun üstüne karıştırır.
 
 Bağlı olduğu modüller: duvar (steam_kutuphaneleri)
@@ -190,11 +190,10 @@ class _Istek(BaseHTTPRequestHandler):
 
 
 def oyun_ayari(s):
-    """Ayarın eksikleri tamamlanmış kopyası; bütün tepkiler açık, özellik kapalı gelir."""
-    v = s.get("oyun_isik")
-    v = v if isinstance(v, dict) else {}
+    """İki ayarın eksikleri tamamlanmış birleşimi; bütün tepkiler açık, özellik kapalı gelir."""
+    v, t = (x if isinstance(x, dict) else {} for x in (s.get("oyun_isik"), s.get("oyun_tepki")))
     anahtar = v.get("anahtar")
-    return {"acik": v.get("acik") is True, **{k: v.get(k) is not False for k, _ in OYUN_TEPKILERI},
+    return {"acik": v.get("acik") is True, **{k: t.get(k) is not False for k, _ in OYUN_TEPKILERI},
             "anahtar": anahtar if isinstance(anahtar, str) and anahtar.isalnum() else secrets.token_hex(16)}
 
 

@@ -73,6 +73,31 @@ o._durum("Nova 3P", False); o.step(); assert state["cur"] == "kulak"
 sira = {"audio_order": ["kulak", "hop"]}; r.audio_rows(sira, o.view); assert sira["audio_order"] == ["3p", "kulak", "hop", "mon"]
 del act["3p"]; act["kulak"] = "Kulaklık"; r.HEADSETS = {"Kulaklık": ("", False)}
 
+# --- kulaklığın pili: durum sorgusunun cevabı (ilk bayt rapor numarası)
+N4, N3 = "Arctis Nova 4", "Arctis Nova 3P"
+rapor = lambda *b: bytes((0, 0xb0, *b)).ljust(65, b"\0")
+assert [r.pil_coz(N4, rapor(3, k, 3)) for k in range(5)] == [(0, False), (25, False), (50, False), (75, False), (100, False)]      # kademe
+assert r.pil_coz(N4, rapor(3, 1, 1)) == (25, True) and r.pil_coz(N3, rapor(3, 0, 27, 0)) == (27, False) and r.pil_coz(N3, rapor(3, 0, 64, 1)) == (64, True)
+assert r.pil_coz(N4, rapor(2, 4, 0)) is None is r.pil_coz(N3, rapor(2, 0, 64))      # gerçek Nova 4 alıcısı kapalıyken de son değeri (4) veriyor
+assert r.pil_coz(N4, rapor(3, 9)) is None is r.pil_coz(N3, rapor(3, 0, 255)) and r.pil_coz(N4, b"\0\xb9\x03\x04".ljust(65, b"\0")) is None      # anlamsız değer, başka rapor
+act["n4"] = "Kulaklıklar (2- Arctis Nova 4)"; _heads, r.HEADSETS = r.HEADSETS, {N4: ("", False)}
+s = {"audio_auto": False, "pil_uyari": 25}; uyari, kayitlar[:] = [], []; saat = [1000.0]; _time, r.time = r.time, type("T", (), {"monotonic": staticmethod(lambda: saat[0])})
+def pil_o():
+    o = r.OutputSwitch(); o.get_s, o.on_change, o.kaydet, o.pil_az = (lambda: s), (lambda: degisen.append(1)), (lambda: kayitlar.append(list(s["pil_uyarildi"]))), (lambda: uyari.append(1)); return o
+def pil(yuzde, sarj=False): o._durum(N4, True); o.pil[N4] = (yuzde, sarj, saat[0]); o.step(); return len(uyari)
+degisen = []; o = pil_o(); o.step(); assert o.piller() == [] and o.pil_yazi(act["n4"]) == ""       # alıcı yok
+assert pil(75) == 0 and o.pil_yazi(act["n4"]) == "%75" and o.pil_yazi("Hoparlör") == "" and o.view["pil"][0]["yuzde"] == 75
+n = len(degisen); saat[0] += r.PIL_ESKI + 1; o.step(); assert o.piller() == [{"ad": N4, "yuzde": None, "sarj": False, "yazi": "Okunuyor…"}] and len(degisen) == n + 1      # alıcı susarsa eski değer kalkar
+pil(75); o._durum(N4, False); o.step(); assert o.piller()[0]["yazi"] == "Kapalı" and o.pil_yazi(act["n4"]) == ""      # kapandı: değer hemen kalkar
+o._durum(N4, True); o.step(); assert o.piller()[0]["yuzde"] is None                                # yeniden açılınca okunana kadar eskisi dönmez
+assert [pil(x) for x in (50, 25, 25, 0)] == [0, 1, 1, 1] and kayitlar == [[N4]]                    # aynı düşüşte bir kez
+o._durum(N4, False); o.step(); assert pil(25) == 1; o = pil_o(); assert pil(25) == 1               # kulaklık ya da program yeniden açıldı: aynı düşüş
+assert [pil(x) for x in (28, 25)] == [1, 1] and [pil(x) for x in (50, 25)] == [1, 2]                # sınırda oynayan değer yeni düşüş değildir
+assert pil(25, True) == 2 and pil(25) == 3 and o.pil_yazi(act["n4"]) == "%25"                       # şarja takılıp çıkarıldı: yeni düşüş
+pil(50); s["pil_uyari"] = 0; assert pil(0) == 3 and o.pil_yazi(act["n4"]) == "Bitiyor"              # kapatıldı
+s["pil_uyari"], s["kapali"] = 25, ["ses"]; assert pil(0) == 3; s["kapali"] = []; assert pil(0) == 4
+r.HEADSETS, r.time = _heads, _time; del act["n4"]
+
 # --- arayüz satırları (Tk'siz; eski ve yeni arayüz aynı işlevleri kullanır)
 r.OUTPUTS.refresh = lambda: calls.append("refresh")
 s2 = {"audio_order": ["kulak", "hop", "eski"], "audio_hidden": ["mon"], "audio_names": {"eski": "Eski <b>&\"kart"}}
@@ -149,4 +174,4 @@ sd._oturumlar = lambda al, ad=None: (_pid.__setitem__(slice(None), [7]), sd.__di
 _saat[0] += 4; assert _uyg() == ["b.exe"]; sd._oturumlar = _oturum; assert _uyg() == ["a.exe"]
 (sd.time, sd.exe_adi), sd._uyg, sd._adlar = _gercek, None, {}
 sd._nesneler, sd._ana, sd._oturumlar, sd._oku = _sd
-print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama, ses girişi)")
+print("SES ÇIKIŞI TESTİ OK (öncelik sırası, gizleme, kulaklık açık / kapalı, elle seçime dokunmama, ses girişi, kulaklık pili ve uyarısı)")

@@ -94,7 +94,8 @@ DEFAULTS = {
     "hotkeys": [],                   # kısayol tuşları [{"keys": ["ctrl", "m"], "action": "mode" | "color"}]
     "lock_flash": True,              # kilit tuşu açılıp kapanınca kısa yanıp sönsün (12.6)
     "lock_flash_color": [255, 255, 255],
-    "oyun_isik": {},                 # oyuna tepki veren ışıklar (oyun_isik.oyun_ayari): açık mı, tepkiler, sunucunun anahtarı
+    "oyun_isik": {},                 # oyuna tepki veren ışıklar (oyun_isik.py): açık mı, sunucunun gizli anahtarı
+    "oyun_tepki": {},                # ... hangi tepkiler açık {oyun_isik.OYUN_TEPKILERI anahtarı: bool}
     "mode": "",            # aktif mod anahtarı: "b:<hazır mod adı>" ya da "c:<kendi mod no>"
     "isik_ekran": 0,       # Ekran rengi modunun izlediği ekran (fare.ekranlar sırası; 0 ana ekran)
     "animasyon": {"secim": "Pacman", "dosya": ""},      # Animasyondan ışıklara modu (ekran_rengi.SECIM) ve son seçilen dosyanın adı
@@ -116,6 +117,8 @@ DEFAULTS = {
     "audio_hidden": [],            # gizlenen (otomatik geçişte atlanan) ses çıkışları
     "audio_ek": [],                # varsayılan çıkışla aynı anda çalan öteki çıkışlar (coklu_cikis.py)
     "audio_names": {},             # {kimlik: son görülen ad} (takılı olmayan cihazı da adıyla göstermek için)
+    "pil_uyari": 25,               # kulaklığın pili bu %'ye inince klavye ışığı uyarır (ses_cikis.PIL_ESIK); 0: kapalı
+    "pil_uyarildi": [],            # bu düşüşte uyarısı verilmiş kulaklıklar
     "theme": "Mor",            # hazır tema adı ya da kullanıcı teması adı
     "kendi_dugmeler": [],      # Tema > Kendi düğmelerim: [{"ad", "html", "css"}] (tema.dugme_temizle)
     "kendi_yataylar": [],      # Tema > Kendi kaydırıcılarım: aynı biçimde

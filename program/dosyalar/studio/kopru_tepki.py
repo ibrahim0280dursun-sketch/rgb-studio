@@ -82,8 +82,10 @@ class KopruTepki:
         a = self._app
         if anahtar == "acik" or anahtar in dict(OYUN_TEPKILERI):
             with self._ozellik_kilit:
-                a.s["oyun_isik"] = {**oyun_ayari(a.s), anahtar: bool(acik)}
-                OYUN.uygula(a.s["oyun_isik"], a.wake)
+                ayar = {**oyun_ayari(a.s), anahtar: bool(acik)}
+                a.s["oyun_isik"] = {k: ayar[k] for k in ("acik", "anahtar")}
+                a.s["oyun_tepki"] = {k: ayar[k] for k, _ in OYUN_TEPKILERI}
+                OYUN.uygula(ayar, a.wake)
             self._kaydet()
         return self._isik()
 

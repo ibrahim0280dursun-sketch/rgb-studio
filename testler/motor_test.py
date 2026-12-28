@@ -291,6 +291,12 @@ for ara in (0.15,0.3,0.6):
         assert once is None or abs(yeni-once)<5, (ara,adim,once,yeni)
         with mock.patch("time.time",lambda: simdi+ara): once=ciz()
 app._set_reaction("kb","Kapalı"); app.react_light={"kb":None,"ms":None}; app.react_time={"kb":None,"ms":None}; kilit(False, True)
+# kulaklığın pili azaldı: klavye üç kez kırmızı yanıp söner, öteki cihazlar ve ışığı kapalı klavye değişmez, sonra eski renk döner
+hr=lambda dt,an,bright=1.0: r.Motor._hedef_rengi(NS(uyari_an=10.0),dict(id="x",n=2,test=None,dtype=dt,keys={},mul=1.0),NS(zone_ov={},flow="",zone_bright={},power=True,bright=bright,probe=None),
+    NS(wave=[],row=[],spot=[],locks={}),NS(now=an,oyun=[],modes={"":(r.Static,None)},katmanli={"":{"x":[(0,90,0)]*2}},hue_sh={},own_look={},general=(bright,1.0,1.0)))[0]
+kare=[hr("KEYBOARD",10+a/50) for a in range(int(r.UYARI_SURE*50))]; assert not any(x[1] for x in kare) and sum(a[0]<128<=b[0] for a,b in zip(kare,kare[1:]))==3
+assert hr("MOUSE",10.4)==hr("KEYBOARD",9.9)==hr("KEYBOARD",10+r.UYARI_SURE)!=hr("KEYBOARD",10.4) and hr("KEYBOARD",10.4,0.0)[0]==0
+app._pil_uyarisi(); assert bekle(lambda: renk(kb,capsi)[0]>200 and renk(kb,capsi)[1]==0) and bekle(lambda: time.perf_counter()-app.uyari_an>r.UYARI_SURE)
 app.lock_keys["caps"]=True; app._update_lock_info(); assert "Caps (LED 7)" in app.lock_info and app._lock_found==[(kb,7)]; app.lock_keys["caps"]=False
 L=r.LockLights(); yz=[]; L.write=lambda d,f: yz.append((d,f)); D={"1038:161C":frozenset({"caps"})}
 I.lock_track.update({"caps":(True,1.0),"num":(True,1.0),"scroll":(False,1.0)}); L.update(D,0); assert bekle(lambda: yz==[("1038:161C",2)]), yz
