@@ -231,6 +231,8 @@ with mock.patch.object(oi,"cs2_klasorleri",lambda: [cfg]), mock.patch.object(oi,
     assert yolla(veri())==200; time.sleep(.15); assert renk(fare)==(0,0,200)
     assert yolla(veri(50))==200 and bekle(lambda: renk(fare)==renk(fan1)==renk(kb)==(127,0,100), .5), renk(fare)
     assert yolla(veri(10))==200 and bekle(lambda: renk(fare)[0]>220 and renk(fare)[2]<30, .5), renk(fare)
+    oi.OYUN._ayar["haric"]=[fare]; assert bekle(lambda: renk(fare)==(0,0,200) and renk(kb)[0]>220, .5), renk(fare)       # moddan çıkarılan cihaz kendi modunda kalır
+    oi.OYUN._ayar["haric"]=[]; assert bekle(lambda: renk(fare)[0]>220, .5), renk(fare)
     # geçersiz veri işlenmez ve son durumu değiştirmez
     for d in (veri(100,anahtar="yanlış"), veri(100,no=570), veri(500), veri("9"), veri(True), veri(100,oldurme=-1), [], {"auth":[]}): assert yolla(d)==403, d
     for ham, kod in ((b"{bozuk",400), (b"\xff\xfe",400), (b"",413), (b" "*(oi.EN_COK_BAYT+1),413)): assert yolla(None,ham)==kod, kod
@@ -345,9 +347,9 @@ assert B.temizle({"uygulamalar":[{"k":"a","acik":1,"renk":"kırmızı"}],"cihazl
 kp=r.Kopru(app); efekt(r.Static); palet((90,30,10)); kilit(False,False); app._set_reaction("kb","Kapalı"); merkez.clear(); merkez[1]=DC
 app._bildirim_bak(0); assert not app.s["bildirim"] and app.s["bildirim_isik"]["uygulamalar"]==[] and app.bildirimler.bilinen is None
 kp.ozellik("bildirim",True); app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["bildirim"]["uygulamalar"]; assert (u["ad"],u["acik"])==("Discord",False)
-assert [c["id"] for c in kp.isiklar()["bildirim"]["cihazlar"] if c["acik"]]==[kb]                # seçilmediyse klavye
-kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.bildirim_cihaz(fare,True); assert app._bildirim_bolgeleri()=={kb,fare}
-kp.bildirim_cihaz(fare,False); assert r.load_settings()["bildirim_isik"]=={"uygulamalar":[{"k":DC[0],"ad":"Discord","acik":True,"renk":"#0000ff"}],"cihazlar":[kb]}
+assert kp.isiklar()["mod_cihaz"]["bildirim"]==[kb]                # seçilmediyse klavye
+kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.mod_cihaz("bildirim",[fare],True); assert app._bildirim_bolgeleri()=={kb,fare}
+kp.mod_cihaz("bildirim",[fare],False); assert r.load_settings()["bildirim_isik"]=={"uygulamalar":[{"k":DC[0],"ad":"Discord","acik":True,"renk":"#0000ff"}],"cihazlar":[kb]}
 def kare():
     with app.lock: return {z:[tuple(x) for x in l] for z,l in app.preview.items()}
 time.sleep(1); once=kare(); assert len(set(once[kb]))==1 and kare()==once
@@ -533,6 +535,8 @@ app._apply_mode("b:Sabit renk"); palet((0,255,0)); derece(CPU=90); kp.isi_ayar("
 kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and yanip(); yazi=kp.durum(True)["isi_uyari"]; assert "85°C" in yazi and "İşlemci" in yazi and "isi_uyari" not in kp.durum()
 assert yazi in kp.isik_ipucu()["ipucu"]
 app.power=False; assert yanip(); app.power=True
+v_=kp.mod_cihaz("isi",[fare,ram],False)["mod_cihaz"]["isi"]; assert kb in v_ and fare not in v_ and bekle(lambda: yakin(renk(fare),(0,255,0)) and yakin(renk(ram),(0,255,0)))      # moddan çıkan cihaz efektini sürdürür
+assert r.load_settings()["isi"]["haric"]==sorted([fare,ram]) and I.ISI.uyari; assert fare in kp.mod_cihaz("isi",[fare,ram],True)["mod_cihaz"]["isi"] and I.ISI.ayar["haric"]==[] and yanip()
 app.s["bildirim"]=True; app.bildirim_isigi=(time.perf_counter(),(0,0,255),{kb,ram}); assert yanip(), "bildirim ışığı ısı uyarısını örttü"; app.s["bildirim"]=False; app.bildirim_isigi=None
 eski_yok,app.yokluk=app.yokluk,NS(isik=.2); assert yanip(), "başında yokken uyarı kısıldı"; app.yokluk.isik=0; assert yanip(); app.yokluk=eski_yok
 derece(CPU=81); time.sleep(.1); assert I.ISI.uyari; assert yanip()                                    # sınırın hemen altında sürer

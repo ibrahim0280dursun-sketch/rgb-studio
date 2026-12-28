@@ -1,10 +1,11 @@
-"""Kopru'nun Işıklar sayfasındaki Tepkiler sekmesi: tuş / tık tepkileri, oyun tepkileri, kısayollar, kilit tuşları, bildirim ışığı.
+"""Kopru'nun Işıklar sayfasındaki Tepkiler (tuş / tık tepkileri, kısayollar, kilit tuşları) ve Mod sekmeleri (ısı uyarısı, oyun ışığı, bildirim ışığı).
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, kopru_isik, oyun_isik, tepkiler
+Bağlı olduğu modüller: ayarlar, isi, kopru_isik, oyun_isik, tepkiler
 """
 
 from .ayarlar import to_hex
+from .isi import ISI
 from .kopru_isik import _renkler, _rgb
 from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
 from .tepkiler import clean_react_time, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
@@ -81,7 +82,7 @@ class KopruTepki:
         """Oyun ışığı ayarını tamamlayıp saklar ve uygular (`_ozellik_kilit` içinde çağrılır). Dönüş: hata metni ya da ""."""
         s, ayar = self._app.s, {**oyun_ayari(self._app.s), **degis}
         s["oyun_isik"] = {k: ayar[k] for k in ("acik", "anahtar")}
-        s["oyun_tepki"] = {k: ayar[k] for k, _ in OYUN_TEPKILERI}
+        s["oyun_tepki"] = {k: ayar[k] for k in (*dict(OYUN_TEPKILERI), "haric")}
         return OYUN.uygula(ayar, self._app.wake)
 
     def oyun_isik(self, anahtar, acik):
@@ -118,11 +119,7 @@ class KopruTepki:
     # ---- bildirim ışığı (bildirim.py; açıp kapatma: ozellik("bildirim", ...)) ----
     def _bildirim(self):
         a = self._app
-        secili = a._bildirim_bolgeleri()
-        with a.lock:
-            bolgeler = [t["id"] for t in a.scene_ui if t["id"] in a.layout]
-        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata, "uygulamalar": a.s["bildirim_isik"]["uygulamalar"],
-                "cihazlar": [{"id": z, "ad": a._zone_title(z), "acik": z in secili} for z in bolgeler]}
+        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata, "uygulamalar": a.s["bildirim_isik"]["uygulamalar"]}
 
     def bildirim_uygulama(self, k, acik, renk):
         renk = to_hex(_rgb(renk))
@@ -134,10 +131,27 @@ class KopruTepki:
         self._app._bildirim_ayarla(degis)
         return self._isik()
 
-    def bildirim_cihaz(self, zid, acik):
-        a, zid = self._app, str(zid)
-        secili = a._bildirim_bolgeleri() - {zid} | ({zid} if acik else set())
-        a._bildirim_ayarla(lambda v: v.update(cihazlar=sorted(secili)))
+    # ---- hangi cihaz hangi modda (Mod sekmesi ve sahnedeki şerit) ----
+    def _mod_cihazlari(self):
+        """{mod: ışığı yanacak bölgeler}. Isı ve oyunda çıkarılanlar saklanır (yeni takılan cihaz da yansın), bildirimde seçilenler."""
+        a = self._app
+        with a.lock:
+            hepsi = [t["id"] for t in a.scene_ui]
+        haric, secili = {"isi": ISI.ayar["haric"], "oyun": oyun_ayari(a.s)["haric"]}, a._bildirim_bolgeleri()
+        return {**{m: [z for z in hepsi if z not in h] for m, h in haric.items()}, "bildirim": [z for z in hepsi if z in secili]}
+
+    def mod_cihaz(self, mod, idler, ekle):
+        """Cihazları moda ("isi" / "oyun" / "bildirim") ekler ya da moddan çıkarır."""
+        a, idler = self._app, {str(z) for z in idler}
+        yeni = lambda eski, kat: sorted(set(eski) | idler if kat else set(eski) - idler)
+        if mod == "isi":
+            return self.isi_ayar("haric", yeni(ISI.ayar["haric"], not ekle))
+        if mod == "oyun":
+            with self._ozellik_kilit:
+                self._oyun_yaz(haric=yeni(oyun_ayari(a.s)["haric"], not ekle))
+        elif mod == "bildirim":
+            secili = yeni(a._bildirim_bolgeleri(), ekle)
+            a._bildirim_ayarla(lambda v: v.update(cihazlar=secili))
         return self._isik()
 
     def kilit_goster(self):

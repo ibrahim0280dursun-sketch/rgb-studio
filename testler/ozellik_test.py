@@ -139,7 +139,7 @@ for is_ in (lambda: k.girdi([["m", 1, 1]]), k._klavye_izni):
 oyna(); gec(301); Y.adim(); k.girdi([]); Y.adim(); assert Y.yok; k.ozellik("yokluk", False); app.s["phone_mouse"] = False
 assert k.kipler()["oto"] == []
 
-# ısı uyarısı ve oyun ışığı: kart ile Tepkiler sekmesi aynı ayarı değiştirir, kapatınca hemen durur
+# ısı uyarısı ve oyun ışığı: kart ile Mod sekmesi aynı ayarı değiştirir, kapatınca hemen durur
 from studio import isi, oyun_isik as oi, wled
 k.ozellik("isi_uyari", True); assert isi.ISI.ayar["uyari"] and k.isiklar()["isi"]["uyari"]
 k.isi_ayar("uyari", False); assert "isi_uyari" in k.durum()["kapali"]

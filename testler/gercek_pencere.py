@@ -76,7 +76,7 @@ def gez():
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
             bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "kart yenilenmedi")
         # sayfası olmayan özellikler: kartı / sekmesi kalkar, açılınca döner
-        for k, sayfa, secici, kac in (("parlaklik", "cihazlar", "#ch-ekran-kart:not([hidden])", 1), ("wled", "cihazlar", "#ch-wled-kart:not([hidden])", 1), ("atolye", "isiklar", "#is-sekmeler .dugme", 5)):
+        for k, sayfa, secici, kac in (("parlaklik", "cihazlar", "#ch-ekran-kart:not([hidden])", 1), ("wled", "cihazlar", "#ch-wled-kart:not([hidden])", 1), ("atolye", "isiklar", "#is-sekmeler .dugme", 6)):
             for acik in (False, True):
                 (app.s["kapali"].remove if acik else app.s["kapali"].append)(k)
                 js("ozellikYenile().then(()=>sayfaAc(%r)).then(()=>0)" % sayfa)

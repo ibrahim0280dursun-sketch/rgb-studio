@@ -2,7 +2,7 @@
    Bir şeyi değiştirmek için: değeri değiştir, kaydet, programı tepsiden kapatıp yeniden aç. */
 
 :root {
-  --panel-genislik: 400px;               /* Işıklar sayfasındaki sol panel */
+  --panel-genislik: 800px;               /* Işıklar sayfasındaki sol panel: kenarından sürüklenir (isiklar.js panelKur) */
   --dugme-boy: 36px;
 }
 
@@ -119,15 +119,59 @@ dialog.pencere input[type=text] { width: 100%; }
 .sayilar b { display: block; font-size: 1.3em; color: var(--vurgu); }
 
 /* ---- Işıklar sayfası: solda sekmeli panel, sağda canlı sahne ---- */
-.isiklar { display: grid; grid-template-columns: var(--panel-genislik) 1fr; gap: var(--bosluk); height: 100%; min-height: 0; }
+.isiklar { display: grid; grid-template-columns: clamp(320px, var(--panel-genislik), calc(100% - 434px)) var(--bosluk) minmax(0, 1fr); height: 100%; min-height: 0; }      /* sahneye en az 420 piksel kalır */
+.panel-tut { cursor: col-resize; touch-action: none; display: grid; place-items: center; outline: none; }
+.panel-tut::before { content: ""; width: 4px; height: 56px; border-radius: 2px; background: var(--cam-cizgi); transition: background-color var(--gecis), height var(--gecis); }
+.panel-tut:is(:hover, :active, :focus-visible)::before { height: 120px; background: var(--vurgu); }
 .isiklar > .kart { margin: 0; display: flex; flex-direction: column; min-height: 0; }
-.sekmeler { display: flex; gap: 6px; margin-bottom: 12px; }
-.sekmeler .dugme { flex: 1; padding: 7px 4px; }
+.isiklar > .kart:first-child { container-type: inline-size; }
+.sekmeler { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin-bottom: 12px; }
+@container (max-width: 560px) { .sekmeler { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } }
+.sekmeler .dugme { padding: 7px 4px; }
 .panel-govde { overflow-y: auto; min-height: 0; flex: 1; padding-right: 8px; }
+/* akordiyon (Tepkiler, Mod): başlığa tıklayınca açılır, öteki kapanır */
+.bolme { position: relative; margin-bottom: 8px; border: 1px solid var(--cam-cizgi); border-radius: var(--kose-kucuk); background: color-mix(in srgb, var(--yuzey) 40%, transparent); }
+.bolme:has(> [open]) { border-color: color-mix(in srgb, var(--vurgu) 60%, transparent); }
+.bolme summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 16px; cursor: pointer; border-radius: var(--kose-kucuk); }
+.bolme summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: -4px 2px 0 6px; border: solid currentColor; border-width: 0 2px 2px 0; opacity: .6; transform: rotate(45deg); transition: transform var(--gecis); }
+.bolme [open] > summary::after { transform: translateY(3px) rotate(-135deg); }
+.bolme summary:hover { background: var(--cam); }
+.bolme summary:focus-visible { outline: 2px solid var(--vurgu); outline-offset: -2px; }
+.bolme summary b { font-size: 1.08em; white-space: nowrap; }
+.bolme .ozet { flex: 1; min-width: 0; display: flex; justify-content: flex-end; gap: 6px; opacity: .65; }
+.bolme .ozet:not(:has(*)) { display: block; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bolme > .onay { position: absolute; top: 0; right: 44px; height: 54px; }
+.bolme:has(> .onay) summary { padding-right: 16px; } .bolme:has(> .onay) .ozet { margin-right: 92px; }
+.bolme details { interpolate-size: allow-keywords; }
+.bolme details::details-content { height: 0; overflow: clip; transition: height 180ms ease, content-visibility 180ms allow-discrete; }
+.bolme [open]::details-content { height: auto; }
+.bolme .ic { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 20px 28px; padding: 6px 16px 18px; }
+.blok { min-width: 0; } .blok.genis { grid-column: 1 / -1; }
+.blok > .baslik-alt { margin-top: 0; justify-content: flex-start; }
+.mod-nokta { flex: none; width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.kutular { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px 14px; margin-bottom: 14px; }
+.kutular .onay, .bolme .satir .onay { min-width: 0; } .kutular .onay > span, .bolme .satir .onay > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blok .dizi > .ust-bosluk { margin-top: 0; }
+/* tepki seçenekleri: küçük klavyede hangi tuşların yanacağı */
+.panel-govde .desenler .dugme { height: 74px; flex-direction: column; gap: 8px; font-size: .88em; }
+.desenler svg { width: 56px; height: 24px; flex: none; }
+.panel-govde .kaydirici > input { min-width: 0; flex: 1; }
+.bolme .kaydirici > label { width: auto; min-width: 3.5em; } .bolme .kaydirici > .deger { width: 4em; }
+@container (max-width: 440px) {      /* dar panel: desenler üçerli, tek kalan satırı doldurur */
+  .desenler { --n: 3 !important; }
+  .desenler > :last-child:nth-child(3n + 1) { grid-column: 1 / -1; }
+  .panel-govde .modlar:has(canvas) { grid-template-columns: 1fr 1fr; }
+}
+/* geniş panelde ikişerli düğmeler tek satıra iner */
+@container (min-width: 620px) {
+  .panel-govde .dizi.iki:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
+  .panel-govde .dizi.iki:has(> :nth-child(4)):not(:has(> :nth-child(5))), .panel-govde .dizi.iki:has(> :nth-child(7)) { grid-template-columns: repeat(4, 1fr); }
+  .panel-govde .dizi.iki > :last-child:nth-child(3) { grid-column: auto; }
+}
 .modlar { max-height: 42vh; overflow-y: auto; border-radius: var(--kose-kucuk); background: rgba(0, 0, 0, .18); padding: 4px 2px 4px 4px; }
 .modlar [hidden] { display: none; }
-/* efekt vitrini: iki sütun, hepsi aynı boyda kart */
-.modlar:has(canvas) { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; max-height: 52vh; }
+/* efekt vitrini: panel genişledikçe artan sütunlar, hepsi aynı boyda kart */
+.modlar:has(canvas) { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 6px; padding: 6px; max-height: 52vh; }
 .modlar .mod:has(canvas) { flex-direction: column; gap: 6px; height: 80px; padding: 6px; background: var(--cam); border: 1px solid var(--cam-cizgi); }
 .modlar .mod:has(canvas):hover { border-color: var(--vurgu); }
 .modlar .mod.etkin:has(canvas) { border-color: var(--vurgu); background: color-mix(in srgb, var(--vurgu) 45%, transparent); }
@@ -189,7 +233,7 @@ body[data-cubuk=klasik] .panel-govde::-webkit-scrollbar-thumb, body[data-cubuk=k
 /* ---- Başlıklar ---- */
 .kart > h2 .sag { margin: -4px 0; font-size: .9em; }
 /* panellerdeki açıklama yazıları zeminli */
-.panel-govde .aciklama { background: rgba(0, 0, 0, .22); padding: 8px 10px; border-radius: var(--kose-kucuk); }
+.panel-govde .aciklama { max-width: none; background: rgba(0, 0, 0, .22); padding: 8px 10px; border-radius: var(--kose-kucuk); }
 .aciklama + .dizi, .aciklama + .renkler, .baslik-alt + .aciklama + .dizi { margin-top: 10px; }
 /* eşit sütunlu düğme dizileri: hepsi aynı yerde biter */
 .dizi.iki { display: grid; grid-template-columns: 1fr 1fr; }

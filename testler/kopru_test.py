@@ -113,8 +113,11 @@ with mock.patch.object(oi,"cs2_klasorleri",lambda: [_cfg]):      # oyun ışıkl
     v=k.oyun_isik("acik", True); a0=app.s["oyun_isik"]["anahtar"]; assert v["oyun"]["acik"] and not v["oyun"]["hata"] and os.listdir(_cfg)==[oi.CS2_DOSYA] and a0 not in json.dumps(v)
     v=k.oyun_isik("can", False); assert ["can","Can",False] in v["oyun"]["tepkiler"] and app.s["oyun_isik"]["anahtar"]==a0 and r.load_settings()["oyun_tepki"]["can"] is False
     k.oyun_isik("anahtar", True); assert app.s["oyun_isik"]["anahtar"]==a0
+    v=k.mod_cihaz("oyun", bl[:1], False); assert v["mod_cihaz"]["oyun"]==[c["id"] for c in v["bolgeler"] if c["id"]!=bl[0]] and r.load_settings()["oyun_tepki"]["haric"]==bl[:1] and app.s["oyun_isik"]["anahtar"]==a0      # moddan çıkar / moda ekle
+    v=k.mod_cihaz("oyun", bl[:1], True); assert bl[0] in v["mod_cihaz"]["oyun"] and app.s["oyun_tepki"]["haric"]==[]
     v=k.oyun_isik("acik", False); assert not v["oyun"]["acik"] and os.listdir(_cfg)==[] and app.s["oyun_tepki"]["can"] is False
 os.rmdir(_cfg)
+assert k.isiklar()["panel"]==800; k.panel_genisligi(5); assert k.isiklar()["panel"]==320==r.load_settings()["isik_panel"]; k.panel_genisligi(800)
 v=k.tepki_sure("ms", 99); assert v["tepki"]["sure"]["ms"]==[10.0, True] and app.react_time=={"kb": None, "ms": 10.0}       # 13.20: tuş ışığının süresi
 v=k.tepki_sure("ms", 0); assert v["tepki"]["sure"]["ms"]==[.6, False] and r.react_life(r.KB_WAVE)==1.8 and r.react_life(r.KB_WAVE, 3)==3
 G=r.lock_flash_power; assert G(0,True)==(0,True) and 0<G(.2,True)[0]<1 and G(.42,True)==(1,False) and 0<G(.7,True)[0]<1 and G(2,True)[0]==0       # açılınca yavaşça yanar
