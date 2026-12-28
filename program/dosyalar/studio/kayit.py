@@ -7,6 +7,7 @@ import os
 import sys
 import threading
 import time
+import traceback
 
 try:
     import tkinter as tk
@@ -50,7 +51,6 @@ def enable_crash_diagnostics(get_beat):
 
     def thread_hook(args):
         try:
-            import traceback
             write_log("".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)),
                       f"iş parçacığı: {getattr(args.thread, 'name', '?')}")
         except Exception:
@@ -58,7 +58,6 @@ def enable_crash_diagnostics(get_beat):
     threading.excepthook = thread_hook
 
     def watch():
-        import traceback
         main_id = threading.main_thread().ident
         reported = False
         while True:
@@ -130,6 +129,24 @@ def write_log(text, where=""):
         f.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')}  sürüm {APP_VERSION}"
                 f"{'  (' + where + ')' if where else ''} =====\n{text}\n")
     return path
+
+
+_GORULEN, _GORULEN_KILIT = set(), threading.Lock()
+
+
+def bir_kez(anahtar, where):
+    """except içinden çağrılır: yakalanan hatayı aynı anahtar için yalnızca ilk görüşte günlüğe yazar (motor her karede çağırabilir).
+    Günlük yazılamazsa hata vermez: çağıran döngü durmamalı."""
+    if anahtar in _GORULEN:
+        return
+    with _GORULEN_KILIT:
+        if anahtar in _GORULEN:
+            return
+        _GORULEN.add(anahtar)
+    try:
+        write_log(traceback.format_exc(), where)
+    except Exception:
+        pass
 
 
 def gunluk(yazi):

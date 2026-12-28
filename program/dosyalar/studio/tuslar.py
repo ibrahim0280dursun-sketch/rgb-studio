@@ -20,7 +20,7 @@ Eylem: {"t": "key", "k": kimlik} | {"t": "macro", "m": ad} | {"t": "run", "p": y
 (farenin sıradaki DPI kademesi: `KEYS.dpi`, uygulama bağlar).
 İlk profil varsayılandır; öndeki pencerenin exe adı başka bir profilin "apps" listesindeyse o profil geçerli olur.
 
-Bağlı olduğu modüller: ham_girdi (takılı cihazlar), medya (medya tuşu gönderilirken)
+Bağlı olduğu modüller: ham_girdi (takılı cihazlar), medya (medya tuşu gönderilirken), kayit (hata olunca)
 """
 import os
 import queue
@@ -516,8 +516,9 @@ class KeyMap:
             if item:
                 try:
                     self._do(*item)
-                except Exception:
-                    pass
+                except Exception as e:
+                    from .kayit import bir_kez          # kayit → ayarlar → tuslar: yukarıda alınırsa döngü olur
+                    bir_kez(("KeyMap", type(e).__name__), "tuş ataması")
                 self.q.task_done()
             now = time.monotonic()
             if len(self.profiles) > 1 and now - last > 0.5:

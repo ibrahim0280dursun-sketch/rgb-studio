@@ -382,6 +382,19 @@ ok.append("oyunlar, animasyondan ışıklara")
 r.messagebox=NS(showerror=lambda *a, **k: None); r.tk=None; r.report_crash("Traceback: deneme")
 kayit=[f for f in os.listdir(r.LOG_DIR) if f.startswith("hata_")]; assert len(kayit)==1 and re.fullmatch(r"hata_\d{4}-\d\d-\d\d_\d\d-\d\d-\d\d\.log", kayit[0])
 assert "deneme" in open(os.path.join(r.LOG_DIR,kayit[0]),encoding="utf-8").read(); shutil.rmtree(r.LOG_DIR, ignore_errors=True)
+# hata veren efekt: cihaz siyah, motor döner, günlükte tek kayıt (iki akışta da; katmanlı mod ayrı sınıf olduğu için ayrı kayıt)
+class Bozuk(r.Static):
+    kare_no=0
+    def frame(self, *a): Bozuk.kare_no+=1; raise ZeroDivisionError("bozuk efekt")
+class BozukKatman(Bozuk):
+    hedefli=True
+    def kare(self, *a): return self.frame()
+_akis=app.flow
+for sinif, akis in ((Bozuk,"Ayrı ayrı"),(Bozuk,"Birleşik"),(BozukKatman,"Ayrı ayrı")):
+    app.flow=akis; Bozuk.kare_no=0; efekt(sinif); app.wake.set(); bekle(lambda: Bozuk.kare_no>100 and renk(ram)==(0,0,0), 20)
+app.flow=_akis; efekt(r.Static)
+kayit="".join(open(os.path.join(r.LOG_DIR,f),encoding="utf-8").read() for f in os.listdir(r.LOG_DIR) if f.startswith("hata_"))
+assert kayit.count("(efekt) =====")==2 and kayit.count("ZeroDivisionError: bozuk efekt")==2, kayit
 # --- kaldırma betiği: zip'ten açılmış programda bütün klasör silinir
 import kaldirma as k
 kd=tempfile.mkdtemp(); k.ROOT_DIR=os.path.join(kd,"program"); k.APP_DIR=os.path.join(k.ROOT_DIR,"dosyalar"); os.makedirs(k.APP_DIR); os.makedirs(os.path.join(kd,"testler")); open(os.path.join(kd,"README.md"),"w").close()

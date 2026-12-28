@@ -176,8 +176,9 @@ def input_devices():
         for lst in out.values():
             for did in lst:
                 lst[did] = "Dahili / diğer" if did == "0000:0000" else _names.get(did) or did
-    except Exception:
-        pass
+    except Exception as e:
+        from .kayit import bir_kez          # kayit → ayarlar → tuslar → ham_girdi: yukarıda alınırsa döngü olur
+        bir_kez(("input_devices", type(e).__name__), "klavye / fare listesi")
     return {k: sorted(v.items(), key=lambda x: x[1].lower()) for k, v in out.items()}
 
 
