@@ -1,0 +1,1 @@
+- Işıklar sayfasının tepki, kısayol ve kilit tuşu kodu kendi dosyasına ayrıldı. Kullanımda değişen bir şey yok.
