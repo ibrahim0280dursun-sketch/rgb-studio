@@ -126,7 +126,11 @@
 - Zip `GUNCELLEME_ANAHTARI` (GitHub Secrets) ile imzalanır (`.zip.imza`); program `guncelleme.ACIK_ANAHTAR` ile doğrulamadan kurmaz.
 
 ## Sürüm akışı yarışırsa
-- Test sürerken main ilerlediyse akış sürüm commit'ini güncel main'den baştan hesaplar (en çok 5 deneme); birleştirme önceki sürümün içinde yayınlandıysa yeni sürüm çıkarmaz.
+- Yalnızca testten geçen commit yayınlanır. Test sürerken main ilerlediyse çalıştırma sürüm çıkarmadan başarıyla biter; yeni birleştirmenin kendi çalıştırması (`concurrency: surum` kuyruğunda) ikisini birlikte test edip tek sürümde yayınlar. `notlar/*.md` ve sürüm numarası yalnızca sürüm commit'iyle değişir, atlanınca kaybolmaz.
+- Eskiden akış güncel main'e geçip baştan deniyordu: test edilmemiş birleşim yayınlandı (2026-12-28, 14.120: 203 + 205, `yedek_test` düşüyordu). O döngüyü geri koyma.
+- GitHub kuyrukta tek çalıştırma bekletir, yenisi gelince eskisini iptal eder ("cancelled" görünür): sorun değil, en yenisi öncekilerin kodunu da içerir. Son çalıştırmanın testi düşerse düzeltme birleşene kadar sürüm çıkmaz.
+- Yayın "Sürüm X" commit'inden sonra yarıda kaldıysa aynı çalıştırmayı yeniden başlat: main başka ilerlemediyse X'i yayınlar. Kuyrukta çalıştırma beklerken eskisini yeniden başlatma (bekleyeni iptal eder). Sürüm hiç çıkmadıysa Actions > Sürüm yayınla > Run workflow güncel main'i test edip yayınlar.
+- Senaryoların testi: `klasor_duzeni_test` (akıştaki betiği yerel git deposunda çalıştırır).
 
 ## Tek dosyalık kurucu
 - Aynı akış sürüme tek dosyalık `RGB-Studio-Kurulum.exe`'yi de ekler: `kurucu/Kurucu.cs` (gömülü zip'i açar, `Kurulum.bat`'ı çalıştırır), `kurucu/yap.py` (csc ile derler).
