@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.129
+- Duvar kağıdı: renkler artık ışıklardaki renk penceresiyle seçilir (hex kodu ve ekrandan renk alma dahil); seçerken önizlemede görünür, Vazgeç eski renge döndürür.
+
 ## 14.128
 - Isı uyarısında ekran kartı ve işlemci ayrıldı: ikisinin de derecesi ve yanacak cihazları ayrı seçilir.
 - Oyun ışıklarında her olayın cihazı ayrı seçilir: can klavyede, öldürme farede yanabilir.

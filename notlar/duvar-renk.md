@@ -1,1 +1,0 @@
-- Duvar kağıdı: renkler artık ışıklardaki renk penceresiyle seçilir (hex kodu ve ekrandan renk alma dahil); seçerken önizlemede görünür, Vazgeç eski renge döndürür.
