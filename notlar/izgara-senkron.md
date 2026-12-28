@@ -1,1 +1,0 @@
-- Telefon: her telefonun yatay ızgarası ayrı olabilir. Telefon sayfasında telefonun satırındaki "Yatay ızgara senkronize edilsin" işaretliyse ortak ızgara gelir ve değişiklikler açık telefonlara kendiliğinden geçer; işareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder. İki ızgara farklıysa hangisinin kalacağı sorulur, silinen "Önceki ızgara" şemasına kaydedilir

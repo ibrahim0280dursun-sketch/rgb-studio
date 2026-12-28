@@ -1,5 +1,8 @@
 # Sürüm geçmişi
 
+## 14.107
+- Telefon: her telefonun yatay ızgarası ayrı olabilir. Telefon sayfasında telefonun satırındaki "Yatay ızgara senkronize edilsin" işaretliyse ortak ızgara gelir ve değişiklikler açık telefonlara kendiliğinden geçer; işareti kaldırılan telefon o anki ızgarasıyla ayrı devam eder. İki ızgara farklıysa hangisinin kalacağı sorulur, silinen "Önceki ızgara" şemasına kaydedilir
+
 ## 14.106
 - SteelSeries Rival 3 bazı bilgisayarlarda ilk renklerden sonra donup kalıyordu. Işıkları artık OpenRGB üzerinden değil, doğrudan ve farenin kaldırdığı hızda yazılıyor.
 
