@@ -67,7 +67,7 @@ def gez():
                     bekle("!document.querySelector('dialog')&&_rk.v==%r&&%s.kaydedilmemis()==%s" % (beklenen, C, "true" if dugme=="onay" else "false"), "renk "+dugme+" işlenmedi")
                 js("_re.remove();"+C+".kirlet(false)")
                 continue
-            bekle("acikSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
+            bekle("gorunenSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
             assert js("!document.querySelector('.dugme .soru')"), k+": soru işareti düğmenin içinde"
             assert js("[...document.querySelectorAll('#sayfa :is(.renk-kare, .damali)')].every(e=>Math.abs(e.offsetWidth-e.offsetHeight)<=1)"), k+": renk kutusu kare değil"
@@ -75,15 +75,15 @@ def gez():
         # kapatılan özelliğin sayfası istenirse (pawnioSor açık sayfayı yeniden açar) Sistem açılır
         app.s["kapali"].append("fan")
         js("ozellikYenile().then(()=>sayfaAc('fan')).then(()=>0)")
-        bekle("acikSayfa=='sistem'&&document.querySelector('#sayfa > h1')?.textContent=='Sistem'", "kapalı sayfa istenince Sistem açılmadı")
+        bekle("gorunenSayfa=='sistem'&&document.querySelector('#sayfa > h1')?.textContent=='Sistem'", "kapalı sayfa istenince Sistem açılmadı")
         app.s["kapali"].remove("fan")
         js("ozellikYenile().then(()=>0)")
         bekle("document.querySelectorAll('.menu-oge').length==%d" % len(r.PAGES), "menü dönmedi")
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
-        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==21", "Özellikler kartı yok")
+        bekle("gorunenSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==21", "Özellikler kartı yok")
         for n in (1, 0):
             js("document.querySelector('#ozellikler [data-k=ses] input').click()")
-            bekle("document.querySelectorAll('.menu-oge').length==%d&&acikSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
+            bekle("document.querySelectorAll('.menu-oge').length==%d&&gorunenSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
             bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "kart yenilenmedi")
         # sayfası olmayan özellikler: kartı / sekmesi kalkar, açılınca döner
@@ -91,9 +91,9 @@ def gez():
             for acik in (False, True):
                 (app.s["kapali"].remove if acik else app.s["kapali"].append)(k)
                 js("ozellikYenile().then(()=>sayfaAc(%r)).then(()=>0)" % sayfa)
-                bekle("acikSayfa==%r&&document.querySelectorAll(%r).length==%d" % (sayfa, secici, kac-(not acik)), k+(" dönmedi" if acik else " gizlenmedi"))
+                bekle("gorunenSayfa==%r&&document.querySelectorAll(%r).length==%d" % (sayfa, secici, kac-(not acik)), k+(" dönmedi" if acik else " gizlenmedi"))
         js("sayfaAc('sistem').then(()=>0)")
-        bekle("acikSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "Sistem açılmadı")
+        bekle("gorunenSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "Sistem açılmadı")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası
         assert js("document.querySelectorAll('#ozellikler [data-pawnio]').length")==1
         js("document.querySelector('#ozellikler [data-pawnio]').click()")
@@ -129,11 +129,11 @@ def gez():
         bekle(P+"?.classList.contains('katli')", "kapalı panel unutuldu")
         # arama: Türkçe harf farkı önemsiz; seçilince sayfaya gider, kapalı paneli açar
         js("sayfaAc('ses').then(()=>0)")
-        bekle("acikSayfa=='ses'", "Ses açılmadı")
+        bekle("gorunenSayfa=='ses'", "Ses açılmadı")
         js("dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))")
         bekle("!!document.querySelector('dialog.arama[open]')", "arama açılmadı")
         js("(()=>{const g=document.querySelector('.arama input');g.value='KARE HIZI';g.dispatchEvent(new Event('input'));g.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))})()")
-        bekle("acikSayfa=='sistem'&&!document.querySelector('dialog')&&!!"+P+"&&!"+P+".classList.contains('katli')", "arama paneli açmadı")
+        bekle("gorunenSayfa=='sistem'&&!document.querySelector('dialog')&&!!"+P+"&&!"+P+".classList.contains('katli')", "arama paneli açmadı")
         js(P+".querySelector('.kat').click()"); js(P+".querySelector('.kat').click()")
         bekle("!"+P+".classList.contains('katli')", "ok paneli açmadı")
         time.sleep(0.3)
@@ -186,7 +186,7 @@ def gez():
         w.resize(980, 660)                         # en küçük pencerede de menü sığar: taşarsa Işıklar açılınca bütün sayfa yukarı kayıyordu
         bekle("innerHeight<670", "pencere küçülmedi")
         js("sayfaAc('isiklar').then(()=>0)")
-        bekle("acikSayfa=='isiklar'&&!!document.querySelector('.modlar .etkin')", "Işıklar açılmadı")
+        bekle("gorunenSayfa=='isiklar'&&!!document.querySelector('.modlar .etkin')", "Işıklar açılmadı")
         kok="document.documentElement"
         assert js(kok+".scrollTop")==0 and js(kok+".scrollHeight<="+kok+".clientHeight"), "küçük pencerede sayfa kayıyor"
         assert js("document.getElementById('guc').getBoundingClientRect().bottom<=innerHeight"), "ışık düğmesi ekranın dışında"
@@ -214,8 +214,10 @@ def gez():
         app.uiq.put(("tray", "page:ses"))
         son=time.time()+10
         while uyuyor() and time.time()<son: time.sleep(0.05)
-        bekle("acikSayfa=='ses'&&document.visibilityState=='visible'&&document.getElementById('durum').innerText.includes('Uykuda gelen')", "uyanan sayfa olayı işlemedi")
+        bekle("gorunenSayfa=='ses'&&document.visibilityState=='visible'&&document.getElementById('durum').innerText.includes('Uykuda gelen')", "uyanan sayfa olayı işlemedi")
         bekle("!document.documentElement.className.includes('perdeli')&&!document.body.style.animation", "açılış animasyonu bitmedi")
+        son=time.time()+3                          # çerçevenin belirmesini Python sayar: animasyonsuz sayfa ondan önce biter
+        while (w.native.Opacity<1 or w.native.AllowTransparency) and time.time()<son: time.sleep(0.05)
         assert w.native.Opacity==1 and not w.native.AllowTransparency, "pencere saydam kaldı"
         import ctypes                              # 14.0: Windows "kapanabilir miyim" diye sorunca (WM_QUERYENDSESSION) evet denir
         assert ctypes.windll.user32.SendMessageW(ctypes.c_void_p(w.native.Handle.ToInt64()), 0x0011, 0, 0)==1, "Windows'un kapanması durduruluyor"
