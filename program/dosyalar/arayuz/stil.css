@@ -359,10 +359,28 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 
 /* ================= 13.19: Tema sayfası ================= */
 .tema-sayfa > .kart:first-child { display: flex; flex-direction: column; }
+.tema-sag, .tema-sekme { display: grid; gap: var(--bosluk); min-width: 0; }
+.tema-sekme { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tema-sekme[hidden] { display: none; }
+.tema-sekme > .kart, .tema-sag > .kart { margin: 0; min-width: 0; }
+.tema-sekme > .genis { grid-column: 1 / -1; }
+.tema-ust { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; align-items: center; }
+.tema-ust > h2 { margin: 0; gap: 10px; }
+.tema-sekmeler { grid-column: 1 / -1; }
+@media (max-width: 1250px) { .tema-sekmeler { --n: 4 !important; } .tema-sekme { grid-template-columns: minmax(0, 1fr); } }
 .ikili { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }      /* Tema: ayar ve "PC + mobil" kutucuğu (tema.js ikili) */
 .ikili > :nth-child(n+3) { grid-column: 1; }
 .ikili.genis > :nth-child(n+3) { grid-column: 1 / -1; }
-.ikili > .onay { white-space: nowrap; font-size: .9em; }
+.ikili > .onay { flex-direction: row-reverse; white-space: nowrap; font-size: .9em; }
+.ikili ~ .ikili > .onay > span { display: none; }      /* sütunun adı panelin ilk kutucuğunda yazar */
+.tema-sekme > .kart:not(.genis) .kaydirici > label { width: 8.5em; }
+.tema-sekme .ikili > .aciklama.etiket:first-child, .tema-sekme .ikili > .aciklama.etiket:first-child + .onay { margin: 0 0 6px; }
+.tema-sekme > .kart > h2 { margin-bottom: 6px; }
+.tema-sekme .kart > .satir:last-child, .tema-sekme .kendisiz > .satir:last-child { margin-bottom: 0; }
+.ikili + .ikili.genis { margin-top: 10px; }
+.ikili > .dugme + .onay ~ * { margin-top: 10px; }      /* "＋ Düğme ekle" ile altındaki liste */
+.tema-sekme .kaydirici > select { flex: 1; min-width: 0; }
+.tema-ad > .aciklama { margin: 0; }
 .ikili .baslik-alt { margin: 14px 0; }      /* kutucukla aynı hizada */
 .ikili input[type=range] { min-width: 0; }
 @media (max-width: 1100px) { .tema-sayfa .ikili .kaydirici > label { width: 9.5em; } .ikili .kaydirici > .deger { width: 4em; } }

@@ -1,4 +1,4 @@
-// Tema sayfası: solda temalar, sağda seçili temanın bütün görünümü (renkler, yazı tipi, köşeler, animasyonlar, arka plan).
+// Tema sayfası: solda temalar, sağda seçili temanın görünümü: sekmeler (SEKMELER), her sekmede yan yana paneller.
 // Değişiklikler taslaktır: ekranda hemen görünür, "Kaydet"e basınca yazılır, "Vazgeç" kayıtlı hâline döner.
 // Hazır tema değişmez, kaydedince kendi kopyası oluşur.
 // Python: Kopru.temalar, tema_onizle / _kaydet / _uygula / _sil / _ice ..., font_ekle, duvar_kagitlari
@@ -13,6 +13,7 @@ sayfalar.tema = (() => {
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
   const SURGU = { klasik: "Klasik", neon: "Neon", hap: "Hap", ince: "İnce", cam: "Cam", cizgili: "Çizgili", noktali: "Noktalı", basamak: "Basamak", kabartma: "Kabartma", halka: "Halka", elmas: "Elmas", isi: "Isı" };
   const KIMDEN = { tasarim: "Tasarımınki", tema: "Temanınki" };        // kendi düğmesinin rengi, köşesi, hareketi
+  let acikSekme = "Renkler";                  // sayfa yeniden çizilince ve sonraki gelişte aynı sekme açılır
   let liste, uyumKutu, uyumNot, adGirisi, not, kaydetDugme, vazgecDugme, kirli = false;
 
   function renkKare(renk) {
@@ -53,7 +54,7 @@ sayfalar.tema = (() => {
     kirli = k;
     kaydetDugme.disabled = vazgecDugme.disabled = !k;
     not.textContent = k ? "Kaydedilmemiş değişiklik var: solda Kaydet ya da Vazgeç."
-      : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Bu hazır bir tema. Değiştirip kaydedersen kendi kopyan oluşur.";
+      : benim ? "Değişiklikler ekranda hemen görünür; kalıcı olması için Kaydet'e bas." : "Hazır tema: kaydedersen kendi kopyan oluşur.";
   }
   // h: yazılacağı yer; t bilgisayarın (ve ayrılmadıysa telefonun), t.mobil yalnızca telefonun ayarları
   const degis = (k, deger, h = t) => { h[k] = deger; kirlet(); return onizle(); };
@@ -82,7 +83,7 @@ sayfalar.tema = (() => {
     kaydirici(etiket, enAz, enCok, h[k], goster, x => degis(k, x, h));
 
   // "PC + mobil" kutucuğu: açıkken ayar ikisine de uygulanır, kapanınca altında telefonun kendi ayarı açılır.
-  // kur(h, ciz): h'nin denetimi; bas verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
+  // kur(h, ciz): h'nin denetimi; bas (öğe ya da bas(ciz)) verilirse kutucuk onun yanında durur, denetimler alta tam genişlikte dizilir
   function ikili(isim, anahtarlar, kur, bas) {
     const kutu = el("div", "ikili"), ayri = () => anahtarlar[0] in t.mobil;
     const kutucuk = onayKutusu("PC + mobil", !ayri(), ortak => {
@@ -90,8 +91,9 @@ sayfalar.tema = (() => {
       kirlet();
       ciz();
     });
+    kutucuk.title = "PC + mobil";
     kutucuk.querySelector("input").setAttribute("aria-label", isim + ": PC + mobil");
-    kutu.append(bas || kur(t), kutucuk);
+    kutu.append(typeof bas === "function" ? bas(ciz) : bas || kur(t), kutucuk);
     function ciz() {
       while (kutucuk.nextSibling) kutucuk.nextSibling.remove();
       if (bas) kutu.append(kur(t, ciz));
@@ -113,10 +115,19 @@ sayfalar.tema = (() => {
   function secim(secenek, k, tikla, h = t) {
     const anahtarlar = Object.keys(secenek);
     const d = secenekler(anahtarlar.map(x => ({ k: x, ad: secenek[x] })), h[k], x => tikla(x));
-    if (anahtarlar.length > 6) d.style.setProperty("--n", anahtarlar.length % 6 ? 5 : 6);
     d.goster = () => [...d.children].forEach((b, i) => b.classList.toggle("secili", anahtarlar[i] === h[k]));
     return d;
   }
+
+  // uzun liste: düğme yerine açılır liste
+  const ikiliListe = (etiket, secenek, k) => ikili(etiket, [k], h => {
+    const s = el("div", "kaydirici"), l = el("select");
+    l.append(...Object.entries(secenek).map(([x, yazi]) => new Option(yazi, x, false, x === h[k])));
+    l.setAttribute("aria-label", h === t ? etiket : "Mobil: " + etiket);
+    l.addEventListener("change", () => degis(k, l.value, h));
+    s.append(el("label", null, h === t ? etiket : "↳ Mobil"), l);
+    return s;
+  });
 
   // ---- sol: renk uyumu (Python: renk_uyumu, renk_kaynak; renk_uyumu.py). Taslaktan ayrıdır, hemen uygulanır ----
   function uyumCiz(kutu, u) {
@@ -268,10 +279,10 @@ sayfalar.tema = (() => {
     ["::-webkit-slider-thumb", "Tutamak: eni, boyu, rengi, çerçevesi, gölgesi"], [":hover  :active", "Üzerine gelince ve tutunca"], TEMA_RENK,
     ...(yon === "dikey" ? [["var(--renk)", "Izgarada o tuşa seçtiğin renk"], ["Ekolayzırda", "Kalın tasarım sütuna sığacak kadar daralır, ara bantlar küçük görünür"], ["Kaydırma çubuğunda", "Boş kısmın rengi ve tutamak görünür; kalınlık en çok 14px, tutamağın boyu listenin uzunluğuna göredir"]] : []),
     ["Değişmeyenler", "Uzunluğu, yeri ve yönü program verir; animasyon (@keyframes) ve internetten resim kullanılmaz"]];
-  const surgu = (yon, kalin, uzun, gecis) => ({ bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
+  const surgu = (yon, kalin, uzun, gecis) => ({ baslik: "Kendi kaydırıcılarım", bos: "Programın kaydırıcısı", yeni: "Kaydırıcı ekle", duzenle: "Kaydırıcıyı düzenle", ad: "Benim kaydırıcım", yon, bulunamadi: 'Bu HTML\'de kaydırıcı yok: <input type="range"> olmalı.',
     html: '<input type="range" class="ornek">', css: surguOrnek(yon, kalin, uzun, gecis), rehber: surguRehber(yon, kalin) });
   const TASARIM = {
-    kendi: { bos: "Programın düğmesi", yeni: "Düğme ekle", duzenle: "Düğmeyi düzenle", ad: "Benim düğmem", bulunamadi: "Bu HTML'de düğme bulunamadı.",
+    kendi: { baslik: "Kendi düğmelerim", bos: "Programın düğmesi", yeni: "Düğme ekle", duzenle: "Düğmeyi düzenle", ad: "Benim düğmem", bulunamadi: "Bu HTML'de düğme bulunamadı.",
       html: '<button class="ornek">Düğme</button>', css: `.ornek {
   background: linear-gradient(135deg, #7c3aed, #2563eb);   /* zemin: tek renk de olur */
   color: #ffffff;                      /* yazının rengi */
@@ -301,15 +312,13 @@ sayfalar.tema = (() => {
       s.append(el("span", "ad", yazi), ...ek, dugme(secili ? "✓ Seçili" : "Seç", "kucuk" + (secili ? " secili" : ""), () => { degis(tur, d, h); ciz(); }));
       return s;
     };
-    kutu.append(satir(T.bos, null),
-      ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, ciz, h)), dugme("Sil", "kucuk tehlike", async () => {
+    kutu.append(satir(T.bos, null), ...liste.map(d => satir(d.ad, d, dugme("Düzenle", "kucuk", () => tasarimDuzenle(tur, d, ciz, h)), dugme("Sil", "kucuk tehlike", async () => {
         if (!(await onayla(`'${d.ad}' tasarımı silinsin mi? Onu kullanan temalar programınkine döner.`, "Sil", true))) return;
         await py("dugme_sil", d.ad, tur);
         v = await py("temalar");
         tasarimDegis(tur, d.ad, null);
         ciz();
-      }))),
-      esit(dugme(`＋  ${T.yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, h))));
+      }))));
     if (tur === "kendi" && h.kendi) for (const [k, yazi] of [["kendi_renk", "Renkleri"], ["kendi_kose", "Köşesi ve çerçevesi"], ["kendi_hareket", "Üzerine gelince ve tıklayınca"]]) {
       const s = secim(KIMDEN, k, x => { degis(k, x, h); s.goster(); }, h);
       kutu.append(aciklama(yazi, "etiket"), s);
@@ -408,47 +417,61 @@ sayfalar.tema = (() => {
     adGirisi.setAttribute("aria-label", "Temanın adı");
     adGirisi.addEventListener("input", () => kirlet());
     const adSatiri = el("div", "dizi tema-ad");
-    adSatiri.append(adGirisi);
+    not = aciklama("");
+    adSatiri.append(adGirisi, not);
     const silDugme = dugme("🗑  Sil", "tehlike", async () => {
       if (await onayla(`'${ad}' teması silinsin mi?`, "Sil", true)) sirala(async () => { gorunumYaz(await py("tema_sil", ad)); await tazele(); });
     });
     if (benim) adSatiri.append(silDugme);
-    not = aciklama("");
     kirlet(false);
 
     const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x, ms = x => x ? x + " ms" : "Kapalı";
-    const kendiBas = el("div");
-    kendiBas.append(el("div", "baslik-alt", "Kendi düğmelerim"),
-      ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."));
     const dene = el("div", "dizi esit"), satir = el("div", "satir"), bos = () => {};
-    dene.style.setProperty("--n", 5);
-    dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos));
+    dene.style.setProperty("--n", 3);
+    dene.append(dugme("Ana düğme", "ana", bos), dugme("Düğme", "", bos), dugme("Seçili", "secili", bos), dugme("Kaydet", "onay", bos), dugme("Sil", "tehlike", bos), Object.assign(dugme("Kapalı", "", bos), { disabled: true }));
     satir.append(el("span", "sira", "1"), el("span", "ad", "Örnek satır"), el("span", "hal kullanilan", "Kullanılıyor"));
-    const duzen = el("div", "tema-sayfa");
-    duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), kart("Seçili tema", adSatiri, not,
-      ipucu("PC + mobil kutucuğu açıkken ayar hem bilgisayarda hem telefonda geçerlidir. Kapatınca altında telefonun kendi ayarı açılır; o ayar burada önizlenmez, Kaydet'e basınca telefonda görünür."),
-      el("div", "baslik-alt", "Renkler"), uyumNot, renkler(),
-      el("div", "baslik-alt", "Yazı tipi"), ikili("Yazı tipi", ["font"], yaziTipi),
-      el("div", "baslik-alt", "Köşeler"),
-      ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose),
-      ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
-      el("div", "baslik-alt", "Düğme animasyonları"),
-      ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
-      ikiliSecim("Üzerine gelince", USTUNE, "ustune"), ikiliSecim("Üzerine gelince: animasyon şekli", SEKIL, "ustune_sekil"),
-      ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms), ikiliAyar("En uzun süre", "ustune_enuzun", 0, 30, x => x ? x + " sn" : "Sınırsız"),
-      ikiliAyar("Parlama", "hover", 0, 100, yuzde),
-      ikiliSecim("Tıklayınca", BASINCA, "basinca"), ikiliSecim("Tıklayınca: animasyon şekli", SEKIL, "basinca_sekil"),
-      ikiliAyar("Animasyon süresi", "basinca_ms", 0, 400, ms), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde),
-      ikili("Kendi düğmelerim", ["kendi", "kendi_renk", "kendi_kose", "kendi_hareket"], (h, ciz) => kendiBolum("kendi", h, ciz), kendiBas),
-      el("div", "baslik-alt", "Kaydırıcılar"),
-      ikiliSecim("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"),
-      ikiliSecim("Yatay: yüzde kaydırıcıları", SURGU, "surgu"),
-      el("div", "baslik-alt", "Kendi kaydırıcılarım"),
-      ipucu("HTML ve CSS ile kendi kaydırıcını ekle. Yatay: programdaki ve telefondaki yüzde kaydırıcıları. Dikey: ekolayzırın bantları, listelerin ve sayfaların kaydırma çubukları, telefondaki yatay ızgaranın kaydırıcıları. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
-      ...[["kendi_yatay", "Yatay: yüzde kaydırıcıları"], ["kendi_dikey", "Dikey: ekolayzır, kaydırma çubukları ve telefondaki yatay ızgara"]].map(([tur, yazi]) =>
-        ikili(yazi, [tur], (h, ciz) => kendiBolum(tur, h, ciz), aciklama(yazi, "etiket"))),
-      el("div", "baslik-alt", "Arka plan"), arkaPlan(),
-      el("div", "baslik-alt", "Dene: üzerine gel, tıkla"), dene, satir));
+    const genis = k => { k.classList.add("genis"); return k; };
+    const kendi = (tur, ...ek) => ikili(TASARIM[tur].baslik, [tur, ...ek], (h, ciz) => kendiBolum(tur, h, ciz), ciz => dugme(`＋  ${TASARIM[tur].yeni}…`, "", () => tasarimDuzenle(tur, null, ciz, t)));
+    const SEKMELER = {
+      "Renkler": [genis(kart("Renkler", uyumNot, renkler()))],
+      "Tasarım": [genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
+      "Yazı tipi": [genis(kart("Yazı tipi", ikili("Yazı tipi", ["font"], yaziTipi)))],
+      "Düğmeler": [
+        kart("Üzerine gelince", ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
+          ikiliSecim("Animasyon", USTUNE, "ustune"), ikiliListe("Animasyon şekli", SEKIL, "ustune_sekil"), ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms),
+          ikiliAyar("En uzun süre", "ustune_enuzun", 0, 30, x => x ? x + " sn" : "Sınırsız"), ikiliAyar("Parlama", "hover", 0, 100, yuzde)),
+        kart("Tıklayınca", ikiliSecim("Animasyon", BASINCA, "basinca"), ikiliListe("Animasyon şekli", SEKIL, "basinca_sekil"), ikiliAyar("Animasyon süresi", "basinca_ms", 0, 400, ms), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde)),
+        kart("Dene", dene, satir),
+        kart("Kendi düğmelerim", ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."),
+          kendi("kendi", "kendi_renk", "kendi_kose", "kendi_hareket"))],
+      "Kaydırıcılar": [
+        kart("Yatay kaydırıcılar", ipucu("Programdaki ve telefondaki yüzde kaydırıcıları. HTML ve CSS ile kendi kaydırıcını da ekleyebilirsin; ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar."),
+          ikiliSecim("Görünüm", SURGU, "surgu"), kendi("kendi_yatay")),
+        kart("Dikey kaydırıcılar", ipucu("Listelerin ve sayfaların kaydırma çubukları. Kendi tasarımın bunlarla birlikte ekolayzırın bantlarında ve telefondaki yatay ızgaranın kaydırıcılarında da kullanılır."),
+          ikiliSecim("Görünüm" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"), kendi("kendi_dikey"))],
+      "Arka plan": [genis(kart("Arka plan", arkaPlan()))],
+    };
+    const duzen = el("div", "tema-sayfa"), sag = el("div", "tema-sag"), ust = el("section", "kart tema-ust"), sekmeler = el("div", "dizi esit tema-sekmeler"), icerik = {};
+    const sekmeAc = ad => {
+      acikSekme = ad;
+      for (const [k, d] of Object.entries(icerik)) {
+        d.hidden = k !== ad;
+        d.sekme.classList.toggle("secili", k === ad); d.sekme.setAttribute("aria-selected", k === ad);
+      }
+    };
+    sekmeler.setAttribute("role", "tablist"); sekmeler.style.setProperty("--n", Object.keys(SEKMELER).length);
+    for (const [k, paneller] of Object.entries(SEKMELER)) {
+      const d = icerik[k] = el("div", "tema-sekme"), b = d.sekme = dugme(k, "", () => sekmeAc(k));
+      b.setAttribute("role", "tab"); d.setAttribute("role", "tabpanel"); d.setAttribute("aria-label", k);
+      d.append(...paneller);
+      d.addEventListener("ac", () => sekmeAc(k));      // aramadan gelindi (ortak.js: panelAc)
+      sekmeler.append(b);
+    }
+    sekmeAc(acikSekme);
+    ust.append(el("h2", null, "Seçili tema"), adSatiri,
+      ipucu("PC + mobil kutucuğu açıkken ayar hem bilgisayarda hem telefonda geçerlidir. Kapatınca altında telefonun kendi ayarı açılır; o ayar burada önizlenmez, Kaydet'e basınca telefonda görünür."), sekmeler);
+    sag.append(ust, ...Object.values(icerik));
+    duzen.append(kart("Temalar", liste, dugmeler, uyumKutu, we), sag);
     kok.replaceChildren(duzen);
     listeCiz();
   }

@@ -152,6 +152,7 @@ async function panelAc(sayfa, panel, git) {
   for (let i = 0; panel && i < 40 && kok.dataset.sayfa === sayfa; i++) {
     const k = [...kok.querySelectorAll(".kart > h2, .kart .baslik-alt")].find(h => baslikYazi(h) === panel)?.closest(".kart");
     if (k) {
+      k.dispatchEvent(new Event("ac", { bubbles: true }));      // gizli sekmedeyse sayfası onu açar
       if (k.classList.contains("katli")) k.querySelector(":scope > h2 > .kat").click();
       k.scrollIntoView({ block: "start" });
       k.classList.add("vurgula");
