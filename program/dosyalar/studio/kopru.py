@@ -27,7 +27,7 @@ from .reklam import ads_enabled, TEST_ADS
 from . import ses_eklenti
 from .ses_cikis import OUTPUTS
 from .sistem import autostart_enabled, ekrandan_renk, missing_packages, relaunch, set_autostart
-from .tema import TASARIMLAR, theme_full, UI_CHOICES
+from .tema import DONGU, EGRILER, TASARIMLAR, theme_full, UI_CHOICES
 from .tepkiler import INPUT
 from .ham_girdi import input_devices
 from . import dpi as _dpi
@@ -252,6 +252,13 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         css["--kart-dolu"] = t["card"][:7]                 # pencere ve menüler: kart şeffaf olsa da okunur
         css["--cam-cizgi"] = t["line"]
         css["--gecis"] = f"{t['anim_ms']}ms"
+        css["--basinca-sure"] = f"{t['basinca_ms']}ms"
+        css["--ustune-egri"], css["--basinca-egri"] = EGRILER[t["ustune_sekil"]], EGRILER[t["basinca_sekil"]]
+        tur, sinir = t["anim_ms"] * DONGU.get(t["ustune"], 1), t["ustune_enuzun"] * 1000
+        if tur and sinir:
+            tur = min(tur, sinir)
+        css["--ustune-tur"] = f"{tur}ms"
+        css["--ustune-tekrar"] = str(sinir // tur) if tur and sinir else "infinite"      # tam tur: yarıda kesilip sıçramaz
         css["--ustune"] = str(1 + t["hover"] / 100)
         css["--basinca"] = str(1 - t["press"] / 100)
         css["--dugme-cerceve"] = f"{t['outline']}px"

@@ -162,14 +162,14 @@ def gez():
         # "PC + mobil": kutucuk kapanınca telefonun ayarı açılır, değişikliği PC'yi değiştirmez; açılınca kalkar
         I="[...document.querySelectorAll('.ikili')].find(k=>k.textContent.startsWith('%s'))"
         K=I%"Kartlar"; U=I%"Üzerine gelince"
-        bekle("document.querySelectorAll('.ikili > .onay input:checked').length==14", "PC + mobil kutucukları yok")
+        bekle("document.querySelectorAll('.ikili > .onay input:checked').length==18", "PC + mobil kutucukları yok")
         js(K+".querySelector('.onay input').click()"); js(U+".querySelector('.onay input').click()")
         assert js(K+".querySelectorAll('input[type=range]').length")==2 and js(U+".querySelectorAll('.dizi.esit').length")==2
         kose=js("document.documentElement.style.getPropertyValue('--kose')")
         js("(()=>{const g="+K+".querySelectorAll('input[type=range]')[1];g.value=100;g.dispatchEvent(new Event('input',{bubbles:true}))})()")
         js(U+".querySelectorAll('.dizi.esit')[1].children[7].click()")
         js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Kaydet').click()")
-        bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==12", "ayrı telefon ayarı kaydedilmedi")
+        bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==16", "ayrı telefon ayarı kaydedilmedi")
         assert app.user_themes[-1]["colors"]["mobil"]=={"kart_kose": 100, "ustune": "salla"}, app.user_themes[-1]["colors"]["mobil"]
         assert js("document.documentElement.style.getPropertyValue('--kose')")==kose and js("document.body.dataset.ustune")=="yuksel"
         js(K+".querySelector('.onay input').click()")

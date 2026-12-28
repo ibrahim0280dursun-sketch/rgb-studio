@@ -7,6 +7,7 @@
 sayfalar.tema = (() => {
   const USTUNE = { yuksel: "Yüksel", buyu: "Büyü", isilda: "Işılda", supur: "Süpür", dol: "Dol", cerceve: "Çerçeve", nabiz: "Nabız", salla: "Salla", egil: "Eğil", altcizgi: "Alt çizgi", golge: "Sert gölge", ucboyut: "Üç boyut", zipla: "Zıpla", gokkusagi: "Gökkuşağı", yok: "Yok" };
   const BASINCA = { kucul: "Küçül", bas: "Bas", sisir: "Şişir", cevir: "Çevir", halka: "Halka", dalga: "Dalga", yaylan: "Yaylan", titre: "Titre", flas: "Flaş", gom: "Göm", don: "Dön", sek: "Sek", negatif: "Negatif", tara: "Tara", yok: "Yok" };
+  const SEKIL = { kendi: "Kendi hâli", duz: "Düz", yumusak: "Yumuşak", hizlanan: "Hızlanan", yavaslayan: "Yavaşlayan", keskin: "Keskin", yayli: "Yaylı", gerilen: "Gerilen", esnek: "Esnek", adimli: "Adımlı" };
   const arka = () => ({ duz: "Düz", aurora: "Aurora", spektrum: "Spektrum", ...(durumu.we_tema ? { we: "Wallpaper Engine…" } : {}) });
   let kok = null, v = null;                   // v: Python'daki liste (temalar, secili, fontlar)
   let ad = "", benim = false, t = null;       // düzenlenen tema; t: bütün ayarları (tema.theme_full)
@@ -415,7 +416,7 @@ sayfalar.tema = (() => {
     not = aciklama("");
     kirlet(false);
 
-    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x;
+    const kose = x => x === 0 ? "Köşeli" : x === 100 ? "Yassı" : "%" + x, yuzde = x => "%" + x, ms = x => x ? x + " ms" : "Kapalı";
     const kendiBas = el("div");
     kendiBas.append(el("div", "baslik-alt", "Kendi düğmelerim"),
       ipucu("HTML ve CSS ile kendi düğmeni ekle; bütün düğmeler o görünümü alır. Ekleme penceresinde hazır bir örnek ve neyi nasıl değiştireceğin yazar. Tasarım temayla birlikte saklanır ve paylaşılır."));
@@ -432,9 +433,12 @@ sayfalar.tema = (() => {
       ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose),
       ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px"),
       el("div", "baslik-alt", "Düğme animasyonları"),
-      ikiliSecim("Üzerine gelince", USTUNE, "ustune"), ikiliAyar("Parlama", "hover", 0, 100, yuzde),
-      ikiliSecim("Tıklayınca", BASINCA, "basinca"), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde),
-      ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, x => x ? x + " ms" : "Kapalı"),
+      ipucu("Animasyon şekli hareketin nasıl hızlanıp yavaşladığıdır; Kendi hâli, her animasyonun kendi şeklidir. En uzun süre, durmadan tekrarlayan Nabız, Zıpla ve Gökkuşağı içindir: süre dolunca animasyon durur, düğmeye yeniden gelince baştan başlar."),
+      ikiliSecim("Üzerine gelince", USTUNE, "ustune"), ikiliSecim("Üzerine gelince: animasyon şekli", SEKIL, "ustune_sekil"),
+      ikiliAyar("Animasyon süresi", "anim_ms", 0, 400, ms), ikiliAyar("En uzun süre", "ustune_enuzun", 0, 30, x => x ? x + " sn" : "Sınırsız"),
+      ikiliAyar("Parlama", "hover", 0, 100, yuzde),
+      ikiliSecim("Tıklayınca", BASINCA, "basinca"), ikiliSecim("Tıklayınca: animasyon şekli", SEKIL, "basinca_sekil"),
+      ikiliAyar("Animasyon süresi", "basinca_ms", 0, 400, ms), ikiliAyar("Koyulaşma", "press", 0, 100, yuzde),
       ikili("Kendi düğmelerim", ["kendi", "kendi_renk", "kendi_kose", "kendi_hareket"], (h, ciz) => kendiBolum("kendi", h, ciz), kendiBas),
       el("div", "baslik-alt", "Kaydırıcılar"),
       ikiliSecim("Dikey: sayfaların kaydırma çubuğu" + (t.kendi_dikey ? " (şimdi kendi tasarımın kullanılıyor)" : ""), SURGU, "cubuk"),
