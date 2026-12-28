@@ -2,7 +2,7 @@ import os as _os, tempfile as _tf
 _TEST = _os.path.dirname(_os.path.abspath(__file__))
 _PROG = _os.path.join(_os.path.dirname(_TEST), "program", "dosyalar")
 _TMP = _tf.gettempdir()
-import importlib.machinery, sys, types, time, multiprocessing as mp
+import importlib.machinery, sys, threading, types, time, multiprocessing as mp
 LOGFILE=_os.path.join(_TMP, "fan_ctrl_log.txt"); open(LOGFILE,"w").close()
 class Ctrl:
     def __init__(s,name): s.name=name
@@ -81,6 +81,25 @@ if __name__=="__main__":
     son=time.time()+15
     while time.time()<son and not F.snapshot()[0]: time.sleep(0.1)
     t={f["name"]:f.get("target") for f in F.snapshot()[0]}; assert F.proc is not eski and t.get("GPU Fan")==30, t
+    # kayıtlı ayar varken kimse sormasa da süreç kapanmaz; bütün fanlar BIOS'tayken istek kesilince kapanır, yeni istekte açılır
+    def bekle(kosul):
+        son=time.time()+15
+        while time.time()<son and not kosul(): time.sleep(0.05)
+        assert kosul()
+    p=F.proc; F.istendi-=1000; F._bekci_turu(); assert F.proc is p and p.is_alive()
+    for ad in kayitli: F.set_cfg(ad, mode="BIOS")
+    F.start(); F._bekci_turu(); assert p.is_alive()                     # yeni soruldu
+    F.istendi-=1000; F._bekci_turu(); assert not p.is_alive() and F.snapshot()==([],{},None) and F.loads=={}
+    assert set(open(LOGFILE).read().splitlines()[-3:])=={x+"=default" for x in kayitli}
+    F._bekci_turu(); assert F.proc is p                                 # kendiliğinden açılmaz
+    F.start(); bekle(lambda: F.snapshot()[0])
+    # kapanma ile yeni istek aynı anda: istek kapanmanın bitmesini bekler, süreç açık kalır
+    p=F.proc; asil=F.stop; istek=threading.Thread(target=F.start)
+    def yavas(): istek.start(); time.sleep(0.3); return asil()
+    F.stop=yavas; F.istendi-=1000; F._bekci_turu(); del F.stop
+    istek.join(10); assert not p.is_alive() and F.proc is not p and F.proc.is_alive()
+    for ad in kayitli: F.set_cfg(ad, mode="Sabit", pct=50)
+    bekle(lambda: [f.get("target") for f in F.snapshot()[0] if f["can_control"]]==[50]*3)
     # kapanınca bekçi yeniden açmaz
     acik.clear()
     assert F.stop(wait=4) is True

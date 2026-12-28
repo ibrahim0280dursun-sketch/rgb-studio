@@ -26,6 +26,7 @@ FAN_PRESETS = {                                          # °C -> fan %
 }
 PANIC_TEMP = 85.0            # bu sıcaklıkta ilgili fanlar %100
 FAN_REWRITE = 10.0           # sn: hedef değişmese de yeniden yazılır (uyku / BIOS / başka program fanı geri almış olabilir)
+FAN_BOSTA = 60.0            # sn: bütün fanlar BIOS'tayken bu kadar süre kimse sormazsa süreç kapanır
 DISK_OKUMA = 30.0           # sn: disk sıcaklığı yavaş değişir, her turda sorulmaz
 FAN_MIN = {"pump": 50, "cpu": 30, "case": 20, "gpu": 30}
 
@@ -295,10 +296,12 @@ class FanManager:
         self.error = None
         self.proc = None
         self.conn = None
+        self.istendi = 0.0               # son start(): sayfa ve telefon fan bilgisini hep onunla ister
         self.izin = True                  # Fan kontrolü kapatıldıysa False (ozellikler.py): süreç açılmaz
 
     def start(self):
         with self.io:
+            self.istendi = time.monotonic()
             if not self.izin or (self.proc is not None and self.proc.is_alive()):
                 return
             import multiprocessing as mp
@@ -312,7 +315,8 @@ class FanManager:
             threading.Thread(target=self._reader, args=(parent,), daemon=True).start()
 
     def follow(self, saved, alive):
-        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar."""
+        """Program açılırken: kayıtlı ayarları yükler; BIOS dışında ayar varken fan sürecini hep açık tutar,
+        yokken kimse sormuyorsa kapatır."""
         with self.lock:
             self.cfg = {k: dict(v) for k, v in saved.items()}
 
@@ -320,16 +324,24 @@ class FanManager:
             if not is_admin() or importlib.util.find_spec("HardwareMonitor") is None:
                 return                     # süreç zaten çalışamaz; nedenini Fan sayfası gösterir
             while alive():
-                with self.lock:
-                    need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
-                if need:
-                    self.start()
+                self._bekci_turu()
                 for _ in range(20):
                     if not alive():
                         return
                     time.sleep(0.5)
 
         threading.Thread(target=watch, daemon=True).start()
+
+    def _bekci_turu(self):
+        with self.io:                      # kapanırken gelen istek bekler, sonra start() yeniden açar
+            with self.lock:
+                need = any(c.get("mode", "BIOS") != "BIOS" for c in self.cfg.values())
+            if need:
+                self.start()
+            elif self.proc is not None and self.proc.is_alive() and time.monotonic() - self.istendi >= FAN_BOSTA:
+                self.stop()
+                with self.lock:            # yeniden açılınca eski dereceler görünmesin
+                    self.fans, self.temps, self.loads = [], {}, {}
 
     def _reader(self, conn):
         while True:

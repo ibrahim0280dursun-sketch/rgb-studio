@@ -1,0 +1,2 @@
+- Fan kontrolü daha az işlemci kullanır: disk sıcaklıkları artık her saniye değil 30 saniyede bir okunur. İşlemci, ekran kartı ve anakart yine her saniye okunur; bir fan eğrisi disk sıcaklığına bakıyorsa o disk de.
+- Bütün fanlar BIOS'tayken fan bilgisine bir dakika bakan olmazsa arka plandaki fan süreci kapanır, bakılınca kendiliğinden açılır. Kayıtlı fan ayarı varken hep açık kalır.

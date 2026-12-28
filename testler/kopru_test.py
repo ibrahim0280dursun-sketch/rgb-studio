@@ -131,6 +131,10 @@ k.yuzde100(None)
 assert abs(r.speed_from_pct(1) - 1000 / 9990) < 1e-6 and r.intensity_tau(100) == 0 and abs(r.intensity_tau(1) - 1.8) < 1e-6    # varsayılan: eski davranış
 assert r.set_slider_max({"speed_ms": 400})["speed_min_ms"] == 12000                           # eski kayıt: %1 = otuzda bir
 k.yuzde100(None)
+# fan bilgisini isteyen her yol FAN.start'tan geçer: boştaki fan sürecini kapatan sayaç orada yenilenir
+istek=[]; eski=r.FAN.start; r.FAN.start=lambda: istek.append(1)
+k.fan(); k.fan_ayar("Fan 1", {"mode": "BIOS"}); k.fan_gizle("Fan 1", False); k.fan_ad("Fan 1", ""); r.FAN.start=eski
+assert len(istek) == 4, istek
 app._quit(); time.sleep(0.3)
 assert not hatalar, hatalar
 print("KÖPRÜ TESTİ OK"); sys.stdout.flush()
