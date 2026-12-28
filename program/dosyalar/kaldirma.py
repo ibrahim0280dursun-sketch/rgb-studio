@@ -104,6 +104,7 @@ def close_app():
     ses_eklentisini_kaldir()
     kamerayi_kaldir()
     ek_ekrani_kaldir()
+    oyun_dosyasini_sil()
 
 
 def ses_eklentisini_kaldir():
@@ -142,6 +143,17 @@ def ek_ekrani_kaldir():
     except Exception as e:
         hata = str(e)
     line(f"  Ek ekran sürücüsü kaldırılamadı ({hata})." if hata else "  Ek ekran sürücüsü kaldırıldı.")
+
+
+def oyun_dosyasini_sil():
+    """Oyun ışıkları açıksa CS2'nin klasöründeki dosyamızı siler."""
+    try:
+        from studio import oyun_isik
+        hata = oyun_isik.dosyayi_sil()
+    except Exception as e:
+        hata = str(e)
+    if hata:
+        line(f"  {hata}")
 
 
 def remove_shortcuts_and_autostart():

@@ -619,6 +619,13 @@ sayfalar.isiklar = (() => {
     cikti.push(baslik("Kilit tuşları (klavye)"), ipucu("Açıkken o tuş seçtiğin renkte yanık kalsın (program arka plandayken de):"), tuslar, renkler,
       el("p", "aciklama metin", k.bilgi),
       dugme("Klavyede göster", "kucuk tam ust-bosluk", async () => { if (!(await py("kilit_goster"))) bilgi("Cihazlarında kilit tuşu LED'i bulunamadı."); }));
+    const o = v.oyun, oyunlar = el("div", "dizi uc kilit-tuslar");
+    for (const [a, ad, acik] of o.tepkiler) oyunlar.append(onayKutusu(ad, acik, x => uygula("oyun_isik", a, x)));
+    cikti.push(baslik("Oyun (CS2)"), onayKutusu("Işıklar oyuna tepki versin", o.acik, x => uygula("oyun_isik", "acik", x)),
+      ipucu("Can azaldıkça bütün ışıklar kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir."));
+    if (o.hata) cikti.push(el("p", "kotu", o.hata));
+    else if (o.acik) cikti.push(not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur."));
+    if (o.acik) cikti.push(oyunlar);
     return cikti;
   }
 

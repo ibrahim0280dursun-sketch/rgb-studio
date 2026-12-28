@@ -131,8 +131,9 @@ for var, hata, beklenen in ((False, "", ""), (True, "", "kaldırıldı"), (True,
         k.ek_ekrani_kaldir()
     assert cagri == ["kaldir"] * var and len(yazi) == var and beklenen in "".join(yazi), (var, hata)
 with mock.patch.object(k, "programi_kapat"), mock.patch.object(k, "powershell", return_value=subprocess.CompletedProcess([], 0, "", "")), \
-     mock.patch.object(k, "ses_eklentisini_kaldir") as g, mock.patch.object(k, "kamerayi_kaldir") as g2, mock.patch.object(k, "ek_ekrani_kaldir") as g3:
-    k.close_app(); assert g.called and g2.called and g3.called
+     mock.patch.object(k, "ses_eklentisini_kaldir") as g, mock.patch.object(k, "kamerayi_kaldir") as g2, mock.patch.object(k, "ek_ekrani_kaldir") as g3, \
+     mock.patch.object(k, "oyun_dosyasini_sil") as g4:
+    k.close_app(); assert g.called and g2.called and g3.called and g4.called
 # --- RGB Studio.exe denemesi yalnızca kurduğumuz paketleri ister (14.77'de kalkan paket kalmıştı: temiz kurulum exe'yi siliyordu)
 import kurulum as ku
 assert set(ku.EXE_DENEMESI.rpartition("import ")[2].split(", ")) <= {"numpy", "webview"} and {"numpy", "pywebview"} <= {p for p, _ in ku.PACKAGES}

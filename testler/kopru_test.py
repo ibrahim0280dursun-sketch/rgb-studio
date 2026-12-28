@@ -104,6 +104,17 @@ genel=v["mod"]; mod2=next(m["k"] for b in v["bolumler"] for m in b["modlar"] if 
 v=k.sec(bl[:1]); assert v["secili"]==bl[:1]
 v=k.mod_uygula(mod2); assert v["hedef"]==mod2 and v["mod"]==genel and app.zone_modes.get(bl[0])==mod2, (v["hedef"], v["mod"])
 k.mod_uygula(genel); k.sec([]); assert bl[0] not in app.zone_modes
+import tempfile
+from unittest import mock
+from studio import oyun_isik as oi
+_cfg=tempfile.mkdtemp()
+with mock.patch.object(oi,"cs2_klasorleri",lambda: [_cfg]):      # oyun ışıkları: açınca dosya gelir, tek tepki kapanır, kapatınca dosya gider; anahtar sayfaya gitmez
+    assert k.isiklar()["oyun"]["acik"] is False
+    v=k.oyun_isik("acik", True); a0=app.s["oyun_isik"]["anahtar"]; assert v["oyun"]["acik"] and not v["oyun"]["hata"] and os.listdir(_cfg)==[oi.CS2_DOSYA] and a0 not in json.dumps(v)
+    v=k.oyun_isik("can", False); assert ["can","Can",False] in v["oyun"]["tepkiler"] and app.s["oyun_isik"]["anahtar"]==a0 and r.load_settings()["oyun_isik"]["can"] is False
+    k.oyun_isik("anahtar", True); assert app.s["oyun_isik"]["anahtar"]==a0
+    v=k.oyun_isik("acik", False); assert not v["oyun"]["acik"] and os.listdir(_cfg)==[] and app.s["oyun_isik"]["can"] is False
+os.rmdir(_cfg)
 v=k.tepki_sure("ms", 99); assert v["tepki"]["sure"]["ms"]==[10.0, True] and app.react_time=={"kb": None, "ms": 10.0}       # 13.20: tuş ışığının süresi
 v=k.tepki_sure("ms", 0); assert v["tepki"]["sure"]["ms"]==[.6, False] and r.react_life(r.KB_WAVE)==1.8 and r.react_life(r.KB_WAVE, 3)==3
 G=r.lock_flash_power; assert G(0,True)==(0,True) and 0<G(.2,True)[0]<1 and G(.42,True)==(1,False) and 0<G(.7,True)[0]<1 and G(2,True)[0]==0       # açılınca yavaşça yanar

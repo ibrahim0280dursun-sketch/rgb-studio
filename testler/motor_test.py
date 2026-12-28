@@ -209,6 +209,53 @@ assert r.KB_REACTIONS[:3]==r.MOUSE_REACTIONS[:3]==("Kapalı","Mod değiştir","R
 app._set_reaction("kb","Kapalı"); app._set_reaction("ms","Kapalı")
 ok.append("tuş ışığı, satır, dalga, fare, tekrar, kendi rengi")
 
+# --- oyun ışıkları: örnek CS2 verisi gerçek sunucuya gönderilir; can, ölüm, olaylar, geçersiz veri, oyunun kapanması
+import http.client
+from studio import oyun_isik as oi
+eski_oi=(app.react_kb, app.react_ms, app.effect_cls, [dict(x) for x in app.palette], app.speed_pct, app.bright_pct, app.intensity)
+app._set_reaction("kb", "Kapalı"); app._set_reaction("ms", "Kapalı"); efekt(r.Static); palet((0,0,200)); app._set_sliders(50,100,100)
+cfg=tempfile.mkdtemp(prefix="rgb_cs2_"); dosya=os.path.join(cfg, oi.CS2_DOSYA); steel=os.path.join(cfg,"gamestate_integration_steelseries.cfg"); open(steel,"w").close()
+oa=oi.oyun_ayari({}); assert not oa["acik"] and all(oa[t] for t,_ in oi.OYUN_TEPKILERI); oa["acik"]=True
+def veri(can=100, oldurme=0, ben="1", bomba=None, kazanan=None, anahtar=None, no=730):
+    return {"provider":{"name":"Counter-Strike: Global Offensive","appid":no,"steamid":"1"}, "auth":{"token":anahtar or oa["anahtar"]},
+            "player":{"steamid":ben,"team":"CT","activity":"playing","state":{"health":can,"armor":0,"round_kills":oldurme}},
+            "round":{"phase":"live", **({"bomb":bomba} if bomba else {}), **({"win_team":kazanan} if kazanan else {})}}
+def yolla(d, ham=None):
+    h=http.client.HTTPConnection("127.0.0.1", oi.OYUN._sunucu.server_address[1], timeout=5)
+    h.request("POST","/",ham if ham is not None else json.dumps(d)); kod=h.getresponse().status; h.close(); return kod
+with mock.patch.object(oi,"cs2_klasorleri",lambda: [cfg]), mock.patch.object(oi,"OYUN_SUS",1.0):
+    assert bekle(lambda: renk(fare)==(0,0,200)==renk(fan1)), renk(fare)
+    assert oi.OYUN.uygula(oa, app.wake)=="" and oi.OYUN._sunucu.server_address[0]=="127.0.0.1"
+    assert f'"http://127.0.0.1:{oi.OYUN._sunucu.server_address[1]}/"' in open(dosya).read() and oa["anahtar"] in open(dosya).read()
+    # can: doluyken mod olduğu gibi, azaldıkça bütün cihazlar kırmızıya döner
+    assert yolla(veri())==200; time.sleep(.15); assert renk(fare)==(0,0,200)
+    assert yolla(veri(50))==200 and bekle(lambda: renk(fare)==renk(fan1)==renk(kb)==(127,0,100), .5), renk(fare)
+    assert yolla(veri(10))==200 and bekle(lambda: renk(fare)[0]>220 and renk(fare)[2]<30, .5), renk(fare)
+    # geçersiz veri işlenmez ve son durumu değiştirmez
+    for d in (veri(100,anahtar="yanlış"), veri(100,no=570), veri(500), veri("9"), veri(True), veri(100,oldurme=-1), [], {"auth":[]}): assert yolla(d)==403, d
+    for ham, kod in ((b"{bozuk",400), (b"\xff\xfe",400), (b"",413), (b" "*(oi.EN_COK_BAYT+1),413)): assert yolla(None,ham)==kod, kod
+    assert oi.OYUN._can==10
+    # ölüm: kısa beyaz ışık, sonra mod; izlenen oyuncunun canı bizim ışığımızı değiştirmez
+    assert yolla(veri(0))==200 and bekle(lambda: min(renk(fare))>150, .5), renk(fare)
+    for _ in range(4): time.sleep(.5); yolla(veri(20,ben="2"))
+    assert bekle(lambda: renk(fare)==(0,0,200), .5), renk(fare)
+    # oyun kapanınca (veri kesilince) önceki ışıklar geri gelir; oyun yeniden açılınca süren durum olay sayılmaz
+    yolla(veri(20)); assert bekle(lambda: renk(fare)[0]>150, .5)
+    assert bekle(lambda: renk(fare)==renk(fan1)==(0,0,200), 2), renk(fare)
+    yolla(veri(100,3,bomba="planted",kazanan="T")); assert not oi.OYUN._olaylar
+    # tepkiler tek tek kapatılır
+    yolla(veri(100,3)); yolla(veri(100,4,bomba="planted",kazanan="CT")); yolla(veri(0,4,bomba="planted",kazanan="CT"))
+    t=time.perf_counter(); renkler=lambda: {c for c,_ in oi.OYUN.katman(t)}; R_=oi.OYUN_OLAYLARI
+    acik={"olum":{R_["olum"][0]}, "oldurme":{R_["oldurme"][0]}, "bomba":{R_["bomba"][0]}, "raunt":{R_["kazandi"][0]}}
+    assert renkler()==set().union(*acik.values())
+    for ad, c in acik.items(): oi.OYUN._ayar[ad]=False; assert not renkler()&c, ad; oi.OYUN._ayar[ad]=True
+    yolla(veri(30)); t=time.perf_counter(); assert oi.CAN_RENGI in renkler(); oi.OYUN._ayar["can"]=False; assert oi.CAN_RENGI not in renkler()
+    # kapatılınca dosyamız silinir (başkasınınki kalır), sunucu durur
+    assert oi.OYUN.uygula({**oa,"acik":False}, app.wake)=="" and os.listdir(cfg)==[os.path.basename(steel)] and oi.OYUN._sunucu is None and oi.OYUN.katman(t)==[]
+with mock.patch.object(oi,"cs2_klasorleri",lambda: []): assert "bulunamadı" in oi.OYUN.uygula(oa, app.wake) and oi.OYUN._sunucu is None
+oi.OYUN.uygula({}, app.wake); shutil.rmtree(cfg)
+app._set_reaction("kb", eski_oi[0]); app._set_reaction("ms", eski_oi[1]); efekt(eski_oi[2]); app.palette=eski_oi[3]; app._sync_palette(); app._set_sliders(*eski_oi[4:6], eski_oi[6]*100)
+ok.append("oyun ışıkları (CS2: can, ölüm, kapanma)")
 # --- kilit tuşları: durum kancadan izlenir, kalıcı renk ve yanıp sönme, klavyenin kendi göstergesi
 assert r.lock_led_map(["a","num lock","x","num lock led","caps_lock"])=={"num":[1,3],"caps":[4]}
 assert r.lock_led_index({"capslock":4},"caps")==4 and r.lock_led_index({"scrlk":2},"scroll")==2 and r.lock_led_index({"numpad 1":4},"num") is None

@@ -2,7 +2,7 @@
 Tepkiler, kısayollar ve kilit tuşları kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, modlar, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, modlar, oyun_isik, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import base64
@@ -14,6 +14,7 @@ from .ayarlar import animasyon_dosyasi, to_hex, tr_key
 from .efektler import color_badge
 from .ekran_rengi import AnimasyonIsik, DOSYA_FPS, DUVAR, EKRAN, EkranRengi, SATIR, SECIM, SUTUN
 from .modlar import DENEME
+from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
 from .oyunlar import OYUNLAR
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
@@ -94,7 +95,7 @@ class KopruIsik:
                            "mod": a._mode_name(next(iter(mk))) if len(mk) == 1 and None not in mk else "genel mod"})
         with a.lock:
             scene = a.scene_ui
-        hidden = set(a.s.get("hidden_zones") or [])
+        hidden, oyun = set(a.s.get("hidden_zones") or []), oyun_ayari(a.s)
         return {
             "mod": a.mode_key, "mod_adi": a._mode_name(a.mode_key), "hedef": target,
             "hedef_benim": a._custom(target) is not None, "hedef_atolye": a._mode_cls(target) is atolye.KatmanliEfekt,
@@ -121,6 +122,7 @@ class KopruIsik:
                                "sinir": [REACT_MIN, REACT_MAX]},
                       "gecis": a.color_switch, "renkler": [{"rgb": to_hex(c), "on": True} for c in a.react_colors],
                       "hata": INPUT.error or ""},
+            "oyun": {"acik": oyun["acik"], "hata": OYUN.hata, "tepkiler": [[t, ad, oyun[t]] for t, ad in OYUN_TEPKILERI]},
             "kisayollar": [{"tuslar": hotkey_label(h["keys"]), "eylem": dict(HOTKEY_ACTIONS).get(h.get("action"), "?"),
                             "k": h.get("action")} for h in a.hotkeys],
             "eylemler": [list(x) for x in HOTKEY_ACTIONS],

@@ -1,11 +1,12 @@
-"""Kopru'nun Işıklar sayfasındaki Tepkiler sekmesi: tuş / tık tepkileri, kısayollar, kilit tuşları.
+"""Kopru'nun Işıklar sayfasındaki Tepkiler sekmesi: tuş / tık tepkileri, oyun tepkileri, kısayollar, kilit tuşları.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, kopru_isik, tepkiler
+Bağlı olduğu modüller: ayarlar, kopru_isik, oyun_isik, tepkiler
 """
 
 from .ayarlar import to_hex
 from .kopru_isik import _renkler, _rgb
+from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
 from .tepkiler import clean_react_time, hotkey_label, INPUT, KB_REACTIONS, MOUSE_REACTIONS
 
 
@@ -75,6 +76,16 @@ class KopruTepki:
 
     def kisayol_tani(self):
         return self._app._save_key_diag()
+
+    def oyun_isik(self, anahtar, acik):
+        """Oyun ışıklarını ("acik") ya da tepkilerinden birini açar / kapatır."""
+        a = self._app
+        if anahtar == "acik" or anahtar in dict(OYUN_TEPKILERI):
+            with self._ozellik_kilit:
+                a.s["oyun_isik"] = {**oyun_ayari(a.s), anahtar: bool(acik)}
+                OYUN.uygula(a.s["oyun_isik"], a.wake)
+            self._kaydet()
+        return self._isik()
 
     def kilit(self, anahtar, acik):
         a = self._app

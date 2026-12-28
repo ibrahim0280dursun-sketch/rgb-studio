@@ -3,7 +3,7 @@ tepsiyi, OpenRGB bekçisini, çakışma izleyiciyi, cihaz listesini, temaları v
 sayfa (arayuz/) buraya Kopru üzerinden ulaşır. Motora self.cmds ile komut gider, motor ve arka plan iş parçacıkları
 self.uiq'ya yazar (pencere.run boşaltır); ortak alanlar self.lock altında.
 
-Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, ozellikler, sahne,
+Bağlı olduğu modüller: ayarlar, dpi, duvar_studio, duzen, efektler, ekolayzir, fan, gorev_cubugu, guncelleme, ikon, isik_ayar, kayit, modlar, motor, oyun_isik, ozellikler, sahne,
 sarki_modlari, ses, ses_cikis, coklu_cikis, ses_eklenti, sistem, tema, tepkiler, tepsi, tuslar, yerlesim
 """
 
@@ -30,6 +30,7 @@ from .kayit import bir_kez, gunluk, write_log
 from .ekolayzir import eq_temizle
 from .coklu_cikis import COKLU
 from .ses_cikis import OUTPUTS
+from .oyun_isik import OYUN, oyun_ayari
 from . import gorev_cubugu, guncelleme, ozellikler, ses_eklenti, surec
 from .duvar_studio import kutuphane
 from .sistem import (find_conflicts, find_openrgb, launch_openrgb, openrgb_processes, ORGB_MODES,
@@ -197,6 +198,8 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         threading.Thread(target=guncelleme.drop_backup, daemon=True).start()   # açıldık: güncelleme yedeği gerekmez
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             threading.Thread(target=gorev_cubugu.baslat, daemon=True).start()
+        # kapalıyken de: ayarlar sıfırlandıysa oyunun klasöründe kalan dosya silinir
+        threading.Thread(target=OYUN.uygula, args=(oyun_ayari(self.s), self.wake), daemon=True).start()
         self._restore_buttons()
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
             threading.Thread(target=self._startup_setup, daemon=True).start()
