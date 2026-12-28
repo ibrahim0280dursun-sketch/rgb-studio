@@ -159,6 +159,8 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
         }
     }
 
+    private static final byte[] ONAY = new byte[2];        // kare alındı (boş olay listesi)
+
     /** Yalnızca arayüz iş parçacığında; ikinci çağrı bir şey yapmaz. */
     void kapat(String neden) {
         if (kapandi) return;
@@ -213,7 +215,7 @@ class EkEkran extends FrameLayout implements SurfaceHolder.Callback, TextureView
                     yer.clear();
                     yer.put(kare, 0, boy);
                     c.queueInputBuffer(i, 0, boy, System.nanoTime() / 1000, 0);
-                    yolla(new byte[2]);                    // onay
+                    yolla(ONAY);
                 }
             } finally {
                 dur[0] = true;
