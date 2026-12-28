@@ -111,6 +111,14 @@ k = kopru(); bitti(); assert degerler() == [30, 60, None] and app.s["kip_parlak"
 for kotu in ([1], {"A": 101}, {"A": "x"}, {"A": None}): assert "hata" in k.kip_kaydet({**iyi, "parlak": kotu}), kotu
 assert not k.kip_ac(kid)["liste"][0].get("parlak"); once_y = len(yazilan); k.kip_ac(kid); bitti(); assert len(yazilan) == once_y      # parlaklık seçilmemiş mod dokunmaz
 
+# Ekran parlaklığı özelliği (Sistem > Özellikler): kapanınca açık modun değiştirdiği ekran döner, sonra okunmaz ve yazılmaz; modun ayarı silinmez
+k.kip_ac(ka); bitti(); assert degerler() == [10, 60, None]; k.ozellik("parlaklik", False); bitti()
+assert hat["A"][1] == 50 and app.s["kip_parlak"] is None and k.ekran_parlaklik() == [] and k.kipler()["acik"] == ka
+k.kip_ac(ka); once_y = len(yazilan); k.kip_ac(ka); bitti(); assert len(yazilan) == once_y and app.s["kip_parlak"] is None
+try: k.ekran_parlaklik_ayar(["A"], 5); assert False
+except PermissionError: pass
+k.kip_ac(ka); k.ozellik("parlaklik", True); assert next(x for x in k.kipler()["liste"] if x["id"] == ka)["parlak"]["A"] == 10 and degerler() == [30, 60, None]
+
 # kısık ışık: parlaklık iner, kapanınca döner; kapalı ışık yanmaz
 for i in list(k.kipler()["liste"]): k.kip_sil(i["id"])
 app._set_sliders(bright=80); once = isik()

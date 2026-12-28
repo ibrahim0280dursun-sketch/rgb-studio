@@ -39,7 +39,7 @@ sayfalar.modlar = (() => {
       return satir(e, d);
     }));
 
-    const parlak = k.parlak = k.parlak || {}, parlaklik = el("div", "kip-form");
+    const parlakAcik = !durumu.kapali.includes("parlaklik"), parlak = k.parlak = k.parlak || {}, parlaklik = el("div", "kip-form");
     let isikli = null;
     const parlakCiz = () => parlaklik.replaceChildren(...(!isikli ? [el("p", "aciklama", "Ekranlar okunuyor…")] : kipIsikli(isikli, parlak).map(e => {
       if (e.v === null) return satir(e.ad, el("p", "aciklama", EKRAN_ISIK_YOK));
@@ -52,7 +52,7 @@ sayfalar.modlar = (() => {
       }
       return satir(e.ad, secim);
     })));
-    py("ekran_parlaklik").catch(() => []).then(l => { isikli = l || []; parlakCiz(); });
+    if (parlakAcik) py("ekran_parlaklik").catch(() => []).then(l => { isikli = l || []; parlakCiz(); });
 
     const eq = el("div", "kip-form"), eqCiz = () => eq.replaceChildren(v.eqler.length
       ? secenekler([{ k: "", ad: "Olduğu gibi" }, ...[...new Set([...v.eqler, ...(k.eq ? [k.eq] : [])])].map(a => ({ k: a, ad: a }))], k.eq || "", a => { k.eq = a; eqCiz(); })
@@ -102,7 +102,7 @@ sayfalar.modlar = (() => {
     isikCiz(); duvarCiz(); parlakCiz(); eqCiz(); acCiz(); otoCiz();
     govde.append(el("div", "baslik-alt", "Adı"), ad, el("div", "baslik-alt", "Işıklar"), isik,
       el("div", "baslik-alt", "Duvar kağıdı"), duvar,
-      el("div", "baslik-alt", "Ekran parlaklığı"), aciklama("Mod kapanınca ekran önceki parlaklığına döner.", "not"), parlaklik,
+      ...(parlakAcik ? [el("div", "baslik-alt", "Ekran parlaklığı"), aciklama("Mod kapanınca ekran önceki parlaklığına döner.", "not"), parlaklik] : []),
       el("div", "baslik-alt", "Ekolayzır"), aciklama("Mod açılınca o an kullanılan ses çıkışına uygulanır, kapanınca önceki ayarın döner. Mod açıkken bantları elle değiştirirsen senin ayarın kalır.", "not"), eq,
       el("div", "baslik-alt", "Açılacaklar"), aciklama("Sırayla açılır, sonuncusu önde kalır. Mod kapanınca açık kalırlar.", "not"), acilacak, ara, adaylar, ipucu,
       el("div", "baslik-alt", "Otomatik"), aciklama("Mod kendiliğinden açılır, bitince kapanır. Program saatten önce gelir. Elle açtığın moda karışmaz. Açılacaklar listesi otomatikte açılmaz, oyunu bölmesin.", "not"),
@@ -123,7 +123,7 @@ sayfalar.modlar = (() => {
   }
 
   function kipKarti(k) {
-    const acik = k.id === v.acik, s = kart(k.ad, el("p", "aciklama", kipOzeti(k, v.ekranlar, v.oto)));
+    const acik = k.id === v.acik, s = kart(k.ad, el("p", "aciklama", kipOzeti(k, v.ekranlar, v.oto, durumu.kapali)));
     const alt = el("div", "dizi esit");
     alt.append(dugme(acik ? "■  Kapat" : "▶  Aç", acik ? "secili" : "", async e => { e.target.disabled = true; if (!yaz(await py("kip_ac", k.id))) e.target.disabled = false; }),
       dugme("✎  Düzenle", "", () => duzenle(k)));

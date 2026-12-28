@@ -227,10 +227,12 @@ class KopruCihaz:
         return wled.ekli()
 
     def wled_bul(self):
-        return wled.bul()
+        return wled.bul() if self._acik("wled") else []
 
     def wled_ekle(self, ip):
         """IP'deki WLED'i OpenRGB'ye ekler; OpenRGB yeniden başlar."""
+        if not self._acik("wled"):
+            return {"hata": KAPALI}
         w = wled.bilgi(ip)
         if w is None:
             return {"hata": "Bu adreste WLED bulunamadı. Adresi ve şeridin aynı ağda açık olduğunu denetle."}

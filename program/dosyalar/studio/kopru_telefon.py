@@ -284,12 +284,16 @@ class KopruTelefon:
 
     # ---- monitörlerin parlaklığı (monitor.py): Cihazlar sayfası, telefonun Ekran sayfası ve kaydırıcısı, mod formları ----
     def ekran_parlaklik(self):
-        """[{"k", "ad", "v": % ya da None (ayarlanamıyor)}]"""
+        """[{"k", "ad", "v": % ya da None (ayarlanamıyor)}]; özellik kapalıysa boş (monitöre hiç sorulmaz)."""
+        if not self._acik("parlaklik"):
+            return []
         l = MONITOR.durum()
         return [{"k": m["k"], "ad": ad, "v": m["v"]} for m, ad in zip(l, self._ekran_adlari([m["kutu"] for m in l]))]
 
     def ekran_parlaklik_ayar(self, anahtarlar, v):
         """Beklemeden döner; monitöre arkada yazılır."""
+        if not self._acik("parlaklik"):
+            raise PermissionError(KAPALI)
         bagli = {m["k"] for m in MONITOR.durum()}
         MONITOR.ayarla({k: v for k in anahtarlar if k in bagli})
         return True
@@ -387,13 +391,18 @@ class KopruTelefon:
             self._app.s["deste"] = d
         return {**d, "imza": deste_mod.imza(d)}
 
+    def _izgara_izni(self):
+        if not self._acik("izgara"):
+            raise PermissionError(KAPALI)
+
     def deste(self):
+        self._izgara_izni()
         with self._deste_kilit:
             return self._deste_yaz(deste_mod.temizle(self._deste_al(), lambda ac: True))      # eski sürümde kaydedilmiş düzen yeni biçime geçer
 
     def _ondeki(self):
         """Öndeki programın adı; ızgarada hiçbir sayfa programa bağlı değilse None (telefona boşuna gitmesin)."""
-        return foreground_exe().lower() if self._deste_al().get("programlar") else None
+        return foreground_exe().lower() if self._acik("izgara") and self._deste_al().get("programlar") else None
 
     def hava(self, enlem, boylam):
         """Telefondaki hava widget'ı (gercek-hava.js seyrek sorar). Buradan sorulur: tarayıcı siteye sayfanın adresini, yani tüneli de yollardı."""
@@ -415,6 +424,7 @@ class KopruTelefon:
 
     def deste_kaydet(self, d):
         """d["imza"]: telefonun elindeki düzenin imzası; o arada değiştiyse kaydedilmez."""
+        self._izgara_izni()
         yeni, eski = self._deste_temiz(d), d.get("imza") if isinstance(d, dict) else None
         with self._deste_kilit:
             if eski and eski != deste_mod.imza(self._deste_al()):

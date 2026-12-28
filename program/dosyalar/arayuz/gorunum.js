@@ -478,14 +478,14 @@ const EKRAN_ISIK_YOK = "Bu ekranın parlaklığı buradan ayarlanamıyor. Monit�
 const kipIsikli = (ekranlar, parlak) => [...ekranlar, ...Object.keys(parlak).filter(k => !ekranlar.some(e => e.k === k)).map(k => ({ k, ad: "Bağlı olmayan ekran", v: parlak[k] }))];
 const kipEkran = (ekranlar, i) => ekranlar[i] || `${i + 1}. ekran (takılı değil)`;
 // Modun ne yaptığı, tek satır: "Işıklar kapalı · Ana ekran siyah · YouTube: 2. ekran"
-// acikOto: açık olan otomatik özellikler (Kopru.kipler "oto")
-function kipOzeti(k, ekranlar, acikOto) {
+// acikOto: açık olan otomatik özellikler (Kopru.kipler "oto"); kapali: kapatılan özellikler (Kopru.durum "kapali")
+function kipOzeti(k, ekranlar, acikOto, kapali) {
   const s = k.isik === "kapali" ? ["Işıklar kapalı"] : k.isik === "kisik" ? ["Işıklar kısık"] : k.isik === "ayni" ? [] : [k.isik.slice(5) + " şeması"];
   const boyali = k.duvar.map((r, i) => [r, i]).filter(([r, i]) => r && i < ekranlar.length);
   if (boyali.length > 1 && boyali.length === ekranlar.length && boyali.every(([r]) => r === "#000000")) s.push("Bütün ekranlar siyah");
   else s.push(...boyali.map(([r, i]) => `${kipEkran(ekranlar, i)} ${r === "#000000" ? "siyah" : "renkli"}`));
   const parlak = [...new Set(Object.values(k.parlak || {}))];
-  if (parlak.length) s.push("Ekran parlaklığı " + parlak.map(v => "%" + v).join(", "));
+  if (parlak.length && !kapali.includes("parlaklik")) s.push("Ekran parlaklığı " + parlak.map(v => "%" + v).join(", "));
   s.push(...k.ac.map(x => `${x.ad}: ${kipEkran(ekranlar, x.ekran)}`));
   if (k.eq) s.push(`Ekolayzır: ${k.eq}`);
   const o = k.oto || {}, oto = [...(acikOto.includes("oto_program") && o.exe || []), ...(acikOto.includes("oto_saat") && o.bas ? [`${o.bas} - ${o.bit}`] : [])];

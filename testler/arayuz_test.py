@@ -712,13 +712,13 @@ sayfa = 0; deste.yan = [{ is: "makro" }, null]; esit(bak(), "true,false"); deste
 const imza = {}, say = {}, dugum = {}, bos = () => {}, bekle = () => new Promise((t) => setTimeout(t, 5));
 const $ = (id) => dugum[id] ??= { hidden: false }, document = { hidden: false, querySelector: () => null };
 const anahtar = "a", UZAK = false, KABUK = { yaz: (k) => { say[k] = (say[k] || 0) + 1; } }, PC = {}, parmak = new Set(), kanal = null, ekEkranAcik = false, ULASILMIYOR = "yok";
-let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0;
+let sonEylem = 0, surukleme = false, bekleyen = 0, kopuk = 0, geldi = false, kapanis = null, zaman, gucAcik, kipler, isik, fan, ses, fareAcik = true, deste = {}, desteImza = "0", bozuk = false, fanli = false, cizim = 0, basaDonus = 0, kapali = [];
 const gorunumYaz = bos, fareIzni = bos, aktarimCiz = bos, ekranListesi = bos, kipYaz = bos, kipGoster = bos, ciz = bos, pcSekme = bos, sozOku = bos, desteProgram = bos, kanalKapat = bos, fanCiz = bos, ekranda = () => false, calanYaz = (y) => { calan = y; };
-const ekranIsikCiz = bos, ekranIsikOku = bos, desteEkranli = () => false, desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
+const ekranIsikCiz = bos, ekranIsikOku = bos, desteEkranli = () => false, desteYon = bos, desteYarim = () => false, desteOku = () => { deste = {}; }, desteFanli = () => fanli, desteGorunur = () => true, desteGorunen = () => true;      // sayfada makro, anahtar ve müzik var
 let desteCiz = () => { cizim++; };
 const basaDon = () => { basaDonus++; }, sesGerek = () => true, sesCiz = (d) => { ses = d; }, sesYokla = async () => sesCiz(await py("ses_durum"));
 // bilgisayar (kopru_telefon.py tel_yokla): imza burada verinin kendisidir
-const pc = { durum: { ses: true, deste: "0", guc: true, uzak: { ip: "1" } }, isiklar: { n: 1 }, ses_durum: { n: 1 }, fan: { n: 1 }, calan: { ad: "p", kapak_no: "k1", kapak: "resim" }, tel_tuslar: { n: 1 }, tel_anahtarlar: { n: 1 } }, ozel = {};
+const pc = { durum: { ses: true, deste: "0", guc: true, kapali: [], uzak: { ip: "1" } }, isiklar: { n: 1 }, ses_durum: { n: 1 }, fan: { n: 1 }, calan: { ad: "p", kapak_no: "k1", kapak: "resim" }, tel_tuslar: { n: 1 }, tel_anahtarlar: { n: 1 } }, ozel = {};
 let istenen;
 const oku = (ad, elde) => ad === "calan" && pc.calan?.kapak_no === elde ? { ...pc.calan, kapak: null } : pc[ad];
 const py = async (ad, a, elde) => {
@@ -758,6 +758,9 @@ const hepsi = ["durum", "isiklar", "ses_durum", "calan", "tel_tuslar", "tel_anah
   pc.isiklar = { n: 3 }; let y = turla(); sonEylem = performance.now() + 1; await y; esit(isik.n, 2); sonEylem = 0; await turla(); esit(isik.n, 3);
   // istek sürerken ikincisi yeni istek açmaz
   sil(); await Promise.all([yokla(), yokla()]); esit(say.tel_yokla, 1); await Promise.all([calanOku(), calanOku()]); esit(say.calan, 1);
+  // bilgisayarda kapatılan ızgara ve ekran parlaklığı (Sistem > Özellikler) kalkar, açılınca gelir
+  pc.durum.deste = null; pc.durum.kapali = ["izgara", "parlaklik"]; await turla(); esit([deste, $("ekran-isik").hidden], [null, true]);
+  pc.durum.deste = "0"; pc.durum.kapali = []; await turla(); esit([deste, $("ekran-isik").hidden], [{}, false]);
   // ızgaradaki işlev bozulursa sessizce geçilmez
   desteCiz = undefined; esit(await turla().then(() => "sessiz", (e) => e.name), "TypeError");
 })().catch((e) => { console.error(e); process.exit(1); });

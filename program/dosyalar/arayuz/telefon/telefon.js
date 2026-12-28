@@ -895,12 +895,13 @@ function adayCiz() {
 $("ekle-yazi").oninput = adayCiz;
 
 // ---- Modlar sayfası (studio/kipler.py; kodda "kip": "mod" ışık efektidir) ----
+let kapali = [];                         // bilgisayarda kapatılan özellikler (Sistem > Özellikler)
 let kipler = null, kipDuzen = false;      // kipler: {liste, acik, ekranlar, semalar, oto}; kipDuzen: dokununca düzenlensin
 $("uzak-uyari").hidden = !UZAK;
 function kipYaz(d) {
   if (!d) return;
   kipler = d; gucAcik = d.guc;
-  degistiyse("kipler", [d.liste, d.acik, d.ekranlar, d.oto, d.eqler], kipCiz);
+  degistiyse("kipler", [d.liste, d.acik, d.ekranlar, d.oto, d.eqler, kapali], kipCiz);
 }
 // Modlar bilgisayarda kapatıldıysa (Sistem > Özellikler) alt menüden de kalkar
 function kipGoster(var_) {
@@ -920,7 +921,7 @@ function kipCiz() {
       b.disabled = true;
       await kipAc(k);
       b.disabled = false;
-    }, kipOzeti(k, kipler.ekranlar, kipler.oto));
+    }, kipOzeti(k, kipler.ekranlar, kipler.oto, kapali));
     b.setAttribute("aria-pressed", acik);
     return b;
   }));
@@ -964,7 +965,7 @@ function kipFormu(eski) {
     dolu(g);
     return [baslik, secim, el("div", { className: "ses-satir tek" }, el("label", {}, el("span", {}, "Parlaklık ", yuz), g))];
   })));
-  eylem("ekran_parlaklik").then((l) => { isikli = l || []; parlakCiz(); });
+  if (!kapali.includes("parlaklik")) eylem("ekran_parlaklik").then((l) => { isikli = l || []; parlakCiz(); });
 
   const eqler = [...new Set([...kipler.eqler, ...(k.eq ? [k.eq] : [])])];
   const eq = el("div", { className: "kip-bolum" }), eqCiz = () => eq.replaceChildren(sira([["", "Olduğu gibi"], ...eqler.map((a) => [a, a])], k.eq || "", (a) => { k.eq = a; eqCiz(); }));
@@ -995,7 +996,7 @@ function kipFormu(eski) {
     const d = await eylem("kip_sil", eski.id);
     if (d) { kipYaz(d); kapat(); }
   });
-  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), kart("Ekran parlaklığı", parlaklik, el("p", { className: "ipucu", textContent: "Mod kapanınca ekran önceki parlaklığına döner." })), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
+  $("kip-form").replaceChildren(kart(eski ? "Modu düzenle" : "Yeni mod", ad), kart("Işıklar", isik), kart("Duvar kağıdı", duvar), ...(kapali.includes("parlaklik") ? [] : [kart("Ekran parlaklığı", parlaklik, el("p", { className: "ipucu", textContent: "Mod kapanınca ekran önceki parlaklığına döner." }))]), ...(kipler.eqler.length ? [kart("Ekolayzır", eq)] : []),
     kart("Açılacaklar", ...(fareAcik ? [el("p", { className: "ipucu", textContent: "Sırayla açılır, sonuncusu önde kalır." }), acilacak, ara, adaylar, ipucu]
       : [el("p", { className: "ipucu", textContent: "Uygulama ve site açmak için bilgisayarda izin ver: Telefon > Telefondan kontrol." }), acilacak])),
     el("div", { className: "satir" }, tus("Vazgeç", false, kapat), kaydet, ...(eski ? [sil] : [])));
@@ -1026,6 +1027,8 @@ function durumYaz(d) {
   zamanCiz(d.zaman);
   degistiyse("isi", d.isi_uyari || "", () => { $("isi-uyari").hidden = !d.isi_uyari; $("isi-uyari").textContent = "⚠ " + d.isi_uyari; });      // ekran okuyucu her yoklamada yeniden okumasın
   $("medya").hidden = $("ses-bolum").hidden = !d.ses;             // bilgisayarda Sistem > Özellikler'den kapatılabilir
+  kapali = d.kapali;
+  $("ekran-isik").hidden = kapali.includes("parlaklik");
   fareIzni(!!d.fare);
   ekranListesi(d.ekranlar);
   gucAcik = d.guc;

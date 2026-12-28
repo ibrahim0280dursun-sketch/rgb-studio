@@ -2,7 +2,7 @@
 Tepkiler, kısayollar ve kilit tuşları kopru_tepki.py'de; sayfaya giden durumları `isiklar`da.
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, fan, isi, modlar, oyun_isik, oyunlar, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
+Bağlı olduğu modüller: atolye, ayarlar, deste, efektler, ekran_rengi, fan, isi, modlar, oyun_isik, oyunlar, ozellikler, sahne, ses, tarif, tema, tepkiler, vitrin, yerlesim
 """
 
 import base64
@@ -18,6 +18,7 @@ from .isi import ARA, ISI, KAYNAKLAR, Sicaklik, SINIR
 from .modlar import DENEME
 from .oyun_isik import OYUN, oyun_ayari, OYUN_TEPKILERI
 from .oyunlar import OYUNLAR
+from .ozellikler import KAPALI
 from .sahne import fit_dots, SLIDER_INFO, SLIDER_MAX, SLIDER_MAX_DEFAULT, SLIDER_MAX_LIMITS, pct_from_speed, speed_from_pct
 from .ses import AUDIO, FOCUS, THR_STEPS
 from .tema import hex_to_rgb
@@ -354,7 +355,9 @@ class KopruIsik:
 
     # ---- Efekt Atölyesi (Oluştur sekmesi) ----
     def atolye_bilgi(self):
-        """Oluştur sekmesinin seçenekleri; numpy kurulu değilse {"hata"}."""
+        """Oluştur sekmesinin seçenekleri; özellik kapalıysa ya da numpy kurulu değilse {"hata"}."""
+        if not self._acik("atolye"):
+            return {"hata": KAPALI}
         if not atolye.yukle():
             return {"hata": "Katmanlı efektler için numpy paketi gerekli. Sistem sayfasından eksik paketleri kur."}
         ses = self._acik("sarki")

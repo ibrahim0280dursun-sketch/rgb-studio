@@ -157,6 +157,7 @@ function desteEngel(t) {
   if (KLAVYELI.includes(t.is) && !fareAcik || t.is === "bilgisayar" && $("pc-bolum").hidden) return IZIN_YOK;
   if ((sesW || ["medya", "sessiz", "cikis", "giris"].includes(t.is)) && $("medya").hidden) return SES_KAPALI;
   if (kayMi(t)) {
+    if (t.d === "ekran" && kapali.includes("parlaklik")) return "Ekran parlaklığı bilgisayarda kapatılmış: Sistem > Özellikler";
     if (sesliKay(t) ? $("medya").hidden : false) return SES_KAPALI;
     const k = kayan(t.d, t.hedef);
     return k.oku() || (sesliKay(t) ? !sesDurum : t.d === "fan" && !fan || t.d === "ekran" && !ekranIsik) ? "" : k.yok;      // henüz okunmadıysa soluk değil
@@ -599,6 +600,10 @@ async function desteYenile() {
   desteYon();
 }
 function desteYokla(imza) {
+  if (imza === null) {                                 // bilgisayarda kapatıldı (Sistem > Özellikler)
+    if (deste && !desteYarim()) { deste = null; desteYon(); }
+    return;
+  }
   if (!deste) return desteOku();
   if (imza && imza !== desteImza && !desteYarim()) desteYenile();
   desteCiz();
