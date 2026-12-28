@@ -1,4 +1,0 @@
-- Telefon uygulaması 2.19: bilgisayar kapalıyken uygulama giderek seyrek arıyor ve ışıklı halka yavaşlıyor; masada açık duran tablet boşuna pil harcamıyor. Ekrana dokununca hemen yeniden arar
-- Telefon uygulaması, modem bilgisayara yeni adres verdiğinde birkaç saniye daha çabuk bağlanıyor
-- Telefon kamerası dik tutulunca hem telefonu hem bilgisayarı daha az yoruyor; zayıf ağda telefon gidemeyecek görüntüyü hazırlamıyor
-- Bildirim panelindeki ışık ve mod düğmeleri daha çabuk yanıt veriyor

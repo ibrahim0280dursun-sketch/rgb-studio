@@ -1,1 +1,0 @@
-- Telefondaki tuş ızgarası yalnızca değişen yazıları yeniliyor: eski tabletler daha az yorulur
