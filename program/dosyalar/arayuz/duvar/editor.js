@@ -171,7 +171,7 @@ function modelSec(o) {
   for (const [ad, m] of Object.entries(MODEL[o.tur])) {
     const b = yeniEl("button", "model"), kap = yeniEl("div"), ornek = { ...OGE_ILK[o.tur], renk: m.renk || "#ffffff", model: ad, golge: false, sayi: 16 }, el = ogeKur(ornek);
     b.setAttribute("aria-pressed", ad === o.model); kap.append(el); b.append(kap, yeniEl("span", "", m.ad));
-    ogeBicimle(el, ornek, 20); ogeYaz(el, ornek, new Date(), sahne.sarki);
+    ogeBicimle(el, ornek, 20); ogeYaz(el, ornek, new Date(), { ...sahne.sarki, ornek: ornekHava() });
     b.onclick = () => {
       const eski = modeli(o).renk || OGE_ILK[o.tur].renk;
       if (o.renk === eski) o.renk = m.renk || OGE_ILK[o.tur].renk;       // renk elle seçilmediyse modele yakışanı gelir
@@ -320,6 +320,23 @@ function cogalt() {
   const o = t.ogeler[secili];
   t.ogeler.push({ ...o, x: oran(o.x + .03), y: oran(o.y + .03) }); kirlet(); sahne.kur(); sec(t.ogeler.length - 1);
 }
+// Sağ tık: öğenin hızlı işleri, Işıklar sayfasındaki menüyle (kabuğun kopru.js'i). Klavyenin menü tuşu seçili öğede açar.
+alan.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  if (!t.arka || surukle) return;
+  const el = e.target.closest(".ds-oge"), i = el ? +el.dataset.oge : e.button !== 2 || e.target.closest(".secim") ? secili : -1, o = t.ogeler[i];
+  if (!o) return;
+  sec(i);
+  const c = frameElement.getBoundingClientRect(), a = alan.getBoundingClientRect(), r = olcu(i), [x, y] = e.button === 2 ? [e.clientX, e.clientY] : [a.left + r.x, a.top + r.y];
+  const varsa = (yon, is) => t.ogeler.some((z, j) => z.ekran === o.ekran && (j - i) * yon > 0) ? is : null, ortala = eksen => () => { o[eksen] = .5; kirlet(); yenile(); };
+  parent.menuAc(c.left + x, c.top + y, [OGE[o.tur], ["Öne al", varsa(1, () => siraDegis(1))], ["Arkaya al", varsa(-1, () => siraDegis(-1))], null,
+    ["Çoğalt", cogalt], ["Yatay ortala", ortala("x")], ["Dikey ortala", ortala("y")], null, ["Sil", sil]]);
+});
+// Menü kabuğun sayfasındadır: çerçevenin içindeki tıklama ve Esc ona kendiliğinden ulaşmaz.
+function menuKapat(olay) { const m = parent.document.querySelector(".acilir"); if (m) parent.document.body.dispatchEvent(olay); return !!m; }
+addEventListener("pointerdown", () => menuKapat(new parent.MouseEvent("mousedown")), true);
+addEventListener("keydown", e => { if (e.key === "Escape" && menuKapat(new parent.KeyboardEvent("keydown", { key: "Escape" }))) e.stopPropagation(); }, true);
+
 function siraDegis(yon) {                                    // aynı ekrandaki bir sonraki / önceki öğeyle yer değiştirir
   const L = t.ogeler, o = L[secili];
   let j = secili + yon;

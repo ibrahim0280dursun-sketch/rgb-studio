@@ -1,0 +1,2 @@
+- Duvar kağıdı: 10 yeni hava durumu modeli: Simgeli, Küçük rozet, Ayrıntılı kart (hissedilen, nem, rüzgâr), Saat saat, 5 günlük, Haftalık liste, Sıcaklık eğrisi, Yağış olasılığı, Gün ışığı, Rüzgâr pusulası.
+- Duvar kağıdı: öğeye sağ tıklayınca hızlı menü açılır: Öne al, Arkaya al, Çoğalt, Yatay ortala, Dikey ortala, Sil.

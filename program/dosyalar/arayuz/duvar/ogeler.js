@@ -208,6 +208,64 @@ const muzikYaz = {
 // Hava öğesi: derece, hava, şehir ve verinin kaynağı (Open-Meteo kaynağının yazılmasını şart koşar)
 const havaKur = e => { sirala(e, "gun", "yan"); sirala(e.lastChild, "", "", "kaynak"); };
 const havaYaz_ = (e, o, n, s) => { const h = havaYazi(s.sehir); yaziKoy(e.firstChild, h.derece); yazSirayla(e.lastChild, h.ad, s.sehir || "", HAVA_KAYNAK); };
+// Tahminli modeller: ciz(h, şehir, şimdi) içini HTML verir. İçine yalnızca sayı, bu dosyadaki sabit metin ve SEHIR'deki ad girer.
+// kart: zeminli. renkli: ikinci renk kullanılır. gerek: bu liste boşsa (tahmin gelmediyse) model çizilmez.
+const der = v => Number.isFinite(v) ? Math.round(v) + "°" : "–", tam_ = (v, birim) => Number.isFinite(v) ? birim.replace("#", Math.round(v)) : "–";
+const saatYaz = d => iki(d.getHours()) + ":" + iki(d.getMinutes());
+const kalanSaat = (h, n, kac) => h.saatler.filter(s => +new Date(s.z) + 3600e3 > +n).slice(0, kac), kalanGun = (h, n, kac) => h.gunler.filter(g => +new Date(g.z + "T23:59:59") >= +n).slice(0, kac);
+const havaGun = (g, n, bicim) => { const d = new Date(g.z + "T12:00"); return d.toDateString() === n.toDateString() ? "Bugün" : gunAd(d, { weekday: bicim }); };
+const YON = ["Kuzeyden", "Kuzeydoğudan", "Doğudan", "Güneydoğudan", "Güneyden", "Güneybatıdan", "Batıdan", "Kuzeybatıdan"];
+const yonAd = yon => Number.isFinite(yon) ? YON[mod(Math.round(yon / 45), 8)] : "";
+const kutuHava = (ust, orta, alt) => `<div><small>${ust}</small><span>${orta}</span><b>${alt}</b></div>`;
+const HAVA_MODEL = {
+  simge: { ad: "Simgeli", ciz: (h, sehir) => `<div class="simge">${havaSimge(h)}</div><div class="buyuk">${der(h.derece)}</div><div>${havaKodu(h.kod)[1]}</div><div class="silik">${sehir}</div>` },
+  rozet: { ad: "Küçük rozet", kart: 1, ciz: (h, sehir) => `<span>${havaSimge(h)}</span> <b>${der(h.derece)}</b> ${sehir}` },
+  ayrinti: { ad: "Ayrıntılı kart", kart: 1, gerek: "gunler", ciz(h, sehir, n) {
+    const g = kalanGun(h, n, 1)[0] || {};
+    return `<div class="ust"><span class="simge">${havaSimge(h)}</span><span class="buyuk">${der(h.derece)}</span><div>${havaKodu(h.kod)[1]}<div class="silik">${sehir}</div></div></div><div class="dizi">`
+      + [["Hissedilen", der(h.hissedilen)], ["Nem", tam_(h.nem, "%#")], ["Rüzgâr", tam_(h.ruzgar, "# km/sa")], ["Gündüz / gece", `${der(g.cok)} / ${der(g.az)}`]].map(([a, b]) => `<div><small>${a}</small><b>${b}</b></div>`).join("") + "</div>";
+  } },
+  saatlik: { ad: "Saat saat", kart: 1, gerek: "saatler", ciz: (h, sehir, n) => `<div class="baslik">${sehir}</div><div class="dizi">${kalanSaat(h, n, 7).map((s, i) => kutuHava(i ? iki(new Date(s.z).getHours()) : "Şimdi", havaSimge(s), der(s.derece))).join("")}</div>` },
+  gunluk: { ad: "5 günlük", kart: 1, gerek: "gunler", ciz: (h, sehir, n) => `<div class="baslik">${sehir}</div><div class="dizi">${kalanGun(h, n, 5).map(g => kutuHava(havaGun(g, n, "short"), havaKodu(g.kod)[2], `${der(g.cok)} <s>${der(g.az)}</s>`)).join("")}</div>` },
+  hafta: { ad: "Haftalık liste", kart: 1, iki: 1, gerek: "gunler", ciz(h, sehir, n) {
+    const L = kalanGun(h, n, 7).filter(g => Number.isFinite(g.az) && Number.isFinite(g.cok)), a = Math.min(...L.map(g => g.az)), en = Math.max(...L.map(g => g.cok)) - a || 1, yuzde_ = v => ((v - a) / en * 100).toFixed(1);
+    return `<div class="baslik">${sehir}</div>` + L.map(g => `<div class="hgun"><span>${havaGun(g, n, "long")}</span><span>${havaKodu(g.kod)[2]}</span><span class="silik">${der(g.az)}</span><i><u style="left:${yuzde_(g.az)}%;right:${(100 - yuzde_(g.cok)).toFixed(1)}%"></u></i><b>${der(g.cok)}</b></div>`).join("");
+  } },
+  egri: { ad: "Sıcaklık eğrisi", iki: 1, gerek: "saatler", ciz(h, sehir, n) {
+    const L = kalanSaat(h, n, 24).filter(s => Number.isFinite(s.derece)), a = Math.min(...L.map(s => s.derece)), en = Math.max(...L.map(s => s.derece)) - a || 1;
+    const P = L.map((s, i) => [12 + i / Math.max(1, L.length - 1) * 276, 72 - (s.derece - a) / en * 46]), yol = P.map(p => p.map(v => v.toFixed(1)).join(" ")).join("L");
+    return `<div class="ust"><span class="buyuk">${der(h.derece)}</span><div>${havaKodu(h.kod)[1]}<div class="silik">${sehir}</div></div></div><svg viewBox="0 0 300 100" fill="none"><path class="dolgu" d="M12 80L${yol}L288 80Z"/><path class="cizgi" d="M${yol}"/>`
+      + L.map((s, i) => i % 6 && i !== L.length - 1 ? "" : `<text x="${P[i][0].toFixed(1)}" y="${(P[i][1] - 8).toFixed(1)}">${der(s.derece)}</text><text class="silik" x="${P[i][0].toFixed(1)}" y="96">${iki(new Date(s.z).getHours())}</text>`).join("") + "</svg>";
+  } },
+  yagis: { ad: "Yağış olasılığı", iki: 1, gerek: "saatler", ciz(h, sehir, n) {
+    const L = kalanSaat(h, n, 12), en = L.reduce((x, s) => (s.yagis || 0) > (x.yagis || 0) ? s : x, {});
+    return `<div class="baslik">${en.yagis ? `Yağış en çok %${Math.round(en.yagis)}, saat ${saatYaz(new Date(en.z))}` : "12 saat yağış beklenmiyor"}</div><div class="cubuklar">${L.map((s, i) => `<div><i style="height:${(Math.max(3, Math.min(100, +s.yagis || 0)) * .035).toFixed(2)}em"></i><small>${i % 3 ? "&nbsp;" : iki(new Date(s.z).getHours())}</small></div>`).join("")}</div><div class="silik">${sehir}</div>`;
+  } },
+  gunes: { ad: "Gün ışığı", iki: 1, gerek: "gunler", ciz(h, sehir, n) {
+    const g = kalanGun(h, n, 1)[0] || {}, a = new Date(g.dogus), b = new Date(g.batis), dk = Math.round((b - a) / 60e3);
+    if (!(dk > 0)) return sehir;
+    const f = Math.max(0, Math.min(1, (n - a) / (b - a))), x = 100 - 88 * Math.cos(Math.PI * f), y = 96 - 84 * Math.sin(Math.PI * f), yay = 'd="M12 96A88 84 0 0 1 188 96" pathLength="100"';
+    return `<svg viewBox="0 0 200 106" fill="none"><path class="iz" ${yay}/><path class="cizgi" ${yay} stroke-dasharray="${(f * 100).toFixed(1)} 200"/><path class="iz" d="M2 96H198"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8"${f > 0 && f < 1 ? "" : ' opacity=".45"'}/><text x="100" y="66">${dk / 60 | 0} sa ${dk % 60} dk</text><text class="silik" x="100" y="84">gündüz</text></svg>
+      <div class="uclar"><span>↑ ${saatYaz(a)}</span><span class="silik">${sehir}</span><span>↓ ${saatYaz(b)}</span></div>`;
+  } },
+  ruzgar: { ad: "Rüzgâr pusulası", iki: 1, gerek: "gunler", ciz: (h, sehir) => `<svg viewBox="0 0 120 120" fill="none"><circle class="iz" cx="60" cy="60" r="56"/>${[["K", 60, 21], ["D", 104, 65], ["G", 60, 109], ["B", 16, 65]].map(([m, x, y]) => `<text x="${x}" y="${y}">${m}</text>`).join("")}
+      ${Number.isFinite(h.yon) ? `<path class="ok" transform="rotate(${Math.round(h.yon + 180)} 60 60)" d="M60 28L74 84L60 74L46 84Z"/>` : ""}</svg><div><b class="hiz">${tam_(h.ruzgar, "# km/sa")}</b><div>${yonAd(h.yon)}</div><div class="silik">${sehir}</div></div>` },
+};
+// Şehir seçilmediyse model önizlemeleri örnek havayla çizilir (editor.js)
+function ornekHava(n = new Date()) {
+  const gun = i => { const d = new Date(n); d.setDate(d.getDate() + i); return [d.getFullYear(), iki(d.getMonth() + 1), iki(d.getDate())].join("-"); }, bas = new Date(n).setMinutes(0, 0, 0);
+  return { an: 1, derece: 18, kod: 2, gunduz: true, hissedilen: 17, nem: 55, ruzgar: 12, yon: 315, saatler: Array.from({ length: 24 }, (_, i) => ({ z: bas + i * 3600e3, derece: 16 + 6 * Math.sin(i / 4), kod: [2, 1, 3, 61][i >> 1 & 3], gunduz: true, yagis: Math.round(35 + 35 * Math.sin(i / 2)) })),
+    gunler: Array.from({ length: 7 }, (_, i) => ({ z: gun(i), kod: [2, 0, 61, 3, 1, 80, 0][i], cok: 18 + i % 4 * 2, az: 8 + i % 3 * 2, dogus: gun(i) + "T06:30", batis: gun(i) + "T19:45" })) };
+}
+const havaModelleri = Object.fromEntries(Object.entries(HAVA_MODEL).map(([k, m]) => [k, {
+  ad: m.ad, kart: m.kart, iki: m.iki, yazi: 1, gecissiz: 1, sinif: `ds-tahmin ds-t-${k}` + (m.kart ? " ds-tkart" : ""), kur: e => sirala(e, "ic", "kaynak"),
+  yaz(e, o, n, s) {
+    const h = havaSimdi(s.sehir) || s.ornek, var_ = h && (!m.gerek || h[m.gerek]?.length), k = var_ ? `${s.sehir} ${h.an} ${n.getDate()} ${saatYaz(n)}` : h ? "Tahmin bekleniyor" : havaYazi(s.sehir).ad;
+    if (e._k === k) return;                                  // dakikada bir ya da yeni hava gelince yeniden çizilir
+    e._k = k; e.lastChild.textContent = HAVA_KAYNAK;
+    if (var_) e.firstChild.innerHTML = m.ciz(h, sehirVar(s.sehir) ? s.sehir : "Şehir", n); else e.firstChild.textContent = k;
+  },
+}]));
 
 const KARE_SES = ["halka", "daire", "nabiz", "sarmal"];         // kare çizilen ses modelleri
 const SES = {                                                // cizgi: aralık ve köşe ayarı yok. sayisiz: çubuk sayısı da yok
@@ -406,6 +464,7 @@ const MODEL = {
   hava: {
     duz: { ad: "Düz", yazi: 1, sinif: "ds-buyukgun ds-havadurumu", kur: havaKur, yaz: havaYaz_ },
     kart: { ad: "Kart", kart: 1, yazi: 1, sinif: "ds-buyukgun ds-havadurumu ds-havakart", kur: havaKur, yaz: havaYaz_ },
+    ...havaModelleri,
   },
   metin: {
     duz: { ad: "Kendi yazın", yazi: 1, sinif: "ds-metin", yaz: (e, o, n, s) => yaziYaz(e, o, jetonlu(o.metin, n, s)) },
@@ -535,6 +594,14 @@ const OGE_BICIM = `
 .ds-hafta { display: flex; gap: .3em; } .ds-hafta div { width: 1.7em; line-height: 1.7em; border-radius: 50%; opacity: .6; } .ds-hafta .bugun { background: currentColor; opacity: 1; } .ds-hafta .bugun::first-letter { color: var(--kart); }
 .ds-buyukgun { display: flex; align-items: center; gap: .3em; text-align: left; } .ds-buyukgun .gun { font-size: 2.6em; line-height: 1; } .ds-buyukgun .yan { line-height: 1.25; }
 .ds-havadurumu .kaynak { font-size: .42em; opacity: .65; } .ds-havakart { padding: .5em .8em; margin: 0; background: var(--kart); border-radius: .6em; }
+.ds-tahmin { line-height: 1.25; } .ds-tahmin .kaynak { font-size: .42em; opacity: .65; padding-top: .3em; } .ds-tahmin .silik, .ds-tahmin small, .ds-tahmin s { opacity: .65; text-decoration: none; } .ds-tahmin small { font-size: .6em; } .ds-tahmin b { font-weight: 600; }
+.ds-tahmin .simge { font-size: 2.4em; line-height: 1.15; } .ds-tahmin .buyuk { font-size: 2.2em; line-height: 1.1; } .ds-tahmin .baslik { font-weight: 600; padding-bottom: .4em; } .ds-tahmin .ust { display: flex; align-items: center; justify-content: center; gap: .5em; text-align: left; }
+.ds-tkart { padding: .7em .9em; margin: 0; background: var(--kart); border-radius: .6em; } .ds-t-rozet { display: flex; align-items: baseline; gap: .6em; padding: .4em 1em; border-radius: 2em; }
+.ds-tahmin .dizi { display: flex; justify-content: center; gap: 1em; } .ds-tahmin .dizi > div { display: grid; min-width: 2em; } .ds-tahmin .dizi span { font-size: 1.4em; } .ds-t-ayrinti .dizi { padding-top: .6em; } .ds-t-ayrinti .dizi b { font-size: .8em; }
+.ds-t-hafta .hgun { display: grid; grid-template-columns: 6em 1.6em 2.2em 7em 2.2em; align-items: center; gap: .4em; line-height: 1.7; } .ds-t-hafta .hgun > :first-child { text-align: left; } .ds-t-hafta i { position: relative; height: .3em; border-radius: 1em; background: color-mix(in srgb, currentColor 20%, transparent); } .ds-t-hafta u { position: absolute; top: 0; bottom: 0; min-width: .3em; border-radius: 1em; background: var(--r2); }
+.ds-tahmin svg { display: block; margin: 0 auto; overflow: visible; } .ds-tahmin svg text { fill: currentColor; font-size: 12px; text-anchor: middle; letter-spacing: 0; } .ds-tahmin svg .iz { stroke: currentColor; stroke-width: 1.5; opacity: .35; } .ds-tahmin svg .cizgi { stroke: var(--r2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } .ds-tahmin svg .dolgu { fill: var(--r2); opacity: .25; } .ds-tahmin svg circle:not(.iz), .ds-tahmin svg .ok { fill: var(--r2); }
+.ds-t-egri svg { width: 15em; } .ds-t-gunes svg { width: 11em; } .ds-t-gunes .uclar { display: flex; justify-content: space-between; gap: 1em; } .ds-t-ruzgar { text-align: left; } .ds-t-ruzgar .ic:has(svg) { display: flex; align-items: center; gap: .8em; } .ds-t-ruzgar svg { width: 5.4em; margin: 0; } .ds-t-ruzgar .hiz { font-size: 1.5em; }
+.ds-t-yagis .cubuklar { display: flex; gap: .25em; } .ds-t-yagis .cubuklar > div { display: flex; flex-direction: column; justify-content: flex-end; width: .9em; height: 4.4em; } .ds-t-yagis .cubuklar i { border-radius: .2em; background: var(--r2); } .ds-t-yagis small { line-height: 1.5; }
 .ds-kontur { -webkit-text-stroke: .022em currentColor; -webkit-text-fill-color: transparent; }
 .ds-ikiton span:first-child { font-weight: 700; } .ds-ikiton span + span { color: var(--r2); margin-left: .08em; }
 .ds-kutular { display: flex; gap: .18em; } .ds-kutular span { min-width: 1.7em; padding: .16em .2em .12em; background: var(--kart); border-radius: .16em; }

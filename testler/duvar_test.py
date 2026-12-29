@@ -75,7 +75,7 @@ MODEL_DENE = r"""
 const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEventListener("unhandledrejection", e => sorun.push(String(e.reason)));
 (async () => { try {
   const R = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="36"><path fill="#38bdf8" d="M0 0h64v36H0z"/></svg>');
-  havaKayit.set("Ankara", { an: Date.now(), deneme: 0, derece: 7, kod: 61, gunduz: true });
+  havaKayit.set("Ankara", { ...ornekHava(new Date(2026, 11, 28, 9)), an: Date.now(), deneme: 0, derece: 7, kod: 61, gunduz: true });
   const kok = document.body.appendChild(document.createElement("div")), s = new Sahne(kok, false), ses = Array.from({ length: 128 }, (_, i) => i % 7 / 7);
   const ogeler = Object.entries(MODEL).flatMap(([tur, m]) => Object.keys(m).map(model => ({ tur, model, ekran: 0, ...(tur === "resim" ? { dosya: R } : {}) })));
   ogeler.push({ tur: "metin", metin: "a b\nc", ekran: 0, egri: 40, canli: "dalga", ikirenk: true }, { tur: "resim", dosya: R, ekran: 0, maske: "kalp", cer: 5, erime: 20, sepya: 40 });
@@ -105,6 +105,11 @@ const sorun = []; addEventListener("error", e => sorun.push(e.message)); addEven
   if (!golge_({ ...OGE_ILK.metin, golgeRenk: "#00000080" }).endsWith("#0000005e)")) sorun.push("gölgenin görünürlüğü işlenmedi");
   if (r.style.filter || r.style.transform || r.style.objectFit) sorun.push("düz resim değişti");
   if (bul("hava", "kart").innerText.replace(/\s+/g, " ") !== "7° Yağmurlu Ankara Open-Meteo.com") sorun.push("hava öğesi: " + bul("hava", "kart").innerText);
+  for (const [m, parca] of Object.entries({ simge: "Yağmurlu", rozet: "7° Ankara", ayrinti: "%55", saatlik: "Şimdi", gunluk: "Bugün", hafta: "Pazar", egri: "Yağmurlu", yagis: "Yağış en çok", gunes: "13 sa 15 dk", ruzgar: "Kuzeybatıdan" })) {
+    const yazi = bul("hava", m).textContent.replace(/\s+/g, " ");
+    if (!yazi.includes(parca) || !yazi.includes("Ankara") || !yazi.endsWith("Open-Meteo.com") || /NaN|undefined|null|Infinity/.test(bul("hava", m).innerHTML)) sorun.push(`hava ${m}: ${yazi}`);
+    const bos = ogeKur({ ...OGE_ILK.hava, model: m }); ogeYaz(bos, { ...OGE_ILK.hava, model: m }, an, { sehir: "" }); if (!bos.textContent.startsWith("Şehir seç")) sorun.push(`hava ${m} şehirsiz: ${bos.textContent}`);
+  }
   for (const tur of Object.keys(HAVA)) { s.t.hava = { ...HAVA_ILK, sehir: "Ankara", yogunluk: 200, tur, renk: HAVA[tur].renk }; s.yerlestir(); if (tur === "yok") continue; s.hava.T = 40; while (tur === "firtina" && !simsek(s.hava.T)) s.hava.T += .05; s.hava.ciz();
     const c = s.hava.tuval[0]; if (!c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some(v => v)) sorun.push("hava boş: " + tur); }
 } catch (e) { sorun.push(e.stack); }
