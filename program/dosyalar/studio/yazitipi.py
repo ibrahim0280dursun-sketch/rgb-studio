@@ -7,6 +7,7 @@ Bağlı olduğu modüller: ayarlar (APP_DIR, tr_key), tema (FONT_RE, DEFAULT_FON
 
 import os
 import shutil
+from collections import Counter
 from urllib.parse import quote
 
 from .ayarlar import APP_DIR, tr_key
@@ -67,8 +68,8 @@ def ekle(yol):
     return ad
 
 
-def kurulu():
-    """Windows'ta kurulu yazı tipi aileleri (GDI)."""
+def _yuzler(aileler=("",)):
+    """Windows'taki yazı tipleri (GDI): {(aile, kalınlık)}. "": bütün aileler, her birinden tek yüz; aile adı verilirse onun bütün yüzleri."""
     try:
         import ctypes
         from ctypes import wintypes as w
@@ -79,11 +80,11 @@ def kurulu():
     class LOGFONT(ctypes.Structure):
         _fields_ = [("olcu", w.LONG * 5), ("bayrak", w.BYTE * 8), ("ad", w.WCHAR * 32)]
 
-    adlar = set()
+    yuz = set()
     GERI = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.POINTER(LOGFONT), ctypes.c_void_p, w.DWORD, w.LPARAM)
 
     def geri(lf, _tm, _tur, _l):
-        adlar.add(lf.contents.ad)
+        yuz.add((lf.contents.ad, lf.contents.olcu[4]))      # lfWeight
         return 1
 
     user.GetDC.argtypes, user.GetDC.restype = [w.HWND], w.HDC
@@ -93,10 +94,23 @@ def kurulu():
     ara.bayrak[3] = 1                               # DEFAULT_CHARSET: hepsi
     dc = user.GetDC(None)
     try:
-        gdi.EnumFontFamiliesExW(dc, ctypes.byref(ara), GERI(geri), 0, 0)
+        for ara.ad in aileler:
+            gdi.EnumFontFamiliesExW(dc, ctypes.byref(ara), GERI(geri), 0, 0)
     finally:
         user.ReleaseDC(None, dc)
-    return {a for a in adlar if FONT_RE.fullmatch(a)}     # "@" ile başlayan dikey türler de elenir
+    return yuz
+
+
+def kurulu():
+    """Windows'ta kurulu yazı tipi aileleri."""
+    return {a for a, _ in _yuzler() if FONT_RE.fullmatch(a)}     # "@" ile başlayan dikey türler de elenir
+
+
+def tek_kalinlik():
+    """Kalınlık ayarının işe yaramadığı yazı tipleri: tek kalınlığı olanlar (sayfa bunlarda ayarı gizler)."""
+    ekli = {ad: d for ad, _, d in dosyalar()}
+    say = Counter(a for a, _ in _yuzler(kurulu()))
+    return sorted({a for a, n in say.items() if n == 1 and a not in ekli} | {a for a, d in ekli.items() if not d})
 
 
 def liste():

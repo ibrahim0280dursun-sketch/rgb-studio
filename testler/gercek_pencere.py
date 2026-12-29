@@ -181,6 +181,24 @@ def gez():
         I="[...document.querySelectorAll('.ikili')].find(k=>k.textContent.startsWith('%s'))"
         K=I%"Kartlar"; U="[...document.querySelectorAll('.ikili')].find(k=>k.closest('.kart').querySelector('h2').textContent.startsWith('Üzerine gelince'))"
         bekle("document.querySelectorAll('.ikili > .onay input:checked').length==29", "PC + mobil kutucukları yok")
+        # yazı tipi: boy piksel olarak yazılır (sınıra çekilir), kalınlık yazı tipine göre açılır, italik kutucuk; sonunda taslak atılır
+        Y="[...document.querySelectorAll('.tema-sekme .kart')].find(k=>k.querySelector('h2').textContent.startsWith('Yazılar'))"
+        SAYI=Y+".querySelector('.deger input')"; KALIN="[..."+Y+".querySelectorAll('.ikili')].find(k=>k.textContent.startsWith('Kalınlık'))"
+        ORAN="+getComputedStyle(document.documentElement).getPropertyValue('--yazi-oran')"
+        for yazilan, px, oran in (("10", "10", .71), ("999", "18", 1.29), ("", "18", 1.29)):
+            js("(()=>{const g="+SAYI+";g.value='"+yazilan+"';g.dispatchEvent(new Event('change'))})()")
+            assert js(SAYI+".value")==px
+            bekle("Math.abs("+ORAN+f"-{oran})<.001", "yazılan boy uygulanmadı: "+yazilan)
+        assert not js(KALIN+".hidden"), "Segoe UI'nin kalınlığı gizli"
+        SEC="(ad=>{const s="+Y+".querySelector('select');s.add(new Option(ad,ad));s.value=ad;s.dispatchEvent(new Event('change'))})"
+        js(SEC+"('Webdings')"); bekle(KALIN+".hidden&&getComputedStyle("+KALIN+").display=='none'", "tek kalınlıklı yazı tipinde kalınlık görünüyor")
+        js(SEC+"('Segoe UI')"); assert not js(KALIN+".hidden")
+        js(Y+".querySelector('.italik input').click()")
+        bekle("getComputedStyle(document.body).fontStyle=='italic'", "italik açılmadı")
+        js(Y+".querySelector('.italik input').click()")
+        bekle("getComputedStyle(document.body).fontStyle=='normal'", "italik kapanmadı")
+        js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Vazgeç').click()")
+        bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==29", "yazı tipi taslağı atılmadı")
         js(K+".querySelector('.onay input').click()"); js(U+".querySelector('.onay input').click()")
         assert js(K+".querySelectorAll('input[type=range]').length")==2 and js(U+".querySelectorAll('.dizi.esit').length")==2
         kose=js("document.documentElement.style.getPropertyValue('--kose')")
