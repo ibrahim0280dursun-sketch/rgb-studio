@@ -1,7 +1,7 @@
 // Çalıştır: node --test testler/duvar_cizim.test.js
 const { test } = require("node:test"), assert = require("node:assert"), fs = require("fs"), vm = require("vm"), path = require("path");
 const c = vm.createContext({});
-vm.runInContext(["../gercek-hava", "ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.HAVA_KODU = HAVA_KODU; globalThis.SEHIR = SEHIR; globalThis.havaKayit = havaKayit; globalThis.HAVA_ILK = HAVA_ILK; globalThis.Hava = Hava; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
+vm.runInContext(["../gercek-hava", "ogeler", "hava", "net", "cizim"].map(d => fs.readFileSync(path.join(__dirname, `../program/dosyalar/arayuz/duvar/${d}.js`), "utf8")).join("\n") + "\nglobalThis.OGE_ILK = OGE_ILK; globalThis.yaziyla = yaziyla; globalThis.selam = selam; globalThis.HAVA = HAVA; globalThis.HAVA_KODU = HAVA_KODU; globalThis.SEHIR = SEHIR; globalThis.havaKayit = havaKayit; Object.assign(globalThis, { kalanSaat, kalanGun, havaSimge, yonAd, der }); globalThis.HAVA_ILK = HAVA_ILK; globalThis.Hava = Hava; globalThis.MODEL = MODEL; globalThis.KELIME = KELIME; globalThis.evreAd = evreAd; globalThis.ayEvresi = ayEvresi; globalThis.yilGunu = yilGunu; globalThis.jetonlu = jetonlu; globalThis.CANLI = CANLI; globalThis.Sahne = Sahne; globalThis.yilOrani = yilOrani; globalThis.matrisNokta = matrisNokta;", c);
 const E = (x, y, w, h, yogunluk = 4) => ({ x, y, w, h, yogunluk });
 const yakin = (a, b) => assert.ok(Math.abs(a - b) < .01, `${a} != ${b}`);
 
@@ -129,10 +129,10 @@ test("harf canlandırması: en uzun yazıda da süreler sıralı", () => {
 // ---- gerçek hava ----
 // sahte saat, depo ve internet; yanit: gelen hava ya da null (internet yok)
 function havaKur() {
-  const d = { an: 1e12, yanit: { temperature_2m: 6.6, weather_code: 61, is_day: 1 }, istekler: [], depo: {} };
+  const d = { an: 1e12, yanit: { temperature_2m: 6.6, weather_code: 61, is_day: 1 }, tahmin: {}, istekler: [], depo: {} };
   c.Date = class extends Date { static now() { return d.an; } };
   c.localStorage = { getItem: k => d.depo[k] ?? null, setItem(k, v) { d.depo[k] = v; } };
-  c.fetch = async adres => { d.istekler.push(adres); if (!d.yanit) throw new TypeError("internet yok"); return { ok: true, json: async () => ({ current: d.yanit }) }; };
+  c.fetch = async adres => { d.istekler.push(adres); if (!d.yanit) throw new TypeError("internet yok"); return { ok: true, json: async () => ({ current: d.yanit, ...d.tahmin }) }; };
   c.havaKayit.clear();
   d.efekt = (ek = {}) => c.gercekHava({ ...c.HAVA_ILK, tur: "gercek", sehir: "Ankara", ...ek });
   return d;
@@ -160,7 +160,8 @@ test("gerçek hava: siteye yalnızca yuvarlanmış konum gider, 20 dakikada bir 
   const d = havaKur();
   for (let i = 0; i < 60; i++) { await c.havaTazele("Ankara"); d.an += DK; }
   assert.equal(d.istekler.length, 3);
-  assert.equal(d.istekler[0], "https://api.open-meteo.com/v1/forecast?latitude=39.9&longitude=32.9&current=temperature_2m,weather_code,is_day");
+  assert.equal(d.istekler[0], "https://api.open-meteo.com/v1/forecast?latitude=39.9&longitude=32.9&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m"
+    + "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_hours=28&forecast_days=7&timezone=auto");
   for (const sehir of ["", undefined, "constructor", "Atlantis"]) { await c.havaTazele(sehir); assert.equal(c.havaSimdi(sehir) || null, null); assert.equal(c.havaYazi(sehir).ad, "Şehir seç"); }
   assert.equal(d.istekler.length, 3);
 });
@@ -174,8 +175,18 @@ test("gerçek hava: internet yokken son bilinen havayla sürer, çok eskiyince e
   assert.equal(d.efekt().tur, "kar"); assert.equal(c.havaYazi("Ankara").derece, "-3°");
   d.yanit = { temperature_2m: null }; d.an += 21 * DK; await c.havaTazele("Ankara"); assert.equal(d.efekt().tur, "kar");       // bozuk yanıt eldekini silmez
   const bos = havaKur(); bos.yanit = null; await c.havaTazele("Ankara"); assert.equal(bos.efekt().tur, "yok");       // hiç okunmadı
-  bos.depo["hava-Ankara"] = "{bozuk"; c.havaKayit.clear(); assert.equal(bos.efekt().tur, "yok");
+  bos.depo["hava2-Ankara"] = "{bozuk"; c.havaKayit.clear(); assert.equal(bos.efekt().tur, "yok");
   c.localStorage = { getItem() { throw new Error(); }, setItem() { throw new Error(); } }; bos.yanit = { temperature_2m: 1, weather_code: 95 }; c.havaKayit.clear(); await c.havaTazele("Ankara"); assert.equal(bos.efekt().tur, "firtina");
+});
+test("gerçek hava: tahmin saklanır, geçmiş saat ve gün atlanır; tahminsiz yanıt da çalışır", async () => {
+  const d = havaKur(); await c.havaTazele("Ankara"); assert.equal(c.havaSimdi("Ankara").saatler.length, 0);       // telefon yalnızca şu anı ister
+  d.an += 21 * DK; d.yanit.wind_direction_10m = 350;
+  d.tahmin = { hourly: { time: ["2026-12-28T09:00", "2026-12-28T10:00", "2026-12-28T11:00"], temperature_2m: [1, 2, 3], weather_code: [0, 0, 61], is_day: [1, 0, 1], precipitation_probability: [0, 5, 80] },
+    daily: { time: ["2026-12-27", "2026-12-28", "2026-12-29"], weather_code: [0, 3, 71], temperature_2m_max: [5, 6, 7], temperature_2m_min: [-1, null, -3], sunrise: [], sunset: [] } };
+  await c.havaTazele("Ankara"); c.havaKayit.clear();         // depodan okununca da durur
+  const h = c.havaSimdi("Ankara"), n = new Date(2026, 11, 28, 10, 30);
+  assert.deepEqual(Array.from(c.kalanSaat(h, n, 9), s => s.derece), [2, 3]); assert.deepEqual(Array.from(c.kalanGun(h, n, 9), g => g.cok), [6, 7]);
+  assert.equal(c.havaSimge(h.saatler[1]), "🌙"); assert.equal(c.yonAd(h.yon), "Kuzeyden"); assert.equal(c.der(h.gunler[1].az), "–");
 });
 test("gerçek hava: dışarıdaki hava değişince efekt kendiliğinden değişir", async () => {
   const d = havaKur(), kurulan = [], s = Object.create(c.Sahne.prototype), h = { ...c.HAVA_ILK, tur: "gercek", sehir: "Ankara" };

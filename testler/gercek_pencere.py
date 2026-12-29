@@ -66,6 +66,23 @@ def gez():
                     js("document.querySelector('dialog .dugme.%s').click()" % dugme)
                     bekle("!document.querySelector('dialog')&&_rk.v==%r&&%s.kaydedilmemis()==%s" % (beklenen, C, "true" if dugme=="onay" else "false"), "renk "+dugme+" işlenmedi")
                 js("_re.remove();"+C+".kirlet(false)")
+                # sağ tık: öğenin hızlı menüsü kabukta açılır, Esc ve çerçevede tıklama kapatır, Sil öğeyi siler
+                js(C+""".eval(`dosyadanTest = document.createElement('canvas'); dosyadanTest.width = 64; dosyadanTest.height = 36;
+                  arkaKoy({ tur: 'resim', adres: dosyadanTest.toDataURL(), kimlik: null }, { ...bosTasarim([{ x: 0, y: 0, w: 1920, h: 1080, yogunluk: 4 }]), arka: bosArka('resim'),
+                    ogeler: ['saat', 'hava'].map(tur => ({ ...OGE_ILK[tur], ekran: 0 })) })`);0""")
+                bekle(C+".document.querySelectorAll('.ds-oge').length==2", "duvar kağıdı öğeleri kurulmadı")
+                M="[...document.querySelectorAll('.acilir')].filter(m=>m.style.pointerEvents!='none')"
+                sagtik=C+".document.querySelectorAll('.ds-oge')[%d].dispatchEvent(new ("+C+".MouseEvent)('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:400,clientY:300}));0"
+                for kapat in ("KeyboardEvent('keydown',{key:'Escape',bubbles:true})", "PointerEvent('pointerdown',{bubbles:true,button:1})"):
+                    js(sagtik % 0)
+                    assert js(M+"[0].innerText").split()[0]=="Saat" and js(M+"[0].querySelector('.pasif').textContent")=="Arkaya al"
+                    js(C+".document.getElementById('alan').dispatchEvent(new ("+C+")."+kapat+");0")
+                    assert js(M+".length")==0, "sağ tık menüsü kapanmadı"
+                for ad, beklenen in (("Öne al", "hava,saat"), ("Arkaya al", "saat,hava"), ("Çoğalt", "saat,hava,saat"), ("Sil", "hava,saat")):
+                    js(sagtik % 0 if ad!="Arkaya al" else sagtik % 1)
+                    js("[...%s[0].querySelectorAll('button')].find(b=>b.textContent==%r).click()" % (M, ad))
+                    assert js(C+".eval(\"t.ogeler.map(o=>o.tur).join()\")")==beklenen, ad+": "+js(C+".eval(\"t.ogeler.map(o=>o.tur).join()\")")
+                js(C+".kirlet(false)")
                 continue
             bekle("gorunenSayfa==%r&&!!sayfalar[%r]&&document.getElementById('sayfa').innerText.trim().length>40" % (k, k), k+" sayfası açılmadı")
             time.sleep(0.4)                        # sayfanın Python'dan istediği veriler gelsin
@@ -82,7 +99,7 @@ def gez():
         # Özellikler: kapatılan sayfa menüden kalkar, Sistem'de kalınır
         bekle("gorunenSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay').length==21", "Özellikler kartı yok")
         for n in (1, 0):
-            js("document.querySelector('#ozellikler [data-k=ses] input').click()")
+            bekle("(d=>!!d&&(d.click(),true))(document.querySelector('#ozellikler [data-k=ses] input:enabled'))", "ses kutucuğu yok")       # kart o an yeniden çiziliyor olabilir: bakış ve tıklama tek adımda
             bekle("document.querySelectorAll('.menu-oge').length==%d&&gorunenSayfa=='sistem'&&!!document.querySelector('.menu-oge.secili[data-id=sistem]')" % (len(r.PAGES)-n), "menü yenilenmedi")
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
             bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "kart yenilenmedi")

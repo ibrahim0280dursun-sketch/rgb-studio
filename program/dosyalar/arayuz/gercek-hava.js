@@ -26,11 +26,21 @@ for (const [kodlar, ...v] of [[[0], "yok", "Açık", "☀️"], [[1], "yok", "Az
   for (const k of kodlar) HAVA_KODU[k] = v;
 const havaKodu = (kod) => HAVA_KODU[kod] || ["yok", "Bilinmiyor", "🌡️"];
 
-const havaKayit = new Map();                                 // şehir -> {derece, kod, gunduz, an: okunduğu an, deneme: son isteğin anı}
+const havaSimge = (h) => h.gunduz === false && h.kod < 2 ? "🌙" : havaKodu(h.kod)[2];
+
+// Şehrin yerel saatiyle yazılmış tahminler; telefon yalnızca şu anı ister, onda listeler boştur
+const havaListe = (l, alanlar) => (l?.time || []).map((z, i) => ({ z, ...Object.fromEntries(Object.entries(alanlar).map(([ad, k]) => [ad, l[k]?.[i]])) }));
+function havaTahmin(g) {
+  return { hissedilen: g.apparent_temperature, nem: g.relative_humidity_2m, ruzgar: g.wind_speed_10m, yon: g.wind_direction_10m,
+    saatler: havaListe(g.hourly, { derece: "temperature_2m", kod: "weather_code", gunduz: "is_day", yagis: "precipitation_probability" }).map(s => ({ ...s, gunduz: s.gunduz !== 0 })),
+    gunler: havaListe(g.daily, { kod: "weather_code", cok: "temperature_2m_max", az: "temperature_2m_min", dogus: "sunrise", batis: "sunset" }) };
+}
+
+const havaKayit = new Map();                                 // şehir -> {derece, kod, gunduz, an: okunduğu an, deneme: son isteğin anı, ...havaTahmin}
 function havaKaydi(sehir) {
   let k = havaKayit.get(sehir);
   if (!k) {
-    try { k = JSON.parse(localStorage.getItem("hava-" + sehir)); } catch (e) { /* bozuk kayıt ya da depo kapalı */ }
+    try { k = JSON.parse(localStorage.getItem("hava2-" + sehir)); } catch (e) { /* bozuk kayıt ya da depo kapalı */ }
     havaKayit.set(sehir, k = { an: 0, ...k, deneme: 0 });
   }
   return k;
@@ -44,9 +54,11 @@ function havaSimdi(sehir) {
 }
 
 async function havaGetir(enlem, boylam) {
-  const y = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${enlem}&longitude=${boylam}&current=temperature_2m,weather_code,is_day`, { credentials: "omit", referrerPolicy: "no-referrer" });
+  const y = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${enlem}&longitude=${boylam}&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_direction_10m`
+    + "&hourly=temperature_2m,weather_code,is_day,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&forecast_hours=28&forecast_days=7&timezone=auto", { credentials: "omit", referrerPolicy: "no-referrer" });
   if (!y.ok) throw new Error("Hava okunamadı: " + y.status);
-  return (await y.json()).current;
+  const { current, hourly, daily } = await y.json();
+  return { ...current, hourly, daily };
 }
 // Sık çağrılabilir: yalnızca süresi gelince sorar. Olmazsa son bilinen hava kalır. getir: telefon bilgisayar üzerinden okur.
 async function havaTazele(sehir, getir = havaGetir) {
@@ -54,10 +66,10 @@ async function havaTazele(sehir, getir = havaGetir) {
   if (!k || havaYas(k.an) < HAVA_SURE.tazele || havaYas(k.deneme) < HAVA_SURE.tekrar) return;
   k.deneme = Date.now();
   try {
-    const { temperature_2m: derece, weather_code: kod, is_day } = await getir(...SEHIR[sehir]);
+    const g = await getir(...SEHIR[sehir]), { temperature_2m: derece, weather_code: kod, is_day } = g;
     if (!Number.isFinite(derece) || !Number.isInteger(kod)) return;
-    Object.assign(k, { derece, kod, gunduz: is_day !== 0, an: Date.now() });
-    localStorage.setItem("hava-" + sehir, JSON.stringify(k));
+    Object.assign(k, { derece, kod, gunduz: is_day !== 0, ...havaTahmin(g), an: Date.now() });
+    localStorage.setItem("hava2-" + sehir, JSON.stringify(k));
   } catch (e) { /* internet yok: HAVA_SURE.tekrar sonra yeniden denenir */ }
 }
 
@@ -65,6 +77,6 @@ async function havaTazele(sehir, getir = havaGetir) {
 function havaYazi(sehir) {
   const h = havaSimdi(sehir);
   if (!h) return { derece: "–", ad: sehirVar(sehir) ? "Hava bilgisi yok" : "Şehir seç", simge: "" };
-  const [, ad, simge] = havaKodu(h.kod);
-  return { derece: Math.round(h.derece) + "°", ad, simge: h.gunduz || h.kod > 1 ? simge : "🌙", an: h.an };
+  const [, ad] = havaKodu(h.kod);
+  return { derece: Math.round(h.derece) + "°", ad, simge: havaSimge(h), an: h.an };
 }

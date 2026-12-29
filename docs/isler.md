@@ -35,6 +35,7 @@
 - `ogeler.js` `MODEL` (müzik `MUZIK`, ses `SES` + `SES_CIZ`, yazı canlandırması `CANLI`, resim şekli `MASKE`), `hava.js` `HAVA` + `havaTane` + `SEKIL`. Kare hızı tasarımdaki `hava.kare` (60 / 30, ilk değer `HAVA_ILK`).
 - Gerçek hava (`arayuz/gercek-hava.js`): `Sahne._havaBak` saniyede bir bakar, internete 20 dakikada bir çıkar (`HAVA_SURE`); 3 saatten eski veri yok sayılır. Şehir `hava.sehir`de, efekt ve hava öğesi ortak kullanır.
   Dışarıya yalnızca ilin yuvarlanmış konumu gider: şehir araması (geocoding) ekleme, yazılan adı yollar. Open-Meteo ticari olmayan kullanımda ücretsizdir ve kaynağın yazılmasını ister (`HAVA_KAYNAK`): programa reklam ya da abonelik gelirse yeniden bak.
+- Tahminli hava modeli: `ogeler.js` `HAVA_MODEL` (`ciz` HTML verir; `gerek`: `saatler` / `gunler` gelmeden çizilmez). Sınıf adı editörün `stil.css`'indekiyle aynı olmasın (`soluk`, `satir`): editörde bozuk görünür. Kaynak yazısını her modelde tut.
 - Yeni ayarın `OGE_ILK`'teki ilk değeri eski görünümü vermeli: kayıtlı tasarım değişmez.
 
 ## Kapatılabilen yeni özellik
