@@ -1,0 +1,1 @@
+- Kart tasarımı: köşenin şeklini artık tasarım verir, kart köşesi ayarı yalnızca keskinliğini yumuşatır. Bilet'in delikleri Köşeli'de kare, Yassı'da yuvarlak kesilir; Fütüristik, Piksel, Köşebent ve ötekiler de şeklini korur.

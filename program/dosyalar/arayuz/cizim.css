@@ -15,32 +15,37 @@ body { font-size: calc(var(--yazi-boyu) * var(--yazi-oran)); font-weight: var(--
 .tema-ust > h2 { font-size: calc(1.12em / var(--yazi-oran) * var(--baslik-oran)); }
 #sayfa > h1 { font-size: calc(1.5em / var(--yazi-oran) * var(--baslik-oran)); font-weight: max(100, calc(var(--baslik-kalin) - 100)); }
 
-/* ---- Kart: her çizimin kendi köşesi vardır, kart köşesi ayarı (--kose) onu yalnızca büyütür: 0'da da çizimler birbirinden ayrılır. Zemin --kz'dir: temanın şeffaflığı korunur ---- */
-body[data-kart_tasarim=cam] :is(.kart, dialog.pencere) { border-radius: max(var(--kose), 16px); backdrop-filter: blur(calc(var(--bulaniklik) + 4px)) saturate(1.5); border-color: color-mix(in srgb, var(--yazi) 28%, transparent);
+/* ---- Kart: şekli ve kesiğin boyunu çizim verir, kart köşesi ayarı yalnızca keskinliğini yumuşatır (--kose: 0-22px, --kose-oran: 0-1). Zemin --kz'dir: temanın şeffaflığı korunur.
+   superellipse: -sonsuz kare kesik, -1 yuvarlak oyuk, 0 düz kesik, 1 yuvarlak köşe ---- */
+:root { --kose-oran: .27; }
+body[data-kart_tasarim=cam] :is(.kart, dialog.pencere) { border-radius: calc(10px + 12px * var(--kose-oran)); backdrop-filter: blur(calc(var(--bulaniklik) + 4px)) saturate(1.5); border-color: color-mix(in srgb, var(--yazi) 28%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--yazi) 45%, transparent); }
 body[data-kart_tasarim=cam] dialog.pencere { background: color-mix(in srgb, var(--kart-dolu) 70%, transparent); }
-body[data-kart_tasarim=minimal] :is(.kart, dialog.pencere) { border-color: transparent; border-top-color: var(--cizgi); border-radius: 0; }
-body[data-kart_tasarim=futuristik] :is(.kart, dialog.pencere) { --kesik: clamp(16px, calc(var(--kose) * 2 + 4px), 26px); border-radius: var(--kesik) 0; corner-shape: bevel; border-color: var(--vurgu);
+body[data-kart_tasarim=minimal] :is(.kart, dialog.pencere) { border-color: transparent; border-top-color: var(--cizgi); border-radius: var(--kose); }
+body[data-kart_tasarim=futuristik] :is(.kart, dialog.pencere) { --kesik: 16px; border-radius: var(--kesik) 0; corner-shape: superellipse(var(--kose-oran)); border-color: var(--vurgu);
   background: linear-gradient(90deg, var(--vurgu2) 0 34px, transparent 0) calc(var(--kesik) + 2px) 0 / 60px 2px no-repeat, var(--kz); }
-body[data-kart_tasarim=neon] :is(.kart, dialog.pencere) { border-radius: max(var(--kose), 8px); border: 2px solid var(--vurgu);
+body[data-kart_tasarim=neon] :is(.kart, dialog.pencere) { border-radius: calc(8px + 14px * var(--kose-oran)); border: 2px solid var(--vurgu);
   box-shadow: 0 0 14px color-mix(in srgb, var(--vurgu) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--vurgu) 28%, transparent); }
 body[data-kart_tasarim=kosebent] :is(.kart, dialog.pencere) { --k: linear-gradient(var(--vurgu) 0 0); border-color: transparent; border-radius: 0;
   background: var(--k) 0 0 / 16px 2px, var(--k) 0 0 / 2px 16px, var(--k) 100% 0 / 16px 2px, var(--k) 100% 0 / 2px 16px,
     var(--k) 0 100% / 16px 2px, var(--k) 0 100% / 2px 16px, var(--k) 100% 100% / 16px 2px, var(--k) 100% 100% / 2px 16px, var(--kz);
   background-repeat: no-repeat; background-origin: border-box; }
-body[data-kart_tasarim=piksel] :is(.kart, dialog.pencere) { border: 3px solid var(--cizgi); border-radius: clamp(9px, calc(var(--kose) * 1.5), 15px); corner-shape: notch; }
-body[data-kart_tasarim=kabartma] :is(.kart, dialog.pencere) { border-color: transparent; border-radius: max(var(--kose), 14px);
+@supports (background-clip: border-area) {      /* köşebentler yuvarlanan köşeyi izler */
+  body[data-kart_tasarim=kosebent] :is(.kart, dialog.pencere) { --b: calc(16px + var(--kose)); border: 2px solid transparent; border-radius: var(--kose); --c: var(--b) var(--b) no-repeat border-box border-area; background: var(--k) 0 0 / var(--c), var(--k) 100% 0 / var(--c), var(--k) 0 100% / var(--c), var(--k) 100% 100% / var(--c), var(--kz); }
+}
+body[data-kart_tasarim=piksel] :is(.kart, dialog.pencere) { border: 3px solid var(--cizgi); border-radius: 9px; corner-shape: superellipse(calc(-1 / var(--kose-oran))); }
+body[data-kart_tasarim=kabartma] :is(.kart, dialog.pencere) { border-color: transparent; border-radius: calc(8px + 14px * var(--kose-oran));
   box-shadow: 5px 5px 12px color-mix(in srgb, color-mix(in srgb, var(--zemin) 45%, #000) 60%, transparent), -3px -3px 9px color-mix(in srgb, color-mix(in srgb, var(--kart-dolu) 60%, #fff) 30%, transparent); }
-body[data-kart_tasarim=katmanli] :is(.kart, dialog.pencere) { border-radius: max(var(--kose), 2px); border-color: var(--vurgu); box-shadow: 6px 6px 0 color-mix(in srgb, var(--vurgu) 55%, var(--zemin)); }
-body[data-kart_tasarim=cift] :is(.kart, dialog.pencere) { border-radius: max(var(--kose), 4px); border: 4px double var(--vurgu); }
-body[data-kart_tasarim=gecisli] :is(.kart, dialog.pencere) { border: 2px solid; border-color: var(--vurgu) var(--vurgu2) var(--vurgu2) var(--vurgu); border-radius: max(var(--kose), 8px); }
+body[data-kart_tasarim=katmanli] :is(.kart, dialog.pencere) { border-radius: calc(2px + 20px * var(--kose-oran)); border-color: var(--vurgu); box-shadow: 6px 6px 0 color-mix(in srgb, var(--vurgu) 55%, var(--zemin)); }
+body[data-kart_tasarim=cift] :is(.kart, dialog.pencere) { border-radius: calc(4px + 18px * var(--kose-oran)); border: 4px double var(--vurgu); }
+body[data-kart_tasarim=gecisli] :is(.kart, dialog.pencere) { border: 2px solid; border-color: var(--vurgu) var(--vurgu2) var(--vurgu2) var(--vurgu); border-radius: calc(8px + 14px * var(--kose-oran)); }
 @supports (background-clip: border-area) {      /* eski telefon tarayıcısında çerçeve geçişsiz, iki renkli kalır */
   body[data-kart_tasarim=gecisli] :is(.kart, dialog.pencere) { border-color: transparent; background: linear-gradient(120deg, var(--vurgu), var(--vurgu2)) border-box border-area, var(--kz); }
 }
-body[data-kart_tasarim=bilet] :is(.kart, dialog.pencere) { border-color: var(--vurgu); border-radius: clamp(14px, calc(var(--kose) * 2 + 2px), 24px); corner-shape: scoop; }
-body[data-kart_tasarim=bant] :is(.kart, dialog.pencere) { border-left: 6px solid var(--vurgu); border-radius: 0; }
-body[data-kart_tasarim=kesikli] :is(.kart, dialog.pencere) { border-radius: max(var(--kose), 8px); border: 2px dashed var(--vurgu); }
-body[data-kart_tasarim=teknik] :is(.kart, dialog.pencere) { --k: color-mix(in srgb, var(--vurgu2) 16%, transparent); border-color: var(--vurgu2); border-radius: 0;
+body[data-kart_tasarim=bilet] :is(.kart, dialog.pencere) { border-color: var(--vurgu); border-radius: 14px; corner-shape: superellipse(calc(-1 / var(--kose-oran))); }
+body[data-kart_tasarim=bant] :is(.kart, dialog.pencere) { border-left: 6px solid var(--vurgu); border-radius: var(--kose); }
+body[data-kart_tasarim=kesikli] :is(.kart, dialog.pencere) { border-radius: calc(8px + 14px * var(--kose-oran)); border: 2px dashed var(--vurgu); }
+body[data-kart_tasarim=teknik] :is(.kart, dialog.pencere) { --k: color-mix(in srgb, var(--vurgu2) 16%, transparent); border-color: var(--vurgu2); border-radius: var(--kose);
   background: linear-gradient(var(--k) 1px, transparent 0) 0 0 / 14px 14px, linear-gradient(90deg, var(--k) 1px, transparent 0) 0 0 / 14px 14px, var(--kz); }
 
 /* ---- Başlığın yeri ---- */

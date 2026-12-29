@@ -264,6 +264,7 @@ class Kopru(KopruIsik, KopruTepki, KopruGorunum, KopruCihaz, KopruTelefon, Kopru
         css["--dugme-cerceve"] = f"{t['outline']}px"
         css["--kose-kucuk"] = f"{t['dugme_kose'] * KOSE_PX / 100:g}px"
         css["--kose"] = f"{t['kart_kose'] * KOSE_PX / 100:g}px"
+        css["--kose-oran"] = f"{t['kart_kose'] / 100:g}"      # kart çizimlerinin keskinliği: cizim.css
         css["--we-gorunurluk"] = str(t["gorunurluk"] / 100)
         css["--bulaniklik"] = f"{t['bulaniklik']}px"
         for ad, font in (("yazi", t["font"]), ("baslik", t["baslik_font"] or t["font"])):       # kullanan kurallar: cizim.css

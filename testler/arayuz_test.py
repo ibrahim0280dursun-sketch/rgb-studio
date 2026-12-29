@@ -159,10 +159,11 @@ assert _ciz(_mor) == _ciz(r.theme_full({**_mor, "kart_tasarim": "<x>", "baslik_t
 x = {**_mor, "kart_tasarim": "bilet", "baslik_tasarim": "kesik", "baslik_yer": "sag", "mobil": {"kart_tasarim": "neon", "baslik_yer": "x"}}
 x = r.theme_from_text(r.theme_to_code("Çizim", x))[1]; assert _ciz(x) == ("bilet", "kesik", "sag") and x["mobil"] == {"kart_tasarim": "neon", "baslik_yer": "sol"}
 assert _ciz(k.tema_onizle(x)) == ("bilet", "kesik", "sag") and "#" not in _css.split("kart ve başlık çizimleri")[1].split("---- Başlık ----")[0].replace("#fff", "").replace("#000", "").replace("#pencere", "").replace("#sayfa", "")      # renk temadan gelir
-# kart köşesi 0'ken de her çizim kendi köşesini korur (köşeliler dışında) ve hiçbiri kartı opak yapmaz
+# köşenin şeklini çizim verir, kart köşesi ayarı yalnızca yumuşatır; hiçbir çizim kartı opak yapmaz
+assert [k._css({**_mor, "kart_kose": x})["--kose-oran"] for x in (0, 50, 100)] == ["0", "0.5", "1"]
 for ad in r.KARTLAR[1:]:
     kurallar = [x.split("}")[0] for x in _css.split(f"body[data-kart_tasarim={ad}] :is(.kart, dialog.pencere) {{")[1:]]
-    assert "border-radius: 0;" in kurallar[0] if ad in ("minimal", "kosebent", "bant", "teknik") else "max(var(--kose), " in kurallar[0] or "clamp(" in kurallar[0], ad
+    assert any("var(--kose" in x for x in kurallar), ad
     assert not any("--kart-dolu" in x.split("box-shadow")[0] for x in kurallar), ad
 # animasyonlar: yeni temada varsayılan; bozuk ya da paylaşılan temadan gelen bilinmeyen değer varsayılana döner, süre sınıra çekilir; Python, hareket.js ve hareket.css aynı listeyi bilir
 from studio import tema as _tm, uygulama as _uyg
