@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 15.2
+- Kart tasarımı: Kabartma ve Geçişli artık kartları opak yapmıyor, arka plan temanın şeffaflığıyla görünüyor.
+- Kart tasarımı: her çizim kendi köşesiyle gelir (Fütüristik kesik, Piksel basamaklı, Bilet oyuk, Cam ve Kabartma yuvarlak); kart köşesi ayarı 0 iken hepsi düz dikdörtgen kalmıyor.
+- Kart tasarımı: köşenin şeklini artık tasarım verir, kart köşesi ayarı yalnızca keskinliğini yumuşatır. Bilet'in delikleri Köşeli'de kare, Yassı'da yuvarlak kesilir; Fütüristik, Piksel, Köşebent ve ötekiler de şeklini korur.
+- Menü: bir sayfa açılırken (geçiş animasyonu sürerken) başka bir menü tuşuna basılınca artık beklenmez, hemen o sayfa açılır. Telefon sayfasında da öyle.
+- Sistem > Özellikler'de kapalı olan ısı uyarısı, oyun ışığı ve bildirim ışığı artık Işıklar'da hiç görünmez; üçü de kapalıysa Mod sekmesi de kalkar.
+- Bu üçünü Sistem'den açtıktan sonra Işıklar > Mod'dan ayrıca açıp kapatabilirsin: iki anahtar artık birbirini değiştirmez. Şu an açık olanlar açık kalır.
+- Tema > Yazı tipi: büyüklük artık piksel; yanındaki sayıya tıklayıp klavyeyle de yazabilirsin (10 px'e kadar küçülür).
+- Kalınlık ayarı yalnızca birden çok kalınlığı olan yazı tiplerinde görünür. Tek kalınlıklı bir yazı tipi seçince yazı kendi kalınlığıyla gösterilir.
+- Düz / İtalik düğmelerinin yerine "İtalik" kutucuğu geldi.
+
 ## 15.1
 - Duvar kağıdı: 10 yeni hava durumu modeli: Simgeli, Küçük rozet, Ayrıntılı kart (hissedilen, nem, rüzgâr), Saat saat, 5 günlük, Haftalık liste, Sıcaklık eğrisi, Yağış olasılığı, Gün ışığı, Rüzgâr pusulası.
 - Duvar kağıdı: öğeye sağ tıklayınca hızlı menü açılır: Öne al, Arkaya al, Çoğalt, Yatay ortala, Dikey ortala, Sil.

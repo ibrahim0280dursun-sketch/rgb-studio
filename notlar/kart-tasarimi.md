@@ -1,2 +1,0 @@
-- Kart tasarımı: Kabartma ve Geçişli artık kartları opak yapmıyor, arka plan temanın şeffaflığıyla görünüyor.
-- Kart tasarımı: her çizim kendi köşesiyle gelir (Fütüristik kesik, Piksel basamaklı, Bilet oyuk, Cam ve Kabartma yuvarlak); kart köşesi ayarı 0 iken hepsi düz dikdörtgen kalmıyor.

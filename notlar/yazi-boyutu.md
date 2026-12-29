@@ -1,3 +1,0 @@
-- Tema > Yazı tipi: büyüklük artık piksel; yanındaki sayıya tıklayıp klavyeyle de yazabilirsin (10 px'e kadar küçülür).
-- Kalınlık ayarı yalnızca birden çok kalınlığı olan yazı tiplerinde görünür. Tek kalınlıklı bir yazı tipi seçince yazı kendi kalınlığıyla gösterilir.
-- Düz / İtalik düğmelerinin yerine "İtalik" kutucuğu geldi.

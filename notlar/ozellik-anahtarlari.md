@@ -1,2 +1,0 @@
-- Sistem > Özellikler'de kapalı olan ısı uyarısı, oyun ışığı ve bildirim ışığı artık Işıklar'da hiç görünmez; üçü de kapalıysa Mod sekmesi de kalkar.
-- Bu üçünü Sistem'den açtıktan sonra Işıklar > Mod'dan ayrıca açıp kapatabilirsin: iki anahtar artık birbirini değiştirmez. Şu an açık olanlar açık kalır.

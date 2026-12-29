@@ -1,1 +1,0 @@
-- Menü: bir sayfa açılırken (geçiş animasyonu sürerken) başka bir menü tuşuna basılınca artık beklenmez, hemen o sayfa açılır. Telefon sayfasında da öyle.
