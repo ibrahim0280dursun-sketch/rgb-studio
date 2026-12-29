@@ -188,6 +188,13 @@ def gez():
         assert js(V)==eski, "taslak ezildi"
         js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Vazgeç').click()")
         bekle("!sayfalar.tema.taslak()&&"+V+"!='"+eski+"'&&"+V+"!='"+kirmizi+"'", "vazgeçince uyum geri gelmedi")
+        # sayfa geçişi sürerken menüye basılınca beklenmez, hemen o sayfa açılır (tıklama, fareninki gibi o noktada ne varsa ona gider)
+        js("window._anim=anim.sayfa; anim.sayfa=['yerinde','ikisi',60000,'ease']; sayfaAc('ses').then(()=>0)")
+        bekle("gorunenSayfa=='ses'", "Ses açılmadı")
+        js("(()=>{const r=document.querySelector('.menu-oge[data-id=tema]').getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;document.elementFromPoint(x,y).dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:x,clientY:y}))})()")
+        bekle("gorunenSayfa=='tema'", "geçiş sürerken menü tıklanmıyor")
+        js("sonGecis?.skipTransition(); anim.sayfa=_anim; 0")
+        bekle("!sonGecis&&document.querySelectorAll('#renk-uyumu .dugme').length==3", "geçiş bitmedi")
         # "PC + mobil": kutucuk kapanınca telefonun ayarı açılır, değişikliği PC'yi değiştirmez; açılınca kalkar
         I="[...document.querySelectorAll('.ikili')].find(k=>k.textContent.startsWith('%s'))"
         K=I%"Kartlar"; U="[...document.querySelectorAll('.ikili')].find(k=>k.closest('.kart').querySelector('h2').textContent.startsWith('Üzerine gelince'))"
