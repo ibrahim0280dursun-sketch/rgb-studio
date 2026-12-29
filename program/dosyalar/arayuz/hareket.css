@@ -6,7 +6,7 @@
 @property --g-yol { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 
 /* ---- Sayfa geçişi: eski (--e) ve yeni (--y) sayfa aynı anda ekranda ---- */
-::view-transition { pointer-events: none; background: linear-gradient(var(--zemin) 0 0), #000; }      /* geçiş sürerken de tıklanır */
+::view-transition { pointer-events: none; background: linear-gradient(var(--zemin) 0 0), #000; }      /* tıklama köke düşer, hareket.js asıl öğeye verir */
 ::view-transition-group(*) { animation: none; }
 ::view-transition-old(root) { display: none; }
 ::view-transition-new(root) { animation: none; }

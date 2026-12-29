@@ -57,6 +57,17 @@ async function sayfaGecis(hedef, id, degistir) {
   return g.updateCallbackDone;
 }
 
+// Geçiş sürerken ekran bir görüntüdür: tıklama düğmeye değil köke düşer. Geçiş kesilir, tıklama o noktadaki asıl öğeye verilir.
+addEventListener("click", e => {
+  const g = sonGecis, kok = document.documentElement;
+  if (!g || e.target !== kok) return;
+  g.skipTransition();
+  g.finished.catch(() => {}).then(() => {
+    const o = document.elementFromPoint(e.clientX, e.clientY);
+    if (o && o !== kok) o.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
+  });
+}, true);
+
 // Menüdeki seçili işareti eskisinden yenisine kayar
 function menuKay(eski, yeni) {
   const s = eski && yeni && eski !== yeni && hareketSec("sayfa", animSayfa[yeni.dataset.id] || anim.sayfa);
