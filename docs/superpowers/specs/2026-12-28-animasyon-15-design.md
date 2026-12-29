@@ -62,7 +62,7 @@ Duvar kağıdı editörünün içi, Finans Studio, parmakla sayfa kaydırma, kul
 - **Başlığın yeri:** Solda (bugünkü), Ortada, Sağda. 15 tasarımın hepsinde geçerli; tek seçim, tasarımdan ayrı ayar. Çizgiler yere uyar (Çubuk sağda sağ kenara geçer, Kanatlı'da kısa çizgi kenarda kalır).
   "?" ve kapatma düğmeleri hep sağ uçta kalır; ortadaki başlık onlara rağmen kartın ortasında durur. Bunun için başlığın yazısı kendi öğesine sarılır (bugün düğmelerle aynı `h2`'nin içinde çıplak yazı).
 - Ayrı ayrı seçilir, yazılar ve kart içi değişmez. Bütün renkler tema değişkenlerinden gelir; sabit renk yazılmaz.
-- Klasik'te köşe tamamen kart köşesi ayarıdır. Minimal, Köşebent, Yan bant ve Teknik köşelidir. Ötekilerin kendi en küçük köşesi vardır (`cizim.css`), ayar onu büyütür: 0'da da birbirinden ayrılırlar.
+- Köşenin şeklini ve kesiğin boyunu çizim verir, kart köşesi ayarı yalnızca keskinliği yumuşatır (`--kose-oran`): Bilet Köşeli'de kare, Yassı'da yuvarlak kesik; Fütüristik düz kesikten yuvarlağa.
 - Kartlar, pencereler ve telefondaki kartlar aynı tasarımı alır. "PC + mobil" kutucuğuyla telefona ayrısı verilebilir.
 - Üç yeni hazır tema: Cam, Fütüristik, Minimal. Kendi renk, kart, başlık ve animasyonlarıyla gelir; öteki hazır temalar gibi düzenleyince kopyası oluşur.
 
