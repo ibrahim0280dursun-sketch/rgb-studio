@@ -101,17 +101,22 @@ sayfalar.tema = (() => {
       const g = el("input");
       g.type = "number"; g.min = enAz; g.max = enCok; g.value = s.giris.value;
       g.setAttribute("aria-label", ad);
-      g.addEventListener("keydown", e => {
-        if (e.key === "Escape") g.value = "";
-        if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); y.focus(); }
-      });
-      g.addEventListener("blur", () => {
-        const yeni = g.value;
+      let bitti = false;                          // yazıyı geri koymak blur'u bir daha tetikler
+      const bitir = yeni => {
+        if (bitti) return;
+        bitti = true;
         y.textContent = goster(+s.giris.value);
         if (!yeni || yeni === s.giris.value) return;
         s.giris.value = yeni;                     // sınır dışını kaydırıcı kendisi sınıra çeker
         s.giris.dispatchEvent(new Event("input"));
+      };
+      g.addEventListener("keydown", e => {
+        if (e.key !== "Escape" && e.key !== "Enter") return;
+        e.preventDefault(); e.stopPropagation();
+        bitir(e.key === "Enter" && g.value);
+        y.focus();
       });
+      g.addEventListener("blur", () => bitir(g.value));
       y.replaceChildren(g);
       g.select();
     };
