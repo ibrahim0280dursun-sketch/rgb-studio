@@ -378,7 +378,6 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 .ikili > :nth-child(n+3) { grid-column: 1; }
 .ikili.genis > :nth-child(n+3) { grid-column: 1 / -1; }
 .ikili > .onay { flex-direction: row-reverse; white-space: nowrap; font-size: .9em; }
-.ikili ~ .ikili > .onay > span { display: none; }      /* sütunun adı panelin ilk kutucuğunda yazar */
 .tema-sekme > .kart:not(.genis) .kaydirici > label { width: 8.5em; }
 .tema-sekme .ikili > .aciklama.etiket:first-child, .tema-sekme .ikili > .aciklama.etiket:first-child + .onay { margin: 0 0 6px; }
 .tema-sekme > .kart > h2 { margin-bottom: 6px; }
@@ -404,6 +403,7 @@ body[data-arkaplan=spektrum] .isiklar > .kart:last-child::before {
 }
 .tema-sekme .kaydirici > select { flex: 1; min-width: 0; }
 .deger > input[type=number] { width: 2.6em; margin-right: 4px; padding: 3px 2px; font: inherit; color: inherit; cursor: text; appearance: textfield; }      /* Tema: yazılabilen punto */
+.kaydirici > .deger[role=button] { cursor: text; } .deger[role=button] > input[type=number] { margin: -8px 0; }      /* yazarken satır büyümez */
 .deger > input[type=number]::-webkit-inner-spin-button { display: none; }
 .italik { margin: 10px 0; } .italik > .onay { flex-direction: row-reverse; justify-content: flex-end; } .italik > .onay > span { width: 8.5em; opacity: .7; } .italik input { margin: 0; }
 .tema-ad > .aciklama { margin: 0; }

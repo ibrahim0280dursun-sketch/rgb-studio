@@ -165,6 +165,7 @@ for ad in r.KARTLAR[1:]:
     kurallar = [x.split("}")[0] for x in _css.split(f"body[data-kart_tasarim={ad}] :is(.kart, dialog.pencere) {{")[1:]]
     assert any("var(--kose" in x for x in kurallar), ad
     assert not any("--kart-dolu" in x.split("box-shadow")[0] for x in kurallar), ad
+    assert all("corner-shape" in x or x.split("border-radius:")[1].split(";")[0].strip() in ("0", "var(--kose)") for x in kurallar if "border-radius:" in x), ad      # Köşeli'de sabit yuvarlaklık kalmaz
 # animasyonlar: yeni temada varsayılan; bozuk ya da paylaşılan temadan gelen bilinmeyen değer varsayılana döner, süre sınıra çekilir; Python, hareket.js ve hareket.css aynı listeyi bilir
 from studio import tema as _tm, uygulama as _uyg
 _ilk = {y: d for y, (_, d) in _tm.ANIM.items()}
