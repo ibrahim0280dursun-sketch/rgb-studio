@@ -24,11 +24,12 @@ IZIN_YOK = "Windows bildirimlere erişim izni vermiyor: Windows Ayarları > Gizl
 
 
 def temizle(v):
-    """Ayar dosyasından gelen değer -> {"uygulamalar": [{"k", "ad", "acik", "renk", "cihazlar": [bölge] ya da None (klavyeler)}]}."""
+    """Ayar dosyasından gelen değer -> {"acik": bool (hiç yazılmadıysa yok: ozellikler.yukselt), "uygulamalar": [{"k", "ad", "acik", "renk", "cihazlar": [bölge] ya da None (klavyeler)}]}."""
     v = v if isinstance(v, dict) else {}
     l, eski = v.get("uygulamalar"), v.get("cihazlar")      # 14.127'ye kadar bütün uygulamalar aynı cihazlarda yanardı
     bolgeler = lambda c: [z for z in c if isinstance(z, str)] if isinstance(c, list) else None
-    return {"uygulamalar": [{"k": u["k"], "ad": str(u.get("ad") or u["k"]), "acik": u.get("acik") is True,
+    acik = {"acik": v["acik"]} if isinstance(v.get("acik"), bool) else {}
+    return {**acik, "uygulamalar": [{"k": u["k"], "ad": str(u.get("ad") or u["k"]), "acik": u.get("acik") is True,
                              "renk": u["renk"] if re.fullmatch("#[0-9a-fA-F]{6}", str(u.get("renk"))) else RENK, "cihazlar": bolgeler(u.get("cihazlar", eski))}
                             for u in (l if isinstance(l, list) else []) if isinstance(u, dict) and u.get("k") and isinstance(u["k"], str)]}
 

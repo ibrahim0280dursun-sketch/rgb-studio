@@ -18,10 +18,18 @@ o.ayarla(s, "fan", True); assert s["kapali"] == []
 # isteğe bağlı: eski kullanıcıda da kapalı gelir, ötekilerin listesine karışmaz
 assert not D["bildirim"] and not o.acik({}, "bildirim") and not D["oto_saat"] and not o.acik({}, "oto_saat"); o.ayarla(s, "oto_saat", True)
 assert o.acik(s, "oto_saat") and not o.acik(s, "oto_program") and s["kapali"] == []; o.ayarla(s, "oto_saat", False); assert not o.acik(s, "oto_saat")
-# kaydı başka ayarın içinde olanlar: öteki alanlar kalır, bozuk kayıt kapalı sayılır, varsayılan değişmez
-for k_, (kayit, alan) in {"isi_uyari": ("isi", "uyari"), "oyun": ("oyun_isik", "acik")}.items():
-    ic = {**D, kayit: {**D[kayit], "x": 7}}; assert not o.acik(ic, k_) and not o.acik({kayit: "bozuk"}, k_); o.ayarla(ic, k_, True)
-    assert o.acik(ic, k_) and ic[kayit][alan] is True and ic[kayit]["x"] == 7 and ic["kapali"] == [] and not D[kayit].get(alan); o.ayarla(ic, k_, False); assert not o.acik(ic, k_)
+# sayfasında ikinci anahtarı olanlar: ikisi birbirini değiştirmez, ikisi de açıkken çalışır; bozuk kayıt kapalı sayılır
+assert set(o.IC) == {"isi_uyari", "oyun", "bildirim"}
+for k_, (kayit, alan) in o.IC.items():
+    for sayfada in (False, True):
+        ic = {**D, k_: None, kayit: {**D[kayit], alan: sayfada, "x": 7}}; once = dict(ic[kayit]); o.ayarla(ic, k_, True)
+        assert o.acik(ic, k_) and o.calisir(ic, k_) == sayfada and ic[kayit] == once; o.ayarla(ic, k_, False)
+        assert not o.acik(ic, k_) and not o.calisir(ic, k_) and ic[kayit] == once and ic["kapali"] == []
+    assert not o.calisir({k_: True, kayit: "bozuk"}, k_)
+    # 15.1'e kadarki tek anahtar ikisine de geçer; sonradan değişen yeniden taşınmaz
+    for eski in (False, True):
+        ic = {"bildirim": eski, "bildirim_isik": {"x": 7}} if k_ == "bildirim" else {k_: None, kayit: {alan: eski, "x": 7}}
+        o.yukselt(ic); assert (ic[k_], ic[kayit]) == (eski, {alan: eski, "x": 7}); o.ayarla(ic, k_, not eski); o.yukselt(ic); assert ic[k_] != eski and ic[kayit][alan] == eski
 ortak = dict(D); o.ayarla(ortak, "fan", False); assert D["kapali"] == []       # ortak varsayılan liste değişmedi
 for bozuk in ({}, {"kapali": None}, {"kapali": "fan"}, {"kapali": ["eski", 3, ["fan"]]}):
     assert o.acik(bozuk, "fan"), bozuk
@@ -139,14 +147,16 @@ for is_ in (lambda: k.girdi([["m", 1, 1]]), k._klavye_izni):
 oyna(); gec(301); Y.adim(); k.girdi([]); Y.adim(); assert Y.yok; k.ozellik("yokluk", False); app.s["phone_mouse"] = False
 assert k.kipler()["oto"] == []
 
-# ısı uyarısı ve oyun ışığı: kart ile Mod sekmesi aynı ayarı değiştirir, kapatınca hemen durur
+# ısı uyarısı ve oyun ışığı: kart ile Mod sekmesinin anahtarı ayrıdır, ikisinden biri kapanınca hemen durur
 from studio import isi, oyun_isik as oi, wled
-k.ozellik("isi_uyari", True); assert isi.ISI.ayar["uyari"] and k.isiklar()["isi"]["uyari"]
-k.isi_ayar("uyari", False); assert "isi_uyari" in k.durum()["kapali"]
-k.ozellik("isi_uyari", True); k.ozellik("isi_uyari", False); assert not isi.ISI.ayar["uyari"]
+k.ozellik("isi_uyari", True); assert not isi.ISI.ayar["uyari"] and "isi_uyari" not in k.durum()["kapali"]
+assert k.isi_ayar("uyari", True)["isi"]["uyari"] and isi.ISI.ayar["uyari"]; k.isi_ayar("uyari", False); assert not isi.ISI.ayar["uyari"] and "isi_uyari" not in k.durum()["kapali"]
+k.isi_ayar("uyari", True); k.ozellik("isi_uyari", False); assert not isi.ISI.ayar["uyari"] and app.s["isi"]["uyari"]
+k.isi_ayar("alt", 45); assert app.s["isi"]["uyari"] and not isi.ISI.ayar["uyari"]; k.ozellik("isi_uyari", True); assert isi.ISI.ayar["uyari"]; k.ozellik("isi_uyari", False)      # kaldığı yerden sürer
+assert k.ozellik("oyun", True)["uyari"] == "" and not oi.OYUN._ayar["acik"]; k.oyun_isik("acik", True); k.ozellik("oyun", False)
 assert "bulunamadı" in k.ozellik("oyun", True)["uyari"] and oi.OYUN._ayar["acik"]; _gizli = app.s["oyun_isik"]["anahtar"]      # sahte: CS2 kurulu değil
 assert k.isiklar()["oyun"]["acik"] and k.ozellik("oyun", False)["uyari"] == "" and not oi.OYUN._ayar["acik"] and app.s["oyun_isik"]["anahtar"] == _gizli
-k.oyun_isik("acik", True); assert "oyun" not in k.durum()["kapali"]; k.oyun_isik("acik", False)
+k.oyun_isik("can", False); assert app.s["oyun_isik"]["acik"] and "oyun" in k.durum()["kapali"] and not oi.OYUN._ayar["acik"]; k.oyun_isik("acik", False); k.oyun_isik("can", True)
 
 def izinsiz(*isler):
     for is_ in isler:

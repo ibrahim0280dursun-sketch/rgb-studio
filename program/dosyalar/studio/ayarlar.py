@@ -141,8 +141,10 @@ DEFAULTS = {
     "yokluk": False,           # bilgisayar başında yokken ışıklar kısılsın / sönsün (yokluk.py)
     "yokluk_dk": 10,           # ... kaç dakika dokunulmayınca (yokluk.SURELER)
     "yokluk_isik": "sondur",   # ... "kis" | "sondur"
-    "bildirim": False,         # bildirim ışığı açık mı (bildirim.py)
-    "bildirim_isik": {},       # ... uygulamaları, renkleri ve cihazları (bildirim.temizle)
+    "bildirim": False,         # bildirim ışığı özelliği (bildirim.py)
+    "isi_uyari": None,         # ısı uyarısı özelliği; None: ilk açılışta ozellikler.yukselt yazar
+    "oyun": None,              # oyun ışığı özelliği; None: aynısı
+    "bildirim_isik": {},       # ... Işıklar > Mod'da açık mı, uygulamaları, renkleri ve cihazları (bildirim.temizle)
     "mod_renk": {},            # Mod sekmesindeki modların seçilen işaret renkleri {"isi" | "oyun" | "bildirim": "#rrggbb"}; ilk renkleri isiklar.js MODLAR'da
     "katli_paneller": [],      # başlığından kapatılan paneller: "sayfa:panel"
     "ipucu": "soru",           # açıklamalar: "yazi" | "soru" (soru işareti) | "gizli"

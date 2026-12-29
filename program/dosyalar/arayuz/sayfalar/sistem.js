@@ -10,7 +10,7 @@ sayfalar.sistem = (() => {
 
   // ---- Özellikler: kullanılmayanlar kapatılır (Python: ozellikler, ozellik, ipucu; ozellikler.py) ----
   function ozellikKarti(tumu) {
-    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır. Otomatik modlar, Modlar > Düzenle'de programını ya da saatini seçtiğin modu kendiliğinden açar; seçmediysen hiçbir şey değişmez. Bilgisayar başında yokken'i açınca süresi ve ne yapacağı aşağıda çıkar. Isı uyarısı, oyun ve bildirim ışığının ayarları Işıklar > Mod'da. Efekt Atölyesi ya da WLED şeritleri kapanınca kayıtlı efektlerin ve eklediğin şeritler çalışmayı sürdürür."));
+    const k = kart("Özellikler", ipucu("Kullanmadıklarını kapat: özellik durur ve menüden kalkar. Ayarların silinmez, açınca kaldığı yerden sürer. RAM ışıkları kapanınca RAM son renginde kalır. Otomatik modlar, Modlar > Düzenle'de programını ya da saatini seçtiğin modu kendiliğinden açar; seçmediysen hiçbir şey değişmez. Bilgisayar başında yokken'i açınca süresi ve ne yapacağı aşağıda çıkar. Isı uyarısı, oyun ve bildirim ışığı burada açılınca Işıklar > Mod'da görünür; ne zaman yanacaklarını oradan ayrıca açıp kapatırsın. Efekt Atölyesi ya da WLED şeritleri kapanınca kayıtlı efektlerin ve eklediğin şeritler çalışmayı sürdürür."));
     const govde = el("div");
     k.id = "ozellikler";
     k.append(govde);

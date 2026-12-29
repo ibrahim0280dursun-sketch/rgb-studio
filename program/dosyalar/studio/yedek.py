@@ -178,7 +178,7 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
         "react_time": temizleyen(dict, clean_react_time), "lock_keys": kayit({}, {"caps": acma, "num": acma, "scroll": acma}),
         "lock_color": renk, "lock_flash": acma, "lock_flash_color": renk,
         "oyun_tepki": kayit({}, {**{k: acma for k, _ in OYUN_TEPKILERI}, "haric": lambda v: (adlar if type(v) is list else sozluk(adlar))(v)}),      # liste: 14.127'ye kadarki yedekler
-        "bildirim": acma, "bildirim_isik": temizleyen(dict, bildirim_temizle), "mod_renk": sozluk(onalti)}),
+        "bildirim": acma, "isi_uyari": bos(acma), "bildirim_isik": temizleyen(dict, bildirim_temizle), "mod_renk": sozluk(onalti)}),
     ("Temalar ve görünüm", {
         "theme": ad, "user_themes": liste(kayit({"name": ad, "colors": temizleyen(dict, theme_full)})), "kendi_dugmeler": tasarimlar,
         "kendi_yataylar": tasarimlar, "kendi_dikeyler": tasarimlar, "renk_kaynak": yazi(10, ("", "duvar", "tema")), "ipucu": ad,
@@ -205,7 +205,7 @@ BOLUMLER = (      # (onay penceresindeki ad, {ayar: doğrulayıcı}); sıra onay
 DOGRULA = {k: f for _, alanlar in BOLUMLER for k, f in alanlar.items()}
 GIRMEZ = frozenset((
     "phone_tokens", "phone_note", "phone_host", "license_key",                              # gizli: telefon anahtarları, tünel / adres notu, destekçi anahtarı
-    "oyun_isik",                                                                            # gizli anahtar ve oyunun klasörüne dosya koyma izni
+    "oyun", "oyun_isik",                                                                     # gizli anahtar ve oyunun klasörüne dosya koyma izni
     "phone_remote", "phone_tunnel", "phone_power", "phone_mouse", "phone_uac", "phone_files",            # izin: dosya telefona kapı açamasın
     "version", "host", "port", "we_path", "we_var", "duvar_duzen", "ttb_auto", "renk_son", "renk_gorev", "kip_parlak",      # bu bilgisayarın durumu
     "audio_mic_once", "pil_uyarildi", "pawnio_ram", "karsilama", "dev_ads"))
@@ -341,7 +341,7 @@ def fark(s, y):
 def uygula(s, y):
     """Doğrulanmış yedeği s'nin üstüne koyup diske yazar; s değişmez. GIRMEZ'dekiler ve yedekte olmayan ayarlar kalır. Olmazsa OSError.
     Ayar dosyası sona yakın, tek adımda değişir: önceki adımlar başarısızsa ayarlar eskisi gibidir."""
-    yeni = {**s, "kip_onceki": None, "kip_eq": None, **y.ayarlar}      # açık modun "önceki"si başka ışıkları geri getirmesin
+    yeni = {**s, "kip_onceki": None, "kip_eq": None, "isi_uyari": None, **y.ayarlar}      # açık modun "önceki"si başka ışıkları geri getirmesin; isi_uyari 15.1'e kadarki yedekte yok: ozellikler.yukselt yazar
     with tempfile.TemporaryDirectory(prefix="rgb_yedek_") as d:
         for a, v in y.fontlar.items():
             yol = os.path.join(d, a)

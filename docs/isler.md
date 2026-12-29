@@ -41,7 +41,7 @@
 ## Kapatılabilen yeni özellik
 - `ozellikler.OZELLIKLER`'e satır, çalıştığı yerde `ozellikler.acik(s, "<ad>")`, durdurulacak iş varsa `Kopru._ozellik_<ad>(acik)`; anahtar sayfa kimliğiyle aynıysa menüden kendiliğinden kalkar.
 - Sayfası olmayan özelliğin kartı ya da sekmesi elle gizlenir: masaüstünde `durumu.kapali`, telefonda `kapali`; arama satırının (`kopru.js` `ARAMA`) dördüncü alanı özelliğin anahtarıdır.
-- Anahtarı zaten başka bir ayarda duran özellik ikinci ayar açmaz: `ozellikler.IC`'ye yazılır, iki yer aynı kaydı değiştirir.
+- Sistem'deki anahtar "özellik var mı" demektir: kapalıyken özellik kendi sayfasında hiç görünmez. Sayfasında ayrıca açılıp kapatılıyorsa ikinci anahtarın yeri `ozellikler.IC`'ye yazılır; iki anahtar birbirini değiştirmez, çalıştığı yerde `ozellikler.calisir` sorulur (İbrahim, 2026-12-29).
 - `ozellik_test` ve `gercek_pencere`'deki sayıyı artır.
 
 ## Yeni sayfa

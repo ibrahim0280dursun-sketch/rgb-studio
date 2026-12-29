@@ -5,6 +5,7 @@
 
 sayfalar.isiklar = (() => {
   const SEKMELER = [["mod", "Efektler"], ["olustur", "Oluştur"], ["yer", "Yerleşim"], ["grup", "Gruplar"], ["tepki", "Tepkiler"], ["kip", "Mod"]];
+  const sekmeVar = k => k === "olustur" ? atolyeAcik() : k !== "kip" || acikModlar().length > 0;
   const atolyeAcik = () => !durumu.kapali.includes("atolye");      // Sistem > Özellikler
   let v = null;                 // py("isiklar") cevabı
   let sekme = "mod", arac = "sec", arama = "";
@@ -119,7 +120,7 @@ sayfalar.isiklar = (() => {
     const govde = document.getElementById("is-govde");
     if (!govde || !v) return;
     const liste = govde.querySelector(".modlar"), kayma = liste ? liste.scrollTop : null, ust = govde.scrollTop;
-    document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.filter(([k]) => k !== "olustur" || atolyeAcik()).map(([k, ad]) => {
+    document.getElementById("is-sekmeler").replaceChildren(...SEKMELER.filter(([k]) => sekmeVar(k)).map(([k, ad]) => {
       const say = k === "grup" && v.gruplar.length;
       return dugme(say ? `${ad} (${say})` : ad, "kucuk" + (k === sekme ? " secili" : ""), () => { if (k !== sekme) sekmeSec(k); });
     }));
@@ -700,14 +701,15 @@ sayfalar.isiklar = (() => {
   }
 
   // ---- Mod sekmesi: bir olay olunca efektin üstüne çıkan ışıklar; hangi cihazlarda yanacakları burada ve sahnede cihazın altındaki şeritten seçilir ----
-  const MODLAR = [{ k: "isi", ad: "Isı uyarısı", kisa: "Isı", renk: "#ff6b4a" }, { k: "oyun", ad: "Oyun (CS2)", kisa: "Oyun", renk: "#ffc233" }, { k: "bildirim", ad: "Bildirim ışığı", kisa: "Bildirim", renk: "#35c3ff" }];
+  const MODLAR = [{ k: "isi", oz: "isi_uyari", ad: "Isı uyarısı", kisa: "Isı", renk: "#ff6b4a" }, { k: "oyun", oz: "oyun", ad: "Oyun (CS2)", kisa: "Oyun", renk: "#ffc233" }, { k: "bildirim", oz: "bildirim", ad: "Bildirim ışığı", kisa: "Bildirim", renk: "#35c3ff" }];
+  const acikModlar = () => MODLAR.filter(m => !durumu.kapali.includes(m.oz));      // Sistem > Özellikler'de kapalı olan hiçbir yerde görünmez
   const modRengi = m => v.mod_renk[m.k] || m.renk;
   const modAcik = k => (k === "isi" ? v.isi.uyari : v[k].acik) && v.olaylar[k].some(o => o.acik);
   const modda = (k, id) => v.olaylar[k].some(o => o.acik && o.cihazlar.includes(id));
-  const cihazinModlari = id => MODLAR.filter(m => modAcik(m.k) && modda(m.k, id));
+  const cihazinModlari = id => acikModlar().filter(m => modAcik(m.k) && modda(m.k, id));
   function modAyari(k) { acikBolum.kip = k; if (sekme === "kip") ciz(); else sekmeSec("kip"); }
   // sağ tuş menüsünde ve şeride tıklayınca: cihazları modun bütün olaylarına ekle / hepsinden çıkar
-  const modMenusu = idler => MODLAR.map(m => !modAcik(m.k) ? [`○  ${m.ad} kapalı, ayarını aç`, () => modAyari(m.k)]
+  const modMenusu = idler => acikModlar().map(m => !modAcik(m.k) ? [`○  ${m.ad} kapalı, ayarını aç`, () => modAyari(m.k)]
     : idler.every(z => modda(m.k, z)) ? [`－  ${m.ad} modundan çıkar`, () => uygula("mod_cihaz", m.k, idler, false)]
       : [`＋  ${m.ad} moduna ekle`, () => uygula("mod_cihaz", m.k, idler, true)]);
   function kipler() {
@@ -742,13 +744,13 @@ sayfalar.isiklar = (() => {
         "Her olay kendi cihazlarında yanar: can klavyede, öldürme farede gibi. Can azaldıkça ışık kırmızıya döner; ölünce beyaz, öldürünce mavi, bombada turuncu, raunt kazanılınca yeşil, kaybedilince mor yanıp söner. Oyun kapanınca ışıkların eski hâline döner.\nVeriyi CS2 kendisi gönderir. Bunun için oyunun cfg klasörüne küçük bir dosya konur, kapatınca silinir.",
         ...v.olaylar.oyun.map(x => olay("oyun", x, a => uygula("oyun_isik", x.k, a), cihazOzeti(x))),
         ...(o.hata ? [el("p", "kotu", o.hata)] : o.acik ? [not("CS2 açıksa bir kez yeniden başlat: ayarı yalnızca açılırken okur.")] : [])),
-      mod(bildirim, b.acik, async a => { await py("ozellik", "bildirim", a); await ozellikYenile(); ciz(await py("isiklar")); }, "Hangi uygulamalar",
+      mod(bildirim, b.acik, x => uygula("bildirim_ac", x), "Hangi uygulamalar",
         "Seçtiğin uygulamadan Windows bildirimi gelince o uygulamanın cihazları üç saniye yanıp söner, sonra önceki görünüm sürer. Art arda gelen bildirimlerde en çok 20 saniyede bir yanar; Windows'ta rahatsız etme açıkken (tam ekran oyunda kendiliğinden açılması da dahil) ve ışıklar kapalıyken yanmaz. Yalnızca bildirimin hangi uygulamadan geldiğine bakılır, içeriği okunmaz.",
         ...(b.acik && b.hata ? [el("p", "kotu", b.hata)] : []),
         ...v.olaylar.bildirim.map(x => olay("bildirim", x, a => uygula("bildirim_uygulama", x.k, a, x.renk), [el("span", null, cihazOzeti(x)), modNoktasi(x.renk)],
           blok("Işığın rengi", renkSatiri("Bildirim gelince", x.renk, false, "", y => uygula("bildirim_uygulama", x.k, x.acik, y))))),
         el("p", "aciklama metin", "Uygulama, ilk bildirimi gelince bu listeye kapalı olarak eklenir.")),
-    ];
+    ].filter((_, i) => acikModlar().includes(MODLAR[i]));
   }
 
   async function kisayolPenceresi(index) {
@@ -811,6 +813,7 @@ sayfalar.isiklar = (() => {
     return null;
   }
   function seritYeri(k, [x, y, w, h], hepsi, p) {      // mod şeridi: kutunun altında; orada başka bir cihaz varsa kutunun içinde, onun başlığının üstünde. p: bir ekran pikseli
+    if (!acikModlar().length) return [x, y + h, w, 0];
     const alt = y + h, ustler = hepsi.filter(({ id, kutu: [a, b, c, e] }) => id !== k.id && a < x + w && a + c > x && b - BAS * p < alt + SERIT * p && b + e > alt).map(z => z.kutu[1] - BAS * p);
     return [x, ustler.length ? Math.max(y, Math.min(alt, ...ustler) - SERIT * p) : alt, w, SERIT * p];
   }
@@ -965,7 +968,7 @@ sayfalar.isiklar = (() => {
     const n = v.secili.length, varsa = f => n ? f : null, tik = (a, yazi) => (a ? "✓  " : "      ") + yazi;
     const gruplu = v.secili.some(z => v.gruplar.some(g => g.uyeler.includes(z)));
     const grup = [null, ["▣  Grupla", n >= 2 ? () => uygula("grupla") : null], ["Gruptan çıkar", gruplu ? () => uygula("gruptan_cikar") : null]];
-    const temizle = ["Seçimi temizle", varsa(() => sec([]))], modIsleri = [null, ...modMenusu(n ? v.secili : gorunenler().map(z => z.id)), null];
+    const temizle = ["Seçimi temizle", varsa(() => sec([]))], modlari = modMenusu(n ? v.secili : gorunenler().map(z => z.id)), modIsleri = [null, ...(modlari.length ? [...modlari, null] : [])];
     const ogeler = arac === "sec" ? [
       [n ? `${n} cihaz seçili` : "Cihaz seçili değil (bütün cihazlar)", null], null,
       ["Efekt ata", v.bolumler.flatMap(b => [b.ad, ...b.modlar.map(m => [tik(m.k === v.hedef, m.ad), () => uygula("mod_uygula", m.k)])])],
@@ -1087,7 +1090,7 @@ sayfalar.isiklar = (() => {
     const px = 1 / o.s;
     let seritYazisi = null;
     c.font = `600 ${10 * px}px ${renk.tip}`; c.textBaseline = "middle";
-    for (const k of kutular) {
+    for (const k of acikModlar().length ? kutular : []) {
       const [x, y, w, h] = seritYeri(k, yer[k.id], kutular, px), l = cihazinModlari(k.id), orta = y + h / 2;
       const uzeri = fare && !surukle && fare[0] >= x && fare[0] <= x + w && fare[1] >= y && fare[1] < y + h;
       c.fillStyle = "rgba(24,26,31,.88)"; c.fillRect(x, y, w, h);
@@ -1181,7 +1184,7 @@ sayfalar.isiklar = (() => {
 
   return {
     async ac() {
-      if (sekme === "olustur" && !atolyeAcik()) sekme = "mod";
+      if (!sekmeVar(sekme)) sekme = "mod";
       renkAl();
       tuval = document.getElementById("is-sahne");
       tuval.addEventListener("contextrestored", () => { kirli = true; });      // ekran kartı sürücüsü sıfırlanınca tuval boşalır
