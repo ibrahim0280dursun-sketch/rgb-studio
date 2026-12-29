@@ -520,7 +520,7 @@ sayfalar.tema = (() => {
     const SEKMELER = {
       "Renkler": [genis(kart("Renkler", uyumNot, renkler()))],
       "Tasarım": [
-        kart("Kart tasarımı", ipucu("Panellerin ve pencerelerin yalnızca dış çizimi değişir, renkler temanınkidir. Minimal, Köşebent, Yan bant ve Teknik hep köşelidir; Fütüristik, Piksel ve Bilet'te kart köşesi ayarı kesiğin boyudur."),
+        kart("Kart tasarımı", ipucu("Panellerin ve pencerelerin yalnızca dış çizimi değişir, renkler temanınkidir. Her çizimin kendi köşesi vardır, aşağıdaki kart köşesi ayarı onu büyütür. Minimal, Köşebent, Yan bant ve Teknik hep köşelidir; Klasik'te köşe tamamen o ayardır."),
           ikiliSecim("Çizim", KART, "kart_tasarim")),
         kart("Başlık tasarımı", ikiliSecim("Çizim", BASLIKTA, "baslik_tasarim"), ikiliSecim("Yeri", YER, "baslik_yer")),
         genis(kart("Köşeler", ikiliAyar("Düğmeler ve satırlar", "dugme_kose", 0, 100, kose), ikiliAyar("Kartlar", "kart_kose", 0, 100, kose), ikiliAyar("Düğme çerçevesi", "outline", 0, 6, x => x + " px")))],
