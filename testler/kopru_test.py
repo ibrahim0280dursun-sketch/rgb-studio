@@ -110,7 +110,7 @@ from studio import oyun_isik as oi
 _cfg=tempfile.mkdtemp()
 with mock.patch.object(oi,"cs2_klasorleri",lambda: [_cfg]):      # oyun ışıkları: açınca dosya gelir, tek tepki kapanır, kapatınca dosya gider; anahtar sayfaya gitmez
     assert k.isiklar()["oyun"]["acik"] is False
-    v=k.oyun_isik("acik", True); a0=app.s["oyun_isik"]["anahtar"]; assert v["oyun"]["acik"] and not v["oyun"]["hata"] and os.listdir(_cfg)==[oi.CS2_DOSYA] and a0 not in json.dumps(v)
+    k.ozellik("oyun", True); v=k.oyun_isik("acik", True); a0=app.s["oyun_isik"]["anahtar"]; assert v["oyun"]["acik"] and not v["oyun"]["hata"] and os.listdir(_cfg)==[oi.CS2_DOSYA] and a0 not in json.dumps(v)
     v=k.oyun_isik("can", False); assert [o["acik"] for o in v["olaylar"]["oyun"] if o["k"]=="can"]==[False] and app.s["oyun_isik"]["anahtar"]==a0 and r.load_settings()["oyun_tepki"]["can"] is False
     k.oyun_isik("anahtar", True); assert app.s["oyun_isik"]["anahtar"]==a0
     v=k.mod_cihaz("oyun", bl[:1], False); assert all(o["cihazlar"]==[c["id"] for c in v["bolgeler"] if c["id"]!=bl[0]] for o in v["olaylar"]["oyun"]) and app.s["oyun_isik"]["anahtar"]==a0      # moddan çıkar / moda ekle

@@ -104,11 +104,22 @@ def gez():
             # kart yeniden çizilene kadar kutucuklar kilitlidir: yavaş bilgisayarda sıradaki adım eskisine denk gelmesin
             bekle("document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "kart yenilenmedi")
         # sayfası olmayan özellikler: kartı / sekmesi kalkar, açılınca döner
-        for k, sayfa, secici, kac in (("parlaklik", "cihazlar", "#ch-ekran-kart:not([hidden])", 1), ("wled", "cihazlar", "#ch-wled-kart:not([hidden])", 1), ("atolye", "isiklar", "#is-sekmeler .dugme", 6)):
+        for k, sayfa, secici, kac in (("parlaklik", "cihazlar", "#ch-ekran-kart:not([hidden])", 1), ("wled", "cihazlar", "#ch-wled-kart:not([hidden])", 1), ("atolye", "isiklar", "#is-sekmeler .dugme", 5)):
             for acik in (False, True):
                 (app.s["kapali"].remove if acik else app.s["kapali"].append)(k)
                 js("ozellikYenile().then(()=>sayfaAc(%r)).then(()=>0)" % sayfa)
                 bekle("gorunenSayfa==%r&&document.querySelectorAll(%r).length==%d" % (sayfa, secici, kac-(not acik)), k+(" dönmedi" if acik else " gizlenmedi"))
+        # Işıklar > Mod: yalnızca Sistem'de açılanlar durur, hepsi kapalıyken sekme de yoktur
+        for k in ("isi_uyari", "bildirim"):
+            app.s[k] = True
+        js("ozellikYenile().then(()=>sayfaAc('isiklar')).then(()=>0)")
+        bekle("document.querySelectorAll('#is-sekmeler .dugme').length==6", "Mod sekmesi çıkmadı")
+        js("[...document.querySelectorAll('#is-sekmeler .dugme')].at(-1).click()")
+        bekle("[...document.querySelectorAll('#is-govde > .bolme > details > summary b')].map(b=>b.textContent).join()=='Isı uyarısı,Bildirim ışığı'", "Mod sekmesinde yalnızca açık özellikler durmalı")
+        for k in ("isi_uyari", "bildirim"):
+            app.s[k] = False
+        js("ozellikYenile().then(()=>sayfaAc('sistem')).then(()=>sayfaAc('isiklar')).then(()=>0)")
+        bekle("document.querySelectorAll('#is-sekmeler .dugme').length==5&&document.querySelector('#is-sekmeler .secili').textContent=='Efektler'", "Mod sekmesi kalkmadı")
         js("sayfaAc('sistem').then(()=>0)")
         bekle("gorunenSayfa=='sistem'&&document.querySelectorAll('#ozellikler .onay input:enabled').length==21", "Sistem açılmadı")
         # sürücü yokken "PawnIO'yu kur"; kurulamazsa nedeni ve indirme sayfası

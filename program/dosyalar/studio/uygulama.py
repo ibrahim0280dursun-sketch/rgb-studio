@@ -76,6 +76,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         upgrade_settings(self.s)
         self.s["eq"] = eq_temizle(self.s.get("eq"))
         self.s["bildirim_isik"] = bildirim.temizle(self.s.get("bildirim_isik"))
+        ozellikler.yukselt(self.s)
         self.bildirimler = bildirim.Bildirimler()
         self.bildirim_isigi = None             # yanan bildirim ışığı: (başladığı an, {bölge: renk}); motor okur
         self.user_themes = [dict(t) for t in (self.s.get("user_themes") or [])]
@@ -213,7 +214,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
         if self.s.get("ttb_auto") and ozellikler.acik(self.s, "gorev"):
             threading.Thread(target=gorev_cubugu.baslat, daemon=True).start()
         # kapalıyken de: ayarlar sıfırlandıysa oyunun klasöründe kalan dosya silinir
-        threading.Thread(target=OYUN.uygula, args=(oyun_ayari(self.s), self.wake), daemon=True).start()
+        threading.Thread(target=OYUN.uygula, args=({**oyun_ayari(self.s), "acik": ozellikler.calisir(self.s, "oyun")}, self.wake), daemon=True).start()
         self._restore_buttons()
         if sys.platform == "win32":            # RGB Studio.exe ve Başlangıç kaydı (arka planda)
             threading.Thread(target=self._startup_setup, daemon=True).start()
@@ -478,7 +479,7 @@ class App(Modlar, IsikAyarlari, Duzen, Motor):
 
     def _bildirim_bak(self, simdi):
         """Bildirim ışığının tek adımı (bildirim.py). simdi: time.perf_counter()."""
-        if not ozellikler.acik(self.s, "bildirim"):
+        if not ozellikler.calisir(self.s, "bildirim"):
             self.bildirimler.sifirla()
             return
         hata, liste = self.bildirimler.hata, self.s["bildirim_isik"]["uygulamalar"]

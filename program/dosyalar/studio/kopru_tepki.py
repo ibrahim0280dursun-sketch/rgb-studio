@@ -1,9 +1,10 @@
 """Kopru'nun Işıklar sayfasındaki Tepkiler (tuş / tık tepkileri, kısayollar, kilit tuşları) ve Mod sekmeleri (ısı uyarısı, oyun ışığı, bildirim ışığı).
 Kopru mixin'i: kurallar kopru.py'nin başında, alanlar `Kopru.__init__`'te.
 
-Bağlı olduğu modüller: ayarlar, isi, kopru_isik, oyun_isik, tepkiler
+Bağlı olduğu modüller: ayarlar, isi, kopru_isik, oyun_isik, ozellikler, tepkiler
 """
 
+from . import ozellikler
 from .ayarlar import to_hex
 from .isi import ISI, KAYNAKLAR
 from .kopru_isik import _renkler, _rgb
@@ -83,7 +84,7 @@ class KopruTepki:
         s, ayar = self._app.s, {**oyun_ayari(self._app.s), **degis}
         s["oyun_isik"] = {k: ayar[k] for k in ("acik", "anahtar")}
         s["oyun_tepki"] = {k: ayar[k] for k in (*dict(OYUN_TEPKILERI), "haric")}
-        return OYUN.uygula(ayar, self._app.wake)
+        return OYUN.uygula({**ayar, "acik": ozellikler.calisir(s, "oyun")}, self._app.wake)
 
     def oyun_isik(self, anahtar, acik):
         """Oyun ışıklarını ("acik") ya da tepkilerinden birini açar / kapatır."""
@@ -116,10 +117,15 @@ class KopruTepki:
         a._update_lock_info()
         return self._isik()
 
-    # ---- bildirim ışığı (bildirim.py; açıp kapatma: ozellik("bildirim", ...)) ----
+    # ---- bildirim ışığı (bildirim.py; özelliğin kendisi: ozellik("bildirim", ...)) ----
     def _bildirim(self):
         a = self._app
-        return {"acik": self._acik("bildirim"), "hata": a.bildirimler.hata}
+        return {"acik": a.s["bildirim_isik"]["acik"], "hata": a.bildirimler.hata}
+
+    def bildirim_ac(self, acik):
+        self._app._bildirim_ayarla(lambda v: v.update(acik=bool(acik)))
+        self._app.wake.set()
+        return self._isik()
 
     def bildirim_uygulama(self, k, acik, renk):
         renk = to_hex(_rgb(renk))

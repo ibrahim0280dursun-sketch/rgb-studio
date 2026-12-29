@@ -277,7 +277,7 @@ class Motor:
                 c.zone_cfg = {k: dict(v) for k, v in self.zone_cfg.items()}
                 c.layout = {k: dict(v) for k, v in self.layout.items()}
                 c.zone_key = json.dumps(c.zone_cfg, sort_keys=True)
-        c.bildirim = self.bildirim_isigi if ozellikler.acik(self.s, "bildirim") else None
+        c.bildirim = self.bildirim_isigi if ozellikler.calisir(self.s, "bildirim") else None
         # kapatılan özellikler: yalnızca bu karenin kopyası değişir, kullanıcının seçimi durur
         if not ozellikler.acik(self.s, "tepki"):
             c.react_kb = c.react_ms = "Kapalı"

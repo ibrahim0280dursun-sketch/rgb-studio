@@ -345,11 +345,13 @@ merkez[52]=DC; assert b.bak([{**u,"cihazlar":[]} for u in uyg],102)[0]==[]; merk
 merkez[53]=DC; B.sessiz_mi=mock.Mock(side_effect=OSError("yok")); assert b.bak(uyg,200)[0]==[] and b.hata; B.sessiz_mi=lambda: sessiz[0]      # okunamayan durumda yanmaz
 b.sifirla(); merkez[54]=DC; assert b.bak(uyg,300)[0]==[] and not b.hata                     # kapalıyken birikenler
 for bozuk in (None,[],{"uygulamalar":5,"cihazlar":"x"},{"uygulamalar":[3,{"k":""},{"k":["a"]}]}): assert B.temizle(bozuk)=={"uygulamalar":[]}, bozuk
+assert B.temizle({"acik":True})=={"acik":True,"uygulamalar":[]} and "acik" not in B.temizle({"acik":1})
 assert B.temizle({"uygulamalar":[{"k":"a","acik":1,"renk":"kırmızı"},{"k":"b","cihazlar":None}],"cihazlar":["z",3]})=={"uygulamalar":[{"k":k,"ad":k,"acik":False,"renk":B.RENK,"cihazlar":c} for k,c in (("a",["z"]),("b",None))]}      # eski ortak cihaz listesi uygulamalara geçer
 # motorla: özellik kapalıyken okunmaz; yeni uygulama kapalı eklenir; ışık yalnızca seçilen cihazda yanar, bitince görünüm aynıdır
 kp=r.Kopru(app); efekt(r.Static); palet((90,30,10)); kilit(False,False); app._set_reaction("kb","Kapalı"); merkez.clear(); merkez[1]=DC
 app._bildirim_bak(0); assert not app.s["bildirim"] and app.s["bildirim_isik"]["uygulamalar"]==[] and app.bildirimler.bilinen is None
-kp.ozellik("bildirim",True); app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["olaylar"]["bildirim"]; assert (u["ad"],u["acik"],u["cihazlar"])==("Discord",False,[kb])      # cihaz seçilmediyse klavye
+kp.ozellik("bildirim",True); app._bildirim_bak(0); assert app.bildirimler.bilinen is None and not kp.isiklar()["bildirim"]["acik"]      # Sistem'den açıldı, Işıklar'da daha kapalı
+assert kp.bildirim_ac(True)["bildirim"]["acik"]; app._bildirim_bak(time.perf_counter()); u,=kp.isiklar()["olaylar"]["bildirim"]; assert (u["ad"],u["acik"],u["cihazlar"])==("Discord",False,[kb])      # cihaz seçilmediyse klavye
 merkez[60]=WA; app._bildirim_bak(time.perf_counter()); cihaz=lambda: {u["ad"]:set(u["cihazlar"]) for u in kp.isiklar()["olaylar"]["bildirim"]}
 kp.bildirim_uygulama(DC[0],True,"#0000ff"); kp.mod_cihaz("bildirim",[fare],True); assert cihaz()=={"Discord":{kb,fare},WA[1]:{kb,fare}}      # şeritten: bütün uygulamalara
 kp.mod_cihaz("bildirim",[kb],False,WA[0]); kp.mod_cihaz("bildirim",[fare],False,DC[0]); assert cihaz()=={"Discord":{kb},WA[1]:{fare}}      # her uygulama kendi cihazında
@@ -366,6 +368,7 @@ assert bekle(lambda: kare()==once,1); time.sleep(0.3); assert kare()==once, "ön
 kp.bildirim_uygulama(WA[0],True,"#00ff00"); merkez[61]=WA; yak(62); time.sleep(.5); x=kare(); assert x[kb][0][2]>200 and x[fare][0][1]>200, (x[kb][0],x[fare][0])      # birlikte gelenler: Discord klavyede, WhatsApp farede
 assert bekle(lambda: kare()==once,4)
 yak(3); time.sleep(0.4); assert kare()!=once; kp.ozellik("bildirim",False); assert bekle(lambda: kare()==once,0.5); kp.ozellik("bildirim",True)      # kapatınca hemen söner
+assert bekle(lambda: kare()!=once,0.5); kp.bildirim_ac(False); assert bekle(lambda: kare()==once,0.5) and app.s["bildirim"]; kp.bildirim_ac(True)
 app.power=False; app.wake.set(); assert bekle(lambda: renk(kb)==(0,0,0)); app._bildirim_bak(0); t0=yak(4)
 while time.perf_counter()-t0<1: assert renk(kb)==(0,0,0); time.sleep(0.01)                      # ışıklar kapalıyken yanmaz
 app.power=True; kp.ozellik("bildirim",False); app.bildirim_isigi=None; app.wake.set(); pompala(app)
@@ -539,7 +542,7 @@ def yanip():
     while time.time()<son: c|={renk(kb),renk(ram),renk(fan1,30)}; time.sleep(.01)
     return c=={kirmizi,(0,0,0)}
 app._apply_mode("b:Sabit renk"); palet((0,255,0)); derece(CPU=90); kp.isi_kaynak("CPU",True,85); assert bekle(lambda: yakin(renk(kb),(0,255,0))) and not r.FAN.tut      # uyarı kapalıyken karışmaz
-kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and yanip(); yazi=kp.durum(True)["isi_uyari"]; assert "85°C" in yazi and "İşlemci" in yazi and "isi_uyari" not in kp.durum()
+kp.ozellik("isi_uyari",True); kp.isi_ayar("uyari",True); assert bekle(lambda: I.ISI.uyari and r.FAN.tut) and yanip(); yazi=kp.durum(True)["isi_uyari"]; assert "85°C" in yazi and "İşlemci" in yazi and "isi_uyari" not in kp.durum()
 assert yazi in kp.isik_ipucu()["ipucu"]
 app.power=False; assert yanip(); app.power=True
 isinan=lambda v,k="CPU": next(o["cihazlar"] for o in v["olaylar"]["isi"] if o["k"]==k)
