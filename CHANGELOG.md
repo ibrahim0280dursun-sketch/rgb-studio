@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.1
+- Duvar kağıdı: 10 yeni hava durumu modeli: Simgeli, Küçük rozet, Ayrıntılı kart (hissedilen, nem, rüzgâr), Saat saat, 5 günlük, Haftalık liste, Sıcaklık eğrisi, Yağış olasılığı, Gün ışığı, Rüzgâr pusulası.
+- Duvar kağıdı: öğeye sağ tıklayınca hızlı menü açılır: Öne al, Arkaya al, Çoğalt, Yatay ortala, Dikey ortala, Sil.
+
 ## 15.00
 - Her yere animasyon geldi: sayfa geçişleri, programın açılışı ve kapanışı, kartlar, pencereler, menüler, paneller ve bildirimler. Hepsi Tema > Animasyonlar'dan ayarlanır; her birinin yanındaki "Oynat" düğmesi hemen gösterir.
 - Sayfa geçişi için 25 hareket (Kay, Küp, Yaprak, Yıldız, Saat, Girdap…), 13 tür (Belirerek gel, Solarak git, Belir ve sol, Bulanıklaş, Vurgu renginden, Eski film…) ve 16 hız eğrisi var; süre 0,1 ile 1,5 saniye arasında. İstersen "Rastgele" seç.
