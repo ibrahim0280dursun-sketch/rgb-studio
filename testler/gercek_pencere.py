@@ -219,8 +219,12 @@ def gez():
         bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==29", "yazı tipi taslağı atılmadı")
         js(K+".querySelector('.onay input').click()"); js(U+".querySelector('.onay input').click()")
         assert js(K+".querySelectorAll('input[type=range]').length")==2 and js(U+".querySelectorAll('.dizi.esit').length")==2
+        assert js("[...document.querySelectorAll('.ikili > .onay > span')].every(e=>getComputedStyle(e).display!='none')"), "PC + mobil yazısı gizli"
         kose=js("document.documentElement.style.getPropertyValue('--kose')")
-        js("(()=>{const g="+K+".querySelectorAll('input[type=range]')[1];g.value=100;g.dispatchEvent(new Event('input',{bubbles:true}))})()")
+        # değer tıklanıp klavyeyle yazılır: Esc ve boş bırakmak değiştirmez, sınır dışı sınıra çekilir
+        for yazilan, tus, sonuc in (("40", "Enter", "%40"), ("70", "Escape", "%40"), ("", "Enter", "%40"), ("999", "Enter", "Yassı")):
+            js("(()=>{const d="+K+".querySelectorAll('.deger')[1];d.click();const g=d.querySelector('input');g.value='"+yazilan+"';g.dispatchEvent(new KeyboardEvent('keydown',{key:'"+tus+"',bubbles:true}))})()")
+            bekle(K+".querySelectorAll('.deger')[1].textContent=='"+sonuc+"'", "değer yazılamadı: "+yazilan+" "+tus)
         js(U+".querySelectorAll('.dizi.esit')[1].children[7].click()")
         js("[...document.querySelectorAll('.tema-dugmeler .dugme')].find(b=>b.textContent=='Kaydet').click()")
         bekle("!sayfalar.tema.taslak()&&document.querySelectorAll('.ikili > .onay input:checked').length==27", "ayrı telefon ayarı kaydedilmedi")

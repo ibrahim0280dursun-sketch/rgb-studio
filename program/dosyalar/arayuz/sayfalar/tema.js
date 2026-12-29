@@ -95,6 +95,30 @@ sayfalar.tema = (() => {
       kalinliklar.add(goster);
       goster();
     }
+    // değere tıklayınca klavyeyle yazılır: Enter ya da dışarı tıklama uygular, Esc vazgeçer
+    const y = s.yazi, ad = (h === t ? "" : "Mobil: ") + etiket;
+    const duzenle = () => {
+      const g = el("input");
+      g.type = "number"; g.min = enAz; g.max = enCok; g.value = s.giris.value;
+      g.setAttribute("aria-label", ad);
+      g.addEventListener("keydown", e => {
+        if (e.key === "Escape") g.value = "";
+        if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); y.focus(); }
+      });
+      g.addEventListener("blur", () => {
+        const yeni = g.value;
+        y.textContent = goster(+s.giris.value);
+        if (!yeni || yeni === s.giris.value) return;
+        s.giris.value = yeni;                     // sınır dışını kaydırıcı kendisi sınıra çeker
+        s.giris.dispatchEvent(new Event("input"));
+      });
+      y.replaceChildren(g);
+      g.select();
+    };
+    y.tabIndex = 0; y.title = `Tıklayıp yaz: ${enAz} - ${enCok}`;
+    y.setAttribute("role", "button"); y.setAttribute("aria-label", ad + ": değeri yaz");
+    y.addEventListener("click", () => y.firstElementChild || duzenle());
+    y.addEventListener("keydown", e => { if (e.target === y && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); duzenle(); } });
     return s;
   };
 

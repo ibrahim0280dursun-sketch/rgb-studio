@@ -1,0 +1,3 @@
+- Kart tasarımı: köşe ayarı Köşeli'deyken Cam, Neon, Kabartma, Katmanlı, Çift çizgi, Geçişli ve Kesikli de artık tam köşeli.
+- Tema: "PC + mobil" yazısı artık her ayarın kutucuğunda görünür, yalnızca ilkinde değil.
+- Tema: kaydırıcıların yanındaki değere tıklayıp klavyeyle yazabilirsin (Enter uygular, Esc vazgeçer).
