@@ -38,9 +38,10 @@ THEME_OPTS = (("anim_ms", "Animasyon süresi (ms, 0 = kapalı)", 0, 400, 140),
               ("press", "Tıklayınca koyulaşma (%)", 0, 100, 22),
               ("outline", "Düğme çerçevesi (px)", 0, 6, 1))
 # Öteki görünüm ayarları: (anahtar, en az, en çok, varsayılan) ve (anahtar, seçenekler; ilki varsayılan)
+# yazi_boy, baslik_boy: 14 px'in yüzdesi (ortak.css --yazi-boyu); Tema sayfası piksel gösterir
 # basinca_ms: tıklama animasyonunun süresi (anim_ms üzerine gelmeninki); ustune_enuzun: tekrarlayan animasyon kaç saniye sürer, 0 = sınırsız
 UI_NUMS = (("basinca_ms", 0, 400, 140), ("ustune_enuzun", 0, 30, 3), ("dugme_kose", 0, 100, 14), ("kart_kose", 0, 100, 27), ("gorunurluk", 10, 100, 40), ("bulaniklik", 0, 30, 14),
-           ("yazi_boy", 80, 130, 100), ("yazi_kalin", 100, 900, 400), ("baslik_boy", 80, 160, 100), ("baslik_kalin", 100, 900, 700))
+           ("yazi_boy", 70, 130, 100), ("yazi_kalin", 100, 900, 400), ("baslik_boy", 70, 160, 100), ("baslik_kalin", 100, 900, 700))
 # animasyon şekli -> CSS zamanlama eğrisi; "initial": değişken boş sayılır, ortak.css'teki animasyonun kendi eğrisi kullanılır
 EGRILER = {"kendi": "initial", "duz": "linear", "yumusak": "ease-in-out", "hizlanan": "ease-in", "yavaslayan": "ease-out", "keskin": "cubic-bezier(.9, 0, .1, 1)",
            "yayli": "cubic-bezier(.34, 1.8, .64, 1)", "gerilen": "cubic-bezier(.36, 0, .66, -.8)", "esnek": "cubic-bezier(.68, -.6, .32, 1.6)", "adimli": "steps(4)",

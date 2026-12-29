@@ -151,7 +151,7 @@ _ui = _os.path.join(_KOK, "program", "dosyalar", "arayuz")
 _css = "".join(open(_os.path.join(_ui, x), encoding="utf-8").read() for x in ("ortak.css", "stil.css", "cizim.css"))
 _js = open(_os.path.join(_ui, "sayfalar", "tema.js"), encoding="utf-8").read()
 for ad, secenek in r.UI_CHOICES:                          # her seçeneğin sayfada düğmesi, stil.css'te görünümü var
-    for x in secenek: assert f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith(("_sekil", "_italik")) or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
+    for x in secenek: assert ad.endswith("_italik") and f'"{x}"' in _js or f" {x}: " in _js and (ad.startswith("kendi_") or ad.endswith("_sekil") or x in ("yok", "duz", "sade", "sol") or ad == "kart_tasarim" and x == "klasik" or (x == "klasik" and ad == "surgu") or f"body[data-{ad}={x}]" in _css), (ad, x)
 assert [len(dict(r.UI_CHOICES)[x]) for x in ("ustune", "basinca", "cubuk", "surgu", "kart_tasarim", "baslik_tasarim", "baslik_yer")] == [15, 15, 12, 12, 15, 15, 3]
 # kart ve başlık çizimi: yeni temada bugünkü hâl, bilinmeyen değer oraya döner, kodla taşınır; hazır temalar ayarlarıyla gelir ve eksiksizdir
 _ciz = lambda t: (t["kart_tasarim"], t["baslik_tasarim"], t["baslik_yer"])
@@ -311,12 +311,16 @@ from studio import yazitipi
 yazitipi.KLASOR = tempfile.mkdtemp(prefix="rgb_font_")
 _f = _os.path.join(_we, "Güzel 'Yazı'.ttf"); open(_f, "wb").write(b"\x00\x01\x00\x00veri")
 k._dosya = lambda **a: _f
-assert k.font_ekle() == {"ad": "Güzel Yazı"} and "Güzel Yazı" in k.temalar()["fontlar"]
+_ek = k.font_ekle(); assert _ek["ad"] == "Güzel Yazı" and "Güzel Yazı" in _ek["tek_kalinlik"] and "Güzel Yazı" in k.temalar()["fontlar"]
 assert k.tema_kaydet(None, "Yazılı", {**_mor, "font": "Güzel Yazı"})["font_dosyalari"] == [["Güzel Yazı", "fontlar/G%C3%BCzel%20Yaz%C4%B1.ttf", False]]; k.tema_sil("Yazılı")
 _tablo = lambda *adlar: b"\0\1\0\0" + len(adlar).to_bytes(2, "big") + bytes(6) + b"".join(a + bytes(12) for a in adlar)      # .ttf'nin başı: tablo listesi
 for _d, _b in (("Tek.ttf", _tablo(b"glyf", b"head")), ("Çok.ttf", _tablo(b"fvar", b"glyf")), ("Kısa.ttf", b"\0\1\0\0"), ("Sıkışık.woff2", b"wOF2" + bytes(40))):
     open(_os.path.join(yazitipi.KLASOR, _d), "wb").write(_b)
 assert {ad: d for ad, _, d in yazitipi.dosyalar()} == {"Güzel Yazı": False, "Tek": False, "Çok": True, "Kısa": False, "Sıkışık": False} and not yazitipi.degisken("yok.ttf")
+_yuz = yazitipi._yuzler      # kalınlık ayarı yalnızca birden çok kalınlığı olan yazı tipinde görünür; eklenen dosya aynı adlı kurulu olanı geçer
+yazitipi._yuzler = lambda aileler=("",): {("A", 400), ("B", 400), ("Çok", 400), ("Tek", 400)} | (set() if "" in aileler else {("A", 700), ("Tek", 700)})
+assert k.temalar()["tek_kalinlik"] == ["B", "Güzel Yazı", "Kısa", "Sıkışık", "Tek"], k.temalar()["tek_kalinlik"]
+yazitipi._yuzler = _yuz; assert r.theme_full({**_mor, "yazi_boy": round(10 / .14)})["yazi_boy"] == 71      # en küçük: 10 px
 g = k._gorunum({**_mor, "font": "Tek", "baslik_font": "Çok", "yazi_boy": 9e9, "yazi_kalin": "x", "baslik_boy": 120, "baslik_kalin": 900, "baslik_italik": "italic", "yazi_italik": "a;b"})      # başlıklar ve yazılar ayrı
 assert [f[0] for f in g["font_dosyalari"]] == ["Tek", "Çok"] or [f[0] for f in g["font_dosyalari"]] == ["Çok", "Tek"]
 assert [g["tema"][f"--{y}-{x}"] for y in ("yazi", "baslik") for x in ("tipi", "oran", "kalin", "bicim")] == ['"Tek", "Segoe UI", sans-serif', "1.3", "400", "normal", '"Çok", "Segoe UI", sans-serif', "1.2", "900", "italic"]
